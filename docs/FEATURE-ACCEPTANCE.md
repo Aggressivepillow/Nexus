@@ -209,3 +209,9 @@ The eight integration-gated rows remain unchanged (F036, F037, F047, F050, F053,
 ## Component outage and recovery pass
 
 F032/F082: stock and revalidated saved joint candidate single-component outage sensitivity, selected multi-port outages, documented full-rate resource deltas, baseline reconciliation, unknown port disclosure and downstream uncertainty. F026/F090: snapshot-backed per-shield damage/downed delay and independent linear recharge with explicit capacity/rate derating, no inferred degradation law or live resources. Planner has five new operations; read-only N-1 advisor is allowlisted for local AI. Six dedicated tests pass; all 19,139 original records imported and Gladius example exercised. Original classifications remain unchanged: full network physics, game validation and real component condition are outstanding.
+
+## Weapon and assembly continuation
+
+- F017/F030/F081/F082: documented top-level parent plus one immediate child compatibility checks with stock UUID or explicit UUID selection; not full recursive assembly editing or a fit guarantee. Manual full-burst/full-refill weapon cycle uses recorded RPM and alpha and entered effective shot capacity/refill/hit percentage; recorded sustained_60s is separate. No actual capacitor-sharing or heat model.
+- F026/F030/F033: stock top-level missile rack template selection by documented slot type, size, tags and exact version, nominal damage or lock-time objective; not installed inventory, live combat or actual damage prediction. The original snapshot imported 19,139 records; Gladius six child slots resolved; stock gimbal UUID unresolved. Duplicate rack names require UUID disambiguation.
+- 198 local tests passed, one Qt test skipped (199 total); no new Windows build or live game validation. Existing acceptance classifications remain unchanged.

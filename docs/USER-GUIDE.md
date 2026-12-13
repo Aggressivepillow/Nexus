@@ -56,3 +56,7 @@ Use the six joint-plan operations in Planner and the **Loadout comparisons** das
 ### Outage and shield recovery advisors
 
 Use the Planner's five new redundancy/recovery operations to inspect stock or revalidated saved joint loadouts. See [Engineering outage and shield recovery advisors](REDUNDANCY.md) for exact commands, limits and assumptions. These are read-only scenarios, not live ship telemetry.
+
+### Weapon and assembly advisors
+
+Use the Planner's Assembly template, Parent and child compatibility, Weapon firing cycle and Stock missile rack candidates operations. The `stock` parent selector resolves an exact UUID; use a unique name or `uuid:<id>` for other proposed parents. See [Weapon advisors](WEAPON-ADVISORS.md) for command examples, assumptions and limitations. All operations are read-only, and weapon-cycle inputs are manual assumptions, not observed capacitor telemetry.

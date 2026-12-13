@@ -28,7 +28,7 @@ class DesktopTests(unittest.TestCase):
             self.assertFalse(w.model_tools.isChecked())
             self.assertFalse(w.older_memory.isChecked())
             self.assertFalse(w.overlay.isVisible())
-            self.assertEqual(w.plan_kind.count(),95)
+            self.assertEqual(w.plan_kind.count(),99)
             self.assertIn("Loadout comparisons",[w.dashboard_kind.itemText(i) for i in range(w.dashboard_kind.count())])
             self.assertFalse(w.neural_enabled.isChecked())
             self.assertEqual(w.plan_args.text(),'')
