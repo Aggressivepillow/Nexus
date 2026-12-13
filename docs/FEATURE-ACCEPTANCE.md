@@ -4,8 +4,8 @@ Baseline: uploaded 95-line feature checklist; supported runtime only. Browser-sp
 
 ## Coverage counts
 
-- Implemented: 26
-- Partial: 52
+- Implemented: 27
+- Partial: 51
 - Missing: 0
 - Desktop equivalent: 9
 - Gated / deferred: 8
@@ -22,14 +22,14 @@ Baseline: uploaded 95-line feature checklist; supported runtime only. Browser-sp
 | F006 | Toggle for Explore Mode (explore on / explore off) | Implemented | explore on/off stored in player preferences. |
 | F007 | "What should I do right now?" mode | Implemented | Exact natural-language briefing alias. |
 | F008 | Daily briefing | Implemented | On-demand daily briefing alias; no scheduled delivery. |
-| F009 | Absolute complete knowledge base builder (Wiki API) | Partial | Provider default version discovery, grouped refresh plan, reviewed deltas and quality audit; full lore/commodity collection and automatic schedule outstanding. |
+| F009 | Absolute complete knowledge base builder (Wiki API) | Partial | Provider discovery, optional periodic checks, version-pinned selected categories, metadata indexes, quality audit and rollback. Full text and all-category synchronization outstanding. |
 | F010 | Full ships coverage (311 ships) | Partial | 311 supplied ship rows; quality audit identifies 24 same-version name collision groups. Coverage of current game remains unverified. |
 | F011 | Full starmap (2,034 locations) | Partial | 2034 supplied location records, not a validated route graph. |
 | F012 | Full missions (1,832 missions) | Partial | 1832 supplied mission records; release/legality filters; freshness unverified. |
 | F013 | Full Galactapedia + Comm-Links lore | Partial | Supplied lore records indexed; completeness/current rights not validated. |
 | F014 | Item finder (highest damage, best regen shields, stealth armor, etc.) | Partial | Numeric field discovery and version-pinned ascending/descending rankings across all 100 imported item categories, including armor signature; data quality and units require validation. |
 | F015 | Price & best deal finder (live UEX commodity prices) | Partial | UEX prices ranked per terminal; live endpoint unverified. |
-| F016 | Ship analysis + live update function for new patches | Partial | Explicit Wiki provider default discovery, refresh plan and version-pinned deltas; endpoint and unattended refresh unverified. |
+| F016 | Ship analysis + live update function for new patches | Partial | Version-pinned selected category updates, optional scheduled patch checks, rollback; live API and automatic full refresh pending. |
 | F017 | Deep parameters (missiles, shields, power, cooling, etc.) | Partial | Power/cooling, ship/hardpoint and some weapon data; missing reliable parameters. |
 | F018 | Deeply customizable personality system (formality, humor, verbosity, confidence, role flavor) | Implemented | Persistent five trait settings via explicit profile commands; prompt tuning, not model calibration. |
 | F019 | Presets: Abathur, military, cyberpunk, casual, engineer, veteran, netrunner | Implemented | All requested named presets available; original wording, no voice cloning. |
@@ -54,8 +54,8 @@ Baseline: uploaded 95-line feature checklist; supported runtime only. Browser-sp
 | F038 | Automatic post-combat systems check | Partial | Manual systems-check command; no confirmed post-combat marker. |
 | F039 | Live UEX public trade data integration | Partial | UEX explicit request implemented; live validation pending. |
 | F040 | UEX route optimizer | Partial | Patch-filtered reported terminal price spreads with stock/demand, budget, fees and capacity; no confirmed navigation or live validation. |
-| F041 | Route planner with long-distance refueling suggestions | Partial | Manual fuel-per-leg estimates and suggested stop points; actual refuel access and route graph unverified. |
-| F042 | Mission efficiency advisor (chaining missions) | Partial | Manual prerequisites, greedy itinerary and persistent mission lifecycle; no live mission discovery. |
+| F041 | Route planner with long-distance refueling suggestions | Partial | Bounded fuel-constrained directed route solver with recorded leg times, fuel and refuel stops; validated starmap and live fuel rates unavailable. |
+| F042 | Mission efficiency advisor (chaining missions) | Partial | Exact bounded prerequisite itinerary optimizer and persistent mission board; live mission availability and reputation integration incomplete. |
 | F043 | Reputation-aware mission recommendations | Partial | Player-declared numeric standing compared to snapshot faction bounds/tier lower thresholds; upper tier and full eligibility unverified. |
 | F044 | Commodity + mission combo planner | Partial | Combined mission/trade net and hourly estimate with directed manual route time; no live mission-route matching. |
 | F045 | Jobs / professions advisor (mining, salvage, bounty, hacking, medical, towing, hauling, exploration) | Implemented | Ten local profession checklists, not patch-verified mission mechanics. |
@@ -85,9 +85,9 @@ Baseline: uploaded 95-line feature checklist; supported runtime only. Browser-sp
 | F069 | Voice speed slider in web UI | Desktop equivalent | Native speech speed settings replace browser slider. |
 | F070 | localStorage persistence | Desktop equivalent | SQLite and local settings replace localStorage. |
 | F071 | All-in-one launcher | Implemented | Native launcher and installer. |
-| F072 | One-click background service starter | Partial | Manual background log watcher controls; no separate service needed. |
+| F072 | One-click background service starter | Partial | One-click controls for local log monitoring, no separate background service. Auto-discovery may require choosing a log; real Windows paths unverified. |
 | F073 | Windows launcher (.bat) | Desktop equivalent | Installer Start menu shortcut replaces .bat; original archived. |
-| F074 | EXE / installer support (PyInstaller + Inno Setup) | Implemented | Successful Windows build #2 for prior commit; rebuild required for new features. |
+| F074 | EXE / installer support (PyInstaller + Inno Setup) | Implemented | Prior 0.7.0 Windows build passed; 0.8.0 source fixes six-tab frozen smoke, requires Qt and cryptography, records exact build provenance. Rebuild required. |
 | F075 | Health check | Implemented | Diagnostics workspace and privacy-minimal report. |
 | F076 | Demo / log replay mode | Implemented | Native file picker for bounded historical marker replay and synthetic demo; no changes to live state. |
 | F077 | Session export | Implemented | Explicit session journal JSON export; excludes chat/raw game logs. |
@@ -96,7 +96,7 @@ Baseline: uploaded 95-line feature checklist; supported runtime only. Browser-sp
 | F080 | Mining / salvage advisor | Implemented | Mining/salvage equipment ranking and manual profitability estimates. |
 | F081 | Loadout optimizer | Partial | Generation candidate optimizer; no comprehensive constraint model. |
 | F082 | Loadout simulator | Partial | Version-validated custom build generation and explicit scenario demand deltas for shield/quantum states; no resource-network simulation. |
-| F083 | Mission board | Partial | Persistent mission board with state transitions, estimates and native read-only table; actual game mission availability and payment unverified. |
+| F083 | Mission board | Implemented | Persistent manual board, validated lifecycle and native add/state controls; live mission availability/payment belong to separate integration requirements. Windows GUI validation pending. |
 | F084 | Rank tracker | Partial | Manual faction rank and progression summary from completed/failed missions; no RSI account synchronization. |
 | F085 | Threat warnings / threat levels by location | Partial | Expiring player reports in briefing and optional local reminders; no verified live/community threat feed. |
 | F086 | Repair reminders | Partial | Timestamped manual condition records, thresholds and optional local reminders; no live damage trigger. |
@@ -154,3 +154,26 @@ Baseline: uploaded 95-line feature checklist; supported runtime only. Browser-sp
 - Voice: explicitly confirmed session-limited hands-free wake/record/transcribe/submit cycle while the app is visible, local engine only, wake capture separated from manual PTT; slash commands remain review-only. Disarm stops recording/listening. Sequential pilot/gunner sample uses configured persona mappings; Stop speech cancels sequence. These GUI/audio paths require Windows/Qt and physical microphone validation. No voice-controlled game actions enabled.
 - Desktop: native read-only mission, engineering, pledge, fleet and knowledge tables; edits remain in existing Planner. Operations and Diagnostics are scrollable. Explicit full SQLite backup and SHA-256-verified restore with previous database recovery copy; backups contain private history and player data, not desktop settings/models. Use only trusted Co-Pilot backups; not an arbitrary database importer. CPU time and data-drive space report does not measure game FPS, GPU utilization or end-to-end model latency.
 - Validation: 145 passing tests, one Qt skip (146 total), syntax compile passed. Real loopback network and SQLite restore tested. No rebuilt installer; no audio, real Windows/Qt, live game, API or local LLM validation. Automated multicrew sync, actual telemetry, signed release distribution, full guided model setup and comprehensive game mechanics remain outstanding. No requirement promoted solely on the basis of a new fixture or adapter contract.
+
+## Feature-closure review — 0.8.0 preview
+
+All original 95 rows reviewed. F083 is promoted only to implemented at the **manual local mission-board** scope (native add and state changes, transactional lifecycle validation). The 51 remaining partial rows are explicitly grouped below by their principal closure dependency. This is not a waiver of the other dependencies in each row.
+
+| Closure dependency | Partial requirement IDs | Required evidence / work |
+|---|---|---|
+| Windows/LLM/voice/desktop execution | F003, F004, F020, F021, F024, F025, F051, F072 | Actual model, audio devices, overlay, and log discovery tests; no inferred hardware success. |
+| Knowledge source scope, quality, freshness and license | F009, F010, F011, F012, F013, F014, F016, F017, F095 | Enumerate provider categories, reconcile identity and unit definitions, confirm completeness, permission and live API behavior; finish full text acquisition and sync. |
+| Patch-specific gameplay models and training | F026, F027, F028, F029, F030, F031, F032, F033, F034, F065, F066, F081, F082, F090, F091, F092 | Verified game mechanics and reproducible scenarios; implement missing resource topology, broader optimization and guidance. |
+| Community market and mission/navigation data | F015, F039, F040, F041, F042, F043, F044 | Live UEX schema and timestamps, measured or documented route/fuel data, reputation and mission eligibility. |
+| Actual game events / state | F038, F046, F061, F085, F086, F088 | Sanitized real fixtures and supported observation interfaces; manual records remain explicitly manual. |
+| Account data formats and local player records | F060, F062, F063, F084 | Real redacted export samples and supported data sources, no RSI credentials or account scraping. |
+| Multicrew continuous synchronization | F089 | Durable identity and consent, reconnection and conflict handling, acceptance acknowledgment, real multi-host testing. |
+
+The eight integration-gated rows remain unchanged (F036, F037, F047, F050, F053, F054, F057, F058). Browser duplicates remain native equivalents. No automated game inputs are enabled.
+
+- Release blocker fixed: launch.py frozen smoke previously expected five tabs, while the current desktop has six. Smoke now checks ordered names, opens the loadout editor, exercises all five empty local dashboards, checks database health and instantiates crew identity keys.
+- Version raised to 0.8.0 in runtime and Inno Setup; manual Windows workflow requires Qt/cryptography imports before regression, retains strict vulnerability gate and records commit/run/attempt/version and unsigned status alongside installer checksum. No signing or publisher authenticity is claimed.
+- Native guided readiness checklist is available at first launch and Diagnostics. It checks local snapshot count, offline/model selection and required Whisper files without network requests or microphone activation. Explicit local import confirmation prevents unintended replacement. Model-response validation rejects empty/nontext replies.
+- Native mission board add/state controls use shared allowed-transition logic, and transition reads/writes occur within an immediate transaction. Other dashboard records remain edited through Planner.
+- Desktop worker references are held until finished callbacks run; overlapping operations and settings saves are rejected, typed questions retained while busy, stale dashboard contents cleared when switching views.
+- Local validation: 150 passing tests, one Qt skip (151 total), syntax compile passed. Expanded Qt regression is present but not executed locally. No new Windows build or live game test yet. All original feature rows remain auditable; no claims of full feature completion.

@@ -15,7 +15,13 @@ def launch():
             from sc_copilot.release import diagnostic_report
             app=QApplication([])
             window=Window()
-            assert window.tabs.count()==5
+            assert [window.tabs.tabText(i) for i in range(window.tabs.count())] == [
+                "Command deck", "Operations", "Settings", "Diagnostics", "Planner", "Dashboards"]
+            from sc_copilot.desktop_tools import dashboard
+            from sc_copilot.crew_peer import identity
+            assert len(identity()) == 2
+            for section in ("Missions", "Engineering", "Pledges", "Fleet", "Knowledge"):
+                assert dashboard(window.kb, section)[1] == []
             from sc_copilot.editor_qt import LoadoutEditor
             editor=LoadoutEditor(window.kb,window)
             editor.close()

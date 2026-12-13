@@ -53,6 +53,10 @@ def mission_tables(db):
     db.execute("CREATE TABLE IF NOT EXISTS mission_board (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, reward REAL NOT NULL, minutes REAL NOT NULL, faction TEXT NOT NULL, state TEXT NOT NULL, created REAL NOT NULL, changed REAL NOT NULL)")
 
 
+def mission_transitions(state):
+    return {'planned':('active','cancelled'),'active':('completed','failed','cancelled')}.get(state,())
+
+
 def mission_board(kb,verb,args):
     with kb.connect() as db:
         mission_tables(db)
@@ -63,10 +67,10 @@ def mission_board(kb,verb,args):
             return f'Saved manual mission #{cur.lastrowid} as planned.'
         if verb=='/mission-state' and len(args)==2:
             ident=int(args[0]); state=args[1]
+            db.execute('BEGIN IMMEDIATE')
             row=db.execute('SELECT state FROM mission_board WHERE id=?',(ident,)).fetchone()
             if not row:raise ValueError('Unknown mission ID.')
-            allowed={'planned':{'active','cancelled'},'active':{'completed','failed','cancelled'},'completed':set(),'failed':set(),'cancelled':set()}
-            if state not in allowed[row[0]]:raise ValueError('Invalid mission state transition.')
+            if state not in mission_transitions(row[0]):raise ValueError('Invalid mission state transition.')
             db.execute('UPDATE mission_board SET state=?,changed=? WHERE id=?',(state,time.time(),ident));return f'Mission #{ident}: {state} (player declared).'
         if args:raise ValueError('Invalid mission board arguments.')
         rows=db.execute('SELECT id,name,reward,minutes,faction,state FROM mission_board ORDER BY id DESC').fetchall()

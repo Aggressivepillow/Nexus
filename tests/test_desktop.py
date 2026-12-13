@@ -31,4 +31,16 @@ class DesktopTests(unittest.TestCase):
             self.assertEqual(w.plan_kind.count(),76)
             self.assertFalse(w.neural_enabled.isChecked())
             self.assertEqual(w.plan_args.text(),'')
+            self.assertEqual([w.tabs.tabText(i) for i in range(w.tabs.count())],['Command deck','Operations','Settings','Diagnostics','Planner','Dashboards'])
+            from PySide6.QtCore import QEventLoop,QTimer
+            import threading
+            started=threading.Event(); release=threading.Event(); results=[]
+            def work():
+                started.set();release.wait(2);return 'done'
+            self.assertTrue(w.run_job(work,results.append));self.assertTrue(started.wait(1))
+            w.question.setText('keep this question');w.ask();self.assertEqual(w.question.text(),'keep this question')
+            self.assertFalse(w.run_job(lambda:'unexpected'))
+            release.set();loop=QEventLoop();poll=QTimer();poll.setInterval(10)
+            poll.timeout.connect(lambda:loop.quit() if w.worker is None else None);poll.start();QTimer.singleShot(3000,loop.quit);loop.exec();poll.stop()
+            self.assertIsNone(w.worker);self.assertEqual(results,['done'])
             w.close(); app.processEvents()

@@ -15,7 +15,11 @@ jobs:
           python-version: '3.12'
       - run: pip install -r requirements-voice.txt 'pyinstaller>=6,<7' pip-audit
       - run: pip check
-      - run: python -m unittest discover -s tests -v
+      - name: Require Qt and run full regression suite
+        run: |
+          python -c "import PySide6, cryptography; from PySide6.QtWidgets import QApplication"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -m unittest discover -s tests -v
       - name: Dependency vulnerability report (release gate)
         run: pip-audit --strict
       - name: Package desktop app
@@ -38,6 +42,10 @@ jobs:
         shell: pwsh
         run: |
           pip freeze | Set-Content dist/installer/dependencies.txt
+          $version = python -c "from sc_copilot.release import VERSION; print(VERSION)"
+          if ($LASTEXITCODE -ne 0) { throw 'Version check failed' }
+          if (!(Test-Path "dist/installer/SC-CoPilot-Setup-$version.exe")) { throw 'Installer version mismatch' }
+          @{version=$version; commit=$env:GITHUB_SHA; run_id=$env:GITHUB_RUN_ID; attempt=$env:GITHUB_RUN_ATTEMPT; signed=$false} | ConvertTo-Json | Set-Content dist/installer/build-info.json
           Get-ChildItem dist/installer/*.exe | ForEach-Object { "$((Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower())  $($_.Name)" } | Set-Content dist/installer/SHA256SUMS.txt
       - uses: actions/upload-artifact@v4
         with:

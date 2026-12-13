@@ -1,4 +1,4 @@
-#define AppVersion "0.7.0"
+#define AppVersion "0.8.0"
 [Setup]
 AppId=SC-CoPilot-AI
 AppName=Star Citizen Co-Pilot AI

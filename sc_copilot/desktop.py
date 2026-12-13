@@ -153,6 +153,7 @@ class Window(QWidget):
         form.addRow(QLabel('Windows speech uses the default device; optional neural speech supports selected output. Ctrl+Enter toggles recording within this app.'))
         diag=QWidget();diag_scroll=QScrollArea();diag_scroll.setWidgetResizable(True);diag_scroll.setWidget(diag);tabs.addTab(diag_scroll,'Diagnostics'); dl=QVBoxLayout(diag)
         self.diagnostics=QPlainTextEdit(); self.diagnostics.setReadOnly(True); dl.addWidget(self.diagnostics)
+        button(dl,'Guided setup / readiness checklist',self.show_setup)
         button(dl,'Refresh diagnostics',self.check_health)
         button(dl,'Export privacy-minimal diagnostics',self.export_diagnostics)
         button(dl,'Check for stable app release (internet)',lambda:self.run_job(check_release,self.diagnostics.setPlainText))
@@ -199,8 +200,11 @@ class Window(QWidget):
         dash=QWidget(); tabs.addTab(dash,'Dashboards'); d=QVBoxLayout(dash)
         self.dashboard_kind=QComboBox(); self.dashboard_kind.addItems(['Missions','Engineering','Pledges','Fleet','Knowledge']); d.addWidget(self.dashboard_kind)
         self.dashboard_table=QTableWidget(0,0); self.dashboard_table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers); self.dashboard_table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Interactive); d.addWidget(self.dashboard_table)
-        self.dashboard_status=QLabel('Local records only; use Planner to edit.'); d.addWidget(self.dashboard_status)
+        self.dashboard_status=QLabel('Local records only. Refresh after changes; use Planner for other record edits.'); d.addWidget(self.dashboard_status)
+        self.dashboard_kind.currentTextChanged.connect(self.clear_dashboard)
         button(d,'Refresh selected dashboard',self.refresh_dashboard)
+        button(d,'Add manual mission',self.add_dashboard_mission)
+        button(d,'Change selected mission state',self.change_dashboard_mission)
         button(d,'Back up complete local database',self.backup_database)
         button(d,'Restore trusted local database backup',self.restore_database)
         button(d,'Generate individual crew identity',self.generate_peer_identity)
@@ -218,6 +222,18 @@ class Window(QWidget):
             self.tray.setContextMenu(menu); self.tray.activated.connect(lambda reason:self.showNormal() if reason==QSystemTrayIcon.ActivationReason.Trigger else None); self.tray.show()
         self.output.appendPlainText('Import a knowledge snapshot under Operations. Use Ollama or offline advisors. Voice is opt-in; select a local Whisper model folder under Settings. No audio is saved. /help lists commands.')
 
+    def show_setup(self):
+        from .setup import readiness
+        from .release import VERSION
+        model=self.model.text().strip(); performance=self.performance.currentText(); whisper=self.whisper_path.text().strip(); active=self.watcher is not None
+        self.tabs.setCurrentIndex(3)
+        def work():
+            rows=readiness(self.kb,model,performance,whisper,active)
+            return 'Co-Pilot '+VERSION+' — setup checklist\n\n'+'\n\n'.join(name+': '+state for name,state in rows)+'\n\nNext: Diagnostics → Import verified knowledge update; Settings → choose Offline or copy model setup command; Diagnostics → Check selected local model; Operations → optional game monitoring. Save settings after changes.'
+        self.run_job(work,self.diagnostics.setPlainText)
+    def clear_dashboard(self):
+        self.dashboard_table.clear(); self.dashboard_table.setRowCount(0); self.dashboard_table.setColumnCount(0)
+        self.dashboard_status.setText('Refresh to load selected local records.')
     def refresh_dashboard(self):
         from .desktop_tools import dashboard
         section=self.dashboard_kind.currentText()
@@ -230,6 +246,29 @@ class Window(QWidget):
         for i,row in enumerate(rows):
             for j,value in enumerate(row):table.setItem(i,j,QTableWidgetItem(str(value)))
         table.resizeColumnsToContents();self.dashboard_status.setText(f'{len(rows)} local rows shown (maximum 1000); not live game state.')
+    def add_dashboard_mission(self):
+        from .completion import mission_board
+        args=[]
+        for prompt in ('Mission name','Estimated reward (aUEC)','Estimated duration (minutes)','Faction / employer'):
+            val,ok=QInputDialog.getText(self,'Add manual mission',prompt)
+            if not ok:return
+            args.append(val.strip())
+        self.dashboard_kind.setCurrentText('Missions')
+        self.run_job(lambda:mission_board(self.kb,'/mission-add',args),self.dashboard_status.setText)
+    def change_dashboard_mission(self):
+        from .completion import mission_board, mission_transitions
+        if self.dashboard_kind.currentText()!='Missions' or self.dashboard_table.horizontalHeaderItem(0) is None or self.dashboard_table.horizontalHeaderItem(0).text()!='ID':
+            self.dashboard_status.setText('Refresh the Missions dashboard and select a mission row first.');return
+        row=self.dashboard_table.currentRow()
+        ident=self.dashboard_table.item(row,0) if row>=0 else None
+        state=self.dashboard_table.item(row,3) if row>=0 else None
+        if ident is None or state is None:
+            self.dashboard_status.setText('Select a mission row.');return
+        options=mission_transitions(state.text())
+        if not options:self.dashboard_status.setText('This mission is already closed.');return
+        selected,ok=QInputDialog.getItem(self,'Mission state','Player-declared next state',list(options),0,False)
+        mission_id=ident.text()
+        if ok:self.run_job(lambda:mission_board(self.kb,'/mission-state',[mission_id,selected]),self.dashboard_status.setText)
     def backup_database(self):
         from .desktop_tools import backup
         path,_=QFileDialog.getSaveFileName(self,'Choose new private backup file','','SQLite (*.sqlite)')
@@ -241,7 +280,7 @@ class Window(QWidget):
         digest,ok=QInputDialog.getText(self,'Verify trusted backup','Expected SHA-256 from trusted backup record')
         if not ok:return
         if QMessageBox.question(self,'Restore database?','Replaces knowledge, player data and conversation history. A pre-restore backup is created. Continue?')!=QMessageBox.StandardButton.Yes:return
-        if self.watcher or self.local_reminders.isChecked() or self.patch_schedule.isChecked() or (self.reminder_worker and self.reminder_worker.isRunning()):
+        if self.watcher or self.local_reminders.isChecked() or self.patch_schedule.isChecked() or self.reminder_worker is not None:
             self.dashboard_status.setText('Stop monitoring, reminders and scheduled patch checks before restore.');return
         self.disarm_conversation();self.run_job(lambda:restore(self.kb,path,digest.strip()),self.dashboard_status.setText)
     def generate_peer_identity(self):
@@ -343,7 +382,7 @@ class Window(QWidget):
         else:self.patch_timer.stop()
     def scheduled_patch_check(self):
         if not self.patch_schedule.isChecked() or time.monotonic()<self.next_patch_check:return
-        if self.worker and self.worker.isRunning():return
+        if self.worker is not None:return
         if self.wake_armed or self.recorder.stream is not None or (self.voice_worker and self.voice_worker.isRunning()):return
         self.next_patch_check=time.monotonic()+self.patch_interval.value()*3600
         self.discover_patch()
@@ -379,7 +418,7 @@ class Window(QWidget):
             try: self.output.appendPlainText(f'Exported {export_session(self.kb,path)} journal entries.')
             except (OSError,ValueError) as exc: QMessageBox.warning(self,'Export failed',str(exc))
     def open_loadout_editor(self):
-        if (self.worker and self.worker.isRunning()) or self.recorder.stream is not None or (self.voice_worker and self.voice_worker.isRunning()) or self.wake_armed:return
+        if self.worker is not None or self.recorder.stream is not None or (self.voice_worker and self.voice_worker.isRunning()) or self.wake_armed:return
         from .editor_qt import LoadoutEditor
         LoadoutEditor(self.kb,self).exec()
     def download_knowledge(self):
@@ -402,10 +441,11 @@ class Window(QWidget):
         QApplication.clipboard().setText('ollama pull '+model)
         self.voice_status.setText('Command copied. Install Ollama from its official site first; review and run in your terminal. No download started.')
     def save_settings(self):
+        if self.worker is not None:
+            self.voice_status.setText('Finish the active operation before saving settings.');return
         try:
             save(self.settings_path,dict(model=self.model.text().strip(),whisper_path=self.whisper_path.text().strip(),voice=self.voice.text().strip(),wake_phrase=self.wake_phrase.text().strip(),rate=self.rate.value(),volume=self.volume.value(),speak_replies=self.speak_replies.isChecked(),speak_alerts=self.speak_alerts.isChecked(),alerts=self.alerts.isChecked(),piper_executable=self.piper_executable.text(),piper_model=self.piper_model.text(),**{'piper_'+name:field.text() for name,field in self.piper_personas.items()}))
-            if not (self.worker and self.worker.isRunning()):
-                preferences(self.kb,'persona',self.persona.currentText()); preferences(self.kb,'performance',self.performance.currentText()); preferences(self.kb,'tools','on' if self.model_tools.isChecked() else 'off'); preferences(self.kb,'memory','on' if self.older_memory.isChecked() else 'off')
+            preferences(self.kb,'persona',self.persona.currentText()); preferences(self.kb,'performance',self.performance.currentText()); preferences(self.kb,'tools','on' if self.model_tools.isChecked() else 'off'); preferences(self.kb,'memory','on' if self.older_memory.isChecked() else 'off')
             self.voice_status.setText('Settings saved locally.')
         except Exception as exc: self.voice_status.setText('Settings not saved: '+type(exc).__name__)
     def run_command(self,command):
@@ -468,7 +508,7 @@ class Window(QWidget):
     def conversation_tick(self):
         if not self.isVisible() or time.monotonic()+60>self.conversation_deadline:
             self.disarm_conversation();return
-        if self.wake_armed or self.recorder.stream is not None or self.voice_worker is not None or (self.worker and self.worker.isRunning()) or self.question.text().strip() or self.speech.state()!=QProcess.ProcessState.NotRunning or (self.neural and self.neural.active) or self.dialogue_queue:return
+        if self.wake_armed or self.recorder.stream is not None or self.voice_worker is not None or self.worker is not None or self.question.text().strip() or self.speech.state()!=QProcess.ProcessState.NotRunning or (self.neural and self.neural.active) or self.dialogue_queue:return
         self.arm_wake()
     def start_dialogue(self):
         if self.wake_armed or self.recorder.stream is not None or self.voice_worker is not None:return
@@ -484,7 +524,7 @@ class Window(QWidget):
         if self.wake_armed:return
         self.wake_deadline=time.monotonic()+600; self.arm_wake()
     def arm_wake(self):
-        if self.wake_armed or self.recorder.stream is not None or (self.worker and self.worker.isRunning()) or self.voice_worker is not None:return
+        if self.wake_armed or self.recorder.stream is not None or self.worker is not None or self.voice_worker is not None:return
         if not self.whisper_path.text().strip():self.voice_status.setText('Select a local Whisper model first.'); return
         self.stop_speech()
         try:
@@ -517,7 +557,7 @@ class Window(QWidget):
         if self.recorder.stream is not None:self.finish_recording()
         else:self.begin_recording()
     def begin_recording(self):
-        if self.recorder.stream is not None or (self.worker and self.worker.isRunning()) or self.voice_worker is not None:return
+        if self.recorder.stream is not None or self.worker is not None or self.voice_worker is not None:return
         if not self.whisper_path.text().strip():
             self.voice_status.setText('Select a local Whisper model folder in Settings first.'); return
         self.wake_capture=False; self.stop_wake(); self.stop_speech()
@@ -624,33 +664,37 @@ class Window(QWidget):
             return f'Knowledge records: {count}\nOllama: {ollama}\nAudio capture dependency: {bool(importlib.util.find_spec("sounddevice"))}\nWhisper dependency: {bool(importlib.util.find_spec("faster_whisper"))}\nPlatform: {sys.platform}\nData: {DATA}\nGame monitor: {self.context}'
         self.run_job(work,self.diagnostics.setPlainText)
     def run_job(self, operation, callback=None):
-        if self.worker and self.worker.isRunning(): return
-        if self.recorder.stream is not None or (self.voice_worker and self.voice_worker.isRunning()):return
+        if self.worker is not None or self.recorder.stream is not None or self.voice_worker is not None:
+            self.voice_status.setText('Another operation is active; try again when it finishes.'); return False
         self.stop_wake() if self.wake_armed else None
         for b in self.buttons: b.setEnabled(False)
         self.worker=Worker(operation)
         self.worker.done.connect(callback or self.output.appendPlainText)
         self.worker.finished.connect(self.enable)
         self.worker.start()
+        return True
     def enable(self):
+        worker=self.worker; self.worker=None
+        if worker is not None: worker.deleteLater()
         for b in self.buttons: b.setEnabled(True)
     def ask(self):
-        if self.worker and self.worker.isRunning(): return
-        if self.recorder.stream is not None or (self.voice_worker and self.voice_worker.isRunning()):return
+        if self.worker is not None or self.recorder.stream is not None or self.voice_worker is not None:
+            self.voice_status.setText('Another operation is active; your question is retained.');return
         q=self.question.text().strip()
         if not q: return
         model=self.model.text().strip(); context=self.context
-        self.question.clear(); self.output.appendPlainText('\nYou: '+q)
         def work():
             profile=preferences(self.kb)
             return answer(q,self.kb,Ollama(model,profile.get('performance','light')),context)
-        self.run_job(work,self.show_reply)
+        if self.run_job(work,self.show_reply):
+            self.question.clear(); self.output.appendPlainText('\nYou: '+q)
     def show_reply(self,text):
         self.output.appendPlainText(text)
         if self.speak_replies.isChecked():self.speak(text)
     def import_kb(self):
         path,_=QFileDialog.getOpenFileName(self,'Import snapshot','','Knowledge (*.json *.zip)')
-        if path: self.run_job(lambda: f'Imported {self.kb.ingest(path)} records.')
+        if path and QMessageBox.question(self,'Replace knowledge?','Import this trusted local snapshot without an independently verified checksum? Existing knowledge and rollback history will be replaced; player data is retained.')==QMessageBox.StandardButton.Yes:
+            self.run_job(lambda: f'Imported {self.kb.ingest(path)} records.')
     def find_log(self):
         paths=discover_logs()
         if not paths:
@@ -661,7 +705,7 @@ class Window(QWidget):
         path,_=QFileDialog.getOpenFileName(self,'Select game log','','Logs (*.log);;All files (*)')
         if path: self.start_watch(path)
     def start_watch(self,path):
-        if self.worker and self.worker.isRunning():return
+        if self.worker is not None:return
         if not self.stop_watch(): return
         self.watcher=Watcher(path); self.watcher.state.connect(self.update_context); self.watcher.alert.connect(self.show_alert); self.watcher.observed.connect(self.record_event); self.watcher.start()
         self.output.appendPlainText('Read-only monitor started. Initial history does not produce notifications.')
@@ -677,12 +721,16 @@ class Window(QWidget):
         if enabled:self.reminder_timer.start();self.check_local_reminders()
         else:self.reminder_timer.stop()
     def check_local_reminders(self):
-        if not self.local_reminders.isChecked() or (self.worker and self.worker.isRunning()) or (self.reminder_worker and self.reminder_worker.isRunning()) or self.recorder.stream is not None or self.wake_armed:return
+        if not self.local_reminders.isChecked() or self.worker is not None or self.reminder_worker is not None or self.recorder.stream is not None or self.wake_armed:return
         from .completion import local_notices
         session=self.reminder_session
         self.reminder_worker=Worker(lambda:json.dumps(local_notices(self.kb),ensure_ascii=False))
         self.reminder_worker.done.connect(lambda text:self.deliver_local_reminders(text,session))
+        self.reminder_worker.finished.connect(self.release_reminder_worker)
         self.reminder_worker.start()
+    def release_reminder_worker(self):
+        worker=self.reminder_worker;self.reminder_worker=None
+        if worker is not None:worker.deleteLater()
     def deliver_local_reminders(self,text,session):
         if not self.local_reminders.isChecked() or session!=self.reminder_session:return
         try: notices=json.loads(text)
@@ -721,7 +769,7 @@ class Window(QWidget):
             self.timer.stop()
             try:self.recorder.stop()
             except Exception:pass
-        if (self.worker and self.worker.isRunning()) or (self.voice_worker and self.voice_worker.isRunning()) or (self.reminder_worker and self.reminder_worker.isRunning()):
+        if self.worker is not None or self.voice_worker is not None or self.reminder_worker is not None:
             self.output.appendPlainText('Please finish the current operation before closing.'); event.ignore()
             if self.local_reminders.isChecked():self.reminder_timer.start()
             if self.patch_schedule.isChecked():self.patch_timer.start()
@@ -739,6 +787,7 @@ def main():
     if not marker.exists():
         QMessageBox.information(window,'Welcome — first-run checklist',
             '1. Operations: import your knowledge snapshot.\n2. Install Ollama separately and pull qwen2.5:3b, or select Offline in Settings.\n3. Optional voice: select a complete local Whisper model folder.\n4. Optional monitoring: select Game.log.\nNo microphone, monitoring, downloads or cloud AI start automatically.')
+        window.show_setup()
         try:marker.write_text(VERSION,encoding='utf-8')
         except OSError:pass
     return app.exec()

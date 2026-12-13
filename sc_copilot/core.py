@@ -34,7 +34,9 @@ class Ollama:
             if len(raw)>2*1024*1024: raise ValueError('Local model response too large')
             payload=json.loads(raw)
             if not isinstance(payload,dict) or not isinstance(payload.get('message'),dict): raise ValueError('Malformed model response')
-            return payload['message']['content']
+            content=payload['message'].get('content')
+            if not isinstance(content,str) or not content.strip(): raise ValueError('Invalid model response content')
+            return content
 
 class Knowledge:
     def __init__(self, path):
