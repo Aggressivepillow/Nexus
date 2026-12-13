@@ -158,6 +158,16 @@ def command(kb, question):
         from .planner_catalog import help_text
         return help_text(tail.strip())
     try:
+        if verb=='/session-new' and not args:return kb.new_session()
+        if verb=='/session-summary' and not args:return kb.session_summary()
+        if verb=='/database-check' and not args:
+            from .integrity import check
+            return check(kb)
+        if verb=='/knowledge-search':
+            if len(args)!=3:raise ValueError('Use /knowledge-search category | exact version | search terms')
+            category,version,query=args
+            rows=kb.search(query,limit=10,category=category,version=version)
+            return '\n'.join(f'{name} [{ver}] — {source[:240]}\n{snippet[:500]}' for _,name,snippet,source,ver in rows) or 'No matching records in requested category and version; no fallback.'
         from .context_slots import command as context_command
         result=context_command(kb,verb,args)
         if result is not None:return result

@@ -121,9 +121,9 @@ def relevant_history(kb,question,limit=2):
     tokens=lambda v:set(re.findall(r'[\w-]{3,}',v.casefold()))-{'the','and','what','how','about','show','this','that','with','for','you','can','are','was'}
     query=tokens(question)
     if not query:return []
-    with kb.connect() as db:rows=db.execute('SELECT id,substr(question,1,4000),substr(answer,1,600) FROM history ORDER BY id DESC LIMIT 500').fetchall()
+    with kb.connect() as db:rows=db.execute('SELECT id,substr(question,1,4000),substr(answer,1,600) FROM history WHERE id>? ORDER BY id DESC LIMIT 500',(kb.scope_floor(db),)).fetchall()
     scores=[]
-    for i,q,a in rows[4:]:
+    for i,q,a in rows[2:]:
         n=len(query & tokens(q))
         if n:scores.append((n,i,q[:500],a[:600]))
     return [(q,a) for _,_,q,a in sorted(scores,reverse=True)[:limit]]

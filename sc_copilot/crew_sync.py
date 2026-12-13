@@ -1,10 +1,10 @@
 """Explicit cancellable private-LAN session. Pinned sender, no discovery or cloud.
-Outbound and inbound sessions can run on separate peers. No delivery acknowledgement.
+Outbound and inbound sessions can run on separate peers. Optional signed acceptance receipts; no persistent keys.
 """
 import socket
 import struct
 import time
-from .crew_peer import address, dec, packet, accept, read_exact, PORT
+from .crew_peer import address, dec, packet, accept, read_exact, PORT, receipt, verify_receipt
 from .crew_secure import cipher, MAX_PACKET
 from .operations import label
 from cryptography.exceptions import InvalidSignature
@@ -15,23 +15,31 @@ def duration(seconds, interval=5):
         raise ValueError('Session 1–600 seconds; interval 1–60 seconds.')
 
 
-def transmit(kb, host, private, group, sender, stop, *, seconds=600, interval=5, port=PORT):
+def transmit(kb, host, private, group, sender, stop, *, seconds=600, interval=5, port=PORT, receiver_public=None):
     duration(seconds,interval); host=address(host); dec(private); cipher(group); label(sender)
-    end=time.monotonic()+seconds; sent=failed=0
+    if receiver_public is not None:dec(receiver_public)
+    end=time.monotonic()+seconds; sent=failed=confirmed=unconfirmed=0
     while not stop.is_set() and time.monotonic()<end:
         token=packet(kb,private,group,sender)
         try:
             with socket.create_connection((host,port),timeout=min(2,max(.01,end-time.monotonic()))) as conn:
                 conn.sendall(struct.pack('!I',len(token))+token)
-            sent+=1
+                sent+=1
+                if receiver_public is not None:
+                    try:
+                        verify_receipt(token,read_exact(conn,64,min(end,time.monotonic()+2)),receiver_public)
+                        confirmed+=1
+                    except (OSError,ValueError):unconfirmed+=1
         except OSError:failed+=1
         stop.wait(max(0,min(interval,end-time.monotonic())))
-    return f'Crew outbound session finished: {sent} sent, {failed} connection failures. Receiver acceptance not confirmed.'
+    result=f'Crew outbound session finished: {sent} sent, {failed} connection failures.'
+    return result+(f' {confirmed} signed acceptances verified, {unconfirmed} unconfirmed.' if receiver_public is not None else ' Receiver acceptance not confirmed.')
 
 
-def listen(kb, host, group, public, stop, *, seconds=600, port=PORT, ready=None):
+def listen(kb, host, group, public, stop, *, seconds=600, port=PORT, ready=None, receiver_private=None):
     duration(seconds); host=address(host); dec(public); cipher(group)
-    end=time.monotonic()+seconds; accepted=rejected=0
+    if receiver_private is not None:dec(receiver_private)
+    end=time.monotonic()+seconds; accepted=rejected=receipts=receipt_failures=0
     with socket.socket(socket.AF_INET,socket.SOCK_STREAM) as listener:
         listener.bind((host,port)); listener.listen(2)
         if ready:ready.set()
@@ -47,5 +55,11 @@ def listen(kb, host, group, public, stop, *, seconds=600, port=PORT, ready=None)
                     token=read_exact(conn,n,deadline)
                     if stop.is_set():break
                     accept(kb,token,group,public);accepted+=1
+                    if receiver_private is not None:
+                        try:
+                            conn.settimeout(max(.01,min(2,end-time.monotonic())))
+                            conn.sendall(receipt(token,receiver_private));receipts+=1
+                        except OSError:receipt_failures+=1
                 except (ValueError,OSError,InvalidSignature,RecursionError):rejected+=1
-    return f'Crew inbound session finished: {accepted} authenticated updates, {rejected} rejected. Remote boards remain separate.'
+    result=f'Crew inbound session finished: {accepted} authenticated updates, {rejected} rejected. Remote boards remain separate.'
+    return result+(f' {receipts} receipts transmitted, {receipt_failures} receipt delivery failures.' if receiver_private is not None else '')

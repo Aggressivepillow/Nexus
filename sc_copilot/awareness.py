@@ -111,6 +111,22 @@ def notification(event):
     return None
 
 
+class NoticeGate:
+    """Bounded, session-local throttle; disconnect markers before build notices."""
+    PRIORITY={'disconnect':0,'build':1}
+    def __init__(self):self.last={}
+    def select(self,events,now):
+        latest={}
+        for event in events:
+            if event.kind in self.PRIORITY:latest[event.kind]=event
+        out=[]
+        for kind in sorted(latest,key=self.PRIORITY.get):
+            if now-self.last.get(kind,-1e9)<30:continue
+            self.last[kind]=now
+            out.append(notification(latest[kind]))
+        return out
+
+
 def process_status():
     """Windows process presence only, not authentication or in-game status."""
     if os.name!='nt': return 'unknown (Windows-only detection)'

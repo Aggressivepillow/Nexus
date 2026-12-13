@@ -49,3 +49,7 @@ Current feature-closure source: locally 239 tests, one Qt skip. New native picke
 ### Integration pass after Build #8
 
 Verified baseline run 49175166083 / beabec39ab9e15f827a897b2219fd4d902264ba5: 239 tests passed without skips (71.245 s), strict dependency audit no known vulnerabilities, frozen smoke and installer successful. Artifact 16701712905, SHA-256 of uploaded archive 0d671df87f184afc91a4b929c72709c054c3b3086b1f2533941ecefb6d93718e. New source requires 248 tests on Windows, strict audit, packaging and checksum verification. Local 247 passes, one Qt skip; see INTEGRATED-RELIABILITY.md. Remain preview until external and personal acceptance gates met.
+
+### Advanced integration successor validation
+
+Build #9 (run 49177273625, commit f87c341d62053196213b9c13c3acb34f83fa1654) passed 248/248 Windows tests, pip check, strict dependency audit, frozen smoke, installer and artifact. Artifact 16702514130; ZIP SHA-256 b7d8a69ba0eec50393f51f0a82bdefc9c825e87d8ec6609e4a6530baf97ca482. New source requires a fresh manual Windows workflow dispatch: do not reuse the older run. The new Qt tests exercise scheduled acquisition gating/cancellation and the 129-operation catalog; local Qt is unavailable. Independently verify installed startup, backup/restore, model and audio inference, physical crew receipt sessions, and provider connections before stable release. Explicit database integrity check does not replace recovery or independent security testing.

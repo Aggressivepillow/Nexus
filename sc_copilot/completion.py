@@ -117,6 +117,15 @@ def recommend(kb,include_registers=True):
         planned=db.execute("SELECT name FROM mission_board WHERE state='planned' ORDER BY created LIMIT 5").fetchall()
     if active:lines.append('Review active mission objectives: '+', '.join(n for n, in active))
     elif planned:lines.append('Review planned missions: '+', '.join(n for n, in planned))
+    if include_registers and p.get('ship') and p.get('goal'):
+        from .ship_advisor import readiness,ROLES
+        words=set(re.findall(r'[a-z]+',p['goal'].casefold()))
+        roles=[r for r in ROLES if r in words]
+        if 'trade' in words or 'trading' in words:roles=list(dict.fromkeys(roles+['hauling']))
+        if len(roles)==1:
+            try:lines.append(readiness(kb,p['ship'],roles[0]))
+            except ValueError:lines.append('Role-specific ship readiness unavailable: verify declared ship and snapshot identity.')
+        elif len(roles)>1:lines.append('Multiple goal roles declared; choose one before comparing ship readiness.')
     if include_registers and p.get('ship'):
         from .fleet_tools import command
         try:lines.append(command(kb,'/maintenance',[p['ship']]))

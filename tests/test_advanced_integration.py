@@ -1,0 +1,90 @@
+import io,json,socket,tempfile,threading,unittest
+from pathlib import Path
+from sc_copilot.core import Knowledge,answer
+from sc_copilot.gameplay import command
+from sc_copilot.intelligence import preferences
+from sc_copilot.sprint import relevant_history
+from sc_copilot.desktop_tools import backup,restore
+from sc_copilot.release import sha256_file
+from sc_copilot.crew_peer import identity,boards
+from sc_copilot.crew_secure import generate_key
+from sc_copilot.crew_sync import listen,transmit
+from sc_copilot.awareness import Event,NoticeGate
+from sc_copilot.wiki_refresh import fetch_category,export_categories_delta
+from sc_copilot.delta import apply_delta
+from sc_copilot.configurations import command as configuration
+
+
+class AdvancedIntegration(unittest.TestCase):
+    def setUp(self):
+        temp=tempfile.TemporaryDirectory();self.addCleanup(temp.cleanup);self.root=Path(temp.name)
+        self.kb=Knowledge(self.root/'db.sqlite')
+    def ingest(self,rows):
+        p=self.root/'data.json';p.write_text(json.dumps(rows));self.kb.ingest(p)
+    def test_rank_and_exact_filters(self):
+        self.ingest({'ships':[{'name':'Gladius','version':'v1'},{'name':'Gladius Valiant','version':'v2'},{'name':'Gladius','version':'v2'}], 'items_Shield':[{'name':'Gladius shield','version':'v2'}]})
+        self.assertEqual([x[1] for x in self.kb.search('tell me about Gladius',category='ships',version='v2')],['Gladius','Gladius Valiant'])
+        self.assertEqual(self.kb.search('Gladius',category='ships',version='v3'),[])
+        self.assertIn('no fallback',command(self.kb,'/knowledge-search ships | v3 | Gladius'))
+        self.assertIn('Advisor input',command(self.kb,'/knowledge-search ships | Unknown | Gladius'))
+    def test_observed_build_evidence_filter(self):
+        self.ingest({'ships':[{'name':'Gladius','version':'v.12345','marker':'good'},{'name':'Gladius','version':'v.54321','marker':'old'}]})
+        class Fake:
+            def chat(inner,messages):inner.messages=messages;return 'fixture answer'
+        p=Fake();r=answer('Tell me about Gladius',self.kb,p,'Log: readable; build ID: 12345;')
+        self.assertIn('v.12345',r);self.assertNotIn('v.54321',r);self.assertIn('exact observed-build filter: v.12345',p.messages[-1]['content'])
+    def test_session_scope_and_clear(self):
+        preferences(self.kb,'memory','on');preferences(self.kb,'ship','Gladius')
+        for i in range(5):self.kb.remember('Gladius old secret '+str(i),'old answer')
+        self.assertTrue(relevant_history(self.kb,'Gladius'))
+        self.assertIn('Prior exchanges retained',command(self.kb,'/session-new'))
+        reopened=Knowledge(self.kb.path);self.assertEqual(reopened.recent_context(),[]);self.assertEqual(relevant_history(reopened,'Gladius'),[])
+        self.assertEqual(preferences(reopened)['ship'],'Gladius');self.assertTrue(reopened.history())
+        class Fake:
+            def chat(inner,messages):inner.messages=messages;return 'fixture answer'
+        p=Fake();answer('Tell me about Gladius',reopened,p);self.assertNotIn('old secret',str(p.messages));self.assertIn('1 stored exchanges',command(reopened,'/session-summary'))
+        reopened.clear_history();reopened.remember('new','answer');self.assertEqual(reopened.recent_context(),[('new','answer')])
+    def test_backup_migration_and_integrity(self):
+        self.ingest({'ships':[{'name':'Test','version':'v1'}]});self.kb.remember('old','a')
+        with self.kb.connect() as db:db.execute('DROP TABLE conversation_scope')
+        p=self.root/'legacy.sqlite';backup(self.kb,p)
+        self.kb.new_session();self.kb.remember('new','a');restore(self.kb,p,sha256_file(p))
+        self.assertEqual(self.kb.recent_context(),[('old','a')]);self.assertIn('integrity-check passed',command(self.kb,'/database-check'))
+        self.kb.new_session();self.assertEqual(self.kb.recent_context(),[]);self.assertEqual(self.kb.search('Test')[0][1],'Test')
+        with self.kb.connect() as db:db.execute('DROP TABLE records')
+        self.assertIn('FAILED',command(self.kb,'/database-check'))
+    def test_recurring_signed_acceptance(self):
+        source=Knowledge(self.root/'source.sqlite');sp,sk=identity();rp,rk=identity();group=generate_key();ready=threading.Event();stop=threading.Event();out=[];errors=[]
+        with socket.socket() as sock:sock.bind(('127.0.0.1',0));port=sock.getsockname()[1]
+        def recv():
+            try:out.append(listen(self.kb,'127.0.0.1',group,sk,stop,seconds=5,port=port,ready=ready,receiver_private=rp))
+            except Exception as exc:errors.append(exc)
+        th=threading.Thread(target=recv);th.start()
+        try:
+            self.assertTrue(ready.wait(2));r=transmit(source,'127.0.0.1',sp,group,'Pilot',threading.Event(),seconds=2,interval=1,port=port,receiver_public=rk)
+            self.assertIn('2 signed acceptances verified, 0 unconfirmed',r)
+        finally:stop.set();th.join(4)
+        self.assertFalse(th.is_alive());self.assertFalse(errors);self.assertIn('2 receipts transmitted',out[0]);self.assertIn('Pilot',boards(self.kb))
+    def test_notification_priority_and_throttle(self):
+        gate=NoticeGate();events=[Event('build','12345','t'),Event('disconnect','30000','t'),Event('disconnect','30001','t'),Event('login','success','t')]
+        result=gate.select(events,10);self.assertEqual(len(result),2);self.assertIn('30001',result[0]);self.assertIn('12345',result[1]);self.assertEqual(gate.select(events,39),[]);self.assertEqual(len(gate.select(events,40)),2)
+    def test_reviewed_provider_acquisition(self):
+        self.ingest({'missions':[{'name':'Old','uuid':'A','version':'v1'}]})
+        class Opener:
+            def __init__(inner,raw):inner.raw=raw
+            def open(inner,*a,**k):return io.BytesIO(inner.raw)
+        bad=b'{"data":[],"data":[],"meta":{}}'
+        with self.assertRaisesRegex(ValueError,'Duplicate'):fetch_category('missions','v2',opener=Opener(bad))
+        raw=json.dumps({'data':[{'uuid':'A','name':'New','version':'v2'}],'meta':{'last_page':1,'total':1,'current_page':1}}).encode()
+        p=self.root/'proposal.json';self.assertIn('No knowledge changed',export_categories_delta(self.kb,['missions'],'v2',p,opener=Opener(raw)))
+        self.assertTrue(self.kb.search('Old'));self.assertFalse(self.kb.search('New'));apply_delta(self.kb,p,sha256_file(p));self.assertTrue(self.kb.search('New'))
+    def test_contextual_readiness(self):
+        self.ingest({'ships':[{'name':'Test','version':'v1','ports':[]}]});preferences(self.kb,'ship','Test');preferences(self.kb,'goal','salvage')
+        self.assertIn('salvage readiness',command(self.kb,'/recommend'))
+        preferences(self.kb,'goal','mining and salvage');self.assertIn('Multiple goal roles',command(self.kb,'/recommend'))
+    def test_stock_relative_leaf_rates(self):
+        def item(uid,rate):return {'name':uid,'uuid':uid,'version':'v1','type':'Shield','size':1,'required_tags':[],'resource_network':{'is_networked':True,'states':[{'name':'Online','deltas':[{'type':'Consumption','resource':'Power','rate':rate}]}]}}
+        port={'name':'L','type':'Shield','editable':True,'sizes':{'min':1,'max':1},'compatible_types':[{'type':'Shield'}],'port_tags':[],'equipped_item_uuid':'A'}
+        self.ingest({'ships':[{'name':'Test','version':'v1','ports':[port]}],'items_Shield':[item('A',4),item('B',2)]})
+        tree=json.dumps([{'port':'L','kind':'Shield','item':'uuid:B','children':[]}]);self.assertIn('Saved',configuration(self.kb,'/configuration-save',['Trial','Test',tree]))
+        report=command(self.kb,'/configuration-report Trial | combat');self.assertIn('1/1 selected components modeled',report);self.assertIn('power draw -2',report);self.assertIn('power +2; coolant +0',report)

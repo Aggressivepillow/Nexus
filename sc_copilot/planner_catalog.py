@@ -135,6 +135,10 @@ ENTRIES = (
     Entry('Profession operational plan', '/profession-plan', 'salvage | Vulture', 'Missions & professions', 'Local advisor'),
     Entry('Budget and capacity cargo basket', '/cargo-basket', 'JSON scenario', 'Trading & procurement', 'Local advisor'),
     Entry('Budget equipment candidate selection', '/equipment-budget', 'JSON candidate groups', 'Trading & procurement', 'Local advisor'),
+    Entry('Exact-version ranked knowledge search', '/knowledge-search', 'ships | exact patch | Gladius', 'Knowledge & exploration', 'Local advisor'),
+    Entry('Start new AI conversation session', '/session-new', '', 'Crew & player records', 'Changes local records'),
+    Entry('Review current session questions', '/session-summary', '', 'Crew & player records', 'Local advisor'),
+    Entry('Check SQLite and search index integrity', '/database-check', '', 'Knowledge & exploration', 'Local advisor'),
 )
 
 CATEGORIES = tuple(sorted({e.category for e in ENTRIES}))

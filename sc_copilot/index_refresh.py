@@ -2,7 +2,7 @@
 import hashlib,json,re,time,urllib.request
 from pathlib import Path
 from urllib.parse import urlencode
-from .core import NoRedirect
+from .core import NoRedirect, strict_small_json
 from .delta import fingerprint,LIMIT
 
 INDEXES={'commodities_index':('commodities',True,'uuid','name'),
@@ -24,7 +24,7 @@ def fetch_index(category,version='',*,opener=None,max_pages=200,pause=.25):
         with opener.open(req,timeout=30) as response:raw=response.read(16*1024*1024+1)
         transferred+=len(raw)
         if len(raw)>16*1024*1024 or transferred>LIMIT:raise ValueError('Index collection size limit exceeded.')
-        payload=json.loads(raw)
+        payload=strict_small_json(raw.decode("utf-8"), max_depth=64)
         if not isinstance(payload,dict) or not isinstance(payload.get('data'),list) or not isinstance(payload.get('meta'),dict):raise ValueError('Unexpected index schema.')
         m=payload['meta']; last,total=m.get('last_page'),m.get('total')
         if type(last) is not int or not 1<=last<=max_pages or type(total) is not int or total<=0 or m.get('current_page')!=page:raise ValueError('Invalid pagination; no index produced.')

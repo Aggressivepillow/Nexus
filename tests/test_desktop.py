@@ -35,7 +35,16 @@ class DesktopTests(unittest.TestCase):
             with patch.object(w,'run_job') as queue_run:
                 w.apply_queued_delta();queue_run.assert_not_called() # hidden window
             w.cancel_delta();self.assertIsNone(w.pending_delta)
-            self.assertEqual(w.plan_kind.count(),125)
+            self.assertIsNone(w.pending_acquisition)
+            w.pending_acquisition=('ships','v','not-used.json',0)
+            with patch.object(w,'run_job') as queue_run:
+                w.acquire_when_idle();queue_run.assert_not_called() # hidden window
+            with patch.object(w,'idle_for_maintenance',return_value=True), patch.object(w,'run_job',return_value=True) as queue_run:
+                w.acquire_when_idle();queue_run.assert_called_once()
+            self.assertIsNone(w.pending_acquisition)
+            w.pending_acquisition=('ships','v','not-used.json',0)
+            w.cancel_acquisition();self.assertIsNone(w.pending_acquisition)
+            self.assertEqual(w.plan_kind.count(),129)
             w.plan_search.setText('/joint-save')
             self.assertEqual(w.plan_kind.count(),1)
             self.assertEqual(w.plan_kind.currentData().verb,'/joint-save')
@@ -47,9 +56,9 @@ class DesktopTests(unittest.TestCase):
                 w.run_selected_plan();run.assert_called_once_with('/joint-save keep draft arguments')
                 w.plan_search.setText('zz-no-matching-advisor');self.assertEqual(w.plan_kind.count(),0)
                 w.run_selected_plan();self.assertEqual(run.call_count,1)
-            w.plan_search.clear();self.assertEqual(w.plan_kind.count(),125)
+            w.plan_search.clear();self.assertEqual(w.plan_kind.count(),129)
             w.plan_category.setCurrentText('Navigation & fuel');self.assertEqual(w.plan_kind.count(),11)
-            w.plan_category.setCurrentIndex(0);self.assertEqual(w.plan_kind.count(),125)
+            w.plan_category.setCurrentIndex(0);self.assertEqual(w.plan_kind.count(),129)
             self.assertIn("Loadout comparisons",[w.dashboard_kind.itemText(i) for i in range(w.dashboard_kind.count())])
             self.assertIn("Custom configurations",[w.dashboard_kind.itemText(i) for i in range(w.dashboard_kind.count())])
             self.assertFalse(w.neural_enabled.isChecked())

@@ -6,7 +6,7 @@ from PySide6.QtGui import QShortcut, QKeySequence
 from PySide6.QtWidgets import (QApplication,QWidget,QVBoxLayout,QHBoxLayout,QPlainTextEdit,QLineEdit,QPushButton,QLabel,QFileDialog,QInputDialog,QCheckBox,QTabWidget,QComboBox,QSpinBox,QFormLayout,QSystemTrayIcon,QMenu,QStyle,QMessageBox,QScrollArea,QTableWidget,QTableWidgetItem,QHeaderView)
 from .core import DATA, Knowledge, Ollama, answer, NoRedirect
 from .intelligence import preferences, clear_preferences, PERSONAS
-from .awareness import LogMonitor, discover_logs, notification, process_status
+from .awareness import LogMonitor, discover_logs, NoticeGate, process_status
 from .neural import model_for_persona
 from .voice import Recorder, Transcriber, devices, speech_command, speech_request, MAX_SECONDS, wake_command, wake_request
 from .settings import load, save
@@ -34,18 +34,14 @@ class Watcher(QThread):
     def __init__(self,path):
         super().__init__(); self.monitor=LogMonitor(path)
     def run(self):
-        ticks=0; process='unknown'; last_alert={}
+        ticks=0; process='unknown'; gate=NoticeGate()
         while not self.isInterruptionRequested():
             if ticks%10==0: process=process_status()
             events=self.monitor.poll()
             self.state.emit('Process: '+process+'; '+self.monitor.summary())
             for event in events:
                 self.observed.emit(event.kind,event.value)
-                message=notification(event)
-                if message:
-                    now=time.monotonic(); key=event.kind
-                    if now-last_alert.get(key,-1e9)>=30:
-                        last_alert[key]=now; self.alert.emit(message)
+            for message in gate.select(events,time.monotonic()):self.alert.emit(message)
             ticks+=1; self.msleep(1000)
 
 class Window(QWidget):
@@ -62,6 +58,8 @@ class Window(QWidget):
         self.context = 'Monitoring disabled.'
         self.worker = None
         self.pending_delta=None
+        self.pending_acquisition=None
+        self.acquisition_timer=QTimer(self);self.acquisition_timer.setInterval(60000);self.acquisition_timer.timeout.connect(self.acquire_when_idle)
         self.delta_timer=QTimer(self);self.delta_timer.setInterval(2000);self.delta_timer.timeout.connect(self.apply_queued_delta)
         self.peer_workers={}; self.peer_stops={}
         self.settings_path = DATA/'desktop-settings.json'
@@ -183,6 +181,8 @@ class Window(QWidget):
         self.patch_timer=QTimer(self); self.patch_timer.setInterval(60000); self.patch_timer.timeout.connect(self.scheduled_patch_check); self.next_patch_check=0.0
         self.patch_schedule.toggled.connect(self.toggle_patch_schedule)
         button(dl,'Export Wiki category patch update (internet)',self.export_wiki_update)
+        button(dl,'Schedule one reviewed Wiki acquisition (internet)',self.schedule_acquisition)
+        button(dl,'Cancel scheduled acquisition',self.cancel_acquisition)
         button(dl,'Export crew board (contains player names)',self.export_crew_file)
         button(dl,'Review shared crew board',self.review_crew_file)
         button(dl,'Generate encrypted crew key',self.generate_crew_key)
@@ -307,7 +307,7 @@ class Window(QWidget):
         digest,ok=QInputDialog.getText(self,'Verify trusted backup','Expected SHA-256 from trusted backup record')
         if not ok:return
         if QMessageBox.question(self,'Restore database?','Replaces knowledge, player data and conversation history. A pre-restore backup is created. Continue?')!=QMessageBox.StandardButton.Yes:return
-        if self.watcher or self.local_reminders.isChecked() or self.patch_schedule.isChecked() or self.reminder_worker is not None or self.pending_delta is not None:
+        if self.watcher or self.local_reminders.isChecked() or self.patch_schedule.isChecked() or self.reminder_worker is not None or self.pending_delta is not None or self.pending_acquisition is not None:
             self.dashboard_status.setText('Stop monitoring, reminders and scheduled patch checks before restore.');return
         self.disarm_conversation();self.run_job(lambda:restore(self.kb,path,digest.strip()),self.dashboard_status.setText)
     def generate_peer_identity(self):
@@ -364,9 +364,13 @@ class Window(QWidget):
         else:
             key=self.peer_input('Crew synchronization','Pinned sender public identity key')
         if not key:return
+        receipt_key=None
+        if QMessageBox.question(self,'Enable signed session receipts?','Both peers must enable receipts; sender pins receiver public key, receiver provides its private key.')==QMessageBox.StandardButton.Yes:
+            receipt_key=self.peer_input('Session receipts','Pinned receiver PUBLIC key' if direction=='outbound' else 'Your PRIVATE identity key',direction=='inbound')
+            if not receipt_key:return
         if QMessageBox.question(self,'Start crew synchronization?', 'For up to 10 minutes, send your declared crew board every five seconds, or listen on the selected private address for one pinned sender. Stop at any time. No internet exposure or game data access. Continue?')!=QMessageBox.StandardButton.Yes:return
         stop=threading.Event()
-        operation=(lambda:transmit(self.kb,host,key,group,sender,stop)) if direction=='outbound' else (lambda:listen(self.kb,host,group,key,stop))
+        operation=(lambda:transmit(self.kb,host,key,group,sender,stop,receiver_public=receipt_key)) if direction=='outbound' else (lambda:listen(self.kb,host,group,key,stop,receiver_private=receipt_key))
         worker=Worker(operation);self.peer_workers[direction]=worker;self.peer_stops[direction]=stop
         worker.done.connect(self.dashboard_status.setText)
         worker.finished.connect(self.finish_peer_sync)
@@ -767,12 +771,43 @@ class Window(QWidget):
         self.pending_delta=(path,digest);self.delta_timer.start();self.diagnostics.setPlainText('One approved delta queued; no changes yet.')
     def cancel_delta(self):
         self.delta_timer.stop();self.pending_delta=None;self.diagnostics.setPlainText('Queued delta cancelled. Already running operations are not interrupted.')
+    def idle_for_maintenance(self):
+        return not (not self.isVisible() or self.worker is not None or self.watcher or self.peer_workers or self.reminder_worker is not None or self.wake_armed or self.conversation_deadline>time.monotonic() or self.recorder.stream is not None or self.voice_worker is not None or self.question.text().strip() or self.speech.state()!=QProcess.ProcessState.NotRunning or (self.neural and self.neural.active) or self.dialogue_queue)
     def apply_queued_delta(self):
-        if self.pending_delta is None:return
-        if (not self.isVisible() or self.worker is not None or self.watcher or self.peer_workers or self.reminder_worker is not None or self.wake_armed or self.conversation_deadline>time.monotonic() or self.recorder.stream is not None or self.voice_worker is not None or self.question.text().strip() or self.speech.state()!=QProcess.ProcessState.NotRunning or (self.neural and self.neural.active) or self.dialogue_queue):return
+        if self.pending_delta is None or not self.idle_for_maintenance():return
         path,digest=self.pending_delta
         if self.run_job(lambda:f'Queued delta applied: {apply_delta(self.kb,path,digest)} replacement records.',self.diagnostics.setPlainText):
             self.delta_timer.stop();self.pending_delta=None
+    def schedule_acquisition(self):
+        import re
+        if self.pending_acquisition is not None:
+            self.diagnostics.setPlainText('One acquisition already scheduled. Cancel it first.');return
+        category,ok=QInputDialog.getText(self,'Schedule reviewed acquisition','Exact supported category (ships, locations, missions or items_TYPE):',text='ships')
+        if not ok:return
+        version,ok=QInputDialog.getText(self,'Schedule reviewed acquisition','Exact Wiki game-version code:')
+        if not ok:return
+        category,version=category.strip(),version.strip()
+        if not re.fullmatch(r'(?:ships|locations|missions|items_[A-Za-z0-9_]{1,80})',category) or not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9.\-]{0,79}',version):
+            self.diagnostics.setPlainText('Unsupported category or invalid exact version.');return
+        minutes,ok=QInputDialog.getInt(self,'Schedule reviewed acquisition','Delay before idle acquisition (minutes):',60,1,10080)
+        if not ok:return
+        path,_=QFileDialog.getSaveFileName(self,'New reviewed proposal filename','scheduled-delta.json','JSON (*.json)')
+        if not path:return
+        from pathlib import Path
+        if Path(path).exists():self.diagnostics.setPlainText('Choose a new proposal filename.');return
+        if QMessageBox.question(self,'Schedule provider download?',f'Once, after {minutes} minutes and when idle, contact Wiki for {category} [{version}] and export a proposal. No update is applied. Cancel before start; schedule ends on exit.')!=QMessageBox.StandardButton.Yes:return
+        self.pending_acquisition=(category,version,path,time.monotonic()+minutes*60)
+        self.acquisition_timer.start();self.diagnostics.setPlainText('Acquisition scheduled for this session; no data downloaded or changed yet.')
+    def cancel_acquisition(self):
+        self.acquisition_timer.stop();self.pending_acquisition=None
+        self.diagnostics.setPlainText('Scheduled acquisition cancelled. Already running operations are not interrupted.')
+    def acquire_when_idle(self):
+        if self.pending_acquisition is None:return
+        category,version,path,due=self.pending_acquisition
+        if time.monotonic()<due or not self.idle_for_maintenance() or self.pending_delta is not None:return
+        from .wiki_refresh import export_categories_delta
+        if self.run_job(lambda:export_categories_delta(self.kb,[category],version,path),self.diagnostics.setPlainText):
+            self.acquisition_timer.stop();self.pending_acquisition=None
     def verified_delta(self):
         path,_=QFileDialog.getOpenFileName(self,"Select trusted category delta","","JSON (*.json)")
         if not path:return
@@ -900,6 +935,7 @@ class Window(QWidget):
         self.kb.clear_history(); clear_preferences(self.kb); self.output.clear(); self.persona.setCurrentText("balanced"); self.performance.setCurrentText("light"); self.model_tools.setChecked(False); self.older_memory.setChecked(False)
     def closeEvent(self,event):
         self.delta_timer.stop();self.pending_delta=None
+        self.acquisition_timer.stop();self.pending_acquisition=None
         self.stop_peer_sync()
         if self.peer_workers:
             self.dashboard_status.setText("Stopping crew sessions; close again after they finish.");event.ignore();return

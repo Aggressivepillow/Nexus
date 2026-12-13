@@ -33,6 +33,27 @@ def load(db, name):
     return r,selected
 
 
+def stock_relative_rates(db, validated, selected):
+    """Only explicit non-nested leaf replacements with exact stock identity and rates."""
+    from .ship_advisor import unique_stock
+    from .weapon_advisor import exact_port
+    ships=query(db,'ships',validated['ship'])
+    if len(ships)!=1:raise ValueError('Stock ship identity unresolved.')
+    ship=ships[0];cache={};deltas=[];omitted=[]
+    for path,kind,item in selected:
+        if len(path)!=1 or kind not in ('PowerPlant','Cooler','Shield') or item.get('ports'):
+            omitted.append(path);continue
+        port=exact_port(ship.get('ports') or [],path[0])
+        if kind not in cache:cache[kind]=query(db,'items_'+kind)
+        stock=unique_stock(cache[kind],port,validated['version'])
+        if stock is None or stock.get('ports') or stock.get('type')!=kind:
+            omitted.append(path);continue
+        before,after=online(stock),online(item)
+        if before is None or after is None:omitted.append(path);continue
+        deltas.append((path,tuple(y-x for x,y in zip(before,after))))
+    return deltas,omitted
+
+
 def report(db, name, role):
     if role not in ROLES: raise ValueError('Choose role: '+', '.join(ROLES))
     r,selected=load(db,name); lines=[f'{name} — saved draft [{r["version"]}]; {role} review.',f'{len(selected)} explicit selections; {len(r["unspecified"])} unspecified port paths.']
@@ -58,6 +79,13 @@ def report(db, name, role):
     if known:
         lines.append('  Documented selected Online rates (arithmetic only): '+', '.join(f'{k} {sum(x[i] for x in known):g}' for i,k in enumerate(('power generation','power demand','coolant generation','coolant demand')))+f'; {len(rates)-len(known)} unresolved.')
     else: lines.append('  Selected Online resource rates unknown.')
+    deltas,omitted=stock_relative_rates(db,r,selected)
+    lines.append(f'Exact-stock relative Online rate changes: {len(deltas)}/{len(selected)} selected components modeled; {len(omitted)} excluded or unresolved. Only direct leaf power plants, coolers and shields.')
+    if deltas:
+        for path,d in deltas:
+            lines.append('  '+path[0]+': '+', '.join(f'{n} {v:+g}' for n,v in zip(('power gen','power draw','coolant gen','coolant draw'),d)))
+        totals=tuple(sum(d[i] for _,d in deltas) for i in range(4))
+        lines.append(f'  Known modeled net rate change: power {totals[0]-totals[1]:+g}; coolant {totals[2]-totals[3]:+g}. Not ship-wide margins or installed-state simulation.')
     lines.append('Recommendations: resolve unspecified ports and missing metrics first; compare explicit stock-relative /joint-plan scenarios separately; verify equipment ownership and use /configuration-budget before purchase. Whole-ship custom resource feasibility and installed status unknown.')
     return '\n'.join(lines)
 

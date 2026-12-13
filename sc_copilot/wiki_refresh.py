@@ -2,7 +2,7 @@
 import hashlib,json,re,urllib.request,time
 from urllib.parse import urlencode
 from pathlib import Path
-from .core import NoRedirect
+from .core import NoRedirect, strict_small_json
 from .delta import fingerprint,LIMIT
 
 BASE='https://api.star-citizen.wiki/api/vehicles'
@@ -17,7 +17,7 @@ def fetch_vehicles(version,*,opener=None,max_pages=100,pause=0.25):
         with opener.open(request,timeout=30) as response: raw=response.read(16*1024*1024+1)
         total_bytes+=len(raw)
         if len(raw)>16*1024*1024 or total_bytes>LIMIT:raise ValueError('Wiki response size limit exceeded.')
-        data=json.loads(raw)
+        data=strict_small_json(raw.decode("utf-8"), max_depth=64)
         if not isinstance(data,dict) or not isinstance(data.get('data'),list) or not isinstance(data.get('meta'),dict):raise ValueError('Unexpected Wiki response.')
         meta=data['meta']; count=meta.get('last_page'); expected=meta.get('total')
         if type(count) is not int or not 1<=count<=max_pages or type(expected) is not int or expected<=0 or meta.get('current_page')!=page:raise ValueError('Invalid or incomplete pagination metadata.')
@@ -66,7 +66,7 @@ def fetch_category(category,version,*,opener=None,max_pages=200,pause=0.25):
         with opener.open(req,timeout=30) as response:raw=response.read(16*1024*1024+1)
         size+=len(raw)
         if len(raw)>16*1024*1024 or size>LIMIT:raise ValueError('Wiki response exceeds size limit.')
-        data=json.loads(raw)
+        data=strict_small_json(raw.decode("utf-8"), max_depth=64)
         if not isinstance(data,dict) or not isinstance(data.get('data'),list) or not isinstance(data.get('meta'),dict):raise ValueError('Unexpected response.')
         meta=data['meta'];pages,count=meta.get('last_page'),meta.get('total')
         if type(pages) is not int or not 1<=pages<=max_pages or type(count) is not int or count<=0 or meta.get('current_page')!=page:raise ValueError('Empty or invalid pagination; no destructive update generated.')
@@ -111,7 +111,7 @@ def discover_default_version(*,opener=None):
     req=urllib.request.Request('https://api.star-citizen.wiki/api/game-versions?'+urlencode({'filter[is_default]':1,'page[size]':10}),headers={'Accept':'application/json','User-Agent':'SC-CoPilot/preview'})
     with opener.open(req,timeout=15) as response:raw=response.read(1024*1024+1)
     if len(raw)>1024*1024:raise ValueError('Version response exceeds limit.')
-    data=json.loads(raw)
+    data=strict_small_json(raw.decode("utf-8"), max_depth=64)
     if not isinstance(data,dict) or not isinstance(data.get('data'),list) or not isinstance(data.get('meta'),dict) or data['meta'].get('total')!=1 or len(data['data'])!=1:raise ValueError('Expected one provider default version.')
     row=data['data'][0]
     if not isinstance(row,dict) or row.get('is_default') is not True or not isinstance(row.get('code'),str) or not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9.\-]{0,79}',row['code']):raise ValueError('Invalid default version metadata.')
