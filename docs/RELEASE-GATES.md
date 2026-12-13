@@ -1,0 +1,28 @@
+# Release gate checklist — 0.7.0 preview
+
+Status: development preview. No production or anti-cheat approval. Windows and dependency/security verification remain release gates.
+
+## Build and verification
+1. In GitHub Actions select **Windows preview test and package**, Run workflow on the intended commit. This manual workflow may consume runner minutes. No automatic trigger. Inspect every step (pip check, unittest, pip-audit, package, frozen smoke, installer compile, checksums). Audit findings or infrastructure errors must be investigated; do not bypass a failure to distribute a stable release.
+2. Download the workflow artifact, verify the installer SHA-256 against its accompanying checksum from the same trusted run, extract fully, and inspect dependency versions. Hashes are integrity checks, not code signatures. Both installer and application are unsigned.
+3. Install as standard Windows x64 user; verify start menu, start, shutdown, restart, tray, overlay, uninstall, reinstall. Confirm uninstall does not remove the local application data folder SC-CoPilot; test with disposable data first. Check no microphone or log access before opt-in. Test with Windows Defender enabled; do not disable protection. No network calls until an explicit operation except independent prerequisites.
+4. First-run: import original snapshot, check count, run /ship Gladius, /compare Gladius | Arrow, /rank weapon | 3, profile, hangar, inventory; restart and confirm persistence. Verify invalid and incorrect-hash imports leave records unchanged. Verify diagnostics contain no personal data. Check empty/missing snapshots and broken databases.
+5. Ollama: install separately from official source and pull configured model; test complex grounded question, offline fallback when stopped, all profiles, latency, peak GPU/CPU/RAM and FPS vs same gameplay without companion. Check long inputs, bad model, timeout, prompt injection and untrusted evidence. Do not treat model citations as factual guarantees.
+6. Voice: install local model folder, test mic permissions/device selection, capture/transcription review, wake opt-in and disarm, stop speech, tray hide, close during operations, default output, offline behavior. Verify recorded audio isn't written to disk or sent over network. Model download and redistribution licenses require review.
+7. Game: obtain sanitized actual Game.log samples for supported channels, validate build/login/disconnect patterns, rotation, no alert replay, missing log and stale snapshot warnings. Verify process detection against game launch/exit. No game memory, injection or input automation. Review current game terms and seek clarification from CIG before expanded integrations. No live shield/fuel/velocity/location inference from these log markers.
+8. Market: explicitly request UEX prices; validate endpoint/schema/terms, missing data, throttling, errors, current patch and timestamp. Never represent community prices as guaranteed.
+9. Release: choose a stable version only after fixes and review; tag matching source, attach exact build artifacts with hashes and changelog, confirm redistribution permissions, audit dependency lock and artifact provenance, arrange Authenticode signing if feasible. Stable-release checker only detects numeric stable tags; preview remains a manual artifact.
+
+## Open implementation backlog
+- Full validated loadout compatibility (including bespoke ports, mounts, power/cooling and availability), actual route graph, mission chaining and combat simulation.
+- Structured telemetry from a stable supported interface; active ship, location, shields, fuel and mission state remain unknown unless provided explicitly. Multicrew shared session and detailed exploration features remain open.
+- Global push-to-talk, continuous wake mode, independent audio output selection, neural TTS, per-personality voice mapping, full graphical loadout editor.
+- First-run guided model installation beyond checklist, automated signed update delivery, incremental/patch-aware knowledge sync, official data-source validation, crash monitoring beyond privacy-minimal startup failure type.
+- Full independent security review, dependency vulnerability scan on clean Windows runner, package/SBOM/license audit, code signing, hardware and actual game validation. No automated install of releases or game commands.
+
+## Targeted static review (supported runtime only)
+- Local model HTTP uses fixed loopback, no proxies/redirects, finite timeout and response cap; explicit UEX and GitHub requests are bounded, external services remain unverified. No external LLM or automatic update download.
+- SQLite queries are parameterized in reviewed search/import paths; import is transactional, no ZIP extraction to arbitrary paths. Local snapshot parsing can consume substantial memory; untrusted datasets remain a risk. Hash validation does not establish publisher identity.
+- Voice launches fixed scripts via QProcess and sends JSON over stdin; no interpolation into executable code. Microphone opt-in, temporary in-memory samples. Windows runtime, dependency behavior and filesystem permissions require further validation.
+- No automatic game input, memory or process injection in supported runtime; archived legacy files are excluded from packaging and not security-reviewed for execution. Startup logging records exception type only; does not cover all asynchronous or native crashes.
+- Local data stored under application data with normal OS permissions, not separately encrypted. LLM output is untrusted and not permitted to invoke system commands. No independent penetration test performed.
