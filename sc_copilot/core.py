@@ -52,13 +52,14 @@ def adaptive_mode(selected,available):
 
 def bounded_prompt(messages,ctx,predict):
     """Conservative UTF-8 input-byte heuristic, not a model tokenizer."""
-    if len(messages)<2:raise ValueError('Expected system and current user messages')
+    if not messages:raise ValueError('Expected at least one message')
     # Reserve output, template overhead and a margin. Preserve system and
     # current request in full; discard only complete optional middle messages.
     budget=max(0,ctx-predict-256)
     def cost(msg):return len(msg['content'].encode('utf-8'))+32
-    required=cost(messages[0])+cost(messages[-1])
+    required=cost(messages[0])+(cost(messages[-1]) if len(messages)>1 else 0)
     if required>budget:raise ValueError('Prompt exceeds conservative input budget')
+    if len(messages)==1:return list(messages)
     kept=[];remaining=budget-required
     for msg in reversed(messages[1:-1]):
         size=cost(msg)
