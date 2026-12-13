@@ -52,3 +52,7 @@ See [SHIP-ADVISORS.md](SHIP-ADVISORS.md) for role-readiness reports, stock-relat
 ## Joint loadout comparison and procurement
 
 Use the six joint-plan operations in Planner and the **Loadout comparisons** dashboard for saved, historical comparisons. See [JOINT-LOADOUT.md](JOINT-LOADOUT.md) for the objective, margin and change limits, and explicit shopping-list review workflow. No equipment is applied or purchased; review in-game availability and compatibility.
+
+### Outage and shield recovery advisors
+
+Use the Planner's five new redundancy/recovery operations to inspect stock or revalidated saved joint loadouts. See [Engineering outage and shield recovery advisors](REDUNDANCY.md) for exact commands, limits and assumptions. These are read-only scenarios, not live ship telemetry.
