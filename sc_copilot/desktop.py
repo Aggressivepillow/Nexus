@@ -165,6 +165,9 @@ class Window(QWidget):
         button(dl,'Roll back latest category update',self.rollback_knowledge)
         button(dl,'Show knowledge update history',lambda:self.run_command('/update-history'))
         button(dl,'Export commodity / lore metadata index (internet)',self.export_metadata_index)
+        button(dl,'Wiki detail coverage (offline)',self.provider_detail_coverage)
+        button(dl,'Export selected Wiki details (internet)',self.export_provider_details)
+        button(dl,'Probe Wiki and UEX connectivity (internet)',self.probe_providers)
         self.patch_schedule=QCheckBox('Check provider patch periodically while app is open (session only)'); dl.addWidget(self.patch_schedule)
         self.patch_interval=QSpinBox(); self.patch_interval.setRange(1,168); self.patch_interval.setValue(24); self.patch_interval.setSuffix(' hours'); dl.addWidget(self.patch_interval)
         self.patch_timer=QTimer(self); self.patch_timer.setInterval(60000); self.patch_timer.timeout.connect(self.scheduled_patch_check); self.next_patch_check=0.0
@@ -401,6 +404,33 @@ class Window(QWidget):
         path,_=QFileDialog.getSaveFileName(self,'Export metadata for review','metadata-delta.json','JSON (*.json)')
         if path and QMessageBox.question(self,'Download metadata?','Fetch provider metadata only; original records are retained. Continue?')==QMessageBox.StandardButton.Yes:
             self.run_job(lambda:export_index(self.kb,category,version.strip(),path),self.diagnostics.setPlainText)
+    def provider_detail_coverage(self):
+        from .provider_details import DETAILS,coverage_text
+        category,ok=QInputDialog.getItem(self,'Local detail coverage','Detail collection:',list(DETAILS),0,False)
+        if not ok:return
+        version=''
+        if DETAILS[category][3]:
+            version,ok=QInputDialog.getText(self,'Requested version','Exact Wiki game-version code:')
+            if not ok:return
+        self.run_job(lambda:coverage_text(self.kb,category,version.strip()),self.diagnostics.setPlainText)
+    def export_provider_details(self):
+        from .provider_details import DETAILS,export_details
+        category,ok=QInputDialog.getItem(self,'Selected Wiki details','Detail collection:',list(DETAILS),0,False)
+        if not ok:return
+        ids,ok=QInputDialog.getText(self,'Provider IDs','Exact IDs from the provider index, comma-separated (1–20):')
+        if not ok:return
+        version=''
+        if DETAILS[category][3]:
+            version,ok=QInputDialog.getText(self,'Requested version','Exact Wiki game-version code:')
+            if not ok:return
+        path,_=QFileDialog.getSaveFileName(self,'Export reviewed details','detail-delta.json','JSON (*.json)')
+        if path and QMessageBox.question(self,'Fetch selected details?','Fetch selected public records for personal use. Credit Star Citizen Wiki API; original archives remain unchanged. Review before applying. Continue?')==QMessageBox.StandardButton.Yes:
+            self.run_job(lambda:export_details(self.kb,category,[x.strip() for x in ids.split(',') if x.strip()],version.strip(),path),self.diagnostics.setPlainText)
+    def probe_providers(self):
+        from .provider_details import probe_providers
+        commodity,ok=QInputDialog.getText(self,'Public API check','Commodity to request from UEX (no player records sent):',text='Gold')
+        if ok and commodity.strip() and QMessageBox.question(self,'Contact public providers?','Check Wiki default version and request UEX prices for this commodity? No local records will be changed.')==QMessageBox.StandardButton.Yes:
+            self.run_job(lambda:probe_providers(commodity.strip()),self.diagnostics.setPlainText)
     def discover_patch(self):
         from .wiki_refresh import discover_default_version
         from .completion import refresh_plan

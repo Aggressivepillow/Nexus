@@ -71,7 +71,10 @@ def boards(kb):
     for fp,sender,created,body in rows:
         lines.append(f'{sender} [{fp[:16]}]')
         if time.time()-created>TTL:lines.append('Expired; readiness unknown');continue
-        lines.extend(f'{role}: {player} — {state or "unknown"}' for role,player,state,_ in json.loads(body))
+        # A recently transmitted board does not refresh old readiness observations.
+        for role,player,state,observed in json.loads(body):
+            fresh = observed is not None and 0 <= time.time()-observed <= TTL
+            lines.append(f'{role}: {player} — {state if state and fresh else "unknown (no fresh readiness observation)"}')
     return '\n'.join(lines if rows else lines+['No peer boards.'])
 
 def address(host):
