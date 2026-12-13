@@ -144,7 +144,10 @@ def command(kb, question):
     try:
         from .operations import command as plan_command, HELP as PLAN_HELP
         from .advanced import command as advanced_command, HELP as ADVANCED_HELP
-        if verb=='/help': return HELP+'; '+PLAN_HELP+'; '+ADVANCED_HELP+'; /generation-plan ship | total power target | total cooling target'
+        from .player_tools import command as player_command, HELP as PLAYER_HELP
+        player=player_command(kb,verb,args)
+        if player is not None: return player
+        if verb=='/help': return PLAYER_HELP+'; '+HELP+'; '+PLAN_HELP+'; '+ADVANCED_HELP+'; /generation-plan ship | total power target | total cooling target'
         if verb=='/generation-plan':
             from .optimizer import generation_plan
             if len(args)!=3: raise ValueError('Use /generation-plan ship | power target | cooling target')

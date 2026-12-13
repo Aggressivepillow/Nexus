@@ -3,8 +3,10 @@ import re
 import json
 
 PERSONAS = {'balanced': 'Clear, friendly and practical.', 'military': 'Concise tactical briefing; no invented facts.', 'technical': 'Precise engineering terms and assumptions.', 'immersive': 'In-universe flight companion; label fiction and uncertainty.'}
+PERSONAS.update({'abathur':'Clipped analytical science-fiction delivery, original wording.', 'cyberpunk':'Neon-noir technical tone, original wording.', 'casual':'Relaxed conversational delivery.', 'engineer':'Practical engineering specialist.', 'veteran':'Experienced pilot, restrained and practical.', 'netrunner':'Technical operations specialist, original wording.'})
+TRAITS = {'formality','humor','verbosity','confidence','role'}
 PROFILES = {'light': (4096, 350, '0'), 'balanced': (8192, 650, '1m'), 'quality': (12288, 1000, '3m'), 'offline': (0, 0, '0')}
-FIELDS = {'ship': 100, 'location': 100, 'goal': 300, 'persona': 20, 'performance': 20}
+FIELDS = {'ship': 100, 'location': 100, 'goal': 300, 'persona': 20, 'performance': 20, 'explore': 3, **{k:20 for k in TRAITS}}
 
 
 def preferences(kb, key=None, value=None):
@@ -16,6 +18,9 @@ def preferences(kb, key=None, value=None):
                 value = value.strip()
                 if len(value)>FIELDS[key] or any(ord(c)<32 for c in value): raise ValueError('Invalid preference value.')
                 if key=='persona' and value and value not in PERSONAS: raise ValueError('Unknown personality.')
+                if key=='explore' and value and value not in ('on','off'): raise ValueError('Explore must be on or off.')
+                if key in TRAITS and value and value not in ('low','medium','high') and key!='role': raise ValueError('Trait level must be low, medium or high.')
+                if key=='role' and value and value not in ('pilot','engineer','gunner','medic','trader','explorer'): raise ValueError('Choose a supported role.')
                 if key=='performance' and value and value not in PROFILES: raise ValueError('Unknown performance mode.')
                 if value: db.execute('INSERT INTO preferences VALUES (?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value',(key,value))
                 else: db.execute('DELETE FROM preferences WHERE key=?',(key,))
@@ -29,6 +34,8 @@ def clear_preferences(kb):
 
 
 def control(kb, question):
+    if question.lower().strip() in ('explore on','explore off','/explore-mode on','/explore-mode off'):
+        mode=question.split()[-1].lower(); preferences(kb,'explore',mode); return 'Explore mode '+mode+'. Rumor framing never invents discoveries.'
     if question == '/profile': return json.dumps(preferences(kb), ensure_ascii=False) or '{}'
     if question == '/profile-clear':
         clear_preferences(kb); return 'Player preferences cleared.'

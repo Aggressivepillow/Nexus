@@ -4,7 +4,7 @@ from PySide6.QtCore import QThread, Signal, QTimer, QProcess, Qt
 from PySide6.QtGui import QShortcut, QKeySequence
 from PySide6.QtWidgets import (QApplication,QWidget,QVBoxLayout,QHBoxLayout,QPlainTextEdit,QLineEdit,QPushButton,QLabel,QFileDialog,QInputDialog,QCheckBox,QTabWidget,QComboBox,QSpinBox,QFormLayout,QSystemTrayIcon,QMenu,QStyle,QMessageBox,QScrollArea)
 from .core import DATA, Knowledge, Ollama, answer, NoRedirect
-from .intelligence import preferences, clear_preferences
+from .intelligence import preferences, clear_preferences, PERSONAS
 from .awareness import LogMonitor, discover_logs, notification, process_status
 from .neural import model_for_persona
 from .voice import Recorder, Transcriber, devices, speech_command, speech_request, MAX_SECONDS, wake_command, wake_request
@@ -100,6 +100,9 @@ class Window(QWidget):
         self.overlay=QWidget(None,Qt.WindowType.Tool | Qt.WindowType.WindowStaysOnTopHint | Qt.WindowType.WindowDoesNotAcceptFocus)
         self.overlay.setWindowTitle('SC Co-Pilot status'); self.overlay.resize(420,120); self.overlay.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating)
         overlay_layout=QVBoxLayout(self.overlay); self.overlay_text=QLabel(self.context); self.overlay_text.setWordWrap(True); overlay_layout.addWidget(self.overlay_text)
+        button(ol,'Import normalized hangar JSON',self.import_hangar_file)
+        button(ol,'Export session journal (JSON)',self.export_session_file)
+        button(ol,'Daily briefing',lambda:self.run_command('/daily-briefing'))
         button(ol,'Show / hide companion overlay',self.toggle_overlay,False); ol.addStretch()
         settings_tab=QWidget(); scroll=QScrollArea(); scroll.setWidgetResizable(True); scroll.setWidget(settings_tab); tabs.addTab(scroll,'Settings'); form=QFormLayout(settings_tab)
         self.model=QLineEdit(settings['model']); form.addRow('Ollama model',self.model)
@@ -128,7 +131,7 @@ class Window(QWidget):
         self.speak_alerts=QCheckBox('Speak enabled game notifications'); self.speak_alerts.setChecked(settings['speak_alerts']); form.addRow(self.speak_alerts)
         test=QPushButton('Test voice'); test.clicked.connect(lambda:self.speak('Co-pilot voice systems online.')); form.addRow(test)
         profile=preferences(self.kb)
-        self.persona=QComboBox(); self.persona.addItems(['balanced','military','technical','immersive']); self.persona.setCurrentText(profile.get('persona','balanced')); form.addRow('Personality',self.persona)
+        self.persona=QComboBox(); self.persona.addItems(list(PERSONAS)); self.persona.setCurrentText(profile.get('persona','balanced')); form.addRow('Personality',self.persona)
         self.performance=QComboBox(); self.performance.addItems(['light','balanced','quality','offline']); self.performance.setCurrentText(profile.get('performance','light')); form.addRow('Performance',self.performance)
         apply=QPushButton('Save settings'); apply.clicked.connect(self.save_settings); form.addRow(apply)
         form.addRow(QLabel('Windows speech uses the default device; optional neural speech supports selected output. Ctrl+Enter toggles recording within this app.'))
@@ -165,6 +168,18 @@ class Window(QWidget):
             self.tray.setContextMenu(menu); self.tray.activated.connect(lambda reason:self.showNormal() if reason==QSystemTrayIcon.ActivationReason.Trigger else None); self.tray.show()
         self.output.appendPlainText('Import a knowledge snapshot under Operations. Use Ollama or offline advisors. Voice is opt-in; select a local Whisper model folder under Settings. No audio is saved. /help lists commands.')
 
+    def import_hangar_file(self):
+        from .player_tools import import_hangar
+        path,_=QFileDialog.getOpenFileName(self,'Select normalized hangar export','','JSON (*.json)')
+        if path:
+            try: self.output.appendPlainText(import_hangar(self.kb,path))
+            except (OSError,ValueError) as exc: QMessageBox.warning(self,'Import failed',str(exc))
+    def export_session_file(self):
+        from .player_tools import export_session
+        path,_=QFileDialog.getSaveFileName(self,'Export private session journal','session-journal.json','JSON (*.json)')
+        if path:
+            try: self.output.appendPlainText(f'Exported {export_session(self.kb,path)} journal entries.')
+            except (OSError,ValueError) as exc: QMessageBox.warning(self,'Export failed',str(exc))
     def open_loadout_editor(self):
         if (self.worker and self.worker.isRunning()) or self.recorder.stream is not None or (self.voice_worker and self.voice_worker.isRunning()) or self.wake_armed:return
         from .editor_qt import LoadoutEditor
