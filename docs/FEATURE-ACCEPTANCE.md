@@ -257,3 +257,7 @@ F032/F082: stock and revalidated saved joint candidate single-component outage s
 - F089: strict authenticated JSON validation for both file and signed LAN crew packets. F021, F024–F025, F051: audio buffer cleanup on failures, bounded transcription output; hardware not tested.
 - F047, F076: explicit structured JSON observation replay, with strict chronology and coverage; no live telemetry, state changes or alerts.
 - Local 238 tests passed, one Qt test skipped (239 total), full snapshot imported (19,139 rows), syntax compilation passed. Local cryptography 46.0.4 is not the Windows release requirement.
+
+### Integration reliability evidence (post-Build #8)
+
+See [Integrated reliability](INTEGRATED-RELIABILITY.md): explicit incremental delta preview and idle queue (F009/F016), versioned entity lookup (F010/F011/F012/F014), selected resource group coverage (F017/F030/F031/F032), named declared context presets (F003/F062), one-shot signed receipts (F089), hide-to-tray disarm (F051), overlay opacity (F004), historical replay changes (F047), and exclusive diagnostic output. All 95 original rows retain their existing classification: these additions do not meet all external acceptance criteria. Build #8 passed 239/239 tests and strict audit; current source 247 local passes / 248 total, Qt pending.

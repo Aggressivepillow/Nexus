@@ -5,6 +5,7 @@ import tempfile
 from pathlib import Path
 DEFAULTS = dict(model='qwen2.5:3b', whisper_path='', voice='', wake_phrase='hey copilot', rate=0, volume=80, speak_replies=False, speak_alerts=False, alerts=False, piper_executable='', piper_model='', piper_balanced='', piper_military='', piper_technical='', piper_immersive='')
 
+DEFAULTS['overlay_opacity']=100
 DEFAULTS.update({'piper_'+name:'' for name in ('abathur','cyberpunk','casual','engineer','veteran','netrunner')})
 
 def validate(raw):
@@ -16,6 +17,7 @@ def validate(raw):
             if isinstance(val,str) and len(val)>4096: continue
             if key=='rate' and not -10<=val<=10: continue
             if key=='volume' and not 0<=val<=100: continue
+            if key=='overlay_opacity' and not 30<=val<=100:continue
             result[key]=val
     return result
 

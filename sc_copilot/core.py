@@ -130,14 +130,15 @@ class Knowledge:
                 raise ValueError('Empty knowledge snapshot')
         return count
     def search(self, query, limit=6):
-        words = re.findall(r'\w+', query.lower())
+        words = re.findall(r'\w+', query.casefold())
         stop = {'what','is','the','a','an','for','of','in','can','i','my','how','to','and','me','tell','about','which','are','best'}
         terms = list(dict.fromkeys(w for w in words if w not in stop))[:16]
         if not terms:
             return []
+        limit=max(1,min(20,int(limit)))
         expression = ' OR '.join('"'+w+'"' for w in terms)
         with self.connect() as db:
-            return db.execute('SELECT category,name,snippet(records,2,"",""," … ",48),source,version FROM records WHERE records MATCH ? ORDER BY CASE WHEN lower(name)=? THEN 0 ELSE 1 END, bm25(records,2,12,1,0,0) LIMIT ?', (expression, " ".join(terms),limit)).fetchall()
+            return db.execute('SELECT category,name,snippet(records,2,"",""," … ",48),source,version FROM records WHERE records MATCH ? ORDER BY CASE WHEN lower(name)=? THEN 0 WHEN lower(name)=? THEN 1 ELSE 2 END, bm25(records,2,12,1,0,0), rowid LIMIT ?', (expression, query.strip().lower(), " ".join(terms),limit)).fetchall()
     def remember(self, question, answer):
         with self.connect() as db:
             db.execute('INSERT INTO history(question,answer) VALUES (?,?)',(question,answer))

@@ -91,3 +91,17 @@ def diagnostic_report(kb):
     return {'app_version':VERSION,'platform':platform.system(),'architecture':platform.machine(),
             'python':platform.python_version(),'sqlite':sqlite3.sqlite_version,'records':count,
             'database_ok':health,'optional_dependencies':{name:importlib.util.find_spec(name) is not None for name in ('sounddevice','faster_whisper','PySide6')}}
+
+
+def export_diagnostics(kb,path):
+    """Exclusive atomic export: never overwrite existing files or disclose raw records."""
+    import os
+    path=Path(path).resolve()
+    if path==kb.path.resolve():raise ValueError('Diagnostic output cannot replace database.')
+    fd,temp=tempfile.mkstemp(prefix='.diagnostic-',dir=path.parent)
+    try:
+        with os.fdopen(fd,'w',encoding='utf-8') as stream:
+            json.dump(diagnostic_report(kb),stream,indent=2)
+        os.link(temp,path)
+    finally:Path(temp).unlink(missing_ok=True)
+    return 'Diagnostic report saved. No chat, logs, paths, or credentials included.'

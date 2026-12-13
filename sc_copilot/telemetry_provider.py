@@ -50,17 +50,20 @@ def replay_json(path):
         raise ValueError('Expected sc-copilot-replay-v1 with source and frames.')
     frames=obj['frames']
     if not isinstance(frames,list) or not 1<=len(frames)<=5000:raise ValueError('Replay requires 1–5000 frames.')
-    previous=-1; stats={}; latest=None
+    previous=-1; stats={}; latest=None; first=None
     for frame in frames:
         if not isinstance(frame,dict) or set(frame)!={'observed','values'}:raise ValueError('Each frame requires observed and values.')
         obs=Observation(obj['source'],frame['values'],frame['observed'])
         if obs.observed<=previous:raise ValueError('Replay timestamps must be strictly increasing.')
         previous=obs.observed;latest=obs
+        if first is None:first=obs
         for field,val in obs.values.items():
             old=stats.get(field,(val,val,0));stats[field]=(min(old[0],val),max(old[1],val),old[2]+1)
     lines=[f'REPLAY ONLY — {len(frames)} historical/user-entered observations. No live state, alerts or account changes.',describe(latest)]
+    lines.append(f'Elapsed recorded time: {latest.observed-first.observed:g} seconds; no interpolation.')
     for field in FIELDS:
         if field in stats:
             lo,hi,n=stats[field];lines.append(f'{field}: min {lo:g}; max {hi:g}; present {n}/{len(frames)} frames.')
+            if field in first.values and field in latest.values:lines.append(f'  Recorded endpoint change: {latest.values[field]-first.values[field]:+g}.')
         else:lines.append(f'{field}: not recorded.')
     return '\n'.join(lines)

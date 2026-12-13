@@ -158,6 +158,13 @@ def command(kb, question):
         from .planner_catalog import help_text
         return help_text(tail.strip())
     try:
+        from .context_slots import command as context_command
+        result=context_command(kb,verb,args)
+        if result is not None:return result
+        if verb=='/entity-lookup':
+            from .entity_lookup import lookup
+            if len(args)!=3:raise ValueError('Use /entity-lookup category | exact version | exact name or uuid:ID')
+            return lookup(kb,*args)
         if verb=='/knowledge-coverage':
             from .coverage import coverage
             if len(args)!=1:raise ValueError('Use /knowledge-coverage exact snapshot version')

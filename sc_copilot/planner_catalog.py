@@ -10,6 +10,11 @@ class Entry:
     effect: str
 
 ENTRIES = (
+    Entry('Resolve exact snapshot entity', '/entity-lookup', 'ships | exact version | Gladius', 'Knowledge & exploration', 'Local advisor'),
+    Entry('Save gameplay context preset', '/context-save', 'Combat', 'Crew & player records', 'Changes local records'),
+    Entry('Load gameplay context preset', '/context-load', 'Combat', 'Crew & player records', 'Changes local records'),
+    Entry('List gameplay context presets', '/context-list', '', 'Crew & player records', 'Local advisor'),
+    Entry('Remove gameplay context preset', '/context-remove', 'Combat', 'Crew & player records', 'Changes local records'),
     Entry('Stock resource audit', '/resources', 'Gladius', 'Engineering & outfitting', 'Local advisor'),
     Entry('Check component fit', '/check-fit', 'Gladius | hardpoint_power_plant | PowerPlant | Regulus', 'Engineering & outfitting', 'Local advisor'),
     Entry('Save directed route leg', '/leg-set', 'Aberdeen | Hurston | 5', 'Navigation & fuel', 'Changes local records'),

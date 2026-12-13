@@ -61,6 +61,8 @@ class Window(QWidget):
         self.dialogue_queue=[]; self.dialogue_deadline=0
         self.context = 'Monitoring disabled.'
         self.worker = None
+        self.pending_delta=None
+        self.delta_timer=QTimer(self);self.delta_timer.setInterval(2000);self.delta_timer.timeout.connect(self.apply_queued_delta)
         self.peer_workers={}; self.peer_stops={}
         self.settings_path = DATA/'desktop-settings.json'
         settings = load(self.settings_path)
@@ -109,7 +111,7 @@ class Window(QWidget):
         self.journal_enabled=QCheckBox('Record new recognized game events in local journal (session only)'); ol.addWidget(self.journal_enabled)
         button(ol,'Show session journal',lambda:self.run_command('/journal'))
         self.overlay=QWidget(None,Qt.WindowType.Tool | Qt.WindowType.WindowStaysOnTopHint | Qt.WindowType.WindowDoesNotAcceptFocus)
-        self.overlay.setWindowTitle('SC Co-Pilot status'); self.overlay.resize(420,120); self.overlay.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating)
+        self.overlay.setWindowOpacity(settings['overlay_opacity']/100); self.overlay.setWindowTitle('SC Co-Pilot status'); self.overlay.resize(420,120); self.overlay.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating)
         overlay_layout=QVBoxLayout(self.overlay); self.overlay_text=QLabel(self.context); self.overlay_text.setWordWrap(True); overlay_layout.addWidget(self.overlay_text)
         button(ol,'Import normalized hangar JSON',self.import_hangar_file)
         button(ol,'Export session journal (JSON)',self.export_session_file)
@@ -152,6 +154,7 @@ class Window(QWidget):
         self.model_tools=QCheckBox('Allow up to 3 read-only advisors (extra inference; quality mode may refine once)'); self.model_tools.setChecked(profile.get('tools')=='on'); form.addRow(self.model_tools)
         self.older_memory=QCheckBox('Retrieve relevant older local conversations'); self.older_memory.setChecked(profile.get('memory')=='on'); form.addRow(self.older_memory)
         self.performance=QComboBox(); self.performance.addItems(['light','balanced','quality','offline']); self.performance.setCurrentText(profile.get('performance','light')); form.addRow('Performance',self.performance)
+        self.overlay_opacity=QSpinBox();self.overlay_opacity.setRange(30,100);self.overlay_opacity.setSuffix('%');self.overlay_opacity.setValue(settings['overlay_opacity']);form.addRow('Overlay opacity',self.overlay_opacity);self.overlay_opacity.valueChanged.connect(lambda v:self.overlay.setWindowOpacity(v/100))
         apply=QPushButton('Save settings'); apply.clicked.connect(self.save_settings); form.addRow(apply)
         form.addRow(QLabel('Windows speech uses the default device; optional neural speech supports selected output. Ctrl+Enter toggles recording within this app.'))
         diag=QWidget();diag_scroll=QScrollArea();diag_scroll.setWidgetResizable(True);diag_scroll.setWidget(diag);tabs.addTab(diag_scroll,'Diagnostics'); dl=QVBoxLayout(diag)
@@ -164,7 +167,10 @@ class Window(QWidget):
         button(dl,'Download verified HTTPS snapshot',self.download_knowledge)
         button(dl,'Check selected local model',self.check_model)
         button(dl,'Export category fingerprints',self.export_manifest)
+        button(dl,'Preview verified category delta (no changes)',self.preview_delta)
         button(dl,'Apply verified category delta',self.verified_delta)
+        button(dl,'Queue one approved delta for idle application',self.queue_delta)
+        button(dl,'Cancel queued delta',self.cancel_delta)
         button(dl,'Roll back latest category update',self.rollback_knowledge)
         button(dl,'Show knowledge update history',lambda:self.run_command('/update-history'))
         button(dl,'Export commodity / lore metadata index (internet)',self.export_metadata_index)
@@ -301,7 +307,7 @@ class Window(QWidget):
         digest,ok=QInputDialog.getText(self,'Verify trusted backup','Expected SHA-256 from trusted backup record')
         if not ok:return
         if QMessageBox.question(self,'Restore database?','Replaces knowledge, player data and conversation history. A pre-restore backup is created. Continue?')!=QMessageBox.StandardButton.Yes:return
-        if self.watcher or self.local_reminders.isChecked() or self.patch_schedule.isChecked() or self.reminder_worker is not None:
+        if self.watcher or self.local_reminders.isChecked() or self.patch_schedule.isChecked() or self.reminder_worker is not None or self.pending_delta is not None:
             self.dashboard_status.setText('Stop monitoring, reminders and scheduled patch checks before restore.');return
         self.disarm_conversation();self.run_job(lambda:restore(self.kb,path,digest.strip()),self.dashboard_status.setText)
     def generate_peer_identity(self):
@@ -322,7 +328,11 @@ class Window(QWidget):
         private=self.peer_input('Send crew board','Your private identity key',True)
         if not private:return
         if QMessageBox.question(self,'Share crew board?','Send encrypted local crew names and readiness to this peer?')!=QMessageBox.StandardButton.Yes:return
-        self.run_job(lambda:send(host,packet(self.kb,private,group,sender)),self.dashboard_status.setText)
+        pinned=None
+        if QMessageBox.question(self,'Verify delivery receipt?','Require a signed receipt from a separately verified receiver public key? Both peers must enable receipts.')==QMessageBox.StandardButton.Yes:
+            pinned=self.peer_input('Verify receipt','Receiver PUBLIC key, verified separately')
+            if not pinned:return
+        self.run_job(lambda:send(host,packet(self.kb,private,group,sender),receiver_public=pinned),self.dashboard_status.setText)
     def receive_peer(self):
         from .crew_peer import receive
         host=self.peer_input('Receive crew board','Your specific LAN IPv4 (127.0.0.1 for local test)',default='127.0.0.1')
@@ -332,7 +342,11 @@ class Window(QWidget):
         group=self.peer_input('Receive crew board','Shared encryption key',True)
         if not group:return
         if QMessageBox.question(self,'Open temporary listener?','Accept one encrypted packet on TCP 29423. Listener closes after one connection or 20 seconds. Do not expose to internet.')!=QMessageBox.StandardButton.Yes:return
-        self.run_job(lambda:receive(self.kb,host,group,public),self.dashboard_status.setText)
+        private=None
+        if QMessageBox.question(self,'Sign delivery receipt?','Sign a receipt only after accepting the authenticated board? Both peers must enable receipts.')==QMessageBox.StandardButton.Yes:
+            private=self.peer_input('Sign receipt','Your PRIVATE identity key',True)
+            if not private:return
+        self.run_job(lambda:receive(self.kb,host,group,public,receiver_private=private),self.dashboard_status.setText)
     def start_peer_sync(self,direction):
         from .crew_sync import transmit,listen
         if self.worker is not None:
@@ -536,7 +550,7 @@ class Window(QWidget):
         if self.worker is not None:
             self.voice_status.setText('Finish the active operation before saving settings.');return
         try:
-            save(self.settings_path,dict(model=self.model.text().strip(),whisper_path=self.whisper_path.text().strip(),voice=self.voice.text().strip(),wake_phrase=self.wake_phrase.text().strip(),rate=self.rate.value(),volume=self.volume.value(),speak_replies=self.speak_replies.isChecked(),speak_alerts=self.speak_alerts.isChecked(),alerts=self.alerts.isChecked(),piper_executable=self.piper_executable.text(),piper_model=self.piper_model.text(),**{'piper_'+name:field.text() for name,field in self.piper_personas.items()}))
+            save(self.settings_path,dict(model=self.model.text().strip(),whisper_path=self.whisper_path.text().strip(),voice=self.voice.text().strip(),wake_phrase=self.wake_phrase.text().strip(),rate=self.rate.value(),volume=self.volume.value(),speak_replies=self.speak_replies.isChecked(),speak_alerts=self.speak_alerts.isChecked(),alerts=self.alerts.isChecked(),overlay_opacity=self.overlay_opacity.value(),piper_executable=self.piper_executable.text(),piper_model=self.piper_model.text(),**{'piper_'+name:field.text() for name,field in self.piper_personas.items()}))
             preferences(self.kb,'persona',self.persona.currentText()); preferences(self.kb,'performance',self.performance.currentText()); preferences(self.kb,'tools','on' if self.model_tools.isChecked() else 'off'); preferences(self.kb,'memory','on' if self.older_memory.isChecked() else 'off')
             self.voice_status.setText('Settings saved locally.')
         except Exception as exc: self.voice_status.setText('Settings not saved: '+type(exc).__name__)
@@ -712,6 +726,7 @@ class Window(QWidget):
         if self.overlay.isVisible():self.overlay.hide()
         else:self.overlay.show()
     def hide_to_tray(self):
+        self.disarm_conversation()
         if self.wake_armed:self.stop_wake()
         if self.recorder.stream is not None:
             self.timer.stop()
@@ -722,11 +737,8 @@ class Window(QWidget):
     def export_diagnostics(self):
         path,_=QFileDialog.getSaveFileName(self,'Save diagnostic report','SC-CoPilot-diagnostics.json','JSON (*.json)')
         if not path:return
-        def work():
-            from pathlib import Path
-            Path(path).write_text(json.dumps(diagnostic_report(self.kb),indent=2),encoding='utf-8')
-            return 'Diagnostic report saved. No chat, logs, paths, or credentials included.'
-        self.run_job(work,self.diagnostics.setPlainText)
+        from .release import export_diagnostics
+        self.run_job(lambda:export_diagnostics(self.kb,path),self.diagnostics.setPlainText)
     def export_manifest(self):
         path,_=QFileDialog.getSaveFileName(self,"Export category fingerprints","SC-category-fingerprints.json","JSON (*.json)")
         if path:
@@ -735,6 +747,32 @@ class Window(QWidget):
                 Path(path).write_text(json.dumps(manifest(self.kb),indent=2),encoding="utf-8")
                 return "Category fingerprints exported."
             self.run_job(work,self.diagnostics.setPlainText)
+    def preview_delta(self):
+        from .delta import preview_delta
+        path,_=QFileDialog.getOpenFileName(self,"Review trusted category delta","","JSON (*.json)")
+        if not path:return
+        digest,ok=QInputDialog.getText(self,"Verify delta","SHA-256 from a trusted source:")
+        if ok:self.run_job(lambda:preview_delta(self.kb,path,digest.strip()),self.diagnostics.setPlainText)
+    def queue_delta(self):
+        import re
+        if self.pending_delta is not None:
+            self.diagnostics.setPlainText('One delta already queued. Cancel it first.');return
+        path,_=QFileDialog.getOpenFileName(self,'Select reviewed category delta','','JSON (*.json)')
+        if not path:return
+        digest,ok=QInputDialog.getText(self,'Trusted checksum','SHA-256 from a trusted source:')
+        if not ok:return
+        digest=digest.strip()
+        if not re.fullmatch(r'[a-fA-F0-9]{64}',digest):self.diagnostics.setPlainText('Trusted SHA-256 required.');return
+        if QMessageBox.question(self,'Queue approved update?','Apply this exact reviewed file automatically once the visible application is idle, with no game monitor, voice or crew session active. Checksum and baseline are reverified. Queue is session-only; cancel before application if needed.')!=QMessageBox.StandardButton.Yes:return
+        self.pending_delta=(path,digest);self.delta_timer.start();self.diagnostics.setPlainText('One approved delta queued; no changes yet.')
+    def cancel_delta(self):
+        self.delta_timer.stop();self.pending_delta=None;self.diagnostics.setPlainText('Queued delta cancelled. Already running operations are not interrupted.')
+    def apply_queued_delta(self):
+        if self.pending_delta is None:return
+        if (not self.isVisible() or self.worker is not None or self.watcher or self.peer_workers or self.reminder_worker is not None or self.wake_armed or self.conversation_deadline>time.monotonic() or self.recorder.stream is not None or self.voice_worker is not None or self.question.text().strip() or self.speech.state()!=QProcess.ProcessState.NotRunning or (self.neural and self.neural.active) or self.dialogue_queue):return
+        path,digest=self.pending_delta
+        if self.run_job(lambda:f'Queued delta applied: {apply_delta(self.kb,path,digest)} replacement records.',self.diagnostics.setPlainText):
+            self.delta_timer.stop();self.pending_delta=None
     def verified_delta(self):
         path,_=QFileDialog.getOpenFileName(self,"Select trusted category delta","","JSON (*.json)")
         if not path:return
@@ -858,9 +896,10 @@ class Window(QWidget):
         self.context='Monitoring disabled.'; self.status.setText(self.context); self.overlay_text.setText(self.context)
         return True
     def clear(self):
-        if QMessageBox.question(self,"Clear memory?","Delete local conversations and player preferences? Hangar and inventory are retained.") != QMessageBox.StandardButton.Yes:return
+        if QMessageBox.question(self,"Clear memory?","Delete local conversations, player preferences and saved gameplay context presets? Hangar and inventory are retained.") != QMessageBox.StandardButton.Yes:return
         self.kb.clear_history(); clear_preferences(self.kb); self.output.clear(); self.persona.setCurrentText("balanced"); self.performance.setCurrentText("light"); self.model_tools.setChecked(False); self.older_memory.setChecked(False)
     def closeEvent(self,event):
+        self.delta_timer.stop();self.pending_delta=None
         self.stop_peer_sync()
         if self.peer_workers:
             self.dashboard_status.setText("Stopping crew sessions; close again after they finish.");event.ignore();return

@@ -91,14 +91,33 @@ def read_exact(sock,n,deadline):
         out.extend(chunk)
     return bytes(out)
 
-def send(host,token,port=PORT):
+ACK_DOMAIN=b'SC-COPILOT-CREW-RECEIPT-V1\x00'
+
+
+def receipt(token,private):
+    return Ed25519PrivateKey.from_private_bytes(dec(private)).sign(ACK_DOMAIN+hashlib.sha256(token).digest())
+
+
+def verify_receipt(token,signature,public):
+    try:Ed25519PublicKey.from_public_bytes(dec(public)).verify(signature,ACK_DOMAIN+hashlib.sha256(token).digest())
+    except InvalidSignature as exc:raise ValueError('Receiver receipt signature invalid; acceptance unconfirmed.') from exc
+
+
+def send(host,token,port=PORT,*,receiver_public=None):
     if not 0<len(token)<=MAX_PACKET:raise ValueError('Invalid packet size')
-    with socket.create_connection((address(host),port),timeout=10) as s:s.sendall(struct.pack('!I',len(token))+token)
+    if receiver_public is not None:dec(receiver_public)
+    with socket.create_connection((address(host),port),timeout=10) as s:
+        s.sendall(struct.pack('!I',len(token))+token)
+        if receiver_public is not None:
+            try:verify_receipt(token,read_exact(s,64,time.monotonic()+10),receiver_public)
+            except (OSError,ValueError) as exc:return 'Packet sent; signed acceptance unconfirmed: '+str(exc)
+            return 'Signed receipt verified for this exact packet from pinned receiver key. Remote board acceptance reported, not game state.'
     return 'Encrypted packet transmitted; receiver acceptance is not confirmed.'
 
-def receive(kb,host,group,public,port=PORT,timeout=20):
+def receive(kb,host,group,public,port=PORT,timeout=20,*,receiver_private=None):
     # Validate key inputs before opening the listener.
     cipher(group);dec(public)
+    if receiver_private is not None:dec(receiver_private)
     with socket.socket(socket.AF_INET,socket.SOCK_STREAM) as listener:
         listener.settimeout(timeout);listener.bind((address(host),port));listener.listen(1)
         conn,_=listener.accept()
@@ -107,4 +126,9 @@ def receive(kb,host,group,public,port=PORT,timeout=20):
             n=struct.unpack('!I',read_exact(conn,4,deadline))[0]
             if not 0<n<=MAX_PACKET:raise ValueError('Invalid packet size')
             token=read_exact(conn,n,deadline)
-    return accept(kb,token,group,public)
+            result=accept(kb,token,group,public)
+            if receiver_private is not None:
+                try:conn.sendall(receipt(token,receiver_private))
+                except OSError:return result+' Receipt delivery failed.'
+                return result+' Signed receipt transmitted.'
+            return result

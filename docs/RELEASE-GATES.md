@@ -45,3 +45,7 @@ Build #6 evidence: https://github.com/Aggressivepillow/sc-co-pilot/actions/runs/
 Build #7 verified baseline: https://github.com/Aggressivepillow/sc-co-pilot/actions/runs/49173305129, source 4a6cbe4baa764e87773718f672b635732c92f5a1. All 229 tests passed in 25.754 seconds, no skipped tests; pip check, strict dependency audit, frozen startup and installer succeeded. Artifact 16701605936, 277597057 bytes, GitHub uploaded archive SHA-256 e65bf967478760ca30f79880240ac211f33fb5df69ecfe04b065dfbfdf92527e. This is not the installer hash or a publisher signature.
 
 Current feature-closure source: locally 239 tests, one Qt skip. New native picker interaction is included in the Qt smoke test but requires execution on Windows. Use a new manual workflow run at the new commit. No hardware, live API, actual model inference, live game telemetry or independent assessment is asserted by this pass. See FEATURE-CLOSURE.md for explicit criteria.
+
+### Integration pass after Build #8
+
+Verified baseline run 49175166083 / beabec39ab9e15f827a897b2219fd4d902264ba5: 239 tests passed without skips (71.245 s), strict dependency audit no known vulnerabilities, frozen smoke and installer successful. Artifact 16701712905, SHA-256 of uploaded archive 0d671df87f184afc91a4b929c72709c054c3b3086b1f2533941ecefb6d93718e. New source requires 248 tests on Windows, strict audit, packaging and checksum verification. Local 247 passes, one Qt skip; see INTEGRATED-RELIABILITY.md. Remain preview until external and personal acceptance gates met.

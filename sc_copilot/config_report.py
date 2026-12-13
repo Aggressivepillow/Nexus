@@ -48,6 +48,12 @@ def report(db, name, role):
             vals=[value(item,path) for _,k,item in selected if k==kind]; known=[v for v in vals if v is not None]
             subtotal=f'{sum(known):g}' if known else 'not available'
             lines.append(f'  {kind} {title}: known subtotal {subtotal}; {len(vals)-len(known)} unknown; {len(vals)} selected.')
+    lines.append('Selected resource groups (not installed totals):')
+    for kind in sorted({k for _,k,_ in selected}):
+        group=[online(item) for _,k,item in selected if k==kind];valid=[r for r in group if r is not None]
+        if valid:
+            lines.append(f'  {kind}: {len(valid)}/{len(group)} with Online resource rates; '+', '.join(f'{n} {sum(r[i] for r in valid):g}' for i,n in enumerate(('power gen','power draw','coolant gen','coolant draw'))))
+        else:lines.append(f'  {kind}: no documented Online rates for {len(group)} selected.')
     rates=[online(item) for _,_,item in selected];known=[x for x in rates if x is not None]
     if known:
         lines.append('  Documented selected Online rates (arithmetic only): '+', '.join(f'{k} {sum(x[i] for x in known):g}' for i,k in enumerate(('power generation','power demand','coolant generation','coolant demand')))+f'; {len(rates)-len(known)} unresolved.')

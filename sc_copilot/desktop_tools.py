@@ -99,9 +99,32 @@ def restore(kb,path,expected):
         return f'Database restored from verified backup. Previous database saved as {recovery.name}. Restart application to reload preferences.'
 
 
+def process_memory_bytes():
+    """Current app resident/working-set bytes when the OS exposes them, else None."""
+    import sys
+    try:
+        if sys.platform=='win32':
+            import ctypes
+            from ctypes import wintypes
+            class Counters(ctypes.Structure):
+                _fields_=[('cb',wintypes.DWORD),('PageFaultCount',wintypes.DWORD)]+[(name,ctypes.c_size_t) for name in ('PeakWorkingSetSize','WorkingSetSize','QuotaPeakPagedPoolUsage','QuotaPagedPoolUsage','QuotaPeakNonPagedPoolUsage','QuotaNonPagedPoolUsage','PagefileUsage','PeakPagefileUsage')]
+            handle=ctypes.windll.kernel32.GetCurrentProcess;handle.restype=wintypes.HANDLE
+            query=ctypes.windll.psapi.GetProcessMemoryInfo;query.argtypes=[wintypes.HANDLE,ctypes.POINTER(Counters),wintypes.DWORD];query.restype=wintypes.BOOL
+            counters=Counters();counters.cb=ctypes.sizeof(counters)
+            return int(counters.WorkingSetSize) if query(handle(),ctypes.byref(counters),counters.cb) else None
+        if sys.platform.startswith('linux'):
+            with open('/proc/self/status',encoding='ascii') as f:
+                for line in f:
+                    if line.startswith('VmRSS:'):return int(line.split()[1])*1024
+    except (OSError,AttributeError,ValueError):pass
+    return None
+
+
 def performance_report():
     import shutil,sys
     from .core import DATA
     free=shutil.disk_usage(DATA).free
-    # CPU time is cumulative for the app only; no claim about game utilization.
-    return f'Co-Pilot process CPU time: {time.process_time():.2f}s; logical CPUs: {os.cpu_count()}; data drive free: {free/1024**3:.2f} GiB. Platform: {sys.platform}. No game/GPU utilization inferred.'
+    rss=process_memory_bytes();memory=f'{rss/1024**2:.2f} MiB' if rss is not None else 'unknown'
+    start=time.monotonic();cpu=time.process_time();time.sleep(.25)
+    elapsed=time.monotonic()-start;used=max(0,time.process_time()-cpu)
+    return (f'Co-Pilot process CPU time: {time.process_time():.2f}s; sampled CPU: {used/elapsed*100:.2f}% of one logical core over {elapsed:.2f}s; current process resident memory: {memory}; logical CPUs: {os.cpu_count()}; data drive free: {free/1024**3:.2f} GiB. Platform: {sys.platform}. Short sample only; excludes separate Ollama/Piper/game processes and GPU. Performance mode remains user-selected.')

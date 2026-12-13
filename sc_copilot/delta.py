@@ -20,15 +20,14 @@ def manifest(kb):
         return {c: fingerprint(db,c) for (c,) in db.execute('SELECT DISTINCT category FROM records ORDER BY category').fetchall()}
 
 
-def apply_delta(kb, path, checksum):
+def read_delta(path, checksum):
     if not re.fullmatch('[a-fA-F0-9]{64}', checksum or ''):
         raise ValueError('Trusted SHA-256 required.')
     with Path(path).open('rb') as f: raw=f.read(LIMIT+1)
     if len(raw)>LIMIT or hashlib.sha256(raw).hexdigest()!=checksum.lower():
         raise ValueError('Delta exceeds size limit or checksum mismatch.')
-    def reject_constant(value):
-        raise ValueError("Non-finite JSON constant: "+value)
-    payload=json.loads(raw,parse_constant=reject_constant)
+    from .core import strict_small_json
+    payload=strict_small_json(raw.decode("utf-8"),max_depth=64)
     if not isinstance(payload,dict) or payload.get('format')!='sc-copilot-category-delta-v1': raise ValueError('Unsupported delta format.')
     changes=payload.get('categories')
     if not isinstance(changes,dict) or not 1<=len(changes)<=200: raise ValueError('Invalid categories.')
@@ -39,6 +38,24 @@ def apply_delta(kb, path, checksum):
         if not isinstance(base,str) or not re.fullmatch('[a-f0-9]{64}',base) or not isinstance(rows,list): raise ValueError('Invalid baseline or records.')
         if not all(isinstance(row,dict) for row in rows): raise ValueError('Invalid record.')
         prepared[category]=(base,rows)
+    return prepared
+
+
+def preview_delta(kb,path,checksum):
+    """Read-only exact-byte and baseline verification; apply rechecks everything."""
+    prepared=read_delta(path,checksum)
+    lines=['Verified delta preview (no records changed):']
+    with kb.connect() as db:
+        db.execute('BEGIN')
+        for category,(base,rows) in sorted(prepared.items()):
+            count=db.execute('SELECT count(*) FROM records WHERE category=?',(category,)).fetchone()[0]
+            status='matches' if fingerprint(db,category)==base else 'MISMATCH — application blocked'
+            lines.append(f'{category}: {count} existing → {len(rows)} replacement rows; baseline {status}.')
+    return '\n'.join(lines)+'\nChecksum verifies bytes, not authenticity. Application repeats verification and requires explicit approval.'
+
+
+def apply_delta(kb, path, checksum):
+    prepared=read_delta(path,checksum)
     with kb.connect() as db:
         db.execute('BEGIN IMMEDIATE')
         for category,(base,rows) in prepared.items():
@@ -102,7 +119,7 @@ def generate_delta(baseline, updated, destination):
                         write(json.dumps(row,ensure_ascii=False))
                     write(']}')
                 write('}}')
-            os.replace(temp,destination)
+            os.link(temp,destination)
         finally:
             if os.path.exists(temp): os.unlink(temp)
     return {'categories':len(changes),'bytes':size,'sha256':digest.hexdigest()}

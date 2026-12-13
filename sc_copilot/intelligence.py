@@ -31,6 +31,7 @@ def clear_preferences(kb):
     with kb.connect() as db:
         db.execute('CREATE TABLE IF NOT EXISTS preferences (key TEXT PRIMARY KEY, value TEXT NOT NULL)')
         db.execute('DELETE FROM preferences')
+        if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='context_slots'").fetchone():db.execute('DELETE FROM context_slots')
 
 
 def control(kb, question):
