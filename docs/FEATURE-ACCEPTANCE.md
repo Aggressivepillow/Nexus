@@ -265,3 +265,7 @@ See [Integrated reliability](INTEGRATED-RELIABILITY.md): explicit incremental de
 ### Advanced integration evidence (Build #9 successor)
 
 The source pass adds exact-category/version ranked lexical retrieval, explicit persistent conversation session boundaries, role-sensitive stock readiness, review-only delayed Wiki acquisition, strict upstream decoding, direct leaf stock-relative resource changes, recurring signed crew receipts, prioritized log notices, and explicit SQLite/FTS integrity checks. A legacy-backup restore test exercises the session migration. No original classification is promoted: embeddings and actual inference quality, reliable live provider acquisition, full installed ship-resource feasibility, physical crew network behavior, genuine live alerts, adaptive hardware resource management and end-to-end installed use remain unverified. See [ADVANCED-INTEGRATION.md](ADVANCED-INTEGRATION.md) for scope and evidence.
+
+### Contextual retrieval continuation (after Build #10)
+
+F002/F003/F014/F094: bounded fixed-vocabulary expansion and single-ship follow-up reference grounding; exact observed-build constraints and persistent session isolation remain in effect. Three added regression cases cover anchor/filter behavior, ambiguity and session boundaries, and EM vocabulary expansion. Isolated SQLite FTS expression verified with synthetic records. Full successor regression, actual Ollama quality, semantic embedding retrieval and hardware tests remain pending. Original classification totals unchanged.
