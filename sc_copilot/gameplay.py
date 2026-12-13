@@ -1,0 +1,157 @@
+"""Offline, snapshot-backed gameplay advisors; no game actions or live claims."""
+import json
+import math
+import re
+from decimal import Decimal, InvalidOperation
+
+
+def records(kb, category):
+    with kb.connect() as db:
+        return [json.loads(body) for (body,) in db.execute('SELECT body FROM records WHERE category=?', (category,))]
+
+
+def named(kb, category, name):
+    with kb.connect() as db:
+        rows = db.execute('SELECT body FROM records WHERE category=? AND lower(name)=lower(?)', (category, name.strip())).fetchall()
+    if len(rows) != 1:
+        raise ValueError(f'Expected one exact {category} name for {name!r}; found {len(rows)}. Use knowledge search to find the exact name.')
+    return json.loads(rows[0][0])
+
+
+def at(row, *keys):
+    for key in keys:
+        if not isinstance(row, dict):
+            return None
+        row = row.get(key)
+    return row
+
+
+def numeric(value):
+    return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
+
+
+def ship_summary(row):
+    fields = [('Role', row.get('role')), ('Cargo SCU', row.get('cargo_capacity')), ('Shield HP', row.get('shield_hp')), ('Hull HP', row.get('health')), ('SCM m/s', at(row,'speed','scm')), ('Pilot DPS', at(row,'weaponry','pilot_dps')), ('Pilot sustained DPS', at(row,'weaponry','pilot_sustained_dps'))]
+    return f"{row['name']} — " + '; '.join(f'{k}: {v if v is not None else "unknown"}' for k,v in fields) + provenance(row)
+
+
+def provenance(row):
+    return f" [snapshot {row.get('version') or 'version unknown'}; {row.get('web_url') or row.get('link') or 'imported data'}]"
+
+
+def loadout(kb, name):
+    ship = named(kb, 'ships', name)
+    lines = [ship_summary(ship), 'Editable hardpoints and current snapshot equipment (not confirmed installed in your game):']
+    categories = {'WeaponGun','Shield','Cooler','PowerPlant','QuantumDrive','WeaponMining','SalvageHead'}
+    def walk(ports):
+        for p in ports or []:
+            if not isinstance(p,dict):
+                continue
+            yield p
+            yield from walk(p.get('ports'))
+    for p in walk(ship.get('ports')):
+        if p.get('editable') is not True or p.get('type') not in categories:
+            continue
+        lo, hi = at(p,'sizes','min'), at(p,'sizes','max')
+        lines.append(f"{p.get('name')}: {p.get('type')} S{lo}–S{hi}; fitted: {at(p,'equipped_item','name') or 'unknown'}")
+    if len(lines)==2:
+        lines.append('No editable matching hardpoints in snapshot.')
+    lines.append('Size alone does not establish compatibility. Verify subtype, tags, power, cooling and current patch in game.')
+    return '\n'.join(lines)
+
+
+def ranked(kb, kind, size, limit=10):
+    mapping = {'weapon': ('items_WeaponGun', ('vehicle_weapon','damage_per_shot')), 'shield': ('items_Shield', ('shield','max_health')), 'regen': ('items_Shield', ('shield','regen_rate'))}
+    if kind not in mapping or not 1 <= size <= 10:
+        raise ValueError('Use weapon, shield or regen and size 1–10.')
+    category, path = mapping[kind]
+    candidates = [(at(r,*path),r) for r in records(kb,category) if r.get('size')==size and numeric(at(r,*path))]
+    candidates.sort(key=lambda pair: (-pair[0],pair[1]['name']))
+    return '\n'.join([f'{kind} S{size}: ranked by {".".join(path)}; no compatibility guarantee.'] + [f"{r['name']}: {v}{provenance(r)}" for v,r in candidates[:limit]]) if candidates else 'No comparable numeric values in snapshot.'
+
+
+def missions(kb, term):
+    words = re.findall(r'\w+',term.lower())
+    if not words:
+        raise ValueError('Enter a mission keyword, e.g. salvage.')
+    rows = []
+    for r in records(kb,'missions'):
+        hay = ' '.join(str(r.get(k) or '') for k in ('title','name','description','debug_name')).lower()
+        if r.get('released') is True and r.get('not_for_release') is not True and r.get('work_in_progress') is not True and r.get('illegal') is False and all(w in hay for w in words):
+            rows.append(r)
+    rows.sort(key=lambda r: -(r['reward_min'] if numeric(r.get('reward_min')) else -1))
+    return '\n'.join(['Released legal mission candidates in snapshot; reward minimum, not availability or hourly earnings.'] + [f"{r.get('title') or r.get('name')}: {r.get('reward_min')} {r.get('reward_currency') or 'currency unknown'}{provenance(r)}" for r in rows[:10]]) if rows else 'No matching released legal missions found.'
+
+
+def industry(kb, kind, size):
+    category = {'mining':'items_WeaponMining','salvage':'items_SalvageHead'}[kind]
+    rows = [r for r in records(kb,category) if r.get('size')==size]
+    return '\n'.join([f'{kind} S{size} snapshot equipment; compare in-game compatibility.']+[f"{r['name']}: {json.dumps(r.get('mining_laser') or r.get('description_data') or {})[:900]}{provenance(r)}" for r in rows[:10]]) if rows else 'No equipment of that size found.'
+
+
+def trade(capacity, budget, buy, sell, fees):
+    try:
+        capacity,budget,buy,sell,fees = map(Decimal,(capacity,budget,buy,sell,fees))
+    except InvalidOperation as exc:
+        raise ValueError('Use numeric inputs.') from exc
+    if not all(x.is_finite() and 0<=x<=Decimal('1e12') for x in (capacity,budget,buy,sell,fees)) or buy<=0 or fees>budget:
+        raise ValueError('Nonnegative finite values required; buy price > 0; fees <= budget; maximum 1e12.')
+    units = min(capacity//1,(budget-fees)//buy)
+    return f'Whole SCU: {units}; purchase: {units*buy:.2f} aUEC; projected net: {units*(sell-buy)-fees:.2f} aUEC. User-provided prices, no live verification; excludes unentered costs and stock limits.'
+
+
+def route(kb, origin, destination):
+    rows = [named(kb,'locations',n) for n in (origin,destination)]
+    return '\n'.join([f"{r['name']}: system {r.get('system') or 'unknown'}, parent {at(r,'parent','name') or 'unknown'}{provenance(r)}" for r in rows]+['Endpoint lookup only. No validated distance, jump graph, fuel requirement or travel time. Plan the actual route in the in-game starmap.'])
+
+
+def inventory(kb, action, args):
+    with kb.connect() as db:
+        db.execute('CREATE TABLE IF NOT EXISTS inventory (name TEXT PRIMARY KEY COLLATE NOCASE, quantity INTEGER NOT NULL CHECK(quantity>0))')
+        if action=='set':
+            if len(args)!=2 or not args[0]: raise ValueError('Use /inventory-set item | quantity')
+            qty=int(args[1])
+            if not 0<=qty<=1000000000: raise ValueError('Quantity out of range.')
+            if qty: db.execute('INSERT INTO inventory VALUES (?,?) ON CONFLICT(name) DO UPDATE SET quantity=excluded.quantity',(args[0],qty))
+            else: db.execute('DELETE FROM inventory WHERE name=?',(args[0],))
+        return '\n'.join(f'{n}: {q}' for n,q in db.execute('SELECT name,quantity FROM inventory ORDER BY name')) or 'Inventory is empty.'
+
+
+def hangar(kb, action, args):
+    with kb.connect() as db:
+        db.execute('CREATE TABLE IF NOT EXISTS hangar (id INTEGER PRIMARY KEY, name TEXT NOT NULL, location TEXT NOT NULL)')
+        if action=='add':
+            if len(args)!=2 or not all(a.strip() for a in args):
+                raise ValueError('Use /hangar-add ship | location')
+            row=named(kb,'ships',args[0]); db.execute('INSERT INTO hangar(name,location) VALUES (?,?)',(row['name'],args[1]))
+        elif action=='remove':
+            if len(args)!=1: raise ValueError('Use /hangar-remove ID; /inventory; /inventory-set item | quantity; /route origin | destination; /prices commodity (internet request to UEX)')
+            if not db.execute('DELETE FROM hangar WHERE id=?',(int(args[0]),)).rowcount: raise ValueError('Unknown hangar ID.')
+        return '\n'.join(f'{i}: {n} @ {l}' for i,n,l in db.execute('SELECT id,name,location FROM hangar ORDER BY id')) or 'Hangar is empty.'
+
+
+HELP = '/ship name; /compare name | name; /loadout name; /rank weapon|shield|regen | size; /missions keyword; /mining size; /salvage size; /trade capacity | budget | buy | sell | fees; /hangar; /hangar-add ship | location; /hangar-remove ID; /inventory; /inventory-set item | quantity; /route origin | destination; /prices commodity (internet request to UEX)'
+
+
+def command(kb, question):
+    if not question.startswith('/'): return None
+    verb, _, tail = question.strip().partition(' ')
+    args = [s.strip() for s in tail.split('|')] if tail.strip() else []
+    try:
+        if verb=='/help': return HELP
+        if verb=='/ship': return ship_summary(named(kb,'ships',tail))
+        if verb=='/compare' and 2<=len(args)<=5: return '\n'.join(ship_summary(named(kb,'ships',a)) for a in args)
+        if verb=='/loadout': return loadout(kb,tail)
+        if verb=='/rank' and len(args)==2: return ranked(kb,args[0],int(args[1]))
+        if verb=='/missions': return missions(kb,tail)
+        if verb in ('/mining','/salvage'): return industry(kb,verb[1:],int(tail))
+        if verb=='/trade' and len(args)==5: return trade(*args)
+        if verb=='/route' and len(args)==2: return route(kb,*args)
+        if verb=='/prices':
+            from .market import prices
+            return prices(tail.strip())
+        if verb in ('/inventory','/inventory-set'): return inventory(kb,verb.removeprefix('/inventory').strip('-'),args)
+        if verb in ('/hangar','/hangar-add','/hangar-remove'): return hangar(kb,verb.removeprefix('/hangar').strip('-'),args)
+        return HELP
+    except (ValueError, ArithmeticError) as exc:
+        return f'Advisor input: {exc}'
