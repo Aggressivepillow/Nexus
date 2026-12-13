@@ -28,3 +28,6 @@ Data references: https://api.star-citizen.wiki/developers ; https://uexcorp.spac
 
 ## Phase 5/6 — Voice and desktop
 See [voice and desktop setup](docs/phase5-6.md) for local speech, the four desktop tabs, configuration and outstanding Windows validation.
+
+## Phase 7 — 0.7.0 development preview
+The manual Windows workflow runs regression tests, dependency checks and vulnerability scanning, builds the onedir application, smoke-tests the frozen executable, compiles an unsigned per-user installer, and generates a dependency list and SHA-256 checksum. No Windows build has yet run. See [release gates](docs/RELEASE-GATES.md) for manual validation and outstanding features. First-run setup is a checklist, not an automated model installer. Diagnostics export minimal data; the release check is explicit and never installs code. Verified knowledge updates are full local snapshot replacement, not automatic or incremental updates. No paid AI service is required. Local Ollama requests reject redirects and oversized responses. Do not distribute as stable until the release gates pass.
