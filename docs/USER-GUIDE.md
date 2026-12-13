@@ -68,3 +68,7 @@ Use `/ship-signatures Gladius` for recorded stock-state signatures, `/joint-plan
 ## Recursive configurations and shared weapon scenarios
 
 See [Custom configurations and shared capacitor scenarios](CUSTOM-CONFIGURATIONS.md). The Planner offers recursive check/save/show/export/list/remove and a shared-capacitor scenario. The Custom configurations dashboard displays saved historical metadata; show revalidates the configuration. These are explicit partial candidate trees and manual scenarios, not installed equipment or live game physics.
+
+### Unified configuration assessment and procurement
+
+Use `/configuration-report Name | combat` to review a saved recursive configuration alongside role-specific stock readiness. Use `/configuration-budget Name | 90 | 300000` to price all selected items using patch-bound historical quotes. `/configuration-route` additionally accepts a manually entered directed travel-cost graph. These are read-only operations; no equipment purchase or game interaction occurs. See [Configuration reports](CONFIGURATION-REPORTS.md) for limits and examples.
