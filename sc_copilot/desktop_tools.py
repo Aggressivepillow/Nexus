@@ -35,6 +35,9 @@ def dashboard(kb, section):
 def validate_db(db):
     db.execute('PRAGMA trusted_schema=OFF')
     if db.execute('PRAGMA quick_check').fetchall()!=[('ok',)]:raise ValueError('SQLite integrity check failed')
+    # Supported databases use plain tables and one FTS5 virtual table, no views or triggers.
+    if db.execute("SELECT 1 FROM sqlite_master WHERE type IN ('trigger','view') OR (name <> 'records' AND upper(ltrim(sql)) LIKE 'CREATE VIRTUAL TABLE%') LIMIT 1").fetchone():
+        raise ValueError('Unexpected executable database schema (trigger, view or virtual table)')
     schema=dict(db.execute("SELECT name,sql FROM sqlite_master WHERE name IN ('records','history')"))
     if 'using fts5(' not in (schema.get('records') or '').lower() or not (schema.get('history') or '').lower().startswith('create table history'):
         raise ValueError('Not a recognized Co-Pilot database')

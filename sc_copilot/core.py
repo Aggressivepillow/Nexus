@@ -1,4 +1,5 @@
 import json
+import math
 import os
 import re
 import sqlite3
@@ -38,6 +39,26 @@ class Ollama:
             if not isinstance(content,str) or not content.strip(): raise ValueError('Invalid model response content')
             return content
 
+def reject_json_constant(value):
+    raise ValueError('Non-finite number in knowledge snapshot.')
+
+
+def finite_json_float(value):
+    result = float(value)
+    if not math.isfinite(result):
+        reject_json_constant(value)
+    return result
+
+
+def unique_json_keys(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError('Duplicate key in knowledge snapshot.')
+        result[key] = value
+    return result
+
+
 class Knowledge:
     def __init__(self, path):
         self.path = Path(path)
@@ -62,11 +83,11 @@ class Knowledge:
                 if len(names)!=1 or names[0].file_size>max_size:
                     raise ValueError('ZIP must contain one supported knowledge snapshot no larger than 512 MiB.')
                 with archive.open(names[0]) as f:
-                    data = json.load(f)
+                    data = json.load(f, parse_constant=reject_json_constant, parse_float=finite_json_float, object_pairs_hook=unique_json_keys)
         else:
             if path.stat().st_size>max_size:raise ValueError('Knowledge snapshot exceeds 512 MiB.')
             with path.open(encoding='utf-8') as f:
-                data = json.load(f)
+                data = json.load(f, parse_constant=reject_json_constant, parse_float=finite_json_float, object_pairs_hook=unique_json_keys)
         if not isinstance(data, dict) or not data or not all(isinstance(v,list) for v in data.values()):
             raise ValueError('Invalid knowledge snapshot')
         count = 0
@@ -85,7 +106,7 @@ class Knowledge:
                     source = str(row.get('web_url') or row.get('rsi_url') or row.get('api_url') or row.get('link') or 'Imported snapshot')
                     version = str(row.get('version') or row.get('game_version') or 'Unknown')
                     # Keep the complete raw record searchable; limit prompt excerpts separately.
-                    body = json.dumps(row, ensure_ascii=False)
+                    body = json.dumps(row, ensure_ascii=False, allow_nan=False)
                     db.execute('INSERT INTO records VALUES (?,?,?,?,?)',(category,name,body,source,version))
                     count += 1
             if not count:

@@ -1,0 +1,46 @@
+# Star Citizen Co-Pilot AI — desktop preview user guide
+
+This unofficial Windows preview is a local companion, not an in-game HUD or verified sensor interface. Use the newest successful artifact only after deciding to begin acceptance testing. The current development source may be newer than the compiled preview.
+
+## Setup and first launch
+
+1. Open the successful GitHub Actions run matching the intended commit, download the preview artifact, extract it, verify the installer SHA-256 using `Get-FileHash -Algorithm SHA256 .\SC-CoPilot-Setup-0.8.0.exe` in the installer folder, and compare with the trusted run's `SHA256SUMS.txt`. The preview is unsigned; a hash is not a publisher signature. Keep Windows security protections enabled.
+2. Install as a standard Windows user. Open the Start menu shortcut. Go to Diagnostics > Guided setup / readiness checklist. The installer includes the application Python runtime but not Ollama, model weights or the original knowledge ZIP.
+3. Import your original `Star_Citizen_AI_KnowledgeBase.zip` with Diagnostics > Import verified knowledge update and its trusted SHA-256. The original snapshot should yield 19,139 records. The snapshot version is not guaranteed current. Use a backup before full replacement; a full import invalidates category rollback history.
+4. In Settings choose `offline` performance to use deterministic advisors without a model; Save settings. For conversational AI, install Ollama separately from its official source, review the model setup command and download a supported local model yourself (default `ollama pull qwen2.5:3b`). Start Ollama, choose Light, save and select Diagnostics > Check selected local model. Availability does not prove inference quality. Start without optional model tools or older-memory retrieval.
+5. In Command deck try `/help`, `/ship Gladius`, `/compare Gladius | Arrow`, `/daily-briefing`, `/status`. Unknown or stale values should be identified as such.
+
+## Workspaces
+
+- Command deck: questions, slash commands, push-to-talk, optional wake and hands-free conversation, stop speech.
+- Operations: log monitor, knowledge import, profile, inventory, hangar, session journal, replay, independent companion window and opt-in local reminders. Use Find game log or Select log to opt in. Stop monitoring ends the watcher.
+- Settings: model, performance, personality, voice, optional model tools and older conversation retrieval. Light is a conservative starting point; it is not an FPS guarantee.
+- Diagnostics: readiness, local model check, privacy-minimal health report, explicit network requests, verified knowledge updates, update history and coverage. Review patches rather than automatically trusting the newest provider version.
+- Planner: choose an advisor and use its argument example as a format hint. The graphical loadout editor checks snapshot compatibility separately from scenario optimization. Examples are not actual game prices or mechanics.
+- Dashboards: mission board (add/change state), engineering, fleet, pledges, knowledge, backup/restore, crew networking and application CPU/disk report.
+
+## Common tasks
+
+- Declare context with `/profile-set ship | Gladius`, `/profile-set location | Area18`, `/profile-set goal | salvage`. `/profile` shows declared context, not automatic detection.
+- `/resources Gladius` and `/loadout Gladius` inspect recorded data. Use `/item-fields Shield` to discover comparable fields and `/item-find` with the desired field, direction, size and patch. Check units and category identity.
+- Add manual missions using Dashboards > Add manual mission. Select a row and Change selected mission state. `/progress` summarizes declared outcomes, not RSI balance.
+- Use `/fuel-edge-set Aberdeen | Hurston | 5 | 30` only after measuring or choosing the inputs; `/refuel-set Hurston | 3` records a refueling stop; `/fuel-route Aberdeen | Hurston | 100 | 80 | 20` evaluates fuel ticks and time under those inputs. This is a manual graph, not verified navigation.
+- `/industry-cycle mining | 20 | 70 | 1000 | 2000 | 30 | 20 | 60` models a hypothetical industrial cycle. For engineering profiles see ENGINEERING-SCENARIOS.md. Prices, compatibility and resource topology are not guaranteed.
+- Use explicit UEX requests only when desired; the provider cache may be historical. Compare exact patch tags and timestamps. Use provider diagnostics before any claim of live compatibility.
+
+## Voice and crew
+
+Voice requires a complete local faster-whisper folder: `model.bin`, `config.json`, `tokenizer.json`, `preprocessor_config.json`. Select it in Settings, choose a microphone, save and use Hold to talk; review the transcript. Windows speech uses the default device, and optional trusted Piper voice bundles use the selected neural output. Test speed, volume and Stop speech. Enable a session-only hotkey or wake/conversation mode only if desired; use Disarm when done. No recorded audio is saved by the recorder; transcripts sent to chat can be retained as conversation history.
+
+Crew identities and group keys are secret material. Exchange individual public keys separately through a trusted channel, keep private and group keys private, and use only explicit private LAN or loopback sessions. Both endpoints can independently send/listen, with one pinned sender per listener. Stop crew sync ends the session; ten-minute sessions expire. Sent status is not a delivery acknowledgment. Remote boards are separate, names are declared, and readiness observations expire. There is no RSI account verification or discovery service. Do not expose the listener to the internet.
+
+## Troubleshooting and protection
+
+- If local model unavailable, switch to offline and check local Ollama installation and selected model. Do not disable firewall/security protections.
+- If voice fails, verify complete model files, Windows microphone permission, compatible 16 kHz mono input and selected voice. Stop and disarm before changing devices.
+- If the game log is unavailable, reselect the actual channel's `Game.log`; the watcher does not infer ship state, location or telemetry.
+- If knowledge is stale, check the observed build, review selected provider indexes and update deltas. Preserve original archive and backups. Never accept unexplained unit/identity conflicts as valid.
+- Back up complete local database in Dashboards; retain the checksum separately. Restore only trusted Co-Pilot backups and restart after restore. Backup contains private conversations and player records and does not include settings or model weights. The database is not separately encrypted by the app. Use Windows account protections and appropriate drive encryption. Clear memory is not a full wipe of player or backup data.
+- If an application operation hangs or reports an error, note the exact action and export privacy-minimal diagnostics. Do not include raw game logs, identity keys, chat history or account secrets in public bug reports.
+
+See FEATURE-ACCEPTANCE.md for every original requirement, RELEASE-GATES.md for acceptance tests, and TECHNICAL-REVIEW.md for post-build changes. Actual hardware testing and integration validation remain required.

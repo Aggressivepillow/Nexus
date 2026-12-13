@@ -116,11 +116,11 @@ def model_evidence(kb,provider,question,*,refine=False,context=''):
 
 
 def relevant_history(kb,question,limit=2):
-    """Search at most 500 recent exchanges; no separate store or embeddings."""
+    """Search at most 500 recent exchanges with bounded SQL projections."""
     tokens=lambda v:set(re.findall(r'[\w-]{3,}',v.casefold()))-{'the','and','what','how','about','show','this','that','with','for','you','can','are','was'}
     query=tokens(question)
     if not query:return []
-    with kb.connect() as db:rows=db.execute('SELECT id,question,answer FROM history ORDER BY id DESC LIMIT 500').fetchall()
+    with kb.connect() as db:rows=db.execute('SELECT id,substr(question,1,4000),substr(answer,1,600) FROM history ORDER BY id DESC LIMIT 500').fetchall()
     scores=[]
     for i,q,a in rows[4:]:
         n=len(query & tokens(q))

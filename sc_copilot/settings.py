@@ -19,9 +19,16 @@ def validate(raw):
             result[key]=val
     return result
 
+MAX_SETTINGS_BYTES = 1024 * 1024
+
+
 def load(path):
-    try: return validate(json.loads(Path(path).read_text(encoding='utf-8')))
-    except (OSError,ValueError): return DEFAULTS.copy()
+    try:
+        with Path(path).open('rb') as stream:
+            raw=stream.read(MAX_SETTINGS_BYTES+1)
+        if len(raw)>MAX_SETTINGS_BYTES:return DEFAULTS.copy()
+        return validate(json.loads(raw.decode('utf-8')))
+    except (OSError,ValueError,RecursionError): return DEFAULTS.copy()
 
 def save(path, raw):
     path=Path(path); path.parent.mkdir(parents=True,exist_ok=True)

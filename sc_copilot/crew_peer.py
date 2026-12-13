@@ -6,16 +6,14 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey,
 from cryptography.hazmat.primitives import serialization
 from cryptography.exceptions import InvalidSignature
 from cryptography.fernet import InvalidToken
-from .crew_secure import cipher,MAX_PACKET,TTL
+from .crew_secure import cipher,MAX_PACKET,TTL,decode_key
 from .operations import label,tables as plan_tables
 from .fleet_tools import tables
 
 PORT=29423
 
 def enc(b):return base64.urlsafe_b64encode(b).decode('ascii')
-def dec(s):
-    if not isinstance(s,str) or len(s)!=44:raise ValueError('Expected 44-character identity key')
-    return base64.b64decode(s,altchars=b'-_',validate=True)
+def dec(s):return decode_key(s)
 
 def identity():
     key=Ed25519PrivateKey.generate()
@@ -39,12 +37,12 @@ def accept(kb,token,group,public):
         raw=cipher(group).decrypt(token,ttl=TTL)
         Ed25519PublicKey.from_public_bytes(rawkey).verify(raw[:64],raw[64:])
         body=json.loads(raw[64:])
-    except (InvalidSignature,InvalidToken,ValueError,UnicodeError) as exc:raise ValueError('Invalid signature, key, or expired packet') from exc
+    except (InvalidSignature,InvalidToken,ValueError,UnicodeError,RecursionError) as exc:raise ValueError('Invalid signature, key, or expired packet') from exc
     if not isinstance(body,dict) or set(body)!={'sender','created','crew'}:raise ValueError('Invalid packet')
     if not isinstance(body['sender'],str):raise ValueError('Invalid sender')
     sender=label(body['sender']);created=body['created'];now=time.time()
     if type(created) not in (int,float) or not now-TTL<=created<=now+60:raise ValueError('Invalid timestamp')
-    crew=body['crew'];seen=set()
+    crew=body['crew'];seen=set();clean=[]
     if not isinstance(crew,list) or len(crew)>100:raise ValueError('Invalid crew')
     for row in crew:
         if not isinstance(row,list) or len(row)!=4:raise ValueError('Invalid row')
@@ -52,7 +50,7 @@ def accept(kb,token,group,public):
         if not isinstance(role,str) or not isinstance(player,str):raise ValueError('Invalid crew identity')
         role,player=label(role),label(player)
         if role.casefold() in seen or state not in (None,'ready','busy','offline') or (state is None)!=(observed is None) or (observed is not None and (type(observed) not in (int,float) or not 0<=observed<=now+60)):raise ValueError('Invalid readiness')
-        seen.add(role.casefold())
+        seen.add(role.casefold());clean.append([role,player,state,observed])
     fingerprint=hashlib.sha256(rawkey).hexdigest()
     with kb.connect() as db:
         db.execute('CREATE TABLE IF NOT EXISTS signed_peers (fingerprint TEXT PRIMARY KEY, sender TEXT, created REAL, body TEXT)')
@@ -60,7 +58,7 @@ def accept(kb,token,group,public):
         old=db.execute('SELECT created FROM signed_peers WHERE fingerprint=?',(fingerprint,)).fetchone()
         if old and old[0]>=created:raise ValueError('Replay or older packet')
         if not old and db.execute('SELECT count(*) FROM signed_peers').fetchone()[0]>=100:raise ValueError('Peer limit reached')
-        db.execute('INSERT OR REPLACE INTO signed_peers VALUES (?,?,?,?)',(fingerprint,sender,created,json.dumps(crew,ensure_ascii=False)))
+        db.execute('INSERT OR REPLACE INTO signed_peers VALUES (?,?,?,?)',(fingerprint,sender,created,json.dumps(clean,ensure_ascii=False,allow_nan=False)))
     return f'Received signed crew board from {sender} (key {fingerprint[:16]}). Pinned key authenticated; declared name and game state are not verified.'
 
 def boards(kb):

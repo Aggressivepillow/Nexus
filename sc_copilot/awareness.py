@@ -8,6 +8,7 @@ from dataclasses import dataclass
 import ctypes
 
 CHANNELS=('LIVE','PTU','EPTU','TECH-PREVIEW')
+MAX_LINE_BYTES=8192
 
 
 def discover_logs():
@@ -55,7 +56,7 @@ class LogMonitor:
     def __init__(self,path,max_read=256*1024):
         self.path=Path(path); self.offset=0; self.identity=None; self.partial=b''; self.anchor=b''
         self.events=deque(maxlen=30); self.build=None; self.version=None; self.last_change=None; self.max_read=max_read
-        self.status='not read'; self.generation=0; self.session=None
+        self.status='not read'; self.generation=0; self.session=None; self.discard_line=False
     def poll(self):
         fresh=[]
         previous_build=self.build
@@ -66,16 +67,25 @@ class LogMonitor:
                 changed=self.anchor and f.read(len(self.anchor))!=self.anchor
                 reset=self.identity!=identity or st.st_size<self.offset or changed
                 if reset:
-                    self.identity=identity; self.offset=0; self.partial=b''; self.anchor=b''; self.events.clear(); self.build=None; self.version=None; self.last_change=None; self.session=None; self.generation+=1
+                    self.identity=identity; self.offset=0; self.partial=b''; self.anchor=b''; self.events.clear(); self.build=None; self.version=None; self.last_change=None; self.session=None; self.discard_line=False; self.generation+=1
                     # For a large preexisting file read only the last bounded window; do not claim complete history.
                     if st.st_size>self.max_read:
-                        f.seek(st.st_size-self.max_read); f.readline(self.max_read); self.offset=f.tell()
+                        f.seek(st.st_size-self.max_read); skipped=f.readline(self.max_read); self.offset=f.tell()
+                        self.discard_line=bool(skipped and not skipped.endswith(b'\n'))
                 f.seek(self.offset); data=f.read(self.max_read); self.offset=f.tell()
                 f.seek(max(0,self.offset-64)); self.anchor=f.read(min(64,self.offset))
             self.status='readable'
             if data: self.last_change=time.monotonic()
-            lines=(self.partial+data).split(b'\n'); self.partial=lines.pop()[-8192:]
+            # Never reinterpret the tail of an oversized line as a complete marker.
+            if self.discard_line:
+                end=data.find(b'\n')
+                if end<0:return fresh
+                data=data[end+1:]; self.discard_line=False
+            lines=(self.partial+data).split(b'\n'); self.partial=lines.pop()
+            if len(self.partial)>MAX_LINE_BYTES:
+                self.partial=b''; self.discard_line=True
             for line in lines:
+                if len(line)>MAX_LINE_BYTES:continue
                 event=parse_line(line.decode('utf-8',errors='replace').rstrip('\r'))
                 if not event: continue
                 self.events.append(event)
