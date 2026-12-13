@@ -3,11 +3,13 @@ import time
 from PySide6.QtCore import QThread, Signal, QTimer, QProcess, Qt
 from PySide6.QtGui import QShortcut, QKeySequence
 from PySide6.QtWidgets import (QApplication,QWidget,QVBoxLayout,QHBoxLayout,QPlainTextEdit,QLineEdit,QPushButton,QLabel,QFileDialog,QInputDialog,QCheckBox,QTabWidget,QComboBox,QSpinBox,QFormLayout,QSystemTrayIcon,QMenu,QStyle,QMessageBox)
-from .core import DATA, Knowledge, Ollama, answer
+from .core import DATA, Knowledge, Ollama, answer, NoRedirect
 from .intelligence import preferences, clear_preferences
 from .awareness import LogMonitor, discover_logs, notification, process_status
 from .voice import Recorder, Transcriber, devices, speech_command, speech_request, MAX_SECONDS, wake_command, wake_request
 from .settings import load, save
+from .release import VERSION, check_release, diagnostic_report, import_verified_snapshot
+import json
 import importlib.util
 import urllib.request
 
@@ -42,7 +44,7 @@ class Watcher(QThread):
 class Window(QWidget):
     def __init__(self):
         super().__init__()
-        self.setWindowTitle('Star Citizen Co-Pilot | Local')
+        self.setWindowTitle('Star Citizen Co-Pilot | '+VERSION+' preview')
         self.resize(980,720)
         self.kb = Knowledge(DATA/'knowledge.sqlite')
         self.watcher = None
@@ -107,7 +109,11 @@ class Window(QWidget):
         form.addRow(QLabel('Output uses Windows default audio device. Ctrl+Enter toggles recording while this app has focus.'))
         diag=QWidget(); tabs.addTab(diag,'Diagnostics'); dl=QVBoxLayout(diag)
         self.diagnostics=QPlainTextEdit(); self.diagnostics.setReadOnly(True); dl.addWidget(self.diagnostics)
-        button(dl,'Refresh diagnostics',self.check_health); self.tabs=tabs
+        button(dl,'Refresh diagnostics',self.check_health)
+        button(dl,'Export privacy-minimal diagnostics',self.export_diagnostics)
+        button(dl,'Check for stable app release (internet)',lambda:self.run_job(check_release,self.diagnostics.setPlainText))
+        button(dl,'Import verified knowledge update',self.verified_import)
+        self.tabs=tabs
         self.tray=None
         if QSystemTrayIcon.isSystemTrayAvailable():
             self.tray=QSystemTrayIcon(self.style().standardIcon(QStyle.StandardPixmap.SP_ComputerIcon),self)
@@ -209,11 +215,29 @@ class Window(QWidget):
             except Exception:pass
             self.voice_status.setText("Recording discarded; microphone off.")
         self.hide()
+    def export_diagnostics(self):
+        path,_=QFileDialog.getSaveFileName(self,'Save diagnostic report','SC-CoPilot-diagnostics.json','JSON (*.json)')
+        if not path:return
+        def work():
+            from pathlib import Path
+            Path(path).write_text(json.dumps(diagnostic_report(self.kb),indent=2),encoding='utf-8')
+            return 'Diagnostic report saved. No chat, logs, paths, or credentials included.'
+        self.run_job(work,self.diagnostics.setPlainText)
+    def verified_import(self):
+        path,_=QFileDialog.getOpenFileName(self,'Select a trusted knowledge snapshot','','Knowledge (*.zip *.json)')
+        if not path:return
+        digest,ok=QInputDialog.getText(self,'Verify snapshot','SHA-256 from a trusted source:')
+        if not ok:return
+        if QMessageBox.question(self,'Replace knowledge?','Replace the current knowledge records? Chat, profile and inventory remain.')!=QMessageBox.StandardButton.Yes:return
+        def work():
+            try: return f'Verified snapshot imported: {import_verified_snapshot(self.kb,path,digest.strip())} records.'
+            except ValueError as exc:return str(exc)
+        self.run_job(work,self.diagnostics.setPlainText)
     def check_health(self):
         def work():
             with self.kb.connect() as db: count=db.execute('SELECT count(*) FROM records').fetchone()[0]
             try:
-                opener=urllib.request.build_opener(urllib.request.ProxyHandler({}))
+                opener=urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirect())
                 with opener.open('http://127.0.0.1:11434/api/tags',timeout=3) as r: ollama=f'HTTP {r.status}'
             except OSError:ollama='Unavailable'
             return f'Knowledge records: {count}\nOllama: {ollama}\nAudio capture dependency: {bool(importlib.util.find_spec("sounddevice"))}\nWhisper dependency: {bool(importlib.util.find_spec("faster_whisper"))}\nPlatform: {sys.platform}\nData: {DATA}\nGame monitor: {self.context}'
@@ -292,4 +316,11 @@ class Window(QWidget):
             event.accept()
 
 def main():
-    app=QApplication(sys.argv); window=Window(); window.show(); return app.exec()
+    app=QApplication(sys.argv); window=Window(); window.show()
+    marker=DATA/'setup-seen'
+    if not marker.exists():
+        QMessageBox.information(window,'Welcome — first-run checklist',
+            '1. Operations: import your knowledge snapshot.\n2. Install Ollama separately and pull qwen2.5:3b, or select Offline in Settings.\n3. Optional voice: select a complete local Whisper model folder.\n4. Optional monitoring: select Game.log.\nNo microphone, monitoring, downloads or cloud AI start automatically.')
+        try:marker.write_text(VERSION,encoding='utf-8')
+        except OSError:pass
+    return app.exec()

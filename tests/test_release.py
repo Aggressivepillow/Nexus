@@ -1,0 +1,52 @@
+import tempfile
+import unittest
+from pathlib import Path
+from sc_copilot.core import Knowledge
+from sc_copilot.release import version_tuple, release_status, sha256_file, verify_snapshot, diagnostic_report
+
+class ReleaseTests(unittest.TestCase):
+    def test_versions(self):
+        self.assertGreater(version_tuple('v0.10.0'),version_tuple('0.7.0'))
+        with self.assertRaises(ValueError):version_tuple('0.8.0-beta')
+    def test_release(self):
+        self.assertIn('newer',release_status({'tag_name':'v0.8.0'}))
+        self.assertIn('No newer',release_status({'tag_name':'v0.7.0'}))
+        with self.assertRaises(ValueError):release_status({'tag_name':'v9.0.0','prerelease':True})
+    def test_untrusted_release_url(self):
+        self.assertNotIn('evil.invalid',release_status({'tag_name':'v1.0.0','html_url':'https://evil.invalid'}))
+    def test_hash(self):
+        with tempfile.TemporaryDirectory() as d:
+            path=Path(d)/'snapshot.json';path.write_bytes(b'{}')
+            verify_snapshot(path,sha256_file(path))
+            with self.assertRaises(ValueError):verify_snapshot(path,'0'*64)
+            with self.assertRaises(ValueError):verify_snapshot(path,'not a hash')
+    def test_diagnostics(self):
+        with tempfile.TemporaryDirectory() as d:
+            kb=Knowledge(Path(d)/'private.sqlite');kb.remember('private question','private answer')
+            report=diagnostic_report(kb)
+            self.assertTrue(report['database_ok']);self.assertNotIn('private',str(report));self.assertNotIn(d,str(report))
+    def test_verified_import_rollback(self):
+        from sc_copilot.release import import_verified_snapshot
+        with tempfile.TemporaryDirectory() as d:
+            kb=Knowledge(Path(d)/'kb.sqlite');p=Path(d)/'snapshot.json'
+            p.write_text('{"ships":[{"name":"Gladius"}]}')
+            self.assertEqual(import_verified_snapshot(kb,p,sha256_file(p)),1)
+            p.write_text('{"ships":[{"name":"Arrow"}]}')
+            with self.assertRaises(ValueError):import_verified_snapshot(kb,p,'0'*64)
+            self.assertEqual(kb.search('Gladius')[0][1],'Gladius')
+            p.write_text('{"ships":[null]}')
+            with self.assertRaises(ValueError):import_verified_snapshot(kb,p,sha256_file(p))
+            self.assertEqual(kb.search('Gladius')[0][1],'Gladius')
+    def test_ollama_response_limits(self):
+        from unittest.mock import patch, MagicMock
+        from sc_copilot.core import Ollama, NoRedirect
+        response=MagicMock(); response.__enter__.return_value=response
+        opener=MagicMock();opener.open.return_value=response
+        with patch('sc_copilot.core.urllib.request.build_opener',return_value=opener) as build:
+            response.read.return_value=b'x'*(2*1024*1024+1)
+            with self.assertRaises(ValueError):Ollama().chat([])
+            self.assertIsInstance(build.call_args.args[1],NoRedirect)
+            response.read.return_value=b'{"message":null}'
+            with self.assertRaises(ValueError):Ollama().chat([])
+            response.read.return_value=b'{"message":{"content":"ok"}}'
+            self.assertEqual(Ollama().chat([]),'ok')

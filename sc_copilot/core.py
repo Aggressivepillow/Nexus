@@ -13,6 +13,11 @@ DATA = Path(os.environ.get('SC_COPILOT_DATA', Path(os.environ.get('LOCALAPPDATA'
 class Provider(Protocol):
     def chat(self, messages: list[dict]) -> str: ...
 
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        # Local-only inference must not follow redirects to other hosts.
+        return None
+
 class Ollama:
     def __init__(self, model='qwen2.5:3b', performance='light'):
         from .intelligence import PROFILES
@@ -23,9 +28,13 @@ class Ollama:
         if not ctx: raise OSError('Knowledge-only mode')
         body = json.dumps({'model': self.model, 'messages': messages, 'stream': False, 'options': {'num_ctx':ctx,'num_predict':predict,'temperature':0.2}, 'keep_alive':keep}).encode()
         req = urllib.request.Request('http://127.0.0.1:11434/api/chat', data=body, headers={'Content-Type':'application/json'})
-        opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+        opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirect())
         with opener.open(req, timeout=180) as response:
-            return json.load(response)['message']['content']
+            raw = response.read(2*1024*1024+1)
+            if len(raw)>2*1024*1024: raise ValueError('Local model response too large')
+            payload=json.loads(raw)
+            if not isinstance(payload,dict) or not isinstance(payload.get('message'),dict): raise ValueError('Malformed model response')
+            return payload['message']['content']
 
 class Knowledge:
     def __init__(self, path):

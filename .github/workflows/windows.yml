@@ -1,19 +1,48 @@
-name: Windows test and package
+name: Windows preview test and package
 on: [workflow_dispatch]
 permissions:
   contents: read
 jobs:
   build:
-    runs-on: windows-latest
+    runs-on: windows-2025
+    timeout-minutes: 35
+    env:
+      QT_QPA_PLATFORM: offscreen
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: pip install -r requirements-voice.txt pyinstaller
+      - run: pip install -r requirements-voice.txt 'pyinstaller>=6,<7' pip-audit
+      - run: pip check
       - run: python -m unittest discover -s tests -v
-      - run: pyinstaller --noconfirm --windowed --name SC-CoPilot --collect-all faster_whisper --collect-all ctranslate2 --collect-all sounddevice --collect-all _sounddevice_data launch.py
+      - name: Dependency vulnerability report (release gate)
+        run: pip-audit --strict
+      - name: Package desktop app
+        run: pyinstaller --noconfirm --windowed --name SC-CoPilot --collect-all faster_whisper --collect-all ctranslate2 --collect-all sounddevice --collect-all _sounddevice_data launch.py
+      - name: Smoke-test frozen app
+        shell: pwsh
+        run: |
+          $env:SC_COPILOT_SMOKE='1'
+          $p = Start-Process -FilePath 'dist/SC-CoPilot/SC-CoPilot.exe' -PassThru
+          if (-not $p.WaitForExit(60000)) { $p.Kill(); throw 'Smoke test timed out' }
+          if ($p.ExitCode -ne 0) { throw "Smoke test failed: $($p.ExitCode)" }
+      - name: Compile per-user installer
+        shell: pwsh
+        run: |
+          $iscc = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6/ISCC.exe'
+          if (!(Test-Path $iscc)) { throw 'Inno Setup compiler not installed' }
+          & $iscc installer/SC-CoPilot.iss
+          if ($LASTEXITCODE -ne 0) { throw 'Installer compile failed' }
+      - name: Record dependencies and installer checksum
+        shell: pwsh
+        run: |
+          pip freeze | Set-Content dist/installer/dependencies.txt
+          Get-ChildItem dist/installer/*.exe | ForEach-Object { "$((Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower())  $($_.Name)" } | Set-Content dist/installer/SHA256SUMS.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: SC-CoPilot-Windows
-          path: dist/SC-CoPilot/
+          name: SC-CoPilot-Windows-preview
+          path: |
+            dist/SC-CoPilot/
+            dist/installer/
+          if-no-files-found: error
