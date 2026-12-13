@@ -75,6 +75,73 @@ class AdvancedIntegration(unittest.TestCase):
         self.assertIn('Fixture',r)
         self.assertIn('electromagnetic signature',p.messages[-1]['content'])
 
+
+    def test_hybrid_rank_and_exact_identity(self):
+        from sc_copilot.core import hybrid_rank
+        rows=[('ships','A','first','source','v1'),('ships','B','second','source','v1'),
+              ('ships','C','third','source','v1')]
+        embed=lambda texts:[[1,0],[-1,0],[1,0],[0,1]]
+        ranked,used=hybrid_rank('test query',rows,embed)
+        self.assertTrue(used);self.assertEqual(ranked[0][1],'B')
+        ranked,used=hybrid_rank('A',rows,embed)
+        self.assertTrue(used);self.assertEqual(ranked[0][1],'A')
+
+    def test_hybrid_invalid_vectors_fall_back(self):
+        from sc_copilot.core import hybrid_rank
+        rows=[('ships',str(i),'body','source','v1') for i in range(3)]
+        for malformed in (None,[],[[1],[1]],[[1],[1],[1],[0]],
+                          [[1],[1],[1],[float('nan')]],[[1],[1,2],[1],[1]],
+                          [[1],[1],[1],[True]]):
+            with self.subTest(malformed=malformed):
+                self.assertEqual(hybrid_rank('query',rows,lambda texts:malformed),(rows,False))
+        def fail(texts):raise OSError('offline')
+        self.assertEqual(hybrid_rank('query',rows,fail),(rows,False))
+
+    def test_embedding_transport_bounds(self):
+        from unittest.mock import patch
+        from sc_copilot.core import local_embeddings
+        class Opener:
+            def __init__(inner,payload):inner.payload=payload
+            def open(inner,req,timeout):
+                self.assertEqual(req.full_url,'http://127.0.0.1:11434/api/embed')
+                self.assertEqual(timeout,15)
+                body=json.loads(req.data)
+                self.assertEqual(body['model'],'nomic-embed-text')
+                self.assertFalse(body['truncate'])
+                self.assertEqual(body['keep_alive'],'0')
+                return io.BytesIO(inner.payload)
+        good=json.dumps({'model':'nomic-embed-text','embeddings':[[1,0],[0,1]]}).encode()
+        with patch('sc_copilot.core.urllib.request.build_opener',return_value=Opener(good)):
+            self.assertEqual(local_embeddings(['q','record']),[[1,0],[0,1]])
+        for bad in (b'x'*(2*1024*1024+1),b'{"model":"other","embeddings":[]}',
+                    b'{"model":"nomic-embed-text","embeddings":NaN}'):
+            with patch('sc_copilot.core.urllib.request.build_opener',return_value=Opener(bad)):
+                with self.assertRaises(ValueError):local_embeddings(['q','record'])
+        with self.assertRaises(ValueError):local_embeddings(['q','x'*2001])
+
+    def test_hybrid_opt_in_and_mode_gates(self):
+        from unittest.mock import patch
+        from sc_copilot.core import Ollama
+        self.ingest({'ships':[{'name':'Fixture A','version':'v.12345','description':'shield'},
+                             {'name':'Fixture B','version':'v.12345','description':'shield'},
+                             {'name':'Fixture C','version':'v.54321','description':'shield'}]})
+        provider=Ollama(performance='balanced')
+        with patch.object(provider,'chat',return_value='fixture answer'), patch(
+                'sc_copilot.core.local_embeddings',return_value=[[1,0],[1,0],[0,1]]) as embed:
+            answer('Explain shield behavior',self.kb,provider,'build ID: 12345;')
+            embed.assert_not_called()
+            preferences(self.kb,'semantic','on')
+            r=answer('Explain shield behavior',self.kb,provider,'build ID: 12345;')
+            embed.assert_called_once()
+            self.assertEqual(len(embed.call_args.args[0]),3)
+            self.assertNotIn('Fixture C',r)
+        light=Ollama(performance='light')
+        with patch.object(light,'chat',return_value='fixture answer'), patch(
+                'sc_copilot.core.local_embeddings',side_effect=AssertionError('must not embed')):
+            answer('Explain shield behavior',self.kb,light)
+            preferences(self.kb,'performance','offline')
+            self.assertIn('Knowledge-only mode',answer('Explain shield behavior',self.kb,provider))
+
     def test_session_scope_and_clear(self):
         preferences(self.kb,'memory','on');preferences(self.kb,'ship','Gladius')
         for i in range(5):self.kb.remember('Gladius old secret '+str(i),'old answer')
