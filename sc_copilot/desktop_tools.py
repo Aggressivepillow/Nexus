@@ -122,9 +122,11 @@ def process_memory_bytes():
 
 def performance_report():
     import shutil,sys
-    from .core import DATA
+    from .core import DATA,available_memory_bytes
+    available=available_memory_bytes()
+    system_memory=f'{available/1024**3:.2f} GiB' if available is not None else 'unknown'
     free=shutil.disk_usage(DATA).free
     rss=process_memory_bytes();memory=f'{rss/1024**2:.2f} MiB' if rss is not None else 'unknown'
     start=time.monotonic();cpu=time.process_time();time.sleep(.25)
     elapsed=time.monotonic()-start;used=max(0,time.process_time()-cpu)
-    return (f'Co-Pilot process CPU time: {time.process_time():.2f}s; sampled CPU: {used/elapsed*100:.2f}% of one logical core over {elapsed:.2f}s; current process resident memory: {memory}; logical CPUs: {os.cpu_count()}; data drive free: {free/1024**3:.2f} GiB. Platform: {sys.platform}. Short sample only; excludes separate Ollama/Piper/game processes and GPU. Performance mode remains user-selected.')
+    return (f'Co-Pilot process CPU time: {time.process_time():.2f}s; sampled CPU: {used/elapsed*100:.2f}% of one logical core over {elapsed:.2f}s; current process resident memory: {memory}; logical CPUs: {os.cpu_count()}; data drive free: {free/1024**3:.2f} GiB. Platform: {sys.platform}. System-wide available physical RAM: {system_memory}. CPU/RSS sample covers only this process, not separate Ollama/Piper/game processes or GPU. Optional RAM guard may downgrade the selected AI mode per request.')
