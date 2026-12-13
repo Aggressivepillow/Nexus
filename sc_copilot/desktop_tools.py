@@ -39,6 +39,10 @@ def dashboard(kb, section):
                     rows.append((name,r['ship'],r['version'],port['port'],port['stock'],port['item'],'Change' if port['changed'] else 'Stock'))
                 if r['excluded']:rows.append((name,r['ship'],r['version'],'Excluded ports',', '.join(r['excluded']),'Held unchanged','Unknown'))
             return ('Saved plan','Ship','Historical snapshot','Metric / port','Stock','Candidate','Delta'),rows[:1000]
+        if section=='Custom configurations':
+            from .configurations import tables as config_tables
+            config_tables(db)
+            return ('Configuration','Ship','Saved snapshot','Validation fingerprint'),db.execute('SELECT name,ship,version,fingerprint FROM recursive_configurations ORDER BY name LIMIT 100').fetchall()
         if section=='Knowledge':
             return ('Category','Version','Rows'),db.execute('SELECT category,version,count(*) FROM records GROUP BY category,version ORDER BY category,version LIMIT 1000').fetchall()
         raise ValueError('Unknown dashboard')

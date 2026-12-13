@@ -64,3 +64,7 @@ Use the Planner's Assembly template, Parent and child compatibility, Weapon firi
 ### Signature and procurement advisors
 
 Use `/ship-signatures Gladius` for recorded stock-state signatures, `/joint-plan` with objective `stealth` to minimize the component EM-max proxy under explicit resource constraints, and `/saved-signatures Name` to compare a saved plan. Use `/equipment-prices Shield | FR-66 | 90` for patch- and age-filtered imported purchase reports and `/joint-procurement Name | 90` for a revalidated saved-plan cost comparison. These are not live prices or detection predictions. See [SIGNATURES-PROCUREMENT.md](SIGNATURES-PROCUREMENT.md).
+
+## Recursive configurations and shared weapon scenarios
+
+See [Custom configurations and shared capacitor scenarios](CUSTOM-CONFIGURATIONS.md). The Planner offers recursive check/save/show/export/list/remove and a shared-capacitor scenario. The Custom configurations dashboard displays saved historical metadata; show revalidates the configuration. These are explicit partial candidate trees and manual scenarios, not installed equipment or live game physics.

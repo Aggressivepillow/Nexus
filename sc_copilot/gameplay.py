@@ -158,7 +158,8 @@ def command(kb, question):
         from .redundancy import command as redundancy_command, HELP as REDUNDANCY_HELP
         from .weapon_advisor import command as weapon_command, HELP as WEAPON_HELP
         from .signature_advisor import command as signature_command, HELP as SIGNATURE_HELP
-        for advisor in (signature_command,weapon_command,redundancy_command,joint_command,ship_command,engineering_command,fuel_command,sprint_command,completion_command,cache_command):
+        from .configurations import command as config_command, HELP as CONFIG_HELP
+        for advisor in (config_command,signature_command,weapon_command,redundancy_command,joint_command,ship_command,engineering_command,fuel_command,sprint_command,completion_command,cache_command):
             result=advisor(kb,verb,args)
             if result is not None:return result
         if verb=='/remote-crew' and not args:
@@ -172,7 +173,7 @@ def command(kb, question):
             if result is not None: return result
         player=player_command(kb,verb,args)
         if player is not None: return player
-        if verb=='/help': return SIGNATURE_HELP+'; '+WEAPON_HELP+'; '+REDUNDANCY_HELP+'; '+JOINT_HELP+'; '+SHIP_HELP+'; '+ENGINEERING_HELP+'; '+SPRINT_HELP+'; /profile-set tools | on/off; /profile-set memory | on/off; '+COMPLETION_HELP+'; '+CACHE_HELP+'; /remote-crew; '+FLEET_HELP+'; '+TRAIN_HELP+'; '+MISSION_HELP+'; /demo; '+PLAYER_HELP+'; '+HELP+'; '+PLAN_HELP+'; '+ADVANCED_HELP+'; /generation-plan ship | total power target | total cooling target'
+        if verb=='/help': return CONFIG_HELP+'; '+SIGNATURE_HELP+'; '+WEAPON_HELP+'; '+REDUNDANCY_HELP+'; '+JOINT_HELP+'; '+SHIP_HELP+'; '+ENGINEERING_HELP+'; '+SPRINT_HELP+'; /profile-set tools | on/off; /profile-set memory | on/off; '+COMPLETION_HELP+'; '+CACHE_HELP+'; /remote-crew; '+FLEET_HELP+'; '+TRAIN_HELP+'; '+MISSION_HELP+'; /demo; '+PLAYER_HELP+'; '+HELP+'; '+PLAN_HELP+'; '+ADVANCED_HELP+'; /generation-plan ship | total power target | total cooling target'
         if verb=='/generation-plan':
             from .optimizer import generation_plan
             if len(args)!=3: raise ValueError('Use /generation-plan ship | power target | cooling target')
