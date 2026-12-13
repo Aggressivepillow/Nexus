@@ -44,3 +44,7 @@ Crew identities and group keys are secret material. Exchange individual public k
 - If an application operation hangs or reports an error, note the exact action and export privacy-minimal diagnostics. Do not include raw game logs, identity keys, chat history or account secrets in public bug reports.
 
 See FEATURE-ACCEPTANCE.md for every original requirement, RELEASE-GATES.md for acceptance tests, and TECHNICAL-REVIEW.md for post-build changes. Actual hardware testing and integration validation remain required.
+
+## Ship readiness and component planning
+
+See [SHIP-ADVISORS.md](SHIP-ADVISORS.md) for role-readiness reports, stock-relative constrained shield/cooler/power plant candidate searches and eleven practice curricula. These are available in the Planner and are not live or patch-verified fit recommendations.

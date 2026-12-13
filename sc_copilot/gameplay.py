@@ -153,7 +153,8 @@ def command(kb, question):
         from .sprint import command as sprint_command, HELP as SPRINT_HELP
         from .fuel_routes import command as fuel_command, HELP as FUEL_HELP
         from .engineering import command as engineering_command, HELP as ENGINEERING_HELP
-        for advisor in (engineering_command,fuel_command,sprint_command,completion_command,cache_command):
+        from .ship_advisor import command as ship_command, HELP as SHIP_HELP
+        for advisor in (ship_command,engineering_command,fuel_command,sprint_command,completion_command,cache_command):
             result=advisor(kb,verb,args)
             if result is not None:return result
         if verb=='/remote-crew' and not args:
@@ -167,7 +168,7 @@ def command(kb, question):
             if result is not None: return result
         player=player_command(kb,verb,args)
         if player is not None: return player
-        if verb=='/help': return ENGINEERING_HELP+'; '+SPRINT_HELP+'; /profile-set tools | on/off; /profile-set memory | on/off; '+COMPLETION_HELP+'; '+CACHE_HELP+'; /remote-crew; '+FLEET_HELP+'; '+TRAIN_HELP+'; '+MISSION_HELP+'; /demo; '+PLAYER_HELP+'; '+HELP+'; '+PLAN_HELP+'; '+ADVANCED_HELP+'; /generation-plan ship | total power target | total cooling target'
+        if verb=='/help': return SHIP_HELP+'; '+ENGINEERING_HELP+'; '+SPRINT_HELP+'; /profile-set tools | on/off; /profile-set memory | on/off; '+COMPLETION_HELP+'; '+CACHE_HELP+'; /remote-crew; '+FLEET_HELP+'; '+TRAIN_HELP+'; '+MISSION_HELP+'; /demo; '+PLAYER_HELP+'; '+HELP+'; '+PLAN_HELP+'; '+ADVANCED_HELP+'; /generation-plan ship | total power target | total cooling target'
         if verb=='/generation-plan':
             from .optimizer import generation_plan
             if len(args)!=3: raise ValueError('Use /generation-plan ship | power target | cooling target')

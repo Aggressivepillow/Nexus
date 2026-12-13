@@ -28,7 +28,7 @@ class DesktopTests(unittest.TestCase):
             self.assertFalse(w.model_tools.isChecked())
             self.assertFalse(w.older_memory.isChecked())
             self.assertFalse(w.overlay.isVisible())
-            self.assertEqual(w.plan_kind.count(),81)
+            self.assertEqual(w.plan_kind.count(),84)
             self.assertFalse(w.neural_enabled.isChecked())
             self.assertEqual(w.plan_args.text(),'')
             self.assertEqual([w.tabs.tabText(i) for i in range(w.tabs.count())],['Command deck','Operations','Settings','Diagnostics','Planner','Dashboards'])

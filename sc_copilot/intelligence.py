@@ -75,6 +75,8 @@ def route_question(kb, question, profile):
     elif q in ('go dark','lights out','stealth mode'): cmd='/training stealth'
     elif q in ('lights on','lights off','ship lights on','ship lights off'): cmd='/training lights'
     elif q in ('missile defense','missile warning'): cmd='/training missile defense'
+    elif re.fullmatch(r'(?:show |give me )?(?:a )?practice plan for (engineering|hauling|mining|salvage|medical|exploration|combat|racing|towing|data running|base building)[?.]?',q):
+        cmd='/practice-plan '+re.search(r'practice plan for (.+?)[?.]?$',q).group(1)
     elif re.fullmatch(r'(?:show|list|what is in|what.s in) (?:me )?(?:my )?hangar[?.]?',q): cmd='/hangar'
     elif re.fullmatch(r'(?:show|list|what is in|what.s in) (?:me )?(?:my )?inventory[?.]?',q): cmd='/inventory'
     else:
@@ -82,6 +84,9 @@ def route_question(kb, question, profile):
         if any('|' in n or '\n' in n for n in names): return None
         if len(names)==2 and re.search(r'\b(compare|versus|vs)\b',q): cmd='/compare '+' | '.join(names)
         elif len(names)==2 and re.search(r'\b(combat assessment|shield break|shield damage estimate)\b',q): cmd='/combat '+' | '.join(names)
+        elif len(names)==1 and re.search(r'\b(?:readiness|ready)\b',q):
+            roles=[r for r in ('combat','hauling','mining','salvage','medical','exploration','engineering') if re.search(r'\b'+r+r'\b',q)]
+            if len(roles)==1:cmd=f'/ship-readiness {names[0]} | {roles[0]}'
         elif len(names)==1 and re.search(r'\b(loadout|hardpoints|hardpoint)\b',q):
             if re.search(r'\b(stealth|combat|sustain)\b',q):
                 mode='stealth' if 'stealth' in q else 'sustain' if 'sustain' in q else 'combat'
