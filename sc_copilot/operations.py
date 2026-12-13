@@ -50,6 +50,11 @@ def fit_assessment(kb, ship_name, port_name, kind, item_name):
     matched = [p for p in ports(ship) if str(p.get('name')).casefold() == port_name.casefold()]
     if len(matched) != 1: raise ValueError('Port not found or ambiguous; use /loadout and exact port name.')
     port = matched[0]
+    reasons, unknown = assess_records(ship, port, kind, item)
+    return ship, port, item, reasons, unknown
+
+
+def assess_records(ship, port, kind, item):
     reasons, unknown = [], []
     if port.get('editable') is not True: reasons.append('port not declared editable')
     lo, hi, size = at(port, 'sizes', 'min'), at(port, 'sizes', 'max'), item.get('size')
@@ -67,7 +72,7 @@ def fit_assessment(kb, ship_name, port_name, kind, item_name):
         if not isinstance(tags,list) or not all(isinstance(t,str) for t in tags): unknown.append('port tags')
         elif not set(required) <= set(tags): reasons.append('required item tag absent')
     if port.get('required_tags'): unknown.append('bespoke port requirements')
-    return ship, port, item, reasons, unknown
+    return reasons, unknown
 
 def check_fit(kb, ship_name, port_name, kind, item_name):
     ship, port, item, reasons, unknown = fit_assessment(kb, ship_name, port_name, kind, item_name)

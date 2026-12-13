@@ -40,7 +40,8 @@ def fit_record(kb, ship, port, kind, item):
     row,p,component,reasons,unknown=fit_assessment(kb,ship,port,kind,item)
     if reasons or unknown: raise ValueError(check_fit(kb,ship,port,kind,item))
     # Only leaf edits are supported: replacing mounts can invalidate child hardpoints.
-    if p.get('ports') or p.get('editable_children'): raise ValueError('Mount/child hierarchy replacement not supported; use an editable leaf port.')
+    if p.get('ports') or p.get('attached_vehicle') or (p.get('editable_children') and ('ports' not in p or p.get('ports') not in (None, []))) or component.get('ports'):
+        raise ValueError('Mount/child hierarchy replacement not supported; use an editable leaf port.')
     return row,p,component
 
 

@@ -134,7 +134,7 @@ def hangar(kb, action, args):
         return '\n'.join(f'{i}: {n} @ {l}' for i,n,l in db.execute('SELECT id,name,location FROM hangar ORDER BY id')) or 'Hangar is empty.'
 
 
-HELP = '/status; /profile; /profile-set ship|location|goal|persona|performance (use one key then | value); /profile-clear; /ship name; /compare name | name; /loadout name; /rank weapon|shield|regen | size; /missions keyword; /mining size; /salvage size; /trade capacity | budget | buy | sell | fees; /hangar; /hangar-add ship | location; /hangar-remove ID; /inventory; /inventory-set item | quantity; /route origin | destination; /prices commodity (internet request to UEX); /fit ship | combat/sustain/stealth; /combat attacker | target; /efficiency keyword'
+HELP = '/status; /briefing; /profile; /profile-set ship|location|goal|persona|performance (use one key then | value); /profile-clear; /ship name; /compare name | name; /loadout name; /rank weapon|shield|regen | size; /missions keyword; /mining size; /salvage size; /trade capacity | budget | buy | sell | fees; /hangar; /hangar-add ship | location; /hangar-remove ID; /inventory; /inventory-set item | quantity; /route origin | destination; /prices commodity (internet request to UEX); /fit ship | combat/sustain/stealth; /combat attacker | target; /efficiency keyword'
 
 
 def command(kb, question):
@@ -144,7 +144,11 @@ def command(kb, question):
     try:
         from .operations import command as plan_command, HELP as PLAN_HELP
         from .advanced import command as advanced_command, HELP as ADVANCED_HELP
-        if verb=='/help': return HELP+'; '+PLAN_HELP+'; '+ADVANCED_HELP
+        if verb=='/help': return HELP+'; '+PLAN_HELP+'; '+ADVANCED_HELP+'; /generation-plan ship | total power target | total cooling target'
+        if verb=='/generation-plan':
+            from .optimizer import generation_plan
+            if len(args)!=3: raise ValueError('Use /generation-plan ship | power target | cooling target')
+            return generation_plan(kb,*args)
         advanced=advanced_command(kb,verb,args)
         if advanced is not None: return advanced
         plan=plan_command(kb,verb,args)

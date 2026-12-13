@@ -107,6 +107,9 @@ def answer(question, knowledge, provider, context=''):
     from .gameplay import command
     from .intelligence import control, preferences, route_question, PERSONAS
     from .awareness import snapshot_match
+    if question.strip()=='/briefing':
+        from .briefing import briefing
+        return briefing(knowledge,context)
     if question.strip()=='/status': return context+'\n'+snapshot_match(knowledge,context)
     direct = control(knowledge, question)
     if direct is None: direct = command(knowledge, question)

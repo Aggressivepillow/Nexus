@@ -50,3 +50,54 @@ def apply_delta(kb, path, checksum):
                 db.execute('INSERT INTO records VALUES (?,?,?,?,?)',(category,name,json.dumps(row,ensure_ascii=False),source,version))
         if not db.execute('SELECT 1 FROM records LIMIT 1').fetchone(): raise ValueError('Delta would empty knowledge database.')
     return sum(len(rows) for _,rows in prepared.values())
+
+
+def generate_delta(baseline, updated, destination):
+    """Generate one atomic category delta from two already imported knowledge DBs.
+
+    Does not download, mutate either database, or imply authenticity of input.
+    """
+    import os
+    import tempfile
+    destination = Path(destination).resolve()
+    if destination in (baseline.path.resolve(), updated.path.resolve()):
+        raise ValueError('Output must not replace a source database.')
+    changes = {}
+    with baseline.connect() as before, updated.connect() as after:
+        before.execute('BEGIN'); after.execute('BEGIN')
+        a = {c for c, in before.execute('SELECT DISTINCT category FROM records')}
+        b = {c for c, in after.execute('SELECT DISTINCT category FROM records')}
+        if not a or not b:
+            raise ValueError('Both databases must contain knowledge records.')
+        for c in sorted(a | b):
+            old, new = fingerprint(before,c), fingerprint(after,c)
+            if old == new: continue
+            if not re.fullmatch(r'[A-Za-z0-9_-]{1,100}', c): raise ValueError('Invalid changed category.')
+            changes[c] = old
+        if not changes: return None
+        if len(changes)>200: raise ValueError('Too many changed categories for one delta.')
+        # Stream JSON to avoid materializing all changed records. Keep source read transactions open.
+        digest = hashlib.sha256(); size = 0
+        fd, temp = tempfile.mkstemp(prefix='.delta-', dir=destination.parent)
+        try:
+            with os.fdopen(fd,'wb') as out:
+                def write(text):
+                    nonlocal size
+                    data = text.encode('utf-8'); size += len(data)
+                    if size>LIMIT: raise ValueError('Generated delta exceeds 64 MiB; use verified full import.')
+                    digest.update(data); out.write(data)
+                write('{"format":"sc-copilot-category-delta-v1","categories":{')
+                for index,(category,base) in enumerate(changes.items()):
+                    if index: write(',')
+                    write(json.dumps(category)+':{"base_sha256":'+json.dumps(base)+',"records":[')
+                    for n,(body,) in enumerate(after.execute('SELECT body FROM records WHERE category=? ORDER BY body',(category,))):
+                        if n: write(',')
+                        row=json.loads(body)
+                        if not isinstance(row,dict): raise ValueError('Invalid record in updated database.')
+                        write(json.dumps(row,ensure_ascii=False))
+                    write(']}')
+                write('}}')
+            os.replace(temp,destination)
+        finally:
+            if os.path.exists(temp): os.unlink(temp)
+    return {'categories':len(changes),'bytes':size,'sha256':digest.hexdigest()}

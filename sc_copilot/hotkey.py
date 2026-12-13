@@ -24,3 +24,11 @@ class GlobalVoiceHotkey:
             self.hwnd=None
     def matches(self, message, wparam):
         return self.hwnd is not None and message==WM_HOTKEY and wparam==HOTKEY_ID
+
+
+def hold_key_down():
+    """Poll only the registered F9 key while opt-in recording is active."""
+    if sys.platform!='win32': return False
+    api=ctypes.windll.user32.GetAsyncKeyState
+    api.argtypes=[ctypes.c_int]; api.restype=ctypes.c_short
+    return bool(api(0x78)&0x8000)

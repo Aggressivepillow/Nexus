@@ -3,7 +3,7 @@ import json
 import os
 import tempfile
 from pathlib import Path
-DEFAULTS = dict(model='qwen2.5:3b', whisper_path='', voice='', wake_phrase='hey copilot', rate=0, volume=80, speak_replies=False, speak_alerts=False, alerts=False)
+DEFAULTS = dict(model='qwen2.5:3b', whisper_path='', voice='', wake_phrase='hey copilot', rate=0, volume=80, speak_replies=False, speak_alerts=False, alerts=False, piper_executable='', piper_model='', piper_balanced='', piper_military='', piper_technical='', piper_immersive='')
 
 def validate(raw):
     if not isinstance(raw,dict): raw={}

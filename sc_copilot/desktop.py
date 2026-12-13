@@ -2,13 +2,14 @@ import sys
 import time
 from PySide6.QtCore import QThread, Signal, QTimer, QProcess, Qt
 from PySide6.QtGui import QShortcut, QKeySequence
-from PySide6.QtWidgets import (QApplication,QWidget,QVBoxLayout,QHBoxLayout,QPlainTextEdit,QLineEdit,QPushButton,QLabel,QFileDialog,QInputDialog,QCheckBox,QTabWidget,QComboBox,QSpinBox,QFormLayout,QSystemTrayIcon,QMenu,QStyle,QMessageBox)
+from PySide6.QtWidgets import (QApplication,QWidget,QVBoxLayout,QHBoxLayout,QPlainTextEdit,QLineEdit,QPushButton,QLabel,QFileDialog,QInputDialog,QCheckBox,QTabWidget,QComboBox,QSpinBox,QFormLayout,QSystemTrayIcon,QMenu,QStyle,QMessageBox,QScrollArea)
 from .core import DATA, Knowledge, Ollama, answer, NoRedirect
 from .intelligence import preferences, clear_preferences
 from .awareness import LogMonitor, discover_logs, notification, process_status
+from .neural import model_for_persona
 from .voice import Recorder, Transcriber, devices, speech_command, speech_request, MAX_SECONDS, wake_command, wake_request
 from .settings import load, save
-from .hotkey import GlobalVoiceHotkey
+from .hotkey import GlobalVoiceHotkey, hold_key_down
 from .delta import manifest, apply_delta
 from .advanced import journal_event
 from .release import VERSION, check_release, diagnostic_report, import_verified_snapshot
@@ -64,8 +65,10 @@ class Window(QWidget):
         self.speech.errorOccurred.connect(lambda _: self.voice_status.setText('Speech engine failed.'))
         self.speech.finished.connect(self.speech_finished)
         self.speech_payload = b''
+        self.neural = None
         self.wake=QProcess(self); self.wake.started.connect(self.send_wake); self.wake.finished.connect(self.wake_finished); self.wake.errorOccurred.connect(self.wake_error); self.wake_payload=b''; self.wake_armed=False
         self.timer = QTimer(self); self.timer.setSingleShot(True); self.timer.timeout.connect(self.finish_recording)
+        self.hold_timer=QTimer(self); self.hold_timer.setInterval(40); self.hold_timer.timeout.connect(self.check_global_hold)
         self.setStyleSheet('QWidget { background: #111b25; color: #dce9f4; font-size: 13px; } QLineEdit,QPlainTextEdit,QComboBox,QSpinBox {background:#182837; border:1px solid #38536a; padding:6px;} QPushButton {background:#20384b; border:1px solid #46657a; padding:7px;} QPushButton:disabled {color:#778b99;} QPushButton:hover {background:#2e536a;} QTabBar::tab {padding:10px; background:#20384b;} QTabBar::tab:selected {background:#31576d;}')
         layout = QVBoxLayout(self)
         header=QLabel('SC  /  CO-PILOT AI     ·     LOCAL OPERATIONS'); header.setStyleSheet('font-size:22px; font-weight:bold; color:#79d4ea;'); layout.addWidget(header)
@@ -98,7 +101,7 @@ class Window(QWidget):
         self.overlay.setWindowTitle('SC Co-Pilot status'); self.overlay.resize(420,120); self.overlay.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating)
         overlay_layout=QVBoxLayout(self.overlay); self.overlay_text=QLabel(self.context); self.overlay_text.setWordWrap(True); overlay_layout.addWidget(self.overlay_text)
         button(ol,'Show / hide companion overlay',self.toggle_overlay,False); ol.addStretch()
-        settings_tab=QWidget(); tabs.addTab(settings_tab,'Settings'); form=QFormLayout(settings_tab)
+        settings_tab=QWidget(); scroll=QScrollArea(); scroll.setWidgetResizable(True); scroll.setWidget(settings_tab); tabs.addTab(scroll,'Settings'); form=QFormLayout(settings_tab)
         self.model=QLineEdit(settings['model']); form.addRow('Ollama model',self.model)
         model_help=QPushButton('Copy model setup command'); model_help.clicked.connect(lambda:self.copy_model_setup()); form.addRow(model_help)
         self.whisper_path=QLineEdit(settings['whisper_path']); form.addRow('Local Whisper folder',self.whisper_path)
@@ -107,7 +110,18 @@ class Window(QWidget):
         refresh=QPushButton('Refresh microphones'); refresh.clicked.connect(self.refresh_mics); form.addRow(refresh)
         self.wake_phrase=QLineEdit(settings['wake_phrase']); form.addRow('Wake phrase',self.wake_phrase)
         self.hotkey_enabled=QCheckBox('Enable global Ctrl+Alt+F9 recording toggle (session only)'); self.hotkey_enabled.toggled.connect(self.set_global_hotkey); form.addRow(self.hotkey_enabled)
+        self.global_hold=QCheckBox('Hold F9 after pressing global shortcut (instead of toggling)'); form.addRow(self.global_hold)
         self.voice=QLineEdit(settings['voice']); self.voice.setPlaceholderText('Blank = Windows default'); form.addRow('Installed Windows voice',self.voice)
+        self.neural_enabled=QCheckBox('Enable trusted local Piper executable (session only)'); form.addRow(self.neural_enabled)
+        self.neural_enabled.toggled.connect(lambda _:self.stop_speech())
+        self.piper_executable=QLineEdit(settings['piper_executable']); self.piper_executable.setReadOnly(True); form.addRow('Piper executable',self.piper_executable)
+        piper_pick=QPushButton('Choose trusted piper.exe'); piper_pick.clicked.connect(self.select_piper); form.addRow(piper_pick)
+        self.piper_model=QLineEdit(settings['piper_model']); form.addRow('Default neural .onnx voice',self.piper_model)
+        self.piper_personas={}
+        for name in ('balanced','military','technical','immersive'):
+            field=QLineEdit(settings['piper_'+name]); field.setPlaceholderText('Optional local .onnx path'); self.piper_personas[name]=field; form.addRow(name.title()+' neural voice',field)
+        self.audio_output=QComboBox(); self.audio_output.addItem('System default',None); form.addRow('Neural audio output',self.audio_output)
+        refresh_audio=QPushButton('Refresh output devices'); refresh_audio.clicked.connect(self.refresh_outputs); form.addRow(refresh_audio)
         self.rate=QSpinBox(); self.rate.setRange(-10,10); self.rate.setValue(settings['rate']); form.addRow('Speech speed',self.rate)
         self.volume=QSpinBox(); self.volume.setRange(0,100); self.volume.setValue(settings['volume']); form.addRow('Volume',self.volume)
         self.speak_replies=QCheckBox('Speak AI/advisor replies'); self.speak_replies.setChecked(settings['speak_replies']); form.addRow(self.speak_replies)
@@ -117,7 +131,7 @@ class Window(QWidget):
         self.persona=QComboBox(); self.persona.addItems(['balanced','military','technical','immersive']); self.persona.setCurrentText(profile.get('persona','balanced')); form.addRow('Personality',self.persona)
         self.performance=QComboBox(); self.performance.addItems(['light','balanced','quality','offline']); self.performance.setCurrentText(profile.get('performance','light')); form.addRow('Performance',self.performance)
         apply=QPushButton('Save settings'); apply.clicked.connect(self.save_settings); form.addRow(apply)
-        form.addRow(QLabel('Output uses Windows default audio device. Ctrl+Enter toggles recording while this app has focus.'))
+        form.addRow(QLabel('Windows speech uses the default device; optional neural speech supports selected output. Ctrl+Enter toggles recording within this app.'))
         diag=QWidget(); tabs.addTab(diag,'Diagnostics'); dl=QVBoxLayout(diag)
         self.diagnostics=QPlainTextEdit(); self.diagnostics.setReadOnly(True); dl.addWidget(self.diagnostics)
         button(dl,'Refresh diagnostics',self.check_health)
@@ -130,6 +144,7 @@ class Window(QWidget):
         self.plan_kind=QComboBox()
         self.plan_examples=[('Stock resource audit','/resources','Gladius'),('Check component fit','/check-fit','Gladius | hardpoint_power_plant | PowerPlant | Regulus'),('Save directed route leg','/leg-set','Aberdeen | Hurston | 5'),('Remove directed route leg','/leg-remove','Aberdeen | Hurston'),('List saved legs','/legs',''),('Plan route','/navigate','Aberdeen | Hurston'),('Save manual mission task','/task-set','Salvage | 20 | 10000'),('Remove mission task','/task-remove','Salvage'),('List tasks','/tasks',''),('Plan itinerary','/itinerary','60'),('Assign crew','/crew-set','Pilot | Player'),('Remove crew assignment','/crew-remove','Pilot'),('List crew','/crew',''),('Explore snapshot location','/explore','Aberdeen')]
         self.plan_examples += [('Create build draft','/build-create','My build | Gladius'),('Save candidate part','/build-set','My build | port | type | component'),('Remove candidate part','/build-remove','My build | port'),('Inspect build','/build-show','My build'),('List builds','/builds',''),('Delete build','/build-delete','My build'),('Combat estimate','/combat-model','1000 | 2000 | 100 | 50 | 10 | 20'),('Profit estimate','/profit','salvage | 10 | 100 | 0 | 20 | 30 | 90'),('Crew role guide','/crew-guide','pilot'),('Exploration rumor lead','/rumor','Aberdeen'),('Add journal note','/journal-add','Your note')]
+        self.plan_examples += [('Generation combination search','/generation-plan','Gladius | 18 | 40')]
         self.plan_kind.addItems([x[0] for x in self.plan_examples]); pl.addRow('Advisor',self.plan_kind)
         self.plan_args=QLineEdit(); self.plan_args.setMaxLength(500); pl.addRow('Arguments',self.plan_args)
         def set_example(index):
@@ -156,7 +171,7 @@ class Window(QWidget):
         self.voice_status.setText('Command copied. Install Ollama from its official site first; review and run in your terminal. No download started.')
     def save_settings(self):
         try:
-            save(self.settings_path,dict(model=self.model.text().strip(),whisper_path=self.whisper_path.text().strip(),voice=self.voice.text().strip(),wake_phrase=self.wake_phrase.text().strip(),rate=self.rate.value(),volume=self.volume.value(),speak_replies=self.speak_replies.isChecked(),speak_alerts=self.speak_alerts.isChecked(),alerts=self.alerts.isChecked()))
+            save(self.settings_path,dict(model=self.model.text().strip(),whisper_path=self.whisper_path.text().strip(),voice=self.voice.text().strip(),wake_phrase=self.wake_phrase.text().strip(),rate=self.rate.value(),volume=self.volume.value(),speak_replies=self.speak_replies.isChecked(),speak_alerts=self.speak_alerts.isChecked(),alerts=self.alerts.isChecked(),piper_executable=self.piper_executable.text(),piper_model=self.piper_model.text(),**{'piper_'+name:field.text() for name,field in self.piper_personas.items()}))
             if not (self.worker and self.worker.isRunning()):
                 preferences(self.kb,'persona',self.persona.currentText()); preferences(self.kb,'performance',self.performance.currentText())
             self.voice_status.setText('Settings saved locally.')
@@ -166,6 +181,16 @@ class Window(QWidget):
     def select_model(self):
         path=QFileDialog.getExistingDirectory(self,'Local faster-whisper model folder')
         if path:self.whisper_path.setText(path)
+    def select_piper(self):
+        path,_=QFileDialog.getOpenFileName(self,'Select a trusted standalone Piper executable','','piper.exe (piper.exe)')
+        if path:
+            self.neural_enabled.setChecked(False); self.piper_executable.setText(path)
+    def refresh_outputs(self):
+        try:
+            from PySide6.QtMultimedia import QMediaDevices
+            self.audio_output.clear(); self.audio_output.addItem('System default',None)
+            for device in QMediaDevices.audioOutputs(): self.audio_output.addItem(device.description(),bytes(device.id()).hex())
+        except Exception as exc:self.voice_status.setText('Audio output enumeration failed: '+type(exc).__name__)
     def refresh_mics(self):
         try:
             values=devices(); self.mic.clear(); self.mic.addItem('System default',None)
@@ -175,7 +200,9 @@ class Window(QWidget):
     def set_global_hotkey(self, enabled):
         try:
             if enabled: self.global_voice.enable(int(self.winId()))
-            else: self.global_voice.disable()
+            else:
+                if self.hold_timer.isActive():self.finish_recording()
+                self.global_voice.disable()
             self.voice_status.setText("Global recording toggle enabled." if enabled else "Global recording toggle disabled.")
         except OSError as exc:
             self.hotkey_enabled.blockSignals(True); self.hotkey_enabled.setChecked(self.global_voice.hwnd is not None); self.hotkey_enabled.blockSignals(False); self.voice_status.setText(str(exc))
@@ -185,8 +212,16 @@ class Window(QWidget):
             from ctypes.wintypes import MSG
             msg=MSG.from_address(int(message))
             if self.global_voice.matches(msg.message,msg.wParam):
-                QTimer.singleShot(0,self.toggle_recording); return True,0
+                QTimer.singleShot(0,self.global_recording); return True,0
         return super().nativeEvent(eventType,message)
+    def global_recording(self):
+        if not self.hotkey_enabled.isChecked() or self.global_voice.hwnd is None:return
+        if not self.global_hold.isChecked():self.toggle_recording();return
+        if self.recorder.stream is not None or not hold_key_down():return
+        self.begin_recording()
+        if self.recorder.stream is not None:self.hold_timer.start()
+    def check_global_hold(self):
+        if not hold_key_down():self.finish_recording()
     def arm_extended_wake(self):
         if self.wake_armed:return
         self.wake_deadline=time.monotonic()+600; self.arm_wake()
@@ -231,6 +266,7 @@ class Window(QWidget):
             self.voice_status.setText('RECORDING — release button or Ctrl+Enter to stop (30s maximum).')
         except Exception as exc:self.voice_status.setText('Microphone unavailable: '+type(exc).__name__)
     def finish_recording(self):
+        self.hold_timer.stop()
         if self.recorder.stream is None:return
         self.timer.stop()
         try: pcm=self.recorder.stop()
@@ -248,6 +284,12 @@ class Window(QWidget):
         if self.wake_armed or self.recorder.stream is not None or (self.voice_worker and self.voice_worker.isRunning()):return
         self.stop_speech()
         try:
+            if self.neural_enabled.isChecked():
+                from .neural_qt import NeuralPlayback
+                if self.neural is None:
+                    self.neural=NeuralPlayback(self); self.neural.status.connect(self.voice_status.setText)
+                voices={'piper_model':self.piper_model.text(),**{'piper_'+name:field.text() for name,field in self.piper_personas.items()}}
+                self.neural.start(self.piper_executable.text(),model_for_persona(voices,self.persona.currentText()),text,self.volume.value(),self.rate.value(),self.audio_output.currentData()); return
             program,args=speech_command(); self.speech_payload=speech_request(text,self.voice.text(),self.rate.value(),self.volume.value()); self.speech.start(program,args)
         except Exception as exc:self.voice_status.setText(str(exc))
     def send_speech(self):
@@ -255,6 +297,7 @@ class Window(QWidget):
     def speech_finished(self,code,status):
         if code and status==QProcess.ExitStatus.NormalExit:self.voice_status.setText('Speech failed; verify installed voice and audio device.')
     def stop_speech(self):
+        if self.neural: self.neural.stop()
         if self.speech.state()!=QProcess.ProcessState.NotRunning:
             self.speech.kill(); self.speech.waitForFinished(1500)
     def toggle_overlay(self):
@@ -364,7 +407,7 @@ class Window(QWidget):
     def show_alert(self,message):
         if self.sender() is self.watcher and self.alerts.isChecked():
             self.output.appendPlainText('Notice: '+message)
-            if self.speak_alerts.isChecked() and self.speech.state()==QProcess.ProcessState.NotRunning:self.speak(message)
+            if self.speak_alerts.isChecked() and self.speech.state()==QProcess.ProcessState.NotRunning and not (self.neural and self.neural.active):self.speak(message)
     def stop_watch(self):
         if self.watcher:
             self.watcher.requestInterruption()
@@ -377,6 +420,7 @@ class Window(QWidget):
         if QMessageBox.question(self,"Clear memory?","Delete local conversations and player preferences? Hangar and inventory are retained.") != QMessageBox.StandardButton.Yes:return
         self.kb.clear_history(); clear_preferences(self.kb); self.output.clear(); self.persona.setCurrentText("balanced"); self.performance.setCurrentText("light")
     def closeEvent(self,event):
+        self.hold_timer.stop()
         if self.wake_armed:self.stop_wake()
         if self.recorder.stream is not None:
             self.timer.stop()
