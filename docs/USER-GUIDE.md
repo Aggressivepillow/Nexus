@@ -60,3 +60,7 @@ Use the Planner's five new redundancy/recovery operations to inspect stock or re
 ### Weapon and assembly advisors
 
 Use the Planner's Assembly template, Parent and child compatibility, Weapon firing cycle and Stock missile rack candidates operations. The `stock` parent selector resolves an exact UUID; use a unique name or `uuid:<id>` for other proposed parents. See [Weapon advisors](WEAPON-ADVISORS.md) for command examples, assumptions and limitations. All operations are read-only, and weapon-cycle inputs are manual assumptions, not observed capacitor telemetry.
+
+### Signature and procurement advisors
+
+Use `/ship-signatures Gladius` for recorded stock-state signatures, `/joint-plan` with objective `stealth` to minimize the component EM-max proxy under explicit resource constraints, and `/saved-signatures Name` to compare a saved plan. Use `/equipment-prices Shield | FR-66 | 90` for patch- and age-filtered imported purchase reports and `/joint-procurement Name | 90` for a revalidated saved-plan cost comparison. These are not live prices or detection predictions. See [SIGNATURES-PROCUREMENT.md](SIGNATURES-PROCUREMENT.md).

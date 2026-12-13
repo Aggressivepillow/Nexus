@@ -14,7 +14,7 @@ from .editor import editable_leaf
 from .ship_advisor import METRICS, unique_stock, value
 
 MAX_COMBINATIONS = 100_000
-OBJECTIVES = ('regen', 'capacity', 'power', 'cooling')
+OBJECTIVES = ('regen', 'capacity', 'power', 'cooling', 'stealth')
 HELP = ('/joint-plan ship | objective | minimum power margin | minimum coolant margin | max added mass | max added EM | max changes; '
         '/joint-save name | same seven arguments; /joint-show name; /joint-list; /joint-remove name; '
         '/joint-shopping name | review token')
@@ -62,7 +62,7 @@ def metrics(row,kind):
 
 
 def objective_delta(d,objective):
-    return {'regen':d[6],'capacity':d[7],'power':d[0]-d[1],'cooling':d[2]-d[3]}[objective]
+    return {'regen':d[6],'capacity':d[7],'power':d[0]-d[1],'cooling':d[2]-d[3],'stealth':-d[5]}[objective]
 
 
 def prune(choices,objective):

@@ -75,7 +75,7 @@ TOOLS={'ship':('/ship',1,1),'compare':('/compare',2,5),'loadout':('/loadout',1,1
        'resources':('/resources',1,1),'fit':('/fit',2,2),'missions':('/missions',1,1),
        'standing':('/missions-standing',1,1),'maintenance':('/maintenance',1,1),
        'crew':('/crew-board',0,0),'progress':('/progress',0,0),'mission_board':('/mission-board',0,0),
-       'training':('/training',1,1),'ship_readiness':('/ship-readiness',2,2),'practice_plan':('/practice-plan',1,1),'redundancy':('/redundancy',1,1),'navigate':('/navigate',2,2),'recommend':('/recommend',0,0)}
+       'training':('/training',1,1),'ship_readiness':('/ship-readiness',2,2),'practice_plan':('/practice-plan',1,1),'redundancy':('/redundancy',1,1),'ship_signatures':('/ship-signatures',1,1),'navigate':('/navigate',2,2),'recommend':('/recommend',0,0)}
 
 def parse_plan(raw):
     if not isinstance(raw,str) or len(raw)>8192:raise ValueError('Invalid tool plan.')
