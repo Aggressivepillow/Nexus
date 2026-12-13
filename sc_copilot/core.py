@@ -6,6 +6,7 @@ import urllib.request
 import zipfile
 from pathlib import Path
 from typing import Protocol
+from contextlib import contextmanager
 
 DATA = Path(os.environ.get('SC_COPILOT_DATA', Path(os.environ.get('LOCALAPPDATA', Path.home())) / 'SC-CoPilot'))
 
@@ -29,15 +30,26 @@ class Knowledge:
         with self.connect() as db:
             db.execute('CREATE VIRTUAL TABLE IF NOT EXISTS records USING fts5(category, name, body, source UNINDEXED, version UNINDEXED)')
             db.execute('CREATE TABLE IF NOT EXISTS history (id INTEGER PRIMARY KEY, question TEXT, answer TEXT)')
+    @contextmanager
     def connect(self):
-        return sqlite3.connect(self.path, timeout=30)
+        db=sqlite3.connect(self.path, timeout=30)
+        try:
+            with db:
+                yield db
+        finally:
+            db.close()
     def ingest(self, path):
         path = Path(path)
+        max_size=512*1024*1024
         if path.suffix.lower() == '.zip':
             with zipfile.ZipFile(path) as archive:
-                with archive.open('sc_absolute_complete_kb.json') as f:
+                names=[i for i in archive.infolist() if i.filename=='sc_absolute_complete_kb.json']
+                if len(names)!=1 or names[0].file_size>max_size:
+                    raise ValueError('ZIP must contain one supported knowledge snapshot no larger than 512 MiB.')
+                with archive.open(names[0]) as f:
                     data = json.load(f)
         else:
+            if path.stat().st_size>max_size:raise ValueError('Knowledge snapshot exceeds 512 MiB.')
             with path.open(encoding='utf-8') as f:
                 data = json.load(f)
         if not isinstance(data, dict) or not data or not all(isinstance(v,list) for v in data.values()):

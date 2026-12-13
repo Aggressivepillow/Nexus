@@ -5,14 +5,18 @@ import re
 from decimal import Decimal, InvalidOperation
 
 
+def category_query(category):
+    return 'category : "' + category.replace('"', '""') + '"'
+
+
 def records(kb, category):
     with kb.connect() as db:
-        return [json.loads(body) for (body,) in db.execute('SELECT body FROM records WHERE category=?', (category,))]
+        return [json.loads(body) for (body,) in db.execute('SELECT body FROM records WHERE records MATCH ? AND category=?', (category_query(category),category))]
 
 
 def named(kb, category, name):
     with kb.connect() as db:
-        rows = db.execute('SELECT body FROM records WHERE category=? AND lower(name)=lower(?)', (category, name.strip())).fetchall()
+        rows = db.execute('SELECT body FROM records WHERE records MATCH ? AND category=? AND lower(name)=lower(?)', (category_query(category),category,name.strip())).fetchall()
     if len(rows) != 1:
         raise ValueError(f'Expected one exact {category} name for {name!r}; found {len(rows)}. Use knowledge search to find the exact name.')
     return json.loads(rows[0][0])
@@ -50,10 +54,10 @@ def loadout(kb, name):
             yield p
             yield from walk(p.get('ports'))
     for p in walk(ship.get('ports')):
-        if p.get('editable') is not True or p.get('type') not in categories:
+        if p.get('editable') is not True or not (p.get('type') in categories or any(isinstance(t,dict) and t.get('type') in categories for t in (p.get('compatible_types') or []))):
             continue
         lo, hi = at(p,'sizes','min'), at(p,'sizes','max')
-        lines.append(f"{p.get('name')}: {p.get('type')} S{lo}–S{hi}; fitted: {at(p,'equipped_item','name') or 'unknown'}")
+        lines.append(f"{p.get('name')}: {p.get('type')} S{lo}–S{hi}; fitted: {at(p,'equipped_item','name') or 'unknown'}; compatible types: {', '.join(t.get('type','?') for t in (p.get('compatible_types') or []) if isinstance(t,dict)) or 'unknown'}")
     if len(lines)==2:
         lines.append('No editable matching hardpoints in snapshot.')
     lines.append('Size alone does not establish compatibility. Verify subtype, tags, power, cooling and current patch in game.')
@@ -125,12 +129,12 @@ def hangar(kb, action, args):
                 raise ValueError('Use /hangar-add ship | location')
             row=named(kb,'ships',args[0]); db.execute('INSERT INTO hangar(name,location) VALUES (?,?)',(row['name'],args[1]))
         elif action=='remove':
-            if len(args)!=1: raise ValueError('Use /hangar-remove ID; /inventory; /inventory-set item | quantity; /route origin | destination; /prices commodity (internet request to UEX)')
+            if len(args)!=1: raise ValueError('Use /hangar-remove ID')
             if not db.execute('DELETE FROM hangar WHERE id=?',(int(args[0]),)).rowcount: raise ValueError('Unknown hangar ID.')
         return '\n'.join(f'{i}: {n} @ {l}' for i,n,l in db.execute('SELECT id,name,location FROM hangar ORDER BY id')) or 'Hangar is empty.'
 
 
-HELP = '/ship name; /compare name | name; /loadout name; /rank weapon|shield|regen | size; /missions keyword; /mining size; /salvage size; /trade capacity | budget | buy | sell | fees; /hangar; /hangar-add ship | location; /hangar-remove ID; /inventory; /inventory-set item | quantity; /route origin | destination; /prices commodity (internet request to UEX)'
+HELP = '/ship name; /compare name | name; /loadout name; /rank weapon|shield|regen | size; /missions keyword; /mining size; /salvage size; /trade capacity | budget | buy | sell | fees; /hangar; /hangar-add ship | location; /hangar-remove ID; /inventory; /inventory-set item | quantity; /route origin | destination; /prices commodity (internet request to UEX); /fit ship | combat/sustain/stealth; /combat attacker | target; /efficiency keyword'
 
 
 def command(kb, question):
@@ -142,6 +146,15 @@ def command(kb, question):
         if verb=='/ship': return ship_summary(named(kb,'ships',tail))
         if verb=='/compare' and 2<=len(args)<=5: return '\n'.join(ship_summary(named(kb,'ships',a)) for a in args)
         if verb=='/loadout': return loadout(kb,tail)
+        if verb=='/fit' and len(args)==2:
+            from .planning import fit_candidates
+            return fit_candidates(kb,*args)
+        if verb=='/combat' and len(args)==2:
+            from .planning import combat
+            return combat(kb,*args)
+        if verb=='/efficiency':
+            from .planning import efficiency
+            return efficiency(kb,tail)
         if verb=='/rank' and len(args)==2: return ranked(kb,args[0],int(args[1]))
         if verb=='/missions': return missions(kb,tail)
         if verb in ('/mining','/salvage'): return industry(kb,verb[1:],int(tail))
