@@ -95,6 +95,10 @@ class Window(QWidget):
         ops=QWidget(); tabs.addTab(ops,'Operations'); ol=QVBoxLayout(ops)
         for label,fn in [('Find game log',self.find_log),('Select log',self.select_log),('Stop monitoring',self.stop_watch),('Import knowledge',self.import_kb),('Show hangar',lambda:self.run_command('/hangar')),('Show inventory',lambda:self.run_command('/inventory')),('Show profile',lambda:self.run_command('/profile')),('Clear memory',self.clear)]: button(ol,label,fn)
         self.alerts=QCheckBox('Display new disconnect/build notifications'); self.alerts.setChecked(settings['alerts']); ol.addWidget(self.alerts)
+        self.local_reminders=QCheckBox('Local manual-record reminders (session only)'); ol.addWidget(self.local_reminders)
+        self.reminder_timer=QTimer(self); self.reminder_timer.setInterval(60000); self.reminder_timer.timeout.connect(self.check_local_reminders)
+        self.reminder_worker=None; self.reminder_seen=set(); self.reminder_session=0
+        self.local_reminders.toggled.connect(self.toggle_local_reminders)
         self.journal_enabled=QCheckBox('Record new recognized game events in local journal (session only)'); ol.addWidget(self.journal_enabled)
         button(ol,'Show session journal',lambda:self.run_command('/journal'))
         self.overlay=QWidget(None,Qt.WindowType.Tool | Qt.WindowType.WindowStaysOnTopHint | Qt.WindowType.WindowDoesNotAcceptFocus)
@@ -152,6 +156,12 @@ class Window(QWidget):
         button(dl,'Export Wiki category patch update (internet)',self.export_wiki_update)
         button(dl,'Export crew board (contains player names)',self.export_crew_file)
         button(dl,'Review shared crew board',self.review_crew_file)
+        button(dl,'Generate encrypted crew key',self.generate_crew_key)
+        button(dl,'Export encrypted crew board',self.export_secure_crew)
+        button(dl,'Receive encrypted crew board',self.receive_secure_crew)
+        button(dl,'Discover Wiki default patch (internet)',self.discover_patch)
+        button(dl,'Audit knowledge quality',self.audit_knowledge)
+        button(dl,'Export identical duplicate reconciliation delta',self.export_reconciliation)
         planner=QWidget(); tabs.addTab(planner,'Planner'); pl=QFormLayout(planner)
         self.plan_kind=QComboBox()
         self.plan_examples=[('Stock resource audit','/resources','Gladius'),('Check component fit','/check-fit','Gladius | hardpoint_power_plant | PowerPlant | Regulus'),('Save directed route leg','/leg-set','Aberdeen | Hurston | 5'),('Remove directed route leg','/leg-remove','Aberdeen | Hurston'),('List saved legs','/legs',''),('Plan route','/navigate','Aberdeen | Hurston'),('Save manual mission task','/task-set','Salvage | 20 | 10000'),('Remove mission task','/task-remove','Salvage'),('List tasks','/tasks',''),('Plan itinerary','/itinerary','60'),('Assign crew','/crew-set','Pilot | Player'),('Remove crew assignment','/crew-remove','Pilot'),('List crew','/crew',''),('Explore snapshot location','/explore','Aberdeen')]
@@ -159,6 +169,8 @@ class Window(QWidget):
         self.plan_examples += [('Generation combination search','/generation-plan','Gladius | 18 | 40')]
         self.plan_examples += [('Training topic','/training','pvp'),('Ship practice guide','/train-ship','Gladius'),('Save keybind reference','/keybind-set','Lights | Your key'),('List keybind references','/keybinds',''),('Record numeric faction standing','/standing-set','Faction | 0'),('Compare mission standing','/missions-standing','salvage'),('Community price spread (internet)','/market-spread','Gold | exact patch | 10 | 100000 | 500'),('Fuel leg estimate','/fuel-legs','100 | 20 | 50,40'),('Combined mission and trade estimate','/combo','10000 | 1000 | 500 | 30')]
         self.plan_examples += [('List item categories','/item-categories',''),('Inspect numeric equipment fields','/item-fields','Shield'),('Rank equipment by field','/item-find','Shield | shield.max_health | desc | 1 | exact patch'),('Compare equipment','/item-compare','Shield | first item | second item | shield.max_health'),('Save pledge record','/pledge-set','Pledge name | USD | 0 | owned'),('Pledge ledger','/pledges',''),('Estimate CCU difference','/ccu-estimate','50 | 100 | 0'),('Record organization','/org-set','Organization | Role'),('Record location concern','/threat-report','Aberdeen | medium | 30 | Your observation'),('Review location concern','/threats','Aberdeen'),('Record component condition','/condition-set','Gladius | Cooler | 90 | 50'),('Maintenance reminders','/maintenance','Gladius'),('Record crew readiness','/crew-ready','Pilot | ready'),('Crew readiness board','/crew-board',''),('Combined route earnings','/trip-estimate','Aberdeen | Hurston | 10000 | 1000 | 500 | 30'),('Personality event callout','/callout','ready')]
+        self.plan_examples += [('Knowledge quality audit','/knowledge-audit',''),('Plan patch refresh','/refresh-plan','exact provider patch'),('Add mission board entry','/mission-add','Mission | 10000 | 30 | Faction'),('Change mission state','/mission-state','1 | active'),('Mission board','/mission-board',''),('Player progression','/progress',''),('Simulate build resource scenario','/simulate-build','My build | shields | 0 | 0'),('Recommendations','/recommend',''),('Remote crew reports','/remote-crew',''),('Community integration status','/community-status','')]
+        self.plan_examples += [('Fetch/cache market reports (internet)','/market-cache','Gold'),('Cached trade spread','/cached-spread','Gold | exact patch | 10 | 100000 | 500'),('Market cache status','/market-cache-status',''),('Clear market cache','/market-cache-clear','')]
         self.plan_kind.addItems([x[0] for x in self.plan_examples]); pl.addRow('Advisor',self.plan_kind)
         self.plan_args=QLineEdit(); self.plan_args.setMaxLength(500); pl.addRow('Arguments',self.plan_args)
         def set_example(index):
@@ -206,6 +218,38 @@ class Window(QWidget):
         from .fleet_tools import review_crew_board
         path,_=QFileDialog.getOpenFileName(self,'Review shared crew board','','JSON (*.json)')
         if path:self.run_job(lambda:review_crew_board(path),self.diagnostics.setPlainText)
+    def export_reconciliation(self):
+        from .completion import export_exact_duplicates
+        category,ok=QInputDialog.getText(self,'Reconciliation','Exact category (e.g. ships):')
+        if not ok:return
+        path,_=QFileDialog.getSaveFileName(self,'Export proposed reconciliation','deduplicate-delta.json','JSON (*.json)')
+        if path:self.run_job(lambda:export_exact_duplicates(self.kb,category,path),self.diagnostics.setPlainText)
+    def audit_knowledge(self):
+        from .completion import audit_text
+        self.run_job(lambda:audit_text(self.kb),self.diagnostics.setPlainText)
+    def generate_crew_key(self):
+        from .crew_secure import generate_key
+        try:key=generate_key()
+        except ImportError: QMessageBox.warning(self,'Crew encryption','Install the cryptography dependency.');return
+        QInputDialog.getText(self,'New shared crew key','Copy securely to intended crew members via a separate trusted channel. This key is not saved.',text=key)
+    def export_secure_crew(self):
+        from .crew_secure import export_board
+        sender,ok=QInputDialog.getText(self,'Crew identity','Declared sender name:')
+        if not ok:return
+        key,ok=QInputDialog.getText(self,'Shared crew key','Enter generated crew key:',QLineEdit.EchoMode.Password)
+        if not ok:return
+        path,_=QFileDialog.getSaveFileName(self,'Export encrypted crew board','crew.sc-crew','Encrypted crew (*.sc-crew)')
+        if path:self.run_job(lambda:export_board(self.kb,path,key,sender),self.diagnostics.setPlainText)
+    def receive_secure_crew(self):
+        from .crew_secure import receive_board
+        path,_=QFileDialog.getOpenFileName(self,'Receive encrypted crew board','','Encrypted crew (*.sc-crew)')
+        if not path:return
+        key,ok=QInputDialog.getText(self,'Shared crew key','Enter shared crew key:',QLineEdit.EchoMode.Password)
+        if ok:self.run_job(lambda:receive_board(self.kb,path,key),self.diagnostics.setPlainText)
+    def discover_patch(self):
+        from .wiki_refresh import discover_default_version
+        from .completion import refresh_plan
+        self.run_job(lambda:refresh_plan(self.kb,discover_default_version()),self.diagnostics.setPlainText)
     def import_hangar_file(self):
         from .player_tools import import_hangar
         path,_=QFileDialog.getOpenFileName(self,'Select normalized hangar export','','JSON (*.json)')
@@ -476,6 +520,27 @@ class Window(QWidget):
         if self.sender() is self.watcher and self.journal_enabled.isChecked():
             try:journal_event(self.kb,kind,value)
             except Exception as exc:self.output.appendPlainText("Journal write failed: "+type(exc).__name__)
+    def toggle_local_reminders(self,enabled):
+        self.reminder_session+=1;self.reminder_seen.clear()
+        if enabled:self.reminder_timer.start();self.check_local_reminders()
+        else:self.reminder_timer.stop()
+    def check_local_reminders(self):
+        if not self.local_reminders.isChecked() or (self.worker and self.worker.isRunning()) or (self.reminder_worker and self.reminder_worker.isRunning()) or self.recorder.stream is not None or self.wake_armed:return
+        from .completion import local_notices
+        session=self.reminder_session
+        self.reminder_worker=Worker(lambda:json.dumps(local_notices(self.kb),ensure_ascii=False))
+        self.reminder_worker.done.connect(lambda text:self.deliver_local_reminders(text,session))
+        self.reminder_worker.start()
+    def deliver_local_reminders(self,text,session):
+        if not self.local_reminders.isChecked() or session!=self.reminder_session:return
+        try: notices=json.loads(text)
+        except ValueError:return
+        if not isinstance(notices,dict):return
+        fresh=[message for key,message in notices.items() if key not in self.reminder_seen]
+        self.reminder_seen=set(notices)
+        if fresh:
+            self.output.appendPlainText('Local reminders (manual records):\n'+'\n'.join(fresh))
+            if self.speak_alerts.isChecked() and self.speech.state()==QProcess.ProcessState.NotRunning and not (self.neural and self.neural.active):self.speak(fresh[0])
     def show_alert(self,message):
         if self.sender() is self.watcher and self.alerts.isChecked():
             self.output.appendPlainText('Notice: '+message)
@@ -496,13 +561,15 @@ class Window(QWidget):
         self.kb.clear_history(); clear_preferences(self.kb); self.output.clear(); self.persona.setCurrentText("balanced"); self.performance.setCurrentText("light")
     def closeEvent(self,event):
         self.hold_timer.stop()
+        self.reminder_timer.stop()
         if self.wake_armed:self.stop_wake()
         if self.recorder.stream is not None:
             self.timer.stop()
             try:self.recorder.stop()
             except Exception:pass
-        if (self.worker and self.worker.isRunning()) or (self.voice_worker and self.voice_worker.isRunning()):
+        if (self.worker and self.worker.isRunning()) or (self.voice_worker and self.voice_worker.isRunning()) or (self.reminder_worker and self.reminder_worker.isRunning()):
             self.output.appendPlainText('Please finish the current operation before closing.'); event.ignore()
+            if self.local_reminders.isChecked():self.reminder_timer.start()
         elif not self.stop_watch(): event.ignore()
         else:
             try:self.global_voice.disable()

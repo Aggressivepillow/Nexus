@@ -66,7 +66,13 @@ def route_question(kb, question, profile):
     from .gameplay import command
     q=question.lower().strip(); cmd=None
     if len(q)>2000 or '|' in q or '\n' in q: return None
-    if q in ('go dark','lights out','stealth mode'): cmd='/training stealth'
+    if q in ('show my mission board','show mission board','list my missions','my active missions'): cmd='/mission-board'
+    elif q in ('show my progress','show mission progress','how am i progressing?'): cmd='/progress'
+    elif q in ('audit knowledge','check knowledge quality','show knowledge audit'): cmd='/knowledge-audit'
+    elif q in ('what should i do next?','recommend my next step','what should i do next'): cmd='/recommend'
+    elif q in ('show crew readiness','show my crew board'): cmd='/crew-board'
+    elif q in ('show my pledges','show my buybacks','list my pledges'): cmd='/pledges'
+    elif q in ('go dark','lights out','stealth mode'): cmd='/training stealth'
     elif q in ('lights on','lights off','ship lights on','ship lights off'): cmd='/training lights'
     elif q in ('missile defense','missile warning'): cmd='/training missile defense'
     elif re.fullmatch(r'(?:show|list|what is in|what.s in) (?:me )?(?:my )?hangar[?.]?',q): cmd='/hangar'
@@ -81,6 +87,8 @@ def route_question(kb, question, profile):
                 mode='stealth' if 'stealth' in q else 'sustain' if 'sustain' in q else 'combat'
                 cmd=f'/fit {names[0]} | {mode}'
             else: cmd='/loadout '+names[0]
+        elif len(names)==1 and re.search(r'\b(maintenance|condition|repair reminders)\b',q): cmd='/maintenance '+names[0]
+        elif len(names)==1 and re.search(r'\b(power budget|cooling budget|resource audit)\b',q): cmd='/resources '+names[0]
         elif len(names)==1 and re.search(r'\b(stats|statistics|specifications|specs)\b',q): cmd='/ship '+names[0]
         else:
             match=re.search(r'\b(?:size|s)\s*([1-9]|10)\b',q)

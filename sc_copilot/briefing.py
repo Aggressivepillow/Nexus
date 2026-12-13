@@ -34,5 +34,7 @@ def briefing(kb, context):
         from .fleet_tools import command
         try:lines.append(command(kb,'/maintenance',[profile['ship']]))
         except ValueError:lines.append('Condition unknown: declared ship not uniquely identified in snapshot.')
+    from .completion import recommend
+    lines.append(recommend(kb, include_registers=False))
     lines.extend(goal_guidance(profile.get('goal','')) or ['Set a goal using /profile-set goal | mining (or another activity). Verify current state in game.'])
     return '\n'.join(lines)

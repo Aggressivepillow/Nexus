@@ -103,3 +103,16 @@ def export_categories_delta(kb,categories,version,destination,*,opener=None):
         except OSError:
             output.close();destination.unlink(missing_ok=True);raise
     return f'Exported {total} records across {len(changes)} selected categories, version {version}. SHA-256: {hashlib.sha256(raw).hexdigest()}. No knowledge changed; other categories remain unchanged.'
+
+
+def discover_default_version(*,opener=None):
+    """Provider default, not necessarily the player's live game build."""
+    opener=opener or urllib.request.build_opener(NoRedirect())
+    req=urllib.request.Request('https://api.star-citizen.wiki/api/game-versions?'+urlencode({'filter[is_default]':1,'page[size]':10}),headers={'Accept':'application/json','User-Agent':'SC-CoPilot/preview'})
+    with opener.open(req,timeout=15) as response:raw=response.read(1024*1024+1)
+    if len(raw)>1024*1024:raise ValueError('Version response exceeds limit.')
+    data=json.loads(raw)
+    if not isinstance(data,dict) or not isinstance(data.get('data'),list) or not isinstance(data.get('meta'),dict) or data['meta'].get('total')!=1 or len(data['data'])!=1:raise ValueError('Expected one provider default version.')
+    row=data['data'][0]
+    if not isinstance(row,dict) or row.get('is_default') is not True or not isinstance(row.get('code'),str) or not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9.\-]{0,79}',row['code']):raise ValueError('Invalid default version metadata.')
+    return row['code']

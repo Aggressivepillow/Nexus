@@ -148,6 +148,14 @@ def command(kb, question):
         from .training import command as training_command, HELP as TRAIN_HELP
         from .mission_tools import command as mission_command, HELP as MISSION_HELP
         from .fleet_tools import command as fleet_command, HELP as FLEET_HELP
+        from .completion import command as completion_command, HELP as COMPLETION_HELP
+        from .community_cache import command as cache_command, HELP as CACHE_HELP
+        for advisor in (completion_command,cache_command):
+            result=advisor(kb,verb,args)
+            if result is not None:return result
+        if verb=='/remote-crew' and not args:
+            from .crew_secure import remote_boards
+            return remote_boards(kb)
         if verb=='/demo' and not args:
             from .replay import demo
             return demo()
@@ -156,7 +164,7 @@ def command(kb, question):
             if result is not None: return result
         player=player_command(kb,verb,args)
         if player is not None: return player
-        if verb=='/help': return FLEET_HELP+'; '+TRAIN_HELP+'; '+MISSION_HELP+'; /demo; '+PLAYER_HELP+'; '+HELP+'; '+PLAN_HELP+'; '+ADVANCED_HELP+'; /generation-plan ship | total power target | total cooling target'
+        if verb=='/help': return COMPLETION_HELP+'; '+CACHE_HELP+'; /remote-crew; '+FLEET_HELP+'; '+TRAIN_HELP+'; '+MISSION_HELP+'; /demo; '+PLAYER_HELP+'; '+HELP+'; '+PLAN_HELP+'; '+ADVANCED_HELP+'; /generation-plan ship | total power target | total cooling target'
         if verb=='/generation-plan':
             from .optimizer import generation_plan
             if len(args)!=3: raise ValueError('Use /generation-plan ship | power target | cooling target')

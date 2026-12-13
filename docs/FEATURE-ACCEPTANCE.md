@@ -16,20 +16,20 @@ Baseline: uploaded 95-line feature checklist; supported runtime only. Browser-sp
 |---|---|---|---|
 | F001 | Interactive CLI co-pilot (sc_ai_interactive.py) | Implemented | Optional python -m sc_copilot.cli; desktop remains primary. |
 | F002 | Conversational responses via make_natural() | Implemented | core.answer with Ollama and offline fallback; legacy make_natural not needed. |
-| F003 | Subtle AI self-awareness flavor ("From the data I have...") | Partial | Persona prompts exist; explicit self-awareness flavor not separately tuned. |
-| F004 | mobiGlas / visor HUD / ship systems presence flavor | Partial | Native companion overlay and immersive persona; no in-game HUD injection. |
+| F003 | Subtle AI self-awareness flavor ("From the data I have...") | Partial | Local companion limitations and fictional framing explicitly defined in prompt; actual LLM delivery unverified. |
+| F004 | mobiGlas / visor HUD / ship systems presence flavor | Partial | Native companion overlay and explicit fictional visor/mobiGlas framing; no in-game HUD injection. |
 | F005 | Explore Mode (immersive rumor-style / partial-knowledge answers) | Implemented | Explore preference and sourced rumor prompt; actual LLM behavior unverified. |
 | F006 | Toggle for Explore Mode (explore on / explore off) | Implemented | explore on/off stored in player preferences. |
 | F007 | "What should I do right now?" mode | Implemented | Exact natural-language briefing alias. |
 | F008 | Daily briefing | Implemented | On-demand daily briefing alias; no scheduled delivery. |
-| F009 | Absolute complete knowledge base builder (Wiki API) | Partial | Legacy builder archived; supported app imports verified snapshots and generates deltas, no complete current API harvest. |
-| F010 | Full ships coverage (311 ships) | Partial | 311 supplied ship records, not proof of current complete coverage; duplicates exist. |
+| F009 | Absolute complete knowledge base builder (Wiki API) | Partial | Provider default version discovery, grouped refresh plan, reviewed deltas and quality audit; full lore/commodity collection and automatic schedule outstanding. |
+| F010 | Full ships coverage (311 ships) | Partial | 311 supplied ship rows; quality audit identifies 24 same-version name collision groups. Coverage of current game remains unverified. |
 | F011 | Full starmap (2,034 locations) | Partial | 2034 supplied location records, not a validated route graph. |
 | F012 | Full missions (1,832 missions) | Partial | 1832 supplied mission records; release/legality filters; freshness unverified. |
 | F013 | Full Galactapedia + Comm-Links lore | Partial | Supplied lore records indexed; completeness/current rights not validated. |
 | F014 | Item finder (highest damage, best regen shields, stealth armor, etc.) | Partial | Numeric field discovery and version-pinned ascending/descending rankings across all 100 imported item categories, including armor signature; data quality and units require validation. |
 | F015 | Price & best deal finder (live UEX commodity prices) | Partial | UEX prices ranked per terminal; live endpoint unverified. |
-| F016 | Ship analysis + live update function for new patches | Partial | Version-pinned paginated review delta for ships, locations, missions and selected item types; live validation and automatic patch discovery pending. |
+| F016 | Ship analysis + live update function for new patches | Partial | Explicit Wiki provider default discovery, refresh plan and version-pinned deltas; endpoint and unattended refresh unverified. |
 | F017 | Deep parameters (missiles, shields, power, cooling, etc.) | Partial | Power/cooling, ship/hardpoint and some weapon data; missing reliable parameters. |
 | F018 | Deeply customizable personality system (formality, humor, verbosity, confidence, role flavor) | Implemented | Persistent five trait settings via explicit profile commands; prompt tuning, not model calibration. |
 | F019 | Presets: Abathur, military, cyberpunk, casual, engineer, veteran, netrunner | Implemented | All requested named presets available; original wording, no voice cloning. |
@@ -55,7 +55,7 @@ Baseline: uploaded 95-line feature checklist; supported runtime only. Browser-sp
 | F039 | Live UEX public trade data integration | Partial | UEX explicit request implemented; live validation pending. |
 | F040 | UEX route optimizer | Partial | Patch-filtered reported terminal price spreads with stock/demand, budget, fees and capacity; no confirmed navigation or live validation. |
 | F041 | Route planner with long-distance refueling suggestions | Partial | Manual fuel-per-leg estimates and suggested stop points; actual refuel access and route graph unverified. |
-| F042 | Mission efficiency advisor (chaining missions) | Partial | Manual prerequisites and greedy itinerary; no automatic discovery. |
+| F042 | Mission efficiency advisor (chaining missions) | Partial | Manual prerequisites, greedy itinerary and persistent mission lifecycle; no live mission discovery. |
 | F043 | Reputation-aware mission recommendations | Partial | Player-declared numeric standing compared to snapshot faction bounds/tier lower thresholds; upper tier and full eligibility unverified. |
 | F044 | Commodity + mission combo planner | Partial | Combined mission/trade net and hourly estimate with directed manual route time; no live mission-route matching. |
 | F045 | Jobs / professions advisor (mining, salvage, bounty, hacking, medical, towing, hauling, exploration) | Implemented | Ten local profession checklists, not patch-verified mission mechanics. |
@@ -64,7 +64,7 @@ Baseline: uploaded 95-line feature checklist; supported runtime only. Browser-sp
 | F048 | Real-time web overlay | Desktop equivalent | Native always-on-top companion window replaces browser overlay. |
 | F049 | WebSocket streaming for live telemetry pushes | Desktop equivalent | Native Qt signal updates replace browser WebSocket transport; live data limits unchanged. |
 | F050 | gRPC telemetry client (Star Citizen 5.0+ local API) | Gated / deferred | Explicit loopback TCP diagnostic only; no stable supported schema or permission verified; community reports unavailable service on recent PTU builds. |
-| F051 | Proactive voice warnings | Partial | Spoken recognized disconnect/build alerts; audio hardware verification pending. |
+| F051 | Proactive voice warnings | Partial | Recognized log alerts plus opt-in local condition, location and claim reminders; hardware verification pending. |
 | F052 | Background Game.log watcher notes | Implemented | Background watcher and optional journal of recognized events. |
 | F053 | Full action/command system (50+ ship, combat, power, FPS, and UI commands) | Gated / deferred | No automatic game-control actions in supported runtime; legacy code archived. |
 | F054 | Real keypress execution via pyautogui | Gated / deferred | Real keypress injection disabled pending game terms/compatibility decision. |
@@ -95,20 +95,20 @@ Baseline: uploaded 95-line feature checklist; supported runtime only. Browser-sp
 | F079 | Companion window notes | Implemented | Native companion window; no game injection. |
 | F080 | Mining / salvage advisor | Implemented | Mining/salvage equipment ranking and manual profitability estimates. |
 | F081 | Loadout optimizer | Partial | Generation candidate optimizer; no comprehensive constraint model. |
-| F082 | Loadout simulator | Partial | Custom build audit and generation delta; no full simulation. |
-| F083 | Mission board | Partial | Mission search, manual itinerary; dedicated full live board missing. |
-| F084 | Rank tracker | Partial | Manual declared rank via reputation; no separate player progression sync. |
-| F085 | Threat warnings / threat levels by location | Partial | Expiring player-entered location reports displayed in briefing; no verified live/community threat feed. |
-| F086 | Repair reminders | Partial | Timestamped player-entered component condition and review threshold displayed in briefing; no live damage trigger. |
+| F082 | Loadout simulator | Partial | Version-validated custom build generation and explicit scenario demand deltas for shield/quantum states; no resource-network simulation. |
+| F083 | Mission board | Partial | Persistent mission board with state transitions and estimates; actual game mission availability and payment unverified. |
+| F084 | Rank tracker | Partial | Manual faction rank and progression summary from completed/failed missions; no RSI account synchronization. |
+| F085 | Threat warnings / threat levels by location | Partial | Expiring player reports in briefing and optional local reminders; no verified live/community threat feed. |
+| F086 | Repair reminders | Partial | Timestamped manual condition records, thresholds and optional local reminders; no live damage trigger. |
 | F087 | Claim timers | Implemented | Manual claim countdown with user-entered duration; no server sync. |
 | F088 | After-action summary / voice debrief | Partial | Journal debrief and normal voice output; no automatic event-triggered debrief. |
-| F089 | Multi-crew framework + shared state | Partial | Local crew roster, readiness, explicit JSON sharing and read-only review; no automatic cross-device synchronization. |
+| F089 | Multi-crew framework + shared state | Partial | Local crew roster plus authenticated encrypted snapshot exchange, replay rejection, expiry and separate remote board storage; no automatic network synchronization or individual identity authentication. |
 | F090 | Maintenance systems knowledge (engineering terminals, RMC, component wear) | Partial | Engineering, component condition and repair/RMC checklist; patch-specific maintenance mechanics unverified. |
 | F091 | Additional gameplay systems (racing, medical, data running, fuel, boarding, base building, insurance, group/org play, seasonal events) | Partial | Some profession guides and snapshot search; listed mechanics not exhaustively validated. |
 | F092 | Less-explored areas (FPS combat depth, quantum precision, economy loops, ship systems interaction, org tools, patch automation, audio/visual cues, player-driven markets) | Partial | General knowledge retrieval; dedicated subsystem coverage incomplete. |
 | F093 | Hint / rumor mode (later renamed Explore Mode) | Implemented | Persistent Explore preference and sourced rumor command. |
 | F094 | Persistent session memory | Implemented | Conversation history and optional session journal stored locally. |
-| F095 | Community data hooks | Partial | Version-pinned vehicle refresh export, verified snapshot imports and UEX hooks; live validation and other categories pending. |
+| F095 | Community data hooks | Partial | Version-pinned refresh, patch discovery, verified import, explicit UEX cache with expiry and offline ranking; live validation and other categories pending. |
 
 ## Acceptance gates
 
@@ -129,3 +129,11 @@ Baseline: uploaded 95-line feature checklist; supported runtime only. Browser-sp
 - Selected Wiki versioned categories can be fetched into a reviewed delta, but complete lore/commodity acquisition and automatic patch scheduling remain open. API schema references: https://api.star-citizen.wiki/developers and https://skmtc.dev/starcitizenwiki/apis/star-citizen-wiki-api/docs/api/items/get.
 - `/telemetry-check` checks TCP 127.0.0.1:2942 only on explicit request. Community report: https://github.com/Sokren/sc-telemetry-deck notes unavailable service in November/December 2026 PTU builds; no telemetry protocol or game actions enabled.
 - 115 passing tests, one Qt test skipped locally (116 total). No new Windows build, no live API or game test. All original items now have an implementation, desktop equivalent, or explicit integration gate; partial items are not complete.
+
+## Completion pass — source and acceptance evidence
+
+- 125 executable regression tests passed, one Qt test skipped (126 total). New tests exercise exact-duplicate reconciliation, mission lifecycle, resource scenario, encrypted crew exchange, expiry/replay, provider version discovery, cache retention/expiry and local reminders.
+- Full original snapshot: 19,139 rows in 108 categories; 159 canonical identical duplicate rows, zero conflicting same-category/version ID groups, 730 name collision groups. The audit is non-destructive; proposed deltas remove only identical JSON objects and retain distinct IDs and versions. The zero type-mismatch count is a narrow structural check, not validation of classification or units.
+- Wiki provider default discovery follows the documented /api/game-versions filter, not a guarantee of the local game version. Source: https://api.star-citizen.wiki/developers and https://skmtc.dev/starcitizenwiki/apis/star-citizen-wiki-api/docs/api/game-versions/get. The provider requests attribution and restricts commercial use. No live endpoint call verified in this pass.
+- New encrypted crew exchange uses Fernet with a generated shared key and one-hour expiry; any key holder can impersonate a member. File exchange is explicit, received data is separate, no key is persisted by the application. Not automatic network synchronization, not individual authentication. The remote database contains decrypted board records locally.
+- Remaining blockers: complete lore/commodity harvest, automatic patch scheduling, source correctness/licensing, full network/thermal loadout simulation, automatic crew synchronization, external community threat feeds, patch-specific training validation, supported structured telemetry, real Windows/Qt/audio/Ollama testing, and rebuilt installer. Do not classify the 52 partial features as complete.
