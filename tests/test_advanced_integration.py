@@ -142,6 +142,65 @@ class AdvancedIntegration(unittest.TestCase):
             preferences(self.kb,'performance','offline')
             self.assertIn('Knowledge-only mode',answer('Explain shield behavior',self.kb,provider))
 
+
+    def test_ram_guard_thresholds_and_unknown(self):
+        from sc_copilot.core import adaptive_mode
+        g=1024**3
+        for selected,available,expected in [('quality',g,'offline'),('quality',2*g,'light'),
+                ('quality',4*g,'balanced'),('quality',8*g,'quality'),
+                ('light',20*g,'light'),('balanced',None,'balanced'),
+                ('offline',20*g,'offline'),('quality',-1,'quality')]:
+            self.assertEqual(adaptive_mode(selected,available),expected)
+
+    def test_budget_preserves_request_and_utf8(self):
+        from sc_copilot.core import bounded_prompt,pack_sections
+        system={'role':'system','content':'rules'}
+        user={'role':'user','content':'question'}
+        old={'role':'user','content':'界'*200}
+        recent={'role':'user','content':'recent'}
+        self.assertEqual(bounded_prompt([system,old,recent,user],512,50),[system,recent,user])
+        self.assertEqual(bounded_prompt([user],512,50),[user])
+        packed,used=pack_sections('rules','question',[(1,'a'*30),(2,'界'*200),(3,'small')],512,50)
+        self.assertEqual(used,[1,3]);self.assertTrue(packed.startswith('question'))
+        self.assertNotIn('界',packed)
+        with self.assertRaises(ValueError):pack_sections('rules','界'*200,[],512,50)
+
+    def test_adaptive_request_downgrade_and_recovery(self):
+        from unittest.mock import patch
+        from sc_copilot.core import Ollama
+        preferences(self.kb,'adaptive','on');preferences(self.kb,'tools','on')
+        preferences(self.kb,'semantic','on')
+        provider=Ollama(performance='quality')
+        with patch('sc_copilot.core.available_memory_bytes',return_value=1024**3), patch.object(
+                Ollama,'chat',side_effect=AssertionError('must not infer')):
+            r=answer('Explain shields',self.kb,provider)
+            self.assertIn('Knowledge-only mode',r);self.assertIn('quality → offline',r)
+        with patch('sc_copilot.core.available_memory_bytes',return_value=5*1024**3), patch.object(
+                Ollama,'chat',return_value='fixture answer') as chat, patch(
+                'sc_copilot.core.local_embeddings',side_effect=AssertionError('must not embed')):
+            r=answer('Explain shields',self.kb,provider)
+            chat.assert_called_once();self.assertIn('quality → balanced',r)
+        self.assertEqual(provider.performance[0],12288)
+
+    def test_light_budget_keeps_evidence_and_rejects_oversize_question(self):
+        from unittest.mock import patch
+        from sc_copilot.core import Ollama,bounded_prompt
+        self.ingest({'ships':[{'name':'Fixture '+str(i),'version':'v1',
+                              'description':'shield '+('abc '*500)} for i in range(4)]})
+        self.kb.remember('q'*500,'a'*600)
+        self.kb.remember('q'*500,'a'*600)
+        provider=Ollama(performance='light')
+        with patch.object(provider,'chat',return_value='fixture answer') as chat:
+            result=answer('Explain shield behavior',self.kb,provider)
+            messages=chat.call_args.args[0]
+            self.assertEqual(bounded_prompt(messages,4096,350),messages)
+            self.assertIn('Question: Explain shield behavior',messages[-1]['content'])
+            self.assertIn('Fixture',messages[-1]['content'])
+            self.assertIn('Retrieved sources',result)
+            chat.reset_mock()
+            r=answer('x'*7000,self.kb,provider)
+            self.assertIn('context budget',r);chat.assert_not_called()
+
     def test_session_scope_and_clear(self):
         preferences(self.kb,'memory','on');preferences(self.kb,'ship','Gladius')
         for i in range(5):self.kb.remember('Gladius old secret '+str(i),'old answer')
