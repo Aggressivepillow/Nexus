@@ -105,3 +105,10 @@ See [Integrated reliability](INTEGRATED-RELIABILITY.md) for delta preview and on
 ### Follow-up questions
 
 In model-enabled modes, a question such as “What is its range?” immediately after “Tell me about Gladius” can retrieve evidence for Gladius without repeating the ship name. The inferred referent is labeled as a possibility in the model context. Multiple prior ship names, a new session, or a ship explicitly named in the current question prevent this inference. The source version filter still applies. The abbreviations QT, EM, IR and SCU expand to fixed domain search vocabulary; this is not semantic embedding search. Recent excerpts remain subject to the existing current-session rules.
+
+### Optional local semantic reranking
+
+1. With Ollama installed, manually run `ollama pull nomic-embed-text` in a terminal if you want the extra model. No automatic downloads or paid APIs are involved.
+2. Select Balanced or Quality performance, then enter `/profile-set semantic | on` in the command deck. Turn it off using `/profile-set semantic | off`. The preference is off by default and is not a dedicated Settings checkbox.
+3. Normal conversation retrieves up to 12 lexical candidates within the existing patch filter, embeds the question and candidate excerpts in one bounded loopback request, and combines lexical and vector ranks to return up to four records. Exact-name results retain priority. Follow-up ship anchors continue using the previous strict lexical approach. This is candidate reranking, not a complete vector index or full-corpus semantic search.
+4. Missing/invalid embedding responses fall back to lexical ranking; Light and Offline do not call the embedding endpoint. The extra model is requested with keep-alive zero, which may increase load latency. Actual inference speed, VRAM/RAM and gameplay impact remain unmeasured. The API contract is documented at https://docs.ollama.com/api/embed.
