@@ -26,3 +26,12 @@ Status: development preview. No production or anti-cheat approval. Windows and d
 - Voice launches fixed scripts via QProcess and sends JSON over stdin; no interpolation into executable code. Microphone opt-in, temporary in-memory samples. Windows runtime, dependency behavior and filesystem permissions require further validation.
 - No automatic game input, memory or process injection in supported runtime; archived legacy files are excluded from packaging and not security-reviewed for execution. Startup logging records exception type only; does not cover all asynchronous or native crashes.
 - Local data stored under application data with normal OS permissions, not separately encrypted. LLM output is untrusted and not permitted to invoke system commands. No independent penetration test performed.
+
+## Continuation acceptance gates
+
+- Manual Windows workflow must run on the new commit; check 166-test suite (Qt required) and mandatory pip-audit. Local development has no Qt, pip-audit or Windows runtime. Do not confuse the previous v0.7.0 successful build with the new v0.8.0 source.
+- Native crew sessions: verify both directions with two Windows machines on a private LAN, pinned keys, readiness changes, invalid key, interruption, cancellation, close, and restore guard. No delivery acknowledgement or public Internet listener. Local loopback success alone does not establish LAN/firewall behavior.
+- Knowledge: run the explicit provider probe, obtain current provider index for selected patch, export next missing details, inspect delta/checksum and apply to a disposable backup. Respect source terms and attribution; no bulk mirror or automatic application.
+- Engineering: follow manual examples in ENGINEERING-SCENARIOS.md and validate actual snapshot units, compatibility and game rules separately.
+- Local AI: compare quality-mode tool refinement against deterministic and light modes, include malformed plans and prompt injection; measure inference latency and FPS.
+- Security: targeted source review and local regression tests performed, not an independent code or penetration audit. Complete clean Windows dependency vulnerability scan, signed distribution review and permissions/backup/runtime checks before stable release.

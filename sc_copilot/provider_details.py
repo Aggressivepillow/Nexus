@@ -208,3 +208,13 @@ def coverage_text(kb, category, version=''):
             f'{c["missing"]} missing; {c["outside_index"]} details outside this index. '
             'Coverage is against this local index, not the entire game. Next missing IDs: '
             + (', '.join(c['next_ids']) or 'none'))
+
+
+def export_next_details(kb, category, version, destination, *, opener=None, pause=1.1):
+    """Resume a reviewed acquisition at the first unacquired indexed identities."""
+    coverage = detail_coverage(kb, category, version)
+    if not coverage['indexed']:
+        raise ValueError('Acquire the matching provider index first.')
+    if not coverage['next_ids']:
+        return 'No indexed detail identities are missing; content correctness and provider coverage remain unverified.'
+    return export_details(kb, category, coverage['next_ids'], version, destination, opener=opener, pause=pause)

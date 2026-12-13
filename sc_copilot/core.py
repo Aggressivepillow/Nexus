@@ -130,7 +130,8 @@ def answer(question, knowledge, provider, context=''):
     from .sprint import model_evidence, relevant_history
     tool_results = ''
     if isinstance(provider,Ollama) and profile.get('tools')=='on' and profile.get('performance')!='offline':
-        tool_results=model_evidence(knowledge,provider,question)
+        recent = knowledge.history() if profile.get("memory")=="on" else []
+        tool_results=model_evidence(knowledge,provider,question,refine=profile.get("performance")=="quality",context=recent[-1][0] if recent else "")
     hits = knowledge.search(question,limit=4)
     evidence = '\n'.join(f'[{i}] {cat}: {name} | version={version} | {snippet[:900]}' for i,(cat,name,snippet,source,version) in enumerate(hits,1))
     sources = '\n'.join(f'[{i}] {name} — {source} (version {version})' for i,(cat,name,snippet,source,version) in enumerate(hits,1))

@@ -1,0 +1,129 @@
+"""Explicit player-entered game scenario models, not verified SC physics or telemetry."""
+import json
+from itertools import product
+from math import prod
+from .operations import label, number
+
+HELP = ('/engineering-save name | JSON scenario; /engineering-run name; /engineering-list; '
+        '/engineering-remove name; /engineering-optimize JSON candidate groups')
+MAX_COMBINATIONS = 100_000
+
+
+def scalar(value, maximum=1e9):
+    if type(value) not in (int, float):
+        raise ValueError('Scenario metrics must be numeric JSON values.')
+    return number(value, 0, maximum)
+
+
+def decode(raw):
+    if len(raw) > 32768:
+        raise ValueError('Scenario input exceeds 32 KiB.')
+    def unique(pairs):
+        result = {}
+        for key, value in pairs:
+            if key in result:
+                raise ValueError('Duplicate JSON field.')
+            result[key] = value
+        return result
+    return json.loads(raw, object_pairs_hook=unique)
+
+
+def simulate(obj):
+    """Greedy priority allocation, with explicit dependencies and a static heat model."""
+    fields = {'power', 'cooling', 'seconds', 'heat', 'shield', 'shield_max', 'shield_regen', 'systems'}
+    if not isinstance(obj, dict) or set(obj) != fields:
+        raise ValueError('Scenario requires power, cooling, seconds, heat, shield, shield_max, shield_regen and systems.')
+    power, cooling, seconds, heat, shield, shield_max, regen = (scalar(obj[k]) for k in ('power','cooling','seconds','heat','shield','shield_max','shield_regen'))
+    if seconds > 3600 or shield > shield_max:
+        raise ValueError('Duration limit 3600 seconds; starting shield cannot exceed capacity.')
+    systems = obj['systems']
+    if not isinstance(systems, list) or not 1 <= len(systems) <= 32:
+        raise ValueError('Enter 1–32 systems in descending priority order.')
+    known, rows, enabled = set(), [], set()
+    remaining_power, remaining_cooling = power, cooling
+    regen_enabled = False
+    for item in systems:
+        if not isinstance(item, dict) or set(item) != {'name','power','cooling','condition','requires','shield'}:
+            raise ValueError('Each system requires name, power, cooling, condition, requires and shield.')
+        if not isinstance(item['name'], str): raise ValueError('Invalid system name.')
+        name = label(item['name']); key = name.casefold()
+        if key in known: raise ValueError('Duplicate system.')
+        dependencies = item['requires']
+        if not isinstance(dependencies,list) or any(not isinstance(d,str) or d.casefold() not in known for d in dependencies):
+            raise ValueError('Dependencies must name earlier systems; cycles and forward references are rejected.')
+        known.add(key)
+        p,c,condition = scalar(item['power']), scalar(item['cooling']), scalar(item['condition'],100)
+        if type(item['shield']) is not bool: raise ValueError('shield must be boolean.')
+        reason = 'allocated'
+        if condition <= 0: reason = 'unavailable (zero condition)'
+        elif any(d.casefold() not in enabled for d in dependencies): reason = 'dependency unavailable'
+        elif p > remaining_power: reason = 'insufficient power'
+        elif c > remaining_cooling: reason = 'insufficient cooling'
+        else:
+            enabled.add(key); remaining_power -= p; remaining_cooling -= c
+            regen_enabled |= item['shield']
+        rows.append((name,reason))
+    # Heat is deliberately a user-entered rate in arbitrary, mutually consistent units.
+    # Cooling budget limits allocation above; spare cooling may dissipate entered heat.
+    net_heat = max(0,heat-remaining_cooling)*seconds
+    return {'systems':rows,'power_remaining':remaining_power,'cooling_remaining':remaining_cooling,
+            'accumulated_heat':net_heat,'shield_final':min(shield_max,shield+(regen*seconds if regen_enabled else 0))}
+
+
+def optimize(obj):
+    """Exact selection for manually vetted candidates subject to budget and resource limits."""
+    if not isinstance(obj,dict) or set(obj) != {'budget','power','cooling','groups'}:
+        raise ValueError('Expected budget, power, cooling and groups.')
+    limits = tuple(scalar(obj[k],1e12) for k in ('budget','power','cooling'))
+    groups=obj['groups']
+    if not isinstance(groups,list) or not 1<=len(groups)<=16:
+        raise ValueError('Enter 1–16 candidate groups.')
+    validated=[]
+    for group in groups:
+        if not isinstance(group,list) or not 1<=len(group)<=100: raise ValueError('Enter 1–100 candidates per group.')
+        candidates=[]; names=set()
+        for item in group:
+            if not isinstance(item,dict) or set(item)!={'name','cost','power','cooling','score'} or not isinstance(item['name'],str):
+                raise ValueError('Each candidate requires name, cost, power, cooling and score.')
+            name=label(item['name'])
+            if name.casefold() in names:raise ValueError('Duplicate candidate name within group.')
+            names.add(name.casefold()); candidates.append((name,*(scalar(item[k],1e12) for k in ('cost','power','cooling','score'))))
+        validated.append(candidates)
+    if prod(map(len,validated))>MAX_COMBINATIONS:raise ValueError('Search limit exceeded; reduce candidate groups.')
+    best=None
+    for choices in product(*validated):
+        cost,power,cooling,score=(sum(c[i] for c in choices) for i in range(1,5))
+        if any(v>limit for v,limit in zip((cost,power,cooling),limits)):continue
+        rank=(-score,cost,power,cooling,tuple(c[0] for c in choices))
+        if best is None or rank<best[0]:best=(rank,choices)
+    if best is None:return 'No candidate combination satisfies all three stated constraints.'
+    rank,choices=best
+    return f'Optimal entered candidate combination: {", ".join(c[0] for c in choices)}; score {-rank[0]:g}; cost {rank[1]:g}; power {rank[2]:g}; cooling {rank[3]:g}. Manual scores and candidate compatibility assumed; nothing applied or saved.'
+
+
+def tables(db):
+    db.execute('CREATE TABLE IF NOT EXISTS engineering_profiles (name TEXT PRIMARY KEY COLLATE NOCASE, body TEXT NOT NULL)')
+
+
+def command(kb,verb,args):
+    if verb not in ('/engineering-save','/engineering-run','/engineering-list','/engineering-remove','/engineering-optimize'):return None
+    if verb=='/engineering-optimize' and len(args)==1:return optimize(decode(args[0]))
+    with kb.connect() as db:
+        tables(db)
+        if verb=='/engineering-save' and len(args)==2:
+            name=label(args[0]); obj=decode(args[1]); simulate(obj)
+            db.execute('BEGIN IMMEDIATE')
+            if not db.execute('SELECT 1 FROM engineering_profiles WHERE name=?',(name,)).fetchone() and db.execute('SELECT count(*) FROM engineering_profiles').fetchone()[0]>=100:
+                raise ValueError('Profile limit reached.')
+            db.execute('INSERT OR REPLACE INTO engineering_profiles VALUES (?,?)',(name,json.dumps(obj,allow_nan=False)))
+            return f'Saved manual engineering scenario {name}.'
+        if verb=='/engineering-list' and not args:
+            return '\n'.join(r[0] for r in db.execute('SELECT name FROM engineering_profiles ORDER BY name')) or 'No saved engineering scenarios.'
+        if verb=='/engineering-remove' and len(args)==1:
+            return 'Removed scenario.' if db.execute('DELETE FROM engineering_profiles WHERE name=?',(label(args[0]),)).rowcount else 'Scenario not found.'
+        if verb=='/engineering-run' and len(args)==1:
+            row=db.execute('SELECT body FROM engineering_profiles WHERE name=?',(label(args[0]),)).fetchone()
+            if not row:raise ValueError('Scenario not found.')
+            result=simulate(decode(row[0]))
+            return ('Manual engineering scenario; not live telemetry or verified game physics.\n'+ '\n'.join(f'{name}: {state}' for name,state in result.pop('systems'))+'\n'+ '\n'.join(f'{key}: {val:g}' for key,val in result.items()))
+    raise ValueError(HELP)

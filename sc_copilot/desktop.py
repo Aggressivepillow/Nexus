@@ -1,5 +1,6 @@
 import sys
 import time
+import threading
 from PySide6.QtCore import QThread, Signal, QTimer, QProcess, Qt
 from PySide6.QtGui import QShortcut, QKeySequence
 from PySide6.QtWidgets import (QApplication,QWidget,QVBoxLayout,QHBoxLayout,QPlainTextEdit,QLineEdit,QPushButton,QLabel,QFileDialog,QInputDialog,QCheckBox,QTabWidget,QComboBox,QSpinBox,QFormLayout,QSystemTrayIcon,QMenu,QStyle,QMessageBox,QScrollArea,QTableWidget,QTableWidgetItem,QHeaderView)
@@ -60,6 +61,7 @@ class Window(QWidget):
         self.dialogue_queue=[]; self.dialogue_deadline=0
         self.context = 'Monitoring disabled.'
         self.worker = None
+        self.peer_workers={}; self.peer_stops={}
         self.settings_path = DATA/'desktop-settings.json'
         settings = load(self.settings_path)
         self.recorder = Recorder(); self.transcriber = Transcriber(); self.voice_worker = None
@@ -146,7 +148,7 @@ class Window(QWidget):
         dialogue=QPushButton('Play sequential pilot / gunner demo'); dialogue.clicked.connect(self.start_dialogue); form.addRow(dialogue)
         profile=preferences(self.kb)
         self.persona=QComboBox(); self.persona.addItems(list(PERSONAS)); self.persona.setCurrentText(profile.get('persona','balanced')); form.addRow('Personality',self.persona)
-        self.model_tools=QCheckBox('Allow local model to select up to 3 read-only advisors (extra inference)'); self.model_tools.setChecked(profile.get('tools')=='on'); form.addRow(self.model_tools)
+        self.model_tools=QCheckBox('Allow up to 3 read-only advisors (extra inference; quality mode may refine once)'); self.model_tools.setChecked(profile.get('tools')=='on'); form.addRow(self.model_tools)
         self.older_memory=QCheckBox('Retrieve relevant older local conversations'); self.older_memory.setChecked(profile.get('memory')=='on'); form.addRow(self.older_memory)
         self.performance=QComboBox(); self.performance.addItems(['light','balanced','quality','offline']); self.performance.setCurrentText(profile.get('performance','light')); form.addRow('Performance',self.performance)
         apply=QPushButton('Save settings'); apply.clicked.connect(self.save_settings); form.addRow(apply)
@@ -167,6 +169,7 @@ class Window(QWidget):
         button(dl,'Export commodity / lore metadata index (internet)',self.export_metadata_index)
         button(dl,'Wiki detail coverage (offline)',self.provider_detail_coverage)
         button(dl,'Export selected Wiki details (internet)',self.export_provider_details)
+        button(dl,'Export next missing detail batch (internet)',lambda:self.export_provider_details(next_batch=True))
         button(dl,'Probe Wiki and UEX connectivity (internet)',self.probe_providers)
         self.patch_schedule=QCheckBox('Check provider patch periodically while app is open (session only)'); dl.addWidget(self.patch_schedule)
         self.patch_interval=QSpinBox(); self.patch_interval.setRange(1,168); self.patch_interval.setValue(24); self.patch_interval.setSuffix(' hours'); dl.addWidget(self.patch_interval)
@@ -192,8 +195,9 @@ class Window(QWidget):
         self.plan_examples += [('Fetch/cache market reports (internet)','/market-cache','Gold'),('Cached trade spread','/cached-spread','Gold | exact patch | 10 | 100000 | 500'),('Market cache status','/market-cache-status',''),('Clear market cache','/market-cache-clear','')]
         self.plan_examples += [('Missile and shield scenario','/missile-scenario','1000 | 2 | 75 | 80 | 1500'),('Mining/salvage full cycle','/industry-cycle','mining | 20 | 70 | 1000 | 2000 | 30 | 20 | 60'),('Exact prerequisite itinerary','/optimal-itinerary','60'),('Knowledge version breakdown','/knowledge-versions',''),('Category update history','/update-history','')]
         self.plan_examples += [('Save measured fuel edge','/fuel-edge-set','Aberdeen | Hurston | 5 | 30'),('Remove fuel edge','/fuel-edge-remove','Aberdeen | Hurston'),('Record refuel stop','/refuel-set','Hurston | 3'),('Remove refuel stop','/refuel-remove','Hurston'),('Show fuel network','/fuel-network',''),('Plan fuel-constrained route','/fuel-route','Aberdeen | Hurston | 100 | 80 | 20')]
+        self.plan_examples += [('Save manual engineering profile','/engineering-save','Name | JSON scenario'),('Run engineering profile','/engineering-run','Name'),('List engineering profiles','/engineering-list',''),('Remove engineering profile','/engineering-remove','Name'),('Constrained component optimization','/engineering-optimize','JSON candidate groups')]
         self.plan_kind.addItems([x[0] for x in self.plan_examples]); pl.addRow('Advisor',self.plan_kind)
-        self.plan_args=QLineEdit(); self.plan_args.setMaxLength(500); pl.addRow('Arguments',self.plan_args)
+        self.plan_args=QLineEdit(); self.plan_args.setMaxLength(33000); pl.addRow('Arguments',self.plan_args)
         def set_example(index):
             self.plan_args.clear(); self.plan_args.setPlaceholderText(self.plan_examples[index][2]); self.plan_args.setEnabled(bool(self.plan_examples[index][2]))
         self.plan_kind.currentIndexChanged.connect(set_example); set_example(0)
@@ -214,6 +218,9 @@ class Window(QWidget):
         button(d,'Send signed crew board to LAN peer',self.send_peer)
         button(d,'Receive signed crew board (20s listener)',self.receive_peer)
         button(d,'Show signed peer boards',self.show_peers)
+        button(d,'Start 10-minute outbound crew sync',lambda:self.start_peer_sync('outbound'),False)
+        button(d,'Start 10-minute inbound crew sync',lambda:self.start_peer_sync('inbound'),False)
+        button(d,'Stop crew sync',self.stop_peer_sync,False)
         button(d,'Show application resource usage',self.show_performance)
         self.tabs=tabs
         self.tray=None
@@ -277,6 +284,8 @@ class Window(QWidget):
         path,_=QFileDialog.getSaveFileName(self,'Choose new private backup file','','SQLite (*.sqlite)')
         if path:self.run_job(lambda:backup(self.kb,path),self.dashboard_status.setText)
     def restore_database(self):
+        if self.peer_workers:
+            self.dashboard_status.setText("Stop crew synchronization before restoring a database.");return
         from .desktop_tools import restore
         path,_=QFileDialog.getOpenFileName(self,'Trusted Co-Pilot backup','','SQLite (*.sqlite)')
         if not path:return
@@ -315,6 +324,38 @@ class Window(QWidget):
         if not group:return
         if QMessageBox.question(self,'Open temporary listener?','Accept one encrypted packet on TCP 29423. Listener closes after one connection or 20 seconds. Do not expose to internet.')!=QMessageBox.StandardButton.Yes:return
         self.run_job(lambda:receive(self.kb,host,group,public),self.dashboard_status.setText)
+    def start_peer_sync(self,direction):
+        from .crew_sync import transmit,listen
+        if self.worker is not None:
+            self.dashboard_status.setText('Finish the current operation before opening a crew session.');return
+        if direction in self.peer_workers:
+            self.dashboard_status.setText('That crew session is already active.');return
+        host=self.peer_input('Crew synchronization','Specific private IPv4 address (receiver for outbound; local for inbound)',default='127.0.0.1')
+        if not host:return
+        group=self.peer_input('Crew synchronization','Shared encryption key',True)
+        if not group:return
+        if direction=='outbound':
+            sender=self.peer_input('Crew synchronization','Your declared sender name')
+            if not sender:return
+            key=self.peer_input('Crew synchronization','Your private identity key',True)
+        else:
+            key=self.peer_input('Crew synchronization','Pinned sender public identity key')
+        if not key:return
+        if QMessageBox.question(self,'Start crew synchronization?', 'For up to 10 minutes, send your declared crew board every five seconds, or listen on the selected private address for one pinned sender. Stop at any time. No internet exposure or game data access. Continue?')!=QMessageBox.StandardButton.Yes:return
+        stop=threading.Event()
+        operation=(lambda:transmit(self.kb,host,key,group,sender,stop)) if direction=='outbound' else (lambda:listen(self.kb,host,group,key,stop))
+        worker=Worker(operation);self.peer_workers[direction]=worker;self.peer_stops[direction]=stop
+        worker.done.connect(self.dashboard_status.setText)
+        worker.finished.connect(self.finish_peer_sync)
+        worker.start();self.dashboard_status.setText(direction+' crew synchronization started (session only).')
+    def finish_peer_sync(self):
+        worker=self.sender()
+        for direction,current in list(self.peer_workers.items()):
+            if current is worker:
+                self.peer_workers.pop(direction,None);self.peer_stops.pop(direction,None);worker.deleteLater();break
+    def stop_peer_sync(self):
+        for stop in self.peer_stops.values():stop.set()
+        if self.peer_workers:self.dashboard_status.setText('Stopping crew synchronization…')
     def show_peers(self):
         from .crew_peer import boards
         self.tabs.setCurrentIndex(0);self.run_job(lambda:boards(self.kb))
@@ -413,19 +454,22 @@ class Window(QWidget):
             version,ok=QInputDialog.getText(self,'Requested version','Exact Wiki game-version code:')
             if not ok:return
         self.run_job(lambda:coverage_text(self.kb,category,version.strip()),self.diagnostics.setPlainText)
-    def export_provider_details(self):
-        from .provider_details import DETAILS,export_details
+    def export_provider_details(self,next_batch=False):
+        from .provider_details import DETAILS,export_details,export_next_details
         category,ok=QInputDialog.getItem(self,'Selected Wiki details','Detail collection:',list(DETAILS),0,False)
         if not ok:return
-        ids,ok=QInputDialog.getText(self,'Provider IDs','Exact IDs from the provider index, comma-separated (1–20):')
-        if not ok:return
+        ids=''
+        if not next_batch:
+            ids,ok=QInputDialog.getText(self,'Provider IDs','Exact IDs from the provider index, comma-separated (1–20):')
+            if not ok:return
         version=''
         if DETAILS[category][3]:
             version,ok=QInputDialog.getText(self,'Requested version','Exact Wiki game-version code:')
             if not ok:return
         path,_=QFileDialog.getSaveFileName(self,'Export reviewed details','detail-delta.json','JSON (*.json)')
         if path and QMessageBox.question(self,'Fetch selected details?','Fetch selected public records for personal use. Credit Star Citizen Wiki API; original archives remain unchanged. Review before applying. Continue?')==QMessageBox.StandardButton.Yes:
-            self.run_job(lambda:export_details(self.kb,category,[x.strip() for x in ids.split(',') if x.strip()],version.strip(),path),self.diagnostics.setPlainText)
+            operation=(lambda:export_next_details(self.kb,category,version.strip(),path)) if next_batch else (lambda:export_details(self.kb,category,[x.strip() for x in ids.split(',') if x.strip()],version.strip(),path))
+            self.run_job(operation,self.diagnostics.setPlainText)
     def probe_providers(self):
         from .provider_details import probe_providers
         commodity,ok=QInputDialog.getText(self,'Public API check','Commodity to request from UEX (no player records sent):',text='Gold')
@@ -479,7 +523,12 @@ class Window(QWidget):
             self.voice_status.setText('Settings saved locally.')
         except Exception as exc: self.voice_status.setText('Settings not saved: '+type(exc).__name__)
     def run_command(self,command):
-        self.tabs.setCurrentIndex(0); self.question.setText(command); self.ask()
+        self.tabs.setCurrentIndex(0)
+        model=self.model.text().strip(); context=self.context
+        def work():
+            profile=preferences(self.kb)
+            return answer(command,self.kb,Ollama(model,profile.get('performance','light')),context)
+        if self.run_job(work,self.show_reply):self.output.appendPlainText('\nYou: '+command)
     def select_model(self):
         path=QFileDialog.getExistingDirectory(self,'Local faster-whisper model folder')
         if path:self.whisper_path.setText(path)
@@ -790,6 +839,9 @@ class Window(QWidget):
         if QMessageBox.question(self,"Clear memory?","Delete local conversations and player preferences? Hangar and inventory are retained.") != QMessageBox.StandardButton.Yes:return
         self.kb.clear_history(); clear_preferences(self.kb); self.output.clear(); self.persona.setCurrentText("balanced"); self.performance.setCurrentText("light"); self.model_tools.setChecked(False); self.older_memory.setChecked(False)
     def closeEvent(self,event):
+        self.stop_peer_sync()
+        if self.peer_workers:
+            self.dashboard_status.setText("Stopping crew sessions; close again after they finish.");event.ignore();return
         self.hold_timer.stop()
         self.disarm_conversation();self.stop_speech()
         self.reminder_timer.stop()

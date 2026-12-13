@@ -52,11 +52,22 @@ def fetch_index(category,version='',*,opener=None,max_pages=200,pause=.25):
 
 def export_index(kb,category,version,destination,*,opener=None):
     path=Path(destination)
-    with kb.connect() as db:base=fingerprint(db,category)
+    if path.exists():raise FileExistsError('Choose a new output filename.')
+    with kb.connect() as db:
+        db.execute('BEGIN')
+        base=fingerprint(db,category)
+        retained=[]; retained_size=0
+        if category=='commodities_index':
+            for body, in db.execute('SELECT body FROM records WHERE category=?',(category,)):
+                row=json.loads(body)
+                if row.get('requested_version')!=version:
+                    retained_size+=len(body.encode('utf-8'))
+                    if retained_size>LIMIT:raise ValueError('Retained index history exceeds size limit.')
+                    retained.append(row)
     rows=fetch_index(category,version,opener=opener)
-    raw=json.dumps({'format':'sc-copilot-category-delta-v1','categories':{category:{'base_sha256':base,'records':rows}}},ensure_ascii=False).encode('utf-8')
+    raw=json.dumps({'format':'sc-copilot-category-delta-v1','categories':{category:{'base_sha256':base,'records':retained+rows}}},ensure_ascii=False).encode('utf-8')
     if len(raw)>LIMIT:raise ValueError('Index update too large.')
     with path.open('xb') as out:
         try:out.write(raw)
         except OSError:out.close();path.unlink(missing_ok=True);raise
-    return f'{len(rows)} metadata entries in {category}; SHA-256 {hashlib.sha256(raw).hexdigest()}. Original rich data retained; no changes applied. Requested version is not an observed version when the provider omits it.'
+    return f'{len(rows)} metadata entries in {category} ({len(retained)} retained from other requested versions); SHA-256 {hashlib.sha256(raw).hexdigest()}. Original rich data retained; no changes applied. Requested version is not an observed version when the provider omits it.'

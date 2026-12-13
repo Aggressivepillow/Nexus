@@ -36,7 +36,8 @@ def release_status(payload):
 def check_release():
     req = urllib.request.Request(RELEASE_URL, headers={'Accept':'application/vnd.github+json','User-Agent':'SC-CoPilot/'+VERSION})
     try:
-        with urllib.request.urlopen(req, timeout=10) as response:
+        from .core import NoRedirect
+        with urllib.request.build_opener(NoRedirect()).open(req, timeout=10) as response:
             data = response.read(1024*1024+1)
         if len(data)>1024*1024:
             raise ValueError('Oversized release response.')

@@ -71,5 +71,8 @@ def remote_boards(kb):
     for sender,created,body in rows:
         lines.append(f'{sender}: {stamp(created)}')
         if now-created>TTL:lines.append('Expired; readiness unknown.');continue
-        for r in json.loads(body):lines.append(f"{r['role']}: {r['player']} — {r['state'] or 'unknown'}")
+        for r in json.loads(body):
+            observed=r.get("observed")
+            state=r["state"] if observed is not None and 0<=now-observed<=TTL else None
+            lines.append(f"{r['role']}: {r['player']} — {state or 'unknown'}")
     return '\n'.join(lines if rows else lines+['No remote boards.'])
