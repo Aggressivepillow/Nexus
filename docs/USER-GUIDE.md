@@ -48,3 +48,7 @@ See FEATURE-ACCEPTANCE.md for every original requirement, RELEASE-GATES.md for a
 ## Ship readiness and component planning
 
 See [SHIP-ADVISORS.md](SHIP-ADVISORS.md) for role-readiness reports, stock-relative constrained shield/cooler/power plant candidate searches and eleven practice curricula. These are available in the Planner and are not live or patch-verified fit recommendations.
+
+## Joint loadout comparison and procurement
+
+Use the six joint-plan operations in Planner and the **Loadout comparisons** dashboard for saved, historical comparisons. See [JOINT-LOADOUT.md](JOINT-LOADOUT.md) for the objective, margin and change limits, and explicit shopping-list review workflow. No equipment is applied or purchased; review in-game availability and compatibility.

@@ -27,6 +27,18 @@ def dashboard(kb, section):
             db.execute('CREATE TABLE IF NOT EXISTS hangar (id INTEGER PRIMARY KEY, name TEXT NOT NULL, location TEXT NOT NULL)')
             db.execute('CREATE TABLE IF NOT EXISTS inventory (name TEXT PRIMARY KEY COLLATE NOCASE, quantity INTEGER NOT NULL CHECK(quantity>0))')
             return ('Kind','Name','Location / quantity'),db.execute("SELECT 'Ship',name,location FROM hangar UNION ALL SELECT 'Inventory',name,CAST(quantity AS TEXT) FROM inventory ORDER BY 1,2 LIMIT 1000").fetchall()
+        if section=='Loadout comparisons':
+            import json
+            from .joint_loadout import tables as joint_tables
+            joint_tables(db); rows=[]
+            for name,body in db.execute('SELECT name,body FROM joint_plans ORDER BY name LIMIT 100'):
+                r=json.loads(body);a,b=r['stock'],r['candidate']
+                for metric,stock,candidate in [('Power generation',a[0],b[0]),('Power demand',a[1],b[1]),('Power margin',a[0]-a[1],b[0]-b[1]),('Coolant generation',a[2],b[2]),('Coolant demand',a[3],b[3]),('Coolant margin',a[2]-a[3],b[2]-b[3]),('Eligible shield regeneration',r['eligible_stock_shield'][0],r['eligible_stock_shield'][0]+r['delta'][6]),('Eligible shield capacity',r['eligible_stock_shield'][1],r['eligible_stock_shield'][1]+r['delta'][7])]:
+                    rows.append((name,r['ship'],r['version'],metric,round(stock,6),round(candidate,6),round(candidate-stock,6)))
+                for port in r['ports']:
+                    rows.append((name,r['ship'],r['version'],port['port'],port['stock'],port['item'],'Change' if port['changed'] else 'Stock'))
+                if r['excluded']:rows.append((name,r['ship'],r['version'],'Excluded ports',', '.join(r['excluded']),'Held unchanged','Unknown'))
+            return ('Saved plan','Ship','Historical snapshot','Metric / port','Stock','Candidate','Delta'),rows[:1000]
         if section=='Knowledge':
             return ('Category','Version','Rows'),db.execute('SELECT category,version,count(*) FROM records GROUP BY category,version ORDER BY category,version LIMIT 1000').fetchall()
         raise ValueError('Unknown dashboard')

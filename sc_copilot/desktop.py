@@ -197,6 +197,7 @@ class Window(QWidget):
         self.plan_examples += [('Save measured fuel edge','/fuel-edge-set','Aberdeen | Hurston | 5 | 30'),('Remove fuel edge','/fuel-edge-remove','Aberdeen | Hurston'),('Record refuel stop','/refuel-set','Hurston | 3'),('Remove refuel stop','/refuel-remove','Hurston'),('Show fuel network','/fuel-network',''),('Plan fuel-constrained route','/fuel-route','Aberdeen | Hurston | 100 | 80 | 20')]
         self.plan_examples += [('Ship role readiness','/ship-readiness','Gladius | combat'),('Snapshot component optimization','/component-plan','Gladius | Shield | regen | 100 | 1000 | 2'),('Practice curriculum','/practice-plan','engineering')]
         self.plan_examples += [('Save manual engineering profile','/engineering-save','Name | JSON scenario'),('Run engineering profile','/engineering-run','Name'),('List engineering profiles','/engineering-list',''),('Remove engineering profile','/engineering-remove','Name'),('Constrained component optimization','/engineering-optimize','JSON candidate groups')]
+        self.plan_examples += [('Joint snapshot loadout plan','/joint-plan','Gladius | regen | -10 | 0 | 100 | 1000 | 2'),('Save joint loadout plan','/joint-save','Name | Gladius | regen | -10 | 0 | 100 | 1000 | 2'),('Review saved joint plan','/joint-show','Name'),('List joint plans','/joint-list',''),('Remove joint plan','/joint-remove','Name'),('Add reviewed parts to shopping list','/joint-shopping','Name | review token')]
         self.plan_kind.addItems([x[0] for x in self.plan_examples]); pl.addRow('Advisor',self.plan_kind)
         self.plan_args=QLineEdit(); self.plan_args.setMaxLength(33000); pl.addRow('Arguments',self.plan_args)
         def set_example(index):
@@ -206,7 +207,7 @@ class Window(QWidget):
         plan_button=QPushButton('Run planner command'); plan_button.clicked.connect(lambda:self.run_command(self.plan_examples[self.plan_kind.currentIndex()][1]+' '+self.plan_args.text())); pl.addRow(plan_button); self.buttons.append(plan_button)
         editor_button=QPushButton('Open graphical loadout editor'); editor_button.clicked.connect(self.open_loadout_editor); pl.addRow(editor_button); self.buttons.append(editor_button)
         dash=QWidget(); tabs.addTab(dash,'Dashboards'); d=QVBoxLayout(dash)
-        self.dashboard_kind=QComboBox(); self.dashboard_kind.addItems(['Missions','Engineering','Pledges','Fleet','Knowledge']); d.addWidget(self.dashboard_kind)
+        self.dashboard_kind=QComboBox(); self.dashboard_kind.addItems(['Missions','Engineering','Pledges','Fleet','Knowledge','Loadout comparisons']); d.addWidget(self.dashboard_kind)
         self.dashboard_table=QTableWidget(0,0); self.dashboard_table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers); self.dashboard_table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Interactive); d.addWidget(self.dashboard_table)
         self.dashboard_status=QLabel('Local records only. Refresh after changes; use Planner for other record edits.'); d.addWidget(self.dashboard_status)
         self.dashboard_kind.currentTextChanged.connect(self.clear_dashboard)
