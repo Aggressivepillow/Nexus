@@ -41,6 +41,8 @@ def apply_delta(kb, path, checksum):
         db.execute('BEGIN IMMEDIATE')
         for category,(base,rows) in prepared.items():
             if fingerprint(db,category)!=base: raise ValueError('Baseline mismatch for '+category+'; no changes applied.')
+        from .knowledge_history import capture, finish
+        batch=capture(db,prepared,checksum.lower())
         for category,(base,rows) in prepared.items():
             db.execute('DELETE FROM records WHERE category=?',(category,))
             for row in rows:
@@ -49,6 +51,7 @@ def apply_delta(kb, path, checksum):
                 version=str(row.get('version') or row.get('game_version') or 'Unknown')
                 db.execute('INSERT INTO records VALUES (?,?,?,?,?)',(category,name,json.dumps(row,ensure_ascii=False),source,version))
         if not db.execute('SELECT 1 FROM records LIMIT 1').fetchone(): raise ValueError('Delta would empty knowledge database.')
+        finish(db,batch,prepared)
     return sum(len(rows) for _,rows in prepared.values())
 
 

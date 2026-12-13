@@ -140,6 +140,8 @@ class Window(QWidget):
         gunner_sample=QPushButton('Crew demo — gunner (military voice)'); gunner_sample.clicked.connect(lambda:self.speak('Gunner: Station check complete in this demo.',persona='military')); form.addRow(gunner_sample)
         profile=preferences(self.kb)
         self.persona=QComboBox(); self.persona.addItems(list(PERSONAS)); self.persona.setCurrentText(profile.get('persona','balanced')); form.addRow('Personality',self.persona)
+        self.model_tools=QCheckBox('Allow local model to select up to 3 read-only advisors (extra inference)'); self.model_tools.setChecked(profile.get('tools')=='on'); form.addRow(self.model_tools)
+        self.older_memory=QCheckBox('Retrieve relevant older local conversations'); self.older_memory.setChecked(profile.get('memory')=='on'); form.addRow(self.older_memory)
         self.performance=QComboBox(); self.performance.addItems(['light','balanced','quality','offline']); self.performance.setCurrentText(profile.get('performance','light')); form.addRow('Performance',self.performance)
         apply=QPushButton('Save settings'); apply.clicked.connect(self.save_settings); form.addRow(apply)
         form.addRow(QLabel('Windows speech uses the default device; optional neural speech supports selected output. Ctrl+Enter toggles recording within this app.'))
@@ -153,6 +155,13 @@ class Window(QWidget):
         button(dl,'Check selected local model',self.check_model)
         button(dl,'Export category fingerprints',self.export_manifest)
         button(dl,'Apply verified category delta',self.verified_delta)
+        button(dl,'Roll back latest category update',self.rollback_knowledge)
+        button(dl,'Show knowledge update history',lambda:self.run_command('/update-history'))
+        button(dl,'Export commodity / lore metadata index (internet)',self.export_metadata_index)
+        self.patch_schedule=QCheckBox('Check provider patch periodically while app is open (session only)'); dl.addWidget(self.patch_schedule)
+        self.patch_interval=QSpinBox(); self.patch_interval.setRange(1,168); self.patch_interval.setValue(24); self.patch_interval.setSuffix(' hours'); dl.addWidget(self.patch_interval)
+        self.patch_timer=QTimer(self); self.patch_timer.setInterval(60000); self.patch_timer.timeout.connect(self.scheduled_patch_check); self.next_patch_check=0.0
+        self.patch_schedule.toggled.connect(self.toggle_patch_schedule)
         button(dl,'Export Wiki category patch update (internet)',self.export_wiki_update)
         button(dl,'Export crew board (contains player names)',self.export_crew_file)
         button(dl,'Review shared crew board',self.review_crew_file)
@@ -171,6 +180,8 @@ class Window(QWidget):
         self.plan_examples += [('List item categories','/item-categories',''),('Inspect numeric equipment fields','/item-fields','Shield'),('Rank equipment by field','/item-find','Shield | shield.max_health | desc | 1 | exact patch'),('Compare equipment','/item-compare','Shield | first item | second item | shield.max_health'),('Save pledge record','/pledge-set','Pledge name | USD | 0 | owned'),('Pledge ledger','/pledges',''),('Estimate CCU difference','/ccu-estimate','50 | 100 | 0'),('Record organization','/org-set','Organization | Role'),('Record location concern','/threat-report','Aberdeen | medium | 30 | Your observation'),('Review location concern','/threats','Aberdeen'),('Record component condition','/condition-set','Gladius | Cooler | 90 | 50'),('Maintenance reminders','/maintenance','Gladius'),('Record crew readiness','/crew-ready','Pilot | ready'),('Crew readiness board','/crew-board',''),('Combined route earnings','/trip-estimate','Aberdeen | Hurston | 10000 | 1000 | 500 | 30'),('Personality event callout','/callout','ready')]
         self.plan_examples += [('Knowledge quality audit','/knowledge-audit',''),('Plan patch refresh','/refresh-plan','exact provider patch'),('Add mission board entry','/mission-add','Mission | 10000 | 30 | Faction'),('Change mission state','/mission-state','1 | active'),('Mission board','/mission-board',''),('Player progression','/progress',''),('Simulate build resource scenario','/simulate-build','My build | shields | 0 | 0'),('Recommendations','/recommend',''),('Remote crew reports','/remote-crew',''),('Community integration status','/community-status','')]
         self.plan_examples += [('Fetch/cache market reports (internet)','/market-cache','Gold'),('Cached trade spread','/cached-spread','Gold | exact patch | 10 | 100000 | 500'),('Market cache status','/market-cache-status',''),('Clear market cache','/market-cache-clear','')]
+        self.plan_examples += [('Missile and shield scenario','/missile-scenario','1000 | 2 | 75 | 80 | 1500'),('Mining/salvage full cycle','/industry-cycle','mining | 20 | 70 | 1000 | 2000 | 30 | 20 | 60'),('Exact prerequisite itinerary','/optimal-itinerary','60'),('Knowledge version breakdown','/knowledge-versions',''),('Category update history','/update-history','')]
+        self.plan_examples += [('Save measured fuel edge','/fuel-edge-set','Aberdeen | Hurston | 5 | 30'),('Remove fuel edge','/fuel-edge-remove','Aberdeen | Hurston'),('Record refuel stop','/refuel-set','Hurston | 3'),('Remove refuel stop','/refuel-remove','Hurston'),('Show fuel network','/fuel-network',''),('Plan fuel-constrained route','/fuel-route','Aberdeen | Hurston | 100 | 80 | 20')]
         self.plan_kind.addItems([x[0] for x in self.plan_examples]); pl.addRow('Advisor',self.plan_kind)
         self.plan_args=QLineEdit(); self.plan_args.setMaxLength(500); pl.addRow('Arguments',self.plan_args)
         def set_example(index):
@@ -246,6 +257,31 @@ class Window(QWidget):
         if not path:return
         key,ok=QInputDialog.getText(self,'Shared crew key','Enter shared crew key:',QLineEdit.EchoMode.Password)
         if ok:self.run_job(lambda:receive_board(self.kb,path,key),self.diagnostics.setPlainText)
+    def toggle_patch_schedule(self,enabled):
+        if enabled:
+            self.next_patch_check=0.0; self.patch_timer.start()
+        else:self.patch_timer.stop()
+    def scheduled_patch_check(self):
+        if not self.patch_schedule.isChecked() or time.monotonic()<self.next_patch_check:return
+        if self.worker and self.worker.isRunning():return
+        if self.wake_armed or self.recorder.stream is not None or (self.voice_worker and self.voice_worker.isRunning()):return
+        self.next_patch_check=time.monotonic()+self.patch_interval.value()*3600
+        self.discover_patch()
+    def rollback_knowledge(self):
+        from .knowledge_history import rollback_latest
+        if QMessageBox.question(self,'Roll back knowledge?','Restore only the previous category records. Player records are retained. Continue?')==QMessageBox.StandardButton.Yes:
+            self.run_job(lambda:rollback_latest(self.kb),self.diagnostics.setPlainText)
+    def export_metadata_index(self):
+        from .index_refresh import INDEXES,export_index
+        category,ok=QInputDialog.getItem(self,'Provider metadata index','Index:',list(INDEXES),0,False)
+        if not ok:return
+        version=''
+        if INDEXES[category][1]:
+            version,ok=QInputDialog.getText(self,'Requested version','Exact Wiki game-version code:')
+            if not ok:return
+        path,_=QFileDialog.getSaveFileName(self,'Export metadata for review','metadata-delta.json','JSON (*.json)')
+        if path and QMessageBox.question(self,'Download metadata?','Fetch provider metadata only; original records are retained. Continue?')==QMessageBox.StandardButton.Yes:
+            self.run_job(lambda:export_index(self.kb,category,version.strip(),path),self.diagnostics.setPlainText)
     def discover_patch(self):
         from .wiki_refresh import discover_default_version
         from .completion import refresh_plan
@@ -289,7 +325,7 @@ class Window(QWidget):
         try:
             save(self.settings_path,dict(model=self.model.text().strip(),whisper_path=self.whisper_path.text().strip(),voice=self.voice.text().strip(),wake_phrase=self.wake_phrase.text().strip(),rate=self.rate.value(),volume=self.volume.value(),speak_replies=self.speak_replies.isChecked(),speak_alerts=self.speak_alerts.isChecked(),alerts=self.alerts.isChecked(),piper_executable=self.piper_executable.text(),piper_model=self.piper_model.text(),**{'piper_'+name:field.text() for name,field in self.piper_personas.items()}))
             if not (self.worker and self.worker.isRunning()):
-                preferences(self.kb,'persona',self.persona.currentText()); preferences(self.kb,'performance',self.performance.currentText())
+                preferences(self.kb,'persona',self.persona.currentText()); preferences(self.kb,'performance',self.performance.currentText()); preferences(self.kb,'tools','on' if self.model_tools.isChecked() else 'off'); preferences(self.kb,'memory','on' if self.older_memory.isChecked() else 'off')
             self.voice_status.setText('Settings saved locally.')
         except Exception as exc: self.voice_status.setText('Settings not saved: '+type(exc).__name__)
     def run_command(self,command):
@@ -558,10 +594,11 @@ class Window(QWidget):
         return True
     def clear(self):
         if QMessageBox.question(self,"Clear memory?","Delete local conversations and player preferences? Hangar and inventory are retained.") != QMessageBox.StandardButton.Yes:return
-        self.kb.clear_history(); clear_preferences(self.kb); self.output.clear(); self.persona.setCurrentText("balanced"); self.performance.setCurrentText("light")
+        self.kb.clear_history(); clear_preferences(self.kb); self.output.clear(); self.persona.setCurrentText("balanced"); self.performance.setCurrentText("light"); self.model_tools.setChecked(False); self.older_memory.setChecked(False)
     def closeEvent(self,event):
         self.hold_timer.stop()
         self.reminder_timer.stop()
+        self.patch_timer.stop()
         if self.wake_armed:self.stop_wake()
         if self.recorder.stream is not None:
             self.timer.stop()
@@ -570,6 +607,7 @@ class Window(QWidget):
         if (self.worker and self.worker.isRunning()) or (self.voice_worker and self.voice_worker.isRunning()) or (self.reminder_worker and self.reminder_worker.isRunning()):
             self.output.appendPlainText('Please finish the current operation before closing.'); event.ignore()
             if self.local_reminders.isChecked():self.reminder_timer.start()
+            if self.patch_schedule.isChecked():self.patch_timer.start()
         elif not self.stop_watch(): event.ignore()
         else:
             try:self.global_voice.disable()
