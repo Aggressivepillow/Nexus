@@ -1,0 +1,88 @@
+"""Local dashboards and explicit, verified SQLite backup/restore."""
+import os
+import sqlite3
+import tempfile
+import time
+from pathlib import Path
+from contextlib import closing
+from .completion import mission_tables
+from .fleet_tools import tables
+from .release import sha256_file
+
+LIMIT=2*1024**3
+
+
+def dashboard(kb, section):
+    with kb.connect() as db:
+        if section=='Missions':
+            mission_tables(db)
+            return ('ID','Mission','Faction','State','Reward','Minutes'),db.execute('SELECT id,name,faction,state,reward,minutes FROM mission_board ORDER BY changed DESC LIMIT 1000').fetchall()
+        if section=='Engineering':
+            tables(db)
+            return ('Ship','Component','Condition %','Threshold %','Reminder'),db.execute("SELECT ship,component,percent,threshold,CASE WHEN percent<=threshold THEN 'Review' ELSE 'None' END FROM conditions ORDER BY ship,component LIMIT 1000").fetchall()
+        if section=='Pledges':
+            tables(db)
+            return ('Pledge','Currency','Paid','Status'),db.execute('SELECT name,currency,paid,status FROM pledges ORDER BY name LIMIT 1000').fetchall()
+        if section=='Fleet':
+            db.execute('CREATE TABLE IF NOT EXISTS hangar (id INTEGER PRIMARY KEY, name TEXT NOT NULL, location TEXT NOT NULL)')
+            db.execute('CREATE TABLE IF NOT EXISTS inventory (name TEXT PRIMARY KEY COLLATE NOCASE, quantity INTEGER NOT NULL CHECK(quantity>0))')
+            return ('Kind','Name','Location / quantity'),db.execute("SELECT 'Ship',name,location FROM hangar UNION ALL SELECT 'Inventory',name,CAST(quantity AS TEXT) FROM inventory ORDER BY 1,2 LIMIT 1000").fetchall()
+        if section=='Knowledge':
+            return ('Category','Version','Rows'),db.execute('SELECT category,version,count(*) FROM records GROUP BY category,version ORDER BY category,version LIMIT 1000').fetchall()
+        raise ValueError('Unknown dashboard')
+
+
+def validate_db(db):
+    db.execute('PRAGMA trusted_schema=OFF')
+    if db.execute('PRAGMA quick_check').fetchall()!=[('ok',)]:raise ValueError('SQLite integrity check failed')
+    schema=dict(db.execute("SELECT name,sql FROM sqlite_master WHERE name IN ('records','history')"))
+    if 'using fts5(' not in (schema.get('records') or '').lower() or not (schema.get('history') or '').lower().startswith('create table history'):
+        raise ValueError('Not a recognized Co-Pilot database')
+    for table,columns in [('records',['category','name','body','source','version']),('history',['id','question','answer'])]:
+        if [r[1] for r in db.execute('PRAGMA table_info('+table+')')]!=columns:raise ValueError('Unexpected database schema')
+
+
+def backup(kb,path):
+    path=Path(path).resolve()
+    if path.exists() or path==kb.path.resolve():raise ValueError('Choose a new backup filename')
+    fd,tmp=tempfile.mkstemp(prefix='.copilot-backup-',dir=path.parent);os.close(fd)
+    try:
+        with kb.connect() as source, closing(sqlite3.connect(tmp)) as dest:
+            if source.execute('PRAGMA page_count').fetchone()[0]*source.execute('PRAGMA page_size').fetchone()[0]>LIMIT:raise ValueError('Database exceeds backup limit')
+            source.backup(dest);validate_db(dest)
+        digest=sha256_file(tmp)
+        # Exclusive creation prevents overwriting an existing backup even in a race.
+        os.link(tmp,path)
+        return f'Complete local database backup saved. SHA-256: {digest}. Contains private player records and conversations; keep it protected.'
+    finally:Path(tmp).unlink(missing_ok=True)
+
+
+def restore(kb,path,expected):
+    path=Path(path).resolve()
+    if path==kb.path.resolve() or path.stat().st_size>LIMIT:raise ValueError('Invalid backup source')
+    # Stage exact verified bytes; reject external databases unless user has trusted hash.
+    import hashlib,re
+    if not re.fullmatch(r'[a-fA-F0-9]{64}',expected):raise ValueError('Trusted SHA-256 required')
+    with tempfile.TemporaryDirectory(dir=kb.path.parent) as temp:
+        copy=Path(temp)/'verified.sqlite';h=hashlib.sha256();total=0
+        with path.open('rb') as s,copy.open('xb') as d:
+            for chunk in iter(lambda:s.read(1024**2),b''):
+                total+=len(chunk)
+                if total>LIMIT:raise ValueError('Backup exceeds limit')
+                h.update(chunk);d.write(chunk)
+        if h.hexdigest()!=expected.lower():raise ValueError('Backup checksum mismatch')
+        with closing(sqlite3.connect(copy.as_uri()+'?mode=ro',uri=True)) as source:
+            validate_db(source)
+            # Preserve a recoverable copy before replacing current state.
+            recovery=kb.path.with_name('pre-restore-'+str(time.time_ns())+'.sqlite')
+            backup(kb,recovery)
+            with kb.connect() as dest:source.backup(dest)
+        return f'Database restored from verified backup. Previous database saved as {recovery.name}. Restart application to reload preferences.'
+
+
+def performance_report():
+    import shutil,sys
+    from .core import DATA
+    free=shutil.disk_usage(DATA).free
+    # CPU time is cumulative for the app only; no claim about game utilization.
+    return f'Co-Pilot process CPU time: {time.process_time():.2f}s; logical CPUs: {os.cpu_count()}; data drive free: {free/1024**3:.2f} GiB. Platform: {sys.platform}. No game/GPU utilization inferred.'

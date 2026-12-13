@@ -1,0 +1,108 @@
+"""Explicit one-shot LAN transfer of encrypted, individually signed crew packets.
+Public keys must be pinned out of band. No discovery, background listener or cloud.
+"""
+import base64, hashlib, ipaddress, json, socket, struct, time
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey,Ed25519PublicKey
+from cryptography.hazmat.primitives import serialization
+from cryptography.exceptions import InvalidSignature
+from cryptography.fernet import InvalidToken
+from .crew_secure import cipher,MAX_PACKET,TTL
+from .operations import label,tables as plan_tables
+from .fleet_tools import tables
+
+PORT=29423
+
+def enc(b):return base64.urlsafe_b64encode(b).decode('ascii')
+def dec(s):
+    if not isinstance(s,str) or len(s)!=44:raise ValueError('Expected 44-character identity key')
+    return base64.b64decode(s,altchars=b'-_',validate=True)
+
+def identity():
+    key=Ed25519PrivateKey.generate()
+    return enc(key.private_bytes(serialization.Encoding.Raw,serialization.PrivateFormat.Raw,serialization.NoEncryption())),enc(key.public_key().public_bytes(serialization.Encoding.Raw,serialization.PublicFormat.Raw))
+
+def packet(kb,private,group,sender):
+    key=Ed25519PrivateKey.from_private_bytes(dec(private));sender=label(sender)
+    with kb.connect() as db:
+        plan_tables(db);tables(db)
+        rows=db.execute('SELECT c.role,c.player,r.state,r.observed FROM plan_crew c LEFT JOIN crew_readiness r ON r.role=c.role AND r.player=c.player ORDER BY c.role LIMIT 101').fetchall()
+    if len(rows)>100:raise ValueError('Crew limit reached')
+    body=json.dumps({'sender':sender,'created':time.time(),'crew':rows},ensure_ascii=False,allow_nan=False).encode()
+    token=cipher(group).encrypt(key.sign(body)+body)
+    if len(token)>MAX_PACKET:raise ValueError('Packet too large')
+    return token
+
+def accept(kb,token,group,public):
+    if not isinstance(token,bytes) or len(token)>MAX_PACKET:raise ValueError('Invalid packet size')
+    rawkey=dec(public)
+    try:
+        raw=cipher(group).decrypt(token,ttl=TTL)
+        Ed25519PublicKey.from_public_bytes(rawkey).verify(raw[:64],raw[64:])
+        body=json.loads(raw[64:])
+    except (InvalidSignature,InvalidToken,ValueError,UnicodeError) as exc:raise ValueError('Invalid signature, key, or expired packet') from exc
+    if not isinstance(body,dict) or set(body)!={'sender','created','crew'}:raise ValueError('Invalid packet')
+    if not isinstance(body['sender'],str):raise ValueError('Invalid sender')
+    sender=label(body['sender']);created=body['created'];now=time.time()
+    if type(created) not in (int,float) or not now-TTL<=created<=now+60:raise ValueError('Invalid timestamp')
+    crew=body['crew'];seen=set()
+    if not isinstance(crew,list) or len(crew)>100:raise ValueError('Invalid crew')
+    for row in crew:
+        if not isinstance(row,list) or len(row)!=4:raise ValueError('Invalid row')
+        role,player,state,observed=row
+        if not isinstance(role,str) or not isinstance(player,str):raise ValueError('Invalid crew identity')
+        role,player=label(role),label(player)
+        if role.casefold() in seen or state not in (None,'ready','busy','offline') or (state is None)!=(observed is None) or (observed is not None and (type(observed) not in (int,float) or not 0<=observed<=now+60)):raise ValueError('Invalid readiness')
+        seen.add(role.casefold())
+    fingerprint=hashlib.sha256(rawkey).hexdigest()
+    with kb.connect() as db:
+        db.execute('CREATE TABLE IF NOT EXISTS signed_peers (fingerprint TEXT PRIMARY KEY, sender TEXT, created REAL, body TEXT)')
+        db.execute('BEGIN IMMEDIATE')
+        old=db.execute('SELECT created FROM signed_peers WHERE fingerprint=?',(fingerprint,)).fetchone()
+        if old and old[0]>=created:raise ValueError('Replay or older packet')
+        if not old and db.execute('SELECT count(*) FROM signed_peers').fetchone()[0]>=100:raise ValueError('Peer limit reached')
+        db.execute('INSERT OR REPLACE INTO signed_peers VALUES (?,?,?,?)',(fingerprint,sender,created,json.dumps(crew,ensure_ascii=False)))
+    return f'Received signed crew board from {sender} (key {fingerprint[:16]}). Pinned key authenticated; declared name and game state are not verified.'
+
+def boards(kb):
+    with kb.connect() as db:
+        db.execute('CREATE TABLE IF NOT EXISTS signed_peers (fingerprint TEXT PRIMARY KEY, sender TEXT, created REAL, body TEXT)')
+        rows=db.execute('SELECT fingerprint,sender,created,body FROM signed_peers ORDER BY sender').fetchall()
+    lines=['Signed peer boards (separate from local assignments):']
+    for fp,sender,created,body in rows:
+        lines.append(f'{sender} [{fp[:16]}]')
+        if time.time()-created>TTL:lines.append('Expired; readiness unknown');continue
+        lines.extend(f'{role}: {player} — {state or "unknown"}' for role,player,state,_ in json.loads(body))
+    return '\n'.join(lines if rows else lines+['No peer boards.'])
+
+def address(host):
+    ip=ipaddress.IPv4Address(host)
+    if not (ip.is_loopback or any(ip in ipaddress.IPv4Network(n) for n in ('10.0.0.0/8','172.16.0.0/12','192.168.0.0/16'))):raise ValueError('Use a specific private IPv4 or loopback address')
+    return str(ip)
+
+def read_exact(sock,n,deadline):
+    out=bytearray()
+    while len(out)<n:
+        remaining=deadline-time.monotonic()
+        if remaining<=0:raise TimeoutError('Receive deadline exceeded')
+        sock.settimeout(remaining);chunk=sock.recv(n-len(out))
+        if not chunk:raise ValueError('Truncated packet')
+        out.extend(chunk)
+    return bytes(out)
+
+def send(host,token,port=PORT):
+    if not 0<len(token)<=MAX_PACKET:raise ValueError('Invalid packet size')
+    with socket.create_connection((address(host),port),timeout=10) as s:s.sendall(struct.pack('!I',len(token))+token)
+    return 'Encrypted packet transmitted; receiver acceptance is not confirmed.'
+
+def receive(kb,host,group,public,port=PORT,timeout=20):
+    # Validate key inputs before opening the listener.
+    cipher(group);dec(public)
+    with socket.socket(socket.AF_INET,socket.SOCK_STREAM) as listener:
+        listener.settimeout(timeout);listener.bind((address(host),port));listener.listen(1)
+        conn,_=listener.accept()
+        with conn:
+            deadline=time.monotonic()+10
+            n=struct.unpack('!I',read_exact(conn,4,deadline))[0]
+            if not 0<n<=MAX_PACKET:raise ValueError('Invalid packet size')
+            token=read_exact(conn,n,deadline)
+    return accept(kb,token,group,public)

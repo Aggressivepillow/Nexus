@@ -2,7 +2,7 @@ import sys
 import time
 from PySide6.QtCore import QThread, Signal, QTimer, QProcess, Qt
 from PySide6.QtGui import QShortcut, QKeySequence
-from PySide6.QtWidgets import (QApplication,QWidget,QVBoxLayout,QHBoxLayout,QPlainTextEdit,QLineEdit,QPushButton,QLabel,QFileDialog,QInputDialog,QCheckBox,QTabWidget,QComboBox,QSpinBox,QFormLayout,QSystemTrayIcon,QMenu,QStyle,QMessageBox,QScrollArea)
+from PySide6.QtWidgets import (QApplication,QWidget,QVBoxLayout,QHBoxLayout,QPlainTextEdit,QLineEdit,QPushButton,QLabel,QFileDialog,QInputDialog,QCheckBox,QTabWidget,QComboBox,QSpinBox,QFormLayout,QSystemTrayIcon,QMenu,QStyle,QMessageBox,QScrollArea,QTableWidget,QTableWidgetItem,QHeaderView)
 from .core import DATA, Knowledge, Ollama, answer, NoRedirect
 from .intelligence import preferences, clear_preferences, PERSONAS
 from .awareness import LogMonitor, discover_logs, notification, process_status
@@ -56,6 +56,8 @@ class Window(QWidget):
         self.watcher = None
         self.global_voice=GlobalVoiceHotkey()
         self.wake_deadline=0
+        self.conversation_deadline=0; self.wake_capture=False; self.pending_voice=None
+        self.dialogue_queue=[]; self.dialogue_deadline=0
         self.context = 'Monitoring disabled.'
         self.worker = None
         self.settings_path = DATA/'desktop-settings.json'
@@ -88,11 +90,14 @@ class Window(QWidget):
         self.ptt.pressed.connect(self.begin_recording); self.ptt.released.connect(self.finish_recording)
         self.buttons.append(self.ptt)
         button(row,'Stop speech',self.stop_speech,False)
-        button(row,'Arm wake phrase (60s)',self.arm_wake,False); button(row,'Arm wake (10 min)',self.arm_extended_wake,False); button(row,'Disarm',self.stop_wake,False)
+        button(row,'Arm wake phrase (60s)',self.arm_wake,False); button(row,'Arm wake (10 min)',self.arm_extended_wake,False); button(row,'Disarm',self.disarm_conversation,False)
+        button(cl,'Hands-free conversation (10 min, opt-in)',self.start_conversation,False)
+        self.conversation_timer=QTimer(self); self.conversation_timer.setInterval(1000); self.conversation_timer.timeout.connect(self.conversation_tick)
+        self.dialogue_timer=QTimer(self); self.dialogue_timer.setInterval(200); self.dialogue_timer.timeout.connect(self.dialogue_tick)
         self.voice_status=QLabel('Microphone off. Voice transcription is reviewed before sending.'); self.voice_status.setWordWrap(True); cl.addWidget(self.voice_status)
         self.shortcut=QShortcut(QKeySequence('Ctrl+Return'),self); self.shortcut.activated.connect(self.toggle_recording)
         self.question.returnPressed.connect(self.ask)
-        ops=QWidget(); tabs.addTab(ops,'Operations'); ol=QVBoxLayout(ops)
+        ops=QWidget(); ops_scroll=QScrollArea();ops_scroll.setWidgetResizable(True);ops_scroll.setWidget(ops);tabs.addTab(ops_scroll,'Operations'); ol=QVBoxLayout(ops)
         for label,fn in [('Find game log',self.find_log),('Select log',self.select_log),('Stop monitoring',self.stop_watch),('Import knowledge',self.import_kb),('Show hangar',lambda:self.run_command('/hangar')),('Show inventory',lambda:self.run_command('/inventory')),('Show profile',lambda:self.run_command('/profile')),('Clear memory',self.clear)]: button(ol,label,fn)
         self.alerts=QCheckBox('Display new disconnect/build notifications'); self.alerts.setChecked(settings['alerts']); ol.addWidget(self.alerts)
         self.local_reminders=QCheckBox('Local manual-record reminders (session only)'); ol.addWidget(self.local_reminders)
@@ -138,6 +143,7 @@ class Window(QWidget):
         test=QPushButton('Test voice'); test.clicked.connect(self.personality_sample); form.addRow(test)
         pilot_sample=QPushButton('Crew demo — pilot (balanced voice)'); pilot_sample.clicked.connect(lambda:self.speak('Pilot: Confirm ready for departure.',persona='balanced')); form.addRow(pilot_sample)
         gunner_sample=QPushButton('Crew demo — gunner (military voice)'); gunner_sample.clicked.connect(lambda:self.speak('Gunner: Station check complete in this demo.',persona='military')); form.addRow(gunner_sample)
+        dialogue=QPushButton('Play sequential pilot / gunner demo'); dialogue.clicked.connect(self.start_dialogue); form.addRow(dialogue)
         profile=preferences(self.kb)
         self.persona=QComboBox(); self.persona.addItems(list(PERSONAS)); self.persona.setCurrentText(profile.get('persona','balanced')); form.addRow('Personality',self.persona)
         self.model_tools=QCheckBox('Allow local model to select up to 3 read-only advisors (extra inference)'); self.model_tools.setChecked(profile.get('tools')=='on'); form.addRow(self.model_tools)
@@ -145,7 +151,7 @@ class Window(QWidget):
         self.performance=QComboBox(); self.performance.addItems(['light','balanced','quality','offline']); self.performance.setCurrentText(profile.get('performance','light')); form.addRow('Performance',self.performance)
         apply=QPushButton('Save settings'); apply.clicked.connect(self.save_settings); form.addRow(apply)
         form.addRow(QLabel('Windows speech uses the default device; optional neural speech supports selected output. Ctrl+Enter toggles recording within this app.'))
-        diag=QWidget(); tabs.addTab(diag,'Diagnostics'); dl=QVBoxLayout(diag)
+        diag=QWidget();diag_scroll=QScrollArea();diag_scroll.setWidgetResizable(True);diag_scroll.setWidget(diag);tabs.addTab(diag_scroll,'Diagnostics'); dl=QVBoxLayout(diag)
         self.diagnostics=QPlainTextEdit(); self.diagnostics.setReadOnly(True); dl.addWidget(self.diagnostics)
         button(dl,'Refresh diagnostics',self.check_health)
         button(dl,'Export privacy-minimal diagnostics',self.export_diagnostics)
@@ -190,6 +196,18 @@ class Window(QWidget):
         planner_note=QLabel('Use exact snapshot names. Enter your own measured travel times, task estimates and crew assignments; examples are format hints only. No live navigation or game actions.'); planner_note.setWordWrap(True); pl.addRow(planner_note)
         plan_button=QPushButton('Run planner command'); plan_button.clicked.connect(lambda:self.run_command(self.plan_examples[self.plan_kind.currentIndex()][1]+' '+self.plan_args.text())); pl.addRow(plan_button); self.buttons.append(plan_button)
         editor_button=QPushButton('Open graphical loadout editor'); editor_button.clicked.connect(self.open_loadout_editor); pl.addRow(editor_button); self.buttons.append(editor_button)
+        dash=QWidget(); tabs.addTab(dash,'Dashboards'); d=QVBoxLayout(dash)
+        self.dashboard_kind=QComboBox(); self.dashboard_kind.addItems(['Missions','Engineering','Pledges','Fleet','Knowledge']); d.addWidget(self.dashboard_kind)
+        self.dashboard_table=QTableWidget(0,0); self.dashboard_table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers); self.dashboard_table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Interactive); d.addWidget(self.dashboard_table)
+        self.dashboard_status=QLabel('Local records only; use Planner to edit.'); d.addWidget(self.dashboard_status)
+        button(d,'Refresh selected dashboard',self.refresh_dashboard)
+        button(d,'Back up complete local database',self.backup_database)
+        button(d,'Restore trusted local database backup',self.restore_database)
+        button(d,'Generate individual crew identity',self.generate_peer_identity)
+        button(d,'Send signed crew board to LAN peer',self.send_peer)
+        button(d,'Receive signed crew board (20s listener)',self.receive_peer)
+        button(d,'Show signed peer boards',self.show_peers)
+        button(d,'Show application resource usage',self.show_performance)
         self.tabs=tabs
         self.tray=None
         if QSystemTrayIcon.isSystemTrayAvailable():
@@ -199,6 +217,68 @@ class Window(QWidget):
             quit_action=menu.addAction('Exit'); quit_action.triggered.connect(self.close)
             self.tray.setContextMenu(menu); self.tray.activated.connect(lambda reason:self.showNormal() if reason==QSystemTrayIcon.ActivationReason.Trigger else None); self.tray.show()
         self.output.appendPlainText('Import a knowledge snapshot under Operations. Use Ollama or offline advisors. Voice is opt-in; select a local Whisper model folder under Settings. No audio is saved. /help lists commands.')
+
+    def refresh_dashboard(self):
+        from .desktop_tools import dashboard
+        section=self.dashboard_kind.currentText()
+        self.run_job(lambda:json.dumps(dashboard(self.kb,section),ensure_ascii=False),lambda text:self.render_dashboard(text,section))
+    def render_dashboard(self,text,section):
+        try: headers,rows=json.loads(text)
+        except (ValueError,TypeError):self.dashboard_status.setText(text);return
+        if section!=self.dashboard_kind.currentText():return
+        table=self.dashboard_table;table.clear();table.setColumnCount(len(headers));table.setHorizontalHeaderLabels(headers);table.setRowCount(len(rows))
+        for i,row in enumerate(rows):
+            for j,value in enumerate(row):table.setItem(i,j,QTableWidgetItem(str(value)))
+        table.resizeColumnsToContents();self.dashboard_status.setText(f'{len(rows)} local rows shown (maximum 1000); not live game state.')
+    def backup_database(self):
+        from .desktop_tools import backup
+        path,_=QFileDialog.getSaveFileName(self,'Choose new private backup file','','SQLite (*.sqlite)')
+        if path:self.run_job(lambda:backup(self.kb,path),self.dashboard_status.setText)
+    def restore_database(self):
+        from .desktop_tools import restore
+        path,_=QFileDialog.getOpenFileName(self,'Trusted Co-Pilot backup','','SQLite (*.sqlite)')
+        if not path:return
+        digest,ok=QInputDialog.getText(self,'Verify trusted backup','Expected SHA-256 from trusted backup record')
+        if not ok:return
+        if QMessageBox.question(self,'Restore database?','Replaces knowledge, player data and conversation history. A pre-restore backup is created. Continue?')!=QMessageBox.StandardButton.Yes:return
+        if self.watcher or self.local_reminders.isChecked() or self.patch_schedule.isChecked() or (self.reminder_worker and self.reminder_worker.isRunning()):
+            self.dashboard_status.setText('Stop monitoring, reminders and scheduled patch checks before restore.');return
+        self.disarm_conversation();self.run_job(lambda:restore(self.kb,path,digest.strip()),self.dashboard_status.setText)
+    def generate_peer_identity(self):
+        from .crew_peer import identity
+        private,public=identity()
+        QInputDialog.getMultiLineText(self,'New individual identity — store privately','Copy the PRIVATE key to a secure local password manager. Share only the PUBLIC key through a trusted channel. Neither is saved by the app.',f'PRIVATE: {private}\nPUBLIC: {public}')
+    def peer_input(self,title,prompt,secret=False,default=''):
+        value,ok=QInputDialog.getText(self,title,prompt,QLineEdit.EchoMode.Password if secret else QLineEdit.EchoMode.Normal,default)
+        return value.strip() if ok and value.strip() else None
+    def send_peer(self):
+        from .crew_peer import packet,send
+        host=self.peer_input('Send crew board','Receiver private LAN IPv4 address')
+        if not host:return
+        sender=self.peer_input('Send crew board','Your declared name')
+        if not sender:return
+        group=self.peer_input('Send crew board','Shared encryption key',True)
+        if not group:return
+        private=self.peer_input('Send crew board','Your private identity key',True)
+        if not private:return
+        if QMessageBox.question(self,'Share crew board?','Send encrypted local crew names and readiness to this peer?')!=QMessageBox.StandardButton.Yes:return
+        self.run_job(lambda:send(host,packet(self.kb,private,group,sender)),self.dashboard_status.setText)
+    def receive_peer(self):
+        from .crew_peer import receive
+        host=self.peer_input('Receive crew board','Your specific LAN IPv4 (127.0.0.1 for local test)',default='127.0.0.1')
+        if not host:return
+        public=self.peer_input('Receive crew board','Sender PUBLIC key, verified separately')
+        if not public:return
+        group=self.peer_input('Receive crew board','Shared encryption key',True)
+        if not group:return
+        if QMessageBox.question(self,'Open temporary listener?','Accept one encrypted packet on TCP 29423. Listener closes after one connection or 20 seconds. Do not expose to internet.')!=QMessageBox.StandardButton.Yes:return
+        self.run_job(lambda:receive(self.kb,host,group,public),self.dashboard_status.setText)
+    def show_peers(self):
+        from .crew_peer import boards
+        self.tabs.setCurrentIndex(0);self.run_job(lambda:boards(self.kb))
+    def show_performance(self):
+        from .desktop_tools import performance_report
+        self.run_job(performance_report,self.dashboard_status.setText)
 
     def personality_sample(self):
         from .training import LINES
@@ -374,6 +454,32 @@ class Window(QWidget):
         if self.recorder.stream is not None:self.hold_timer.start()
     def check_global_hold(self):
         if not hold_key_down():self.finish_recording()
+    def start_conversation(self):
+        if self.recorder.stream is not None or self.voice_worker is not None:return
+        if QMessageBox.question(self,'Hands-free conversation?','For up to 10 minutes while visible, Windows listens for your wake phrase; a short local Whisper recording is automatically submitted as a question. Speech and microphone never overlap. Say no private information. Disarm to stop.')!=QMessageBox.StandardButton.Yes:return
+        if not self.whisper_path.text().strip():self.voice_status.setText('Select a local Whisper model first.');return
+        self.conversation_deadline=time.monotonic()+600;self.conversation_timer.start();self.conversation_tick()
+    def disarm_conversation(self):
+        self.conversation_deadline=0;self.conversation_timer.stop();self.wake_capture=False;self.pending_voice=None;self.stop_wake()
+        if self.recorder.stream is not None:
+            self.timer.stop()
+            try:self.recorder.stop()
+            except Exception:pass
+    def conversation_tick(self):
+        if not self.isVisible() or time.monotonic()+60>self.conversation_deadline:
+            self.disarm_conversation();return
+        if self.wake_armed or self.recorder.stream is not None or self.voice_worker is not None or (self.worker and self.worker.isRunning()) or self.question.text().strip() or self.speech.state()!=QProcess.ProcessState.NotRunning or (self.neural and self.neural.active) or self.dialogue_queue:return
+        self.arm_wake()
+    def start_dialogue(self):
+        if self.wake_armed or self.recorder.stream is not None or self.voice_worker is not None:return
+        self.stop_speech();self.dialogue_queue=[('balanced','Pilot: Confirm ready for departure.'),('military','Gunner: Station check complete in this demonstration.'),('balanced','Pilot: Acknowledged. Verify actual crew readiness in game.')];self.dialogue_deadline=time.monotonic()+180;self.dialogue_timer.start();self.dialogue_tick()
+    def dialogue_tick(self):
+        if time.monotonic()>self.dialogue_deadline or self.wake_armed or self.recorder.stream is not None or self.voice_worker is not None:
+            self.stop_speech();return
+        if self.speech.state()!=QProcess.ProcessState.NotRunning or (self.neural and self.neural.active):return
+        if not self.dialogue_queue:self.dialogue_timer.stop();return
+        persona,text=self.dialogue_queue.pop(0);self.speak(text,persona,sequence=True)
+
     def arm_extended_wake(self):
         if self.wake_armed:return
         self.wake_deadline=time.monotonic()+600; self.arm_wake()
@@ -384,9 +490,10 @@ class Window(QWidget):
         try:
             exe,args=wake_command(); self.wake_payload=wake_request(self.wake_phrase.text()); self.wake_armed=True
             self.wake.start(exe,args); self.voice_status.setText('Wake listener ARMED for up to 60s (Windows default microphone).')
-        except Exception as exc:self.voice_status.setText(str(exc))
+        except Exception as exc:
+            self.conversation_deadline=0;self.conversation_timer.stop();self.wake_armed=False;self.voice_status.setText(str(exc))
     def wake_error(self,error):
-        self.wake_armed=False; self.voice_status.setText("Wake listener unavailable; microphone off.")
+        self.wake_armed=False; self.conversation_deadline=0; self.conversation_timer.stop(); self.voice_status.setText("Wake listener unavailable; microphone off.")
     def send_wake(self):
         self.wake.write(self.wake_payload); self.wake.closeWriteChannel(); self.wake_payload=b''
     def stop_wake(self):
@@ -399,11 +506,12 @@ class Window(QWidget):
         armed=self.wake_armed; self.wake_armed=False
         hit=bytes(self.wake.readAllStandardOutput()).strip()==b'WAKE'
         if armed and code==0 and hit:
-            self.begin_recording(); self.voice_status.setText('Wake phrase detected. Speak now; recording ends in 8 seconds.') if self.recorder.stream is not None else None
+            self.begin_recording(); self.wake_capture=self.recorder.stream is not None and time.monotonic()<self.conversation_deadline; self.voice_status.setText('Wake phrase detected. Speak now; recording ends in 8 seconds.') if self.recorder.stream is not None else None
             if self.recorder.stream is not None:self.timer.start(8000)
         elif armed and code==0 and status==QProcess.ExitStatus.NormalExit and time.monotonic()+60<=self.wake_deadline and self.isVisible():
             self.arm_wake()
         elif armed:
+            if code or status!=QProcess.ExitStatus.NormalExit:self.conversation_deadline=0;self.conversation_timer.stop()
             self.wake_deadline=0; self.voice_status.setText('Wake listener expired or unavailable; microphone off.')
     def toggle_recording(self):
         if self.recorder.stream is not None:self.finish_recording()
@@ -412,7 +520,7 @@ class Window(QWidget):
         if self.recorder.stream is not None or (self.worker and self.worker.isRunning()) or self.voice_worker is not None:return
         if not self.whisper_path.text().strip():
             self.voice_status.setText('Select a local Whisper model folder in Settings first.'); return
-        self.stop_wake(); self.stop_speech()
+        self.wake_capture=False; self.stop_wake(); self.stop_speech()
         try:
             self.recorder.start(self.mic.currentData()); self.timer.start(MAX_SECONDS*1000)
             self.voice_status.setText('RECORDING — release button or Ctrl+Enter to stop (30s maximum).')
@@ -428,13 +536,19 @@ class Window(QWidget):
     def release_voice_worker(self):
         worker=self.voice_worker; self.voice_worker=None
         if worker:worker.operation=None; worker.deleteLater()
+        if self.pending_voice is not None:
+            text=self.pending_voice;self.pending_voice=None
+            if self.conversation_deadline>time.monotonic() and self.isVisible():self.question.setText(text);self.ask()
     def transcript(self,text):
-        if text.startswith('Operation failed:'):self.voice_status.setText(text); return
+        auto=self.wake_capture and self.conversation_deadline>time.monotonic();self.wake_capture=False
+        if text.startswith('Operation failed:'):self.disarm_conversation();self.voice_status.setText(text); return
         if not text:self.voice_status.setText('No speech detected.'); return
+        if auto and not text.lstrip().startswith('/'):
+            self.pending_voice=text;self.voice_status.setText('Hands-free question recognized; submitting locally.');return
         self.question.setText(text); self.tabs.setCurrentIndex(0); self.question.setFocus(); self.voice_status.setText('Review transcription and press Ask to send.')
-    def speak(self,text,persona=None):
+    def speak(self,text,persona=None,sequence=False):
         if self.wake_armed or self.recorder.stream is not None or (self.voice_worker and self.voice_worker.isRunning()):return
-        self.stop_speech()
+        self.stop_speech(preserve_queue=sequence)
         try:
             if self.neural_enabled.isChecked():
                 from .neural_qt import NeuralPlayback
@@ -448,7 +562,8 @@ class Window(QWidget):
         self.speech.write(self.speech_payload); self.speech.closeWriteChannel(); self.speech_payload=b''
     def speech_finished(self,code,status):
         if code and status==QProcess.ExitStatus.NormalExit:self.voice_status.setText('Speech failed; verify installed voice and audio device.')
-    def stop_speech(self):
+    def stop_speech(self,preserve_queue=False):
+        if not preserve_queue:self.dialogue_queue.clear();self.dialogue_timer.stop()
         if self.neural: self.neural.stop()
         if self.speech.state()!=QProcess.ProcessState.NotRunning:
             self.speech.kill(); self.speech.waitForFinished(1500)
@@ -546,6 +661,7 @@ class Window(QWidget):
         path,_=QFileDialog.getOpenFileName(self,'Select game log','','Logs (*.log);;All files (*)')
         if path: self.start_watch(path)
     def start_watch(self,path):
+        if self.worker and self.worker.isRunning():return
         if not self.stop_watch(): return
         self.watcher=Watcher(path); self.watcher.state.connect(self.update_context); self.watcher.alert.connect(self.show_alert); self.watcher.observed.connect(self.record_event); self.watcher.start()
         self.output.appendPlainText('Read-only monitor started. Initial history does not produce notifications.')
@@ -597,6 +713,7 @@ class Window(QWidget):
         self.kb.clear_history(); clear_preferences(self.kb); self.output.clear(); self.persona.setCurrentText("balanced"); self.performance.setCurrentText("light"); self.model_tools.setChecked(False); self.older_memory.setChecked(False)
     def closeEvent(self,event):
         self.hold_timer.stop()
+        self.disarm_conversation();self.stop_speech()
         self.reminder_timer.stop()
         self.patch_timer.stop()
         if self.wake_armed:self.stop_wake()

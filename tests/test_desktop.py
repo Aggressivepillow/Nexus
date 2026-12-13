@@ -15,7 +15,7 @@ class DesktopTests(unittest.TestCase):
         app=QApplication.instance() or QApplication([])
         with tempfile.TemporaryDirectory() as d, patch.object(desktop,'DATA',Path(d)):
             w=desktop.Window()
-            self.assertEqual(w.tabs.count(),5)
+            self.assertEqual(w.tabs.count(),6)
             self.assertFalse(w.speak_replies.isChecked())
             self.assertFalse(w.speak_alerts.isChecked())
             self.assertIsNone(w.recorder.stream)
