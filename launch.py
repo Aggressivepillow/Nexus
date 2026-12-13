@@ -15,7 +15,10 @@ def launch():
             from sc_copilot.release import diagnostic_report
             app=QApplication([])
             window=Window()
-            assert window.tabs.count()==4
+            assert window.tabs.count()==5
+            from sc_copilot.editor_qt import LoadoutEditor
+            editor=LoadoutEditor(window.kb,window)
+            editor.close()
             assert diagnostic_report(window.kb)['database_ok']
             window.close(); app.processEvents()
         return 0

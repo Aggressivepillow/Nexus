@@ -138,6 +138,8 @@ class Window(QWidget):
         button(dl,'Export privacy-minimal diagnostics',self.export_diagnostics)
         button(dl,'Check for stable app release (internet)',lambda:self.run_job(check_release,self.diagnostics.setPlainText))
         button(dl,'Import verified knowledge update',self.verified_import)
+        button(dl,'Download verified HTTPS snapshot',self.download_knowledge)
+        button(dl,'Check selected local model',self.check_model)
         button(dl,'Export category fingerprints',self.export_manifest)
         button(dl,'Apply verified category delta',self.verified_delta)
         planner=QWidget(); tabs.addTab(planner,'Planner'); pl=QFormLayout(planner)
@@ -152,6 +154,7 @@ class Window(QWidget):
         self.plan_kind.currentIndexChanged.connect(set_example); set_example(0)
         planner_note=QLabel('Use exact snapshot names. Enter your own measured travel times, task estimates and crew assignments; examples are format hints only. No live navigation or game actions.'); planner_note.setWordWrap(True); pl.addRow(planner_note)
         plan_button=QPushButton('Run planner command'); plan_button.clicked.connect(lambda:self.run_command(self.plan_examples[self.plan_kind.currentIndex()][1]+' '+self.plan_args.text())); pl.addRow(plan_button); self.buttons.append(plan_button)
+        editor_button=QPushButton('Open graphical loadout editor'); editor_button.clicked.connect(self.open_loadout_editor); pl.addRow(editor_button); self.buttons.append(editor_button)
         self.tabs=tabs
         self.tray=None
         if QSystemTrayIcon.isSystemTrayAvailable():
@@ -162,6 +165,22 @@ class Window(QWidget):
             self.tray.setContextMenu(menu); self.tray.activated.connect(lambda reason:self.showNormal() if reason==QSystemTrayIcon.ActivationReason.Trigger else None); self.tray.show()
         self.output.appendPlainText('Import a knowledge snapshot under Operations. Use Ollama or offline advisors. Voice is opt-in; select a local Whisper model folder under Settings. No audio is saved. /help lists commands.')
 
+    def open_loadout_editor(self):
+        if (self.worker and self.worker.isRunning()) or self.recorder.stream is not None or (self.voice_worker and self.voice_worker.isRunning()) or self.wake_armed:return
+        from .editor_qt import LoadoutEditor
+        LoadoutEditor(self.kb,self).exec()
+    def download_knowledge(self):
+        from .acquisition import download_snapshot
+        url,ok=QInputDialog.getText(self,'Snapshot source','Trusted HTTPS .zip or .json URL (no credentials):')
+        if not ok:return
+        digest,ok=QInputDialog.getText(self,'Verify source','Independently trusted SHA-256:')
+        if not ok:return
+        if QMessageBox.question(self,'Download and replace knowledge?','This makes an internet request and replaces knowledge records only after checksum verification. Continue?')!=QMessageBox.StandardButton.Yes:return
+        self.run_job(lambda:f'Verified snapshot imported: {download_snapshot(self.kb,url.strip(),digest.strip())} records.',self.diagnostics.setPlainText)
+    def check_model(self):
+        from .acquisition import model_readiness
+        model=self.model.text().strip()
+        self.run_job(lambda:model_readiness(model),self.diagnostics.setPlainText)
     def copy_model_setup(self):
         import re
         model=self.model.text().strip()
