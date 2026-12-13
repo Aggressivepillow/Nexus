@@ -19,6 +19,54 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
         # Local-only inference must not follow redirects to other hosts.
         return None
 
+def available_memory_bytes():
+    """Best-effort Windows system-wide physical memory, not GPU or process RSS."""
+    if os.name!='nt':return None
+    try:
+        import ctypes
+        from ctypes import wintypes
+        class MemoryStatus(ctypes.Structure):
+            _fields_=[('length',wintypes.DWORD),('load',wintypes.DWORD)]+[
+                (name,ctypes.c_ulonglong) for name in ('total','available','page_total',
+                    'page_available','virtual_total','virtual_available','extended_available')]
+        status=MemoryStatus();status.length=ctypes.sizeof(status)
+        call=ctypes.WinDLL('kernel32',use_last_error=True).GlobalMemoryStatusEx
+        call.argtypes=[ctypes.POINTER(MemoryStatus)];call.restype=wintypes.BOOL
+        if not call(ctypes.byref(status)) or not 0<=status.available<=status.total or not status.total:
+            return None
+        return int(status.available)
+    except (OSError,AttributeError,ValueError):return None
+
+
+def adaptive_mode(selected,available):
+    """Conservative opt-in per-request downgrade; never increase selected mode."""
+    if selected not in ('light','balanced','quality','offline'):raise ValueError('Unknown performance mode')
+    if available is None or selected=='offline':return selected
+    if type(available) is not int or available<0:return selected
+    gib=1024**3
+    if available<2*gib:return 'offline'
+    if available<4*gib:return 'light'
+    if available<8*gib and selected=='quality':return 'balanced'
+    return selected
+
+
+def bounded_prompt(messages,ctx,predict):
+    """Conservative UTF-8 input-byte heuristic, not a model tokenizer."""
+    if len(messages)<2:raise ValueError('Expected system and current user messages')
+    # Reserve output, template overhead and a margin. Preserve system and
+    # current request in full; discard only complete optional middle messages.
+    budget=max(0,ctx-predict-256)
+    def cost(msg):return len(msg['content'].encode('utf-8'))+32
+    required=cost(messages[0])+cost(messages[-1])
+    if required>budget:raise ValueError('Prompt exceeds conservative input budget')
+    kept=[];remaining=budget-required
+    for msg in reversed(messages[1:-1]):
+        size=cost(msg)
+        if size<=remaining:
+            kept.append(msg);remaining-=size
+    return [messages[0],*reversed(kept),messages[-1]]
+
+
 class Ollama:
     def __init__(self, model='qwen2.5:3b', performance='light'):
         from .intelligence import PROFILES
@@ -27,6 +75,7 @@ class Ollama:
     def chat(self, messages):
         ctx, predict, keep = self.performance
         if not ctx: raise OSError('Knowledge-only mode')
+        messages = bounded_prompt(messages,ctx,predict)
         body = json.dumps({'model': self.model, 'messages': messages, 'stream': False, 'options': {'num_ctx':ctx,'num_predict':predict,'temperature':0.2}, 'keep_alive':keep}).encode()
         req = urllib.request.Request('http://127.0.0.1:11434/api/chat', data=body, headers={'Content-Type':'application/json'})
         opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirect())
@@ -254,7 +303,15 @@ def answer(question, knowledge, provider, context=''):
     if direct is not None: return direct
     profile = preferences(knowledge)
     if len(question)>8000:return 'Conversational request exceeds 8,000 characters. Shorten the question or use an explicit planner command.'
+    adaptive_notice=''
     if profile.get('performance')=='offline':provider=None
+    elif isinstance(provider,Ollama) and profile.get('adaptive')=='on':
+        from .intelligence import PROFILES
+        selected=next((name for name,settings in PROFILES.items() if settings==provider.performance),'light')
+        effective=adaptive_mode(selected,available_memory_bytes())
+        if effective!=selected:
+            adaptive_notice=f'Resource guard: {selected} → {effective} for this request (available physical RAM).'
+            provider=None if effective=='offline' else Ollama(provider.model,effective)
     routed = route_question(knowledge, question, profile)
     if routed is not None:
         if 'build ID:' in context: routed += '\n'+snapshot_match(knowledge,context)
@@ -263,7 +320,7 @@ def answer(question, knowledge, provider, context=''):
     from .sprint import model_evidence, relevant_history
     tool_results = ''
     recent = knowledge.recent_context() if provider is not None else []
-    if isinstance(provider,Ollama) and profile.get('tools')=='on' and profile.get('performance')!='offline':
+    if isinstance(provider,Ollama) and profile.get('tools')=='on' and profile.get('performance')!='offline' and not adaptive_notice:
         tool_results=model_evidence(knowledge,provider,question,refine=profile.get("performance")=="quality",context=recent[-1][0] if recent and profile.get("memory")=="on" else "")
     version=None
     build=re.search(r'build ID: (\d{4,12})\b',context)
@@ -322,8 +379,11 @@ def answer(question, knowledge, provider, context=''):
         result = provider.chat(messages)
         if not isinstance(result,str) or not result.strip(): raise ValueError('Empty model response')
     except (OSError, ValueError, KeyError) as exc:
-        status='Knowledge-only mode.' if profile.get('performance')=='offline' else f'Local model unavailable ({type(exc).__name__}).'
+        if profile.get('performance')=='offline' or (adaptive_notice and provider is None):status='Knowledge-only mode.'
+        elif isinstance(exc,ValueError) and str(exc)=='Prompt exceeds conservative input budget':status='Local prompt exceeds the selected context budget; shorten the question or select a larger performance profile.'
+        else:status=f'Local model unavailable ({type(exc).__name__}).'
         result = f'{status} Offline search results only:\n{evidence or "No matching records. Import the knowledge snapshot."}'
+    if adaptive_notice:result=adaptive_notice+'\n'+result
     if tool_results: result += '\n\nAdvisor results (bounded excerpts):\n'+tool_results
     if sources:
         result += '\n\nRetrieved sources:\n'+sources
