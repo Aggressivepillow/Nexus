@@ -1,6 +1,6 @@
 # Release gate checklist — 0.8.0 preview
 
-Status: development preview. No production or anti-cheat approval. Windows and dependency/security verification are per-commit release gates. Run #6 passed at commit 14ec2dd; subsequent source changes require a new run. No stable release or personal acceptance has been approved.
+Status: development preview. No production or anti-cheat approval. Windows and dependency/security verification are per-commit release gates. Run #7 passed at commit 4a6cbe4; subsequent source changes require a new run. No stable release or personal acceptance has been approved.
 
 ## Build and verification
 1. In GitHub Actions select **Windows preview test and package**, Run workflow on the intended commit. This manual workflow may consume runner minutes. No automatic trigger. Inspect every step (pip check, unittest, pip-audit, package, frozen smoke, installer compile, checksums). Audit findings or infrastructure errors must be investigated; do not bypass a failure to distribute a stable release.
@@ -39,3 +39,9 @@ Status: development preview. No production or anti-cheat approval. Windows and d
 ## Consolidation candidate
 
 Build #6 evidence: https://github.com/Aggressivepillow/sc-co-pilot/actions/runs/49171686092 (commit 14ec2dd9a9d6717eddbba15afb289d958fbeae56). 222 tests passed (26.03 s, none skipped), pip check and strict dependency audit passed; frozen startup, installer and artifact publication succeeded. Artifact 16699969610; archive SHA-256 reported by GitHub: fe811ce95980a391321082bb0a24baf67f81bb251ef7d4baae00cf2de30f1eb6. This digest is for the uploaded archive, not the installer EXE. No Authenticode signature. New source is still a preview: run the manual Windows workflow on the new commit before distributing it; do not rerun old SHA. Retain the baseline artifact while available; it is not a permanent release. See CONSOLIDATION.md for unresolved external and personal gates.
+
+## Feature-closure candidate
+
+Build #7 verified baseline: https://github.com/Aggressivepillow/sc-co-pilot/actions/runs/49173305129, source 4a6cbe4baa764e87773718f672b635732c92f5a1. All 229 tests passed in 25.754 seconds, no skipped tests; pip check, strict dependency audit, frozen startup and installer succeeded. Artifact 16701605936, 277597057 bytes, GitHub uploaded archive SHA-256 e65bf967478760ca30f79880240ac211f33fb5df69ecfe04b065dfbfdf92527e. This is not the installer hash or a publisher signature.
+
+Current feature-closure source: locally 239 tests, one Qt skip. New native picker interaction is included in the Qt smoke test but requires execution on Windows. Use a new manual workflow run at the new commit. No hardware, live API, actual model inference, live game telemetry or independent assessment is asserted by this pass. See FEATURE-CLOSURE.md for explicit criteria.

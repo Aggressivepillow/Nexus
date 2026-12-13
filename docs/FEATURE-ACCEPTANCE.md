@@ -1,6 +1,6 @@
 # Feature acceptance matrix — desktop-first
 
-Baseline: uploaded 95-line feature checklist; supported runtime only. Browser-specific duplicates are retired in favor of native desktop equivalents. An implemented status means code exists, not that real Windows/game/hardware acceptance has passed. Windows run #6 validated source through 14ec2dd (222 tests, strict dependency audit, packaged smoke and installer). The subsequent consolidation changes still require their own Windows run.
+Baseline: uploaded 95-line feature checklist; supported runtime only. Browser-specific duplicates are retired in favor of native desktop equivalents. An implemented status means code exists, not that real Windows/game/hardware acceptance has passed. Windows run #7 validated source through 4a6cbe4 (229 tests, strict dependency audit, packaged smoke and installer). This feature-closure pass requires a new Windows run.
 
 ## Coverage counts
 
@@ -87,7 +87,7 @@ Baseline: uploaded 95-line feature checklist; supported runtime only. Browser-sp
 | F071 | All-in-one launcher | Implemented | Native launcher and installer. |
 | F072 | One-click background service starter | Partial | One-click controls for local log monitoring, no separate background service. Auto-discovery may require choosing a log; real Windows paths unverified. |
 | F073 | Windows launcher (.bat) | Desktop equivalent | Installer Start menu shortcut replaces .bat; original archived. |
-| F074 | EXE / installer support (PyInstaller + Inno Setup) | Implemented | Windows run #6 on 14ec2dd passed 222 tests, mandatory pip-audit, frozen startup and Inno installer; unsigned preview. Consolidation source not yet built. |
+| F074 | EXE / installer support (PyInstaller + Inno Setup) | Implemented | Windows run #7 on 4a6cbe4 passed 229 tests, mandatory pip-audit, frozen startup and Inno installer; unsigned preview. Feature-closure source not yet built. |
 | F075 | Health check | Implemented | Diagnostics workspace and privacy-minimal report. |
 | F076 | Demo / log replay mode | Implemented | Native file picker for bounded historical marker replay and synthetic demo; no changes to live state. |
 | F077 | Session export | Implemented | Explicit session journal JSON export; excludes chat/raw game logs. |
@@ -246,3 +246,14 @@ F032/F082: stock and revalidated saved joint candidate single-component outage s
 
 - Reconciled all 95 original checklist entries verbatim against F001–F095, including the original duplicate Explore/rumor feature. No missing rows, duplicate IDs or unsupported status promotions. Coverage classifications remain 27 implemented, 9 desktop equivalents, 51 partial and 8 gated. This is a requirement traceability and targeted source review, not independent behavioral acceptance of every feature.
 - Consolidated all 118 Planner entries into one catalog with categories and operation effects; the searchable catalog and `/planner-help` share this source. Existing command grammar retained, except structured final JSON arguments preserve literal pipes. Offline mode explicitly prevents model calls; recent SQL context is bounded before loading. See CONSOLIDATION.md for exact baseline, tests and blockers.
+
+## Feature-closure pass (post-Build #7)
+
+- The 51 partial and 8 gated rows now have individual acceptance criteria in [FEATURE-CLOSURE.md](FEATURE-CLOSURE.md); no status promotions without full evidence.
+- F009–F014, F016, F095: explicit patch coverage counts and baseline targets separate exact, other and unversioned records. No live provider access or completeness claims.
+- F003, F094: recent memory serialized as untrusted excerpts, not privileged assistant messages. Actual model adherence remains unverified.
+- F017, F030–F032, F081: compatible root/child candidate picker uses exact UUID, parent templates and known eligibility checks; explicit owned-quantity budget deductions do not establish actual account ownership.
+- F041, F066: fuel search stores predecessors rather than copying complete paths in the frontier. Manual fuel and graph assumptions unchanged. F042: reject case-ambiguous mission names.
+- F089: strict authenticated JSON validation for both file and signed LAN crew packets. F021, F024–F025, F051: audio buffer cleanup on failures, bounded transcription output; hardware not tested.
+- F047, F076: explicit structured JSON observation replay, with strict chronology and coverage; no live telemetry, state changes or alerts.
+- Local 238 tests passed, one Qt test skipped (239 total), full snapshot imported (19,139 rows), syntax compilation passed. Local cryptography 46.0.4 is not the Windows release requirement.

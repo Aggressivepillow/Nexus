@@ -100,6 +100,56 @@ def validate(db, ship_name, tree):
             'fingerprint':digest([ship,evidence]),'tree':tree}
 
 
+def compatible_choices(db, ship_name, ancestors, used_ports, port_name=None, kind=None):
+    """Bounded candidate discovery for one immediate scope of a recursive draft.
+
+    Ancestors are selected nodes from root to parent (children ignored); validate
+    that branch first. Never mutate the draft or infer unspecified descendants.
+    """
+    from collections import Counter
+    from .operations import assess_records
+    ships=query(db,'ships',name_text(ship_name))
+    if len(ships)!=1 or not ships[0].get('version') or ships[0]['version']=='Unknown':
+        raise ValueError('One unambiguous versioned ship required.')
+    ship=ships[0]; ports=ship.get('ports') or []; lineage=set()
+    if not isinstance(ancestors,list) or len(ancestors)>=MAX_DEPTH:
+        raise ValueError('Ancestor depth limit reached.')
+    if ancestors:
+        branch=[]
+        for n in reversed(ancestors):
+            branch=[dict(port=n['port'],kind=n['kind'],item=n['item'],children=branch)]
+        checked=validate(db,ship_name,branch)
+        lineage={(k,u) for _,k,_,u in checked['rows']}
+        _,pk,_,uid=checked['rows'][-1]
+        matches=[r for r in query(db,'items_'+pk) if r.get('uuid')==uid and r.get('version')==ship['version']]
+        if len(matches)!=1:raise ValueError('Parent template unresolved.')
+        ports=matches[0].get('ports') or []
+    if not isinstance(ports,list) or len(ports)>256 or not all(isinstance(p,dict) for p in ports):
+        raise ValueError('Invalid or oversized port template.')
+    names=Counter(p['name'].casefold() for p in ports if isinstance(p.get('name'),str))
+    used={n.casefold() for n in used_ports}
+    eligible=[p for p in ports if isinstance(p.get('name'),str) and names[p['name'].casefold()]==1 and p['name'].casefold() not in used and p.get('editable') is True and not p.get('attached_vehicle')]
+    if port_name is None:return sorted(p['name'] for p in eligible)
+    port=exact_port(eligible,port_name)
+    kinds=sorted({spec['type'] for spec in (port.get('compatible_types') or []) if isinstance(spec,dict) and isinstance(spec.get('type'),str) and spec['type'] in ALLOWED})
+    if kind is None:return kinds
+    if kind not in kinds:raise ValueError('Unsupported type for this port.')
+    catalog=query(db,'items_'+kind)
+    if len(catalog)>20000:raise ValueError('Catalog too large for interactive discovery.')
+    ids=Counter(r['uuid'] for r in catalog if r.get('version')==ship['version'] and isinstance(r.get('uuid'),str) and r['uuid'])
+    choices=[]
+    for item in catalog:
+        uid=item.get('uuid'); name=item.get('name')
+        if not isinstance(uid,str) or not isinstance(name,str) or ids[uid]!=1 or (kind,uid) in lineage or item.get('version')!=ship['version']:continue
+        try:name_text('uuid:'+uid)
+        except ValueError:continue
+        reasons,unknown=assess_records(ship,port,kind,item)
+        if reasons or unknown:continue
+        choices.append((name,'uuid:'+uid,uid==port.get('equipped_item_uuid')))
+    if len(choices)>250:raise ValueError('More than 250 compatible candidates; enter an exact UUID manually.')
+    return sorted(choices,key=lambda r:(not r[2],r[0].casefold(),r[1]))
+
+
 def describe(result):
     lines=[f'{result["ship"]} [snapshot {result["version"]}] — {len(result["rows"])} explicitly checked selections.']
     lines.extend(' / '.join(path)+f': {item} ({kind}; {uid})' for path,kind,item,uid in result['rows'])

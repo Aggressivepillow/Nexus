@@ -141,7 +141,7 @@ HELP = '/status; /briefing; /profile; /profile-set ship|location|goal|persona|pe
 # are data, not argument separators. All non-JSON commands keep the old grammar.
 JSON_TAILS = {'/engineering-save':1,'/engineering-optimize':0,
               '/configuration-check':1,'/configuration-save':2,'/shared-capacitor':0,
-              '/configuration-route':3,'/mission-chain':0,'/cargo-basket':0,'/equipment-budget':0}
+              '/configuration-route':3,'/configuration-owned-budget':3,'/mission-chain':0,'/cargo-basket':0,'/equipment-budget':0}
 
 
 def split_args(verb, tail):
@@ -158,6 +158,10 @@ def command(kb, question):
         from .planner_catalog import help_text
         return help_text(tail.strip())
     try:
+        if verb=='/knowledge-coverage':
+            from .coverage import coverage
+            if len(args)!=1:raise ValueError('Use /knowledge-coverage exact snapshot version')
+            return coverage(kb,args[0])
         from .operations import command as plan_command, HELP as PLAN_HELP
         from .advanced import command as advanced_command, HELP as ADVANCED_HELP
         from .player_tools import command as player_command, HELP as PLAYER_HELP

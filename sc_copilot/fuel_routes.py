@@ -23,11 +23,15 @@ def solve(edges,stops,start,end,capacity,initial,reserve):
         if not math.isfinite(minutes) or minutes<=0 or type(fuel) is not int or fuel<0:raise ValueError('Invalid edge.')
         graph.setdefault(a,[]).append((b,minutes,fuel))
     if any(not math.isfinite(t) or t<=0 for t in stops.values()):raise ValueError('Invalid refueling duration.')
-    frontier=[(0.0,start,-initial,())];best={(start,initial):0.0}; expansions=0
+    frontier=[(0.0,start,-initial)];best={(start,initial):0.0};previous={}; expansions=0
     while frontier:
-        elapsed,node,negative,path=heapq.heappop(frontier); remaining=-negative
+        elapsed,node,negative=heapq.heappop(frontier); remaining=-negative
         if best.get((node,remaining))!=elapsed:continue
-        if node==end:return elapsed,remaining,path
+        if node==end:
+            state=(node,remaining); path=[]
+            while state!=(start,initial):
+                state,note=previous[state];path.append(note)
+            return elapsed,remaining,tuple(reversed(path))
         expansions+=1
         if expansions>100000:raise ValueError('Search limit reached; reduce network or fuel tick precision.')
         options=[(b,minutes,remaining-fuel,f'{node} → {b}: {minutes:g} min, {fuel} fuel ticks') for b,minutes,fuel in graph.get(node,[]) if remaining-fuel>=reserve]
@@ -36,7 +40,7 @@ def solve(edges,stops,start,end,capacity,initial,reserve):
             time=elapsed+duration
             if time<best.get((dest,left),float('inf')):
                 if len(best)>=100000 or len(frontier)>=100000:raise ValueError('Search limit reached; reduce network or fuel tick precision.')
-                best[dest,left]=time;heapq.heappush(frontier,(time,dest,-left,path+(note,)))
+                best[dest,left]=time;previous[dest,left]=((node,remaining),note);heapq.heappush(frontier,(time,dest,-left))
     return None
 
 

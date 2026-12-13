@@ -1,7 +1,7 @@
 """Native tree editor for explicit, locally saved configuration drafts."""
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (QDialog,QVBoxLayout,QFormLayout,QLineEdit,QTreeWidget,QTreeWidgetItem,
-                               QPushButton,QPlainTextEdit,QLabel,QHBoxLayout,QComboBox)
+                               QPushButton,QPlainTextEdit,QLabel,QHBoxLayout,QComboBox,QInputDialog)
 from .configurations import ALLOWED, MAX_DEPTH, MAX_NODES, canonical, command, parse
 
 class ConfigurationEditor(QDialog):
@@ -22,9 +22,10 @@ class ConfigurationEditor(QDialog):
             row=QHBoxLayout();layout.addLayout(row)
             for title,fn in items:
                 b=QPushButton(title);b.clicked.connect(lambda checked=False,f=fn:self.guard(f));row.addWidget(b)
+        buttons([('Find root candidates',lambda:self.pick(False)),('Find child candidates',lambda:self.pick(True))])
         buttons([('Add root',lambda:self.add(False)),('Add child',lambda:self.add(True)),('Remove selected',self.remove)])
         buttons([('Open saved draft',self.open_saved),('Validate draft',self.check),('Save as new',self.save_draft)])
-        note=QLabel('Enter exact documented port names and item selectors. Unspecified ports are unvalidated. No game changes. Save as a new name; existing drafts are not overwritten.');note.setWordWrap(True);layout.addWidget(note);layout.addWidget(self.result)
+        note=QLabel('Find compatible root or child candidates, or enter exact port and item selectors manually. Unspecified ports are unvalidated. No game changes. Save as a new name; existing drafts are not overwritten.');note.setWordWrap(True);layout.addWidget(note);layout.addWidget(self.result)
     def guard(self,fn):
         try:fn()
         except (ValueError,ArithmeticError) as e:self.result.setPlainText(str(e))
@@ -52,6 +53,32 @@ class ConfigurationEditor(QDialog):
         if depth>MAX_DEPTH:raise ValueError('Depth limit reached.')
         if not self.port.text().strip() or not self.item.text().strip():raise ValueError('Enter port and item selector.')
         row=self.append(dict(port=self.port.text(),kind=self.kind.currentText(),item=self.item.text(),children=[]),parent);self.tree.setCurrentItem(row)
+    def pick(self,child):
+        from .configurations import compatible_choices
+        parent=self.tree.currentItem() if child else None
+        if child and parent is None:raise ValueError('Select a parent first.')
+        ancestors=[];cursor=parent
+        while cursor is not None:
+            ancestors.insert(0,dict(port=cursor.text(0),kind=cursor.text(1),item=cursor.text(2)))
+            cursor=cursor.parent()
+        used=[parent.child(i).text(0) for i in range(parent.childCount())] if parent is not None else [self.tree.topLevelItem(i).text(0) for i in range(self.tree.topLevelItemCount())]
+        def choose(title,options):
+            if not options:raise ValueError('No documented candidates for this selection.')
+            value,ok=QInputDialog.getItem(self,title,title,options,0,False)
+            return value if ok else None
+        # Each modal selection releases the database connection before displaying.
+        with self.kb.connect() as db:ports=compatible_choices(db,self.ship.text(),ancestors,used)
+        port=choose('Select unassigned editable port',ports)
+        if port is None:return
+        with self.kb.connect() as db:kinds=compatible_choices(db,self.ship.text(),ancestors,used,port)
+        kind=choose('Select documented component type',kinds)
+        if kind is None:return
+        with self.kb.connect() as db:choices=compatible_choices(db,self.ship.text(),ancestors,used,port,kind)
+        options={f'{name} — {uid}'+(' (stock)' if stock else ''):uid for name,uid,stock in choices}
+        selected=choose('Select snapshot-compatible candidate',list(options))
+        if selected is None:return
+        self.port.setText(port);self.kind.setCurrentText(kind);self.item.setText(options[selected])
+        self.result.setPlainText('Candidate filled. Use Add child or Add root as appropriate; validate the entire draft before saving.')
     def remove(self):
         row=self.tree.currentItem()
         if row is None:raise ValueError('Select a node first.')

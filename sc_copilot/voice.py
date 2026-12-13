@@ -31,16 +31,20 @@ class Recorder:
         try:
             stream.start()
         except Exception:
-            stream.close(); raise
+            try: stream.close()
+            finally: self.audio.clear()
+            raise
         self.stream = stream
     def stop(self):
-        if self.stream is not None:
-            stream, self.stream = self.stream, None
-            try: stream.stop()
-            finally: stream.close()
-        data = bytes(self.audio); self.audio.clear()
-        if self.overflow: raise RuntimeError('Microphone overflow; try again')
-        return data
+        try:
+            if self.stream is not None:
+                stream, self.stream = self.stream, None
+                try: stream.stop()
+                finally: stream.close()
+            if self.overflow: raise RuntimeError('Microphone overflow; try again')
+            return bytes(self.audio)
+        finally:
+            self.audio.clear(); self.overflow = False
 
 def devices():
     import sounddevice as sd
@@ -69,7 +73,13 @@ class Transcriber:
             model = WhisperModel(str(path), device='cpu', compute_type='int8', local_files_only=True, cpu_threads=2)
             self.model, self.path = model, path
         segments, _ = self.model.transcribe(io.BytesIO(wav_bytes(pcm)), beam_size=1, language='en', condition_on_previous_text=False, vad_filter=True)
-        return ' '.join(s.text.strip() for s in segments).strip()[:4000]
+        # Bound text while consuming the generator, even for malformed model output.
+        parts=[]; remaining=4000
+        for i, segment in enumerate(segments):
+            if i>=1024 or remaining<=0:break
+            text=segment.text.strip()[:remaining]
+            if text:parts.append(text);remaining-=len(text)+1
+        return ' '.join(parts)[:4000]
 
 # Static script, never concatenate user/model content into PowerShell code.
 SPEAK_SCRIPT = r'''

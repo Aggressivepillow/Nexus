@@ -28,7 +28,7 @@ class DesktopTests(unittest.TestCase):
             self.assertFalse(w.model_tools.isChecked())
             self.assertFalse(w.older_memory.isChecked())
             self.assertFalse(w.overlay.isVisible())
-            self.assertEqual(w.plan_kind.count(),118)
+            self.assertEqual(w.plan_kind.count(),120)
             w.plan_search.setText('/joint-save')
             self.assertEqual(w.plan_kind.count(),1)
             self.assertEqual(w.plan_kind.currentData().verb,'/joint-save')
@@ -40,9 +40,9 @@ class DesktopTests(unittest.TestCase):
                 w.run_selected_plan();run.assert_called_once_with('/joint-save keep draft arguments')
                 w.plan_search.setText('zz-no-matching-advisor');self.assertEqual(w.plan_kind.count(),0)
                 w.run_selected_plan();self.assertEqual(run.call_count,1)
-            w.plan_search.clear();self.assertEqual(w.plan_kind.count(),118)
+            w.plan_search.clear();self.assertEqual(w.plan_kind.count(),120)
             w.plan_category.setCurrentText('Navigation & fuel');self.assertEqual(w.plan_kind.count(),11)
-            w.plan_category.setCurrentIndex(0);self.assertEqual(w.plan_kind.count(),118)
+            w.plan_category.setCurrentIndex(0);self.assertEqual(w.plan_kind.count(),120)
             self.assertIn("Loadout comparisons",[w.dashboard_kind.itemText(i) for i in range(w.dashboard_kind.count())])
             self.assertIn("Custom configurations",[w.dashboard_kind.itemText(i) for i in range(w.dashboard_kind.count())])
             self.assertFalse(w.neural_enabled.isChecked())
@@ -51,6 +51,11 @@ class DesktopTests(unittest.TestCase):
             from sc_copilot.configuration_qt import ConfigurationEditor
             ed=ConfigurationEditor(w.kb,w);ed.port.setText('root');ed.add(False);ed.port.setText('child');ed.add(True)
             self.assertEqual(ed.manifest()[0]['children'][0]['port'],'child');ed.remove();self.assertEqual(ed.manifest()[0]['children'],[]);ed.close()
+            import json
+            snapshot=Path(d)/'picker.json';snapshot.write_text(json.dumps({'ships':[{'name':'Picker','version':'v','ports':[{'name':'shield','type':'Shield','editable':True,'sizes':{'min':1,'max':1},'compatible_types':[{'type':'Shield'}],'port_tags':[],'equipped_item_uuid':'A'}]}], 'items_Shield':[{'name':'A','uuid':'A','type':'Shield','version':'v','size':1,'required_tags':[]}]}))
+            w.kb.ingest(snapshot);ed=ConfigurationEditor(w.kb,w);ed.ship.setText('Picker')
+            with patch('sc_copilot.configuration_qt.QInputDialog.getItem',side_effect=[('shield',True),('Shield',True),('A — uuid:A (stock)',True)]):ed.pick(False)
+            self.assertEqual(ed.manifest(),[]);self.assertEqual(ed.item.text(),'uuid:A');ed.add(False);ed.check();self.assertIn('1 explicitly checked',ed.result.toPlainText());ed.close()
             from PySide6.QtCore import QEventLoop,QTimer
             import threading
             started=threading.Event(); release=threading.Event(); results=[]

@@ -6,6 +6,7 @@ import binascii
 import json
 import time
 from pathlib import Path
+from .core import strict_small_json
 from .operations import label, tables as plan_tables
 from .fleet_tools import tables, stamp
 
@@ -53,8 +54,8 @@ def receive_board(kb,path,key):
     from cryptography.fernet import InvalidToken
     with Path(path).open('rb') as f:token=f.read(MAX_PACKET+1)
     if len(token)>MAX_PACKET:raise ValueError('Crew packet too large.')
-    try:packet=json.loads(cipher(key).decrypt(token,ttl=TTL))
-    except (InvalidToken,UnicodeError,json.JSONDecodeError,RecursionError) as e:raise ValueError('Invalid, expired or unauthenticated crew packet.') from e
+    try:packet=strict_small_json(cipher(key).decrypt(token,ttl=TTL).decode("utf-8"))
+    except (InvalidToken,UnicodeError,ValueError,RecursionError) as e:raise ValueError('Invalid, expired or unauthenticated crew packet.') from e
     if not isinstance(packet,dict) or packet.get('format')!='sc-copilot-encrypted-crew-v1':raise ValueError('Invalid crew format.')
     if not isinstance(packet.get('sender'),str):raise ValueError('Invalid sender.')
     sender=label(packet['sender']); created=packet.get('created'); now=time.time()

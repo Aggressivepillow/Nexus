@@ -83,7 +83,7 @@ def chain(obj):
     for t in tasks:
         if not isinstance(t,dict) or set(t)!={'name','origin','destination','minutes','net','requires','confirmed'} or type(t['confirmed']) is not bool:raise ValueError('Task requires name, origin, destination, minutes, net, requires and confirmed.')
         name,origin,destination=map(label,(t['name'],t['origin'],t['destination']))
-        if name in names:raise ValueError('Duplicate task name.')
+        if name.casefold() in {n.casefold() for n in names}:raise ValueError('Duplicate task name (case-insensitive).')
         names.append(name);nodes.update((origin,destination));m=integer(t['minutes'],1,10080);net=integer(t['net'],-10**9,10**9)
         if not isinstance(t['requires'],list) or any(not isinstance(x,str) for x in t['requires']):raise ValueError('Invalid prerequisite list.')
         spec.append((origin,destination,m,net,t['requires'],t['confirmed']))

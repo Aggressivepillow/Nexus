@@ -7,6 +7,7 @@ from cryptography.hazmat.primitives import serialization
 from cryptography.exceptions import InvalidSignature
 from cryptography.fernet import InvalidToken
 from .crew_secure import cipher,MAX_PACKET,TTL,decode_key
+from .core import strict_small_json
 from .operations import label,tables as plan_tables
 from .fleet_tools import tables
 
@@ -36,7 +37,7 @@ def accept(kb,token,group,public):
     try:
         raw=cipher(group).decrypt(token,ttl=TTL)
         Ed25519PublicKey.from_public_bytes(rawkey).verify(raw[:64],raw[64:])
-        body=json.loads(raw[64:])
+        body=strict_small_json(raw[64:].decode("utf-8"))
     except (InvalidSignature,InvalidToken,ValueError,UnicodeError,RecursionError) as exc:raise ValueError('Invalid signature, key, or expired packet') from exc
     if not isinstance(body,dict) or set(body)!={'sender','created','crew'}:raise ValueError('Invalid packet')
     if not isinstance(body['sender'],str):raise ValueError('Invalid sender')

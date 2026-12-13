@@ -36,7 +36,9 @@ class IntelligenceTests(unittest.TestCase):
         self.assertEqual(Ollama(performance='light').performance[2],'0'); self.assertGreater(Ollama(performance='quality').performance[0],Ollama().performance[0])
     def test_history_bound(self):
         for i in range(5): self.kb.remember('x'*1000,'y'*1000)
-        c=Capture(); answer('Hello',self.kb,c); self.assertEqual(len(c.messages),6); self.assertEqual(len(c.messages[1]['content']),500)
+        c=Capture(); answer('Hello',self.kb,c); self.assertEqual(len(c.messages),3)
+        import json
+        history=json.loads(c.messages[1]['content'].split(': ',1)[1]);self.assertEqual(history,[['x'*500,'y'*600]]*2)
 
     def test_offline_profile(self):
         with self.assertRaises(OSError): Ollama(performance='offline').chat([])

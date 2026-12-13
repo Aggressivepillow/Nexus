@@ -10,7 +10,8 @@ from .signature_advisor import quote_rows
 from .operations import number
 
 HELP = ('/configuration-report name | role; /configuration-budget name | quote age days | budget; '
-        '/configuration-route name | quote age days | budget | JSON travel graph')
+        '/configuration-route name | quote age days | budget | JSON travel graph; '
+        '/configuration-owned-budget name | quote age days | budget | JSON owned equipment')
 MAX_STATES = 8192
 MAX_TRANSITIONS = 500_000
 
@@ -53,6 +54,25 @@ def report(db, name, role):
     else: lines.append('  Selected Online resource rates unknown.')
     lines.append('Recommendations: resolve unspecified ports and missing metrics first; compare explicit stock-relative /joint-plan scenarios separately; verify equipment ownership and use /configuration-budget before purchase. Whole-ship custom resource feasibility and installed status unknown.')
     return '\n'.join(lines)
+
+
+def remaining_equipment(selected, owned):
+    """Deduct explicitly declared owned UUID quantities, never infer ownership from name."""
+    if not isinstance(owned,list) or len(owned)>128:raise ValueError('Owned equipment must be a list of up to 128 entries.')
+    valid={(kind,item['uuid']) for _,kind,item in selected}; available={}
+    for entry in owned:
+        if not isinstance(entry,dict) or set(entry)!={'kind','uuid','quantity'}:raise ValueError('Each owned entry needs kind, uuid and quantity.')
+        kind,uid,qty=(entry[k] for k in ('kind','uuid','quantity'))
+        if not isinstance(kind,str) or not isinstance(uid,str) or type(qty) is not int or not 0<=qty<=10000:raise ValueError('Invalid owned item identity or quantity.')
+        key=(kind,uid)
+        if key not in valid or key in available:raise ValueError('Owned identity must match one selected component and not be duplicated.')
+        available[key]=qty
+    need=[];used=0
+    for row in selected:
+        _,kind,item=row; key=(kind,item['uuid'])
+        if available.get(key,0)>0:available[key]-=1;used+=1
+        else:need.append(row)
+    return need,used
 
 
 def basket(selected, days, now=None):
@@ -123,11 +143,15 @@ def route(rows, budget, graph):
 
 
 def command(kb,verb,args):
-    if verb not in ('/configuration-report','/configuration-budget','/configuration-route'):return None
-    if len(args)!={'/configuration-report':2,'/configuration-budget':3,'/configuration-route':4}[verb]:raise ValueError(HELP)
+    if verb not in ('/configuration-report','/configuration-budget','/configuration-route','/configuration-owned-budget'):return None
+    if len(args)!={'/configuration-report':2,'/configuration-budget':3,'/configuration-route':4,'/configuration-owned-budget':4}[verb]:raise ValueError(HELP)
     with kb.connect() as db:
         db.execute('BEGIN')
         if verb=='/configuration-report':return report(db,*args)
-        r,selected=load(db,args[0]);rows=basket(selected,args[1])
+        r,selected=load(db,args[0])
+        if verb=='/configuration-owned-budget':
+            needed,used=remaining_equipment(selected,parse(args[3]));rows=basket(needed,args[1])
+            return f'{args[0]} [{r["version"]}] — {used} declared owned selections deducted; {len(needed)} selected units remain.\n'+budget_report(rows,args[2])+'\nOwnership manually declared by exact kind/UUID, not account verified. Quotes historical; no purchase, stock guarantee or inventory change.'
+        rows=basket(selected,args[1])
         result=budget_report(rows,args[2]) if verb=='/configuration-budget' else route(rows,args[2],parse(args[3]))
         return f'{args[0]} [{r["version"]}] — gross selected equipment basket, including stock selections; no inventory credit.\n'+result+'\nHistorical patch-matched quotes; availability and quantities unverified. Routes use entered directed costs only. No purchase or record change.'
