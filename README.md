@@ -1,4 +1,4 @@
-# Star Citizen Co-Pilot AI — Phase 1/2 development preview
+# Star Citizen Co-Pilot AI — Phase 1–6 development preview
 Unofficial fan project. No paid AI API required; local Ollama model by default.
 
 ## Windows quick start
@@ -24,3 +24,7 @@ Data references: https://api.star-citizen.wiki/developers ; https://uexcorp.spac
 - Use **Find game log** (conventional Windows install locations, user selects channel) or **Select log** (custom path). Monitoring reads incrementally on a separate thread. Recognized build IDs, version identifiers, login markers and disconnect markers only; no raw log text is retained or passed to the model by the desktop app. Process presence is a separate Windows task-list check, not proof of an authenticated session. `/status` reports the current monitor summary and compares the observed build number with ship snapshot version tags when possible. Notifications are opt-in, rate limited and do not replay initial history. Monitor can stop at any time. No memory reading, game modifications, inputs or remote telemetry.
 - Current data gaps: no reliable shield, fuel, velocity, location, live ship or mission state from these log markers. gRPC protocol is not integrated; community reports describe build-dependent access and absent official schema documentation. No claim of CIG approval. Windows/Qt and actual Ollama runtime still require validation. Synthetic parser fixtures cover common historical markers; actual current game log samples are required to validate the parser.
 - Sources: https://support.robertsspaceindustries.com/hc/en-us/articles/360000065688-Send-In-Game-Files-for-RSI-Support ; https://robertsspaceindustries.com/en/eula ; https://github.com/Sokren/sc-telemetry-deck ; https://github.com/ollama/ollama/blob/main/docs/api.md
+
+
+## Phase 5/6 — Voice and desktop
+See [voice and desktop setup](docs/phase5-6.md) for local speech, the four desktop tabs, configuration and outstanding Windows validation.

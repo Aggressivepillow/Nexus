@@ -1,0 +1,132 @@
+"""Local-only audio. No microphone is opened until an explicit request."""
+import base64
+import json
+import os
+import sys
+import wave
+import io
+from pathlib import Path
+
+RATE = 16000
+MAX_SECONDS = 30
+MAX_BYTES = RATE * 2 * MAX_SECONDS
+
+class Recorder:
+    def __init__(self):
+        self.stream = None
+        self.audio = bytearray()
+        self.overflow = False
+    def start(self, device=None):
+        import sounddevice as sd
+        if self.stream is not None:
+            raise RuntimeError('Recording already active')
+        self.audio.clear(); self.overflow = False
+        def callback(data, frames, timing, status):
+            if status.input_overflow:
+                self.overflow = True
+            remaining = MAX_BYTES - len(self.audio)
+            if remaining > 0:
+                self.audio.extend(bytes(data)[:remaining])
+        stream = sd.RawInputStream(samplerate=RATE, channels=1, dtype='int16', device=device, callback=callback)
+        try:
+            stream.start()
+        except Exception:
+            stream.close(); raise
+        self.stream = stream
+    def stop(self):
+        if self.stream is not None:
+            stream, self.stream = self.stream, None
+            try: stream.stop()
+            finally: stream.close()
+        data = bytes(self.audio); self.audio.clear()
+        if self.overflow: raise RuntimeError('Microphone overflow; try again')
+        return data
+
+def devices():
+    import sounddevice as sd
+    return [(i, str(d['name'])) for i,d in enumerate(sd.query_devices()) if d['max_input_channels'] > 0]
+
+def wav_bytes(pcm):
+    if not isinstance(pcm, bytes) or len(pcm) % 2 or len(pcm) > MAX_BYTES:
+        raise ValueError('Invalid audio buffer')
+    out = io.BytesIO()
+    with wave.open(out, 'wb') as f:
+        f.setnchannels(1); f.setsampwidth(2); f.setframerate(RATE); f.writeframes(pcm)
+    return out.getvalue()
+
+class Transcriber:
+    def __init__(self):
+        self.model = None; self.path = None
+    def transcribe(self, pcm, model_path):
+        if len(pcm) < RATE: return ''  # less than half a second
+        path = Path(model_path).expanduser().resolve()
+        # Upstream may fetch a tokenizer if absent. Refuse incomplete local bundles.
+        for name in ('model.bin','config.json','tokenizer.json','preprocessor_config.json'):
+            if not (path / name).is_file():
+                raise ValueError('Select a complete local faster-whisper model directory (including tokenizer and preprocessor config).')
+        if self.path != path or self.model is None:
+            from faster_whisper import WhisperModel
+            model = WhisperModel(str(path), device='cpu', compute_type='int8', local_files_only=True, cpu_threads=2)
+            self.model, self.path = model, path
+        segments, _ = self.model.transcribe(io.BytesIO(wav_bytes(pcm)), beam_size=1, language='en', condition_on_previous_text=False, vad_filter=True)
+        return ' '.join(s.text.strip() for s in segments).strip()[:4000]
+
+# Static script, never concatenate user/model content into PowerShell code.
+SPEAK_SCRIPT = r'''
+$ErrorActionPreference = 'Stop'
+Add-Type -AssemblyName System.Speech
+$raw = [Console]::In.ReadToEnd()
+$p = ConvertFrom-Json -InputObject $raw
+$s = New-Object System.Speech.Synthesis.SpeechSynthesizer
+try {
+  if ($p.voice) { $s.SelectVoice([string]$p.voice) }
+  $s.Rate = [int]$p.rate
+  $s.Volume = [int]$p.volume
+  $s.SetOutputToDefaultAudioDevice()
+  $s.Speak([string]$p.text)
+} finally { $s.Dispose() }
+'''
+
+def speech_request(text, voice='', rate=0, volume=80):
+    if not -10 <= rate <= 10 or not 0 <= volume <= 100: raise ValueError('Invalid speech settings')
+    # JSON escaped to ASCII, so Windows PowerShell stdin encoding is immaterial.
+    return json.dumps({'text':str(text)[:4000],'voice':str(voice)[:200],'rate':rate,'volume':volume}, ensure_ascii=True).encode('ascii')
+
+def speech_command():
+    if sys.platform != 'win32': raise RuntimeError('Windows speech engine unavailable on this platform')
+    root=Path(os.environ.get('SystemRoot',r'C:\Windows'))
+    exe=root/'System32'/'WindowsPowerShell'/'v1.0'/'powershell.exe'
+    encoded=base64.b64encode(SPEAK_SCRIPT.encode('utf-16-le')).decode('ascii')
+    return str(exe), ['-NoLogo','-NoProfile','-NonInteractive','-EncodedCommand',encoded]
+
+# Optional one-shot local wake phrase via Windows desktop speech recognition.
+WAKE_SCRIPT = r'''
+$ErrorActionPreference = 'Stop'
+Add-Type -AssemblyName System.Speech
+$p = ConvertFrom-Json -InputObject ([Console]::In.ReadToEnd())
+$r = New-Object System.Speech.Recognition.SpeechRecognitionEngine
+try {
+  $g = New-Object System.Speech.Recognition.GrammarBuilder
+  $g.Culture = $r.RecognizerInfo.Culture
+  $g.Append([string]$p.phrase)
+  $r.LoadGrammar((New-Object System.Speech.Recognition.Grammar -ArgumentList $g))
+  $r.SetInputToDefaultAudioDevice()
+  $end = [DateTime]::UtcNow.AddSeconds(60)
+  while ([DateTime]::UtcNow -lt $end) {
+    $hit = $r.Recognize([TimeSpan]::FromSeconds(5))
+    if ($hit -and $hit.Confidence -ge 0.80 -and $hit.Text -ieq $p.phrase) {
+      [Console]::WriteLine('WAKE'); break
+    }
+  }
+} finally { $r.Dispose() }
+'''
+
+def wake_request(phrase):
+    phrase = str(phrase).strip()
+    if not 3 <= len(phrase) <= 60 or not all(c.isalpha() or c==' ' for c in phrase):
+        raise ValueError('Wake phrase must be 3–60 letters/spaces.')
+    return json.dumps({'phrase':phrase},ensure_ascii=True).encode('ascii')
+
+def wake_command():
+    exe,args=speech_command()
+    return exe,args[:-1]+[base64.b64encode(WAKE_SCRIPT.encode('utf-16-le')).decode('ascii')]

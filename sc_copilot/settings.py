@@ -1,0 +1,31 @@
+"""Validated local settings; never stores credentials or recorded audio."""
+import json
+import os
+import tempfile
+from pathlib import Path
+DEFAULTS = dict(model='qwen2.5:3b', whisper_path='', voice='', wake_phrase='hey copilot', rate=0, volume=80, speak_replies=False, speak_alerts=False, alerts=False)
+
+def validate(raw):
+    if not isinstance(raw,dict): raw={}
+    result=DEFAULTS.copy()
+    for key, default in DEFAULTS.items():
+        val=raw.get(key)
+        if type(val) is type(default):
+            if isinstance(val,str) and len(val)>4096: continue
+            if key=='rate' and not -10<=val<=10: continue
+            if key=='volume' and not 0<=val<=100: continue
+            result[key]=val
+    return result
+
+def load(path):
+    try: return validate(json.loads(Path(path).read_text(encoding='utf-8')))
+    except (OSError,ValueError): return DEFAULTS.copy()
+
+def save(path, raw):
+    path=Path(path); path.parent.mkdir(parents=True,exist_ok=True)
+    fd,tmp=tempfile.mkstemp(dir=path.parent,prefix='.settings-')
+    try:
+        with os.fdopen(fd,'w',encoding='utf-8') as f: json.dump(validate(raw),f,indent=2)
+        os.replace(tmp,path)
+    finally:
+        if os.path.exists(tmp): os.unlink(tmp)

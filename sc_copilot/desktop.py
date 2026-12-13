@@ -1,10 +1,15 @@
 import sys
 import time
-from PySide6.QtCore import QThread, Signal
-from PySide6.QtWidgets import (QApplication,QWidget,QVBoxLayout,QHBoxLayout,QPlainTextEdit,QLineEdit,QPushButton,QLabel,QFileDialog,QInputDialog,QCheckBox)
+from PySide6.QtCore import QThread, Signal, QTimer, QProcess, Qt
+from PySide6.QtGui import QShortcut, QKeySequence
+from PySide6.QtWidgets import (QApplication,QWidget,QVBoxLayout,QHBoxLayout,QPlainTextEdit,QLineEdit,QPushButton,QLabel,QFileDialog,QInputDialog,QCheckBox,QTabWidget,QComboBox,QSpinBox,QFormLayout,QSystemTrayIcon,QMenu,QStyle,QMessageBox)
 from .core import DATA, Knowledge, Ollama, answer
 from .intelligence import preferences, clear_preferences
 from .awareness import LogMonitor, discover_logs, notification, process_status
+from .voice import Recorder, Transcriber, devices, speech_command, speech_request, MAX_SECONDS, wake_command, wake_request
+from .settings import load, save
+import importlib.util
+import urllib.request
 
 class Worker(QThread):
     done = Signal(str)
@@ -43,30 +48,190 @@ class Window(QWidget):
         self.watcher = None
         self.context = 'Monitoring disabled.'
         self.worker = None
+        self.settings_path = DATA/'desktop-settings.json'
+        settings = load(self.settings_path)
+        self.recorder = Recorder(); self.transcriber = Transcriber(); self.voice_worker = None
+        self.speech = QProcess(self); self.speech.started.connect(self.send_speech)
+        self.speech.errorOccurred.connect(lambda _: self.voice_status.setText('Speech engine failed.'))
+        self.speech.finished.connect(self.speech_finished)
+        self.speech_payload = b''
+        self.wake=QProcess(self); self.wake.started.connect(self.send_wake); self.wake.finished.connect(self.wake_finished); self.wake.errorOccurred.connect(self.wake_error); self.wake_payload=b''; self.wake_armed=False
+        self.timer = QTimer(self); self.timer.setSingleShot(True); self.timer.timeout.connect(self.finish_recording)
+        self.setStyleSheet('QWidget { background: #111b25; color: #dce9f4; font-size: 13px; } QLineEdit,QPlainTextEdit,QComboBox,QSpinBox {background:#182837; border:1px solid #38536a; padding:6px;} QPushButton {background:#20384b; border:1px solid #46657a; padding:7px;} QPushButton:disabled {color:#778b99;} QPushButton:hover {background:#2e536a;} QTabBar::tab {padding:10px; background:#20384b;} QTabBar::tab:selected {background:#31576d;}')
         layout = QVBoxLayout(self)
-        layout.addWidget(QLabel('LOCAL CO-PILOT  /  Unofficial fan project'))
-        self.model = QLineEdit('qwen2.5:3b'); layout.addWidget(QLabel('Installed Ollama model')); layout.addWidget(self.model)
+        header=QLabel('SC  /  CO-PILOT AI     ·     LOCAL OPERATIONS'); header.setStyleSheet('font-size:22px; font-weight:bold; color:#79d4ea;'); layout.addWidget(header)
+        layout.addWidget(QLabel('Unofficial fan project • Read-only game integration • Local AI'))
         self.status = QLabel(self.context); self.status.setWordWrap(True); layout.addWidget(self.status)
-        self.alerts = QCheckBox('Display new disconnect/build notifications'); layout.addWidget(self.alerts)
-        self.output = QPlainTextEdit(); self.output.setReadOnly(True); layout.addWidget(self.output)
-        self.question = QLineEdit(); self.question.setPlaceholderText('Ask about Star Citizen…'); layout.addWidget(self.question)
-        row = QHBoxLayout(); layout.addLayout(row)
-        self.buttons=[]
-        for name,cb in [('Ask',self.ask),('Import knowledge',self.import_kb),('Find game log',self.find_log),('Select log',self.select_log),('Stop monitoring',self.stop_watch),('Clear memory',self.clear)]:
-            b=QPushButton(name); b.clicked.connect(cb); row.addWidget(b); self.buttons.append(b)
+        tabs=QTabWidget(); layout.addWidget(tabs)
+        chat=QWidget(); tabs.addTab(chat,'Command deck'); cl=QVBoxLayout(chat)
+        self.output = QPlainTextEdit(); self.output.setReadOnly(True); cl.addWidget(self.output)
+        self.question = QLineEdit(); self.question.setPlaceholderText('Ask about Star Citizen…'); cl.addWidget(self.question)
+        row=QHBoxLayout(); cl.addLayout(row); self.buttons=[]
+        def button(parent,name,fn,busy=True):
+            b=QPushButton(name); b.clicked.connect(fn); parent.addWidget(b)
+            if busy: self.buttons.append(b)
+            return b
+        button(row,'Ask',self.ask)
+        self.ptt=QPushButton('Hold to talk'); row.addWidget(self.ptt)
+        self.ptt.pressed.connect(self.begin_recording); self.ptt.released.connect(self.finish_recording)
+        self.buttons.append(self.ptt)
+        button(row,'Stop speech',self.stop_speech,False)
+        button(row,'Arm wake phrase (60s)',self.arm_wake,False); button(row,'Disarm',self.stop_wake,False)
+        self.voice_status=QLabel('Microphone off. Voice transcription is reviewed before sending.'); self.voice_status.setWordWrap(True); cl.addWidget(self.voice_status)
+        self.shortcut=QShortcut(QKeySequence('Ctrl+Return'),self); self.shortcut.activated.connect(self.toggle_recording)
         self.question.returnPressed.connect(self.ask)
-        self.output.appendPlainText('Import the supplied knowledge ZIP and start Ollama with your selected model. Log monitoring is opt-in and read-only; only recognized markers enter AI context. Enter /help for commands or /profile to view player preferences. Try “Compare Gladius vs Arrow” without an AI model.')
-    def run_job(self, operation):
+        ops=QWidget(); tabs.addTab(ops,'Operations'); ol=QVBoxLayout(ops)
+        for label,fn in [('Find game log',self.find_log),('Select log',self.select_log),('Stop monitoring',self.stop_watch),('Import knowledge',self.import_kb),('Show hangar',lambda:self.run_command('/hangar')),('Show inventory',lambda:self.run_command('/inventory')),('Show profile',lambda:self.run_command('/profile')),('Clear memory',self.clear)]: button(ol,label,fn)
+        self.alerts=QCheckBox('Display new disconnect/build notifications'); self.alerts.setChecked(settings['alerts']); ol.addWidget(self.alerts)
+        self.overlay=QWidget(None,Qt.WindowType.Tool | Qt.WindowType.WindowStaysOnTopHint | Qt.WindowType.WindowDoesNotAcceptFocus)
+        self.overlay.setWindowTitle('SC Co-Pilot status'); self.overlay.resize(420,120); self.overlay.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating)
+        overlay_layout=QVBoxLayout(self.overlay); self.overlay_text=QLabel(self.context); self.overlay_text.setWordWrap(True); overlay_layout.addWidget(self.overlay_text)
+        button(ol,'Show / hide companion overlay',self.toggle_overlay,False); ol.addStretch()
+        settings_tab=QWidget(); tabs.addTab(settings_tab,'Settings'); form=QFormLayout(settings_tab)
+        self.model=QLineEdit(settings['model']); form.addRow('Ollama model',self.model)
+        self.whisper_path=QLineEdit(settings['whisper_path']); form.addRow('Local Whisper folder',self.whisper_path)
+        pick=QPushButton('Browse model folder'); pick.clicked.connect(self.select_model); form.addRow(pick)
+        self.mic=QComboBox(); self.mic.addItem('System default',None); form.addRow('Microphone',self.mic)
+        refresh=QPushButton('Refresh microphones'); refresh.clicked.connect(self.refresh_mics); form.addRow(refresh)
+        self.wake_phrase=QLineEdit(settings['wake_phrase']); form.addRow('Wake phrase (one-shot)',self.wake_phrase)
+        self.voice=QLineEdit(settings['voice']); self.voice.setPlaceholderText('Blank = Windows default'); form.addRow('Installed Windows voice',self.voice)
+        self.rate=QSpinBox(); self.rate.setRange(-10,10); self.rate.setValue(settings['rate']); form.addRow('Speech speed',self.rate)
+        self.volume=QSpinBox(); self.volume.setRange(0,100); self.volume.setValue(settings['volume']); form.addRow('Volume',self.volume)
+        self.speak_replies=QCheckBox('Speak AI/advisor replies'); self.speak_replies.setChecked(settings['speak_replies']); form.addRow(self.speak_replies)
+        self.speak_alerts=QCheckBox('Speak enabled game notifications'); self.speak_alerts.setChecked(settings['speak_alerts']); form.addRow(self.speak_alerts)
+        test=QPushButton('Test voice'); test.clicked.connect(lambda:self.speak('Co-pilot voice systems online.')); form.addRow(test)
+        profile=preferences(self.kb)
+        self.persona=QComboBox(); self.persona.addItems(['balanced','military','technical','immersive']); self.persona.setCurrentText(profile.get('persona','balanced')); form.addRow('Personality',self.persona)
+        self.performance=QComboBox(); self.performance.addItems(['light','balanced','quality','offline']); self.performance.setCurrentText(profile.get('performance','light')); form.addRow('Performance',self.performance)
+        apply=QPushButton('Save settings'); apply.clicked.connect(self.save_settings); form.addRow(apply)
+        form.addRow(QLabel('Output uses Windows default audio device. Ctrl+Enter toggles recording while this app has focus.'))
+        diag=QWidget(); tabs.addTab(diag,'Diagnostics'); dl=QVBoxLayout(diag)
+        self.diagnostics=QPlainTextEdit(); self.diagnostics.setReadOnly(True); dl.addWidget(self.diagnostics)
+        button(dl,'Refresh diagnostics',self.check_health); self.tabs=tabs
+        self.tray=None
+        if QSystemTrayIcon.isSystemTrayAvailable():
+            self.tray=QSystemTrayIcon(self.style().standardIcon(QStyle.StandardPixmap.SP_ComputerIcon),self)
+            menu=QMenu(self); self.tray_menu=menu; show=menu.addAction('Show co-pilot'); show.triggered.connect(self.showNormal)
+            hide=menu.addAction('Hide to tray'); hide.triggered.connect(self.hide_to_tray)
+            quit_action=menu.addAction('Exit'); quit_action.triggered.connect(self.close)
+            self.tray.setContextMenu(menu); self.tray.activated.connect(lambda reason:self.showNormal() if reason==QSystemTrayIcon.ActivationReason.Trigger else None); self.tray.show()
+        self.output.appendPlainText('Import a knowledge snapshot under Operations. Use Ollama or offline advisors. Voice is opt-in; select a local Whisper model folder under Settings. No audio is saved. /help lists commands.')
+
+    def save_settings(self):
+        try:
+            save(self.settings_path,dict(model=self.model.text().strip(),whisper_path=self.whisper_path.text().strip(),voice=self.voice.text().strip(),wake_phrase=self.wake_phrase.text().strip(),rate=self.rate.value(),volume=self.volume.value(),speak_replies=self.speak_replies.isChecked(),speak_alerts=self.speak_alerts.isChecked(),alerts=self.alerts.isChecked()))
+            if not (self.worker and self.worker.isRunning()):
+                preferences(self.kb,'persona',self.persona.currentText()); preferences(self.kb,'performance',self.performance.currentText())
+            self.voice_status.setText('Settings saved locally.')
+        except Exception as exc: self.voice_status.setText('Settings not saved: '+type(exc).__name__)
+    def run_command(self,command):
+        self.tabs.setCurrentIndex(0); self.question.setText(command); self.ask()
+    def select_model(self):
+        path=QFileDialog.getExistingDirectory(self,'Local faster-whisper model folder')
+        if path:self.whisper_path.setText(path)
+    def refresh_mics(self):
+        try:
+            values=devices(); self.mic.clear(); self.mic.addItem('System default',None)
+            for idx,name in values:self.mic.addItem(f'{idx}: {name}',idx)
+            self.voice_status.setText(f'{len(values)} microphone inputs found.')
+        except Exception as exc: self.voice_status.setText('Audio unavailable: '+type(exc).__name__)
+    def arm_wake(self):
+        if self.wake_armed or self.recorder.stream is not None or (self.worker and self.worker.isRunning()) or self.voice_worker is not None:return
+        if not self.whisper_path.text().strip():self.voice_status.setText('Select a local Whisper model first.'); return
+        self.stop_speech()
+        try:
+            exe,args=wake_command(); self.wake_payload=wake_request(self.wake_phrase.text()); self.wake_armed=True
+            self.wake.start(exe,args); self.voice_status.setText('Wake listener ARMED for up to 60s (Windows default microphone).')
+        except Exception as exc:self.voice_status.setText(str(exc))
+    def wake_error(self,error):
+        self.wake_armed=False; self.voice_status.setText("Wake listener unavailable; microphone off.")
+    def send_wake(self):
+        self.wake.write(self.wake_payload); self.wake.closeWriteChannel(); self.wake_payload=b''
+    def stop_wake(self):
+        self.wake_armed=False
+        if self.wake.state()!=QProcess.ProcessState.NotRunning:
+            self.wake.kill(); self.wake.waitForFinished(1500)
+        self.voice_status.setText('Wake listener disarmed.')
+    def wake_finished(self,code,status):
+        armed=self.wake_armed; self.wake_armed=False
+        hit=bytes(self.wake.readAllStandardOutput()).strip()==b'WAKE'
+        if armed and code==0 and hit:
+            self.begin_recording(); self.voice_status.setText('Wake phrase detected. Speak now; recording ends in 8 seconds.') if self.recorder.stream is not None else None
+            if self.recorder.stream is not None:self.timer.start(8000)
+        elif armed:self.voice_status.setText('Wake listener expired or unavailable; microphone off.')
+    def toggle_recording(self):
+        if self.recorder.stream is not None:self.finish_recording()
+        else:self.begin_recording()
+    def begin_recording(self):
+        if self.recorder.stream is not None or (self.worker and self.worker.isRunning()) or self.voice_worker is not None:return
+        if not self.whisper_path.text().strip():
+            self.voice_status.setText('Select a local Whisper model folder in Settings first.'); return
+        self.stop_wake(); self.stop_speech()
+        try:
+            self.recorder.start(self.mic.currentData()); self.timer.start(MAX_SECONDS*1000)
+            self.voice_status.setText('RECORDING — release button or Ctrl+Enter to stop (30s maximum).')
+        except Exception as exc:self.voice_status.setText('Microphone unavailable: '+type(exc).__name__)
+    def finish_recording(self):
+        if self.recorder.stream is None:return
+        self.timer.stop()
+        try: pcm=self.recorder.stop()
+        except Exception as exc:self.voice_status.setText('Recording failed: '+type(exc).__name__); return
+        self.voice_status.setText('Transcribing locally…'); path=self.whisper_path.text().strip()
+        self.voice_worker=Worker(lambda:self.transcriber.transcribe(pcm,path)); self.voice_worker.done.connect(self.transcript); self.voice_worker.finished.connect(self.release_voice_worker); self.voice_worker.start()
+    def release_voice_worker(self):
+        worker=self.voice_worker; self.voice_worker=None
+        if worker:worker.operation=None; worker.deleteLater()
+    def transcript(self,text):
+        if text.startswith('Operation failed:'):self.voice_status.setText(text); return
+        if not text:self.voice_status.setText('No speech detected.'); return
+        self.question.setText(text); self.tabs.setCurrentIndex(0); self.question.setFocus(); self.voice_status.setText('Review transcription and press Ask to send.')
+    def speak(self,text):
+        if self.wake_armed or self.recorder.stream is not None or (self.voice_worker and self.voice_worker.isRunning()):return
+        self.stop_speech()
+        try:
+            program,args=speech_command(); self.speech_payload=speech_request(text,self.voice.text(),self.rate.value(),self.volume.value()); self.speech.start(program,args)
+        except Exception as exc:self.voice_status.setText(str(exc))
+    def send_speech(self):
+        self.speech.write(self.speech_payload); self.speech.closeWriteChannel(); self.speech_payload=b''
+    def speech_finished(self,code,status):
+        if code and status==QProcess.ExitStatus.NormalExit:self.voice_status.setText('Speech failed; verify installed voice and audio device.')
+    def stop_speech(self):
+        if self.speech.state()!=QProcess.ProcessState.NotRunning:
+            self.speech.kill(); self.speech.waitForFinished(1500)
+    def toggle_overlay(self):
+        if self.overlay.isVisible():self.overlay.hide()
+        else:self.overlay.show()
+    def hide_to_tray(self):
+        if self.wake_armed:self.stop_wake()
+        if self.recorder.stream is not None:
+            self.timer.stop()
+            try:self.recorder.stop()
+            except Exception:pass
+            self.voice_status.setText("Recording discarded; microphone off.")
+        self.hide()
+    def check_health(self):
+        def work():
+            with self.kb.connect() as db: count=db.execute('SELECT count(*) FROM records').fetchone()[0]
+            try:
+                opener=urllib.request.build_opener(urllib.request.ProxyHandler({}))
+                with opener.open('http://127.0.0.1:11434/api/tags',timeout=3) as r: ollama=f'HTTP {r.status}'
+            except OSError:ollama='Unavailable'
+            return f'Knowledge records: {count}\nOllama: {ollama}\nAudio capture dependency: {bool(importlib.util.find_spec("sounddevice"))}\nWhisper dependency: {bool(importlib.util.find_spec("faster_whisper"))}\nPlatform: {sys.platform}\nData: {DATA}\nGame monitor: {self.context}'
+        self.run_job(work,self.diagnostics.setPlainText)
+    def run_job(self, operation, callback=None):
         if self.worker and self.worker.isRunning(): return
+        if self.recorder.stream is not None or (self.voice_worker and self.voice_worker.isRunning()):return
+        self.stop_wake() if self.wake_armed else None
         for b in self.buttons: b.setEnabled(False)
         self.worker=Worker(operation)
-        self.worker.done.connect(self.output.appendPlainText)
+        self.worker.done.connect(callback or self.output.appendPlainText)
         self.worker.finished.connect(self.enable)
         self.worker.start()
     def enable(self):
         for b in self.buttons: b.setEnabled(True)
     def ask(self):
         if self.worker and self.worker.isRunning(): return
+        if self.recorder.stream is not None or (self.voice_worker and self.voice_worker.isRunning()):return
         q=self.question.text().strip()
         if not q: return
         model=self.model.text().strip(); context=self.context
@@ -74,7 +239,10 @@ class Window(QWidget):
         def work():
             profile=preferences(self.kb)
             return answer(q,self.kb,Ollama(model,profile.get('performance','light')),context)
-        self.run_job(work)
+        self.run_job(work,self.show_reply)
+    def show_reply(self,text):
+        self.output.appendPlainText(text)
+        if self.speak_replies.isChecked():self.speak(text)
     def import_kb(self):
         path,_=QFileDialog.getOpenFileName(self,'Import snapshot','','Knowledge (*.json *.zip)')
         if path: self.run_job(lambda: f'Imported {self.kb.ingest(path)} records.')
@@ -93,24 +261,35 @@ class Window(QWidget):
         self.output.appendPlainText('Read-only monitor started. Initial history does not produce notifications.')
     def update_context(self,state):
         if self.sender() is self.watcher:
-            self.context=state; self.status.setText(state[:500])
+            self.context=state; self.status.setText(state[:500]); self.overlay_text.setText(state[:500])
     def show_alert(self,message):
-        if self.sender() is self.watcher and self.alerts.isChecked(): self.output.appendPlainText('Notice: '+message)
+        if self.sender() is self.watcher and self.alerts.isChecked():
+            self.output.appendPlainText('Notice: '+message)
+            if self.speak_alerts.isChecked() and self.speech.state()==QProcess.ProcessState.NotRunning:self.speak(message)
     def stop_watch(self):
         if self.watcher:
             self.watcher.requestInterruption()
             if not self.watcher.wait(6500):
                 self.output.appendPlainText('Monitor is still stopping; try again.'); return False
             self.watcher=None
-        self.context='Monitoring disabled.'; self.status.setText(self.context)
+        self.context='Monitoring disabled.'; self.status.setText(self.context); self.overlay_text.setText(self.context)
         return True
     def clear(self):
-        self.kb.clear_history(); clear_preferences(self.kb); self.output.clear()
+        if QMessageBox.question(self,"Clear memory?","Delete local conversations and player preferences? Hangar and inventory are retained.") != QMessageBox.StandardButton.Yes:return
+        self.kb.clear_history(); clear_preferences(self.kb); self.output.clear(); self.persona.setCurrentText("balanced"); self.performance.setCurrentText("light")
     def closeEvent(self,event):
-        if self.worker and self.worker.isRunning():
+        if self.wake_armed:self.stop_wake()
+        if self.recorder.stream is not None:
+            self.timer.stop()
+            try:self.recorder.stop()
+            except Exception:pass
+        if (self.worker and self.worker.isRunning()) or (self.voice_worker and self.voice_worker.isRunning()):
             self.output.appendPlainText('Please finish the current operation before closing.'); event.ignore()
         elif not self.stop_watch(): event.ignore()
-        else: event.accept()
+        else:
+            self.stop_speech(); self.overlay.close()
+            if self.tray:self.tray.hide()
+            event.accept()
 
 def main():
     app=QApplication(sys.argv); window=Window(); window.show(); return app.exec()
