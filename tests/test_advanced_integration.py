@@ -33,6 +33,48 @@ class AdvancedIntegration(unittest.TestCase):
             def chat(inner,messages):inner.messages=messages;return 'fixture answer'
         p=Fake();r=answer('Tell me about Gladius',self.kb,p,'Log: readable; build ID: 12345;')
         self.assertIn('v.12345',r);self.assertNotIn('v.54321',r);self.assertIn('exact observed-build filter: v.12345',p.messages[-1]['content'])
+
+    def test_followup_anchor_and_patch_scope(self):
+        self.ingest({'ships':[
+            {'name':'Gladius','version':'v.12345','range':'current fixture'},
+            {'name':'Gladius','version':'v.54321','range':'old fixture'},
+            {'name':'Arrow','version':'v.12345','range':'unrelated fixture'}],
+            'items_Shield':[{'name':'Gladius Shield','version':'v.12345','range':'related fixture'}]})
+        self.kb.remember('Tell me about Gladius','Earlier answer')
+        class Fake:
+            def chat(inner,messages):inner.messages=messages;return 'fixture answer'
+        p=Fake()
+        r=answer('What is its range?',self.kb,p,'Log: readable; build ID: 12345;')
+        self.assertIn('Possible follow-up referent',p.messages[-1]['content'])
+        self.assertIn('Gladius',r)
+        self.assertNotIn('Arrow',r)
+        self.assertNotIn('v.54321',r)
+        self.assertTrue(all('Gladius' in x[1] for x in self.kb.search('range',anchor='Gladius')))
+        self.assertEqual(self.kb.search('range',anchor='Gladius',version='v3'),[])
+
+    def test_followup_ambiguity_and_session_boundary(self):
+        self.ingest({'ships':[{'name':'Gladius','version':'v1'},{'name':'Arrow','version':'v1'}]})
+        class Fake:
+            def chat(inner,messages):inner.messages=messages;return 'fixture answer'
+        self.kb.remember('Compare Gladius and Arrow','Earlier answer')
+        p=Fake();answer('What is its range?',self.kb,p)
+        self.assertNotIn('Possible follow-up referent',p.messages[-1]['content'])
+        self.kb.remember('Tell me about Gladius','Earlier answer')
+        self.kb.new_session()
+        p=Fake();answer('What is its range?',self.kb,p)
+        self.assertNotIn('Possible follow-up referent',p.messages[-1]['content'])
+        self.kb.remember('Tell me about Gladius','Earlier answer')
+        p=Fake();answer('Explain its range on Arrow',self.kb,p)
+        self.assertNotIn('Possible follow-up referent',p.messages[-1]['content'])
+
+    def test_domain_vocabulary_expansion(self):
+        self.ingest({'ships':[{'name':'Fixture','version':'v1','description':'electromagnetic signature'}]})
+        class Fake:
+            def chat(inner,messages):inner.messages=messages;return 'fixture answer'
+        p=Fake();r=answer('Explain EM',self.kb,p)
+        self.assertIn('Fixture',r)
+        self.assertIn('electromagnetic signature',p.messages[-1]['content'])
+
     def test_session_scope_and_clear(self):
         preferences(self.kb,'memory','on');preferences(self.kb,'ship','Gladius')
         for i in range(5):self.kb.remember('Gladius old secret '+str(i),'old answer')
