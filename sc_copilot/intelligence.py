@@ -1,0 +1,89 @@
+"""Local-first conversational routing and explicitly managed player context."""
+import re
+import json
+
+PERSONAS = {'balanced': 'Clear, friendly and practical.', 'military': 'Concise tactical briefing; no invented facts.', 'technical': 'Precise engineering terms and assumptions.', 'immersive': 'In-universe flight companion; label fiction and uncertainty.'}
+PROFILES = {'light': (4096, 350, '0'), 'balanced': (8192, 650, '1m'), 'quality': (12288, 1000, '3m'), 'offline': (0, 0, '0')}
+FIELDS = {'ship': 100, 'location': 100, 'goal': 300, 'persona': 20, 'performance': 20}
+
+
+def preferences(kb, key=None, value=None):
+    with kb.connect() as db:
+        db.execute('CREATE TABLE IF NOT EXISTS preferences (key TEXT PRIMARY KEY, value TEXT NOT NULL)')
+        if key is not None:
+            if key not in FIELDS: raise ValueError('Unknown preference.')
+            if value is not None:
+                value = value.strip()
+                if len(value)>FIELDS[key] or any(ord(c)<32 for c in value): raise ValueError('Invalid preference value.')
+                if key=='persona' and value and value not in PERSONAS: raise ValueError('Unknown personality.')
+                if key=='performance' and value and value not in PROFILES: raise ValueError('Unknown performance mode.')
+                if value: db.execute('INSERT INTO preferences VALUES (?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value',(key,value))
+                else: db.execute('DELETE FROM preferences WHERE key=?',(key,))
+        return dict(db.execute('SELECT key,value FROM preferences'))
+
+
+def clear_preferences(kb):
+    with kb.connect() as db:
+        db.execute('CREATE TABLE IF NOT EXISTS preferences (key TEXT PRIMARY KEY, value TEXT NOT NULL)')
+        db.execute('DELETE FROM preferences')
+
+
+def control(kb, question):
+    if question == '/profile': return json.dumps(preferences(kb), ensure_ascii=False) or '{}'
+    if question == '/profile-clear':
+        clear_preferences(kb); return 'Player preferences cleared.'
+    if question.startswith('/profile-set '):
+        key, sep, value = question[len('/profile-set '):].partition('|')
+        if not sep: return 'Use /profile-set ship | Gladius (empty value removes field).'
+        try: return json.dumps(preferences(kb,key.strip(),value),ensure_ascii=False)
+        except ValueError as exc: return str(exc)
+    return None
+
+
+def ship_names(kb, question, profile):
+    # Match exact names as whole phrases; never silently guess an ambiguous variant.
+    with kb.connect() as db:
+        names = [n for (n,) in db.execute('SELECT DISTINCT name FROM records WHERE records MATCH ? AND category=?', ('category : "ships"','ships'))]
+    hits=[]
+    for name in sorted(names,key=len,reverse=True):
+        m=re.search(r'(?<!\w)'+re.escape(name)+r'(?!\w)',question,re.I)
+        if m and not any(m.start()<end and m.end()>start for start,end,_ in hits): hits.append((m.start(),m.end(),name))
+    result=[n for _,_,n in sorted(hits)]
+    if not result and profile.get('ship') and re.search(r'\b(my ship|my fighter|my vehicle)\b',question,re.I):
+        result=[n for n in names if n.casefold()==profile['ship'].casefold()]
+    return result
+
+
+def route_question(kb, question, profile):
+    """Deterministic, local-only read advisor selection. No arbitrary execution."""
+    from .gameplay import command
+    q=question.lower().strip(); cmd=None
+    if len(q)>2000 or '|' in q or '\n' in q: return None
+    if re.fullmatch(r'(?:show|list|what is in|what.s in) (?:me )?(?:my )?hangar[?.]?',q): cmd='/hangar'
+    elif re.fullmatch(r'(?:show|list|what is in|what.s in) (?:me )?(?:my )?inventory[?.]?',q): cmd='/inventory'
+    else:
+        names=ship_names(kb,question,profile)
+        if any('|' in n or '\n' in n for n in names): return None
+        if len(names)==2 and re.search(r'\b(compare|versus|vs)\b',q): cmd='/compare '+' | '.join(names)
+        elif len(names)==2 and re.search(r'\b(combat assessment|shield break|shield damage estimate)\b',q): cmd='/combat '+' | '.join(names)
+        elif len(names)==1 and re.search(r'\b(loadout|hardpoints|hardpoint)\b',q):
+            if re.search(r'\b(stealth|combat|sustain)\b',q):
+                mode='stealth' if 'stealth' in q else 'sustain' if 'sustain' in q else 'combat'
+                cmd=f'/fit {names[0]} | {mode}'
+            else: cmd='/loadout '+names[0]
+        elif len(names)==1 and re.search(r'\b(stats|statistics|specifications|specs)\b',q): cmd='/ship '+names[0]
+        else:
+            match=re.search(r'\b(?:size|s)\s*([1-9]|10)\b',q)
+            if match:
+                size=match[1]
+                if 'mining' in q: cmd='/mining '+size
+                elif 'salvage' in q: cmd='/salvage '+size
+                elif re.search(r'\b(best|rank|highest|strongest)\b',q):
+                    kind='regen' if 'regen' in q else 'shield' if 'shield' in q else 'weapon' if 'weapon' in q else None
+                    if kind: cmd=f'/rank {kind} | {size}'
+            if not cmd:
+                m=re.fullmatch(r'(?:find|show|list) (?:me )?([a-z0-9 -]{1,60}) missions[?.]?',q)
+                if m: cmd='/missions '+m[1].strip()
+    if not cmd: return None
+    # Never route network requests, state changes or arbitrary commands from natural language.
+    return f'Offline advisor ({cmd}):\n'+command(kb,cmd)
