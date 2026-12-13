@@ -269,3 +269,7 @@ The source pass adds exact-category/version ranked lexical retrieval, explicit p
 ### Contextual retrieval continuation (after Build #10)
 
 F002/F003/F014/F094: bounded fixed-vocabulary expansion and single-ship follow-up reference grounding; exact observed-build constraints and persistent session isolation remain in effect. Three added regression cases cover anchor/filter behavior, ambiguity and session boundaries, and EM vocabulary expansion. Isolated SQLite FTS expression verified with synthetic records. Full successor regression, actual Ollama quality, semantic embedding retrieval and hardware tests remain pending. Original classification totals unchanged.
+
+### Local hybrid retrieval continuation (post-Build #11)
+
+F002/F009/F014/F094: opt-in bounded lexical + vector rank fusion using local Ollama /api/embed, 12 candidates maximum, up to four selected records, exact name protection and existing observed-build scope. Light/offline and anchored follow-ups remain lexical. Strict vector shape, dimension, finite values, nonzero magnitude, model identifier, input and response bounds; failures revert to lexical evidence. Four fixture-based regression cases added, pending Windows execution. No actual embedding inference or full-corpus vector index validation; no acceptance status promotions.
