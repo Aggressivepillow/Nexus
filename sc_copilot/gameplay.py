@@ -142,7 +142,10 @@ def command(kb, question):
     verb, _, tail = question.strip().partition(' ')
     args = [s.strip() for s in tail.split('|')] if tail.strip() else []
     try:
-        if verb=='/help': return HELP
+        from .operations import command as plan_command, HELP as PLAN_HELP
+        if verb=='/help': return HELP+'; '+PLAN_HELP
+        plan=plan_command(kb,verb,args)
+        if plan is not None: return plan
         if verb=='/ship': return ship_summary(named(kb,'ships',tail))
         if verb=='/compare' and 2<=len(args)<=5: return '\n'.join(ship_summary(named(kb,'ships',a)) for a in args)
         if verb=='/loadout': return loadout(kb,tail)

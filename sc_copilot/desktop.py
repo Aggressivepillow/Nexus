@@ -91,6 +91,7 @@ class Window(QWidget):
         button(ol,'Show / hide companion overlay',self.toggle_overlay,False); ol.addStretch()
         settings_tab=QWidget(); tabs.addTab(settings_tab,'Settings'); form=QFormLayout(settings_tab)
         self.model=QLineEdit(settings['model']); form.addRow('Ollama model',self.model)
+        model_help=QPushButton('Copy model setup command'); model_help.clicked.connect(lambda:self.copy_model_setup()); form.addRow(model_help)
         self.whisper_path=QLineEdit(settings['whisper_path']); form.addRow('Local Whisper folder',self.whisper_path)
         pick=QPushButton('Browse model folder'); pick.clicked.connect(self.select_model); form.addRow(pick)
         self.mic=QComboBox(); self.mic.addItem('System default',None); form.addRow('Microphone',self.mic)
@@ -113,6 +114,16 @@ class Window(QWidget):
         button(dl,'Export privacy-minimal diagnostics',self.export_diagnostics)
         button(dl,'Check for stable app release (internet)',lambda:self.run_job(check_release,self.diagnostics.setPlainText))
         button(dl,'Import verified knowledge update',self.verified_import)
+        planner=QWidget(); tabs.addTab(planner,'Planner'); pl=QFormLayout(planner)
+        self.plan_kind=QComboBox()
+        self.plan_examples=[('Stock resource audit','/resources','Gladius'),('Check component fit','/check-fit','Gladius | hardpoint_power_plant | PowerPlant | Regulus'),('Save directed route leg','/leg-set','Aberdeen | Hurston | 5'),('Remove directed route leg','/leg-remove','Aberdeen | Hurston'),('List saved legs','/legs',''),('Plan route','/navigate','Aberdeen | Hurston'),('Save manual mission task','/task-set','Salvage | 20 | 10000'),('Remove mission task','/task-remove','Salvage'),('List tasks','/tasks',''),('Plan itinerary','/itinerary','60'),('Assign crew','/crew-set','Pilot | Player'),('Remove crew assignment','/crew-remove','Pilot'),('List crew','/crew',''),('Explore snapshot location','/explore','Aberdeen')]
+        self.plan_kind.addItems([x[0] for x in self.plan_examples]); pl.addRow('Advisor',self.plan_kind)
+        self.plan_args=QLineEdit(); self.plan_args.setMaxLength(500); pl.addRow('Arguments',self.plan_args)
+        def set_example(index):
+            self.plan_args.clear(); self.plan_args.setPlaceholderText(self.plan_examples[index][2]); self.plan_args.setEnabled(bool(self.plan_examples[index][2]))
+        self.plan_kind.currentIndexChanged.connect(set_example); set_example(0)
+        planner_note=QLabel('Use exact snapshot names. Enter your own measured travel times, task estimates and crew assignments; examples are format hints only. No live navigation or game actions.'); planner_note.setWordWrap(True); pl.addRow(planner_note)
+        plan_button=QPushButton('Run planner command'); plan_button.clicked.connect(lambda:self.run_command(self.plan_examples[self.plan_kind.currentIndex()][1]+' '+self.plan_args.text())); pl.addRow(plan_button); self.buttons.append(plan_button)
         self.tabs=tabs
         self.tray=None
         if QSystemTrayIcon.isSystemTrayAvailable():
@@ -123,6 +134,13 @@ class Window(QWidget):
             self.tray.setContextMenu(menu); self.tray.activated.connect(lambda reason:self.showNormal() if reason==QSystemTrayIcon.ActivationReason.Trigger else None); self.tray.show()
         self.output.appendPlainText('Import a knowledge snapshot under Operations. Use Ollama or offline advisors. Voice is opt-in; select a local Whisper model folder under Settings. No audio is saved. /help lists commands.')
 
+    def copy_model_setup(self):
+        import re
+        model=self.model.text().strip()
+        if not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_.:/-]{0,127}',model):
+            self.voice_status.setText('Invalid Ollama model identifier.'); return
+        QApplication.clipboard().setText('ollama pull '+model)
+        self.voice_status.setText('Command copied. Install Ollama from its official site first; review and run in your terminal. No download started.')
     def save_settings(self):
         try:
             save(self.settings_path,dict(model=self.model.text().strip(),whisper_path=self.whisper_path.text().strip(),voice=self.voice.text().strip(),wake_phrase=self.wake_phrase.text().strip(),rate=self.rate.value(),volume=self.volume.value(),speak_replies=self.speak_replies.isChecked(),speak_alerts=self.speak_alerts.isChecked(),alerts=self.alerts.isChecked()))
