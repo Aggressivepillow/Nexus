@@ -28,12 +28,15 @@ class DesktopTests(unittest.TestCase):
             self.assertFalse(w.model_tools.isChecked())
             self.assertFalse(w.older_memory.isChecked())
             self.assertFalse(w.overlay.isVisible())
-            self.assertEqual(w.plan_kind.count(),113)
+            self.assertEqual(w.plan_kind.count(),118)
             self.assertIn("Loadout comparisons",[w.dashboard_kind.itemText(i) for i in range(w.dashboard_kind.count())])
             self.assertIn("Custom configurations",[w.dashboard_kind.itemText(i) for i in range(w.dashboard_kind.count())])
             self.assertFalse(w.neural_enabled.isChecked())
             self.assertEqual(w.plan_args.text(),'')
             self.assertEqual([w.tabs.tabText(i) for i in range(w.tabs.count())],['Command deck','Operations','Settings','Diagnostics','Planner','Dashboards'])
+            from sc_copilot.configuration_qt import ConfigurationEditor
+            ed=ConfigurationEditor(w.kb,w);ed.port.setText('root');ed.add(False);ed.port.setText('child');ed.add(True)
+            self.assertEqual(ed.manifest()[0]['children'][0]['port'],'child');ed.remove();self.assertEqual(ed.manifest()[0]['children'],[]);ed.close()
             from PySide6.QtCore import QEventLoop,QTimer
             import threading
             started=threading.Event(); release=threading.Event(); results=[]

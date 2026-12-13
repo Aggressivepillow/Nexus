@@ -203,6 +203,7 @@ class Window(QWidget):
         self.plan_examples += [('Recorded ship signatures','/ship-signatures','Gladius'),('Saved component emission comparison','/saved-signatures','Name'),('Equipment snapshot purchase quotes','/equipment-prices','Shield | FR-66 | 30'),('Saved loadout procurement estimate','/joint-procurement','Name | 30')]
         self.plan_examples += [('Recursive configuration check','/configuration-check','Gladius | JSON tree'),('Save recursive configuration','/configuration-save','Name | Gladius | JSON tree'),('Review recursive configuration','/configuration-show','Name'),('Export configuration manifest','/configuration-export','Name'),('List recursive configurations','/configuration-list',''),('Remove recursive configuration','/configuration-remove','Name'),('Shared capacitor scenario','/shared-capacitor','JSON scenario')]
         self.plan_examples += [('Saved configuration assessment','/configuration-report','Name | combat'),('Configuration purchase budget','/configuration-budget','Name | 30 | 300000'),('Configuration procurement route','/configuration-route','Name | 30 | 300000 | JSON travel graph')]
+        self.plan_examples += [('Patch and reputation mission shortlist','/mission-shortlist','salvage | exact patch | Stanton | 0'),('Mission chain with travel','/mission-chain','JSON scenario'),('Profession operational plan','/profession-plan','salvage | Vulture'),('Budget and capacity cargo basket','/cargo-basket','JSON scenario'),('Budget equipment candidate selection','/equipment-budget','JSON candidate groups')]
         self.plan_kind.addItems([x[0] for x in self.plan_examples]); pl.addRow('Advisor',self.plan_kind)
         self.plan_args=QLineEdit(); self.plan_args.setMaxLength(33000); pl.addRow('Arguments',self.plan_args)
         def set_example(index):
@@ -211,6 +212,7 @@ class Window(QWidget):
         planner_note=QLabel('Use exact snapshot names. Enter your own measured travel times, task estimates and crew assignments; examples are format hints only. No live navigation or game actions.'); planner_note.setWordWrap(True); pl.addRow(planner_note)
         plan_button=QPushButton('Run planner command'); plan_button.clicked.connect(lambda:self.run_command(self.plan_examples[self.plan_kind.currentIndex()][1]+' '+self.plan_args.text())); pl.addRow(plan_button); self.buttons.append(plan_button)
         editor_button=QPushButton('Open graphical loadout editor'); editor_button.clicked.connect(self.open_loadout_editor); pl.addRow(editor_button); self.buttons.append(editor_button)
+        recursive_button=QPushButton('Open recursive equipment editor'); recursive_button.clicked.connect(self.open_recursive_editor); pl.addRow(recursive_button); self.buttons.append(recursive_button)
         dash=QWidget(); tabs.addTab(dash,'Dashboards'); d=QVBoxLayout(dash)
         self.dashboard_kind=QComboBox(); self.dashboard_kind.addItems(['Missions','Engineering','Pledges','Fleet','Knowledge','Loadout comparisons','Custom configurations']); d.addWidget(self.dashboard_kind)
         self.dashboard_table=QTableWidget(0,0); self.dashboard_table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers); self.dashboard_table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Interactive); d.addWidget(self.dashboard_table)
@@ -502,6 +504,10 @@ class Window(QWidget):
         if self.worker is not None or self.recorder.stream is not None or (self.voice_worker and self.voice_worker.isRunning()) or self.wake_armed:return
         from .editor_qt import LoadoutEditor
         LoadoutEditor(self.kb,self).exec()
+    def open_recursive_editor(self):
+        if self.worker is not None or self.recorder.stream is not None or (self.voice_worker and self.voice_worker.isRunning()) or self.wake_armed:return
+        from .configuration_qt import ConfigurationEditor
+        ConfigurationEditor(self.kb,self).exec()
     def download_knowledge(self):
         from .acquisition import download_snapshot
         url,ok=QInputDialog.getText(self,'Snapshot source','Trusted HTTPS .zip or .json URL (no credentials):')
