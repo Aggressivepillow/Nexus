@@ -26,5 +26,13 @@ def briefing(kb, context):
         lines.append(f'{key.title()} (player-declared): {profile.get(key) or "unknown"}')
     lines.append(str(context)[:1600] or 'No monitoring context.')
     lines.append(snapshot_match(kb,context))
+    if profile.get('location'):
+        from .fleet_tools import command
+        try:lines.append(command(kb,'/threats',[profile['location']]))
+        except ValueError:lines.append('Location threat unknown: declared location not uniquely identified in snapshot.')
+    if profile.get('ship'):
+        from .fleet_tools import command
+        try:lines.append(command(kb,'/maintenance',[profile['ship']]))
+        except ValueError:lines.append('Condition unknown: declared ship not uniquely identified in snapshot.')
     lines.extend(goal_guidance(profile.get('goal','')) or ['Set a goal using /profile-set goal | mining (or another activity). Verify current state in game.'])
     return '\n'.join(lines)

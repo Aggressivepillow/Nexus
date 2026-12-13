@@ -149,13 +149,16 @@ class Window(QWidget):
         button(dl,'Check selected local model',self.check_model)
         button(dl,'Export category fingerprints',self.export_manifest)
         button(dl,'Apply verified category delta',self.verified_delta)
-        button(dl,'Export Wiki vehicle patch update (internet)',self.export_wiki_update)
+        button(dl,'Export Wiki category patch update (internet)',self.export_wiki_update)
+        button(dl,'Export crew board (contains player names)',self.export_crew_file)
+        button(dl,'Review shared crew board',self.review_crew_file)
         planner=QWidget(); tabs.addTab(planner,'Planner'); pl=QFormLayout(planner)
         self.plan_kind=QComboBox()
         self.plan_examples=[('Stock resource audit','/resources','Gladius'),('Check component fit','/check-fit','Gladius | hardpoint_power_plant | PowerPlant | Regulus'),('Save directed route leg','/leg-set','Aberdeen | Hurston | 5'),('Remove directed route leg','/leg-remove','Aberdeen | Hurston'),('List saved legs','/legs',''),('Plan route','/navigate','Aberdeen | Hurston'),('Save manual mission task','/task-set','Salvage | 20 | 10000'),('Remove mission task','/task-remove','Salvage'),('List tasks','/tasks',''),('Plan itinerary','/itinerary','60'),('Assign crew','/crew-set','Pilot | Player'),('Remove crew assignment','/crew-remove','Pilot'),('List crew','/crew',''),('Explore snapshot location','/explore','Aberdeen')]
         self.plan_examples += [('Create build draft','/build-create','My build | Gladius'),('Save candidate part','/build-set','My build | port | type | component'),('Remove candidate part','/build-remove','My build | port'),('Inspect build','/build-show','My build'),('List builds','/builds',''),('Delete build','/build-delete','My build'),('Combat estimate','/combat-model','1000 | 2000 | 100 | 50 | 10 | 20'),('Profit estimate','/profit','salvage | 10 | 100 | 0 | 20 | 30 | 90'),('Crew role guide','/crew-guide','pilot'),('Exploration rumor lead','/rumor','Aberdeen'),('Add journal note','/journal-add','Your note')]
         self.plan_examples += [('Generation combination search','/generation-plan','Gladius | 18 | 40')]
         self.plan_examples += [('Training topic','/training','pvp'),('Ship practice guide','/train-ship','Gladius'),('Save keybind reference','/keybind-set','Lights | Your key'),('List keybind references','/keybinds',''),('Record numeric faction standing','/standing-set','Faction | 0'),('Compare mission standing','/missions-standing','salvage'),('Community price spread (internet)','/market-spread','Gold | exact patch | 10 | 100000 | 500'),('Fuel leg estimate','/fuel-legs','100 | 20 | 50,40'),('Combined mission and trade estimate','/combo','10000 | 1000 | 500 | 30')]
+        self.plan_examples += [('List item categories','/item-categories',''),('Inspect numeric equipment fields','/item-fields','Shield'),('Rank equipment by field','/item-find','Shield | shield.max_health | desc | 1 | exact patch'),('Compare equipment','/item-compare','Shield | first item | second item | shield.max_health'),('Save pledge record','/pledge-set','Pledge name | USD | 0 | owned'),('Pledge ledger','/pledges',''),('Estimate CCU difference','/ccu-estimate','50 | 100 | 0'),('Record organization','/org-set','Organization | Role'),('Record location concern','/threat-report','Aberdeen | medium | 30 | Your observation'),('Review location concern','/threats','Aberdeen'),('Record component condition','/condition-set','Gladius | Cooler | 90 | 50'),('Maintenance reminders','/maintenance','Gladius'),('Record crew readiness','/crew-ready','Pilot | ready'),('Crew readiness board','/crew-board',''),('Combined route earnings','/trip-estimate','Aberdeen | Hurston | 10000 | 1000 | 500 | 30'),('Personality event callout','/callout','ready')]
         self.plan_kind.addItems([x[0] for x in self.plan_examples]); pl.addRow('Advisor',self.plan_kind)
         self.plan_args=QLineEdit(); self.plan_args.setMaxLength(500); pl.addRow('Arguments',self.plan_args)
         def set_example(index):
@@ -183,13 +186,26 @@ class Window(QWidget):
         if path:
             self.tabs.setCurrentIndex(0); self.run_job(lambda:replay_file(path))
     def export_wiki_update(self):
-        from .wiki_refresh import export_vehicle_delta
-        version,ok=QInputDialog.getText(self,'Wiki vehicle update','Exact Wiki game-version code:')
+        from .wiki_refresh import export_categories_delta
+        version,ok=QInputDialog.getText(self,'Wiki category update','Exact Wiki game-version code:')
         if not ok:return
-        path,_=QFileDialog.getSaveFileName(self,'Export vehicle update for review','vehicles-delta.json','JSON (*.json)')
+        categories,ok=QInputDialog.getText(self,'Categories','Comma-separated: ships, missions, locations, items_Shield (up to 10):')
+        if not ok:return
+        selected=[x.strip() for x in categories.split(',') if x.strip()]
+        path,_=QFileDialog.getSaveFileName(self,'Export category update for review','wiki-delta.json','JSON (*.json)')
         if not path:return
-        if QMessageBox.question(self,'Request community data?','This fetches vehicle records only. No existing database changes; component data may remain older. Continue?')!=QMessageBox.StandardButton.Yes:return
-        self.run_job(lambda:export_vehicle_delta(self.kb,version.strip(),path),self.diagnostics.setPlainText)
+        if QMessageBox.question(self,'Request community data?','This fetches the selected community data categories. No existing database changes; other categories may remain older. Continue?' )!=QMessageBox.StandardButton.Yes:return
+        self.run_job(lambda:export_categories_delta(self.kb,selected,version.strip(),path),self.diagnostics.setPlainText)
+    def export_crew_file(self):
+        from .fleet_tools import export_crew_board
+        path,_=QFileDialog.getSaveFileName(self,'Share manual crew assignments','crew-board.json','JSON (*.json)')
+        if not path:return
+        if QMessageBox.question(self,'Export player names?','The export includes your entered crew names and readiness. Share only with intended recipients. Continue?')!=QMessageBox.StandardButton.Yes:return
+        self.run_job(lambda:export_crew_board(self.kb,path),self.diagnostics.setPlainText)
+    def review_crew_file(self):
+        from .fleet_tools import review_crew_board
+        path,_=QFileDialog.getOpenFileName(self,'Review shared crew board','','JSON (*.json)')
+        if path:self.run_job(lambda:review_crew_board(path),self.diagnostics.setPlainText)
     def import_hangar_file(self):
         from .player_tools import import_hangar
         path,_=QFileDialog.getOpenFileName(self,'Select normalized hangar export','','JSON (*.json)')
@@ -463,7 +479,10 @@ class Window(QWidget):
     def show_alert(self,message):
         if self.sender() is self.watcher and self.alerts.isChecked():
             self.output.appendPlainText('Notice: '+message)
-            if self.speak_alerts.isChecked() and self.speech.state()==QProcess.ProcessState.NotRunning and not (self.neural and self.neural.active):self.speak(message)
+            if self.speak_alerts.isChecked() and self.speech.state()==QProcess.ProcessState.NotRunning and not (self.neural and self.neural.active):
+                from .fleet_tools import callout
+                kind='disconnect' if message.startswith('Log reports disconnect') else 'build' if message.startswith('Observed game build') else None
+                self.speak((callout(kind,self.persona.currentText())+' ' if kind else '')+message)
     def stop_watch(self):
         if self.watcher:
             self.watcher.requestInterruption()

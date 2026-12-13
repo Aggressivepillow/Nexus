@@ -154,8 +154,12 @@ def manual_plan(kb, verb, args):
                 budget=number(args[0],0.01,1440); ordered,blocked,left=schedule(tasks,budget)
                 return 'Greedy manual itinerary (not optimal or live):\n'+'\n'.join(f'{i}. {n}: {m:g} min; {r:g} UEC' for i,(n,m,r,p) in enumerate(ordered,1))+f'\nTotal net estimate: {sum(t[2] for t in ordered):g} UEC; time remaining: {left:g} min.\nUnscheduled (budget/dependency): '+(', '.join(blocked) or 'none')
         if verb=='/crew-set' and len(args)==2:
+            db.execute('CREATE TABLE IF NOT EXISTS crew_readiness (role TEXT PRIMARY KEY, player TEXT NOT NULL, state TEXT NOT NULL, observed REAL NOT NULL)')
+            db.execute('DELETE FROM crew_readiness WHERE role=?',(label(args[0]),))
             db.execute('INSERT OR REPLACE INTO plan_crew VALUES (?,?)',tuple(map(label,args)));return 'Saved local crew assignment; no shared session or automatic invitation.'
         if verb=='/crew-remove' and len(args)==1:
+            db.execute('CREATE TABLE IF NOT EXISTS crew_readiness (role TEXT PRIMARY KEY, player TEXT NOT NULL, state TEXT NOT NULL, observed REAL NOT NULL)')
+            db.execute('DELETE FROM crew_readiness WHERE role=?',(label(args[0]),))
             db.execute('DELETE FROM plan_crew WHERE role=?',(label(args[0]),));return 'Crew assignment removed.'
         if verb=='/crew' and not args: return 'Local crew assignments:\n'+'\n'.join(f'{r}: {p}' for r,p in db.execute('SELECT * FROM plan_crew ORDER BY role'))
     return HELP
