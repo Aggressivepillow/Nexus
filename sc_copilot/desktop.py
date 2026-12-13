@@ -102,6 +102,8 @@ class Window(QWidget):
         overlay_layout=QVBoxLayout(self.overlay); self.overlay_text=QLabel(self.context); self.overlay_text.setWordWrap(True); overlay_layout.addWidget(self.overlay_text)
         button(ol,'Import normalized hangar JSON',self.import_hangar_file)
         button(ol,'Export session journal (JSON)',self.export_session_file)
+        button(ol,'Replay historical log',self.replay_log)
+        button(ol,'Synthetic replay demo',lambda:self.run_command('/demo'))
         button(ol,'Daily briefing',lambda:self.run_command('/daily-briefing'))
         button(ol,'Show / hide companion overlay',self.toggle_overlay,False); ol.addStretch()
         settings_tab=QWidget(); scroll=QScrollArea(); scroll.setWidgetResizable(True); scroll.setWidget(settings_tab); tabs.addTab(scroll,'Settings'); form=QFormLayout(settings_tab)
@@ -121,7 +123,7 @@ class Window(QWidget):
         piper_pick=QPushButton('Choose trusted piper.exe'); piper_pick.clicked.connect(self.select_piper); form.addRow(piper_pick)
         self.piper_model=QLineEdit(settings['piper_model']); form.addRow('Default neural .onnx voice',self.piper_model)
         self.piper_personas={}
-        for name in ('balanced','military','technical','immersive'):
+        for name in PERSONAS:
             field=QLineEdit(settings['piper_'+name]); field.setPlaceholderText('Optional local .onnx path'); self.piper_personas[name]=field; form.addRow(name.title()+' neural voice',field)
         self.audio_output=QComboBox(); self.audio_output.addItem('System default',None); form.addRow('Neural audio output',self.audio_output)
         refresh_audio=QPushButton('Refresh output devices'); refresh_audio.clicked.connect(self.refresh_outputs); form.addRow(refresh_audio)
@@ -129,7 +131,9 @@ class Window(QWidget):
         self.volume=QSpinBox(); self.volume.setRange(0,100); self.volume.setValue(settings['volume']); form.addRow('Volume',self.volume)
         self.speak_replies=QCheckBox('Speak AI/advisor replies'); self.speak_replies.setChecked(settings['speak_replies']); form.addRow(self.speak_replies)
         self.speak_alerts=QCheckBox('Speak enabled game notifications'); self.speak_alerts.setChecked(settings['speak_alerts']); form.addRow(self.speak_alerts)
-        test=QPushButton('Test voice'); test.clicked.connect(lambda:self.speak('Co-pilot voice systems online.')); form.addRow(test)
+        test=QPushButton('Test voice'); test.clicked.connect(self.personality_sample); form.addRow(test)
+        pilot_sample=QPushButton('Crew demo — pilot (balanced voice)'); pilot_sample.clicked.connect(lambda:self.speak('Pilot: Confirm ready for departure.',persona='balanced')); form.addRow(pilot_sample)
+        gunner_sample=QPushButton('Crew demo — gunner (military voice)'); gunner_sample.clicked.connect(lambda:self.speak('Gunner: Station check complete in this demo.',persona='military')); form.addRow(gunner_sample)
         profile=preferences(self.kb)
         self.persona=QComboBox(); self.persona.addItems(list(PERSONAS)); self.persona.setCurrentText(profile.get('persona','balanced')); form.addRow('Personality',self.persona)
         self.performance=QComboBox(); self.performance.addItems(['light','balanced','quality','offline']); self.performance.setCurrentText(profile.get('performance','light')); form.addRow('Performance',self.performance)
@@ -145,11 +149,13 @@ class Window(QWidget):
         button(dl,'Check selected local model',self.check_model)
         button(dl,'Export category fingerprints',self.export_manifest)
         button(dl,'Apply verified category delta',self.verified_delta)
+        button(dl,'Export Wiki vehicle patch update (internet)',self.export_wiki_update)
         planner=QWidget(); tabs.addTab(planner,'Planner'); pl=QFormLayout(planner)
         self.plan_kind=QComboBox()
         self.plan_examples=[('Stock resource audit','/resources','Gladius'),('Check component fit','/check-fit','Gladius | hardpoint_power_plant | PowerPlant | Regulus'),('Save directed route leg','/leg-set','Aberdeen | Hurston | 5'),('Remove directed route leg','/leg-remove','Aberdeen | Hurston'),('List saved legs','/legs',''),('Plan route','/navigate','Aberdeen | Hurston'),('Save manual mission task','/task-set','Salvage | 20 | 10000'),('Remove mission task','/task-remove','Salvage'),('List tasks','/tasks',''),('Plan itinerary','/itinerary','60'),('Assign crew','/crew-set','Pilot | Player'),('Remove crew assignment','/crew-remove','Pilot'),('List crew','/crew',''),('Explore snapshot location','/explore','Aberdeen')]
         self.plan_examples += [('Create build draft','/build-create','My build | Gladius'),('Save candidate part','/build-set','My build | port | type | component'),('Remove candidate part','/build-remove','My build | port'),('Inspect build','/build-show','My build'),('List builds','/builds',''),('Delete build','/build-delete','My build'),('Combat estimate','/combat-model','1000 | 2000 | 100 | 50 | 10 | 20'),('Profit estimate','/profit','salvage | 10 | 100 | 0 | 20 | 30 | 90'),('Crew role guide','/crew-guide','pilot'),('Exploration rumor lead','/rumor','Aberdeen'),('Add journal note','/journal-add','Your note')]
         self.plan_examples += [('Generation combination search','/generation-plan','Gladius | 18 | 40')]
+        self.plan_examples += [('Training topic','/training','pvp'),('Ship practice guide','/train-ship','Gladius'),('Save keybind reference','/keybind-set','Lights | Your key'),('List keybind references','/keybinds',''),('Record numeric faction standing','/standing-set','Faction | 0'),('Compare mission standing','/missions-standing','salvage'),('Community price spread (internet)','/market-spread','Gold | exact patch | 10 | 100000 | 500'),('Fuel leg estimate','/fuel-legs','100 | 20 | 50,40'),('Combined mission and trade estimate','/combo','10000 | 1000 | 500 | 30')]
         self.plan_kind.addItems([x[0] for x in self.plan_examples]); pl.addRow('Advisor',self.plan_kind)
         self.plan_args=QLineEdit(); self.plan_args.setMaxLength(500); pl.addRow('Arguments',self.plan_args)
         def set_example(index):
@@ -168,6 +174,22 @@ class Window(QWidget):
             self.tray.setContextMenu(menu); self.tray.activated.connect(lambda reason:self.showNormal() if reason==QSystemTrayIcon.ActivationReason.Trigger else None); self.tray.show()
         self.output.appendPlainText('Import a knowledge snapshot under Operations. Use Ollama or offline advisors. Voice is opt-in; select a local Whisper model folder under Settings. No audio is saved. /help lists commands.')
 
+    def personality_sample(self):
+        from .training import LINES
+        self.speak(LINES[self.persona.currentText()])
+    def replay_log(self):
+        from .replay import replay_file
+        path,_=QFileDialog.getOpenFileName(self,'Select historical log excerpt (no live alerts)','','Logs (*.log *.txt)')
+        if path:
+            self.tabs.setCurrentIndex(0); self.run_job(lambda:replay_file(path))
+    def export_wiki_update(self):
+        from .wiki_refresh import export_vehicle_delta
+        version,ok=QInputDialog.getText(self,'Wiki vehicle update','Exact Wiki game-version code:')
+        if not ok:return
+        path,_=QFileDialog.getSaveFileName(self,'Export vehicle update for review','vehicles-delta.json','JSON (*.json)')
+        if not path:return
+        if QMessageBox.question(self,'Request community data?','This fetches vehicle records only. No existing database changes; component data may remain older. Continue?')!=QMessageBox.StandardButton.Yes:return
+        self.run_job(lambda:export_vehicle_delta(self.kb,version.strip(),path),self.diagnostics.setPlainText)
     def import_hangar_file(self):
         from .player_tools import import_hangar
         path,_=QFileDialog.getOpenFileName(self,'Select normalized hangar export','','JSON (*.json)')
@@ -314,7 +336,7 @@ class Window(QWidget):
         if text.startswith('Operation failed:'):self.voice_status.setText(text); return
         if not text:self.voice_status.setText('No speech detected.'); return
         self.question.setText(text); self.tabs.setCurrentIndex(0); self.question.setFocus(); self.voice_status.setText('Review transcription and press Ask to send.')
-    def speak(self,text):
+    def speak(self,text,persona=None):
         if self.wake_armed or self.recorder.stream is not None or (self.voice_worker and self.voice_worker.isRunning()):return
         self.stop_speech()
         try:
@@ -323,7 +345,7 @@ class Window(QWidget):
                 if self.neural is None:
                     self.neural=NeuralPlayback(self); self.neural.status.connect(self.voice_status.setText)
                 voices={'piper_model':self.piper_model.text(),**{'piper_'+name:field.text() for name,field in self.piper_personas.items()}}
-                self.neural.start(self.piper_executable.text(),model_for_persona(voices,self.persona.currentText()),text,self.volume.value(),self.rate.value(),self.audio_output.currentData()); return
+                self.neural.start(self.piper_executable.text(),model_for_persona(voices,persona or self.persona.currentText()),text,self.volume.value(),self.rate.value(),self.audio_output.currentData()); return
             program,args=speech_command(); self.speech_payload=speech_request(text,self.voice.text(),self.rate.value(),self.volume.value()); self.speech.start(program,args)
         except Exception as exc:self.voice_status.setText(str(exc))
     def send_speech(self):

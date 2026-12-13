@@ -66,7 +66,10 @@ def route_question(kb, question, profile):
     from .gameplay import command
     q=question.lower().strip(); cmd=None
     if len(q)>2000 or '|' in q or '\n' in q: return None
-    if re.fullmatch(r'(?:show|list|what is in|what.s in) (?:me )?(?:my )?hangar[?.]?',q): cmd='/hangar'
+    if q in ('go dark','lights out','stealth mode'): cmd='/training stealth'
+    elif q in ('lights on','lights off','ship lights on','ship lights off'): cmd='/training lights'
+    elif q in ('missile defense','missile warning'): cmd='/training missile defense'
+    elif re.fullmatch(r'(?:show|list|what is in|what.s in) (?:me )?(?:my )?hangar[?.]?',q): cmd='/hangar'
     elif re.fullmatch(r'(?:show|list|what is in|what.s in) (?:me )?(?:my )?inventory[?.]?',q): cmd='/inventory'
     else:
         names=ship_names(kb,question,profile)

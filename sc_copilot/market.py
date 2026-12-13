@@ -25,17 +25,22 @@ def format_prices(rows, commodity):
     return '\n'.join(lines+['Check stock, demand, legality, route feasibility and patch before trading. Source: https://uexcorp.space/'])
 
 
-def prices(commodity):
+def fetch_prices(commodity):
     if not commodity.strip() or len(commodity)>100:
         raise ValueError('Enter a commodity name of 1–100 characters.')
     request=urllib.request.Request(URL+'?'+urlencode({'commodity_name':commodity}),headers={'Accept':'application/json','User-Agent':'SC-CoPilot/0.2'})
-    try:
-        with urllib.request.urlopen(request,timeout=15) as response:
-            raw=response.read(8*1024*1024+1)
-        if len(raw)>8*1024*1024: raise ValueError('Market response too large.')
-        payload=json.loads(raw)
-        if not isinstance(payload,dict) or payload.get('status') not in ('ok','success',1) or not isinstance(payload.get('data'),list):
-            raise ValueError('Unexpected market response.')
-        return format_prices(payload['data'],commodity)
+    from .core import NoRedirect
+    opener=urllib.request.build_opener(NoRedirect())
+    with opener.open(request,timeout=15) as response:
+        raw=response.read(8*1024*1024+1)
+    if len(raw)>8*1024*1024: raise ValueError('Market response too large.')
+    payload=json.loads(raw)
+    if not isinstance(payload,dict) or payload.get('status') not in ('ok','success',1) or not isinstance(payload.get('data'),list):
+        raise ValueError('Unexpected market response.')
+    return payload['data']
+
+
+def prices(commodity):
+    try: return format_prices(fetch_prices(commodity),commodity)
     except (OSError,ValueError) as exc:
         return f'UEX unavailable ({type(exc).__name__}); no live prices provided. Use /trade with manually verified quotes.'

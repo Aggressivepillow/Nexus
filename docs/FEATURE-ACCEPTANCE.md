@@ -4,9 +4,9 @@ Baseline: uploaded 95-line feature checklist; supported runtime only. Browser-sp
 
 ## Coverage counts
 
-- Implemented: 22
-- Partial: 41
-- Missing: 15
+- Implemented: 26
+- Partial: 50
+- Missing: 2
 - Desktop equivalent: 9
 - Gated / deferred: 8
 
@@ -29,35 +29,35 @@ Baseline: uploaded 95-line feature checklist; supported runtime only. Browser-sp
 | F013 | Full Galactapedia + Comm-Links lore | Partial | Supplied lore records indexed; completeness/current rights not validated. |
 | F014 | Item finder (highest damage, best regen shields, stealth armor, etc.) | Partial | Weapon/shield/regen ranking; generalized item field search and stealth armor missing. |
 | F015 | Price & best deal finder (live UEX commodity prices) | Partial | UEX prices ranked per terminal; live endpoint unverified. |
-| F016 | Ship analysis + live update function for new patches | Partial | Ship stats and verified snapshot updates; no automatic patch harvest. |
+| F016 | Ship analysis + live update function for new patches | Partial | Version-pinned paginated Wiki vehicle-only delta export; full automatic patch refresh pending. |
 | F017 | Deep parameters (missiles, shields, power, cooling, etc.) | Partial | Power/cooling, ship/hardpoint and some weapon data; missing reliable parameters. |
 | F018 | Deeply customizable personality system (formality, humor, verbosity, confidence, role flavor) | Implemented | Persistent five trait settings via explicit profile commands; prompt tuning, not model calibration. |
 | F019 | Presets: Abathur, military, cyberpunk, casual, engineer, veteran, netrunner | Implemented | All requested named presets available; original wording, no voice cloning. |
-| F020 | Iconic lines system (flight combat lingo, Warhammer-style, naval/pilot signs) | Missing | Context-specific original iconic phrase library not implemented. |
-| F021 | Voice samples for multiple personalities | Missing | No generated personality audio samples in supported application. |
+| F020 | Iconic lines system (flight combat lingo, Warhammer-style, naval/pilot signs) | Partial | Original persona phrase library and selectable spoken sample; context-triggered phrases not yet integrated. |
+| F021 | Voice samples for multiple personalities | Partial | Selectable sample for all ten presets using configured local voice; playback not hardware-tested. |
 | F022 | Voice playback speed control (web UI) | Desktop equivalent | Native speech rate control; browser slider retired. |
 | F023 | Browser-based voice input (Web Speech API) | Desktop equivalent | Local desktop Whisper input replaces Web Speech API. |
-| F024 | Multi-crew voice synthesis sample (pilot + gunner) | Missing | Multivoice pilot/gunner synthesis demo missing. |
-| F025 | Voice personality tuning system | Partial | Windows/Piper voices and settings; per-persona Piper mappings for original four presets only. |
+| F024 | Multi-crew voice synthesis sample (pilot + gunner) | Partial | Separate pilot/gunner preview buttons and scripted dialogue; no automatic multivoice sequence or recorded samples. |
+| F025 | Voice personality tuning system | Partial | All ten presets have optional Piper voice mappings, with global speed and volume; Windows audio validation pending. |
 | F026 | Damage assessment (weapon alpha vs target shield HP) | Partial | Combat calculator supports idealized shield break; confirm actual snapshot inputs. |
-| F027 | Combat training mode (tips for fighting specific ships) | Partial | Ship comparison and combat calculations; training curriculum incomplete. |
-| F028 | FPS vs ship/vehicle advice (railguns, rocket launchers, etc.) | Missing | Dedicated in-game FPS-vs-vehicle advisor missing. |
-| F029 | PvP combat guide + training drills | Missing | Dedicated PvP drill library missing; archived guide is not runtime feature. |
+| F027 | Combat training mode (tips for fighting specific ships) | Partial | Ship snapshot practice guide and PvP drill; tailored counter analysis and current patch validation pending. |
+| F028 | FPS vs ship/vehicle advice (railguns, rocket launchers, etc.) | Partial | In-game-only FPS/vehicle practice guidance; no verified weapon-specific damage comparison. |
+| F029 | PvP combat guide + training drills | Partial | Arena Commander practice drill; expanded curriculum and game testing pending. |
 | F030 | Ship-specific recommended loadouts | Partial | Fit candidates, custom builds; complete in-game compatibility unverified. |
-| F031 | Role-based configuration advice | Partial | Combat/sustain/stealth candidate profiles; expanded role guidance missing. |
-| F032 | Power management advice | Partial | Generation resource audit, no live allocation simulation. |
-| F033 | Missile defense guidance | Missing | Dedicated missile defense advisor missing. |
-| F034 | Stealth mode (power management, low-signature advice, behavior tips) | Partial | Stealth candidate optimization; no live signature or automatic game changes. |
-| F035 | "Go dark" / "lights out" stealth association | Missing | Natural-language aliases for stealth checklist missing. |
-| F036 | Ship lights on/off | Gated / deferred | Read-only design; no automated game lighting actions. Manual guidance can be added. |
-| F037 | Self-destruct mode with confirmation protocol | Gated / deferred | No execution; no automated self-destruct. Manual information only if implemented. |
+| F031 | Role-based configuration advice | Partial | Role guidance for several professions; full fit optimization pending. |
+| F032 | Power management advice | Partial | Power management checklist and stock generation audit; no live allocation simulation. |
+| F033 | Missile defense guidance | Partial | Missile warning and countermeasure checklist; patch-specific behavior unverified. |
+| F034 | Stealth mode (power management, low-signature advice, behavior tips) | Partial | Stealth guidance and candidate optimization; no live signature or game changes. |
+| F035 | "Go dark" / "lights out" stealth association | Implemented | Exact natural language stealth aliases route to read-only checklist. |
+| F036 | Ship lights on/off | Gated / deferred | Manual lighting guidance now available; no automated game controls. |
+| F037 | Self-destruct mode with confirmation protocol | Gated / deferred | Manual confirmation/cancel information; co-pilot never initiates self-destruct. |
 | F038 | Automatic post-combat systems check | Partial | Manual systems-check command; no confirmed post-combat marker. |
 | F039 | Live UEX public trade data integration | Partial | UEX explicit request implemented; live validation pending. |
-| F040 | UEX route optimizer | Missing | Live trade-route optimizer missing. |
-| F041 | Route planner with long-distance refueling suggestions | Partial | Manual route graph; no validated refueling graph. |
+| F040 | UEX route optimizer | Partial | Patch-filtered reported terminal price spreads with stock/demand, budget, fees and capacity; no confirmed navigation or live validation. |
+| F041 | Route planner with long-distance refueling suggestions | Partial | Manual fuel-per-leg estimates and suggested stop points; actual refuel access and route graph unverified. |
 | F042 | Mission efficiency advisor (chaining missions) | Partial | Manual prerequisites and greedy itinerary; no automatic discovery. |
-| F043 | Reputation-aware mission recommendations | Partial | Manual reputation records; not mapped to verified mission gates. |
-| F044 | Commodity + mission combo planner | Missing | Combined commodity and mission planner missing. |
+| F043 | Reputation-aware mission recommendations | Partial | Player-declared numeric standing compared to snapshot faction bounds/tier lower thresholds; upper tier and full eligibility unverified. |
+| F044 | Commodity + mission combo planner | Partial | Combined mission/trade net and hourly calculation using manual assumptions; no automated mission-route matching. |
 | F045 | Jobs / professions advisor (mining, salvage, bounty, hacking, medical, towing, hauling, exploration) | Implemented | Ten local profession checklists, not patch-verified mission mechanics. |
 | F046 | Game.log parsing (quantum, cargo, weapons, power, missile locks, shields, etc.) | Partial | Build/login/disconnect markers only, broader fields pending verified fixtures. |
 | F047 | Advanced telemetry parser (shield %, power pips, IR signature, fuel %, hull damage location, missile type, overheat, quantum state) | Gated / deferred | Advanced fields require real supported data; never infer shield/fuel from unrelated logs. |
@@ -68,8 +68,8 @@ Baseline: uploaded 95-line feature checklist; supported runtime only. Browser-sp
 | F052 | Background Game.log watcher notes | Implemented | Background watcher and optional journal of recognized events. |
 | F053 | Full action/command system (50+ ship, combat, power, FPS, and UI commands) | Gated / deferred | No automatic game-control actions in supported runtime; legacy code archived. |
 | F054 | Real keypress execution via pyautogui | Gated / deferred | Real keypress injection disabled pending game terms/compatibility decision. |
-| F055 | Custom keybind profile | Missing | Manual keybind profile reference not implemented. |
-| F056 | Persistent custom keybinds | Missing | Persistent manual keybind reference not implemented. |
+| F055 | Custom keybind profile | Implemented | Persistent read-only manual action/key reference; no game controls sent. |
+| F056 | Persistent custom keybinds | Implemented | Local SQLite keybind references can be saved, listed and removed. |
 | F057 | Voice macros | Gated / deferred | Voice game-action macros disabled; voice advisor commands supported through review. |
 | F058 | Local keybind execution stub | Gated / deferred | No execution stub in supported runtime; legacy archive is not a feature. |
 | F059 | Persistent hangar & inventory system | Implemented | Local persistent hangar and inventory. |
@@ -89,7 +89,7 @@ Baseline: uploaded 95-line feature checklist; supported runtime only. Browser-sp
 | F073 | Windows launcher (.bat) | Desktop equivalent | Installer Start menu shortcut replaces .bat; original archived. |
 | F074 | EXE / installer support (PyInstaller + Inno Setup) | Implemented | Successful Windows build #2 for prior commit; rebuild required for new features. |
 | F075 | Health check | Implemented | Diagnostics workspace and privacy-minimal report. |
-| F076 | Demo / log replay mode | Missing | Dedicated safe demo/replay UI missing. |
+| F076 | Demo / log replay mode | Implemented | Native file picker for bounded historical marker replay and synthetic demo; no changes to live state. |
 | F077 | Session export | Implemented | Explicit session journal JSON export; excludes chat/raw game logs. |
 | F078 | Overlay mode notes | Implemented | Native independent overlay; docs and runtime check pending. |
 | F079 | Companion window notes | Implemented | Native companion window; no game injection. |
@@ -103,12 +103,12 @@ Baseline: uploaded 95-line feature checklist; supported runtime only. Browser-sp
 | F087 | Claim timers | Implemented | Manual claim countdown with user-entered duration; no server sync. |
 | F088 | After-action summary / voice debrief | Partial | Journal debrief and normal voice output; no automatic event-triggered debrief. |
 | F089 | Multi-crew framework + shared state | Partial | Local crew roster and role checklists; no cross-device shared state. |
-| F090 | Maintenance systems knowledge (engineering terminals, RMC, component wear) | Missing | Dedicated maintenance/engineering mechanics knowledge audit missing. |
+| F090 | Maintenance systems knowledge (engineering terminals, RMC, component wear) | Partial | Engineering, component condition and repair/RMC checklist; patch-specific maintenance mechanics unverified. |
 | F091 | Additional gameplay systems (racing, medical, data running, fuel, boarding, base building, insurance, group/org play, seasonal events) | Partial | Some profession guides and snapshot search; listed mechanics not exhaustively validated. |
 | F092 | Less-explored areas (FPS combat depth, quantum precision, economy loops, ship systems interaction, org tools, patch automation, audio/visual cues, player-driven markets) | Partial | General knowledge retrieval; dedicated subsystem coverage incomplete. |
 | F093 | Hint / rumor mode (later renamed Explore Mode) | Implemented | Persistent Explore preference and sourced rumor command. |
 | F094 | Persistent session memory | Implemented | Conversation history and optional session journal stored locally. |
-| F095 | Community data hooks | Partial | Verified HTTPS imports and UEX hooks; automated external data refresh missing. |
+| F095 | Community data hooks | Partial | Version-pinned vehicle refresh export, verified snapshot imports and UEX hooks; live validation and other categories pending. |
 
 ## Acceptance gates
 
@@ -117,3 +117,7 @@ Baseline: uploaded 95-line feature checklist; supported runtime only. Browser-sp
 - Do not enable automated game inputs or claim unverified telemetry; first establish permitted integration and real fixtures.
 - Treat live APIs, source completeness, model outputs, audio hardware and patch-specific behavior as unverified until exercised.
 - Revisit partial and missing items before declaring feature completion.
+
+## Priority batch evidence
+
+105 local passing tests, one Qt skip. Live UEX and Wiki endpoint execution, Windows desktop/audio tests, multi-user state sharing and full automatic knowledge acquisition remain outstanding. No new installer compiled. Wiki API vehicle pagination and UEX commodity-price field documentation reviewed; fixture-based integration tests only.

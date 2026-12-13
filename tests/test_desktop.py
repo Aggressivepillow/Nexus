@@ -24,7 +24,7 @@ class DesktopTests(unittest.TestCase):
             self.assertFalse(w.hotkey_enabled.isChecked())
             self.assertFalse(w.journal_enabled.isChecked())
             self.assertFalse(w.overlay.isVisible())
-            self.assertEqual(w.plan_kind.count(),26)
+            self.assertEqual(w.plan_kind.count(),35)
             self.assertFalse(w.neural_enabled.isChecked())
             self.assertEqual(w.plan_args.text(),'')
             w.close(); app.processEvents()
