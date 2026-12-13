@@ -79,7 +79,8 @@ TOOLS={'ship':('/ship',1,1),'compare':('/compare',2,5),'loadout':('/loadout',1,1
 
 def parse_plan(raw):
     if not isinstance(raw,str) or len(raw)>8192:raise ValueError('Invalid tool plan.')
-    obj=json.loads(raw)
+    from .core import strict_small_json
+    obj=strict_small_json(raw)
     if not isinstance(obj,dict) or set(obj)!={'calls'} or not isinstance(obj['calls'],list) or len(obj['calls'])>3:raise ValueError('Invalid tool plan structure.')
     plan=[]
     for call in obj['calls']:

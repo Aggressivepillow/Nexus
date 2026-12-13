@@ -18,14 +18,8 @@ def scalar(value, maximum=1e9):
 def decode(raw):
     if len(raw) > 32768:
         raise ValueError('Scenario input exceeds 32 KiB.')
-    def unique(pairs):
-        result = {}
-        for key, value in pairs:
-            if key in result:
-                raise ValueError('Duplicate JSON field.')
-            result[key] = value
-        return result
-    return json.loads(raw, object_pairs_hook=unique)
+    from .core import strict_small_json
+    return strict_small_json(raw)
 
 
 def simulate(obj):

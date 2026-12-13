@@ -92,6 +92,8 @@ def route_question(kb, question, profile):
                 mode='stealth' if 'stealth' in q else 'sustain' if 'sustain' in q else 'combat'
                 cmd=f'/fit {names[0]} | {mode}'
             else: cmd='/loadout '+names[0]
+        elif len(names)==1 and re.fullmatch(r'(?:show (?:me )?)?(?:recorded )?(?:signatures? (?:for|of) .+|.+ signatures?)[?.]?',q): cmd='/ship-signatures '+names[0]
+        elif len(names)==1 and re.fullmatch(r'(?:show (?:me )?)?(?:redundancy (?:for|of) .+|.+ redundancy)[?.]?',q): cmd='/redundancy '+names[0]
         elif len(names)==1 and re.search(r'\b(maintenance|condition|repair reminders)\b',q): cmd='/maintenance '+names[0]
         elif len(names)==1 and re.search(r'\b(power budget|cooling budget|resource audit)\b',q): cmd='/resources '+names[0]
         elif len(names)==1 and re.search(r'\b(stats|statistics|specifications|specs)\b',q): cmd='/ship '+names[0]

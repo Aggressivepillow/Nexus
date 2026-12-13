@@ -137,10 +137,26 @@ def hangar(kb, action, args):
 HELP = '/status; /briefing; /profile; /profile-set ship|location|goal|persona|performance (use one key then | value); /profile-clear; /ship name; /compare name | name; /loadout name; /rank weapon|shield|regen | size; /missions keyword; /mining size; /salvage size; /trade capacity | budget | buy | sell | fees; /hangar; /hangar-add ship | location; /hangar-remove ID; /inventory; /inventory-set item | quantity; /route origin | destination; /prices commodity (internet request to UEX); /fit ship | combat/sustain/stealth; /combat attacker | target; /efficiency keyword'
 
 
+# The final argument of these commands is JSON; literal pipes inside its strings
+# are data, not argument separators. All non-JSON commands keep the old grammar.
+JSON_TAILS = {'/engineering-save':1,'/engineering-optimize':0,
+              '/configuration-check':1,'/configuration-save':2,'/shared-capacitor':0,
+              '/configuration-route':3,'/mission-chain':0,'/cargo-basket':0,'/equipment-budget':0}
+
+
+def split_args(verb, tail):
+    if not tail.strip():return []
+    if verb in JSON_TAILS:return [s.strip() for s in tail.split('|',JSON_TAILS[verb])]
+    return [s.strip() for s in tail.split('|')]
+
+
 def command(kb, question):
     if not question.startswith('/'): return None
     verb, _, tail = question.strip().partition(' ')
-    args = [s.strip() for s in tail.split('|')] if tail.strip() else []
+    args = split_args(verb,tail)
+    if verb=='/planner-help':
+        from .planner_catalog import help_text
+        return help_text(tail.strip())
     try:
         from .operations import command as plan_command, HELP as PLAN_HELP
         from .advanced import command as advanced_command, HELP as ADVANCED_HELP
@@ -175,7 +191,7 @@ def command(kb, question):
             if result is not None: return result
         player=player_command(kb,verb,args)
         if player is not None: return player
-        if verb=='/help': return ECONOMY_HELP+'; '+REPORT_HELP+'; '+CONFIG_HELP+'; '+SIGNATURE_HELP+'; '+WEAPON_HELP+'; '+REDUNDANCY_HELP+'; '+JOINT_HELP+'; '+SHIP_HELP+'; '+ENGINEERING_HELP+'; '+SPRINT_HELP+'; /profile-set tools | on/off; /profile-set memory | on/off; '+COMPLETION_HELP+'; '+CACHE_HELP+'; /remote-crew; '+FLEET_HELP+'; '+TRAIN_HELP+'; '+MISSION_HELP+'; /demo; '+PLAYER_HELP+'; '+HELP+'; '+PLAN_HELP+'; '+ADVANCED_HELP+'; /generation-plan ship | total power target | total cooling target'
+        if verb=='/help': return '/planner-help [search terms] — searchable planner catalog; '+ECONOMY_HELP+'; '+REPORT_HELP+'; '+CONFIG_HELP+'; '+SIGNATURE_HELP+'; '+WEAPON_HELP+'; '+REDUNDANCY_HELP+'; '+JOINT_HELP+'; '+SHIP_HELP+'; '+ENGINEERING_HELP+'; '+SPRINT_HELP+'; /profile-set tools | on/off; /profile-set memory | on/off; '+COMPLETION_HELP+'; '+CACHE_HELP+'; /remote-crew; '+FLEET_HELP+'; '+TRAIN_HELP+'; '+MISSION_HELP+'; /demo; '+PLAYER_HELP+'; '+HELP+'; '+PLAN_HELP+'; '+ADVANCED_HELP+'; /generation-plan ship | total power target | total cooling target'
         if verb=='/generation-plan':
             from .optimizer import generation_plan
             if len(args)!=3: raise ValueError('Use /generation-plan ship | power target | cooling target')

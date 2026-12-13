@@ -1,6 +1,6 @@
 # Release gate checklist — 0.8.0 preview
 
-Status: development preview. No production or anti-cheat approval. Windows and dependency/security verification remain release gates.
+Status: development preview. No production or anti-cheat approval. Windows and dependency/security verification are per-commit release gates. Run #6 passed at commit 14ec2dd; subsequent source changes require a new run. No stable release or personal acceptance has been approved.
 
 ## Build and verification
 1. In GitHub Actions select **Windows preview test and package**, Run workflow on the intended commit. This manual workflow may consume runner minutes. No automatic trigger. Inspect every step (pip check, unittest, pip-audit, package, frozen smoke, installer compile, checksums). Audit findings or infrastructure errors must be investigated; do not bypass a failure to distribute a stable release.
@@ -29,9 +29,13 @@ Status: development preview. No production or anti-cheat approval. Windows and d
 
 ## Continuation acceptance gates
 
-- Manual Windows workflow must run on the new commit; check 166-test suite (Qt required) and mandatory pip-audit. Local development has no Qt, pip-audit or Windows runtime. Do not confuse the previous v0.7.0 successful build with the new v0.8.0 source.
+- Manual Windows workflow must run on the new commit; check the entire current regression suite (Qt required) and mandatory pip-audit. Local development has no Qt, pip-audit or Windows runtime. Do not confuse Build #6 with later consolidation source.
 - Native crew sessions: verify both directions with two Windows machines on a private LAN, pinned keys, readiness changes, invalid key, interruption, cancellation, close, and restore guard. No delivery acknowledgement or public Internet listener. Local loopback success alone does not establish LAN/firewall behavior.
 - Knowledge: run the explicit provider probe, obtain current provider index for selected patch, export next missing details, inspect delta/checksum and apply to a disposable backup. Respect source terms and attribution; no bulk mirror or automatic application.
 - Engineering: follow manual examples in ENGINEERING-SCENARIOS.md and validate actual snapshot units, compatibility and game rules separately.
 - Local AI: compare quality-mode tool refinement against deterministic and light modes, include malformed plans and prompt injection; measure inference latency and FPS.
 - Security: targeted source review and local regression tests performed, not an independent code or penetration audit. Complete clean Windows dependency vulnerability scan, signed distribution review and permissions/backup/runtime checks before stable release.
+
+## Consolidation candidate
+
+Build #6 evidence: https://github.com/Aggressivepillow/sc-co-pilot/actions/runs/49171686092 (commit 14ec2dd9a9d6717eddbba15afb289d958fbeae56). 222 tests passed (26.03 s, none skipped), pip check and strict dependency audit passed; frozen startup, installer and artifact publication succeeded. Artifact 16699969610; archive SHA-256 reported by GitHub: fe811ce95980a391321082bb0a24baf67f81bb251ef7d4baae00cf2de30f1eb6. This digest is for the uploaded archive, not the installer EXE. No Authenticode signature. New source is still a preview: run the manual Windows workflow on the new commit before distributing it; do not rerun old SHA. Retain the baseline artifact while available; it is not a permanent release. See CONSOLIDATION.md for unresolved external and personal gates.

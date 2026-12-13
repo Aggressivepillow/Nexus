@@ -16,7 +16,7 @@ This unofficial Windows preview is a local companion, not an in-game HUD or veri
 - Operations: log monitor, knowledge import, profile, inventory, hangar, session journal, replay, independent companion window and opt-in local reminders. Use Find game log or Select log to opt in. Stop monitoring ends the watcher.
 - Settings: model, performance, personality, voice, optional model tools and older conversation retrieval. Light is a conservative starting point; it is not an FPS guarantee.
 - Diagnostics: readiness, local model check, privacy-minimal health report, explicit network requests, verified knowledge updates, update history and coverage. Review patches rather than automatically trusting the newest provider version.
-- Planner: choose an advisor and use its argument example as a format hint. The graphical loadout editor checks snapshot compatibility separately from scenario optimization. Examples are not actual game prices or mechanics.
+- Planner: search by operation title, slash command, category or operation type; choose a category to narrow results. Read the operation type (local advisor, changes local records, internet request, or internet + local cache) before running. Use the argument example as a format hint; no examples execute automatically. `/planner-help shield` searches the same catalog from Command deck. The graphical loadout editor checks snapshot compatibility separately from scenario optimization. Examples are not actual game prices or mechanics.
 - Dashboards: mission board (add/change state), engineering, fleet, pledges, knowledge, backup/restore, crew networking and application CPU/disk report.
 
 ## Common tasks
@@ -76,3 +76,7 @@ Use `/configuration-report Name | combat` to review a saved recursive configurat
 ### Mission and economy planning
 
 Use Planner → Patch and reputation mission shortlist, Mission chain with travel, Profession operational plan, Budget and capacity cargo basket, or Budget equipment candidate selection. The new recursive equipment editor opens from Planner and supports editable tree nodes, validated save-as-new and reopening existing local drafts. Read [Mission and economy planning](MISSION-ECONOMY.md) for complete JSON examples and constraints. Manual estimates and historical snapshot quotes are not live game data.
+
+## Consolidation and privacy boundaries
+
+Offline performance mode never invokes a model, even if optional model tools or older memory were previously enabled. In model-enabled modes the two most recent question/answer excerpts may be included automatically; the optional older-memory checkbox additionally retrieves relevant older stored conversations. Full conversation text remains stored locally until cleared. The command deck limits conversational questions to 8,000 characters, with a 33,000-character overall request ceiling for structured planner input; individual advisors may have stricter limits. JSON final arguments preserve literal pipe characters, although individual identifiers may still reject them. See [consolidation and release readiness](CONSOLIDATION.md).
