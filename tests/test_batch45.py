@@ -42,7 +42,9 @@ class Batch45Tests(unittest.TestCase):
         from sc_copilot.neural import invocation,validate_wav,model_for_persona
         exe=self.root/'piper.exe'; exe.touch(); voice=self.root/'model.onnx'; voice.touch(); Path(str(voice)+'.json').touch()
         output=self.root/'audio.wav'; program,args,data=invocation(exe,voice,output,'hello\nworld')
-        self.assertEqual(args,['-m',str(voice),'-f',str(output)]); self.assertEqual(data,b'hello world\n')
+        self.assertEqual(program,str(exe.resolve()))
+        self.assertEqual(args,['-m',str(voice.resolve()),'-f',str(output.resolve())])
+        self.assertEqual(data,b'hello world\n')
         with wave.open(str(output),'wb') as f:f.setnchannels(1);f.setsampwidth(2);f.setframerate(16000);f.writeframes(b'\0\0'*100)
         self.assertEqual(validate_wav(output),output)
         with self.assertRaises(ValueError):invocation(exe,voice,output,'test')
