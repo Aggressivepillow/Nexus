@@ -143,7 +143,10 @@ def command(kb, question):
     args = [s.strip() for s in tail.split('|')] if tail.strip() else []
     try:
         from .operations import command as plan_command, HELP as PLAN_HELP
-        if verb=='/help': return HELP+'; '+PLAN_HELP
+        from .advanced import command as advanced_command, HELP as ADVANCED_HELP
+        if verb=='/help': return HELP+'; '+PLAN_HELP+'; '+ADVANCED_HELP
+        advanced=advanced_command(kb,verb,args)
+        if advanced is not None: return advanced
         plan=plan_command(kb,verb,args)
         if plan is not None: return plan
         if verb=='/ship': return ship_summary(named(kb,'ships',tail))

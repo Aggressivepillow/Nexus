@@ -44,7 +44,7 @@ def resource_audit(kb, name):
     return '\n'.join(lines)
 
 
-def check_fit(kb, ship_name, port_name, kind, item_name):
+def fit_assessment(kb, ship_name, port_name, kind, item_name):
     if kind not in KINDS: raise ValueError('Unsupported component type. Choose '+', '.join(KINDS))
     ship, item = named(kb, 'ships', ship_name), named(kb, 'items_'+kind, item_name)
     matched = [p for p in ports(ship) if str(p.get('name')).casefold() == port_name.casefold()]
@@ -67,6 +67,10 @@ def check_fit(kb, ship_name, port_name, kind, item_name):
         if not isinstance(tags,list) or not all(isinstance(t,str) for t in tags): unknown.append('port tags')
         elif not set(required) <= set(tags): reasons.append('required item tag absent')
     if port.get('required_tags'): unknown.append('bespoke port requirements')
+    return ship, port, item, reasons, unknown
+
+def check_fit(kb, ship_name, port_name, kind, item_name):
+    ship, port, item, reasons, unknown = fit_assessment(kb, ship_name, port_name, kind, item_name)
     result = 'Rejected by snapshot checks: '+', '.join(reasons) if reasons else ('Undetermined: '+', '.join(unknown) if unknown else 'Passes basic documented checks; candidate only')
     return f'{ship_name} / {port_name} / {item_name}: {result}. {provenance(item)}\nNot a fit guarantee. Mount hierarchy, resource allocation, availability and live patch require verification.'
 

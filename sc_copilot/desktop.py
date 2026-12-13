@@ -8,6 +8,9 @@ from .intelligence import preferences, clear_preferences
 from .awareness import LogMonitor, discover_logs, notification, process_status
 from .voice import Recorder, Transcriber, devices, speech_command, speech_request, MAX_SECONDS, wake_command, wake_request
 from .settings import load, save
+from .hotkey import GlobalVoiceHotkey
+from .delta import manifest, apply_delta
+from .advanced import journal_event
 from .release import VERSION, check_release, diagnostic_report, import_verified_snapshot
 import json
 import importlib.util
@@ -25,6 +28,7 @@ class Worker(QThread):
 class Watcher(QThread):
     state = Signal(str)
     alert = Signal(str)
+    observed = Signal(str,str)
     def __init__(self,path):
         super().__init__(); self.monitor=LogMonitor(path)
     def run(self):
@@ -34,6 +38,7 @@ class Watcher(QThread):
             events=self.monitor.poll()
             self.state.emit('Process: '+process+'; '+self.monitor.summary())
             for event in events:
+                self.observed.emit(event.kind,event.value)
                 message=notification(event)
                 if message:
                     now=time.monotonic(); key=event.kind
@@ -48,6 +53,8 @@ class Window(QWidget):
         self.resize(980,720)
         self.kb = Knowledge(DATA/'knowledge.sqlite')
         self.watcher = None
+        self.global_voice=GlobalVoiceHotkey()
+        self.wake_deadline=0
         self.context = 'Monitoring disabled.'
         self.worker = None
         self.settings_path = DATA/'desktop-settings.json'
@@ -78,13 +85,15 @@ class Window(QWidget):
         self.ptt.pressed.connect(self.begin_recording); self.ptt.released.connect(self.finish_recording)
         self.buttons.append(self.ptt)
         button(row,'Stop speech',self.stop_speech,False)
-        button(row,'Arm wake phrase (60s)',self.arm_wake,False); button(row,'Disarm',self.stop_wake,False)
+        button(row,'Arm wake phrase (60s)',self.arm_wake,False); button(row,'Arm wake (10 min)',self.arm_extended_wake,False); button(row,'Disarm',self.stop_wake,False)
         self.voice_status=QLabel('Microphone off. Voice transcription is reviewed before sending.'); self.voice_status.setWordWrap(True); cl.addWidget(self.voice_status)
         self.shortcut=QShortcut(QKeySequence('Ctrl+Return'),self); self.shortcut.activated.connect(self.toggle_recording)
         self.question.returnPressed.connect(self.ask)
         ops=QWidget(); tabs.addTab(ops,'Operations'); ol=QVBoxLayout(ops)
         for label,fn in [('Find game log',self.find_log),('Select log',self.select_log),('Stop monitoring',self.stop_watch),('Import knowledge',self.import_kb),('Show hangar',lambda:self.run_command('/hangar')),('Show inventory',lambda:self.run_command('/inventory')),('Show profile',lambda:self.run_command('/profile')),('Clear memory',self.clear)]: button(ol,label,fn)
         self.alerts=QCheckBox('Display new disconnect/build notifications'); self.alerts.setChecked(settings['alerts']); ol.addWidget(self.alerts)
+        self.journal_enabled=QCheckBox('Record new recognized game events in local journal (session only)'); ol.addWidget(self.journal_enabled)
+        button(ol,'Show session journal',lambda:self.run_command('/journal'))
         self.overlay=QWidget(None,Qt.WindowType.Tool | Qt.WindowType.WindowStaysOnTopHint | Qt.WindowType.WindowDoesNotAcceptFocus)
         self.overlay.setWindowTitle('SC Co-Pilot status'); self.overlay.resize(420,120); self.overlay.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating)
         overlay_layout=QVBoxLayout(self.overlay); self.overlay_text=QLabel(self.context); self.overlay_text.setWordWrap(True); overlay_layout.addWidget(self.overlay_text)
@@ -96,7 +105,8 @@ class Window(QWidget):
         pick=QPushButton('Browse model folder'); pick.clicked.connect(self.select_model); form.addRow(pick)
         self.mic=QComboBox(); self.mic.addItem('System default',None); form.addRow('Microphone',self.mic)
         refresh=QPushButton('Refresh microphones'); refresh.clicked.connect(self.refresh_mics); form.addRow(refresh)
-        self.wake_phrase=QLineEdit(settings['wake_phrase']); form.addRow('Wake phrase (one-shot)',self.wake_phrase)
+        self.wake_phrase=QLineEdit(settings['wake_phrase']); form.addRow('Wake phrase',self.wake_phrase)
+        self.hotkey_enabled=QCheckBox('Enable global Ctrl+Alt+F9 recording toggle (session only)'); self.hotkey_enabled.toggled.connect(self.set_global_hotkey); form.addRow(self.hotkey_enabled)
         self.voice=QLineEdit(settings['voice']); self.voice.setPlaceholderText('Blank = Windows default'); form.addRow('Installed Windows voice',self.voice)
         self.rate=QSpinBox(); self.rate.setRange(-10,10); self.rate.setValue(settings['rate']); form.addRow('Speech speed',self.rate)
         self.volume=QSpinBox(); self.volume.setRange(0,100); self.volume.setValue(settings['volume']); form.addRow('Volume',self.volume)
@@ -114,9 +124,12 @@ class Window(QWidget):
         button(dl,'Export privacy-minimal diagnostics',self.export_diagnostics)
         button(dl,'Check for stable app release (internet)',lambda:self.run_job(check_release,self.diagnostics.setPlainText))
         button(dl,'Import verified knowledge update',self.verified_import)
+        button(dl,'Export category fingerprints',self.export_manifest)
+        button(dl,'Apply verified category delta',self.verified_delta)
         planner=QWidget(); tabs.addTab(planner,'Planner'); pl=QFormLayout(planner)
         self.plan_kind=QComboBox()
         self.plan_examples=[('Stock resource audit','/resources','Gladius'),('Check component fit','/check-fit','Gladius | hardpoint_power_plant | PowerPlant | Regulus'),('Save directed route leg','/leg-set','Aberdeen | Hurston | 5'),('Remove directed route leg','/leg-remove','Aberdeen | Hurston'),('List saved legs','/legs',''),('Plan route','/navigate','Aberdeen | Hurston'),('Save manual mission task','/task-set','Salvage | 20 | 10000'),('Remove mission task','/task-remove','Salvage'),('List tasks','/tasks',''),('Plan itinerary','/itinerary','60'),('Assign crew','/crew-set','Pilot | Player'),('Remove crew assignment','/crew-remove','Pilot'),('List crew','/crew',''),('Explore snapshot location','/explore','Aberdeen')]
+        self.plan_examples += [('Create build draft','/build-create','My build | Gladius'),('Save candidate part','/build-set','My build | port | type | component'),('Remove candidate part','/build-remove','My build | port'),('Inspect build','/build-show','My build'),('List builds','/builds',''),('Delete build','/build-delete','My build'),('Combat estimate','/combat-model','1000 | 2000 | 100 | 50 | 10 | 20'),('Profit estimate','/profit','salvage | 10 | 100 | 0 | 20 | 30 | 90'),('Crew role guide','/crew-guide','pilot'),('Exploration rumor lead','/rumor','Aberdeen'),('Add journal note','/journal-add','Your note')]
         self.plan_kind.addItems([x[0] for x in self.plan_examples]); pl.addRow('Advisor',self.plan_kind)
         self.plan_args=QLineEdit(); self.plan_args.setMaxLength(500); pl.addRow('Arguments',self.plan_args)
         def set_example(index):
@@ -159,6 +172,24 @@ class Window(QWidget):
             for idx,name in values:self.mic.addItem(f'{idx}: {name}',idx)
             self.voice_status.setText(f'{len(values)} microphone inputs found.')
         except Exception as exc: self.voice_status.setText('Audio unavailable: '+type(exc).__name__)
+    def set_global_hotkey(self, enabled):
+        try:
+            if enabled: self.global_voice.enable(int(self.winId()))
+            else: self.global_voice.disable()
+            self.voice_status.setText("Global recording toggle enabled." if enabled else "Global recording toggle disabled.")
+        except OSError as exc:
+            self.hotkey_enabled.blockSignals(True); self.hotkey_enabled.setChecked(self.global_voice.hwnd is not None); self.hotkey_enabled.blockSignals(False); self.voice_status.setText(str(exc))
+    def nativeEvent(self, eventType, message):
+        if sys.platform=="win32" and getattr(self,"global_voice",None) and self.global_voice.hwnd is not None:
+            import ctypes
+            from ctypes.wintypes import MSG
+            msg=MSG.from_address(int(message))
+            if self.global_voice.matches(msg.message,msg.wParam):
+                QTimer.singleShot(0,self.toggle_recording); return True,0
+        return super().nativeEvent(eventType,message)
+    def arm_extended_wake(self):
+        if self.wake_armed:return
+        self.wake_deadline=time.monotonic()+600; self.arm_wake()
     def arm_wake(self):
         if self.wake_armed or self.recorder.stream is not None or (self.worker and self.worker.isRunning()) or self.voice_worker is not None:return
         if not self.whisper_path.text().strip():self.voice_status.setText('Select a local Whisper model first.'); return
@@ -172,6 +203,7 @@ class Window(QWidget):
     def send_wake(self):
         self.wake.write(self.wake_payload); self.wake.closeWriteChannel(); self.wake_payload=b''
     def stop_wake(self):
+        self.wake_deadline=0
         self.wake_armed=False
         if self.wake.state()!=QProcess.ProcessState.NotRunning:
             self.wake.kill(); self.wake.waitForFinished(1500)
@@ -182,7 +214,10 @@ class Window(QWidget):
         if armed and code==0 and hit:
             self.begin_recording(); self.voice_status.setText('Wake phrase detected. Speak now; recording ends in 8 seconds.') if self.recorder.stream is not None else None
             if self.recorder.stream is not None:self.timer.start(8000)
-        elif armed:self.voice_status.setText('Wake listener expired or unavailable; microphone off.')
+        elif armed and code==0 and status==QProcess.ExitStatus.NormalExit and time.monotonic()+60<=self.wake_deadline and self.isVisible():
+            self.arm_wake()
+        elif armed:
+            self.wake_deadline=0; self.voice_status.setText('Wake listener expired or unavailable; microphone off.')
     def toggle_recording(self):
         if self.recorder.stream is not None:self.finish_recording()
         else:self.begin_recording()
@@ -240,6 +275,24 @@ class Window(QWidget):
             from pathlib import Path
             Path(path).write_text(json.dumps(diagnostic_report(self.kb),indent=2),encoding='utf-8')
             return 'Diagnostic report saved. No chat, logs, paths, or credentials included.'
+        self.run_job(work,self.diagnostics.setPlainText)
+    def export_manifest(self):
+        path,_=QFileDialog.getSaveFileName(self,"Export category fingerprints","SC-category-fingerprints.json","JSON (*.json)")
+        if path:
+            def work():
+                from pathlib import Path
+                Path(path).write_text(json.dumps(manifest(self.kb),indent=2),encoding="utf-8")
+                return "Category fingerprints exported."
+            self.run_job(work,self.diagnostics.setPlainText)
+    def verified_delta(self):
+        path,_=QFileDialog.getOpenFileName(self,"Select trusted category delta","","JSON (*.json)")
+        if not path:return
+        digest,ok=QInputDialog.getText(self,"Verify delta","SHA-256 from a trusted source:")
+        if not ok:return
+        if QMessageBox.question(self,"Apply delta?","Replace only listed categories after baseline verification?")!=QMessageBox.StandardButton.Yes:return
+        def work():
+            try:return f"Delta applied: {apply_delta(self.kb,path,digest.strip())} replacement records."
+            except ValueError as exc:return str(exc)
         self.run_job(work,self.diagnostics.setPlainText)
     def verified_import(self):
         path,_=QFileDialog.getOpenFileName(self,'Select a trusted knowledge snapshot','','Knowledge (*.zip *.json)')
@@ -299,11 +352,15 @@ class Window(QWidget):
         if path: self.start_watch(path)
     def start_watch(self,path):
         if not self.stop_watch(): return
-        self.watcher=Watcher(path); self.watcher.state.connect(self.update_context); self.watcher.alert.connect(self.show_alert); self.watcher.start()
+        self.watcher=Watcher(path); self.watcher.state.connect(self.update_context); self.watcher.alert.connect(self.show_alert); self.watcher.observed.connect(self.record_event); self.watcher.start()
         self.output.appendPlainText('Read-only monitor started. Initial history does not produce notifications.')
     def update_context(self,state):
         if self.sender() is self.watcher:
             self.context=state; self.status.setText(state[:500]); self.overlay_text.setText(state[:500])
+    def record_event(self,kind,value):
+        if self.sender() is self.watcher and self.journal_enabled.isChecked():
+            try:journal_event(self.kb,kind,value)
+            except Exception as exc:self.output.appendPlainText("Journal write failed: "+type(exc).__name__)
     def show_alert(self,message):
         if self.sender() is self.watcher and self.alerts.isChecked():
             self.output.appendPlainText('Notice: '+message)
@@ -329,6 +386,8 @@ class Window(QWidget):
             self.output.appendPlainText('Please finish the current operation before closing.'); event.ignore()
         elif not self.stop_watch(): event.ignore()
         else:
+            try:self.global_voice.disable()
+            except OSError:pass
             self.stop_speech(); self.overlay.close()
             if self.tray:self.tray.hide()
             event.accept()
