@@ -76,8 +76,6 @@ class DesktopTests(unittest.TestCase):
             self.assertIsNone(w.pending_acquisition)
             w.pending_acquisition=('ships','v','not-used.json',0)
             w.cancel_acquisition();self.assertIsNone(w.pending_acquisition)
-            import tempfile
-            from pathlib import Path
             with tempfile.TemporaryDirectory() as directory:
                 proposal=Path(directory)/'lifeforms.json'
                 w.pending_acquisition=('lifeforms','',str(proposal),0)
