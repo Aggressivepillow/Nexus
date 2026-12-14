@@ -1,3 +1,3 @@
-Batch: quantity-aware hangar, manual CCU paths, owned equipment and multi-material repair planning
-Source: d399cb27b6d793567e2562d00386607258a809ee
-Expected regression tests: 398
+Batch: expedition contingency, paired practice and common cargo risk scenarios
+Source: 905338b0d6097bec97ff95875b59f978ebbd2b7c
+Expected regression tests: 404
