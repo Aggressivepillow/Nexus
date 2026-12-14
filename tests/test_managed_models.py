@@ -67,6 +67,7 @@ class ManagedModelTests(unittest.TestCase):
             def chat(inner,messages):
                 self.assertEqual(inner.model,'qwen2.5:7b')
                 self.assertEqual(inner.options,{'num_thread':4,'num_gpu':10})
+                self.assertEqual(inner.performance[2],0)
                 return 'fixture'
             with patch('sc_copilot.model_policy.resolve',return_value=(('qwen2.5:7b','balanced',4,10),'fixture')),patch.object(Ollama,'chat',chat):
                 result=answer('Explain shield mechanics',kb,Ollama())
