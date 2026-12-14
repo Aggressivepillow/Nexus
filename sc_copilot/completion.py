@@ -191,4 +191,6 @@ def local_notices(kb,now=None):
         if numeric(due) and due<=now: notices[f'claim:{n}:{due}']=f'Manual claim estimate reached for {n}. Check in-game claim status.'
     from .exploration import survey_notices
     notices.update(survey_notices(kb,p))
+    from .expedition_register import notices as expedition_notices
+    notices.update(expedition_notices(kb))
     return notices
