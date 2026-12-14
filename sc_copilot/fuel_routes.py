@@ -6,7 +6,7 @@ import math
 from .operations import number
 from .gameplay import named
 
-HELP='/fuel-edge-set origin | destination | minutes | fuel ticks; /fuel-edge-remove origin | destination; /refuel-set location | minutes; /refuel-remove location; /fuel-network; /fuel-route origin | destination | capacity ticks | starting ticks | reserve ticks; /fuel-trip-estimate origin | destination | capacity | starting fuel | reserve | mission reward | trade net | additional expenses | work minutes'
+HELP='/fuel-edge-set origin | destination | minutes | fuel ticks; /fuel-edge-remove origin | destination; /refuel-set location | minutes; /refuel-remove location; /fuel-network; /fuel-route origin | destination | capacity ticks | starting ticks | reserve ticks; /fuel-trip-estimate origin | destination | capacity | starting fuel | reserve | mission reward | trade net | additional expenses | work minutes; /fuel-round-trip origin | destination | capacity | starting fuel | reserve | work minutes | work fuel ticks'
 
 
 def ticks(v,lo=0):
@@ -15,32 +15,42 @@ def ticks(v,lo=0):
     return int(value)
 
 
-def solve(edges,stops,start,end,capacity,initial,reserve):
+def solve(edges,stops,start,end,capacity,initial,reserve,*,round_trip_work=None):
     if not 0<=reserve<=initial<=capacity<=10000 or reserve==capacity:raise ValueError('Require reserve <= starting fuel <= capacity, and usable capacity above reserve.')
     if len(edges)>1000 or len(stops)>200:raise ValueError('Network exceeds supported size.')
+    if round_trip_work is not None:
+        if start==end:raise ValueError('Select distinct mission endpoints.')
+        work_minutes,work_fuel=round_trip_work
+        work_minutes=number(work_minutes,0,10080);work_fuel=ticks(work_fuel)
+        if work_fuel>capacity-reserve:return None
     graph={}
     for a,b,minutes,fuel in edges:
         if not math.isfinite(minutes) or minutes<=0 or type(fuel) is not int or fuel<0:raise ValueError('Invalid edge.')
         graph.setdefault(a,[]).append((b,minutes,fuel))
     if any(not math.isfinite(t) or t<=0 for t in stops.values()):raise ValueError('Invalid refueling duration.')
-    frontier=[(0.0,start,-initial)];best={(start,initial):0.0};previous={}; expansions=0
+    # Phase 0 = work not completed; phase 1 = returning after work.
+    initial_state=(start,initial,0)
+    frontier=[(0.0,start,-initial,0)];best={initial_state:0.0};previous={}; expansions=0
     while frontier:
-        elapsed,node,negative=heapq.heappop(frontier); remaining=-negative
-        if best.get((node,remaining))!=elapsed:continue
-        if node==end:
-            state=(node,remaining); path=[]
-            while state!=(start,initial):
+        elapsed,node,negative,phase=heapq.heappop(frontier); remaining=-negative
+        state=(node,remaining,phase)
+        if best.get(state)!=elapsed:continue
+        if (round_trip_work is None and node==end) or (round_trip_work is not None and phase==1 and node==start):
+            path=[]
+            while state!=initial_state:
                 state,note=previous[state];path.append(note)
             return elapsed,remaining,tuple(reversed(path))
         expansions+=1
         if expansions>100000:raise ValueError('Search limit reached; reduce network or fuel tick precision.')
-        options=[(b,minutes,remaining-fuel,f'{node} → {b}: {minutes:g} min, {fuel} fuel ticks') for b,minutes,fuel in graph.get(node,[]) if remaining-fuel>=reserve]
-        if node in stops and remaining<capacity:options.append((node,stops[node],capacity,f'Refuel at {node}: {stops[node]:g} min'))
-        for dest,duration,left,note in options:
-            time=elapsed+duration
-            if time<best.get((dest,left),float('inf')):
+        options=[(b,minutes,remaining-fuel,phase,f'{node} → {b}: {minutes:g} min, {fuel} fuel ticks') for b,minutes,fuel in graph.get(node,[]) if remaining-fuel>=reserve]
+        if node in stops and remaining<capacity:options.append((node,stops[node],capacity,phase,f'Refuel at {node}: {stops[node]:g} min'))
+        if round_trip_work is not None and node==end and phase==0 and remaining-work_fuel>=reserve:
+            options.append((node,work_minutes,remaining-work_fuel,1,f'Mission work at {node}: {work_minutes:g} min, {work_fuel} fuel ticks'))
+        for dest,duration,left,next_phase,note in options:
+            time=elapsed+duration;next_state=(dest,left,next_phase)
+            if time<best.get(next_state,float('inf')):
                 if len(best)>=100000 or len(frontier)>=100000:raise ValueError('Search limit reached; reduce network or fuel tick precision.')
-                best[dest,left]=time;previous[dest,left]=((node,remaining),note);heapq.heappush(frontier,(time,dest,-left))
+                best[next_state]=time;previous[next_state]=(state,note);heapq.heappush(frontier,(time,dest,-left,next_phase))
     return None
 
 
@@ -70,7 +80,7 @@ def trip_estimate(edges,stops,start,end,capacity,initial,reserve,reward,trade,co
 
 
 def command(kb,verb,args):
-    if verb not in ('/fuel-edge-set','/fuel-edge-remove','/refuel-set','/refuel-remove','/fuel-network','/fuel-route','/fuel-trip-estimate'):return None
+    if verb not in ('/fuel-edge-set','/fuel-edge-remove','/refuel-set','/refuel-remove','/fuel-network','/fuel-route','/fuel-trip-estimate','/fuel-round-trip'):return None
     def location(v):return named(kb,'locations',v)['name']
     with kb.connect() as db:
         tables(db)
@@ -90,6 +100,12 @@ def command(kb,verb,args):
         edges=db.execute('SELECT * FROM fuel_edges ORDER BY origin,destination').fetchall();stops=dict(db.execute('SELECT * FROM refuel_stops ORDER BY location'))
     if verb=='/fuel-network' and not args:
         return '\n'.join(['Player-entered fuel network (one consistent tick unit; verify access and patch).']+[f'{a} → {b}: {m:g} min, {f} ticks' for a,b,m,f in edges[:100]]+[f'Refill at {a}: {m:g} min' for a,m in list(stops.items())[:100]])
+    if verb=='/fuel-round-trip' and len(args)==7:
+        a,b=map(location,args[:2]);cap,initial,reserve=map(ticks,args[2:5]);work=number(args[5],0,10080);fuel=ticks(args[6])
+        result=solve(edges,stops,a,b,cap,initial,reserve,round_trip_work=(work,fuel))
+        if result is None:return 'No feasible round trip with entered mission work and requested reserve.'
+        elapsed,left,path=result
+        return '\n'.join([f'Fastest feasible recorded round trip: {elapsed:g} min including mission work and refueling; return fuel {left} ticks; minimum reserve {reserve}.',*path,'Manual network only; work fuel deducted once at destination. Verify actual fuel, mission requirements, patch and service access.'])
     if verb=='/fuel-trip-estimate' and len(args)==9:
         a,b=map(location,args[:2]);cap,initial,reserve=map(ticks,args[2:5])
         return trip_estimate(edges,stops,a,b,cap,initial,reserve,*args[5:])
