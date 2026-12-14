@@ -29,8 +29,14 @@ jobs:
           python -c "import PySide6, cryptography; from PySide6.QtWidgets import QApplication"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python -m unittest discover -s tests -v
-      - name: Dependency vulnerability report (release gate)
-        run: pip-audit --strict
+      - name: Dependency vulnerability report and build-environment SBOM (release gate)
+        shell: pwsh
+        run: |
+          pip-audit --strict --format cyclonedx-json --output "$env:RUNNER_TEMP/build-environment.cdx.json"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $sbom = Get-Content "$env:RUNNER_TEMP/build-environment.cdx.json" -Raw | ConvertFrom-Json
+          if ($sbom.bomFormat -ne 'CycloneDX' -or @($sbom.components).Count -lt 1) { throw 'Invalid build-environment SBOM' }
+          Write-Host 'Strict dependency audit passed; build-environment SBOM generated.'
       - name: Package desktop app
         run: pyinstaller --noconfirm --windowed --name SC-CoPilot --collect-all faster_whisper --collect-all ctranslate2 --collect-all sounddevice --collect-all _sounddevice_data launch.py
       - name: Smoke-test frozen app
@@ -54,6 +60,7 @@ jobs:
         shell: pwsh
         run: |
           pip freeze | Set-Content dist/installer/dependencies.txt
+          Copy-Item "$env:RUNNER_TEMP/build-environment.cdx.json" dist/installer/build-environment.cdx.json
           $version = python -c "from sc_copilot.release import VERSION; print(VERSION)"
           if ($LASTEXITCODE -ne 0) { throw 'Version check failed' }
           if (!(Test-Path "dist/installer/SC-CoPilot-Setup-$version.exe")) { throw 'Installer version mismatch' }
