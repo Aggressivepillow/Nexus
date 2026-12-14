@@ -1,3 +1,3 @@
-Batch: exhaustive simultaneous crew absence coverage
-Source: 30bf6b532886f2057f92ccc9bab5f872dc5e37d9
-Expected regression tests: 500
+Batch: shared crew objective overlap and peer timestamp integrity
+Source: 016ebb1e92eafc8e6dfa3936cc26059cc5e0b7ee
+Expected regression tests: 502
