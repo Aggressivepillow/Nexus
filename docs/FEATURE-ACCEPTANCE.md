@@ -289,3 +289,7 @@ F007/F008/F011/F045/F051/F085/F091/F092/F093: exact-version direct-child explora
 ### Multi-crew and engineering continuation
 
 F017/F030/F032/F082/F089/F090: local crew objective lifecycle, explicit encrypted and signed open-objective snapshot sharing, remote/local isolation, legacy packet compatibility when sharing is off, bounded retry backoff and recovery counts during existing private LAN sessions. Manual multi-stage engineering scenario with persistent resource/condition overrides, shield carryover and accumulated positive excess heat. Four additional Planner commands (138 total) and seven fixture tests (289 combined expected). No persistent unattended connections, remote edits, verified game physics or live data. Original feature status classifications unchanged; Windows CI and physical hardware acceptance pending.
+
+### Patch reconciliation and recovery continuation
+
+F009/F016/F095: exact-patch local gap reports, reviewed additive Wiki reconciliation (matched UUIDs only, historical and absent entities retained), scheduled acquisition uses additive path. F074/F075/F077/F094 and recovery objectives: staged backup inspection with FTS integrity check, standalone verified recovery copy, pre-restore checksum reporting and optional idle periodic integrity checks. Seven fixture-based tests (296 expected combined), Windows run pending. Existing 138 Planner operations unchanged; new controls are native Diagnostics/Dashboards. No upstream completeness, automatic corruption repair or stable release claim. Original classifications unchanged.
