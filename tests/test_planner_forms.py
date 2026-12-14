@@ -124,6 +124,30 @@ class PlannerFormTests(unittest.TestCase):
             dialog.close()
         self.assertIn('Example failure | elapsed 15s | shield 70',timeline(obj))
 
+    @unittest.skipUnless(importlib.util.find_spec('PySide6'),'Qt not installed')
+    def test_practice_form_roundtrip_and_pair_validation(self):
+        os.environ.setdefault('QT_QPA_PLATFORM','offscreen')
+        from PySide6.QtWidgets import QApplication,QTableWidgetItem
+        from sc_copilot.planner_forms import PlannerForm
+        app=QApplication.instance() or QApplication([])
+        obj=json.loads(example('/practice-compare'))
+        obj['metrics'].append('power_margin')
+        for pair in obj['pairs']:
+            pair['baseline']['power_margin']=-2.5
+            pair['variant']['power_margin']=1.5
+        with patch('sc_copilot.practice_compare.review',side_effect=AssertionError('no statistics until execution')):
+            dialog=PlannerForm(verb='/practice-compare',scenario=obj)
+            self.assertEqual(dialog.draft(),obj)
+            dialog.validate_draft()
+            self.assertEqual(json.loads(dialog.result_draft),obj)
+            table=dialog.tables['pairs']
+            table.setItem(0,1,QTableWidgetItem('power_margin'))
+            with self.assertRaises(ValueError):dialog.draft()
+            table.setItem(0,1,QTableWidgetItem('fuel_used'))
+            table.setItem(0,0,QTableWidgetItem('4'))
+            with self.assertRaises(ValueError):dialog.draft()
+            dialog.close()
+
     def test_timeline_validates_all_stages_before_simulation(self):
         from sc_copilot.engineering import timeline,simulate
         obj=json.loads(example('/engineering-timeline'))
