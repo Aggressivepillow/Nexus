@@ -66,7 +66,7 @@ class Window(QWidget):
         self.resource_monitor=SessionMonitor();self.resource_worker=None;self.resource_epoch=0
         self.resource_timer=QTimer(self);self.resource_timer.setInterval(30000);self.resource_timer.timeout.connect(self.sample_resources)
         self.pending_delta=None
-        self.pending_acquisition=None
+        self.pending_acquisition=None;self.acquisition_repeat=0
         self.acquisition_timer=QTimer(self);self.acquisition_timer.setInterval(60000);self.acquisition_timer.timeout.connect(self.acquire_when_idle)
         self.delta_timer=QTimer(self);self.delta_timer.setInterval(2000);self.delta_timer.timeout.connect(self.apply_queued_delta)
         self.peer_workers={}; self.peer_stops={}
@@ -216,6 +216,7 @@ class Window(QWidget):
         self.patch_schedule.toggled.connect(self.toggle_patch_schedule)
         button(dl,'Export Wiki category patch update (internet)',self.export_wiki_update)
         button(dl,'Schedule one reviewed Wiki acquisition (internet)',self.schedule_acquisition)
+        button(dl,'Schedule recurring reviewed Wiki acquisition (internet)',lambda:self.schedule_acquisition(recurring=True))
         button(dl,'Cancel scheduled acquisition',self.cancel_acquisition)
         button(dl,'Export crew board (contains player names)',self.export_crew_file)
         button(dl,'Review shared crew board',self.review_crew_file)
@@ -1367,42 +1368,52 @@ class Window(QWidget):
     def cancel_delta(self):
         self.delta_timer.stop();self.pending_delta=None;self.diagnostics.setPlainText('Queued delta cancelled. Already running operations are not interrupted.')
     def idle_for_maintenance(self):
-        return not (not self.isVisible() or self.worker is not None or self.watcher or self.peer_workers or self.reminder_worker is not None or self.wake_armed or self.conversation_deadline>time.monotonic() or self.recorder.stream is not None or self.voice_worker is not None or self.question.text().strip() or self.speech.state()!=QProcess.ProcessState.NotRunning or (self.neural and self.neural.active) or self.dialogue_queue)
+        return not (not self.isVisible() or self.worker is not None or self.watcher or self.live_worker is not None or self.peer_workers or self.reminder_worker is not None or self.wake_armed or self.conversation_deadline>time.monotonic() or self.recorder.stream is not None or self.voice_worker is not None or self.question.text().strip() or self.speech.state()!=QProcess.ProcessState.NotRunning or (self.neural and self.neural.active) or self.dialogue_queue)
     def apply_queued_delta(self):
         if self.pending_delta is None or not self.idle_for_maintenance():return
         path,digest=self.pending_delta
         if self.run_job(lambda:f'Queued delta applied: {apply_delta(self.kb,path,digest)} replacement records.',self.diagnostics.setPlainText):
             self.delta_timer.stop();self.pending_delta=None
-    def schedule_acquisition(self):
-        import re
+    def schedule_acquisition(self,*,recurring=False):
+        from .scheduled_refresh import validate,ARCHIVES
         if self.pending_acquisition is not None:
             self.diagnostics.setPlainText('One acquisition already scheduled. Cancel it first.');return
-        category,ok=QInputDialog.getText(self,'Schedule reviewed acquisition','Exact supported category (ships, locations, missions or items_TYPE):',text='ships')
+        category,ok=QInputDialog.getText(self,'Schedule reviewed acquisition','Category: ships, locations, missions, items_TYPE, commodities_index, lifeforms, galactapedia_index or comm_links_index:',text='lifeforms')
         if not ok:return
-        version,ok=QInputDialog.getText(self,'Schedule reviewed acquisition','Exact Wiki game-version code:')
-        if not ok:return
-        category,version=category.strip(),version.strip()
-        if not re.fullmatch(r'(?:ships|locations|missions|items_[A-Za-z0-9_]{1,80})',category) or not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9.\-]{0,79}',version):
-            self.diagnostics.setPlainText('Unsupported category or invalid exact version.');return
-        minutes,ok=QInputDialog.getInt(self,'Schedule reviewed acquisition','Delay before idle acquisition (minutes):',60,1,10080)
+        category=category.strip();version=''
+        if category not in ARCHIVES:
+            version,ok=QInputDialog.getText(self,'Schedule reviewed acquisition','Exact Wiki game-version code:')
+            if not ok:return
+        try:category,version=validate(category,version)
+        except ValueError as exc:self.diagnostics.setPlainText(str(exc));return
+        minutes,ok=QInputDialog.getInt(self,'Schedule reviewed acquisition','Interval (minutes), first acquisition after one interval:' if recurring else 'Delay before idle acquisition (minutes):',1440 if recurring else 60,60 if recurring else 1,10080)
         if not ok:return
         path,_=QFileDialog.getSaveFileName(self,'New reviewed proposal filename','scheduled-delta.json','JSON (*.json)')
         if not path:return
         from pathlib import Path
         if Path(path).exists():self.diagnostics.setPlainText('Choose a new proposal filename.');return
-        if QMessageBox.question(self,'Schedule provider download?',f'Once, after {minutes} minutes and when idle, contact Wiki for {category} [{version}] and export a proposal. No update is applied. Cancel before start; schedule ends on exit.')!=QMessageBox.StandardButton.Yes:return
+        cadence=f'Every {minutes} minutes' if recurring else f'Once, after {minutes} minutes'
+        if QMessageBox.question(self,'Schedule provider download?',f'{cadence} and when idle, contact Wiki for {category} [{version or "archive"}] and export a proposal. No update is applied. Existing proposal files are never overwritten; move or remove them after review to allow the next download. Cancel before start; schedule ends on exit.')!=QMessageBox.StandardButton.Yes:return
+        self.acquisition_repeat=minutes if recurring else 0
         self.pending_acquisition=(category,version,path,time.monotonic()+minutes*60)
         self.acquisition_timer.start();self.diagnostics.setPlainText('Acquisition scheduled for this session; no data downloaded or changed yet.')
     def cancel_acquisition(self):
-        self.acquisition_timer.stop();self.pending_acquisition=None
+        self.acquisition_timer.stop();self.pending_acquisition=None;self.acquisition_repeat=0
         self.diagnostics.setPlainText('Scheduled acquisition cancelled. Already running operations are not interrupted.')
     def acquire_when_idle(self):
         if self.pending_acquisition is None:return
         category,version,path,due=self.pending_acquisition
         if time.monotonic()<due or not self.idle_for_maintenance() or self.pending_delta is not None:return
-        from .reconciliation import export
-        if self.run_job(lambda:export(self.kb,[category],version,path),self.diagnostics.setPlainText):
-            self.acquisition_timer.stop();self.pending_acquisition=None
+        from pathlib import Path
+        if self.acquisition_repeat and Path(path).exists():
+            self.diagnostics.setPlainText('Recurring acquisition waiting: move or remove the existing proposal after review. No download started.')
+            return
+        from .scheduled_refresh import export
+        if self.run_job(lambda:export(self.kb,category,version,path),self.diagnostics.setPlainText):
+            if self.acquisition_repeat:
+                self.pending_acquisition=(category,version,path,time.monotonic()+self.acquisition_repeat*60)
+            else:
+                self.acquisition_timer.stop();self.pending_acquisition=None
     def verified_delta(self):
         path,_=QFileDialog.getOpenFileName(self,"Select trusted category delta","","JSON (*.json)")
         if not path:return
@@ -1576,7 +1587,7 @@ class Window(QWidget):
             return
         self.integrity_timer.stop()
         self.delta_timer.stop();self.pending_delta=None
-        self.acquisition_timer.stop();self.pending_acquisition=None
+        self.acquisition_timer.stop();self.pending_acquisition=None;self.acquisition_repeat=0
         self.stop_peer_sync()
         if self.peer_workers:
             self.dashboard_status.setText("Stopping crew sessions; close again after they finish.");event.ignore();return
