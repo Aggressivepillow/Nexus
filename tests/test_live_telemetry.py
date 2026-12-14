@@ -69,3 +69,44 @@ class LiveTelemetryTests(unittest.TestCase):
                 self.assertIn('hull_pct: 50.0',result)
                 self.assertIn('shield_pct: unknown',result)
             finally:server.stop(0).wait(3)
+
+    def test_live_state_freshness_and_replacement(self):
+        state=live.LiveState()
+        state.update({'ship_class':'Example','hull_pct':50},now=100)
+        self.assertEqual(state.snapshot(103)[1]['hull_pct'],50)
+        self.assertEqual(state.snapshot(103.01)[1],{})
+        self.assertEqual(state.snapshot(99)[1],{})
+        state.update({'shield_pct':75},now=104)
+        self.assertNotIn('hull_pct',state.snapshot(104)[1])
+        state.update({},now=105)
+        self.assertIn('no fresh recognized ship data',state.describe(105))
+        state.clear('Disconnected')
+        self.assertEqual(state.snapshot(105),('Disconnected',{},False))
+
+    def test_monitor_reconnect_backoff_and_stop(self):
+        class Clock:
+            now=0
+            waits=[]
+            def is_set(self):return len(self.waits)>=4
+            def wait(self,seconds):
+                self.waits.append(seconds);self.now+=seconds
+        class Stream:
+            def __init__(self,frames):self.frames=frames;self.cancelled=False
+            def __iter__(self):return iter(self.frames)
+            def cancel(self):self.cancelled=True
+        class Channel:
+            def __enter__(self):return self
+            def __exit__(self,*args):pass
+            def unary_stream(self,*args,**kwargs):
+                return lambda *args,**kwargs:next(streams)
+        with tempfile.TemporaryDirectory() as d:
+            path=Path(d)/'fixture.desc';fixture(path)
+            cls,_=live.schema(path);frame=cls();frame.vehicle.state.health=.5
+            all_streams=[Stream([]),Stream([]),Stream([frame]),Stream([])]
+            streams=iter(all_streams);clock=Clock();state=live.LiveState()
+            with patch('sc_copilot.live_telemetry.time.monotonic',side_effect=lambda:clock.now),patch('grpc.insecure_channel',return_value=Channel()) as connect:
+                live.monitor(path,clock,state,max_seconds=30)
+            self.assertEqual(clock.waits,[1,2,1,1])
+            self.assertEqual(connect.call_count,4)
+            self.assertTrue(all(s.cancelled for s in all_streams))
+            self.assertEqual(state.snapshot(),('Monitoring stopped',{},False))
