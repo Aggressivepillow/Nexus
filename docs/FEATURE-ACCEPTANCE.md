@@ -281,3 +281,7 @@ F002/F003/F094: priority-based bounded local model prompt packing; preserve curr
 ### Hardware resources and local vector corpus continuation
 
 F002/F009/F014/F094: explicit resumable persistent model-digest-scoped local vector index, current representation checks, exact-version filtering, bounded corpus scan, lexical merge/fallback and three desktop index controls. F003/resource objectives: optional Windows system CPU cap plus separately enabled NVIDIA GPU/VRAM cap, device diagnostics and unknown-reading handling. Seven additional fixture-based regression cases; isolated SQLite batch/freshness/filter SQL passed. Full source suite, Windows packaging, actual hardware/model inference, full snapshot vector coverage and performance remain unverified. No feature status promotions.
+
+### Exploration and proactive recommendations continuation
+
+F007/F008/F011/F045/F051/F085/F091/F092/F093: exact-version direct-child exploration leads with resource flag uncertainty, manual survey register and state transitions, goal-sensitive next steps integrated into briefing, survey reminders via existing opt-in loop, and expanded original training checklists. Five new Planner commands (134 total), seven new fixture tests (282 combined expected). No live discoveries, new upstream knowledge acquisition or verified gameplay availability. Full Windows and actual snapshot validation pending; original acceptance classifications unchanged.
