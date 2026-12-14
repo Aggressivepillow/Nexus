@@ -90,6 +90,30 @@ class CrewEngineeringTests(unittest.TestCase):
         self.assertIn('Shield: dependency unavailable',report)
         self.assertIn('Recovery | elapsed 30s | shield 40 | accumulated modeled heat 10',report)
 
+    def test_engineering_timeline_availability_summary(self):
+        obj=self.scenario()
+        report=command(self.source,'/engineering-timeline '+json.dumps(obj))
+        self.assertIn('Bus: allocated 20s/30s (66.7%); unavailable 10s (unavailable (zero condition): 10s)',report)
+        self.assertIn('Shield: allocated 20s/30s (66.7%); unavailable 10s (dependency unavailable: 10s)',report)
+        obj['stages'][2]['conditions']['Bus']=10
+        report=command(self.source,'/engineering-timeline '+json.dumps(obj))
+        self.assertIn('Shield: allocated 20s/30s',report)
+        self.assertIn('positive condition values do not establish wear',report)
+
+    def test_fractional_resource_allocation(self):
+        from sc_copilot.engineering import simulate
+        obj=self.scenario()['baseline']
+        obj.update(power=0.3,cooling=0.3)
+        obj['systems']=[dict(name=str(i),power=0.1,cooling=0.1,condition=100,requires=[],shield=False) for i in range(3)]
+        result=simulate(obj)
+        self.assertEqual(result['systems'],[(str(i),'allocated') for i in range(3)])
+        self.assertEqual(result['power_remaining'],0)
+        self.assertEqual(result['cooling_remaining'],0)
+        obj['power']=0.299
+        self.assertEqual(simulate(obj)['systems'][-1],('2','insufficient power'))
+        obj['power']=0.3;obj['cooling']=0.299
+        self.assertEqual(simulate(obj)['systems'][-1],('2','insufficient cooling'))
+
     def test_engineering_timeline_rejects_invalid_stage(self):
         for conditions in ({'unknown':0},{'Bus':101},{'Bus':0,'bus':1}):
             obj=self.scenario();obj['stages'][1]['conditions']=conditions
