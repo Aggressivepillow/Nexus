@@ -234,6 +234,7 @@ class Window(QWidget):
         self.plan_kind.currentIndexChanged.connect(set_example)
         self.plan_search.textChanged.connect(filter_planner); self.plan_category.currentIndexChanged.connect(filter_planner); filter_planner()
         planner_note=QLabel('Use exact snapshot names. Enter your own measured travel times, task estimates and crew assignments; examples are format hints only. No live navigation or game actions.'); planner_note.setWordWrap(True); pl.addRow(planner_note)
+        scenario_button=QPushButton('Edit structured scenario / example');scenario_button.clicked.connect(self.edit_planner_scenario);pl.addRow(scenario_button);self.buttons.append(scenario_button)
         plan_button=QPushButton('Run planner command'); plan_button.clicked.connect(self.run_selected_plan); pl.addRow(plan_button); self.buttons.append(plan_button)
         editor_button=QPushButton('Open graphical loadout editor'); editor_button.clicked.connect(self.open_loadout_editor); pl.addRow(editor_button); self.buttons.append(editor_button)
         recursive_button=QPushButton('Open recursive equipment editor'); recursive_button.clicked.connect(self.open_recursive_editor); pl.addRow(recursive_button); self.buttons.append(recursive_button)
@@ -784,6 +785,23 @@ class Window(QWidget):
             for key,field in self.advanced_preferences.items():preferences(self.kb,key,'on' if field.isChecked() else 'off')
             self.voice_status.setText('Settings saved locally.')
         except Exception as exc: self.voice_status.setText('Settings not saved: '+type(exc).__name__)
+    def edit_planner_scenario(self):
+        from .scenario_templates import example
+        from .gameplay import JSON_TAILS
+        from .engineering import decode
+        entry=self.plan_kind.currentData()
+        if entry is None or JSON_TAILS.get(entry.verb)!=0:
+            QMessageBox.information(self,'Scenario editor','Select a JSON-only planner operation. Mixed arguments remain in the main field.');return
+        draft=self.plan_args.text() or example(entry.verb) or '{}'
+        raw,ok=QInputDialog.getMultiLineText(self,'Edit local scenario','Illustrative values only; replace them with your actual declared inputs. Accepting edits does not run the planner.',draft)
+        if not ok:return
+        try:
+            compact=json.dumps(decode(raw),ensure_ascii=False,allow_nan=False,separators=(',',':'))
+            if len(compact)+len(entry.verb)+1>33000:raise ValueError('Scenario exceeds planner input limit.')
+        except (ValueError,TypeError,RecursionError) as exc:
+            QMessageBox.warning(self,'Invalid scenario',str(exc)[:300]);return
+        self.plan_args.setText(compact)
+
     def run_selected_plan(self):
         entry=self.plan_kind.currentData()
         if entry is None:return
