@@ -108,6 +108,8 @@ class Window(QWidget):
         self.local_reminders=QCheckBox('Local manual-record reminders (session only)'); ol.addWidget(self.local_reminders)
         self.reminder_timer=QTimer(self); self.reminder_timer.setInterval(60000); self.reminder_timer.timeout.connect(self.check_local_reminders)
         self.reminder_worker=None; self.reminder_seen=set(); self.reminder_session=0
+        from .notice_policy import NoticeSpeechGate
+        self.notice_speech_gate=NoticeSpeechGate()
         self.local_reminders.toggled.connect(self.toggle_local_reminders)
         self.journal_enabled=QCheckBox('Record new recognized game events in local journal (session only)'); ol.addWidget(self.journal_enabled)
         button(ol,'Show session journal',lambda:self.run_command('/journal'))
@@ -145,7 +147,7 @@ class Window(QWidget):
         self.rate=QSpinBox(); self.rate.setRange(-10,10); self.rate.setValue(settings['rate']); form.addRow('Speech speed',self.rate)
         self.volume=QSpinBox(); self.volume.setRange(0,100); self.volume.setValue(settings['volume']); form.addRow('Volume',self.volume)
         self.speak_replies=QCheckBox('Speak AI/advisor replies'); self.speak_replies.setChecked(settings['speak_replies']); form.addRow(self.speak_replies)
-        self.speak_alerts=QCheckBox('Speak enabled game notifications'); self.speak_alerts.setChecked(settings['speak_alerts']); form.addRow(self.speak_alerts)
+        self.speak_alerts=QCheckBox('Speak enabled game notifications (at most once per 30s)'); self.speak_alerts.setChecked(settings['speak_alerts']); form.addRow(self.speak_alerts)
         test=QPushButton('Test voice'); test.clicked.connect(self.personality_sample); form.addRow(test)
         pilot_sample=QPushButton('Crew demo — pilot (balanced voice)'); pilot_sample.clicked.connect(lambda:self.speak('Pilot: Confirm ready for departure.',persona='balanced')); form.addRow(pilot_sample)
         gunner_sample=QPushButton('Crew demo — gunner (military voice)'); gunner_sample.clicked.connect(lambda:self.speak('Gunner: Station check complete in this demo.',persona='military')); form.addRow(gunner_sample)
@@ -1377,13 +1379,12 @@ class Window(QWidget):
             if omitted:self.output.appendPlainText(f'{omitted} additional reminders omitted; review your records.')
             if self.can_speak_notice():self.speak(spoken_summary(fresh,omitted))
     def can_speak_notice(self):
-        from .notice_policy import may_speak
-        return may_speak(enabled=self.speak_alerts.isChecked(),visible=self.isVisible(),
+        return self.notice_speech_gate.admit(time.monotonic(),enabled=self.speak_alerts.isChecked(),visible=self.isVisible(),
                          busy=self.worker is not None,recording=self.recorder.stream is not None,
                          transcribing=self.voice_worker is not None,wake=self.wake_armed,
                          conversation=self.conversation_deadline>time.monotonic(),
                          speech=self.speech.state()!=QProcess.ProcessState.NotRunning or bool(self.neural and self.neural.active),
-                         dialogue=bool(self.dialogue_queue))
+                         dialogue=bool(self.dialogue_queue),draft=bool(self.question.text().strip()))
     def show_alert(self,message):
         if self.sender() is self.watcher and self.alerts.isChecked():
             self.output.appendPlainText('Notice: '+message)
