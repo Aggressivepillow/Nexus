@@ -57,6 +57,9 @@ class Window(QWidget):
         self.dialogue_queue=[]; self.dialogue_deadline=0
         self.context = 'Monitoring disabled.'
         self.worker = None
+        from .resource_monitor import SessionMonitor
+        self.resource_monitor=SessionMonitor();self.resource_worker=None
+        self.resource_timer=QTimer(self);self.resource_timer.setInterval(30000);self.resource_timer.timeout.connect(self.sample_resources)
         self.pending_delta=None
         self.pending_acquisition=None
         self.acquisition_timer=QTimer(self);self.acquisition_timer.setInterval(60000);self.acquisition_timer.timeout.connect(self.acquire_when_idle)
@@ -258,6 +261,10 @@ class Window(QWidget):
         button(d,'Start 10-minute inbound crew sync',lambda:self.start_peer_sync('inbound'),False)
         button(d,'Stop crew sync',self.stop_peer_sync,False)
         button(d,'Show application resource usage',self.show_performance)
+        self.resource_monitor_enabled=QCheckBox('Monitor gameplay resources every 30 seconds (session only)');d.addWidget(self.resource_monitor_enabled)
+        self.resource_monitor_enabled.toggled.connect(self.toggle_resource_monitor)
+        self.resource_status=QLabel('Resource monitor disabled.');self.resource_status.setWordWrap(True);d.addWidget(self.resource_status)
+        button(d,'Show session resource history summary',self.show_resource_summary)
         button(d,'Check local model GPU residency',self.show_model_residency)
         button(d,'Probe selected model GPU allocation',self.probe_gpu_allocation)
         button(d,'Identify and sample Windows GPU adapters',self.show_wddm)
@@ -544,6 +551,30 @@ class Window(QWidget):
         if QMessageBox.question(self,'Run local AI diagnostic?','Four synthetic inference prompts may use significant CPU/GPU resources. Run outside gameplay. Verify Ollama cloud is disabled first. No player records used. Continue?')!=QMessageBox.StandardButton.Yes:return
         self.run_job(lambda:json.dumps(run_local(model,mode),indent=2),self.dashboard_status.setText)
 
+    def toggle_resource_monitor(self,enabled):
+        self.resource_monitor.clear()
+        if enabled:self.resource_timer.start();self.sample_resources()
+        else:self.resource_timer.stop();self.resource_status.setText('Resource monitor disabled.')
+
+    def sample_resources(self):
+        if not self.resource_monitor_enabled.isChecked() or self.resource_worker is not None or self.worker is not None or self.voice_worker is not None or self.recorder.stream is not None or self.wake_armed:return
+        from .resource_monitor import collect
+        profile=preferences(self.kb)
+        def operation():return json.dumps(collect())
+        worker=Worker(operation);self.resource_worker=worker
+        def done(text):
+            if not self.resource_monitor_enabled.isChecked():return
+            try:
+                summary=self.resource_monitor.add(json.loads(text),profile)
+                self.resource_status.setText('Resource pressure: '+('normal','elevated','critical')[summary['level']]+'; '+(', '.join(summary['reasons']) or 'no current threshold exceeded')+'; '+str(summary['samples'])+' retained samples.')
+            except (ValueError,TypeError,KeyError):self.resource_status.setText('Resource sample unavailable.')
+        def finished():
+            self.resource_worker=None;worker.deleteLater()
+        worker.done.connect(done);worker.finished.connect(finished);worker.start()
+
+    def show_resource_summary(self):
+        self.dashboard_status.setText(json.dumps(self.resource_monitor.summary(),indent=2))
+
     def show_performance(self):
         from .desktop_tools import performance_report
         self.run_job(performance_report,self.dashboard_status.setText)
@@ -746,9 +777,10 @@ class Window(QWidget):
     def run_command(self,command):
         self.tabs.setCurrentIndex(0)
         model=self.model.text().strip(); context=self.context
+        monitor=self.resource_monitor if self.resource_monitor_enabled.isChecked() else None
         def work():
             profile=preferences(self.kb)
-            return answer(command,self.kb,Ollama(model,profile.get('performance','light')),context)
+            return answer(command,self.kb,Ollama(model,profile.get('performance','light')),context,resource_monitor=monitor)
         if self.run_job(work,self.show_reply):self.output.appendPlainText('\nYou: '+command)
     def select_model(self):
         path=QFileDialog.getExistingDirectory(self,'Local faster-whisper model folder')
@@ -872,7 +904,8 @@ class Window(QWidget):
         try: pcm=self.recorder.stop()
         except Exception as exc:self.voice_status.setText('Recording failed: '+type(exc).__name__); return
         self.voice_status.setText('Transcribing locally…'); path=self.whisper_path.text().strip()
-        self.voice_worker=Worker(lambda:self.transcriber.transcribe(pcm,path)); self.voice_worker.done.connect(self.transcript); self.voice_worker.finished.connect(self.release_voice_worker); self.voice_worker.start()
+        threads=1 if preferences(self.kb).get('workload')=='gameplay' else 2
+        self.voice_worker=Worker(lambda:self.transcriber.transcribe(pcm,path,cpu_threads=threads)); self.voice_worker.done.connect(self.transcript); self.voice_worker.finished.connect(self.release_voice_worker); self.voice_worker.start()
     def release_voice_worker(self):
         worker=self.voice_worker; self.voice_worker=None
         if worker:worker.operation=None; worker.deleteLater()
@@ -1038,9 +1071,10 @@ class Window(QWidget):
         q=self.question.text().strip()
         if not q: return
         model=self.model.text().strip(); context=self.context
+        monitor=self.resource_monitor if self.resource_monitor_enabled.isChecked() else None
         def work():
             profile=preferences(self.kb)
-            return answer(q,self.kb,Ollama(model,profile.get('performance','light')),context)
+            return answer(q,self.kb,Ollama(model,profile.get('performance','light')),context,resource_monitor=monitor)
         if self.run_job(work,self.show_reply):
             self.question.clear(); self.output.appendPlainText('\nYou: '+q)
     def show_reply(self,text):
@@ -1124,6 +1158,9 @@ class Window(QWidget):
         self.reminder_session+=1;self.reminder_seen.clear()
         self.disarm_conversation();self.stop_speech()
     def closeEvent(self,event):
+        self.resource_timer.stop()
+        if self.resource_worker is not None:
+            self.resource_status.setText('Resource sample finishing; close again when complete.');event.ignore();return
         self.integrity_timer.stop()
         self.delta_timer.stop();self.pending_delta=None
         self.acquisition_timer.stop();self.pending_acquisition=None
@@ -1144,6 +1181,7 @@ class Window(QWidget):
             if self.local_reminders.isChecked():self.reminder_timer.start()
             if self.patch_schedule.isChecked():self.patch_timer.start()
             if self.integrity_schedule.isChecked():self.integrity_timer.start()
+            if self.resource_monitor_enabled.isChecked():self.resource_timer.start()
         elif not self.stop_watch(): event.ignore()
         else:
             try:self.global_voice.disable()
