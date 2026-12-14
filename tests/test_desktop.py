@@ -76,6 +76,24 @@ class DesktopTests(unittest.TestCase):
             self.assertIsNone(w.pending_acquisition)
             w.pending_acquisition=('ships','v','not-used.json',0)
             w.cancel_acquisition();self.assertIsNone(w.pending_acquisition)
+            import tempfile
+            from pathlib import Path
+            with tempfile.TemporaryDirectory() as directory:
+                proposal=Path(directory)/'lifeforms.json'
+                w.pending_acquisition=('lifeforms','',str(proposal),0)
+                w.acquisition_repeat=60
+                proposal.write_text('existing proposal')
+                with patch.object(w,'idle_for_maintenance',return_value=True),patch.object(w,'run_job') as queue_run:
+                    w.acquire_when_idle();queue_run.assert_not_called()
+                self.assertEqual(proposal.read_text(),'existing proposal')
+                proposal.unlink()
+                with patch.object(w,'idle_for_maintenance',return_value=True),patch.object(w,'run_job',return_value=True) as queue_run:
+                    w.acquire_when_idle();queue_run.assert_called_once()
+                self.assertEqual(w.pending_acquisition[:3],('lifeforms','',str(proposal)))
+                self.assertGreater(w.pending_acquisition[3],0)
+                w.cancel_acquisition()
+                self.assertIsNone(w.pending_acquisition)
+                self.assertEqual(w.acquisition_repeat,0)
             self.assertEqual(w.plan_kind.count(),len(ENTRIES))
             self.assertEqual({w.plan_kind.itemData(i).verb for i in range(w.plan_kind.count())},{e.verb for e in ENTRIES})
             w.plan_search.setText('/joint-save')
