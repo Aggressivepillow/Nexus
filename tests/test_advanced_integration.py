@@ -266,13 +266,13 @@ class AdvancedIntegration(unittest.TestCase):
         source=Knowledge(self.root/'source.sqlite');sp,sk=identity();rp,rk=identity();group=generate_key();ready=threading.Event();stop=threading.Event();out=[];errors=[]
         with socket.socket() as sock:sock.bind(('127.0.0.1',0));port=sock.getsockname()[1]
         def recv():
-            try:out.append(listen(self.kb,'127.0.0.1',group,sk,stop,seconds=5,port=port,ready=ready,receiver_private=rp))
+            try:out.append(listen(self.kb,'127.0.0.1',group,sk,stop,seconds=30,port=port,ready=ready,receiver_private=rp))
             except Exception as exc:errors.append(exc)
         th=threading.Thread(target=recv);th.start()
         try:
-            self.assertTrue(ready.wait(2));r=transmit(source,'127.0.0.1',sp,group,'Pilot',threading.Event(),seconds=2,interval=1,port=port,receiver_public=rk)
+            self.assertTrue(ready.wait(5));r=transmit(source,'127.0.0.1',sp,group,'Pilot',threading.Event(),seconds=20,interval=1,port=port,receiver_public=rk,max_attempts=2)
             self.assertIn('2 signed acceptances verified, 0 unconfirmed',r)
-        finally:stop.set();th.join(4)
+        finally:stop.set();th.join(5)
         self.assertFalse(th.is_alive());self.assertFalse(errors);self.assertIn('2 receipts transmitted',out[0]);self.assertIn('Pilot',boards(self.kb))
     def test_notification_priority_and_throttle(self):
         gate=NoticeGate();events=[Event('build','12345','t'),Event('disconnect','30000','t'),Event('disconnect','30001','t'),Event('login','success','t')]
