@@ -23,3 +23,7 @@ Original supplied snapshot 4.10.3-LIVE.13165946: all 19,139 records imported. Gl
 ## Deficit transition review
 
 Each outage now distinguishes newly introduced power/coolant deficits from pre-existing deficits that become worse. The N-1 report includes separate counts of modeled outages in each class; a case can belong to both. These counts apply only to documented components, not failure probabilities or proof of redundancy. Unknown or contradictory snapshot versions cannot establish a modeled component identity; conflicting component records are excluded and disclosed. The existing shield recovery model and its uninterrupted-resource assumptions remain unchanged.
+
+## Recovery with declared component outages
+
+`/outage-recovery Gladius | 0 | 30 | 100 | 100 | exact port name` combines an outage report with independent linear recovery for surviving documented shields. Append up to 16 distinct exact ports separated by pipes. `/saved-outage-recovery Name | 0 | 30 | 100 | 100 | exact port name` revalidates a saved joint candidate first. Failed ports remain offline throughout the scenario; their documented resource rates are removed and failed shields do not regenerate. A remaining full-rate deficit is explicitly flagged; surviving-shield recovery remains conditional on uninterrupted resources and cannot establish downstream availability. If no complete surviving shield record exists, recovery is reported as unknown, not zero whole-ship capacity. No repair timeline, power topology, live allocation or gameplay outcome is inferred.
