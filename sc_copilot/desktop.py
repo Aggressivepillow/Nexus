@@ -205,6 +205,8 @@ class Window(QWidget):
         button(dl,'Export encrypted crew board',self.export_secure_crew)
         button(dl,'Receive encrypted crew board',self.receive_secure_crew)
         button(dl,'Discover Wiki default patch (internet)',self.discover_patch)
+        button(dl,'Check Wiki category compatibility (internet)',self.check_wiki_provider)
+        button(dl,'Review verified local source reconciliation',self.propose_local_source)
         button(dl,'Audit knowledge quality',self.audit_knowledge)
         button(dl,'Show exact-patch knowledge gaps',self.show_knowledge_gaps)
         button(dl,'Export additive patch reconciliation (internet)',self.export_patch_reconciliation)
@@ -392,8 +394,8 @@ class Window(QWidget):
         digest,ok=QInputDialog.getText(self,'Verify trusted backup','Expected SHA-256 from trusted backup record')
         if not ok:return
         if QMessageBox.question(self,'Restore database?','Replaces knowledge, player data and conversation history. A pre-restore backup is created. Continue?')!=QMessageBox.StandardButton.Yes:return
-        if self.watcher or self.local_reminders.isChecked() or self.patch_schedule.isChecked() or self.integrity_schedule.isChecked() or self.reminder_worker is not None or self.pending_delta is not None or self.pending_acquisition is not None:
-            self.dashboard_status.setText('Stop monitoring, reminders and scheduled patch checks before restore.');return
+        if self.watcher or self.local_reminders.isChecked() or self.patch_schedule.isChecked() or self.integrity_schedule.isChecked() or self.resource_monitor_enabled.isChecked() or self.resource_worker is not None or self.reminder_worker is not None or self.pending_delta is not None or self.pending_acquisition is not None:
+            self.dashboard_status.setText('Stop game/resource monitoring, reminders and scheduled patch checks before restore.');return
         self.disarm_conversation();self.run_job(lambda:restore(self.kb,path,digest.strip()),self.dashboard_status.setText)
     def generate_peer_identity(self):
         from .crew_peer import identity
@@ -745,6 +747,27 @@ class Window(QWidget):
         commodity,ok=QInputDialog.getText(self,'Public API check','Commodity to request from UEX (no player records sent):',text='Gold')
         if ok and commodity.strip() and QMessageBox.question(self,'Contact public providers?','Check Wiki default version and request UEX prices for this commodity? No local records will be changed.')==QMessageBox.StandardButton.Yes:
             self.run_job(lambda:probe_providers(commodity.strip()),self.diagnostics.setPlainText)
+    def check_wiki_provider(self):
+        from .provider_probe import probe
+        version,ok=QInputDialog.getText(self,'Wiki provider check','Exact provider game-version code:')
+        if not ok:return
+        category,ok=QInputDialog.getText(self,'Wiki provider check','Category: ships, locations, missions or items_TYPE')
+        if not ok:return
+        if QMessageBox.question(self,'Contact Wiki?','Send only the chosen category and patch to the public provider for a one-record compatibility check? No records imported.')!=QMessageBox.StandardButton.Yes:return
+        self.run_job(lambda:json.dumps(probe(category.strip(),version.strip()),indent=2),self.diagnostics.setPlainText)
+
+    def propose_local_source(self):
+        from .local_acquisition import propose
+        source,_=QFileDialog.getOpenFileName(self,'Trusted category records source','','JSON (*.json)')
+        if not source:return
+        digest,ok=QInputDialog.getText(self,'Verify local source','Independently trusted SHA-256:')
+        if not ok:return
+        version,ok=QInputDialog.getText(self,'Local reconciliation','Exact source patch:')
+        if not ok:return
+        destination,_=QFileDialog.getSaveFileName(self,'Export review proposal','local-reconcile.json','JSON (*.json)')
+        if not destination:return
+        self.run_job(lambda:propose(self.kb,source,digest.strip(),version.strip(),destination),self.diagnostics.setPlainText)
+
     def discover_patch(self):
         from .wiki_refresh import discover_default_version
         from .completion import refresh_plan
