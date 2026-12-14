@@ -1,3 +1,3 @@
-Batch: prioritized proactive notifications and contextual recommendations
-Source: c97ddcfa3abf1460e5acf0f1408a701568e40780
-Expected regression tests: 437
+Batch: advisor evidence budgeting and explicit GPU confirmation
+Source: ae3198250c81bebfdb125b1eb703c3611a8ec613
+Expected regression tests: 442
