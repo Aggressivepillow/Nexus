@@ -55,6 +55,16 @@ class SprintTests(unittest.TestCase):
     def test_game_scenarios(self):
         self.assertIn('remaining shield 300.00',missile_scenario('1000','2','75','80','1500'));self.assertIn('12,000.00',industry_cycle('mining','20','70','1000','2000','30','20','60'))
         with self.assertRaises(ValueError):missile_scenario('1','1.5','10','10','10')
+    def test_industry_cycle_break_even_and_time_allocation(self):
+        report=industry_cycle('mining','20','70','1000','2000','30','20','50')
+        for phrase in ('Gross proceeds 14,000.00','entered expenses 2,000.00','modeled yield loss 6.00 SCU','net sales margin 85.71%','Break-even sale price 142.86','break-even recovery yield 10.00%','extraction/work 30 min (30.0%)','travel 20 min (20.0%)','processing 50 min (50.0%)'):
+            self.assertIn(phrase,report)
+        report=industry_cycle('salvage','10','100','100','1500','10','0','0')
+        self.assertIn('150.00% (above 100%; cannot break even',report)
+        report=industry_cycle('salvage','0','100','0','100','10','0','0')
+        self.assertIn('unavailable (no sellable output)',report)
+        self.assertIn('unavailable (zero input or sale price)',report)
+
     def test_fuel_route_and_reserve(self):
         e=[('A','B',2,60),('B','C',2,60),('A','C',10,70)]
         self.assertEqual(solve(e,{'B':1},'A','C',100,100,20)[:2],(5,40));self.assertEqual(solve(e,{},'A','C',100,100,20)[:2],(10,30));self.assertIsNone(solve(e,{},'A','C',100,40,20))
