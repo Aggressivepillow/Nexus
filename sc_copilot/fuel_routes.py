@@ -6,7 +6,7 @@ import math
 from .operations import number
 from .gameplay import named
 
-HELP='/fuel-edge-set origin | destination | minutes | fuel ticks; /fuel-edge-remove origin | destination; /refuel-set location | minutes; /refuel-remove location; /fuel-network; /fuel-route origin | destination | capacity ticks | starting ticks | reserve ticks'
+HELP='/fuel-edge-set origin | destination | minutes | fuel ticks; /fuel-edge-remove origin | destination; /refuel-set location | minutes; /refuel-remove location; /fuel-network; /fuel-route origin | destination | capacity ticks | starting ticks | reserve ticks; /fuel-trip-estimate origin | destination | capacity | starting fuel | reserve | mission reward | trade net | additional expenses | work minutes'
 
 
 def ticks(v,lo=0):
@@ -49,8 +49,28 @@ def tables(db):
     db.execute('CREATE TABLE IF NOT EXISTS refuel_stops (location TEXT PRIMARY KEY, minutes REAL NOT NULL)')
 
 
+
+def trip_estimate(edges,stops,start,end,capacity,initial,reserve,reward,trade,costs,work):
+    """Estimate one-way earnings on the fastest feasible recorded fuel route."""
+    if start==end:raise ValueError('Select distinct trip endpoints.')
+    reward=number(reward,0,1e12);trade=number(trade,-1e12,1e12)
+    costs=number(costs,0,1e12);work=number(work,0,10080)
+    result=solve(edges,stops,start,end,capacity,initial,reserve)
+    if result is None:return 'No feasible route in entered network with requested reserve; earnings estimate withheld.'
+    elapsed,left,path=result
+    total=elapsed+work
+    net=reward+trade-costs
+    return '\n'.join([
+        f'One-way fuel-constrained trip: {start} → {end}; fastest feasible recorded route.',
+        f'Travel and refueling {elapsed:g} min; work {work:g} min; total {total:g} min; arrival fuel {left} ticks; reserve {reserve} ticks.',
+        f'Mission reward {reward:,.2f}; trade net {trade:,.2f}; additional expenses {costs:,.2f}; estimated net {net:,.2f} aUEC; {net*60/total:,.2f} aUEC/hour.',
+        *path,
+        'Manual inputs only. Enter additional fuel, repair and other costs not already included in trade net. Work fuel use, return route, current access, eligibility and prices are not verified.'
+    ])
+
+
 def command(kb,verb,args):
-    if verb not in ('/fuel-edge-set','/fuel-edge-remove','/refuel-set','/refuel-remove','/fuel-network','/fuel-route'):return None
+    if verb not in ('/fuel-edge-set','/fuel-edge-remove','/refuel-set','/refuel-remove','/fuel-network','/fuel-route','/fuel-trip-estimate'):return None
     def location(v):return named(kb,'locations',v)['name']
     with kb.connect() as db:
         tables(db)
@@ -70,6 +90,9 @@ def command(kb,verb,args):
         edges=db.execute('SELECT * FROM fuel_edges ORDER BY origin,destination').fetchall();stops=dict(db.execute('SELECT * FROM refuel_stops ORDER BY location'))
     if verb=='/fuel-network' and not args:
         return '\n'.join(['Player-entered fuel network (one consistent tick unit; verify access and patch).']+[f'{a} → {b}: {m:g} min, {f} ticks' for a,b,m,f in edges[:100]]+[f'Refill at {a}: {m:g} min' for a,m in list(stops.items())[:100]])
+    if verb=='/fuel-trip-estimate' and len(args)==9:
+        a,b=map(location,args[:2]);cap,initial,reserve=map(ticks,args[2:5])
+        return trip_estimate(edges,stops,a,b,cap,initial,reserve,*args[5:])
     if verb=='/fuel-route' and len(args)==5:
         a,b=map(location,args[:2]);cap,initial,reserve=map(ticks,args[2:]);r=solve(edges,stops,a,b,cap,initial,reserve)
         if r is None:return 'No feasible route in entered network with requested reserve.'
