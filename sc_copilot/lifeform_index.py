@@ -159,3 +159,40 @@ def lookup(kb,category,query):
         lines.append(f'{name} [{version}] — {source[:300]}')
         lines.append(snippet[:500])
     return '\n'.join(lines)
+
+
+def associations(kb,kind,query,*,db=None):
+    """Exact declared relationships only, no full-text inference or spatial containment."""
+    if kind not in ('location','mission','faction','habitat') or not isinstance(query,str) or not query.strip() or len(query)>200 or any(ord(c)<32 for c in query):
+        raise ValueError('Use location, mission, faction or habitat with an exact name.')
+    query=query.strip()
+    if db is None:
+        with kb.connect() as connection:
+            connection.execute('BEGIN')
+            return associations(kb,kind,query,db=connection)
+    mapping={'location':('locations','habitats'),'mission':('missions',),'faction':('faction',),'habitat':('habitats',)}
+    rows=db.execute("SELECT category,name,body,source,version FROM records WHERE category IN ('creatures','npcs') ORDER BY category,name,rowid LIMIT 6001").fetchall()
+    if len(rows)>6000:return 'Creature/NPC association index exceeds review limit; narrow or reconcile the local archive.'
+    matches=[]
+    for category,name,body,source,version in rows:
+        obj=json.loads(body)
+        if not isinstance(obj,dict):continue
+        fields=[]
+        for field in mapping[kind]:
+            values=obj.get(field,[])
+            if isinstance(values,str):values=[values]
+            if isinstance(values,list) and any(isinstance(v,str) and v.strip().casefold()==query.casefold() for v in values):
+                fields.append(field)
+        if fields:
+            matches.append((category,name,version,', '.join(fields),source))
+    matches=list(dict.fromkeys(matches))
+    lines=[f'Archive associations for {kind}: {query}. Exact recorded labels only; not verified current encounters or contract availability.']
+    for category,name,version,fields,source in matches[:30]:
+        lines.append(f'{name} ({category}) [{version}] | {fields} | {source[:200]}')
+    if not matches:lines.append('No explicit association recorded. Absence does not establish that no creatures or NPCs are present.')
+    if len(matches)>30:lines.append(f'{len(matches)-30} additional matches omitted.')
+    if kind in ('location','mission'):
+        target='locations' if kind=='location' else 'missions'
+        versions=db.execute('SELECT DISTINCT version FROM records WHERE category=? AND lower(name)=lower(?) ORDER BY version LIMIT 11',(target,query)).fetchall()
+        lines.append('Matching snapshot '+kind+' version tags: '+(', '.join(v for v, in versions[:10]) if versions else 'none')+(' (additional tags omitted)' if len(versions)>10 else '')+'. Name match alone does not establish patch validity of archive associations.')
+    return '\n'.join(lines)
