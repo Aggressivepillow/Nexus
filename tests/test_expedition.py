@@ -33,6 +33,26 @@ class ExpeditionTests(unittest.TestCase):
         r=plan(s);self.assertEqual(r['excluded_unconfirmed'],['Survey'])
         self.assertEqual(r['destinations'][1]['tasks'],[])
 
+    def test_explain_transitive_prerequisite_blocks(self):
+        s=scenario()
+        s['tasks'][0]['confirmed']=False
+        s['tasks'].append({'name':'Return report','location':'C','minutes':1,'fuel':0,'deadline':25,'net':100,'requires':['Delivery'],'confirmed':True})
+        r=plan(s)
+        self.assertEqual(r['excluded_unconfirmed'],['Survey'])
+        self.assertEqual(r['blocked_prerequisites'],['Delivery','Return report'])
+        self.assertEqual(r['destinations'][1]['tasks'],[])
+        self.assertEqual(r['destinations'][1]['not_feasible'],[])
+
+    def test_explain_feasible_but_unselected_tasks(self):
+        s=scenario()
+        s['tasks']=[{'name':'Loss','location':'B','minutes':1,'fuel':0,'deadline':20,'net':-100,'requires':[],'confirmed':True},
+                    {'name':'Late','location':'C','minutes':2,'fuel':0,'deadline':1,'net':500,'requires':[],'confirmed':True}]
+        r=plan(s)['destinations'][1]
+        self.assertTrue(r['feasible'])
+        self.assertEqual(r['tasks'],[])
+        self.assertEqual(r['feasible_not_selected'],['Loss'])
+        self.assertEqual(r['not_feasible'],['Late'])
+
     def test_reserve_and_no_refuel(self):
         s=scenario();s['refuel']={}
         self.assertFalse(plan(s)['destinations'][1]['feasible'])
