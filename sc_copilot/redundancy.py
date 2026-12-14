@@ -1,7 +1,7 @@
 """Snapshot outage sensitivity and explicit shield recovery scenarios, not live physics."""
 from collections import Counter
 from .gameplay import named, records
-from .operations import number
+from .operations import number, exact_patch
 from .planning import ports
 from .ship_advisor import METRICS, unique_stock, value
 from .joint_loadout import ReadView, online, _plan, saved
@@ -14,7 +14,7 @@ HELP = ('/redundancy ship; /outage ship | port [| port ...]; /saved-redundancy p
 def build(kb, ship_name, candidate=None):
     ship = named(kb, 'ships', ship_name)
     version = ship.get('version')
-    if not version:
+    if not exact_patch(ship):
         raise ValueError('Exact snapshot version required.')
     base = [value(ship, p) for p in (('power','generation_segments'),('power','used_segments_shields'),
                                      ('cooling','generation_segments'),('cooling','used_segments_shields'))]
@@ -42,7 +42,7 @@ def build(kb, ship_name, candidate=None):
         if name in replacements:
             effective['equipped_item_uuid'] = replacements[name]
         item = unique_stock(catalogs[kind],effective,version)
-        rates = online(item) if item and item.get('type')==kind and not item.get('ports') else None
+        rates = online(item) if item and exact_patch(item) and item.get('type')==kind and not item.get('ports') else None
         if rates is None or any(x > 1e9 for x in rates):
             excluded.append(name); continue
         shield = None
@@ -80,7 +80,11 @@ def outage(m, names):
     pm,cm=residual[0]-residual[1],residual[2]-residual[3]
     # Full-rate net margins do not establish which downstream consumers still operate.
     state='full-rate arithmetic within budget' if min(pm,cm)>=-1e-6 else 'full-rate deficit; downstream availability unknown'
+    baseline=(m['base'][0]-m['base'][1],m['base'][2]-m['base'][3])
+    new_deficits=[name for name,old,new in zip(('power','coolant'),baseline,(pm,cm)) if old>=-1e-6 and new< -1e-6]
+    worsened_deficits=[name for name,old,new in zip(('power','coolant'),baseline,(pm,cm)) if old< -1e-6 and new<old-1e-6]
     return dict(ports=[r['port'] for r in lost],power=pm,coolant=cm,state=state,
+                new_deficits=new_deficits,worsened_deficits=worsened_deficits,
                 shield_capacity_lost=sum(r['shield'][0] for r in lost if r['shield'] is not None),
                 unknown_shield_loss=any(r['kind']=='Shield' and r['shield'] is None for r in lost))
 
@@ -92,6 +96,10 @@ def report(m, names=None):
     for r in cases:
         loss='unknown total' if r['unknown_shield_loss'] else f'{r["shield_capacity_lost"]:g} documented HP'
         lines.append(f'{", ".join(r["ports"])}: power {r["power"]:+g}; coolant {r["coolant"]:+g}; shield capacity removed {loss}; {r["state"]}.')
+        if r['new_deficits']:lines.append('  Newly deficient: '+', '.join(r['new_deficits'])+'.')
+        if r['worsened_deficits']:lines.append('  Existing deficit worsened: '+', '.join(r['worsened_deficits'])+'.')
+    if not names:
+        lines.append(f'N-1 summary: {sum(bool(r["new_deficits"]) for r in cases)}/{len(cases)} modeled outages introduce a new resource deficit; {sum(bool(r["worsened_deficits"]) for r in cases)}/{len(cases)} worsen an existing deficit. Cases can overlap.')
     if m['excluded']:lines.append('Unmodeled ports held unchanged: '+', '.join(m['excluded']))
     lines.append('N-1/selected full-rate subtraction only; baseline residual is held fixed. No relay topology, automatic reallocation, failure probability or confirmed redundancy. Deficit can pre-exist the outage.')
     return '\n'.join(lines)
