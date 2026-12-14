@@ -175,7 +175,7 @@ class AdvancedIntegration(unittest.TestCase):
                 Ollama,'chat',side_effect=AssertionError('must not infer')):
             r=answer('Explain shields',self.kb,provider)
             self.assertIn('Knowledge-only mode',r);self.assertIn('quality → offline',r)
-        with patch('sc_copilot.core.available_memory_bytes',return_value=5*1024**3), patch.object(
+        with patch('sc_copilot.core.available_memory_bytes',return_value=5*1024**3), patch('sc_copilot.resources.system_cpu',return_value=0), patch.object(
                 Ollama,'chat',return_value='fixture answer') as chat, patch(
                 'sc_copilot.core.local_embeddings',side_effect=AssertionError('must not embed')):
             r=answer('Explain shields',self.kb,provider)
