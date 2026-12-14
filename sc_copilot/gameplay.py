@@ -130,7 +130,12 @@ def hangar(kb, action, args):
             row=named(kb,'ships',args[0]); db.execute('INSERT INTO hangar(name,location) VALUES (?,?)',(row['name'],args[1]))
         elif action=='remove':
             if len(args)!=1: raise ValueError('Use /hangar-remove ID')
-            if not db.execute('DELETE FROM hangar WHERE id=?',(int(args[0]),)).rowcount: raise ValueError('Unknown hangar ID.')
+            db.execute('BEGIN IMMEDIATE')
+            from .hangar_availability import table
+            table(db)
+            ident=int(args[0])
+            if not db.execute('DELETE FROM hangar WHERE id=?',(ident,)).rowcount: raise ValueError('Unknown hangar ID.')
+            db.execute('DELETE FROM hangar_availability WHERE hangar_id=?',(ident,))
         return '\n'.join(f'{i}: {n} @ {l}' for i,n,l in db.execute('SELECT id,name,location FROM hangar ORDER BY id')) or 'Hangar is empty.'
 
 
@@ -163,6 +168,9 @@ def command(kb, question):
         if result is not None:return result
         from .operational_context import command as operational_context_command
         result=operational_context_command(kb,verb,args)
+        if result is not None:return result
+        from .hangar_availability import command as hangar_availability_command
+        result=hangar_availability_command(kb,verb,args)
         if result is not None:return result
         from .fleet_recommend import command as fleet_recommend_command
         result=fleet_recommend_command(kb,verb,args)
