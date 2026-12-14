@@ -337,7 +337,7 @@ def citation_warning(text,allowed):
     return 'Citation warning: model referenced unavailable evidence '+', '.join(f'[{i}]' for i in sorted(invalid)[:20])+'. Do not rely on those references.'
 
 
-def answer(question, knowledge, provider, context=''):
+def answer(question, knowledge, provider, context='', *, resource_monitor=None):
     from .gameplay import command
     from .intelligence import control, preferences, route_question, PERSONAS
     from .awareness import snapshot_match
@@ -355,7 +355,7 @@ def answer(question, knowledge, provider, context=''):
     if profile.get('performance')=='offline':provider=None
     elif isinstance(provider,Ollama) and profile.get('workload') in ('gameplay','desktop'):
         from .model_policy import resolve
-        choice,reason=resolve(profile)
+        choice,reason=resolve(profile,resource_monitor) if resource_monitor is not None else resolve(profile)
         if choice is None:
             provider=None;adaptive_notice='Managed model policy: offline ('+reason+').'
         else:
