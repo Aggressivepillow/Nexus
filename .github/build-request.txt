@@ -1,3 +1,3 @@
-Batch: resolved Windows paths in preset regression, additive creature/NPC archive revisions and rollback
-Source: 1b086fc1a566f69be176e11ccac7836e44c8c919
-Expected regression tests: 542
+Batch: knowledge and market freshness, exact-patch cross-commodity trade shortlist
+Source: c8d515d3b934c4946459e82e94a8d6805c933411
+Expected regression tests: 546
