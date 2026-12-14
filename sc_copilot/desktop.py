@@ -164,6 +164,7 @@ class Window(QWidget):
         self.gpu_adapter=QLineEdit(profile.get('gpu_adapter',''));self.gpu_adapter.setMaxLength(64);form.addRow('WDDM adapter LUID (recheck after reboot)',self.gpu_adapter)
         self.hybrid=QCheckBox('Allow explicit CPU/hybrid allocation in desktop mode');self.hybrid.setChecked(profile.get('hybrid')=='on');form.addRow(self.hybrid)
         self.gpu_bound=QCheckBox('I verified Ollama uses the selected adapter (server-side device selection)');self.gpu_bound.setChecked(profile.get('gpu_bound')=='on');form.addRow(self.gpu_bound)
+        self.gpu_adapter.textChanged.connect(lambda _:self.gpu_bound.setChecked(False))
         self.overlay_opacity=QSpinBox();self.overlay_opacity.setRange(30,100);self.overlay_opacity.setSuffix('%');self.overlay_opacity.setValue(settings['overlay_opacity']);form.addRow('Overlay opacity',self.overlay_opacity);self.overlay_opacity.valueChanged.connect(lambda v:self.overlay.setWindowOpacity(v/100))
         apply=QPushButton('Save settings'); apply.clicked.connect(self.save_settings); form.addRow(apply)
         form.addRow(QLabel('Windows speech uses the default device; optional neural speech supports selected output. Ctrl+Enter toggles recording within this app.'))
@@ -258,7 +259,9 @@ class Window(QWidget):
         button(d,'Stop crew sync',self.stop_peer_sync,False)
         button(d,'Show application resource usage',self.show_performance)
         button(d,'Check local model GPU residency',self.show_model_residency)
-        button(d,'Sample Windows GPU adapters (AMD/Intel/NVIDIA)',self.show_wddm)
+        button(d,'Identify and sample Windows GPU adapters',self.show_wddm)
+        button(d,'Prepare dedicated AI GPU settings',self.prepare_gpu_settings)
+        button(d,'Copy reviewed Vulkan configuration guidance',self.copy_vulkan_guidance)
         button(d,'Load selected installed model for one minute',lambda:self.model_lifecycle(True))
         button(d,'Unload selected installed model',lambda:self.model_lifecycle(False))
         button(d,'Compare installed 3B / 7B / 14B / 32B models',self.compare_local_models)
@@ -480,8 +483,38 @@ class Window(QWidget):
         self.run_job(lambda:json.dumps(synthetic(rows),indent=2),self.dashboard_status.setText)
 
     def show_wddm(self):
-        from .wddm import sample
-        self.run_job(lambda:json.dumps({'adapters':sample(),'scope':'WDDM counters; match the LUID to the intended adapter before configuring capacity. Unknown is not zero.'},indent=2),self.dashboard_status.setText)
+        from .gpu_identity import report
+        self.run_job(lambda:json.dumps(report(),indent=2),self.dashboard_status.setText)
+
+    def prepare_gpu_settings(self):
+        from .gpu_identity import report
+        def select(text):
+            try:rows=[r for r in json.loads(text)['adapters'] if not r['software'] and r['capacity_bytes']>=4*1024**3]
+            except (ValueError,TypeError,KeyError):self.dashboard_status.setText('No verified adapter inventory.');return
+            if not rows:self.dashboard_status.setText('No suitable dedicated-memory adapter reported.');return
+            labels=[f"{r['name']} | {r['capacity_bytes']/1024**3:.2f} GiB | {r['adapter']}" for r in rows]
+            preferred=next((i for i,r in enumerate(rows) if '6700 XT' in r['name'].upper()),0)
+            label,ok=QInputDialog.getItem(self,'Choose intended AI adapter','Confirm the adapter used by the Ollama server separately:',labels,preferred,False)
+            if not ok:return
+            row=rows[labels.index(label)]
+            self.gpu_adapter.setText(row['adapter']);self.gpu_bound.setChecked(False)
+            self.resource_fields['vram_total'].setValue(max(1,round(row['capacity_bytes']/1024**3)))
+            self.resource_fields['vram_reserve'].setValue(2);self.resource_fields['ram_reserve'].setValue(16)
+            self.resource_fields['cpu_threads'].setValue(4);self.resource_fields['gpu_layers'].setValue(-1)
+            self.workload.setCurrentText('gameplay');self.performance.setCurrentText('balanced');self.hybrid.setChecked(False)
+            self.dashboard_status.setText('Draft settings prepared. Verify Ollama adapter and cloud configuration, confirm GPU binding in Settings, then save. No server changes applied.')
+        self.run_job(lambda:json.dumps(report()),select)
+
+    def copy_vulkan_guidance(self):
+        index,ok=QInputDialog.getInt(self,'Verified Vulkan device index','Enter the actual Vulkan index of the intended AI GPU from Ollama logs (not DXGI or Task Manager numbering):',0,0,63)
+        if not ok:return
+        text=('Quit Ollama from the Windows taskbar. Open Edit environment variables for your account. '
+              'Set these USER environment variables:\nOLLAMA_VULKAN=1\nGGML_VK_VISIBLE_DEVICES='+str(index)+
+              '\nOLLAMA_NO_CLOUD=1\nOLLAMA_HOST=127.0.0.1:11434\nRestart Ollama from Start. Verify logs show local-only operation and the intended GPU. '
+              'Use ollama ps and adapter memory observations to check actual inference allocation. '
+              'These are instructions only; no environment settings have been changed.')
+        QApplication.clipboard().setText(text)
+        self.dashboard_status.setText(text)
 
     def model_lifecycle(self,load):
         from .model_diagnostics import lifecycle
