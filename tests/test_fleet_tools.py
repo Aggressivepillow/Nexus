@@ -30,6 +30,36 @@ class FleetTests(unittest.TestCase):
         self.ask('/crew-set Pilot | Alice');self.ask('/crew-ready Pilot | ready');self.assertIn('Alice — ready',self.ask('/crew-board'))
         self.ask('/crew-set Pilot | Bob');self.assertIn('Bob — unknown',self.ask('/crew-board'))
         self.ask('/crew-set Pilot | Alice');self.assertIn('Alice — unknown',self.ask('/crew-board'))
+    def test_contextual_crew_briefing(self):
+        from sc_copilot.fleet_tools import crew_briefing
+        self.assertIn('no local role assignments',crew_briefing(self.kb,now=1000)[0][1])
+        for role,player in [('Pilot','Private A'),('Engineer','Private B'),('Gunner','Private C'),('Medic','Private D')]:
+            self.ask(f'/crew-set {role} | {player}')
+        with patch('sc_copilot.fleet_tools.now_stamp',return_value=1000):
+            self.ask('/crew-ready Pilot | ready')
+            self.ask('/crew-ready Engineer | offline')
+        with patch('sc_copilot.fleet_tools.now_stamp',return_value=100):
+            self.ask('/crew-ready Gunner | ready')
+        lines=crew_briefing(self.kb,now=1001)
+        self.assertEqual(lines[1][0],'engineer')
+        self.assertIn('Engineer: manually reported offline',lines[1][1])
+        self.assertIn('Gunner: current readiness unknown',lines[2][1])
+        self.assertIn('Medic: current readiness unknown',lines[3][1])
+        self.assertEqual(lines[4][0],'veteran')
+        self.assertIn('Pilot: manually reported ready',lines[4][1])
+        self.assertNotIn('Private',str(lines))
+        self.assertIn('Pilot: current readiness unknown',str(crew_briefing(self.kb,now=1901)))
+        self.ask('/crew-set Pilot | Replacement')
+        self.assertIn('Pilot: current readiness unknown',str(crew_briefing(self.kb,now=1001)))
+
+    def test_crew_briefing_is_bounded(self):
+        from sc_copilot.fleet_tools import crew_briefing
+        for i in range(7):self.ask(f'/crew-set Role {i} | Person {i}')
+        lines=crew_briefing(self.kb,now=1000)
+        self.assertEqual(len(lines),7)
+        self.assertIn('Additional role assignments omitted',lines[-1][1])
+        self.assertNotIn('Person',str(lines))
+
     def test_trip(self):
         self.ask('/leg-set A | B | 10');self.assertIn('15,000.00',self.ask('/trip-estimate A | B | 4000 | 1500 | 500 | 10'));self.assertIn('No connected',self.ask('/trip-estimate B | A | 1000 | 0 | 0 | 10'))
     def test_callouts_and_probe(self):
