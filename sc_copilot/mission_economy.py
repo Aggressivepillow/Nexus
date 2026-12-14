@@ -124,7 +124,7 @@ def chain(obj):
     return f'Optimal entered confirmed task chain: {" → ".join(order) or "none"}; {mins} min incl. deadhead/return; net estimate {net:,} aUEC. Unconfirmed tasks excluded. Task duration includes execution travel; net must include entered expenses. No live eligibility or payment guarantee.'
 
 
-def cargo(obj):
+def validate_cargo(obj):
     if not isinstance(obj,dict) or set(obj)!={'capacity','budget','fees','items'}:raise ValueError('Expected capacity, budget, fees and items.')
     cap=integer(obj['capacity'],0,10000);budget=integer(obj['budget'],0,10**12);fees=integer(obj['fees'],0,budget)
     items=obj['items']; rows=[];seen=set()
@@ -136,6 +136,11 @@ def cargo(obj):
         seen.add(key);buy=integer(item['buy'],1,10**9);sell=integer(item['sell'],0,10**9);stock=integer(item['stock'],0,10000);demand=integer(item['demand'],0,10000)
         count=min(cap,stock,demand,(budget-fees)//buy) if sell>buy else 0;rows.append((name,buy,sell,count))
     if prod(r[3]+1 for r in rows)>100000:raise ValueError('Cargo search exceeds 100,000 combinations; reduce entered quantities.')
+    return cap,budget,fees,rows
+
+
+def cargo(obj):
+    cap,budget,fees,rows=validate_cargo(obj)
     best=(0,0,0,tuple(0 for _ in rows))
     for picks in product(*(range(r[3]+1) for r in rows)):
         units=sum(picks);cost=sum(q*r[1] for q,r in zip(picks,rows));net=sum(q*(r[2]-r[1]) for q,r in zip(picks,rows))-(fees if units else 0)
