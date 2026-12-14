@@ -21,7 +21,7 @@ def goal_guidance(goal):
 
 def briefing(kb, context):
     profile=preferences(kb)
-    lines=['Player briefing (declared preferences and recognized markers, not live ship telemetry).']
+    lines=['Player briefing (declared preferences, recognized markers and experimental observations when available; verify in game).']
     for key in ('ship','location','goal'):
         lines.append(f'{key.title()} (player-declared): {profile.get(key) or "unknown"}')
     lines.append(str(context)[:1600] or 'No monitoring context.')
