@@ -65,6 +65,14 @@ class DesktopTests(unittest.TestCase):
                 w.run_selected_plan();run.assert_called_once_with('/joint-save keep draft arguments')
                 w.plan_search.setText('zz-no-matching-advisor');self.assertEqual(w.plan_kind.count(),0)
                 w.run_selected_plan();self.assertEqual(run.call_count,1)
+            w.plan_search.setText('/operation-review')
+            self.assertEqual(w.plan_kind.count(),1)
+            with patch('sc_copilot.desktop.QInputDialog.getMultiLineText',return_value=('{"crew":{},"expedition":{}}',True)),patch.object(w,'run_command') as run:
+                w.edit_planner_scenario();run.assert_not_called()
+            self.assertEqual(w.plan_args.text(),'{"crew":{},"expedition":{}}')
+            with patch('sc_copilot.desktop.QInputDialog.getMultiLineText',return_value=('invalid',True)),patch('sc_copilot.desktop.QMessageBox.warning') as warning:
+                w.edit_planner_scenario();warning.assert_called_once()
+            self.assertEqual(w.plan_args.text(),'{"crew":{},"expedition":{}}')
             w.plan_search.clear();self.assertEqual(w.plan_kind.count(),len(ENTRIES))
             w.plan_category.setCurrentText('Navigation & fuel');self.assertEqual(w.plan_kind.count(),len(search(category='Navigation & fuel')))
             w.plan_category.setCurrentIndex(0);self.assertEqual(w.plan_kind.count(),len(ENTRIES))
