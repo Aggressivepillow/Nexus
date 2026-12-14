@@ -144,7 +144,7 @@ HELP = '/status; /briefing; /profile; /profile-set ship|location|goal|persona|pe
 
 # The final argument of these commands is JSON; literal pipes inside its strings
 # are data, not argument separators. All non-JSON commands keep the old grammar.
-JSON_TAILS = {'/expedition-save':2,'/operation-review':0,'/crew-assignment':0,'/crew-contingencies':0,'/expedition-plan':0,'/repair-plan':0,'/weapon-compare':0,'/engineering-timeline':0,'/engineering-save':1,'/engineering-optimize':0,
+JSON_TAILS = {'/ccu-chain':0,'/joint-owned-plan':7,'/repair-material-plan':0,'/expedition-save':2,'/operation-review':0,'/crew-assignment':0,'/crew-contingencies':0,'/expedition-plan':0,'/repair-plan':0,'/weapon-compare':0,'/engineering-timeline':0,'/engineering-save':1,'/engineering-optimize':0,
               '/configuration-check':1,'/configuration-save':2,'/shared-capacitor':0,
               '/configuration-route':3,'/configuration-owned-budget':3,'/mission-chain':0,'/cargo-basket':0,'/equipment-budget':0}
 
@@ -168,6 +168,9 @@ def command(kb, question):
         if result is not None:return result
         from .operational_context import command as operational_context_command
         result=operational_context_command(kb,verb,args)
+        if result is not None:return result
+        from .ccu_chain import command as ccu_chain_command
+        result=ccu_chain_command(kb,verb,args)
         if result is not None:return result
         from .record_history import command as record_history_command
         result=record_history_command(kb,verb,args)
