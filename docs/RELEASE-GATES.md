@@ -62,3 +62,7 @@ Build #10: https://github.com/Aggressivepillow/sc-co-pilot/actions/runs/49180001
 ### Semantic reranking successor (post-Build #11)
 
 Build #11: https://github.com/Aggressivepillow/sc-co-pilot/actions/runs/49181132702 at 85dbf124f0e9032e7c8321dbe63b7e27dd535f28. Logs verified 260 tests passed, no known dependency vulnerabilities; pip check, packaging, frozen startup, installer and upload passed. New source adds four regression cases (264 expected, not executed here). Dispatch a fresh Windows workflow on main. Optional local semantic reranking uses an explicitly installed model and a bounded candidate shortlist; verify actual Ollama embedding response, relevance, fallback, GPU/CPU/RAM overhead and gameplay FPS on the target PC. Full vector indexing, automatic hardware adaptation and independent security review remain open.
+
+### Context and resource guard continuation
+
+No workflow was found on semantic successor 1e9107313b57593634cb3e0ba2913c0584aeef8e before this batch. Build #11 remains the last verified baseline (260 tests). The combined successor includes four semantic cases and four context/RAM cases (268 tests expected). Run a new Windows workflow at the final main commit. Actual embedding inference, Windows memory API sampling, per-request resource behavior, long/multilingual prompts, responsiveness and FPS require validation on the intended PC. The budget is a conservative byte heuristic and the RAM thresholds are provisional; no CPU/GPU/VRAM adaptive controller or hardware benchmark is claimed.
