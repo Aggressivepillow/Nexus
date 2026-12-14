@@ -1375,15 +1375,19 @@ class Window(QWidget):
         if self.run_job(lambda:f'Queued delta applied: {apply_delta(self.kb,path,digest)} replacement records.',self.diagnostics.setPlainText):
             self.delta_timer.stop();self.pending_delta=None
     def schedule_acquisition(self,*,recurring=False):
-        from .scheduled_refresh import validate_batch,ARCHIVES
+        from .scheduled_refresh import validate_batch,ARCHIVES,AUTO
         if self.pending_acquisition is not None:
             self.diagnostics.setPlainText('One acquisition already scheduled. Cancel it first.');return
         category,ok=QInputDialog.getText(self,'Schedule reviewed acquisition','Comma-separated targets (1–8): ships, locations, missions, items_TYPE, commodities_index, lifeforms, galactapedia_index, comm_links_index:',text='lifeforms')
         if not ok:return
         category=category.strip();version=''
         if not all(name.strip() in ARCHIVES for name in category.split(',')):
-            version,ok=QInputDialog.getText(self,'Schedule reviewed acquisition','Exact Wiki game-version code:')
+            mode,ok=QInputDialog.getItem(self,'Patch selection','Version policy:', ['Automatic Wiki provider default','Fixed exact version'],0,False)
             if not ok:return
+            if mode=='Automatic Wiki provider default':version=AUTO
+            else:
+                version,ok=QInputDialog.getText(self,'Schedule reviewed acquisition','Exact Wiki game-version code:')
+                if not ok:return
         try:
             targets=validate_batch(category,version)
             category=','.join(name for name,_ in targets);version=version.strip()
@@ -1395,7 +1399,8 @@ class Window(QWidget):
         from pathlib import Path
         if Path(path).exists():self.diagnostics.setPlainText('Choose a new proposal filename.');return
         cadence=f'Every {minutes} minutes' if recurring else f'Once, after {minutes} minutes'
-        if QMessageBox.question(self,'Schedule provider download?',f'{cadence} and when idle, contact Wiki for {category} [{version or "archive"}] and export a proposal. No update is applied. Existing proposal files are never overwritten; move or remove them after review to allow the next download. Cancel before start; schedule ends on exit.')!=QMessageBox.StandardButton.Yes:return
+        scope='automatic provider default; not necessarily your game build' if version==AUTO else version or 'archive'
+        if QMessageBox.question(self,'Schedule provider download?',f'{cadence} and when idle, contact Wiki for {category} [{scope}] and export a proposal. No update is applied. Existing proposal files are never overwritten; move or remove them after review to allow the next download. Cancel before start; schedule ends on exit.')!=QMessageBox.StandardButton.Yes:return
         self.acquisition_repeat=minutes if recurring else 0
         self.pending_acquisition=(category,version,path,time.monotonic()+minutes*60)
         self.acquisition_timer.start();self.diagnostics.setPlainText('Acquisition scheduled for this session; no data downloaded or changed yet.')
