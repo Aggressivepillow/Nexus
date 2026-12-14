@@ -216,6 +216,10 @@ def command(kb, question):
         if verb=='/database-check' and not args:
             from .integrity import check
             return check(kb)
+        if verb=='/lifeform-associations':
+            from .lifeform_index import associations
+            if len(args)!=2:raise ValueError('Use /lifeform-associations location/mission/faction/habitat | exact name.')
+            return associations(kb,*args)
         if verb in ('/creature','/npc'):
             from .lifeform_index import lookup
             if len(args)!=1:raise ValueError('Use '+verb+' name or search terms.')
