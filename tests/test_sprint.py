@@ -70,6 +70,19 @@ class SprintTests(unittest.TestCase):
         self.assertEqual(solve(e,{'B':1},'A','C',100,100,20)[:2],(5,40));self.assertEqual(solve(e,{},'A','C',100,100,20)[:2],(10,30));self.assertIsNone(solve(e,{},'A','C',100,40,20))
     def test_fuel_commands(self):
         k=self.kb('a',{'locations':[{'name':'A'},{'name':'B'},{'name':'C'}]});command(k,'/fuel-edge-set A | B | 2 | 60');command(k,'/fuel-edge-set B | C | 2 | 60');command(k,'/refuel-set B | 1');self.assertIn('5 min',command(k,'/fuel-route A | C | 100 | 100 | 20'))
+    def test_fuel_trip_earnings_with_refuel_and_reserve(self):
+        k=self.kb('trip',{'locations':[{'name':'A'},{'name':'B'},{'name':'C'}]})
+        command(k,'/fuel-edge-set A | B | 2 | 60')
+        command(k,'/fuel-edge-set B | C | 2 | 60')
+        query='/fuel-trip-estimate A | C | 100 | 100 | 20 | 1000 | 200 | 100 | 5'
+        self.assertIn('earnings estimate withheld',command(k,query))
+        command(k,'/refuel-set B | 1')
+        report=command(k,query)
+        for phrase in ('Travel and refueling 5 min; work 5 min; total 10 min','arrival fuel 40 ticks; reserve 20 ticks','estimated net 1,100.00 aUEC','6,600.00 aUEC/hour','Refuel at B','return route'):
+            self.assertIn(phrase,report)
+        self.assertIn('earnings estimate withheld',command(k,query.replace('100 | 100 | 20','100 | 100 | 50')))
+        self.assertIn('Advisor input',command(k,query.replace('| 100 | 5','| -100 | 5')))
+
     def test_metadata_archive_separate(self):
         k=self.kb('a',{'comm_links':[{'id':'1','title':'A','translations':'rich content'}]});o=Opener([page([{'id':1,'title':'New','translations':'archive body'}])]);p=self.root/'index.json';export_index(k,'comm_links_index','',p,opener=o);apply_delta(k,p,hashlib.sha256(p.read_bytes()).hexdigest());self.assertIn('comm_links',manifest(k));self.assertIn('comm_links_index',manifest(k));self.assertNotIn('archive body',p.read_text());self.assertNotIn('version=',o.urls[0]);rollback_latest(k);self.assertNotIn('comm_links_index',manifest(k))
     def test_commodity_versions_and_pagination(self):
