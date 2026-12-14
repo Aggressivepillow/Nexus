@@ -22,6 +22,27 @@ class RedundancyTests(unittest.TestCase):
         r=outage(m,['Cooler']);self.assertEqual((r['power'],r['coolant']),(12,-8))
         r=outage(m,['Shield']);self.assertEqual(r['shield_capacity_lost'],100)
         self.assertIn('N-1',command(self.kb,'/redundancy Test'))
+    def test_outage_deficit_changes_and_summary(self):
+        m=model(self.kb,'Test')
+        self.assertEqual(outage(m,['Plant A'])['new_deficits'],[])
+        self.assertEqual(outage(m,['Plant A','Plant B'])['new_deficits'],['power'])
+        self.assertEqual(outage(m,['Cooler'])['new_deficits'],['coolant'])
+        self.assertIn('N-1 summary: 1/4 modeled outages introduce a new resource deficit',command(self.kb,'/redundancy Test'))
+        self.data['ships'][0]['power']['used_segments_shields']=21;self.ingest()
+        m=model(self.kb,'Test')
+        self.assertEqual(outage(m,['Plant A'])['new_deficits'],[])
+        self.assertEqual(outage(m,['Plant A'])['worsened_deficits'],['power'])
+        self.assertEqual(outage(m,['Cooler'])['worsened_deficits'],[])
+        self.assertIn('Existing deficit worsened: power',command(self.kb,'/outage Test | Plant A'))
+
+    def test_outage_rejects_conflicting_snapshot_versions(self):
+        self.data['items_Cooler'][0]['game_version']='other';self.ingest()
+        m=model(self.kb,'Test')
+        self.assertIn('Cooler',m['excluded'])
+        with self.assertRaises(ValueError):outage(m,['Cooler'])
+        self.data['ships'][0]['game_version']='other';self.ingest()
+        with self.assertRaisesRegex(ValueError,'version'):model(self.kb,'Test')
+
     def test_invalid_or_duplicate_port(self):
         m=model(self.kb,'Test')
         for names in (['x'],['Plant A','plant a'],[]):
