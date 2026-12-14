@@ -293,3 +293,7 @@ F017/F030/F032/F082/F089/F090: local crew objective lifecycle, explicit encrypte
 ### Patch reconciliation and recovery continuation
 
 F009/F016/F095: exact-patch local gap reports, reviewed additive Wiki reconciliation (matched UUIDs only, historical and absent entities retained), scheduled acquisition uses additive path. F074/F075/F077/F094 and recovery objectives: staged backup inspection with FTS integrity check, standalone verified recovery copy, pre-restore checksum reporting and optional idle periodic integrity checks. Seven fixture-based tests (296 expected combined), Windows run pending. Existing 138 Planner operations unchanged; new controls are native Diagnostics/Dashboards. No upstream completeness, automatic corruption repair or stable release claim. Original classifications unchanged.
+
+## Integration audit continuation
+
+See [INTEGRATION-AUDIT.md](INTEGRATION-AUDIT.md). All 95 requirement IDs were verified present and unique; counts unchanged. Conversational evidence retrieval fails closed if a numeric observed build cannot resolve to one snapshot version; model-selected unscoped advisors are suppressed on observed builds. Native Settings now exposes four previously command-only local AI/resource preferences. Memory-clear and restore operation boundaries hardened. Three added regression cases and expanded existing Qt assertions; 299 combined expected tests, not yet executed. No status promotions.
