@@ -12,6 +12,13 @@ from .release import sha256_file
 LIMIT=2*1024**3
 
 
+def dashboard_matches(row,query):
+    """Case-insensitive AND search across displayed cells; no SQL or remote request."""
+    terms=query.casefold().split()
+    text=' '.join(str(value).casefold() for value in row)
+    return all(term in text for term in terms)
+
+
 def dashboard(kb, section):
     with kb.connect() as db:
         if section in ('Crew readiness','Crew objectives'):
