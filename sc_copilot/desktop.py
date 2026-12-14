@@ -276,6 +276,10 @@ class Window(QWidget):
         dash=QWidget(); tabs.addTab(dash,'Dashboards'); d=QVBoxLayout(dash)
         self.dashboard_kind=QComboBox(); self.dashboard_kind.addItems(['Missions','Engineering','Pledges','Fleet','Knowledge','Loadout comparisons','Custom configurations','Crew readiness','Crew objectives']); d.addWidget(self.dashboard_kind)
         self.dashboard_table=QTableWidget(0,0); self.dashboard_table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers); self.dashboard_table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Interactive); d.addWidget(self.dashboard_table)
+        self.dashboard_search=QLineEdit();self.dashboard_search.setMaxLength(100);self.dashboard_search.setPlaceholderText('Search loaded dashboard rows');d.addWidget(self.dashboard_search)
+        self.dashboard_count=QLabel('No rows loaded');d.addWidget(self.dashboard_count)
+        self.dashboard_generation=0
+        self.dashboard_search.textChanged.connect(self.filter_dashboard)
         self.dashboard_status=QLabel('Local records only. Refresh after changes; use Planner for other record edits.'); d.addWidget(self.dashboard_status)
         self.dashboard_kind.currentTextChanged.connect(self.clear_dashboard)
         button(d,'Refresh selected dashboard',self.refresh_dashboard)
@@ -345,20 +349,33 @@ class Window(QWidget):
             return 'Co-Pilot '+VERSION+' — setup checklist\n\n'+'\n\n'.join(name+': '+state for name,state in rows)+'\n\nNext: Diagnostics → Import verified knowledge update; Settings → choose Offline or copy model setup command; Diagnostics → Check selected local model; Operations → optional game monitoring. Save settings after changes.'
         self.run_job(work,self.diagnostics.setPlainText)
     def clear_dashboard(self):
+        self.dashboard_generation+=1
         self.dashboard_table.clear(); self.dashboard_table.setRowCount(0); self.dashboard_table.setColumnCount(0)
+        self.dashboard_search.clear();self.dashboard_count.setText('No rows loaded')
         self.dashboard_status.setText('Refresh to load selected local records.')
     def refresh_dashboard(self):
         from .desktop_tools import dashboard
-        section=self.dashboard_kind.currentText()
-        self.run_job(lambda:json.dumps(dashboard(self.kb,section),ensure_ascii=False),lambda text:self.render_dashboard(text,section))
-    def render_dashboard(self,text,section):
+        section=self.dashboard_kind.currentText();generation=self.dashboard_generation
+        self.run_job(lambda:json.dumps(dashboard(self.kb,section),ensure_ascii=False),lambda text:self.render_dashboard(text,section,generation))
+    def render_dashboard(self,text,section,generation=None):
+        if section!=self.dashboard_kind.currentText() or (generation is not None and generation!=self.dashboard_generation):return
         try: headers,rows=json.loads(text)
-        except (ValueError,TypeError):self.dashboard_status.setText(text);return
-        if section!=self.dashboard_kind.currentText():return
+        except (ValueError,TypeError):self.clear_dashboard();self.dashboard_status.setText(text);return
         table=self.dashboard_table;table.clear();table.setColumnCount(len(headers));table.setHorizontalHeaderLabels(headers);table.setRowCount(len(rows))
         for i,row in enumerate(rows):
             for j,value in enumerate(row):table.setItem(i,j,QTableWidgetItem(str(value)))
-        table.resizeColumnsToContents();self.dashboard_status.setText(f'{len(rows)} local rows shown (maximum 1000); not live game state.')
+        table.resizeColumnsToContents();self.filter_dashboard()
+        self.dashboard_status.setText('Loaded local records (maximum 1000); refresh after changes. Not live game state.')
+    def filter_dashboard(self):
+        from .desktop_tools import dashboard_matches
+        table=self.dashboard_table;query=self.dashboard_search.text()
+        table.clearSelection();table.setCurrentCell(-1,-1)
+        visible=0
+        for i in range(table.rowCount()):
+            cells=[table.item(i,j) for j in range(table.columnCount())]
+            match=dashboard_matches([cell.text() if cell is not None else '' for cell in cells],query)
+            table.setRowHidden(i,not match);visible+=int(match)
+        self.dashboard_count.setText(f'{visible} of {table.rowCount()} loaded rows shown')
     def compare_activity_earnings(self):
         from .activity_history import report
         version,ok=QInputDialog.getText(self,'Historical activity comparison','Exact recorded game patch:')
@@ -378,6 +395,8 @@ class Window(QWidget):
         if self.dashboard_kind.currentText()!='Missions' or self.dashboard_table.horizontalHeaderItem(0) is None or self.dashboard_table.horizontalHeaderItem(0).text()!='ID':
             self.dashboard_status.setText('Refresh the Missions dashboard and select a mission row first.');return
         row=self.dashboard_table.currentRow()
+        if row<0 or self.dashboard_table.isRowHidden(row) or not any(i.row()==row for i in self.dashboard_table.selectedIndexes()):
+            self.dashboard_status.setText('Select a visible mission row.');return
         ident=self.dashboard_table.item(row,0) if row>=0 else None
         state=self.dashboard_table.item(row,3) if row>=0 else None
         if ident is None or state is None:
