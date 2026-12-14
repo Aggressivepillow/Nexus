@@ -1415,7 +1415,7 @@ class Window(QWidget):
             if Path(path).exists():self.diagnostics.setPlainText('Choose a new proposal filename.');return
         cadence=f'Every {minutes} minutes' if recurring else f'Once, after {minutes} minutes'
         scope='automatic provider default; not necessarily your game build' if version==AUTO else version or 'archive'
-        action='Apply additive patch updates automatically after validation, retaining rollback history. Archive and commodity index replacements require review.' if automatic_apply else 'Export a proposal without applying it. Move or remove existing proposal files after review to allow the next download.'
+        action='Apply additive patch and lifeform updates automatically after validation, retaining rollback history. Other archive and commodity index replacements require review.' if automatic_apply else 'Export a proposal without applying it. Move or remove existing proposal files after review to allow the next download.'
         if QMessageBox.question(self,'Authorize scheduled updates?',f'{cadence} and when idle, contact Wiki for {category} [{scope}]. {action} Cancel before start; schedule ends on exit.',QMessageBox.StandardButton.Yes|QMessageBox.StandardButton.No,QMessageBox.StandardButton.No)!=QMessageBox.StandardButton.Yes:return
         self.acquisition_repeat=minutes if recurring else 0
         self.pending_acquisition=(category,version,path,time.monotonic()+minutes*60)
