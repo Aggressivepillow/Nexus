@@ -169,6 +169,7 @@ ENTRIES = (
     Entry('Save reviewed expedition', '/expedition-save', 'Name | destination | JSON scenario', 'Navigation & fuel', 'Changes local records'),
     Entry('Saved expedition board', '/expedition-list', '', 'Navigation & fuel', 'Local advisor'),
     Entry('Review saved expedition progress', '/expedition-show', 'Name', 'Navigation & fuel', 'Local advisor'),
+    Entry('Preview expedition continuation', '/expedition-replan', 'Name | Example A | 5 | 8 | {}', 'Navigation & fuel', 'Local advisor'),
     Entry('Start or abandon expedition', '/expedition-state', 'Name | start', 'Navigation & fuel', 'Changes local records'),
     Entry('Confirm next expedition step', '/expedition-confirm', 'Name | 1', 'Navigation & fuel', 'Changes local records'),
     Entry('Remove saved expedition', '/expedition-remove', 'Name', 'Navigation & fuel', 'Changes local records'),
