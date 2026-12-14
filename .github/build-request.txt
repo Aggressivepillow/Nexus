@@ -1,3 +1,3 @@
-Batch: outage deficit transitions and patch validation
-Source: 51e796ba0d9ace466fbba5b8e9ae428838930e68
-Expected regression tests: 467
+Batch: combined outage and shield recovery
+Source: b0ba77fc8507ada3f63caeff5db17e0dae3930a9
+Expected regression tests: 469
