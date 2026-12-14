@@ -175,6 +175,9 @@ ENTRIES = (
     Entry('Clear selected player record history', '/record-history-clear', 'standing | faction', 'Crew & player records', 'Changes local records'),
     Entry('Threat report with declared provenance', '/threat-report-source', 'location | medium | 60 | source | note', 'Crew & player records', 'Changes local records'),
     Entry('Ship activity after-action review', '/activity-debrief', 'exact patch | ship', 'Missions & professions', 'Local advisor'),
+    Entry('Manual CCU chain cash and credit optimization', '/ccu-chain', 'JSON scenario', 'Crew & player records', 'Local advisor'),
+    Entry('Owned spare equipment joint optimization', '/joint-owned-plan', 'ship | regen | 0 | 0 | 0 | 0 | 3 | JSON owned list', 'Engineering & outfitting', 'Local advisor'),
+    Entry('Multi-material dependency-aware repair planning', '/repair-material-plan', 'JSON scenario', 'Engineering & outfitting', 'Local advisor'),
 )
 
 CATEGORIES = tuple(sorted({e.category for e in ENTRIES}))
