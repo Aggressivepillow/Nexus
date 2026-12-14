@@ -618,16 +618,18 @@ class Window(QWidget):
         model=self.model.text().strip()
         self.run_job(lambda:model_readiness(model),self.diagnostics.setPlainText)
     def copy_model_setup(self):
-        import re
+        from .core import validate_local_model
         model=self.model.text().strip()
-        if not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_.:/-]{0,127}',model):
-            self.voice_status.setText('Invalid Ollama model identifier.'); return
+        try:validate_local_model(model)
+        except ValueError as exc:self.voice_status.setText(str(exc));return
         QApplication.clipboard().setText('ollama pull '+model)
         self.voice_status.setText('Command copied. Install Ollama from its official site first; review and run in your terminal. No download started.')
     def save_settings(self):
         if self.worker is not None:
             self.voice_status.setText('Finish the active operation before saving settings.');return
         try:
+            from .core import validate_local_model
+            validate_local_model(self.model.text().strip())
             save(self.settings_path,dict(model=self.model.text().strip(),whisper_path=self.whisper_path.text().strip(),voice=self.voice.text().strip(),wake_phrase=self.wake_phrase.text().strip(),rate=self.rate.value(),volume=self.volume.value(),speak_replies=self.speak_replies.isChecked(),speak_alerts=self.speak_alerts.isChecked(),alerts=self.alerts.isChecked(),overlay_opacity=self.overlay_opacity.value(),piper_executable=self.piper_executable.text(),piper_model=self.piper_model.text(),**{'piper_'+name:field.text() for name,field in self.piper_personas.items()}))
             preferences(self.kb,'persona',self.persona.currentText()); preferences(self.kb,'performance',self.performance.currentText()); preferences(self.kb,'tools','on' if self.model_tools.isChecked() else 'off'); preferences(self.kb,'memory','on' if self.older_memory.isChecked() else 'off')
             for key,field in self.advanced_preferences.items():preferences(self.kb,key,'on' if field.isChecked() else 'off')
