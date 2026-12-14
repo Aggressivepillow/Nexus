@@ -217,6 +217,7 @@ class Window(QWidget):
         button(dl,'Export Wiki category patch update (internet)',self.export_wiki_update)
         button(dl,'Schedule one reviewed Wiki acquisition (internet)',self.schedule_acquisition)
         button(dl,'Schedule recurring reviewed Wiki acquisition (internet)',lambda:self.schedule_acquisition(recurring=True))
+        button(dl,'Schedule automatic additive patch updates (internet)',lambda:self.schedule_acquisition(recurring=True,automatic_apply=True))
         button(dl,'Cancel scheduled acquisition',self.cancel_acquisition)
         button(dl,'Export crew board (contains player names)',self.export_crew_file)
         button(dl,'Review shared crew board',self.review_crew_file)
@@ -1374,11 +1375,11 @@ class Window(QWidget):
         path,digest=self.pending_delta
         if self.run_job(lambda:f'Queued delta applied: {apply_delta(self.kb,path,digest)} replacement records.',self.diagnostics.setPlainText):
             self.delta_timer.stop();self.pending_delta=None
-    def schedule_acquisition(self,*,recurring=False):
+    def schedule_acquisition(self,*,recurring=False,automatic_apply=False):
         from .scheduled_refresh import validate_batch,ARCHIVES,AUTO
         if self.pending_acquisition is not None:
             self.diagnostics.setPlainText('One acquisition already scheduled. Cancel it first.');return
-        category,ok=QInputDialog.getText(self,'Schedule reviewed acquisition','Comma-separated targets (1–8): ships, locations, missions, items_TYPE, commodities_index, lifeforms, galactapedia_index, comm_links_index:',text='lifeforms')
+        category,ok=QInputDialog.getText(self,'Schedule reviewed acquisition','Comma-separated targets (1–8): ships, locations, missions, items_TYPE, commodities_index, lifeforms, galactapedia_index, comm_links_index:',text='ships,locations,missions' if automatic_apply else 'lifeforms')
         if not ok:return
         category=category.strip();version=''
         if not all(name.strip() in ARCHIVES for name in category.split(',')):
@@ -1389,18 +1390,24 @@ class Window(QWidget):
                 version,ok=QInputDialog.getText(self,'Schedule reviewed acquisition','Exact Wiki game-version code:')
                 if not ok:return
         try:
-            targets=validate_batch(category,version)
+            if automatic_apply:
+                from .automatic_refresh import scope
+                targets=scope(category,version)
+            else:targets=validate_batch(category,version)
             category=','.join(name for name,_ in targets);version=version.strip()
         except ValueError as exc:self.diagnostics.setPlainText(str(exc));return
         minutes,ok=QInputDialog.getInt(self,'Schedule reviewed acquisition','Interval (minutes), first acquisition after one interval:' if recurring else 'Delay before idle acquisition (minutes):',1440 if recurring else 60,60 if recurring else 1,10080)
         if not ok:return
-        path,_=QFileDialog.getSaveFileName(self,'New reviewed proposal filename','scheduled-delta.json','JSON (*.json)')
-        if not path:return
-        from pathlib import Path
-        if Path(path).exists():self.diagnostics.setPlainText('Choose a new proposal filename.');return
+        path=None
+        if not automatic_apply:
+            path,_=QFileDialog.getSaveFileName(self,'New reviewed proposal filename','scheduled-delta.json','JSON (*.json)')
+            if not path:return
+            from pathlib import Path
+            if Path(path).exists():self.diagnostics.setPlainText('Choose a new proposal filename.');return
         cadence=f'Every {minutes} minutes' if recurring else f'Once, after {minutes} minutes'
         scope='automatic provider default; not necessarily your game build' if version==AUTO else version or 'archive'
-        if QMessageBox.question(self,'Schedule provider download?',f'{cadence} and when idle, contact Wiki for {category} [{scope}] and export a proposal. No update is applied. Existing proposal files are never overwritten; move or remove them after review to allow the next download. Cancel before start; schedule ends on exit.')!=QMessageBox.StandardButton.Yes:return
+        action='Apply additive patch updates automatically after validation, retaining rollback history. Archive and commodity index replacements require review.' if automatic_apply else 'Export a proposal without applying it. Move or remove existing proposal files after review to allow the next download.'
+        if QMessageBox.question(self,'Authorize scheduled updates?',f'{cadence} and when idle, contact Wiki for {category} [{scope}]. {action} Cancel before start; schedule ends on exit.',QMessageBox.StandardButton.Yes|QMessageBox.StandardButton.No,QMessageBox.StandardButton.No)!=QMessageBox.StandardButton.Yes:return
         self.acquisition_repeat=minutes if recurring else 0
         self.pending_acquisition=(category,version,path,time.monotonic()+minutes*60)
         self.acquisition_timer.start();self.diagnostics.setPlainText('Acquisition scheduled for this session; no data downloaded or changed yet.')
@@ -1412,11 +1419,16 @@ class Window(QWidget):
         category,version,path,due=self.pending_acquisition
         if time.monotonic()<due or not self.idle_for_maintenance() or self.pending_delta is not None:return
         from pathlib import Path
-        if self.acquisition_repeat and Path(path).exists():
+        if path is not None and self.acquisition_repeat and Path(path).exists():
             self.diagnostics.setPlainText('Recurring acquisition waiting: move or remove the existing proposal after review. No download started.')
             return
-        from .scheduled_refresh import export_batch
-        if self.run_job(lambda:export_batch(self.kb,category,version,path),self.diagnostics.setPlainText):
+        if path is None:
+            from .automatic_refresh import run
+            operation=lambda:run(self.kb,category,version)
+        else:
+            from .scheduled_refresh import export_batch
+            operation=lambda:export_batch(self.kb,category,version,path)
+        if self.run_job(operation,self.diagnostics.setPlainText):
             if self.acquisition_repeat:
                 self.pending_acquisition=(category,version,path,time.monotonic()+self.acquisition_repeat*60)
             else:
