@@ -57,6 +57,9 @@ class PlannerForm(QDialog):
                 [[s['name'],*[r[k] for k in CARGO_FIELDS]] for s in scenario['scenarios'] for r in s['items']])
         elif verb=='/engineering-timeline':
             base,stages=validate_timeline(scenario)
+            stage_names=[r['name'] for r in stages]
+            if any(n!=n.strip() for n in stage_names) or len({n.casefold() for n in stage_names})!=len(stage_names):
+                raise ValueError('Graphical stages require distinct names without outer whitespace; use the JSON editor otherwise.')
             if any(';' in d or d!=d.strip() for r in base['systems'] for d in r['requires']):
                 raise ValueError('Dependency labels containing semicolons or outer whitespace require the JSON editor.')
             self.inputs(form,base,[(k,k.replace('_',' ').title()) for k in TIMELINE_FIELDS])
@@ -64,8 +67,8 @@ class PlannerForm(QDialog):
                 [[r['name'],r['power'],r['cooling'],r['condition'],'; '.join(r['requires']),'yes' if r['shield'] else 'no'] for r in base['systems']])
             self.make_table('stages','Timeline stages',['Stage','Seconds','Power override (blank = retain)','Cooling override (blank = retain)'],24,
                 [[r['name'],r['seconds'],'' if r['power'] is None else r['power'],'' if r['cooling'] is None else r['cooling']] for r in stages])
-            self.make_table('conditions','Condition overrides',['Stage number (1-based)','System','Condition %'],768,
-                [[i+1,k,v] for i,r in enumerate(stages) for k,v in r['conditions'].items()])
+            self.make_table('conditions','Condition overrides',['Stage (exact name)','System','Condition %'],768,
+                [[r['name'],k,v] for r in stages for k,v in r['conditions'].items()])
         else:
             if verb=='/repair-material-plan':
                 if not isinstance(scenario,dict) or set(scenario)!={'scenario','stock','demands'} or not isinstance(scenario['stock'],dict):raise ValueError('Expected scenario, stock and demands.')
@@ -127,10 +130,11 @@ class PlannerForm(QDialog):
                 for n,p,c,h,deps,y in ExpeditionEditor.cells(self.tables['baseline_systems'])]
             stages=[{'name':n,'seconds':decimal(t),'power':decimal(p) if p else None,'cooling':decimal(c) if c else None,'conditions':{}}
                 for n,t,p,c in ExpeditionEditor.cells(self.tables['stages'])]
-            for i,n,v in ExpeditionEditor.cells(self.tables['conditions']):
-                idx=whole(i)-1
-                if not 0<=idx<len(stages) or n in stages[idx]['conditions']:raise ValueError('Unknown stage number or duplicate condition override.')
-                stages[idx]['conditions'][n]=decimal(v)
+            by_name={r['name']:r for r in stages}
+            if len({n.casefold() for n in by_name})!=len(stages):raise ValueError('Distinct stage names required.')
+            for stage,n,v in ExpeditionEditor.cells(self.tables['conditions']):
+                if stage not in by_name or n in by_name[stage]['conditions']:raise ValueError('Unknown stage or duplicate condition override.')
+                by_name[stage]['conditions'][n]=decimal(v)
             obj={'baseline':base,'stages':stages};validate_timeline(obj);return obj
         base={k:decimal(w.text().strip()) for k,w in self.fields.items()}
         base['systems']=[]
