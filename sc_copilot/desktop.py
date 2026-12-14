@@ -122,6 +122,7 @@ class Window(QWidget):
         button(ol,'Export session journal (JSON)',self.export_session_file)
         button(ol,'Replay historical log',self.replay_log)
         button(ol,'Review structured observation replay (JSON)',self.replay_observations)
+        button(dl,'Sample experimental local game telemetry',self.sample_live_telemetry)
         button(ol,'Synthetic replay demo',lambda:self.run_command('/demo'))
         button(ol,'Daily briefing',lambda:self.run_command('/daily-briefing'))
         button(ol,'Show / hide companion overlay',self.toggle_overlay,False); ol.addStretch()
@@ -694,6 +695,13 @@ class Window(QWidget):
         path,_=QFileDialog.getOpenFileName(self,'Select historical log excerpt (no live alerts)','','Logs (*.log *.txt)')
         if path:
             self.tabs.setCurrentIndex(0); self.run_job(lambda:replay_file(path))
+    def sample_live_telemetry(self):
+        from .live_telemetry import sample
+        path,_=QFileDialog.getOpenFileName(self,'Select trusted, matching game-build protobuf descriptor','','Descriptor sets (*.desc *.protoset *.pb)')
+        if not path:return
+        if QMessageBox.question(self,'Experimental read-only telemetry','Use only a trusted descriptor for your running build and only where permitted by CIG. Connect to the local game stream for up to five seconds? No game settings or actions are changed.',QMessageBox.StandardButton.Yes|QMessageBox.StandardButton.No,QMessageBox.StandardButton.No)!=QMessageBox.StandardButton.Yes:return
+        self.tabs.setCurrentIndex(0);self.run_job(lambda:sample(path))
+
     def replay_observations(self):
         from .telemetry_provider import replay_json
         path,_=QFileDialog.getOpenFileName(self,'Select historical observation file (no live alerts)','','JSON (*.json)')
