@@ -18,6 +18,11 @@ def decimal(text):
     if not isfinite(value):raise ValueError('Numeric value must be finite.')
     return value
 
+def whole(text):
+    value=decimal(text)
+    if type(value) is not int:raise ValueError('Enter whole numbers for cargo values.')
+    return value
+
 class PlannerForm(QDialog):
     def __init__(self,parent=None,*,verb,scenario):
         super().__init__(parent)
@@ -66,8 +71,8 @@ class PlannerForm(QDialog):
 
     def draft(self):
         if self.verb=='/cargo-basket':
-            obj={k:ExpeditionEditor.integer(w.text().strip()) for k,w in self.fields.items()}
-            obj['items']=[dict(zip(CARGO_FIELDS,[row[0],*[ExpeditionEditor.integer(v) for v in row[1:]]])) for row in ExpeditionEditor.cells(self.tables['items'])]
+            obj={k:whole(w.text().strip()) for k,w in self.fields.items()}
+            obj['items']=[dict(zip(CARGO_FIELDS,[row[0],*[whole(v) for v in row[1:]]])) for row in ExpeditionEditor.cells(self.tables['items'])]
             validate_cargo(obj);return obj
         base={k:decimal(w.text().strip()) for k,w in self.fields.items()}
         base['systems']=[]
