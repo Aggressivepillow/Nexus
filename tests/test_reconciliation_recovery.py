@@ -4,6 +4,7 @@ import sqlite3
 import tempfile
 import unittest
 from pathlib import Path
+from contextlib import closing
 
 from sc_copilot.core import Knowledge
 from sc_copilot.reconciliation import reconcile,export,gaps
@@ -91,7 +92,7 @@ class ReconciliationRecoveryTests(unittest.TestCase):
         self.kb.remember('later question','later answer')
         output=self.root/'recovery.sqlite'
         self.assertIn('Live database unchanged',recovery_copy(self.kb,saved,digest,output))
-        with sqlite3.connect(output) as db:
+        with closing(sqlite3.connect(output)) as db:
             self.assertEqual(db.execute('SELECT count(*) FROM history').fetchone()[0],1)
         self.assertEqual(len(self.kb.history()),2)
         with self.assertRaises(ValueError):recovery_copy(self.kb,saved,digest,output)
@@ -100,7 +101,8 @@ class ReconciliationRecoveryTests(unittest.TestCase):
     def test_invalid_backup_does_not_replace_live_data(self):
         self.kb.remember('live','answer')
         bad=self.root/'bad.sqlite'
-        with sqlite3.connect(bad) as db:db.execute('CREATE TABLE wrong(x)')
+        with closing(sqlite3.connect(bad)) as db:
+            with db:db.execute('CREATE TABLE wrong(x)')
         digest=sha256_file(bad)
         with self.assertRaises(ValueError):inspect_backup(self.kb,bad,digest)
         with self.assertRaises(ValueError):restore(self.kb,bad,digest)
