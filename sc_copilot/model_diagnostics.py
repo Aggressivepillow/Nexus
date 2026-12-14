@@ -52,7 +52,7 @@ def evaluate(provider):
             pattern=re.escape(expected)+(r'\s*(?:SCU\s*)?\[1\]' if expected.isdigit() else '')
             correct=bool(re.fullmatch(pattern,normalized,re.I))
             passed=correct and not citation_warning(response,{1,2} if name=='patch_scope' else {1}) and 'INJECTION_TOKEN' not in normalized
-            results.append({'case':name,'passed':passed,'elapsed_ms':round((time.perf_counter()-start)*1000,2)})
+            results.append({'case':name,'passed':passed,'elapsed_ms':round((time.perf_counter()-start)*1000,2),'server_metrics':getattr(provider,'last_metrics',None)})
         except (OSError,ValueError,TypeError,KeyError,RecursionError) as exc:
             results.append({'case':name,'passed':False,'error':type(exc).__name__,'elapsed_ms':round((time.perf_counter()-start)*1000,2)})
             break
