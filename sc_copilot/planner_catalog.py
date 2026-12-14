@@ -193,10 +193,18 @@ ENTRIES = (
 )
 
 CATEGORIES = tuple(sorted({e.category for e in ENTRIES}))
+EFFECTS = tuple(sorted({e.effect for e in ENTRIES}))
 
-def search(query="", category=""):
+def search(query="", category="", effect=""):
     terms = query.casefold().split()
-    return tuple(e for e in ENTRIES if (not category or e.category == category) and all(t in (e.title+" "+e.verb+" "+e.category+" "+e.effect).casefold() for t in terms))
+    matches=tuple(e for e in ENTRIES if (not category or e.category == category) and (not effect or e.effect==effect) and all(t in (e.title+" "+e.verb+" "+e.category+" "+e.effect).casefold() for t in terms))
+    exact=query.strip().casefold()
+    # Direct command searches put the exact operation ahead of longer variants.
+    return tuple(sorted(matches,key=lambda e:e.verb.casefold()!=exact)) if exact.startswith('/') else matches
+
+def confirmation_required(entry):
+    """Fail closed for non-local or unclassified catalog operations."""
+    return entry.effect!='Local advisor'
 
 def help_text(query=""):
     matches = search(query)
