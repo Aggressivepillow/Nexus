@@ -19,7 +19,7 @@ CCU={'currency':'USD','start':'Example A','target':'Example B','credit':0,
 PRACTICE={'version':'replace-with-exact-patch','ship':'Example ship','test':'Example trial','baseline':'Stock','variant':'Candidate',
           'metrics':['fuel_used'],'pairs':[{'baseline':{'fuel_used':10},'variant':{'fuel_used':10}} for _ in range(3)]}
 MARKET={'capacity':2,'budget':20,'scenarios':[{'name':n,'fees':0,'items':[{'name':'Example commodity','buy':10,'sell':s,'stock':2,'demand':2}]} for n,s in [('Example normal',15),('Example adverse',10)]]}
-TEMPLATES.update({'/ccu-chain':CCU,'/practice-compare':PRACTICE,'/cargo-risk':MARKET,
+TEMPLATES.update({'/cargo-basket':{'capacity':2,'budget':20,'fees':0,'items':[{'name':'Example commodity','buy':10,'sell':15,'stock':2,'demand':2}]},'/ccu-chain':CCU,'/practice-compare':PRACTICE,'/cargo-risk':MARKET,
                   '/repair-material-plan':{'scenario':REPAIR,'stock':{'Example material':2},'demands':{'Example power':{'Example material':2}}},
                   '/expedition-contingencies':{'scenario':EXPEDITION,'alternatives':[{'name':'Example closure','closed_legs':[['Example A','Example B']],'closed_refuel':[],'fuel_percent':100,'task_net':{}}]}})
 
