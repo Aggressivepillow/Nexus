@@ -1,3 +1,3 @@
-Batch: combined outage and shield recovery, catalog assertion correction
-Source: 04c4f0e7e25f34773e4d65f134b49ac8ba3647dd
-Expected regression tests: 469
+Batch: engineering timeline availability and fractional allocation
+Source: 6b3fe767ce53aaeecb0185be6c861f6ba04a46c9
+Expected regression tests: 471
