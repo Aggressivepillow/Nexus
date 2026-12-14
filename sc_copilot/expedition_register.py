@@ -77,3 +77,11 @@ def command(kb,verb,args):
             db.execute('DELETE FROM expedition_register WHERE name=?',(n,))
         return 'Local expedition removed.'
     raise ValueError('Use /expedition-save name | destination | JSON; /expedition-list; /expedition-show name; /expedition-state name | start/abandon; /expedition-confirm name | expected next step; /expedition-remove name.')
+
+
+def notices(kb):
+    """At most three active manual plans; dedup by name and next step."""
+    with kb.connect() as db:
+        if not db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='expedition_register'").fetchone():return {}
+        rows=db.execute("SELECT name,completed,updated FROM expedition_register WHERE state='active' ORDER BY updated DESC,name LIMIT 3").fetchall()
+    return {f'expedition:{n}:{completed}:{updated}':f'Manual expedition {n}: review pending step {completed+1} and verify your current position, fuel and conditions before confirming.' for n,completed,updated in rows}
