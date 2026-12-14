@@ -274,7 +274,7 @@ class Window(QWidget):
         editor_button=QPushButton('Open graphical loadout editor'); editor_button.clicked.connect(self.open_loadout_editor); pl.addRow(editor_button); self.buttons.append(editor_button)
         recursive_button=QPushButton('Open recursive equipment editor'); recursive_button.clicked.connect(self.open_recursive_editor); pl.addRow(recursive_button); self.buttons.append(recursive_button)
         dash=QWidget(); tabs.addTab(dash,'Dashboards'); d=QVBoxLayout(dash)
-        self.dashboard_kind=QComboBox(); self.dashboard_kind.addItems(['Missions','Engineering','Pledges','Fleet','Knowledge','Loadout comparisons','Custom configurations']); d.addWidget(self.dashboard_kind)
+        self.dashboard_kind=QComboBox(); self.dashboard_kind.addItems(['Missions','Engineering','Pledges','Fleet','Knowledge','Loadout comparisons','Custom configurations','Crew readiness','Crew objectives']); d.addWidget(self.dashboard_kind)
         self.dashboard_table=QTableWidget(0,0); self.dashboard_table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers); self.dashboard_table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Interactive); d.addWidget(self.dashboard_table)
         self.dashboard_status=QLabel('Local records only. Refresh after changes; use Planner for other record edits.'); d.addWidget(self.dashboard_status)
         self.dashboard_kind.currentTextChanged.connect(self.clear_dashboard)
