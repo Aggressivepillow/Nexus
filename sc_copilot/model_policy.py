@@ -60,12 +60,25 @@ def choose(profile,available,devices,models,cpu=None):
             return (name,mode,threads,layers),'explicit desktop CPU/hybrid allocation; actual memory placement unverified'
     return None,'no installed model fits estimated headroom; select adapter or lower reservations only after checking hardware'
 
-def resolve(profile):
+def resolve(profile,monitor=None):
     from .core import available_memory_bytes
     from .resources import system_cpu
     from .gpu_identity import report
     try:
-        devices=[d for d in report()['adapters'] if not d['software'] and d['capacity_bytes']>0]
-        return choose(profile,available_memory_bytes(),devices,installed(),system_cpu())
+        cached=monitor.latest(profile,max_age=10) if monitor is not None else None
+        if cached is None:
+            if monitor is not None:
+                from .resource_monitor import collect
+                sample=collect();monitor.add(sample,profile);cached=monitor.latest(profile,max_age=10)
+            else:
+                devices=[d for d in report()['adapters'] if not d['software'] and d['capacity_bytes']>0]
+                return choose(profile,available_memory_bytes(),devices,installed(),system_cpu())
+        if cached is None:return None,'resource sample expired'
+        p=dict(profile)
+        if p.get('workload')=='gameplay':
+            if cached['level']==2:return None,'critical gameplay resource pressure'
+            if cached['level']==1:p['performance']=MODES[min(MODES.index(p.get('performance','light')),1)]
+        sample=cached['sample']
+        return choose(p,sample['ram_bytes'],sample['adapters'],installed(),sample['cpu_percent'])
     except (OSError,ValueError,TypeError,KeyError,RecursionError):
         return None,'resource or local model inventory unavailable'
