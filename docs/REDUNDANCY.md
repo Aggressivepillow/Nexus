@@ -19,3 +19,7 @@ Recovery uses documented per-shield capacity, regeneration rate and damage/downe
 ## Validation example
 
 Original supplied snapshot 4.10.3-LIVE.13165946: all 19,139 records imported. Gladius baseline power margin -8.1 and coolant margin +31.9. A single Bracer cooler outage yields power -5.1 and coolant -2.1. Power plant outage yields power -24.1; the reported coolant arithmetic is not proof of continued cooler operation. One AllStop shield outage removes 3,168 documented HP. Both stock AllStop shields from empty, with 11.5 s recorded downed delay and 602 recorded regen each, reach 4,214/6,336 modeled HP after 15 s and full by 16.76 s, only under the uninterrupted-resource assumption. Six dedicated regression tests pass; actual Windows/game validation remains pending.
+
+## Deficit transition review
+
+Each outage now distinguishes newly introduced power/coolant deficits from pre-existing deficits that become worse. The N-1 report includes separate counts of modeled outages in each class; a case can belong to both. These counts apply only to documented components, not failure probabilities or proof of redundancy. Unknown or contradictory snapshot versions cannot establish a modeled component identity; conflicting component records are excluded and disclosed. The existing shield recovery model and its uninterrupted-resource assumptions remain unchanged.
