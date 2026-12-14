@@ -89,3 +89,66 @@ def sample(path,*,seconds=5):
         lines.append('Latest recognized frame only; missing values unknown. Shield and hull use community-documented fraction units.')
     lines.append('Local receipt time only; no persisted frames, gameplay actions, credentials or remote network requests.')
     return '\n'.join(lines)
+
+
+class LiveState:
+    """Thread-safe session-only latest frame, never combines distinct observations."""
+    def __init__(self):
+        import threading
+        self.lock=threading.Lock()
+        self.values={};self.received=None;self.status='Not connected'
+
+    def update(self,values,now=None):
+        with self.lock:
+            self.values=dict(values);self.received=time.monotonic() if now is None else now
+            self.status='Receiving frames'
+
+    def clear(self,status):
+        with self.lock:
+            self.values={};self.received=None;self.status=status
+
+    def snapshot(self,now=None):
+        now=time.monotonic() if now is None else now
+        with self.lock:
+            fresh=self.received is not None and 0<=now-self.received<=3
+            return self.status,dict(self.values) if fresh else {},fresh
+
+    def describe(self,now=None):
+        status,values,fresh=self.snapshot(now)
+        if not fresh or not values:return 'Experimental telemetry: '+status+'; no fresh recognized ship data.'
+        return 'Experimental telemetry (community schema; latest local frame): '+', '.join(f'{k}: {values.get(k,"unknown")}' for k in ('ship_class','shield_pct','hull_pct'))
+
+
+def monitor(path,stop,state,*,max_seconds=3600):
+    """Explicit session, bounded RPCs and reconnect backoff; no game actions."""
+    import grpc
+    if type(max_seconds) is not int or not 1<=max_seconds<=3600:raise ValueError('Session must be 1–3600 seconds.')
+    try:
+        cls,_=schema(path)
+        end=time.monotonic()+max_seconds
+        delay=1
+        while not stop.is_set() and time.monotonic()<end:
+            state.clear('Connecting')
+            count=0;status='Stream closed'
+            with grpc.insecure_channel(ENDPOINT,options=[('grpc.enable_http_proxy',0),('grpc.max_receive_message_length',MAX_FRAME)]) as channel:
+                call=channel.unary_stream(RPC,request_serializer=lambda _:b'',response_deserializer=cls.FromString)(b'',timeout=min(5,max(.01,end-time.monotonic())))
+                try:
+                    for frame in call:
+                        if stop.is_set() or time.monotonic()>=end:break
+                        count+=1
+                        # An empty frame invalidates the previous frame's fields.
+                        state.update(project(frame))
+                        if count>=2048:
+                            status='Frame limit reached';break
+                except grpc.RpcError as exc:
+                    status=exc.code().name
+                finally:call.cancel()
+            state.clear(status+'; reconnect pending')
+            if stop.is_set() or time.monotonic()>=end:break
+            if count:delay=1
+            stop.wait(max(0,min(delay,end-time.monotonic())))
+            if not count:delay=min(30,delay*2)
+    except Exception as exc:
+        state.clear('Unavailable: '+type(exc).__name__)
+        return
+    state.clear('Monitoring stopped' if stop.is_set() else 'Session expired')
