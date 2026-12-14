@@ -119,13 +119,14 @@ class LiveState:
         return 'Experimental telemetry (community schema; latest local frame): '+', '.join(f'{k}: {values.get(k,"unknown")}' for k in ('ship_class','shield_pct','hull_pct'))
 
 
-def monitor(path,stop,state,*,max_seconds=3600):
+def monitor(path,stop,state,*,max_seconds=3600,history=None):
     """Explicit session, bounded RPCs and reconnect backoff; no game actions."""
     import grpc
     if type(max_seconds) is not int or not 1<=max_seconds<=3600:raise ValueError('Session must be 1–3600 seconds.')
     try:
-        cls,_=schema(path)
+        cls,digest=schema(path)
         end=time.monotonic()+max_seconds
+        last_record=-math.inf
         delay=1
         while not stop.is_set() and time.monotonic()<end:
             state.clear('Connecting')
@@ -137,7 +138,11 @@ def monitor(path,stop,state,*,max_seconds=3600):
                         if stop.is_set() or time.monotonic()>=end:break
                         count+=1
                         # An empty frame invalidates the previous frame's fields.
-                        state.update(project(frame))
+                        values=project(frame)
+                        now=time.monotonic();state.update(values,now)
+                        if history is not None and values and now-last_record>=10:
+                            history.record(digest,values)
+                            last_record=now
                         if count>=2048:
                             status='Frame limit reached';break
                 except grpc.RpcError as exc:
