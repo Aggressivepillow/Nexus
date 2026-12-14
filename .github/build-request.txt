@@ -1,3 +1,3 @@
-Batch: unattended additive patch sync, transaction-scoped validation, integrity and undo tests
-Source: 4caf49bc41ee910c6b17d05a19cf29651dc241a6
-Expected regression tests: 531
+Batch: scheduled UEX refresh, prior cache preservation, exact patch and timestamp guards
+Source: 4756acd423616ca638ee443c7d3704ed15953115
+Expected regression tests: 534
