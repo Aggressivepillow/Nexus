@@ -64,3 +64,49 @@ def run_local(model,performance='balanced'):
     validate_local_model(model)
     if performance=='offline':raise ValueError('Choose an inference profile for evaluation.')
     return evaluate(Ollama(model,performance))
+
+
+def lifecycle(model,load,*,opener=None,inventory=None):
+    """Explicit load/unload for a named installed model only."""
+    from .model_policy import installed
+    validate_local_model(model)
+    if type(load) is not bool:raise ValueError('Invalid lifecycle action.')
+    if model not in (installed() if inventory is None else inventory):
+        raise ValueError('Select an exact installed model name; no automatic download.')
+    body=json.dumps({'model':model,'prompt':'','stream':False,'keep_alive':'1m' if load else 0}).encode()
+    request=urllib.request.Request('http://127.0.0.1:11434/api/generate',data=body,headers={'Content-Type':'application/json'})
+    opener=opener or urllib.request.build_opener(urllib.request.ProxyHandler({}),NoRedirect())
+    with opener.open(request,timeout=120 if load else 15) as response:
+        raw=response.read(1024*1024+1)
+    if len(raw)>1024*1024:raise ValueError('Oversized lifecycle reply.')
+    payload=strict_small_json(raw.decode('utf-8'))
+    if not isinstance(payload,dict) or payload.get('done') is not True or payload.get('error'):
+        raise ValueError('Model lifecycle request not confirmed.')
+    return {'model':model,'request':'load for one minute' if load else 'unload',
+            'scope':'Server acknowledged request; check GPU residency to verify current allocation.'}
+
+
+def compare_models(*,inventory=None,provider_factory=None,cleanup=None,running=None):
+    """Explicit sequential comparison; no downloads, private data or automatic game use."""
+    from .model_policy import MODELS,installed
+    inventory=installed() if inventory is None else inventory
+    provider_factory=provider_factory or (lambda name,mode:Ollama(name,mode,cpu_threads=8))
+    cleanup=cleanup or (lambda name:lifecycle(name,False,inventory=inventory))
+    if running is None:running={row['name'] for row in residency()['models']}
+    reports=[]
+    for mode,(name,_) in MODELS.items():
+        if name not in inventory:
+            reports.append({'model':name,'mode':mode,'status':'not installed'});continue
+        if name in running:
+            reports.append({'model':name,'mode':mode,'status':'already resident; skipped to preserve existing workload'});continue
+        start=time.perf_counter()
+        try:
+            report=evaluate(provider_factory(name,mode))
+            reports.append({'model':name,'mode':mode,'status':'evaluated','quality':report,
+                            'elapsed_ms':round((time.perf_counter()-start)*1000,2)})
+        finally:
+            try:cleanup(name)
+            except (OSError,ValueError,TypeError,KeyError,RecursionError):
+                reports.append({'model':name,'status':'unload unconfirmed; comparison stopped'})
+                break
+    return {'models':reports,'scope':'Four synthetic exact-format prompts per installed model, sequential. No game FPS or general accuracy claim.'}
