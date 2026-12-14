@@ -106,6 +106,25 @@ class SprintTests(unittest.TestCase):
         self.assertIn('No feasible round trip',command(k,query.replace('| 5 | 10','| 5 | 30')))
         self.assertIn('Advisor input',command(k,query.replace('| 5 | 10','| 5 | 0.5')))
 
+    def test_round_trip_deadline_joint_search(self):
+        edges=[('A','B',1,80),('A','C',2,10),('C','B',2,10),('B','A',2,30)]
+        self.assertEqual(solve(edges,{},'A','B',100,100,20,round_trip_work=(3,20),work_deadline=7,return_deadline=9)[:2],(9,30))
+        self.assertIsNone(solve(edges,{},'A','B',100,100,20,round_trip_work=(3,20),work_deadline=6,return_deadline=9))
+        self.assertIsNone(solve(edges,{},'A','B',100,100,20,round_trip_work=(3,20),work_deadline=7,return_deadline=8))
+        self.assertEqual(solve(edges,{'B':1},'A','B',100,100,20,round_trip_work=(3,20),work_deadline=5,return_deadline=7)[:2],(7,50))
+
+    def test_round_trip_earnings_deadlines_command(self):
+        k=self.kb('roundtrip-profit',{'locations':[{'name':'A'},{'name':'B'}]})
+        command(k,'/fuel-edge-set A | B | 2 | 30')
+        command(k,'/fuel-edge-set B | A | 2 | 30')
+        query='/fuel-round-trip-estimate A | B | 100 | 100 | 20 | 5 | 10 | 7 | 11 | 1000 | 200 | 100'
+        report=command(k,query)
+        for phrase in ('Total 9 min','return deadline slack 2 min','return fuel 30 ticks','estimated net 1,100.00 aUEC','7,333.33 aUEC/hour'):
+            self.assertIn(phrase,report)
+        self.assertIn('earnings estimate withheld',command(k,query.replace('| 7 | 11 |','| 6 | 11 |')))
+        self.assertIn('earnings estimate withheld',command(k,query.replace('| 7 | 11 |','| 7 | 8 |')))
+        self.assertIn('Advisor input',command(k,query.replace('| 7 | 11 |','| 0 | 11 |')))
+
     def test_metadata_archive_separate(self):
         k=self.kb('a',{'comm_links':[{'id':'1','title':'A','translations':'rich content'}]});o=Opener([page([{'id':1,'title':'New','translations':'archive body'}])]);p=self.root/'index.json';export_index(k,'comm_links_index','',p,opener=o);apply_delta(k,p,hashlib.sha256(p.read_bytes()).hexdigest());self.assertIn('comm_links',manifest(k));self.assertIn('comm_links_index',manifest(k));self.assertNotIn('archive body',p.read_text());self.assertNotIn('version=',o.urls[0]);rollback_latest(k);self.assertNotIn('comm_links_index',manifest(k))
     def test_commodity_versions_and_pagination(self):
