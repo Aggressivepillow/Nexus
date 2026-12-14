@@ -36,7 +36,7 @@ class VoiceTests(unittest.TestCase):
             with patch.dict('sys.modules',{'faster_whisper':lib}):
                 t=Transcriber(); self.assertEqual(t.transcribe(b'\0'*RATE,d),'hello'); self.assertEqual(t.transcribe(b'\0'*RATE,d),'hello')
             self.assertEqual(lib.WhisperModel.call_count,1); self.assertTrue(lib.WhisperModel.call_args.kwargs['local_files_only'])
-            with patch.dict(sys.modules,{'faster_whisper':lib}):
+            with patch.dict('sys.modules',{'faster_whisper':lib}):
                 self.assertEqual(t.transcribe(b'\0'*RATE,d,cpu_threads=1),'hello')
                 self.assertEqual(t.transcribe(b'\0'*RATE,d,cpu_threads=1),'hello')
             self.assertEqual(lib.WhisperModel.call_count,2)
