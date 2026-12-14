@@ -259,6 +259,7 @@ class Window(QWidget):
         button(d,'Stop crew sync',self.stop_peer_sync,False)
         button(d,'Show application resource usage',self.show_performance)
         button(d,'Check local model GPU residency',self.show_model_residency)
+        button(d,'Probe selected model GPU allocation',self.probe_gpu_allocation)
         button(d,'Identify and sample Windows GPU adapters',self.show_wddm)
         button(d,'Prepare dedicated AI GPU settings',self.prepare_gpu_settings)
         button(d,'Copy reviewed Vulkan configuration guidance',self.copy_vulkan_guidance)
@@ -526,6 +527,12 @@ class Window(QWidget):
         from .model_diagnostics import compare_models
         if QMessageBox.question(self,'Compare local models?','Run only outside gameplay with Ollama cloud disabled and no other inference clients. Up to 16 synthetic requests; large models may be slow and consume substantial memory. No downloads. Continue?')!=QMessageBox.StandardButton.Yes:return
         self.run_job(lambda:json.dumps(compare_models(),indent=2),self.dashboard_status.setText)
+
+    def probe_gpu_allocation(self):
+        from .model_diagnostics import probe_allocation
+        model=self.model.text().strip()
+        if QMessageBox.question(self,'Probe GPU allocation?','Run outside gameplay with an idle Ollama server, no other inference clients and cloud disabled. Loads one installed model (at most 8 GiB model file), measures adapter memory changes, then requests unload. Continue?')!=QMessageBox.StandardButton.Yes:return
+        self.run_job(lambda:json.dumps(probe_allocation(model),indent=2),self.dashboard_status.setText)
 
     def show_model_residency(self):
         from .model_diagnostics import residency
