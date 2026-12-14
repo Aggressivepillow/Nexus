@@ -1,3 +1,3 @@
-Batch: active expedition continuation and changed conditions
-Source: 9ac7178f7cad62c19740d922b089517d18370fb3
-Expected regression tests: 487
+Batch: shared proactive voice cooldown and unsent draft protection
+Source: b52eb600ca4efd6cd28785212f6f80012b00a1b8
+Expected regression tests: 488
