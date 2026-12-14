@@ -1,4 +1,4 @@
-"""Unattended application of internally acquired, additive version-pinned records only."""
+"""Unattended application of internally acquired, non-destructive patch and lifeform records."""
 import hashlib
 import json
 import tempfile
@@ -13,8 +13,7 @@ from .wiki_refresh import matches_version
 def scope(selection,version):
     targets=validate_batch(selection,version)
     for category,patch in targets:
-        # Archive indexes can replace or remove rows, so remain review-only.
-        validate_scope(category,'validation' if patch==AUTO else patch)
+        if category!='lifeforms':validate_scope(category,'validation' if patch==AUTO else patch)
     return targets
 
 
@@ -29,6 +28,12 @@ def preflight(db,prepared,categories,version):
         old=[json.loads(body) for body, in db.execute('SELECT body FROM records WHERE category=?',(category,))]
         before=Counter(canonical(r) for r in old)
         after=Counter(canonical(r) for r in rows)
+        if category in ('creatures','npcs'):
+            from .lifeform_index import archive_identity,additive_rows
+            changed=[r for r in rows if archive_identity(r) is not None and after[canonical(r)]>before[canonical(r)]]
+            if not changed or Counter(canonical(r) for r in additive_rows(category,old,changed))!=after:
+                raise ValueError('Automatic archive update is not a non-destructive revision reconciliation.')
+            continue
         replacement={}
         for row in rows:
             uid=identity(row)
@@ -60,21 +65,26 @@ def integrity_gate(db,prepared):
 
 def run(kb,selection,version,*,exporter=None,discover=None):
     targets=scope(selection,version)
-    from .scheduled_refresh import export_batch
+    from .scheduled_refresh import export_batch,export as single_export
+    from .lifeform_index import export_additive
+    def individual(kb,category,patch,path):
+        return export_additive(kb,path) if category=='lifeforms' else single_export(kb,category,patch,path)
     from .wiki_refresh import discover_default_version
-    exporter=exporter or export_batch
+    exporter=exporter or (lambda kb,selection,version,path:export_batch(kb,selection,version,path,exporter=individual))
     discover=discover or discover_default_version
     automatic=version.strip()==AUTO
     resolved=discover() if automatic else version.strip()
     categories=[c for c,_ in targets]
-    for c in categories:validate_scope(c,resolved)
+    for c in categories:
+        if c!='lifeforms':validate_scope(c,resolved)
+    approved=[key for c in categories for key in (('creatures','npcs') if c=='lifeforms' else (c,))]
     with tempfile.TemporaryDirectory(prefix='.copilot-auto-',dir=kb.path.parent) as folder:
         path=Path(folder)/'proposal.json'
         report=exporter(kb,','.join(categories),resolved,path)
         if automatic and discover()!=resolved:raise ValueError('Provider default changed during acquisition; no update applied.')
-        if not path.exists():return f'Automatic refresh [{resolved}]: no changes.'
+        if not path.exists():return f'Automatic refresh [{resolved or 'archive'}]: no changes.'
         with path.open('rb') as stream:raw=stream.read(LIMIT+1)
         if len(raw)>LIMIT:raise ValueError('Automatic proposal exceeds limit.')
         digest=hashlib.sha256(raw).hexdigest()
-        count=apply_delta(kb,path,digest,preflight=lambda db,prepared:preflight(db,prepared,categories,resolved),precommit=integrity_gate)
-    return f'Automatic refresh [{resolved}]: {count} replacement rows committed after integrity checks. SHA-256: {digest}. Previous categories retained in bounded rollback history. Provider version is not confirmed player build.'
+        count=apply_delta(kb,path,digest,preflight=lambda db,prepared:preflight(db,prepared,approved,resolved),precommit=integrity_gate)
+    return f'Automatic refresh [{resolved or 'archive'}]: {count} replacement rows committed after integrity checks. SHA-256: {digest}. Previous categories retained in bounded rollback history. Provider version is not confirmed player build.'
