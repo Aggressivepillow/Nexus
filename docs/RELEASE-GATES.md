@@ -74,3 +74,7 @@ No manual run was found on the previous combined successor c754aed30dfb222efdfc6
 ### Exploration and recommendations continuation
 
 No manual workflow was found on 66d0cb4eab9b301a7fd29d3ebaf5aba00207dbe2 before this batch. Build #11 remains the last verified baseline (260 tests). Seven new exploration tests plus the previously expected 275 give 282 expected tests; the new Windows run must verify all combined changes. Validate snapshot parent relationships and ambiguous locations with the supplied archive, survey persistence and backups, planner catalog (134 operations), notification deduplication and actual in-game activity availability. This pass does not claim live detection, route validation, new provider data or current-patch gameplay verification.
+
+### Multi-crew and engineering continuation
+
+No manual workflow was found on exploration successor 99738a5e4ed4409977358aa1a89acb4e664aaa30 before this batch. Build #11 (260 tests) remains the last verified baseline. The combined successor adds seven tests (289 expected). Run the Windows workflow on the final main commit. Exercise updated and legacy-format signed crew boards, objective consent and isolation, stale/replayed packets, receipt failure, temporary connection loss, cancellation, bounded retries and session expiry on physical LAN peers. Validate stage input, dependency failures, shield carryover, and heat assumptions against controlled fixtures and actual game observations separately. Full CI, physical peer recovery and game-model verification remain pending.
