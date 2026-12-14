@@ -168,6 +168,9 @@ ENTRIES = (
     Entry('Remove saved expedition', '/expedition-remove', 'Name', 'Navigation & fuel', 'Changes local records'),
     Entry('Declared operational context', '/operation-context', '', 'Crew & player records', 'Local advisor'),
     Entry('Combined operational preflight', '/operation-preflight', '', 'Crew & player records', 'Local advisor'),
+    Entry('Manual hangar availability board', '/hangar-availability', '', 'Crew & player records', 'Local advisor'),
+    Entry('Declare temporary ship availability', '/hangar-availability-set', '1 | available | 60', 'Crew & player records', 'Changes local records'),
+    Entry('Compare declared available ships', '/hangar-available-compare', 'exact patch | cargo | any', 'Crew & player records', 'Local advisor'),
 )
 
 CATEGORIES = tuple(sorted({e.category for e in ENTRIES}))
