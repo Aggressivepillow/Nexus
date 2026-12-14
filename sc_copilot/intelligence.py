@@ -28,6 +28,9 @@ def preferences(kb, key=None, value=None):
                     lo,hi=ranges[key]
                     if not re.fullmatch(r'-?\d{1,3}',value) or not lo<=int(value)<=hi:raise ValueError('Resource setting outside supported range.')
                 if key=='gpu_adapter' and value and not re.fullmatch(r'luid_0x[0-9a-fA-F]{8}_0x[0-9a-fA-F]{8}',value):raise ValueError('Enter a sampled WDDM adapter LUID.')
+                if key=='gpu_adapter':
+                    old=db.execute("SELECT value FROM preferences WHERE key='gpu_adapter'").fetchone()
+                    if (old[0] if old else '')!=value:db.execute("DELETE FROM preferences WHERE key='gpu_bound'")
                 if value: db.execute('INSERT INTO preferences VALUES (?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value',(key,value))
                 else: db.execute('DELETE FROM preferences WHERE key=?',(key,))
         return dict(db.execute('SELECT key,value FROM preferences'))
@@ -79,6 +82,14 @@ def route_question(kb, question, profile):
     elif q in ('audit knowledge','check knowledge quality','show knowledge audit'): cmd='/knowledge-audit'
     elif q in ('what should i do next?','recommend my next step','what should i do next'): cmd='/recommend'
     elif q in ('show crew readiness','show my crew board'): cmd='/crew-board'
+    elif q in ('what is next for that expedition?','what is next for that expedition',"what's next for that expedition?",'show that expedition again'):
+        if profile.get('private')=='on' or profile.get('memory')!='on':return None
+        recent=kb.recent_context()
+        if not recent:return None
+        previous=recent[-1][0].strip()
+        match=re.fullmatch(r'(?:review|show) saved expedition ([^|\r\n]{1,100})',previous,re.I)
+        if not match:return None
+        cmd='/expedition-show '+match[1]
     elif q in ('show operational context','show my operational context','what am i working on?'): cmd='/operation-context'
     elif q in ('run operational preflight','review my departure readiness','review my operational readiness'): cmd='/operation-preflight'
     elif q in ('show my expeditions','show expedition progress','list saved expeditions','show expedition board'): cmd='/expedition-list'
