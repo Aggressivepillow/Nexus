@@ -79,3 +79,14 @@ def cpu_cap(mode,percent):
     if percent>=95:return modes[min(modes.index(mode),1)]
     if percent>=85:return modes[min(modes.index(mode),2)]
     return mode
+
+
+def gpu_cap(mode,devices):
+    """Opt-in conservative NVIDIA cap, not proof of Ollama device assignment."""
+    modes=('offline','light','balanced','quality')
+    cap=modes.index(mode)
+    for _,util,used,total in devices:
+        free=total-used
+        if util>=95 or free<512:cap=min(cap,1)
+        elif util>=85 or free<1024:cap=min(cap,2)
+    return modes[cap]
