@@ -1,3 +1,3 @@
-Batch: bounded expedition follow-ups and active mission reminders
-Source: 9ae19fbf3ad8438a647118b6dcf80309f09b0675
-Expected regression tests: 492
+Batch: contextual multi-persona crew readiness briefing
+Source: a704a244d43e4c74de11aba0c357bb6094fb54d6
+Expected regression tests: 494
