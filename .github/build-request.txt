@@ -1,3 +1,3 @@
-Batch: multi-destination fuel and deadline expedition planner
-Source: 9730b481d40e55deed6fdc93eadcb1bceba64193
-Expected regression tests: 346
+Batch: crew readiness and single-member contingency assignment
+Source: 180ec7b1c5ab18ad04e5e2e113a029dfcf452859
+Expected regression tests: 351
