@@ -86,6 +86,7 @@ class Window(QWidget):
         header=QLabel('SC  /  CO-PILOT AI     ·     LOCAL OPERATIONS'); header.setStyleSheet('font-size:22px; font-weight:bold; color:#79d4ea;'); layout.addWidget(header)
         layout.addWidget(QLabel('Unofficial fan project • Read-only game integration • Local AI'))
         self.status = QLabel(self.context); self.status.setWordWrap(True); layout.addWidget(self.status)
+        self.live_deck_status=QLabel('Experimental telemetry disabled.');self.live_deck_status.setWordWrap(True);layout.addWidget(self.live_deck_status)
         tabs=QTabWidget(); layout.addWidget(tabs)
         chat=QWidget(); tabs.addTab(chat,'Command deck'); cl=QVBoxLayout(chat)
         self.output = QPlainTextEdit(); self.output.setReadOnly(True); cl.addWidget(self.output)
@@ -716,25 +717,25 @@ class Window(QWidget):
     def refresh_live_status(self):
         if self.live_worker is None:return
         if not self.live_worker.isRunning():
-            self.live_status.setText(self.live_state.describe())
+            self.live_status.setText(self.live_state.describe());self.live_deck_status.setText(self.live_status.text())
             self.live_timer.stop();self.live_worker.deleteLater();self.live_worker=None;self.live_stop=None
             return
-        self.live_status.setText('Stopping experimental telemetry…' if self.live_stop.is_set() else self.live_state.describe())
+        self.live_status.setText('Stopping experimental telemetry…' if self.live_stop.is_set() else self.live_state.describe());self.live_deck_status.setText(self.live_status.text())
 
     def stop_live_telemetry(self):
         if self.live_stop is not None:self.live_stop.set()
         self.live_state.clear('Monitoring stopped')
-        self.live_status.setText('Experimental telemetry disabled.')
+        self.live_status.setText('Experimental telemetry disabled.');self.live_deck_status.setText(self.live_status.text())
         if self.live_worker is not None:
             if not self.live_worker.wait(6000):
-                self.live_status.setText('Telemetry still stopping; try again.');return False
+                self.live_status.setText('Telemetry still stopping; try again.');self.live_deck_status.setText(self.live_status.text());return False
             self.live_worker.deleteLater();self.live_worker=None;self.live_stop=None
         self.live_timer.stop()
         return True
 
     def current_context(self):
         if self.live_worker is None or self.live_stop.is_set():return self.context
-        return self.context+'\n'+self.live_state.describe()
+        return self.live_state.describe()+'\nGame.log/process markers (not confirmed current state): '+self.context
 
     def sample_live_telemetry(self):
         from .live_telemetry import sample
@@ -1387,7 +1388,7 @@ class Window(QWidget):
                 opener=urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirect())
                 with opener.open('http://127.0.0.1:11434/api/tags',timeout=3) as r: ollama=f'HTTP {r.status}'
             except OSError:ollama='Unavailable'
-            return f'Knowledge records: {count}\nOllama: {ollama}\nAudio capture dependency: {bool(importlib.util.find_spec("sounddevice"))}\nWhisper dependency: {bool(importlib.util.find_spec("faster_whisper"))}\nPlatform: {sys.platform}\nData: {DATA}\nGame monitor: {self.context}'
+            return f'Knowledge records: {count}\nOllama: {ollama}\nAudio capture dependency: {bool(importlib.util.find_spec("sounddevice"))}\nWhisper dependency: {bool(importlib.util.find_spec("faster_whisper"))}\nPlatform: {sys.platform}\nData: {DATA}\nGame monitor: {self.current_context()}'
         self.run_job(work,self.diagnostics.setPlainText)
     def run_job(self, operation, callback=None):
         if self.worker is not None or self.recorder.stream is not None or self.voice_worker is not None:
