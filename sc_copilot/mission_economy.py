@@ -146,7 +146,12 @@ def cargo(obj):
         units=sum(picks);cost=sum(q*r[1] for q,r in zip(picks,rows));net=sum(q*(r[2]-r[1]) for q,r in zip(picks,rows))-(fees if units else 0)
         if units<=cap and cost+(fees if units else 0)<=budget and (-net,cost,units,picks)<(-best[0],best[1],best[2],best[3]):best=(net,cost,units,picks)
     net,cost,units,picks=best
-    return 'Manual single-trip cargo basket: '+(', '.join(f'{q} SCU {r[0]}' for q,r in zip(picks,rows) if q) or 'no profitable purchase')+f'; {units}/{cap} SCU, purchase {cost:,}, fees {fees if units else 0:,}, net {net:,} aUEC. Whole-SCU quantities; manually verified common endpoints, stock, demand and prices assumed; no live trade or actual cargo packing guarantee.'
+    committed=cost+(fees if units else 0)
+    gross=cost+net+(fees if units else 0)
+    roi=f'{net/committed*100:.2f}%' if committed else 'not applicable'
+    margin=f'{net/gross*100:.2f}%' if gross else 'not applicable'
+    break_even=committed
+    return 'Manual single-trip cargo basket: '+(', '.join(f'{q} SCU {r[0]}' for q,r in zip(picks,rows) if q) or 'no profitable purchase')+f'; {units}/{cap} SCU, purchase {cost:,}, fees {fees if units else 0:,}, net {net:,} aUEC. Gross estimated proceeds {gross:,}; total capital committed {committed:,}; remaining budget {budget-committed:,}; unused cargo {cap-units:,} SCU; break-even proceeds {break_even:,}; return on committed capital {roi}; net sales margin {margin}. Whole-SCU quantities; manually verified common endpoints, stock, demand and prices assumed; no live trade or actual cargo packing guarantee.'
 
 
 def profession(kb,job,ship):
