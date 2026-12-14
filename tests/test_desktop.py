@@ -24,6 +24,16 @@ class DesktopTests(unittest.TestCase):
             self.assertIsNone(w.live_worker)
             self.assertFalse(w.live_timer.isActive())
             self.assertEqual(w.current_context(),w.context)
+            import threading
+            w.live_worker=object();w.live_stop=threading.Event()
+            w.live_state.update({'ship_class':'Example','shield_pct':75})
+            context=w.current_context()
+            self.assertTrue(context.startswith('Experimental telemetry'))
+            self.assertIn('shield_pct: 75',context)
+            self.assertIn('Game.log/process markers',context)
+            w.live_stop.set()
+            self.assertEqual(w.current_context(),w.context)
+            w.live_worker=None;w.live_stop=None
             self.assertTrue(w.stop_live_telemetry())
             self.assertFalse(w.wake_armed)
             self.assertFalse(w.hotkey_enabled.isChecked())
