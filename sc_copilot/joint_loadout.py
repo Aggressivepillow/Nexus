@@ -93,7 +93,7 @@ def plan(kb,*args):
         return _plan(ReadView(db),*args)
 
 
-def _plan(kb,ship_name,objective,pmin,cmin,mass_max,em_max,changes):
+def _plan(kb,ship_name,objective,pmin,cmin,mass_max,em_max,changes,*,owned=None):
     if objective not in OBJECTIVES: raise ValueError('Objective must be '+', '.join(OBJECTIVES))
     pmin,cmin=(number(x,-1e9,1e9) for x in (pmin,cmin))
     mass_max,em_max=(number(x,0,1e9) for x in (mass_max,em_max))
@@ -105,6 +105,17 @@ def _plan(kb,ship_name,objective,pmin,cmin,mass_max,em_max,changes):
     if None in base or any(v>1e9 for v in base):raise ValueError('Complete recorded shield-state ship budgets required.')
     all_ports=list(ports(ship)); counts=Counter(str(p.get('name','')).casefold() for p in all_ports)
     catalogs={k:records(kb,'items_'+k) for k in METRICS}
+    available=None
+    if owned is not None:
+        if not isinstance(owned,list) or len(owned)>128:raise ValueError('Declare up to 128 owned exact kind/UUID quantities.')
+        available={}
+        for row in owned:
+            if not isinstance(row,dict) or set(row)!={'kind','uuid','quantity'}:raise ValueError('Owned row needs kind, uuid and quantity.')
+            kind,uid,qty=row['kind'],row['uuid'],row['quantity']
+            if not isinstance(kind,str) or kind not in catalogs or not isinstance(uid,str) or not uid or type(qty) is not int or not 0<=qty<=10000:raise ValueError('Invalid owned equipment declaration.')
+            key=(kind,uid)
+            if key in available or sum(r.get('uuid')==uid and r.get('version')==version for r in catalogs[kind])!=1:raise ValueError('Owned equipment identity must resolve uniquely at ship patch.')
+            available[key]=qty
     groups=[]; skipped=[]; stock_totals=[0.0]*8
     for p in all_ports:
         kind=p.get('type'); name=p.get('name')
@@ -127,11 +138,13 @@ def _plan(kb,ship_name,objective,pmin,cmin,mass_max,em_max,changes):
             if not isinstance(n,str) or not n or names[n.casefold()]!=1 or not isinstance(uid,str) or not uid or uid==old['uuid'] or ids[uid]!=1 or r.get('ports'):continue
             reasons,unknown=assess_records(ship,p,kind,r)
             if reasons or unknown:continue
+            if available is not None and not available.get((kind,uid),0):continue
             v=metrics(r,kind)
             if v is None:continue
             choices.append({'item':n,'uuid':uid,'delta':[a-b for a,b in zip(v,m)],'changed':1})
         if len(choices)>256:raise ValueError('Candidate group limit exceeded.')
-        groups.append((name,kind,old['name'],prune(choices,objective)))
+        # Dominance pruning across different identities is unsafe with shared quantity limits.
+        groups.append((name,kind,old['name'],choices if available is not None else prune(choices,objective)))
     if not groups:raise ValueError('No documented editable engineering leaf ports with Online state data.')
     if objective in ('regen','capacity') and not any(g[1]=='Shield' for g in groups):raise ValueError('No eligible documented shield ports for this objective.')
     if len(groups)>16 or prod(len(g[3]) for g in groups)>MAX_COMBINATIONS:raise ValueError('Joint search limit exceeded; no approximate result supplied.')
@@ -141,6 +154,9 @@ def _plan(kb,ship_name,objective,pmin,cmin,mass_max,em_max,changes):
         raise ValueError('Selected Online stock resource totals exceed recorded ship baseline; cannot reconcile.')
     best=None
     for picks in product(*(g[3] for g in groups)):
+        if available is not None:
+            required=Counter((g[1],c['uuid']) for g,c in zip(groups,picks) if c['changed'])
+            if any(q>available.get(k,0) for k,q in required.items()):continue
         d=[sum(c['delta'][i] for c in picks) for i in range(8)]
         n=sum(c['changed'] for c in picks)
         candidate=[a+b for a,b in zip(base,d[:4])]
@@ -202,6 +218,15 @@ def shopping(kb,name,token):
 
 
 def command(kb,verb,args):
+    if verb=='/joint-owned-plan':
+        from .engineering import decode
+        if len(args)!=8:raise ValueError('Use /joint-owned-plan with the seven joint-plan arguments followed by JSON owned quantities.')
+        owned=decode(args[-1])
+        if not isinstance(owned,list):raise ValueError('Owned quantities must be a JSON array.')
+        with kb.connect() as db:
+            db.execute('BEGIN')
+            r=_plan(ReadView(db),*args[:-1],owned=owned)
+        return render(r)+'\nChanged components limited to declared spare exact-patch UUID quantities. Stock kept in place does not consume spares; removed equipment is not credited. No inventory or fit changes.'
     if verb=='/joint-plan' and len(args)==7:return render(plan(kb,*args))
     if verb=='/joint-save' and len(args)==8:
         name=label(args[0]);r=plan(kb,*args[1:])
