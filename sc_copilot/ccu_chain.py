@@ -10,7 +10,7 @@ def money(x):
     if d!=d.quantize(Decimal('.01')):raise ValueError('Use at most two decimal places.')
     return int(d*100)
 
-def plan(obj):
+def validate(obj):
     if not isinstance(obj,dict) or set(obj)!={'currency','start','target','credit','ships','upgrades'}:
         raise ValueError('Expected currency, start, target, credit, ships and upgrades.')
     currency=obj['currency']
@@ -39,6 +39,11 @@ def plan(obj):
         if key in seen:raise ValueError('Duplicate upgrade option.')
         seen.add(key)
         if u['confirmed']:edges.setdefault(a,[]).append((b,kind,cost))
+    return currency,values,start,target,credit,edges
+
+
+def plan(obj):
+    currency,values,start,target,credit,edges=validate(obj)
     # Track nondominated eligible-credit and cash-only totals. Strictly rising values
     # preclude cycles or consuming the same owned upgrade twice in a single chain.
     states={start:{(0,0):[]}};count=1;work=0
