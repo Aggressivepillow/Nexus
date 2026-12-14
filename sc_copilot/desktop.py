@@ -58,7 +58,7 @@ class Window(QWidget):
         self.context = 'Monitoring disabled.'
         self.worker = None
         from .resource_monitor import SessionMonitor
-        self.resource_monitor=SessionMonitor();self.resource_worker=None
+        self.resource_monitor=SessionMonitor();self.resource_worker=None;self.resource_epoch=0
         self.resource_timer=QTimer(self);self.resource_timer.setInterval(30000);self.resource_timer.timeout.connect(self.sample_resources)
         self.pending_delta=None
         self.pending_acquisition=None
@@ -552,18 +552,18 @@ class Window(QWidget):
         self.run_job(lambda:json.dumps(run_local(model,mode),indent=2),self.dashboard_status.setText)
 
     def toggle_resource_monitor(self,enabled):
-        self.resource_monitor.clear()
+        self.resource_epoch+=1;self.resource_monitor.clear()
         if enabled:self.resource_timer.start();self.sample_resources()
         else:self.resource_timer.stop();self.resource_status.setText('Resource monitor disabled.')
 
     def sample_resources(self):
         if not self.resource_monitor_enabled.isChecked() or self.resource_worker is not None or self.worker is not None or self.voice_worker is not None or self.recorder.stream is not None or self.wake_armed:return
         from .resource_monitor import collect
-        profile=preferences(self.kb)
+        profile=preferences(self.kb);epoch=self.resource_epoch
         def operation():return json.dumps(collect())
         worker=Worker(operation);self.resource_worker=worker
         def done(text):
-            if not self.resource_monitor_enabled.isChecked():return
+            if not self.resource_monitor_enabled.isChecked() or epoch!=self.resource_epoch:return
             try:
                 summary=self.resource_monitor.add(json.loads(text),profile)
                 self.resource_status.setText('Resource pressure: '+('normal','elevated','critical')[summary['level']]+'; '+(', '.join(summary['reasons']) or 'no current threshold exceeded')+'; '+str(summary['samples'])+' retained samples.')
@@ -1160,7 +1160,9 @@ class Window(QWidget):
     def closeEvent(self,event):
         self.resource_timer.stop()
         if self.resource_worker is not None:
-            self.resource_status.setText('Resource sample finishing; close again when complete.');event.ignore();return
+            self.resource_status.setText('Resource sample finishing; close again when complete.');event.ignore()
+            if self.resource_monitor_enabled.isChecked():self.resource_timer.start()
+            return
         self.integrity_timer.stop()
         self.delta_timer.stop();self.pending_delta=None
         self.acquisition_timer.stop();self.pending_acquisition=None
