@@ -39,10 +39,11 @@ def compare(kb,obj):
             capacity=item['capacity']
             if type(capacity) is not int or not 1<=capacity<=100000:raise ValueError('Capacity must be whole effective shots (1–100000).')
             refill=number(item['refill'],0,1e5);delay=number(item['delay'],0,3600)
+            if 0<refill<0.000001:raise ValueError('Refill rate must be zero or at least 0.000001 shots/s.')
             hit=number(item['hit'],0,100);factor=number(item['damage_factor'],0,1)
             weapon,row=lookup(db,version,identity)
             rpm=at(row,'vehicle_weapon','rpm');alpha=at(row,'vehicle_weapon','damage','alpha_total')
-            if not numeric(rpm) or not 0<rpm<=100000 or not numeric(alpha) or not 0<=alpha<=1e9:
+            if not numeric(rpm) or not 0.001<=rpm<=100000 or not numeric(alpha) or not 0<=alpha<=1e9:
                 raise ValueError('Missing or invalid recorded RPM/alpha.')
             shots,nominal=firing_model(seconds,rpm,capacity,refill,delay,alpha,hit)
             result.append({'label':title,'weapon':weapon,'rpm':rpm,'alpha':alpha,'shots':shots,
