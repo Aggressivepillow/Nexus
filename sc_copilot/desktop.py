@@ -163,6 +163,7 @@ class Window(QWidget):
             field=QSpinBox();field.setRange(lo,hi);field.setValue(int(profile.get(key,policy_defaults[key])));form.addRow(caption,field);self.resource_fields[key]=field
         self.gpu_adapter=QLineEdit(profile.get('gpu_adapter',''));self.gpu_adapter.setMaxLength(64);form.addRow('WDDM adapter LUID (recheck after reboot)',self.gpu_adapter)
         self.hybrid=QCheckBox('Allow explicit CPU/hybrid allocation in desktop mode');self.hybrid.setChecked(profile.get('hybrid')=='on');form.addRow(self.hybrid)
+        self.gpu_bound=QCheckBox('I verified Ollama uses the selected adapter (server-side device selection)');self.gpu_bound.setChecked(profile.get('gpu_bound')=='on');form.addRow(self.gpu_bound)
         self.overlay_opacity=QSpinBox();self.overlay_opacity.setRange(30,100);self.overlay_opacity.setSuffix('%');self.overlay_opacity.setValue(settings['overlay_opacity']);form.addRow('Overlay opacity',self.overlay_opacity);self.overlay_opacity.valueChanged.connect(lambda v:self.overlay.setWindowOpacity(v/100))
         apply=QPushButton('Save settings'); apply.clicked.connect(self.save_settings); form.addRow(apply)
         form.addRow(QLabel('Windows speech uses the default device; optional neural speech supports selected output. Ctrl+Enter toggles recording within this app.'))
@@ -693,7 +694,7 @@ class Window(QWidget):
             save(self.settings_path,dict(model=self.model.text().strip(),whisper_path=self.whisper_path.text().strip(),voice=self.voice.text().strip(),wake_phrase=self.wake_phrase.text().strip(),rate=self.rate.value(),volume=self.volume.value(),speak_replies=self.speak_replies.isChecked(),speak_alerts=self.speak_alerts.isChecked(),alerts=self.alerts.isChecked(),overlay_opacity=self.overlay_opacity.value(),piper_executable=self.piper_executable.text(),piper_model=self.piper_model.text(),**{'piper_'+name:field.text() for name,field in self.piper_personas.items()}))
             preferences(self.kb,'persona',self.persona.currentText()); preferences(self.kb,'performance',self.performance.currentText()); preferences(self.kb,'tools','on' if self.model_tools.isChecked() else 'off'); preferences(self.kb,'memory','on' if self.older_memory.isChecked() else 'off')
             preferences(self.kb,'private','on' if self.private_conversation.isChecked() else 'off')
-            preferences(self.kb,'workload',self.workload.currentText());preferences(self.kb,'gpu_adapter',self.gpu_adapter.text().strip());preferences(self.kb,'hybrid','on' if self.hybrid.isChecked() else 'off')
+            preferences(self.kb,'workload',self.workload.currentText());preferences(self.kb,'gpu_adapter',self.gpu_adapter.text().strip());preferences(self.kb,'hybrid','on' if self.hybrid.isChecked() else 'off');preferences(self.kb,'gpu_bound','on' if self.gpu_bound.isChecked() else 'off')
             for key,field in self.resource_fields.items():preferences(self.kb,key,str(field.value()))
             for key,field in self.advanced_preferences.items():preferences(self.kb,key,'on' if field.isChecked() else 'off')
             self.voice_status.setText('Settings saved locally.')
@@ -1078,7 +1079,7 @@ class Window(QWidget):
         for field in self.advanced_preferences.values():field.setChecked(False)
         self.private_conversation.setChecked(preferences(self.kb).get('private')=='on')
         from .model_policy import DEFAULTS as policy_defaults
-        self.workload.setCurrentText('manual');self.gpu_adapter.clear();self.hybrid.setChecked(False)
+        self.workload.setCurrentText('manual');self.gpu_adapter.clear();self.hybrid.setChecked(False);self.gpu_bound.setChecked(False)
         for key,field in self.resource_fields.items():field.setValue(int(policy_defaults[key]))
         self.reminder_session+=1;self.reminder_seen.clear()
         self.disarm_conversation();self.stop_speech()
