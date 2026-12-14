@@ -59,3 +59,25 @@ class JointLoadoutTests(unittest.TestCase):
         from unittest.mock import patch
         with patch('sc_copilot.joint_loadout.MAX_COMBINATIONS',1):
             with self.assertRaisesRegex(ValueError,'limit'):plan(self.kb,'Test','regen',0,0,0,0,3)
+
+
+    def test_owned_quantity_shared_across_ports(self):
+        from sc_copilot.joint_loadout import _plan,ReadView
+        ship=self.data['ships'][0]
+        second=port('Shield','s');second['name']='Second shield';ship['ports'].append(second)
+        ship['power']['generation_segments']=30;ship['power']['used_segments_shields']=15
+        ship['cooling']['generation_segments']=20;ship['cooling']['used_segments_shields']=8
+        self.ingest()
+        owned=[{'kind':'Shield','uuid':'s2','quantity':1}]
+        with self.kb.connect() as db:
+            r=_plan(ReadView(db),'Test','regen',0,0,0,0,3,owned=owned)
+            self.assertEqual(r['delta'][6],10)
+            self.assertEqual(sum(p['uuid']=='s2' for p in r['ports']),1)
+            owned[0]['quantity']=2
+            r=_plan(ReadView(db),'Test','regen',0,0,0,0,3,owned=owned)
+            self.assertEqual(r['delta'][6],20)
+        output=command(self.kb,'/joint-owned-plan Test | regen | 0 | 0 | 0 | 0 | 3 | '+json.dumps(owned))
+        self.assertIn('declared spare exact-patch UUID quantities',output)
+        with self.kb.connect() as db:
+            with self.assertRaises(ValueError):
+                _plan(ReadView(db),'Test','regen',0,0,0,0,3,owned=[{'kind':'Shield','uuid':'wrong','quantity':1}])
