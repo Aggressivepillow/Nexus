@@ -189,4 +189,6 @@ def local_notices(kb,now=None):
         try:due=float(v)
         except ValueError:continue
         if numeric(due) and due<=now: notices[f'claim:{n}:{due}']=f'Manual claim estimate reached for {n}. Check in-game claim status.'
+    from .exploration import survey_notices
+    notices.update(survey_notices(kb,p))
     return notices
