@@ -76,6 +76,9 @@ def ship_names(kb, question, profile):
     return result
 
 
+EXPEDITION_FOLLOWUPS=frozenset(('what is next for that expedition?','what is next for that expedition',"what's next for that expedition?",'show that expedition again','what is the next expedition step?','what is the next expedition step'))
+
+
 def route_question(kb, question, profile):
     """Deterministic, local-only read advisor selection. No arbitrary execution."""
     from .gameplay import command
@@ -86,11 +89,16 @@ def route_question(kb, question, profile):
     elif q in ('audit knowledge','check knowledge quality','show knowledge audit'): cmd='/knowledge-audit'
     elif q in ('what should i do next?','recommend my next step','what should i do next'): cmd='/recommend'
     elif q in ('show crew readiness','show my crew board'): cmd='/crew-board'
-    elif q in ('what is next for that expedition?','what is next for that expedition',"what's next for that expedition?",'show that expedition again'):
+    elif q in EXPEDITION_FOLLOWUPS:
         if profile.get('private')=='on' or profile.get('memory')!='on':return None
         recent=kb.recent_context()
         if not recent:return None
+        # Only a contiguous explicit review and at most one recognized follow-up.
+        # Never recover the expedition identity from an AI-generated response.
         previous=recent[-1][0].strip()
+        if previous.casefold() in EXPEDITION_FOLLOWUPS:
+            if len(recent)<2:return None
+            previous=recent[-2][0].strip()
         match=re.fullmatch(r'(?:review|show) saved expedition ([^|\r\n]{1,100})',previous,re.I)
         if not match:return None
         cmd='/expedition-show '+match[1]
