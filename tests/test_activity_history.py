@@ -24,6 +24,23 @@ class ActivityHistoryTests(unittest.TestCase):
         self.assertEqual(result['net_per_hour'],30000)
         self.assertIn('Highest measured positive net rate',report(self.kb,'v1'))
 
+    def test_expenses_and_observed_downside(self):
+        self.add()
+        self.add(minutes='60',revenue='0',costs='15000',outcome='failed')
+        self.add(minutes='30',revenue='50000',costs='5000')
+        self.add(minutes='10',revenue='1000',costs='2000',outcome='abandoned')
+        result=statistics(self.kb,'v1')[0]
+        self.assertEqual((result['revenue'],result['costs'],result['net']), (91000,32000,59000))
+        self.assertEqual((result['failed'],result['abandoned'],result['loss_attempts']), (1,1,2))
+        self.assertEqual(result['completion_pct'],50)
+        self.assertEqual((result['median_net'],result['worst_net'],result['best_net']), (14500,-15000,45000))
+        self.assertIn('loss-making attempts 2/4',report(self.kb,'v1'))
+        self.assertIn('Gross revenue 91,000; entered expenses 32,000',report(self.kb,'v1'))
+        self.add(activity='mining',revenue='0',costs='100',outcome='failed')
+        mining=next(r for r in statistics(self.kb,'v1') if r['activity']=='mining')
+        self.assertIsNone(mining['net_margin_pct'])
+        self.assertIn('net sales margin not applicable',report(self.kb,'v1'))
+
     def test_patch_isolation_and_limited_sample(self):
         self.add(patch='v1')
         self.add(patch='v2',revenue='900000')
