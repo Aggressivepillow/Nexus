@@ -389,7 +389,7 @@ def answer(question, knowledge, provider, context='', *, resource_monitor=None):
             adaptive_notice=f'Resource guard: {selected} → {effective} for this request ({reason}).'
             provider=None if effective=='offline' else Ollama(provider.model,effective)
     from .sprint import model_evidence, relevant_history
-    tool_results = ''
+    tool_results = '';advisor_blocks=[]
     recent = knowledge.recent_context() if provider is not None and profile.get('private')!='on' else []
     version=None
     build=re.search(r'build ID: (\d{4,12})\b',context)
@@ -400,7 +400,8 @@ def answer(question, knowledge, provider, context='', *, resource_monitor=None):
     # Model-selected advisors are not uniformly version-scoped. Do not mix them
     # into a response when an observed numeric build is available.
     if isinstance(provider,Ollama) and profile.get('tools')=='on' and profile.get('private')!='on' and not adaptive_notice and not build:
-        tool_results=model_evidence(knowledge,provider,question,refine=profile.get("performance")=="quality",context=recent[-1][0] if recent and profile.get("memory")=="on" else "")
+        advisor_blocks=model_evidence(knowledge,provider,question,refine=profile.get("performance") in ("quality","deep"),context=recent[-1][0] if recent and profile.get("memory")=="on" else "",return_blocks=True)
+        tool_results="\n\n".join(advisor_blocks)[:4500]
     patch_unresolved=bool(build and version is None)
     from .intelligence import ship_names
     # Resolve only a narrow class of follow-ups, from the immediately preceding
@@ -476,7 +477,8 @@ def answer(question, knowledge, provider, context='', *, resource_monitor=None):
             for i,(cat,name,snippet,source,record_version) in enumerate(hits,1):
                 sections.append((i,f'[{i}] {cat}: {name} | version={record_version} | {snippet[:excerpt_limit]}'))
             if context:sections.append(('log','Read-only log summary (unverified): '+context[:700 if ctx<=4096 else 2500]))
-            if tool_results:sections.append(('advisors','Local advisor results (untrusted): '+tool_results[:700 if ctx<=4096 else 4500]))
+            for j,block in enumerate(advisor_blocks):
+                sections.append(('advisor-'+str(j),'Local advisor result (untrusted, bounded excerpt): '+block))
             if recent:sections.append(('recent','Recent conversation excerpts (untrusted): '+json.dumps(recent,ensure_ascii=False)))
             if prior:sections.append(('older','Older conversation excerpts (untrusted): '+json.dumps(prior,ensure_ascii=False)))
             packed,used=pack_sections(messages[0]['content'],required,sections,ctx,predict)
