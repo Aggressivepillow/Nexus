@@ -9,7 +9,7 @@ METRICS={'cargo':'cargo_capacity','shield':'shield_hp','hull':'health',
          'speed':'speed.scm','pilot_dps':'weaponry.pilot_dps','sustained_dps':'weaponry.pilot_sustained_dps'}
 
 
-def compare(kb,version,metric,location):
+def compare(kb,version,metric,location,*,available_only=False):
     version=patch(version);location=name(location)
     if metric not in METRICS:raise ValueError('Choose metric: '+', '.join(METRICS))
     with kb.connect() as db:
@@ -18,9 +18,13 @@ def compare(kb,version,metric,location):
             return [],[]
         entries=db.execute('SELECT id,name,location FROM hangar ORDER BY id LIMIT 1001').fetchall()
         if len(entries)>1000:raise ValueError('Hangar report supports at most 1000 entries.')
+        from .hangar_availability import current
+        states=current(db) if available_only else {}
         candidates=[];unresolved=[]
         for ident,ship,loc in entries:
             if location.casefold()!='any' and loc.casefold()!=location.casefold():continue
+            if available_only and states.get(ident,('unknown',))[0]!='available':
+                unresolved.append((ident,ship,loc,'not currently declared available'));continue
             records=db.execute("SELECT body FROM records WHERE category='ships' AND version=? AND lower(name)=lower(?) LIMIT 2",(version,ship)).fetchall()
             if len(records)!=1:
                 unresolved.append((ident,ship,loc,'absent or ambiguous exact-patch record'));continue
@@ -32,9 +36,10 @@ def compare(kb,version,metric,location):
     return sorted(candidates,key=lambda r:(-r[3],r[1].casefold(),r[0])),unresolved
 
 
-def render(kb,version,metric,location):
-    candidates,unknown=compare(kb,version,metric,location)
+def render(kb,version,metric,location,*,available_only=False):
+    candidates,unknown=compare(kb,version,metric,location,available_only=available_only)
     lines=[f'Player-declared hangar [{version}] — ranked by recorded stock {METRICS[metric]}; no availability or installed-fit claim.']
+    if available_only:lines.append('Filtered to unexpired player-declared available entries; verify actual availability.')
     for ident,ship,loc,value in candidates[:20]:lines.append(f'#{ident} {ship} @ {loc}: {value:g}')
     if not candidates:lines.append('No eligible recorded candidates.')
     if len(candidates)>20:lines.append(f'{len(candidates)-20} further candidates omitted.')
@@ -49,6 +54,6 @@ def render(kb,version,metric,location):
 
 
 def command(kb,verb,args):
-    if verb!='/hangar-recommend':return None
+    if verb not in ('/hangar-recommend','/hangar-available-compare'):return None
     if len(args)!=3:raise ValueError('Use /hangar-recommend exact patch | cargo/shield/hull/speed/pilot_dps/sustained_dps | location or any.')
-    return render(kb,*args)
+    return render(kb,*args,available_only=verb=='/hangar-available-compare')
