@@ -39,7 +39,7 @@ class AutomaticRefreshTests(unittest.TestCase):
         for rows in ([self.old],[self.previous], [{**self.old,'version':'v2'},self.previous], [{k:v for k,v in self.old.items() if k!='local_note'},self.previous]):
             with self.assertRaises(ValueError):run(self.kb,'ships','v1',exporter=self.exporter(rows))
             self.assertEqual(self.rows(),[self.old,self.previous])
-        for selection in ('lifeforms','commodities_index','ships,lifeforms'):
+        for selection in ('lifeforms','commodities_index','ships,galactapedia_index'):
             with self.assertRaises(ValueError):scope(selection,'v1')
 
     def test_integrity_failure_rolls_back_transaction_and_history(self):
