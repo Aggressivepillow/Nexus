@@ -41,13 +41,15 @@ def plan(obj):
         if u['confirmed']:edges.setdefault(a,[]).append((b,kind,cost))
     # Track nondominated eligible-credit and cash-only totals. Strictly rising values
     # preclude cycles or consuming the same owned upgrade twice in a single chain.
-    states={start:{(0,0):[]}};count=1
+    states={start:{(0,0):[]}};count=1;work=0
     for a in sorted(values,key=lambda k:(values[k][1],k)):
         for (eligible,cash),path in list(states.get(a,{}).items()):
             for b,kind,cost in edges.get(a,[]):
                 if values[b][1]>values[target][1]:continue
                 e=eligible+(cost if kind=='credit-eligible' else 0);c=cash+(cost if kind=='cash-only' else 0)
                 dest=states.setdefault(b,{})
+                work+=1+2*len(dest)
+                if work>1000000:raise ValueError('Upgrade comparison limit reached; reduce options.')
                 if any(x<=e and y<=c for x,y in dest):continue
                 for old in [k for k in dest if e<=k[0] and c<=k[1]]:del dest[old]
                 dest[e,c]=path+[(values[a][0],values[b][0],kind,cost)]
