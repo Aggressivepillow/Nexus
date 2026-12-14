@@ -58,6 +58,9 @@ class Window(QWidget):
         self.transcript_gate=TranscriptGate();self.transcription_generation=None
         self.dialogue_queue=[]; self.dialogue_deadline=0
         self.context = 'Monitoring disabled.'
+        from .live_telemetry import LiveState
+        self.live_state=LiveState();self.live_worker=None;self.live_stop=None
+        self.live_timer=QTimer(self);self.live_timer.setInterval(1000);self.live_timer.timeout.connect(self.refresh_live_status)
         self.worker = None
         from .resource_monitor import SessionMonitor
         self.resource_monitor=SessionMonitor();self.resource_worker=None;self.resource_epoch=0
@@ -123,6 +126,9 @@ class Window(QWidget):
         button(ol,'Replay historical log',self.replay_log)
         button(ol,'Review structured observation replay (JSON)',self.replay_observations)
         button(ol,'Sample experimental local game telemetry',self.sample_live_telemetry)
+        button(ol,'Start experimental live telemetry (one-hour session)',self.start_live_telemetry)
+        button(ol,'Stop live telemetry',self.stop_live_telemetry,False)
+        self.live_status=QLabel('Experimental telemetry disabled.');self.live_status.setWordWrap(True);ol.addWidget(self.live_status)
         button(ol,'Synthetic replay demo',lambda:self.run_command('/demo'))
         button(ol,'Daily briefing',lambda:self.run_command('/daily-briefing'))
         button(ol,'Show / hide companion overlay',self.toggle_overlay,False); ol.addStretch()
@@ -695,6 +701,41 @@ class Window(QWidget):
         path,_=QFileDialog.getOpenFileName(self,'Select historical log excerpt (no live alerts)','','Logs (*.log *.txt)')
         if path:
             self.tabs.setCurrentIndex(0); self.run_job(lambda:replay_file(path))
+    def start_live_telemetry(self):
+        from .live_telemetry import monitor,LiveState
+        if self.live_worker is not None:
+            self.live_status.setText('A telemetry session is already active or stopping.');return
+        path,_=QFileDialog.getOpenFileName(self,'Select trusted matching game-build descriptor','','Descriptor sets (*.desc *.protoset *.pb)')
+        if not path:return
+        if QMessageBox.question(self,'Start experimental read-only telemetry?','Use a trusted matching descriptor only where permitted by CIG. The application will reconnect to the local stream for up to one hour, including in the tray. Stop at any time. No raw frames are saved or game actions sent.',QMessageBox.StandardButton.Yes|QMessageBox.StandardButton.No,QMessageBox.StandardButton.No)!=QMessageBox.StandardButton.Yes:return
+        self.live_state=LiveState();self.live_stop=threading.Event()
+        state,stop=self.live_state,self.live_stop
+        self.live_worker=Worker(lambda:monitor(path,stop,state))
+        self.live_worker.start();self.live_timer.start();self.refresh_live_status()
+
+    def refresh_live_status(self):
+        if self.live_worker is None:return
+        if not self.live_worker.isRunning():
+            self.live_status.setText(self.live_state.describe())
+            self.live_timer.stop();self.live_worker.deleteLater();self.live_worker=None;self.live_stop=None
+            return
+        self.live_status.setText('Stopping experimental telemetry…' if self.live_stop.is_set() else self.live_state.describe())
+
+    def stop_live_telemetry(self):
+        if self.live_stop is not None:self.live_stop.set()
+        self.live_state.clear('Monitoring stopped')
+        self.live_status.setText('Experimental telemetry disabled.')
+        if self.live_worker is not None:
+            if not self.live_worker.wait(6000):
+                self.live_status.setText('Telemetry still stopping; try again.');return False
+            self.live_worker.deleteLater();self.live_worker=None;self.live_stop=None
+        self.live_timer.stop()
+        return True
+
+    def current_context(self):
+        if self.live_worker is None or self.live_stop.is_set():return self.context
+        return self.context+'\n'+self.live_state.describe()
+
     def sample_live_telemetry(self):
         from .live_telemetry import sample
         path,_=QFileDialog.getOpenFileName(self,'Select trusted, matching game-build protobuf descriptor','','Descriptor sets (*.desc *.protoset *.pb)')
@@ -1049,7 +1090,7 @@ class Window(QWidget):
         self.run_command(entry.verb+(' '+self.plan_args.text() if entry.example else ''))
     def run_command(self,command):
         self.tabs.setCurrentIndex(0)
-        model=self.model.text().strip(); context=self.context
+        model=self.model.text().strip(); context=self.current_context()
         monitor=self.resource_monitor if self.resource_monitor_enabled.isChecked() else None
         def work():
             profile=preferences(self.kb)
@@ -1367,7 +1408,7 @@ class Window(QWidget):
             self.voice_status.setText('Another operation is active; your question is retained.');return
         q=self.question.text().strip()
         if not q: return
-        model=self.model.text().strip(); context=self.context
+        model=self.model.text().strip(); context=self.current_context()
         monitor=self.resource_monitor if self.resource_monitor_enabled.isChecked() else None
         def work():
             profile=preferences(self.kb)
@@ -1484,6 +1525,7 @@ class Window(QWidget):
         self.reminder_session+=1;self.reminder_seen.clear()
         self.disarm_conversation();self.stop_speech()
     def closeEvent(self,event):
+        if not self.stop_live_telemetry():event.ignore();return
         self.resource_timer.stop()
         if self.resource_worker is not None:
             self.resource_status.setText('Resource sample finishing; close again when complete.');event.ignore()
