@@ -37,6 +37,25 @@ class ScenarioRiskTests(unittest.TestCase):
         obj=voyage();obj['alternatives'][0]['closed_legs']=[['B','A']]
         with self.assertRaises(ValueError):expedition(obj)
 
+    def test_expedition_cancelled_prerequisites_and_delay(self):
+        obj=voyage()
+        obj['scenario']['tasks']=[
+            {'name':'Survey','location':'A','minutes':1,'fuel':0,'deadline':3,'net':100,'requires':[],'confirmed':True},
+            {'name':'Delivery','location':'B','minutes':1,'fuel':0,'deadline':8,'net':200,'requires':['Survey'],'confirmed':True}]
+        obj['alternatives']=[
+            {'name':'Cancelled','closed_legs':[],'closed_refuel':[],'fuel_percent':100,'task_net':{},'cancelled_tasks':['Survey']},
+            {'name':'Delayed','closed_legs':[],'closed_refuel':[],'fuel_percent':100,'task_net':{},'travel_time_percent':200}]
+        original=json.dumps(obj)
+        report=expedition(obj)
+        for phrase in ('Blocked by unconfirmed prerequisite chain: Delivery','Excluded unconfirmed or cancelled: Survey','Dropped objectives: Survey, Delivery','Dropped objectives: Delivery','Change vs baseline: net -300 aUEC','Change vs baseline: net -200 aUEC','B: 3/3 cases feasible'):
+            self.assertIn(phrase,report)
+        self.assertEqual(original,json.dumps(obj))
+        obj['alternatives'][0]['cancelled_tasks']=['Unknown']
+        with self.assertRaises(ValueError):expedition(obj)
+        obj['alternatives'][0]['cancelled_tasks']=[]
+        obj['alternatives'][1]['travel_time_percent']=301
+        with self.assertRaises(ValueError):expedition(obj)
+
     def test_paired_practice_metrics(self):
         result=practice(trials())
         self.assertIn('paired change median +5',result)
