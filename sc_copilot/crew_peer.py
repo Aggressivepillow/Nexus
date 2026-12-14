@@ -20,13 +20,21 @@ def identity():
     key=Ed25519PrivateKey.generate()
     return enc(key.private_bytes(serialization.Encoding.Raw,serialization.PrivateFormat.Raw,serialization.NoEncryption())),enc(key.public_key().public_bytes(serialization.Encoding.Raw,serialization.PublicFormat.Raw))
 
-def packet(kb,private,group,sender):
+def packet(kb,private,group,sender,*,share_objectives=False):
     key=Ed25519PrivateKey.from_private_bytes(dec(private));sender=label(sender)
     with kb.connect() as db:
         plan_tables(db);tables(db)
         rows=db.execute('SELECT c.role,c.player,r.state,r.observed FROM plan_crew c LEFT JOIN crew_readiness r ON r.role=c.role AND r.player=c.player ORDER BY c.role LIMIT 101').fetchall()
+        objectives=None
+        if share_objectives:
+            from .crew_objectives import snapshot
+            objectives=snapshot(db)
     if len(rows)>100:raise ValueError('Crew limit reached')
-    body=json.dumps({'sender':sender,'created':time.time(),'crew':rows},ensure_ascii=False,allow_nan=False).encode()
+    payload={'sender':sender,'created':time.time(),'crew':rows}
+    if objectives is not None:
+        if len(objectives)>50:raise ValueError('Shared objective limit reached')
+        payload['objectives']=objectives
+    body=json.dumps(payload,ensure_ascii=False,allow_nan=False).encode()
     token=cipher(group).encrypt(key.sign(body)+body)
     if len(token)>MAX_PACKET:raise ValueError('Packet too large')
     return token
@@ -39,7 +47,7 @@ def accept(kb,token,group,public):
         Ed25519PublicKey.from_public_bytes(rawkey).verify(raw[:64],raw[64:])
         body=strict_small_json(raw[64:].decode("utf-8"))
     except (InvalidSignature,InvalidToken,ValueError,UnicodeError,RecursionError) as exc:raise ValueError('Invalid signature, key, or expired packet') from exc
-    if not isinstance(body,dict) or set(body)!={'sender','created','crew'}:raise ValueError('Invalid packet')
+    if not isinstance(body,dict) or set(body) not in ({'sender','created','crew'},{'sender','created','crew','objectives'}):raise ValueError('Invalid packet')
     if not isinstance(body['sender'],str):raise ValueError('Invalid sender')
     sender=label(body['sender']);created=body['created'];now=time.time()
     if type(created) not in (int,float) or not now-TTL<=created<=now+60:raise ValueError('Invalid timestamp')
@@ -52,6 +60,8 @@ def accept(kb,token,group,public):
         role,player=label(role),label(player)
         if role.casefold() in seen or state not in (None,'ready','busy','offline') or (state is None)!=(observed is None) or (observed is not None and (type(observed) not in (int,float) or not 0<=observed<=now+60)):raise ValueError('Invalid readiness')
         seen.add(role.casefold());clean.append([role,player,state,observed])
+    from .crew_objectives import validate,tables as objective_tables
+    objectives=validate(body['objectives'],now) if 'objectives' in body else None
     fingerprint=hashlib.sha256(rawkey).hexdigest()
     with kb.connect() as db:
         db.execute('CREATE TABLE IF NOT EXISTS signed_peers (fingerprint TEXT PRIMARY KEY, sender TEXT, created REAL, body TEXT)')
@@ -60,20 +70,28 @@ def accept(kb,token,group,public):
         if old and old[0]>=created:raise ValueError('Replay or older packet')
         if not old and db.execute('SELECT count(*) FROM signed_peers').fetchone()[0]>=100:raise ValueError('Peer limit reached')
         db.execute('INSERT OR REPLACE INTO signed_peers VALUES (?,?,?,?)',(fingerprint,sender,created,json.dumps(clean,ensure_ascii=False,allow_nan=False)))
+        objective_tables(db)
+        if objectives is None:db.execute('DELETE FROM peer_objectives WHERE fingerprint=?',(fingerprint,))
+        else:db.execute('INSERT OR REPLACE INTO peer_objectives VALUES (?,?,?)',(fingerprint,created,json.dumps(objectives,ensure_ascii=False,allow_nan=False)))
     return f'Received signed crew board from {sender} (key {fingerprint[:16]}). Pinned key authenticated; declared name and game state are not verified.'
 
 def boards(kb):
     with kb.connect() as db:
         db.execute('CREATE TABLE IF NOT EXISTS signed_peers (fingerprint TEXT PRIMARY KEY, sender TEXT, created REAL, body TEXT)')
-        rows=db.execute('SELECT fingerprint,sender,created,body FROM signed_peers ORDER BY sender').fetchall()
+        from .crew_objectives import tables as objective_tables
+        objective_tables(db)
+        rows=db.execute('SELECT s.fingerprint,s.sender,s.created,s.body,o.body FROM signed_peers s LEFT JOIN peer_objectives o ON o.fingerprint=s.fingerprint AND o.created=s.created ORDER BY s.sender').fetchall()
     lines=['Signed peer boards (separate from local assignments):']
-    for fp,sender,created,body in rows:
+    for fp,sender,created,body,objectives in rows:
         lines.append(f'{sender} [{fp[:16]}]')
         if time.time()-created>TTL:lines.append('Expired; readiness unknown');continue
         # A recently transmitted board does not refresh old readiness observations.
         for role,player,state,observed in json.loads(body):
             fresh = observed is not None and 0 <= time.time()-observed <= TTL
             lines.append(f'{role}: {player} — {state if state and fresh else "unknown (no fresh readiness observation)"}')
+        if objectives is not None:
+            lines.append('Shared open objectives (peer declarations only):')
+            lines.extend(f'#{ident} {title} | {role} | {state}' for ident,title,role,state,_ in json.loads(objectives))
     return '\n'.join(lines if rows else lines+['No peer boards.'])
 
 def address(host):
