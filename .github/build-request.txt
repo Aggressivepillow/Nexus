@@ -1,3 +1,3 @@
-Batch: creature and NPC relationship lookup, snapshot version cross-reference, planner operation
-Source: 60594aec98c9eebc8a4b08bc2ea59f5b28783ff8
-Expected regression tests: 521
+Batch: scheduled recurring Wiki and lifeform acquisition, archive/version dispatch, idle safeguards
+Source: f2aee9831ae3ba6ba27cf55515b5f4c7ab789ed9
+Expected regression tests: 523
