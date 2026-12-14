@@ -73,10 +73,13 @@ def export(kb,categories,version,destination,*,fetcher=None):
         for category in categories:
             bases[category]=fingerprint(db,category)
             originals[category]=[]
-            for body, in db.execute('SELECT body FROM records WHERE category=? ORDER BY rowid',(category,)):
+            for body,stored_version in db.execute('SELECT body,version FROM records WHERE category=? ORDER BY rowid',(category,)):
                 size+=len(body.encode('utf-8'))
                 if size>LIMIT:raise ValueError('Local reconciliation exceeds size limit.')
-                originals[category].append(json.loads(body))
+                row=json.loads(body)
+                if not isinstance(row,dict) or str(row.get('version') or row.get('game_version') or 'Unknown')!=stored_version:
+                    raise ValueError('Local record version metadata differs from body; review database before reconciliation.')
+                originals[category].append(row)
     changes={};lines=['Patch reconciliation proposal; no knowledge changed.']
     total=0
     for category in categories:
