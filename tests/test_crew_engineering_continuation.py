@@ -29,6 +29,39 @@ class CrewEngineeringTests(unittest.TestCase):
         self.assertIn('Review ship | engineer | done',command(self.source,'/crew-objectives'))
         self.assertIn('Invalid objective transition',command(self.source,'/crew-objective-state 1 | active'))
 
+    def test_objective_role_readiness_freshness_and_ambiguity(self):
+        command(self.source,'/crew-objective-add Review ship | engineer')
+        self.assertIn('no local role assignment',command(self.source,'/crew-objectives'))
+        command(self.source,'/crew-set Engineer | Alice')
+        self.assertIn('role readiness unknown or stale',command(self.source,'/crew-objectives'))
+        with patch('sc_copilot.fleet_tools.now_stamp',return_value=1000):
+            command(self.source,'/crew-ready Engineer | ready')
+        with patch('sc_copilot.crew_objectives.time.time',return_value=1001):
+            report=command(self.source,'/crew-objectives')
+            self.assertIn('role manually reported ready; verify now',report)
+            self.assertNotIn('Alice',report)
+        with patch('sc_copilot.crew_objectives.time.time',return_value=1901):
+            self.assertIn('role readiness unknown or stale',command(self.source,'/crew-objectives'))
+        with patch('sc_copilot.fleet_tools.now_stamp',return_value=1901):
+            command(self.source,'/crew-ready Engineer | offline')
+        with patch('sc_copilot.crew_objectives.time.time',return_value=1902):
+            self.assertIn('role manually reported offline',command(self.source,'/crew-objectives'))
+            command(self.source,'/crew-set engineer | Bob')
+            self.assertIn('ambiguous local role assignments',command(self.source,'/crew-objectives'))
+        command(self.source,'/crew-objective-state 1 | active')
+        command(self.source,'/crew-objective-state 1 | done')
+        report=command(self.source,'/crew-objectives')
+        self.assertIn('Review ship | engineer | done',report)
+        self.assertNotIn('ambiguous local role assignments',report)
+
+    def test_remote_readiness_does_not_satisfy_local_objective(self):
+        command(self.source,'/crew-set Pilot | Alice')
+        command(self.source,'/crew-ready Pilot | ready')
+        accept(self.receiver,packet(self.source,self.private,self.group,'Alice'),self.group,self.public)
+        command(self.receiver,'/crew-objective-add Navigation | Pilot')
+        self.assertIn('no local role assignment',command(self.receiver,'/crew-objectives'))
+        self.assertIn('Pilot: Alice',boards(self.receiver))
+
     def test_shared_objectives_opt_in_and_isolation(self):
         command(self.source,'/crew-objective-add Survey moon | pilot')
         token=packet(self.source,self.private,self.group,'Alice',share_objectives=True)
