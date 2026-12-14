@@ -232,6 +232,7 @@ class Window(QWidget):
         button(d,'Back up complete local database',self.backup_database)
         button(d,'Restore trusted local database backup',self.restore_database)
         button(d,'Verify backup without restoring',self.inspect_backup)
+        button(d,'Export verified separate recovery copy',self.export_recovery_copy)
         self.integrity_schedule=QCheckBox('Check database integrity every 30 minutes when idle (session only)');d.addWidget(self.integrity_schedule)
         self.integrity_timer=QTimer(self);self.integrity_timer.setInterval(60000);self.integrity_timer.timeout.connect(self.scheduled_integrity_check);self.next_integrity_check=0.0
         self.integrity_schedule.toggled.connect(self.toggle_integrity_schedule)
@@ -313,6 +314,15 @@ class Window(QWidget):
         if not path:return
         digest,ok=QInputDialog.getText(self,'Verify backup','Expected SHA-256 from trusted backup record')
         if ok:self.run_job(lambda:inspect_backup(self.kb,path,digest.strip()),self.dashboard_status.setText)
+
+    def export_recovery_copy(self):
+        from .desktop_tools import recovery_copy
+        path,_=QFileDialog.getOpenFileName(self,'Select trusted backup','','SQLite (*.sqlite)')
+        if not path:return
+        digest,ok=QInputDialog.getText(self,'Verify backup','Expected SHA-256 from trusted backup record')
+        if not ok:return
+        destination,_=QFileDialog.getSaveFileName(self,'New separate recovery file','recovered.sqlite','SQLite (*.sqlite)')
+        if destination:self.run_job(lambda:recovery_copy(self.kb,path,digest.strip(),destination),self.dashboard_status.setText)
 
     def toggle_integrity_schedule(self,enabled):
         if enabled:
