@@ -196,3 +196,81 @@ def associations(kb,kind,query,*,db=None):
         versions=db.execute('SELECT DISTINCT version FROM records WHERE category=? AND lower(name)=lower(?) ORDER BY version LIMIT 11',(target,query)).fetchall()
         lines.append('Matching snapshot '+kind+' version tags: '+(', '.join(v for v, in versions[:10]) if versions else 'none')+(' (additional tags omitted)' if len(versions)>10 else '')+'. Name match alone does not establish patch validity of archive associations.')
     return '\n'.join(lines)
+
+
+def archive_identity(row):
+    """Stable provider identity only. Names do not establish article identity."""
+    pageid=row.get('pageid')
+    if row.get('provider')==PROVIDER and not row.get('version') and not row.get('game_version') and type(pageid) is int and pageid>0:
+        return pageid
+    return None
+
+
+def additive_rows(category,existing,incoming):
+    """Keep every absent or local row. Update only monotonic provider revisions."""
+    if category not in ROOTS or not incoming:raise ValueError('Expected a nonempty archive index.')
+    by_id={};by_name={}
+    for row in incoming:
+        uid=archive_identity(row)
+        rev=row.get('wiki_revision')
+        name=row.get('name')
+        if uid is None or uid in by_id or type(rev) is not int or rev<=0 or not isinstance(name,str) or not name.strip():
+            raise ValueError('Invalid or duplicate archive identity.')
+        key=name.strip().casefold()
+        if key in by_name:raise ValueError('Conflicting archive names.')
+        by_id[uid]=row;by_name[key]=uid
+    result=[];matched=set();existing_ids=set()
+    for row in existing:
+        uid=archive_identity(row)
+        if uid is not None:
+            if uid in existing_ids:raise ValueError('Ambiguous existing archive identity; review manually.')
+            existing_ids.add(uid)
+        old_name=row.get('name')
+        # Upgrade the bundled unversioned starter only if the title matches exactly.
+        seed=uid is None and row.get('provider')==PROVIDER and not row.get('version') and not row.get('game_version') and 'pageid' not in row and isinstance(old_name,str) and old_name in SEED[category]
+        incoming_id=by_name.get(old_name.casefold()) if seed else uid
+        new=by_id.get(incoming_id)
+        if new is None:
+            result.append(row);continue
+        if incoming_id in matched:raise ValueError('Multiple local records match one provider identity.')
+        matched.add(incoming_id)
+        old_rev=row.get('wiki_revision',0)
+        if type(old_rev) is not int or old_rev<0:raise ValueError('Invalid existing archive revision.')
+        if new['wiki_revision']<=old_rev:
+            result.append(row);continue
+        # Only provider-owned metadata can replace existing values. Curated fields survive.
+        merged={**new,**row}
+        for key in ('pageid','wiki_revision','name','web_url','wiki_categories','description'):
+            if key in new and new[key] not in ('',None,[]):merged[key]=new[key]
+        result.append(merged)
+    result.extend(row for uid,row in by_id.items() if uid not in matched)
+    return result
+
+
+def export_additive(kb,destination,*,fetcher=None):
+    """Stage a complete non-destructive archive reconciliation."""
+    path=Path(destination).resolve()
+    if path.exists() or path==kb.path.resolve():raise ValueError('Choose a new proposal filename.')
+    fetcher=fetcher or fetch
+    changes={};size=0
+    with kb.connect() as db:
+        db.execute('BEGIN')
+        for category in ROOTS:
+            original=[]
+            for body, in db.execute('SELECT body FROM records WHERE category=? ORDER BY rowid',(category,)):
+                size+=len(body.encode('utf-8'))
+                if size>LIMIT:raise ValueError('Archive exceeds reconciliation limit.')
+                original.append(json.loads(body))
+            changes[category]={'base_sha256':fingerprint(db,category),'records':original}
+    for category in list(changes):
+        old=changes[category]['records']
+        rows=additive_rows(category,old,fetcher(category))
+        if rows==old:del changes[category]
+        else:changes[category]['records']=rows
+    if not changes:return 'Archive already matches received revisions; no proposal written.'
+    raw=json.dumps({'format':'sc-copilot-category-delta-v1','categories':changes},ensure_ascii=False,allow_nan=False).encode('utf-8')
+    if len(raw)>LIMIT:raise ValueError('Archive proposal exceeds size limit.')
+    with path.open('xb') as out:
+        try:out.write(raw)
+        except OSError:out.close();path.unlink(missing_ok=True);raise
+    return 'Additive creature/NPC archive proposal; no database changes.'
