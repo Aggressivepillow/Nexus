@@ -1,3 +1,3 @@
-Batch: fuel-constrained round trip with mission work consumption
-Source: 18cf2c81325a49f6d9368d5be16a8bedfbd39c50
-Expected regression tests: 481
+Batch: round-trip deadline constraints and economic estimates
+Source: a714f34d181e81000e0267cadc9769cdf2956f20
+Expected regression tests: 483
