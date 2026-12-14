@@ -182,3 +182,21 @@ Enable the session-only Monitor gameplay resources checkbox in Dashboards. It sa
 ### Measured activity earnings and profession recommendations
 
 Use /activity-record exact patch | salvage | Vulture | Stanton | 30 | 40000 | 5000 | completed to record a manual activity attempt. Enter all elapsed minutes and actual earned revenue and costs in aUEC; failed and abandoned attempts count too. Use /activity-history exact patch to review the latest 50 entries, /activity-compare exact patch (also available in Dashboards) to compare weighted net earnings per hour, and /activity-remove ID to correct an erroneous record. Three or more attempts and positive measured net rate are required for a historical recommendation. This threshold is a provisional heuristic, not statistical confidence. Records are segregated by exact player-entered patch label; no live availability, account sync, risk probability or future return is inferred. This ledger is separate from conversation memory and included in full database backups.
+
+### Degradation, repair prioritization and weapon comparison
+
+Planner > Dependency-aware degradation and repair plan accepts /repair-plan followed by a JSON object with minutes, materials and systems. For each system enter name, condition (percent), minimum readiness condition (percent), wear_per_hour (percentage points/hour), hours, repair_to (percent), repair_minutes, materials, weight and requires (names of earlier systems). Example:
+
+```json
+{"minutes":5,"materials":2,"systems":[{"name":"Power","condition":50,"minimum":60,"wear_per_hour":0,"hours":1,"repair_to":100,"repair_minutes":5,"materials":2,"weight":1,"requires":[]},{"name":"Shield","condition":90,"minimum":60,"wear_per_hour":0,"hours":1,"repair_to":100,"repair_minutes":5,"materials":2,"weight":10,"requires":["Power"]}]}
+```
+
+The exact bounded search selects indivisible repair actions maximizing the sum of ready-system weights within stated limits, then minimizes repair time and materials. Readiness requires all dependencies ready. Wear is a linear user-entered estimate, not a verified degradation mechanic. The result does not establish actual repair feasibility.
+
+Planner > Exact-patch weapon firing comparison accepts /weapon-compare followed by a JSON object with version, seconds and weapons (up to twelve scenarios). Each scenario has weapon (exact name or uuid:ID), label, capacity (effective shots), refill (shots/s; zero is finite magazine), delay (seconds), hit (percent), damage_factor (0–1). Example:
+
+```json
+{"version":"exact recorded patch","seconds":30,"weapons":[{"weapon":"exact gun name","label":"Measured burst","capacity":30,"refill":5,"delay":2,"hit":80,"damage_factor":0.7}]}
+```
+
+The comparison reads exact-version recorded RPM and alpha, rejects ambiguous names, and ranks adjusted modeled damage using full-burst/full-refill arithmetic. Damage factor is an entered multiplier, not a simulated shield/armor resistance. No actual fit, shared capacitor, heat, projectile travel or combat outcome is inferred. Both commands are read-only and appear in the searchable native planner.
