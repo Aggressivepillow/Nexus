@@ -1,3 +1,3 @@
-Batch: integrated fuel-constrained trip earnings
-Source: 08017add2a9605c6ee142e6b9083f8e9658f7352
-Expected regression tests: 479
+Batch: fuel-constrained round trip with mission work consumption
+Source: 18cf2c81325a49f6d9368d5be16a8bedfbd39c50
+Expected regression tests: 481
