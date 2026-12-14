@@ -129,6 +129,9 @@ class Window(QWidget):
         button(ol,'Sample experimental local game telemetry',self.sample_live_telemetry)
         button(ol,'Start experimental live telemetry (one-hour session)',self.start_live_telemetry)
         button(ol,'Stop live telemetry',self.stop_live_telemetry,False)
+        self.live_record=QCheckBox('Record recognized telemetry locally for this session (up to 10,000 retained observations)');ol.addWidget(self.live_record)
+        button(ol,'Review experimental observation history',self.review_live_history)
+        button(ol,'Clear experimental observation history',self.clear_live_history)
         self.live_status=QLabel('Experimental telemetry disabled.');self.live_status.setWordWrap(True);ol.addWidget(self.live_status)
         button(ol,'Synthetic replay demo',lambda:self.run_command('/demo'))
         button(ol,'Daily briefing',lambda:self.run_command('/daily-briefing'))
@@ -461,6 +464,8 @@ class Window(QWidget):
             self.next_integrity_check=time.monotonic()+1800
 
     def restore_database(self):
+        if self.live_worker is not None:
+            self.dashboard_status.setText('Stop telemetry before restoring a database.');return
         if self.peer_workers:
             self.dashboard_status.setText("Stop crew synchronization before restoring a database.");return
         from .desktop_tools import restore
@@ -708,10 +713,13 @@ class Window(QWidget):
             self.live_status.setText('A telemetry session is already active or stopping.');return
         path,_=QFileDialog.getOpenFileName(self,'Select trusted matching game-build descriptor','','Descriptor sets (*.desc *.protoset *.pb)')
         if not path:return
-        if QMessageBox.question(self,'Start experimental read-only telemetry?','Use a trusted matching descriptor only where permitted by CIG. The application will reconnect to the local stream for up to one hour, including in the tray. Stop at any time. No raw frames are saved or game actions sent.',QMessageBox.StandardButton.Yes|QMessageBox.StandardButton.No,QMessageBox.StandardButton.No)!=QMessageBox.StandardButton.Yes:return
+        if QMessageBox.question(self,'Start experimental read-only telemetry?','Use a trusted matching descriptor only where permitted by CIG. The application will reconnect to the local stream for up to one hour, including in the tray. Stop at any time. No raw frames are saved or game actions sent. If recording is selected, recognized fields and receipt timestamps are retained locally.',QMessageBox.StandardButton.Yes|QMessageBox.StandardButton.No,QMessageBox.StandardButton.No)!=QMessageBox.StandardButton.Yes:return
         self.live_state=LiveState();self.live_stop=threading.Event()
         state,stop=self.live_state,self.live_stop
-        self.live_worker=Worker(lambda:monitor(path,stop,state))
+        from .telemetry_history import History
+        history=History(self.kb) if self.live_record.isChecked() else None
+        self.live_record.setEnabled(False)
+        self.live_worker=Worker(lambda:monitor(path,stop,state,history=history))
         self.live_worker.start();self.live_timer.start();self.refresh_live_status()
 
     def refresh_live_status(self):
@@ -719,6 +727,7 @@ class Window(QWidget):
         if not self.live_worker.isRunning():
             self.live_status.setText(self.live_state.describe());self.live_deck_status.setText(self.live_status.text())
             self.live_timer.stop();self.live_worker.deleteLater();self.live_worker=None;self.live_stop=None
+            self.live_record.setChecked(False);self.live_record.setEnabled(True)
             return
         self.live_status.setText('Stopping experimental telemetry…' if self.live_stop.is_set() else self.live_state.describe());self.live_deck_status.setText(self.live_status.text())
 
@@ -730,8 +739,19 @@ class Window(QWidget):
             if not self.live_worker.wait(6000):
                 self.live_status.setText('Telemetry still stopping; try again.');self.live_deck_status.setText(self.live_status.text());return False
             self.live_worker.deleteLater();self.live_worker=None;self.live_stop=None
-        self.live_timer.stop()
+        self.live_timer.stop();self.live_record.setChecked(False);self.live_record.setEnabled(True)
         return True
+
+    def review_live_history(self):
+        from .telemetry_history import History
+        self.tabs.setCurrentIndex(0);self.run_job(History(self.kb).review)
+
+    def clear_live_history(self):
+        from .telemetry_history import History
+        if self.live_worker is not None:
+            self.live_status.setText('Stop telemetry before clearing its history.');return
+        if QMessageBox.question(self,'Clear recorded telemetry?','Delete all local experimental observations? Existing backups are unaffected.',QMessageBox.StandardButton.Yes|QMessageBox.StandardButton.No,QMessageBox.StandardButton.No)!=QMessageBox.StandardButton.Yes:return
+        self.tabs.setCurrentIndex(0);self.run_job(History(self.kb).clear)
 
     def current_context(self):
         if self.live_worker is None or self.live_stop.is_set():return self.context
