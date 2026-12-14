@@ -49,6 +49,18 @@ class ScenarioRiskTests(unittest.TestCase):
         self.assertIn('2 SCU B',result)
         self.assertIn('Lowest modeled net 12 aUEC',result)
 
+    def test_market_sensitivity_and_capital_exposure(self):
+        obj=market()
+        obj['scenarios'][0]['items'][1]['sell']=20
+        result=cargo(obj)
+        for text in ('2 SCU B','Lowest modeled net 12 aUEC','Highest modeled net 20 aUEC','net spread 8','peak capital committed 20','minimum remaining budget 0','Worst-net cases: Adverse','Minimum modeled break-even sales markdown 37.50%','return on committed capital 60.00%'):
+            self.assertIn(text,result)
+        obj['budget']=0
+        result=cargo(obj)
+        self.assertIn('no purchase',result)
+        self.assertIn('Break-even sales markdown not applicable without a purchase',result)
+        self.assertIn('return on committed capital not applicable',result)
+
     def test_market_shared_stock_and_budget(self):
         obj=market();obj['scenarios'][1]['items'][1]['stock']=1
         self.assertIn('1 SCU B',cargo(obj))
