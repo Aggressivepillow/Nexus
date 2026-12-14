@@ -1,6 +1,6 @@
 # Feature acceptance matrix — desktop-first
 
-Baseline: uploaded 95-line feature checklist; supported runtime only. Browser-specific duplicates are retired in favor of native desktop equivalents. An implemented status means code exists, not that real Windows/game/hardware acceptance has passed. Windows run #7 validated source through 4a6cbe4 (229 tests, strict dependency audit, packaged smoke and installer). This feature-closure pass requires a new Windows run.
+Baseline: uploaded 95-line feature checklist; supported runtime only. Browser-specific duplicates are retired in favor of native desktop equivalents. An implemented status means code exists, not that real Windows/game/hardware acceptance has passed. Windows run #21 validated source through 6828ceb3e6bfda2eaf84562ea57f6b67eda40132 (322 tests, strict dependency audit/SBOM, packaged and installed startup, reinstall/uninstall, user-data marker, synthetic benchmark and 459-file manifest). Latest source requires a new Windows run. See RELEASE-GATES.md for subsequent evidence.
 
 ## Coverage counts
 
