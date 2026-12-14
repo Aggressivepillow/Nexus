@@ -26,6 +26,7 @@ jobs:
       - run: pip install -r requirements-voice.txt 'pyinstaller>=6,<7' pip-audit
       - run: pip check
       - name: Require Qt and run full regression suite
+        timeout-minutes: 8
         run: |
           python -c "import PySide6, cryptography; from PySide6.QtWidgets import QApplication"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
