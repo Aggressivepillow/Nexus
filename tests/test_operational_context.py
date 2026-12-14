@@ -72,6 +72,17 @@ class OperationalContextTests(unittest.TestCase):
             self.assertIsNone(route_question(self.kb,'what is next for that expedition?',{'memory':'on','private':'on'}))
             self.assertIsNone(route_question(self.kb,'what is next for that expedition?',{}))
 
+    def test_bounded_repeated_expedition_followup(self):
+        self.trip()
+        preferences(self.kb,'memory','on')
+        answer('Review saved expedition Trip',self.kb,None)
+        self.assertIn('Offline advisor (/expedition-show Trip)',answer('what is the next expedition step?',self.kb,None))
+        self.assertIn('Offline advisor (/expedition-show Trip)',answer('show that expedition again',self.kb,None))
+        self.assertIsNone(route_question(self.kb,'what is the next expedition step?',preferences(self.kb)))
+        answer('Review saved expedition Trip',self.kb,None)
+        answer('Show my mission board',self.kb,None)
+        self.assertIsNone(route_question(self.kb,'show that expedition again',preferences(self.kb)))
+
     def test_changed_adapter_requires_new_confirmation(self):
         a='luid_0x00000000_0x00000001';b='luid_0x00000000_0x00000002'
         preferences(self.kb,'gpu_adapter',a);preferences(self.kb,'gpu_bound','on')
