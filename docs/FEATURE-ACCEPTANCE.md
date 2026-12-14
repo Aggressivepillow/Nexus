@@ -273,3 +273,7 @@ F002/F003/F014/F094: bounded fixed-vocabulary expansion and single-ship follow-u
 ### Local hybrid retrieval continuation (post-Build #11)
 
 F002/F009/F014/F094: opt-in bounded lexical + vector rank fusion using local Ollama /api/embed, 12 candidates maximum, up to four selected records, exact name protection and existing observed-build scope. Light/offline and anchored follow-ups remain lexical. Strict vector shape, dimension, finite values, nonzero magnitude, model identifier, input and response bounds; failures revert to lexical evidence. Four fixture-based regression cases added, pending Windows execution. No actual embedding inference or full-corpus vector index validation; no acceptance status promotions.
+
+### Context budgeting and resource guard continuation
+
+F002/F003/F094: priority-based bounded local model prompt packing; preserve current question and system instructions, report omitted optional sections, preserve citation/source alignment for successful inference, and use offline fallback for oversized required content. Optional Windows system-wide available physical RAM guard caps per-request inference mode, skips optional model planning and semantic reranking on downgrade, and leaves preferences unchanged. Diagnostic available-RAM reporting added. Four regression cases added (combined semantic/context successor expected 268 tests). CI and actual hardware validation pending. CPU/GPU/VRAM resource adaptation, exact token counting and model quality remain outstanding. No acceptance status promotions.
