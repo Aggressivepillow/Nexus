@@ -68,6 +68,24 @@ class NoticePolicyTests(unittest.TestCase):
             advance(kb,'Trip','confirm',1)
             self.assertNotIn('Active manual expedition Trip',recommend(kb))
 
+    def test_active_mission_reminder_lifecycle(self):
+        from sc_copilot.completion import local_notices
+        from sc_copilot.gameplay import command
+        with tempfile.TemporaryDirectory() as d:
+            kb=Knowledge(Path(d)/'kb.sqlite')
+            command(kb,'/mission-add Example mission | 100 | 5 | Example faction')
+            def missions():
+                return {k:v for k,v in local_notices(kb).items() if k.startswith('mission:')}
+            self.assertEqual(missions(),{})
+            command(kb,'/mission-state 1 | active')
+            first=missions()
+            self.assertEqual(len(first),1)
+            self.assertIn('Example mission',next(iter(first.values())))
+            self.assertEqual(first,missions())
+            self.assertEqual(fresh_notices(first,set(first))[0],[])
+            command(kb,'/mission-state 1 | completed')
+            self.assertEqual(missions(),{})
+
     def test_private_disables_optional_model_tools(self):
         class Fake(Ollama):
             def chat(self,messages):return 'Fixture response'
