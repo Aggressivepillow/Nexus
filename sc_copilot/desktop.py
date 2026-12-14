@@ -1199,11 +1199,20 @@ class Window(QWidget):
     def show_command_reply(self,question,text):
         if question=='/profile-clear' or question.startswith('/profile-set '):
             p=preferences(self.kb)
-            self.private_conversation.setChecked(p.get('private')=='on')
-            if question=='/profile-clear' or question.startswith('/profile-set gpu_adapter '):
+            key=question[len('/profile-set '):].partition('|')[0].strip()
+            cleared=question=='/profile-clear'
+            if cleared or key=='private':self.private_conversation.setChecked(p.get('private')=='on')
+            if cleared or key in ('gpu_adapter','gpu_bound'):
                 self.gpu_adapter.setText(p.get('gpu_adapter',''))
                 self.gpu_bound.setChecked(p.get('gpu_bound')=='on')
-            elif question.startswith('/profile-set gpu_bound '):self.gpu_bound.setChecked(p.get('gpu_bound')=='on')
+            if cleared or key=='persona':self.persona.setCurrentText(p.get('persona','balanced'))
+            if cleared or key=='performance':self.performance.setCurrentText(p.get('performance','light'))
+            if cleared or key=='workload':self.workload.setCurrentText(p.get('workload','manual'))
+            for pref,field in [('tools',self.model_tools),('memory',self.older_memory),('hybrid',self.hybrid),*self.advanced_preferences.items()]:
+                if cleared or key==pref:field.setChecked(p.get(pref)=='on')
+            from .model_policy import DEFAULTS
+            for pref,field in self.resource_fields.items():
+                if cleared or key==pref:field.setValue(int(p.get(pref,DEFAULTS[pref])))
         self.show_reply(text)
 
     def show_reply(self,text):
