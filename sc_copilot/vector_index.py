@@ -69,9 +69,8 @@ def status(kb):
     with kb.connect() as db:
         count=db.execute('SELECT count(*) FROM records').fetchone()[0]
         if not exists(db):return f'Vector index: 0 / {count} records. Not built.'
-        rows=db.execute(f'SELECT v.digest,count(*) FROM local_vectors v JOIN records r ON r.rowid=v.record_id WHERE v.document=({DOC}) GROUP BY v.digest ORDER BY count(*) DESC LIMIT 20').fetchall()
-        total=sum(n for _,n in rows)
-        return f'Vector index: {total} / {count} current record representations. Model groups: {len(rows)}. Installed model identity not checked; refresh to reconcile. Only exact matching model and document rows are searchable.'
+        total,groups=db.execute(f'SELECT count(*),count(DISTINCT v.digest) FROM local_vectors v JOIN records r ON r.rowid=v.record_id WHERE v.document=({DOC})').fetchone()
+        return f'Vector index: {total} / {count} current record representations. Model groups: {groups}. Installed model identity not checked; refresh to reconcile. Only exact matching model and document rows are searchable.'
 
 
 def build(kb,limit=120,*,embed=None,digest_reader=None):
@@ -92,7 +91,7 @@ def build(kb,limit=120,*,embed=None,digest_reader=None):
         with kb.connect() as db:
             rows=db.execute(f'SELECT r.rowid,({DOC}) FROM records r LEFT JOIN local_vectors v ON v.record_id=r.rowid WHERE v.record_id IS NULL OR v.digest<>? OR v.document<>({DOC}) ORDER BY r.rowid LIMIT ?', (digest,min(12,limit-done))).fetchall()
         if not rows:break
-        vectors=embed([text for _,text in rows])
+        vectors=embed(['search_document: '+text for _,text in rows])
         if not isinstance(vectors,list) or len(vectors)!=len(rows):raise ValueError('Invalid embedding count')
         blobs=[encode(v) for v in vectors]
         if len({len(v) for v in blobs})!=1:raise ValueError('Inconsistent embedding dimensions')
@@ -118,7 +117,7 @@ def clear(kb):
 def search(kb,question,version=None,*,embed=None,digest_reader=None,limit=4):
     """Exact cosine scan of current indexed representations, optional and bounded."""
     from .core import local_embeddings
-    if not isinstance(question,str) or not 0<len(question)<=2000:return []
+    if not isinstance(question,str) or not 0<len(question)<=1986:return []
     if type(limit) is not int or not 1<=limit<=12:raise ValueError('Invalid vector result limit')
     embed=embed or local_embeddings
     digest_reader=digest_reader or model_digest
@@ -127,7 +126,7 @@ def search(kb,question,version=None,*,embed=None,digest_reader=None,limit=4):
             if not exists(db) or db.execute('SELECT count(*) FROM local_vectors').fetchone()[0]>MAX_ROWS:return []
             if not db.execute('SELECT 1 FROM local_vectors LIMIT 1').fetchone():return []
         digest=digest_reader()
-        vectors=embed([question])
+        vectors=embed(['search_query: '+question])
         if not isinstance(vectors,list) or len(vectors)!=1:raise ValueError('Invalid query embedding')
         q=normalized(vectors[0])
         if digest_reader()!=digest:raise ValueError('Embedding model changed')
@@ -149,11 +148,14 @@ def search(kb,question,version=None,*,embed=None,digest_reader=None,limit=4):
 
 
 def merge(lexical,semantic,limit=4):
-    """Interleave ranked sources, retain first lexical candidate, dedupe exact tuples."""
-    result=[]
+    """Interleave rankings, retain first lexical candidate, suppress matching record labels."""
+    result=[];seen=set()
     for i in range(max(len(lexical),len(semantic))):
         for group in (lexical,semantic):
-            if i<len(group) and group[i] not in result:result.append(group[i])
+            if i<len(group):
+                row=group[i]
+                key=(row[0],row[1],row[3],row[4])
+                if key not in seen:result.append(row);seen.add(key)
             if len(result)>=limit:return result
     return result
 
