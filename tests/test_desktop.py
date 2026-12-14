@@ -26,6 +26,19 @@ class DesktopTests(unittest.TestCase):
             self.assertFalse(w.live_record.isChecked())
             self.assertIsNone(w.market_schedule)
             self.assertFalse(w.market_timer.isActive())
+            from sc_copilot.sync_settings import save as save_preset
+            from PySide6.QtWidgets import QMessageBox
+            save_preset(w.sync_settings_path,{'format':1,'wiki':None,'market':{'catalog':False,'names':['Gold'],'minutes':30}})
+            with patch.object(QMessageBox,'question',return_value=QMessageBox.StandardButton.No):
+                w.resume_sync_presets()
+            self.assertIsNone(w.market_schedule)
+            self.assertFalse(w.market_timer.isActive())
+            with patch.object(QMessageBox,'question',return_value=QMessageBox.StandardButton.Yes):
+                w.resume_sync_presets()
+            self.assertEqual(w.market_schedule[:2],('Gold',30))
+            self.assertTrue(w.market_timer.isActive())
+            w.cancel_market()
+
             w.market_schedule=('Gold,Laranite',30,0)
             with patch.object(w,'idle_for_maintenance',return_value=False),patch.object(w,'run_job') as market_run:
                 w.refresh_market_when_idle();market_run.assert_not_called()
