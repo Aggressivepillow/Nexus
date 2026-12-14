@@ -56,15 +56,22 @@ def choose(profile,available,devices,models,cpu=None):
         if need>ram_free:continue
         if gpu_free is not None and need<=gpu_free and layers!=0:
             return (name,mode,threads,layers),'estimated RAM and dedicated GPU headroom'
-        if hybrid and layers>=0 and (layers==0 or (gpu_free is not None and gpu_free>=2*GIB)):
-            return (name,mode,threads,layers),'explicit desktop CPU/hybrid allocation; actual memory placement unverified'
+        # A layer count alone does not establish memory placement or KV-cache size.
+        # Until measured per-model allocation is available, admit CPU-only fallback;
+        # positive GPU layer requests must pass the full dedicated-memory estimate above.
+        if hybrid and layers==0:
+            return (name,mode,threads,layers),'explicit desktop CPU-only allocation; actual RAM usage unverified'
     return None,'no installed model fits estimated headroom; select adapter or lower reservations only after checking hardware'
 
 def resolve(profile,monitor=None):
     from .core import available_memory_bytes
     from .resources import system_cpu
     from .gpu_identity import report
+    from .model_diagnostics import residency
     try:
+        # Existing allocations cannot be safely attributed to this client or a physical adapter.
+        if residency()['models']:
+            return None,'Ollama already has resident models; review residency and allow them to expire or explicitly unload before managed inference'
         cached=monitor.latest(profile,max_age=10) if monitor is not None else None
         if cached is None:
             if monitor is not None:
