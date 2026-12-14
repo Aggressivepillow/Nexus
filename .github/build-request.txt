@@ -1,3 +1,3 @@
-Batch: graphical multi-leg expedition editor and reviewed local AI draft
-Source: 6119a4c1761ace0fbc2832180ab33cb5d3a00fca
-Expected regression tests: 366
+Batch: operational context, preflight, preference synchronization and setup readiness
+Source: 570b1a3e0c24b7939fa69d830897273ef8a3c427
+Expected regression tests: 371
