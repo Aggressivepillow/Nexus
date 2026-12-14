@@ -7,6 +7,12 @@ from .delta import fingerprint,LIMIT
 
 BASE='https://api.star-citizen.wiki/api/vehicles'
 
+def matches_version(row,version):
+    """Reject contradictory version tags rather than silently preferring one."""
+    tags=[row[key] for key in ('version','game_version') if key in row and row[key] is not None]
+    return bool(tags) and all(isinstance(tag,str) and tag==version for tag in tags)
+
+
 def fetch_vehicles(version,*,opener=None,max_pages=100,pause=0.25):
     if not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9.\-]{0,79}',version):raise ValueError('Enter an exact Wiki game-version code.')
     opener=opener or urllib.request.build_opener(NoRedirect())
@@ -24,7 +30,7 @@ def fetch_vehicles(version,*,opener=None,max_pages=100,pause=0.25):
         if last is not None and (last!=count or total!=expected):raise ValueError('Pagination changed during collection.')
         last,total=count,expected
         for row in data['data']:
-            if not isinstance(row,dict) or not isinstance(row.get('uuid'),str) or not row['uuid'] or row['uuid'] in seen or not isinstance(row.get('name'),str) or not row['name'] or row.get('version')!=version or not isinstance(row.get('ports'),list):raise ValueError('Duplicate, incomplete, or mismatched version vehicle record.')
+            if not isinstance(row,dict) or not isinstance(row.get('uuid'),str) or not row['uuid'] or row['uuid'] in seen or not isinstance(row.get('name'),str) or not row['name'] or row.get('version')!=version or not matches_version(row,version) or not isinstance(row.get('ports'),list):raise ValueError('Duplicate, incomplete, or mismatched version vehicle record.')
             rows.append(row);seen.add(row['uuid'])
         if len(rows)>total or not data['data']:raise ValueError('Empty page or excess records; no complete collection.')
         if page==last:
@@ -76,8 +82,8 @@ def fetch_category(category,version,*,opener=None,max_pages=200,pause=0.25):
         last,total=pages,count
         for row in data['data']:
             if not isinstance(row,dict):raise ValueError('Invalid record.')
-            uid=row.get('uuid');name=row.get('name') or row.get('title');actual=row.get('version') or row.get('game_version')
-            if not isinstance(uid,str) or not uid or uid in seen or not isinstance(name,str) or not name or actual!=version or (kind and row.get('type')!=kind):raise ValueError('Duplicate, incomplete, incorrect category or version mismatch.')
+            uid=row.get('uuid');name=row.get('name') or row.get('title')
+            if not isinstance(uid,str) or not uid or uid in seen or not isinstance(name,str) or not name or not matches_version(row,version) or (kind and row.get('type')!=kind):raise ValueError('Duplicate, incomplete, incorrect category or version mismatch.')
             rows.append(row);seen.add(uid)
         if len(rows)>total or not data['data']:raise ValueError('Empty page or excess records; no complete collection.')
         if page==last:
