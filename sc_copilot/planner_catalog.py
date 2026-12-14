@@ -154,6 +154,7 @@ ENTRIES = (
     Entry('Remove activity record', '/activity-remove', '1', 'Missions & professions', 'Changes local records'),
     Entry('Dependency-aware degradation and repair plan', '/repair-plan', 'JSON scenario', 'Engineering & outfitting', 'Local advisor'),
     Entry('Exact-patch weapon firing comparison', '/weapon-compare', 'JSON scenario', 'Combat & weapons', 'Local advisor'),
+    Entry('Multi-destination fuel and deadline expedition', '/expedition-plan', 'JSON scenario', 'Navigation & fuel', 'Local advisor'),
 )
 
 CATEGORIES = tuple(sorted({e.category for e in ENTRIES}))
