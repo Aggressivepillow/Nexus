@@ -94,6 +94,23 @@ def boards(kb):
             lines.extend(f'#{ident} {title} | {role} | {state}' for ident,title,role,state,_ in json.loads(objectives))
     return '\n'.join(lines if rows else lines+['No peer boards.'])
 
+def purge_expired(kb):
+    """Remove expired received board contents, not local crew or active replay state."""
+    cutoff=time.time()-TTL
+    with kb.connect() as db:
+        db.execute('PRAGMA secure_delete=ON')
+        db.execute('BEGIN IMMEDIATE')
+        existing={r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+        signed=group=objectives=0
+        if 'peer_objectives' in existing:
+            objectives=db.execute('DELETE FROM peer_objectives WHERE created<?',(cutoff,)).rowcount
+        if 'signed_peers' in existing:
+            signed=db.execute('DELETE FROM signed_peers WHERE created<?',(cutoff,)).rowcount
+        if 'remote_crew' in existing:
+            group=db.execute('DELETE FROM remote_crew WHERE created<?',(cutoff,)).rowcount
+    return f'Expired received records removed: {signed} signed boards, {group} group-key boards, {objectives} objective snapshots. Active boards and local crew retained. Existing backups unaffected.'
+
+
 def address(host):
     ip=ipaddress.IPv4Address(host)
     if not (ip.is_loopback or any(ip in ipaddress.IPv4Network(n) for n in ('10.0.0.0/8','172.16.0.0/12','192.168.0.0/16'))):raise ValueError('Use a specific private IPv4 or loopback address')
