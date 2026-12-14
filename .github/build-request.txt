@@ -1,3 +1,3 @@
-Batch: authorized offline lore staging
-Source: d21ee28fccd8ea50748dfa4059c4014f75d0f6f5
-Expected regression tests: 454
+Batch: engineering compatibility and fractional capacitor precision
+Source: 62e8857e8cd6508ca4e7275dd4571a32bbcfd863
+Expected regression tests: 465
