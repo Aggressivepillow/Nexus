@@ -75,6 +75,35 @@ class CrewEngineeringTests(unittest.TestCase):
             accept(self.receiver,legacy,self.group,self.public)
         self.assertNotIn('Survey moon',boards(self.receiver))
 
+    def test_shared_objective_overlap_and_source_isolation(self):
+        command(self.source,'/crew-objective-add Survey moon | pilot')
+        command(self.source,'/crew-objective-state 1 | active')
+        command(self.receiver,'/crew-objective-add survey MOON | engineer')
+        command(self.receiver,'/crew-objective-add Different task | pilot')
+        accept(self.receiver,packet(self.source,self.private,self.group,'Alice',share_objectives=True),self.group,self.public)
+        before=command(self.receiver,'/crew-objectives')
+        report=boards(self.receiver)
+        self.assertIn('Potential shared objective overlaps',report)
+        self.assertIn('role disagreement, state disagreement',report)
+        self.assertIn('Local #1: engineer | planned',report)
+        self.assertNotIn('Different task',report)
+        self.assertEqual(before,command(self.receiver,'/crew-objectives'))
+        command(self.receiver,'/crew-objective-state 1 | active')
+        command(self.receiver,'/crew-objective-state 1 | done')
+        self.assertNotIn('Potential shared objective overlaps',boards(self.receiver))
+
+    def test_objective_overlaps_same_title_and_distinct_ids(self):
+        from sc_copilot.crew_peer import objective_overlaps,overlap_report
+        local=[[1,'Survey','pilot','active',100],[2,'Cargo','pilot','planned',100]]
+        remote=[('Peer A',[[77,'survey','PILOT','active',100],[1,'Other','pilot','planned',100]]),
+                ('Peer B',[[3,'Survey','engineer','active',100]])]
+        findings=objective_overlaps(local,remote)
+        self.assertEqual(len(findings),1)
+        self.assertEqual(findings[0][1],['role disagreement'])
+        self.assertEqual(len(findings[0][0]),3)
+        self.assertIn('matching role/state declarations',' '.join(overlap_report(local,remote[:1])))
+        self.assertEqual(objective_overlaps(local,[('Peer A',[[1,'Other','pilot','planned',100]])]),[])
+
     def test_completed_objectives_not_shared(self):
         command(self.source,'/crew-objective-add Survey moon | pilot')
         command(self.source,'/crew-objective-state 1 | active')
