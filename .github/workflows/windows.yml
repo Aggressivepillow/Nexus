@@ -100,3 +100,4 @@ jobs:
             dist/installer/
             dist/artifact-manifest.json
           if-no-files-found: error
+          include-hidden-files: true
