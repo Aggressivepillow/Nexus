@@ -20,12 +20,13 @@ def fetch_vehicles(version,*,opener=None,max_pages=100,pause=0.25):
         data=strict_small_json(raw.decode("utf-8"), max_depth=64)
         if not isinstance(data,dict) or not isinstance(data.get('data'),list) or not isinstance(data.get('meta'),dict):raise ValueError('Unexpected Wiki response.')
         meta=data['meta']; count=meta.get('last_page'); expected=meta.get('total')
-        if type(count) is not int or not 1<=count<=max_pages or type(expected) is not int or expected<=0 or meta.get('current_page')!=page:raise ValueError('Invalid or incomplete pagination metadata.')
+        if type(count) is not int or not 1<=count<=max_pages or type(expected) is not int or expected<=0 or type(meta.get('current_page')) is not int or meta.get('current_page')!=page:raise ValueError('Invalid or incomplete pagination metadata.')
         if last is not None and (last!=count or total!=expected):raise ValueError('Pagination changed during collection.')
         last,total=count,expected
         for row in data['data']:
             if not isinstance(row,dict) or not isinstance(row.get('uuid'),str) or not row['uuid'] or row['uuid'] in seen or not isinstance(row.get('name'),str) or not row['name'] or row.get('version')!=version or not isinstance(row.get('ports'),list):raise ValueError('Duplicate, incomplete, or mismatched version vehicle record.')
             rows.append(row);seen.add(row['uuid'])
+        if len(rows)>total or not data['data']:raise ValueError('Empty page or excess records; no complete collection.')
         if page==last:
             if len(rows)!=total:raise ValueError('Vehicle count does not match API total.')
             return rows
@@ -56,6 +57,7 @@ def fetch_category(category,version,*,opener=None,max_pages=200,pause=0.25):
     params={'version':version,'page[size]':50};kind=None
     if category in ('locations','missions'):
         endpoint=category
+        if category=='missions':params['filter[grouped]']='false'
     elif re.fullmatch(r'items_[A-Za-z0-9_]{1,80}',category):
         endpoint='items';kind=category[6:];params['filter[type]']=kind
     else:raise ValueError('Supported: ships, locations, missions or exact items_TYPE category.')
@@ -69,7 +71,7 @@ def fetch_category(category,version,*,opener=None,max_pages=200,pause=0.25):
         data=strict_small_json(raw.decode("utf-8"), max_depth=64)
         if not isinstance(data,dict) or not isinstance(data.get('data'),list) or not isinstance(data.get('meta'),dict):raise ValueError('Unexpected response.')
         meta=data['meta'];pages,count=meta.get('last_page'),meta.get('total')
-        if type(pages) is not int or not 1<=pages<=max_pages or type(count) is not int or count<=0 or meta.get('current_page')!=page:raise ValueError('Empty or invalid pagination; no destructive update generated.')
+        if type(pages) is not int or not 1<=pages<=max_pages or type(count) is not int or count<=0 or type(meta.get('current_page')) is not int or meta.get('current_page')!=page:raise ValueError('Empty or invalid pagination; no destructive update generated.')
         if last is not None and (pages,count)!=(last,total):raise ValueError('Pagination changed during retrieval.')
         last,total=pages,count
         for row in data['data']:
@@ -77,6 +79,7 @@ def fetch_category(category,version,*,opener=None,max_pages=200,pause=0.25):
             uid=row.get('uuid');name=row.get('name') or row.get('title');actual=row.get('version') or row.get('game_version')
             if not isinstance(uid,str) or not uid or uid in seen or not isinstance(name,str) or not name or actual!=version or (kind and row.get('type')!=kind):raise ValueError('Duplicate, incomplete, incorrect category or version mismatch.')
             rows.append(row);seen.add(uid)
+        if len(rows)>total or not data['data']:raise ValueError('Empty page or excess records; no complete collection.')
         if page==last:
             if len(rows)!=total:raise ValueError('Count mismatch.')
             return rows
