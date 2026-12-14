@@ -76,6 +76,7 @@ ENTRIES = (
     Entry('Combined route earnings', '/trip-estimate', 'Aberdeen | Hurston | 10000 | 1000 | 500 | 30', 'Trading & procurement', 'Local advisor'),
     Entry('Personality event callout', '/callout', 'ready', 'Crew & player records', 'Local advisor'),
     Entry('Knowledge patch coverage', '/knowledge-coverage', 'exact snapshot version', 'Knowledge & exploration', 'Local advisor'),
+    Entry('Reviewed provider detail coverage', '/detail-coverage', 'commodities_details | exact patch (archive categories omit patch)', 'Knowledge & exploration', 'Local advisor'),
     Entry('Knowledge quality audit', '/knowledge-audit', '', 'Knowledge & exploration', 'Local advisor'),
     Entry('Plan patch refresh', '/refresh-plan', 'exact provider patch', 'Knowledge & exploration', 'Local advisor'),
     Entry('Add mission board entry', '/mission-add', 'Mission | 10000 | 30 | Faction', 'Missions & professions', 'Changes local records'),
