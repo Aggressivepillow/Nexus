@@ -151,6 +151,9 @@ class Window(QWidget):
         self.persona=QComboBox(); self.persona.addItems(list(PERSONAS)); self.persona.setCurrentText(profile.get('persona','balanced')); form.addRow('Personality',self.persona)
         self.model_tools=QCheckBox('Allow up to 3 read-only advisors (extra inference; quality mode may refine once)'); self.model_tools.setChecked(profile.get('tools')=='on'); form.addRow(self.model_tools)
         self.older_memory=QCheckBox('Retrieve relevant older local conversations'); self.older_memory.setChecked(profile.get('memory')=='on'); form.addRow(self.older_memory)
+        self.advanced_preferences={}
+        for key,caption in [('semantic','Local semantic reranking (Balanced/Quality)'),('vector','Persistent vector search (Quality)'),('adaptive','Adaptive RAM and CPU protection'),('gpu_guard','Also sample NVIDIA GPU pressure (requires adaptive protection)')]:
+            field=QCheckBox(caption);field.setChecked(profile.get(key)=='on');form.addRow(field);self.advanced_preferences[key]=field
         self.performance=QComboBox(); self.performance.addItems(['light','balanced','quality','offline']); self.performance.setCurrentText(profile.get('performance','light')); form.addRow('Performance',self.performance)
         self.overlay_opacity=QSpinBox();self.overlay_opacity.setRange(30,100);self.overlay_opacity.setSuffix('%');self.overlay_opacity.setValue(settings['overlay_opacity']);form.addRow('Overlay opacity',self.overlay_opacity);self.overlay_opacity.valueChanged.connect(lambda v:self.overlay.setWindowOpacity(v/100))
         apply=QPushButton('Save settings'); apply.clicked.connect(self.save_settings); form.addRow(apply)
@@ -345,7 +348,7 @@ class Window(QWidget):
         digest,ok=QInputDialog.getText(self,'Verify trusted backup','Expected SHA-256 from trusted backup record')
         if not ok:return
         if QMessageBox.question(self,'Restore database?','Replaces knowledge, player data and conversation history. A pre-restore backup is created. Continue?')!=QMessageBox.StandardButton.Yes:return
-        if self.watcher or self.local_reminders.isChecked() or self.patch_schedule.isChecked() or self.reminder_worker is not None or self.pending_delta is not None or self.pending_acquisition is not None:
+        if self.watcher or self.local_reminders.isChecked() or self.patch_schedule.isChecked() or self.integrity_schedule.isChecked() or self.reminder_worker is not None or self.pending_delta is not None or self.pending_acquisition is not None:
             self.dashboard_status.setText('Stop monitoring, reminders and scheduled patch checks before restore.');return
         self.disarm_conversation();self.run_job(lambda:restore(self.kb,path,digest.strip()),self.dashboard_status.setText)
     def generate_peer_identity(self):
@@ -627,6 +630,7 @@ class Window(QWidget):
         try:
             save(self.settings_path,dict(model=self.model.text().strip(),whisper_path=self.whisper_path.text().strip(),voice=self.voice.text().strip(),wake_phrase=self.wake_phrase.text().strip(),rate=self.rate.value(),volume=self.volume.value(),speak_replies=self.speak_replies.isChecked(),speak_alerts=self.speak_alerts.isChecked(),alerts=self.alerts.isChecked(),overlay_opacity=self.overlay_opacity.value(),piper_executable=self.piper_executable.text(),piper_model=self.piper_model.text(),**{'piper_'+name:field.text() for name,field in self.piper_personas.items()}))
             preferences(self.kb,'persona',self.persona.currentText()); preferences(self.kb,'performance',self.performance.currentText()); preferences(self.kb,'tools','on' if self.model_tools.isChecked() else 'off'); preferences(self.kb,'memory','on' if self.older_memory.isChecked() else 'off')
+            for key,field in self.advanced_preferences.items():preferences(self.kb,key,'on' if field.isChecked() else 'off')
             self.voice_status.setText('Settings saved locally.')
         except Exception as exc: self.voice_status.setText('Settings not saved: '+type(exc).__name__)
     def run_selected_plan(self):
@@ -1002,8 +1006,13 @@ class Window(QWidget):
         self.context='Monitoring disabled.'; self.status.setText(self.context); self.overlay_text.setText(self.context)
         return True
     def clear(self):
+        if self.worker is not None or self.voice_worker is not None or self.recorder.stream is not None or self.reminder_worker is not None:
+            self.voice_status.setText('Finish active operations before clearing memory.');return
         if QMessageBox.question(self,"Clear memory?","Delete local conversations, player preferences and saved gameplay context presets? Hangar and inventory are retained.") != QMessageBox.StandardButton.Yes:return
         self.kb.clear_history(); clear_preferences(self.kb); self.output.clear(); self.persona.setCurrentText("balanced"); self.performance.setCurrentText("light"); self.model_tools.setChecked(False); self.older_memory.setChecked(False)
+        for field in self.advanced_preferences.values():field.setChecked(False)
+        self.reminder_session+=1;self.reminder_seen.clear()
+        self.disarm_conversation();self.stop_speech()
     def closeEvent(self,event):
         self.integrity_timer.stop()
         self.delta_timer.stop();self.pending_delta=None
