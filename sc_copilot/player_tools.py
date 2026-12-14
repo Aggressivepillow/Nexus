@@ -45,6 +45,13 @@ def player_records(kb, kind, name=None, value=None):
         records_table(db)
         if name is not None:
             name = label(name)
+            if kind in ('reputation','standing','org'):
+                db.execute('BEGIN IMMEDIATE')
+                from .record_history import append
+                old=db.execute('SELECT value FROM player_records WHERE kind=? AND name=?',(kind,name)).fetchone()
+                previous=old[0] if old else None
+                new=label(value) if value is not None else None
+                if previous!=new:append(db,kind,name,'set' if new is not None else 'clear',{'before':previous,'after':new})
             if value is None:
                 db.execute('DELETE FROM player_records WHERE kind=? AND name=?', (kind,name))
             else:
