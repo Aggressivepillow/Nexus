@@ -108,6 +108,24 @@ def inspect_backup(kb,path,expected):
     return f'Backup checksum, schema, quick_check and FTS5 integrity-check passed. {knowledge} knowledge records; {history} conversation exchanges. No live data changed. Hash is not publisher authentication.'
 
 
+def recovery_copy(kb,path,expected,destination):
+    """Export a separately verified recovery DB; never open or overwrite the live DB."""
+    path=Path(path).resolve();destination=Path(destination).resolve()
+    if destination in (path,kb.path.resolve()) or destination.exists():
+        raise ValueError('Choose a new recovery filename outside the live database.')
+    with tempfile.TemporaryDirectory(dir=destination.parent) as temp:
+        copy=Path(temp)/'verified.sqlite'
+        stage_verified_backup(path,expected,copy)
+        with closing(sqlite3.connect(copy)) as db:
+            validate_db(db)
+            db.execute('BEGIN IMMEDIATE')
+            try:db.execute("INSERT INTO records(records) VALUES('integrity-check')")
+            finally:db.rollback()
+        digest=sha256_file(copy)
+        os.link(copy,destination)
+    return f'Separate verified recovery copy created. SHA-256: {digest}. Live database unchanged. Contains private data; protect this file.'
+
+
 def restore(kb,path,expected):
     path=Path(path).resolve()
     if path==kb.path.resolve():raise ValueError('Invalid backup source')
