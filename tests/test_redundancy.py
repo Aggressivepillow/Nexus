@@ -54,6 +54,24 @@ class RedundancyTests(unittest.TestCase):
         self.assertIn('50 → 100/100 HP; delay 5s',recovery(m,50,10,100,100))
         self.assertIn('unreachable',recovery(m,0,30,100,0))
         self.assertIn('full 0.00s',recovery(m,100,0,100,0))
+    def test_outage_recovery_surviving_shields_and_deficit(self):
+        r=command(self.kb,'/outage-recovery Test | 0 | 15 | 100 | 100 | Cooler')
+        self.assertIn('Post-outage resource deficit',r)
+        self.assertIn('50/100 HP',r)
+        r=command(self.kb,'/outage-recovery Test | 0 | 15 | 100 | 100 | Shield')
+        self.assertIn('No documented surviving shield',r)
+        self.assertNotIn('Documented shield aggregate',r)
+        self.assertIn('Advisor input',command(self.kb,'/outage-recovery Test | 101 | 15 | 100 | 100 | Shield'))
+        self.assertIn('Advisor input',command(self.kb,'/outage-recovery Test | 0 | 15 | 100 | 100 | Unknown'))
+
+    def test_saved_outage_recovery_revalidates_candidate(self):
+        self.assertIn('Saved plan',command(self.kb,'/joint-save Example | Test | regen | 0 | 0 | 0 | 0 | 0'))
+        r=command(self.kb,'/saved-outage-recovery Example | 0 | 15 | 100 | 100 | Plant A')
+        self.assertIn('saved candidate',r)
+        self.assertIn('50/100 HP',r)
+        self.data['ships'][0]['power']['used_segments_shields']=11;self.ingest()
+        self.assertIn('changed',command(self.kb,'/saved-outage-recovery Example | 0 | 15 | 100 | 100 | Plant A'))
+
     def test_saved_candidate_and_stale_rejection(self):
         self.assertIn('Saved plan',command(self.kb,'/joint-save Example | Test | regen | 0 | 0 | 0 | 0 | 0'))
         self.assertIn('saved candidate',command(self.kb,'/saved-redundancy Example'))
