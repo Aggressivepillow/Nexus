@@ -285,3 +285,7 @@ F002/F009/F014/F094: explicit resumable persistent model-digest-scoped local vec
 ### Exploration and proactive recommendations continuation
 
 F007/F008/F011/F045/F051/F085/F091/F092/F093: exact-version direct-child exploration leads with resource flag uncertainty, manual survey register and state transitions, goal-sensitive next steps integrated into briefing, survey reminders via existing opt-in loop, and expanded original training checklists. Five new Planner commands (134 total), seven new fixture tests (282 combined expected). No live discoveries, new upstream knowledge acquisition or verified gameplay availability. Full Windows and actual snapshot validation pending; original acceptance classifications unchanged.
+
+### Multi-crew and engineering continuation
+
+F017/F030/F032/F082/F089/F090: local crew objective lifecycle, explicit encrypted and signed open-objective snapshot sharing, remote/local isolation, legacy packet compatibility when sharing is off, bounded retry backoff and recovery counts during existing private LAN sessions. Manual multi-stage engineering scenario with persistent resource/condition overrides, shield carryover and accumulated positive excess heat. Four additional Planner commands (138 total) and seven fixture tests (289 combined expected). No persistent unattended connections, remote edits, verified game physics or live data. Original feature status classifications unchanged; Windows CI and physical hardware acceptance pending.
