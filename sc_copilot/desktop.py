@@ -838,7 +838,8 @@ class Window(QWidget):
         if entry is not None and entry.verb=='/expedition-plan' and self.plan_args.text().strip():
             try:obj=decode(self.plan_args.text());validate(obj)
             except (ValueError,TypeError,KeyError) as exc:QMessageBox.warning(self,'Invalid current draft',str(exc)[:300]);return
-        dialog=ExpeditionEditor(self,obj)
+        try:dialog=ExpeditionEditor(self,obj)
+        except ValueError as exc:QMessageBox.warning(self,'Cannot open graphical draft',str(exc));return
         if dialog.exec()!=dialog.DialogCode.Accepted:return
         self.plan_category.setCurrentIndex(0);self.plan_search.setText('/expedition-plan');self.plan_args.setText(dialog.result_draft)
 
@@ -864,7 +865,8 @@ class Window(QWidget):
             if r['missing']:
                 QMessageBox.information(self,'More details required','\n'.join(r['missing']));return
             from .expedition_qt import ExpeditionEditor
-            dialog=ExpeditionEditor(self,r['scenario'])
+            try:dialog=ExpeditionEditor(self,r['scenario'])
+            except ValueError as exc:QMessageBox.warning(self,'Cannot open graphical draft',str(exc));return
             if dialog.exec()==dialog.DialogCode.Accepted:
                 self.plan_category.setCurrentIndex(0);self.plan_search.setText('/expedition-plan');self.plan_args.setText(dialog.result_draft)
         self.run_job(work,done)
