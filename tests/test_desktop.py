@@ -23,6 +23,7 @@ class DesktopTests(unittest.TestCase):
             self.assertIsNone(w.watcher)
             self.assertIsNone(w.live_worker)
             self.assertFalse(w.live_timer.isActive())
+            self.assertFalse(w.live_record.isChecked())
             self.assertEqual(w.current_context(),w.context)
             import threading
             w.live_worker=object();w.live_stop=threading.Event()
