@@ -166,6 +166,8 @@ ENTRIES = (
     Entry('Start or abandon expedition', '/expedition-state', 'Name | start', 'Navigation & fuel', 'Changes local records'),
     Entry('Confirm next expedition step', '/expedition-confirm', 'Name | 1', 'Navigation & fuel', 'Changes local records'),
     Entry('Remove saved expedition', '/expedition-remove', 'Name', 'Navigation & fuel', 'Changes local records'),
+    Entry('Declared operational context', '/operation-context', '', 'Crew & player records', 'Local advisor'),
+    Entry('Combined operational preflight', '/operation-preflight', '', 'Crew & player records', 'Local advisor'),
 )
 
 CATEGORIES = tuple(sorted({e.category for e in ENTRIES}))
