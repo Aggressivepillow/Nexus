@@ -228,12 +228,26 @@ class Window(QWidget):
         pl.addRow('Advisor',self.plan_kind)
         self.plan_args=QLineEdit(); self.plan_args.setMaxLength(33000); pl.addRow('Arguments',self.plan_args)
         self.plan_effect=QLabel(); self.plan_effect.setWordWrap(True); pl.addRow('Operation type',self.plan_effect)
+        self.plan_drafts={}
+        def remember_draft(value):
+            entry=self.plan_kind.currentData()
+            if entry is not None and entry.example:
+                if value:self.plan_drafts[entry.verb]=value
+                else:self.plan_drafts.pop(entry.verb,None)
         def set_example(index):
             entry=self.plan_kind.itemData(index) if index>=0 else None
-            self.plan_args.clear(); self.plan_args.setPlaceholderText(entry.example if entry else 'No matching advisor'); self.plan_args.setEnabled(bool(entry and entry.example))
+            # Restore only the exact command's session draft, never another advisor's inputs.
+            blocked=self.plan_args.blockSignals(True)
+            try:
+                self.plan_args.setText(self.plan_drafts.get(entry.verb,'') if entry and entry.example else '')
+            finally:self.plan_args.blockSignals(blocked)
+            self.plan_args.setPlaceholderText(entry.example if entry else 'No matching advisor'); self.plan_args.setEnabled(bool(entry and entry.example))
             self.plan_effect.setText(entry.effect if entry else 'No matching advisor')
+        def clear_drafts():
+            self.plan_drafts.clear()
+            self.plan_args.clear()
         def filter_planner():
-            old=self.plan_kind.currentData(); args=self.plan_args.text()
+            old=self.plan_kind.currentData()
             category='' if self.plan_category.currentIndex()==0 else self.plan_category.currentText()
             effect='' if self.plan_filter_effect.currentIndex()==0 else self.plan_filter_effect.currentText()
             entries=search_planner(self.plan_search.text(),category,effect)
@@ -245,10 +259,11 @@ class Window(QWidget):
             if direct is not None:self.plan_kind.setCurrentIndex(entries.index(direct))
             elif old in entries:self.plan_kind.setCurrentIndex(entries.index(old))
             self.plan_kind.blockSignals(False); set_example(self.plan_kind.currentIndex())
-            if old is not None and self.plan_kind.currentData()==old:self.plan_args.setText(args)
+        self.plan_args.textChanged.connect(remember_draft)
         self.plan_kind.currentIndexChanged.connect(set_example)
         self.plan_search.textChanged.connect(filter_planner); self.plan_category.currentIndexChanged.connect(filter_planner); self.plan_filter_effect.currentIndexChanged.connect(filter_planner); filter_planner()
-        planner_note=QLabel('Use exact snapshot names. Enter your own measured travel times, task estimates and crew assignments; examples are format hints only. No live navigation or game actions.'); planner_note.setWordWrap(True); pl.addRow(planner_note)
+        clear_draft_button=QPushButton('Clear all session planner drafts');clear_draft_button.clicked.connect(clear_drafts);pl.addRow(clear_draft_button);self.clear_plan_drafts_button=clear_draft_button
+        planner_note=QLabel('Drafts remain in memory until cleared or the application closes. Use exact snapshot names. Enter your own measured travel times, task estimates and crew assignments; examples are format hints only. No live navigation or game actions.'); planner_note.setWordWrap(True); pl.addRow(planner_note)
         guided_button=QPushButton('Create simple expedition with guided fields');guided_button.clicked.connect(self.guided_expedition);pl.addRow(guided_button);self.buttons.append(guided_button)
         multi_button=QPushButton('Open multi-leg expedition editor');multi_button.clicked.connect(self.edit_expedition_graph);pl.addRow(multi_button);self.buttons.append(multi_button)
         draft_button=QPushButton('Draft expedition from description (local AI)');draft_button.clicked.connect(self.draft_expedition);pl.addRow(draft_button);self.buttons.append(draft_button)
