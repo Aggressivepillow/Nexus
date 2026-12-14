@@ -207,6 +207,7 @@ class Window(QWidget):
         button(dl,'Discover Wiki default patch (internet)',self.discover_patch)
         button(dl,'Check Wiki category compatibility (internet)',self.check_wiki_provider)
         button(dl,'Review verified local source reconciliation',self.propose_local_source)
+        button(dl,'Review verified local lore archive',self.propose_local_archive)
         button(dl,'Audit knowledge quality',self.audit_knowledge)
         button(dl,'Show exact-patch knowledge gaps',self.show_knowledge_gaps)
         button(dl,'Export additive patch reconciliation (internet)',self.export_patch_reconciliation)
@@ -780,6 +781,16 @@ class Window(QWidget):
         if not ok:return
         if QMessageBox.question(self,'Contact Wiki?','Send only the chosen category and patch to the public provider for a one-record compatibility check? No records imported.')!=QMessageBox.StandardButton.Yes:return
         self.run_job(lambda:json.dumps(probe(category.strip(),version.strip()),indent=2),self.diagnostics.setPlainText)
+
+    def propose_local_archive(self):
+        from .archive_acquisition import propose
+        source,_=QFileDialog.getOpenFileName(self,'Select authorized local lore archive','','JSON (*.json)')
+        if not source:return
+        digest,ok=QInputDialog.getText(self,'Verify local archive','Independently trusted SHA-256:')
+        if not ok:return
+        if QMessageBox.question(self,'Review archive rights','Confirm you have permission to use these records. A checksum does not establish rights or authenticity. Export an additive proposal only?')!=QMessageBox.StandardButton.Yes:return
+        destination,_=QFileDialog.getSaveFileName(self,'Export archive review proposal','local-lore-delta.json','JSON (*.json)')
+        if destination:self.run_job(lambda:propose(self.kb,source,digest.strip(),destination),self.diagnostics.setPlainText)
 
     def propose_local_source(self):
         from .local_acquisition import propose
