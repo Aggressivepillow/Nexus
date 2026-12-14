@@ -8,7 +8,7 @@ MAX_COMMODITIES=8
 
 def selection(text):
     if not isinstance(text,str) or len(text)>1000:raise ValueError('Invalid commodity selection.')
-    names=[label(name.strip(),100) for name in text.split(',')]
+    names=[label(name.strip()) for name in text.split(',')]
     if not 1<=len(names)<=MAX_COMMODITIES or len({n.casefold() for n in names})!=len(names):
         raise ValueError('Choose 1–8 distinct commodity names.')
     return tuple(names)
