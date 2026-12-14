@@ -7,7 +7,7 @@ import argparse
 import hashlib
 import json
 from pathlib import Path
-from artifact_manifest import checked_root,unique_keys,MAX_MANIFEST,MAX_BYTES
+from .artifact_manifest import checked_root,unique_keys,MAX_MANIFEST,MAX_BYTES
 
 COMMIT='519992be05f5ba34a7ce04e0d42e54e63ef0a397'
 RUN='49207924014'
