@@ -86,3 +86,7 @@ No manual workflow was found on prior commit 62bb9221f08601c9f3382beec23bd2f02e9
 ### Integration audit gate
 
 The last verified Windows baseline remains Build #11 (260 tests). No workflow was found on 4555f14099c86557fc6c729631cc758514673793 before this pass. The expected combined suite is now 299 tests, with new patch mismatch/ambiguity and advisor scope checks plus expanded Qt assertions. Local clone was blocked by GitHub DNS resolution. Run Windows CI before additional broad changes, then address regression findings and complete installed runtime/security acceptance. See INTEGRATION-AUDIT.md.
+
+### Build #12 regression repair
+
+Windows run 49184084834 (job 151303536542), commit 9323228022f3c1ee92a48d4500f14ae512873ebb: 299 tests executed, four errors, no assertion failures. Dependency install and pip check passed; audit/packaging/installer/artifact stages skipped. Two recovery test fixtures left SQLite handles open on Windows (connection context managers commit/rollback, not close); now close explicitly. Response-limit test now supplies valid nonempty input and additionally asserts empty prompts never reach transport. The fake Ollama subclass now initializes its inherited performance configuration, preserving model synthesis/memory assertions. No tests removed or production validation relaxed. Rerun the manual Windows workflow on latest main, not the old run's commit. Expected 299 tests; successor unverified.
