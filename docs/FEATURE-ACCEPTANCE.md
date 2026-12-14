@@ -1,6 +1,6 @@
 # Feature acceptance matrix — desktop-first
 
-Baseline: uploaded 95-line feature checklist; supported runtime only. Browser-specific duplicates are retired in favor of native desktop equivalents. An implemented status means code exists, not that real Windows/game/hardware acceptance has passed. Windows build #33 validated commit 7f78092daffc8ae6b7b3c3e1bd8cf2c3265b208d (376 tests, strict dependency audit/SBOM, packaged and installed startup, reinstall/uninstall, user-data marker, synthetic benchmark and 459-file manifest). Build #34 regression and dependency stages passed; final packaging not yet verified. See RELEASE-GATES.md for subsequent evidence.
+Baseline: uploaded 95-line feature checklist; supported runtime only. Browser-specific duplicates are retired in favor of native desktop equivalents. An implemented status means code exists, not that real Windows/game/hardware acceptance has passed. Windows build #45 validated commit 4ccc6b2f680f39abc9a7899258730e01a8ce7056 (437 tests, focused source policy, strict dependency audit/SBOM, packaged and installed startup, same-version reinstall/uninstall, user-data marker, synthetic benchmark and 459-file manifest). Build #46 pending. See RELEASE-GATES.md for subsequent evidence.
 
 ## Coverage counts
 
@@ -15,22 +15,22 @@ Baseline: uploaded 95-line feature checklist; supported runtime only. Browser-sp
 | ID | Original requirement | Status | Evidence / remaining gap |
 |---|---|---|---|
 | F001 | Interactive CLI co-pilot (sc_ai_interactive.py) | Implemented | Optional python -m sc_copilot.cli; desktop remains primary. |
-| F002 | Conversational responses via make_natural() | Implemented | core.answer with Ollama, offline fallback, bounded local advisor selection, contextual follow-ups and isolated synthetic retrieval diagnostics. Actual model quality remains unverified. |
+| F002 | Conversational responses via make_natural() | Implemented | core.answer with local Ollama, offline fallback, bounded three-advisor selection, independently budgeted excerpts, contextual follow-ups and synthetic retrieval diagnostics. Actual model quality remains unverified. |
 | F003 | Subtle AI self-awareness flavor ("From the data I have...") | Partial | Local companion limitations and fictional framing explicitly defined in prompt; actual LLM delivery unverified. |
 | F004 | mobiGlas / visor HUD / ship systems presence flavor | Partial | Native companion overlay and explicit fictional visor/mobiGlas framing; no in-game HUD injection. |
 | F005 | Explore Mode (immersive rumor-style / partial-knowledge answers) | Implemented | Explore preference and sourced rumor prompt; actual LLM behavior unverified. |
 | F006 | Toggle for Explore Mode (explore on / explore off) | Implemented | explore on/off stored in player preferences. |
-| F007 | "What should I do right now?" mode | Implemented | Exact natural-language briefing alias, operational context/preflight, declared mission and expedition progress; no live state inferred. |
+| F007 | "What should I do right now?" mode | Implemented | Exact natural-language briefing alias, contextual preflight, active expedition steps and prioritized manual reminders; no live state inferred. |
 | F008 | Daily briefing | Implemented | On-demand daily briefing alias; no scheduled delivery. |
 | F009 | Absolute complete knowledge base builder (Wiki API) | Partial | Version-pinned selected category updates, one-record provider compatibility probe, verified offline additive source reconciliation, quality audit and rollback. Live complete acquisition and rights remain unverified. |
 | F010 | Full ships coverage (311 ships) | Partial | 311 supplied ship rows; quality audit identifies 24 same-version name collision groups. Coverage of current game remains unverified. |
 | F011 | Full starmap (2,034 locations) | Partial | 2034 supplied location records, not a validated route graph. |
 | F012 | Full missions (1,832 missions) | Partial | 1,832 supplied mission rows; exact-version eligibility filters, ungrouped variant acquisition request, mission and expedition planners. Live contracts and completeness unverified. |
-| F013 | Full Galactapedia + Comm-Links lore | Partial | Supplied lore records indexed; completeness/current rights not validated. |
+| F013 | Full Galactapedia + Comm-Links lore | Partial | Supplied lore indexed; reviewed metadata/detail acquisition and local coverage report. No newly acquired records or validated complete/current rights. |
 | F014 | Item finder (highest damage, best regen shields, stealth armor, etc.) | Partial | Numeric field discovery and version-pinned ascending/descending rankings across all 100 imported item categories, including armor signature; data quality and units require validation. |
 | F015 | Price & best deal finder (live UEX commodity prices) | Partial | UEX prices ranked per terminal; live endpoint unverified. |
 | F016 | Ship analysis + live update function for new patches | Partial | Version-pinned additive reconciliation, provider compatibility probe, optional patch checks, local priority report and rollback. Actual live acquisition unverified. |
-| F017 | Deep parameters (missiles, shields, power, cooling, etc.) | Partial | Snapshot-backed deep component statistics, parent/child compatibility, shared-energy and shield recovery scenarios; actual resource topology, capacitor physics and missing gimbal records remain unresolved. |
+| F017 | Deep parameters (missiles, shields, power, cooling, etc.) | Partial | Snapshot-backed component statistics, recursive compatibility, shared-energy/shield recovery scenarios and declared spare-quantity constrained joint optimizer; actual resource topology and missing gimbal records unresolved. |
 | F018 | Deeply customizable personality system (formality, humor, verbosity, confidence, role flavor) | Implemented | Persistent five trait settings via explicit profile commands; prompt tuning, not model calibration. |
 | F019 | Presets: Abathur, military, cyberpunk, casual, engineer, veteran, netrunner | Implemented | All requested named presets available; original wording, no voice cloning. |
 | F020 | Iconic lines system (flight combat lingo, Warhammer-style, naval/pilot signs) | Partial | Original persona phrase library plus spoken build/disconnect callouts; hardware test pending. |
@@ -40,31 +40,31 @@ Baseline: uploaded 95-line feature checklist; supported runtime only. Browser-sp
 | F024 | Multi-crew voice synthesis sample (pilot + gunner) | Partial | Sequential pilot/gunner demo using configured persona voices; playback and distinct voices need Windows audio testing. |
 | F025 | Voice personality tuning system | Partial | All ten presets have optional Piper voice mappings, with global speed and volume; Windows audio validation pending. |
 | F026 | Damage assessment (weapon alpha vs target shield HP) | Partial | Combat calculator supports idealized shield break; confirm actual snapshot inputs. |
-| F027 | Combat training mode (tips for fighting specific ships) | Partial | Ship snapshot training and 11 original practice curricula; actual patch-specific counters and combat mechanics not verified. |
+| F027 | Combat training mode (tips for fighting specific ships) | Partial | Ship snapshot training, 11 practice curricula and paired manually recorded performance comparisons. Current-patch counters and actual mechanics unverified. |
 | F028 | FPS vs ship/vehicle advice (railguns, rocket launchers, etc.) | Partial | In-game-only FPS/vehicle practice guidance; no verified weapon-specific damage comparison. |
 | F029 | PvP combat guide + training drills | Partial | Arena Commander drills and 11 practice curricula; game execution and current-patch details require validation. |
-| F030 | Ship-specific recommended loadouts | Partial | Stock-relative joint optimizer, recursive saved equipment drafts, role assessments and gross procurement; omitted ports, full installed fit and whole-ship resource feasibility unverified. |
-| F031 | Role-based configuration advice | Partial | Role-specific configuration assessments, exact crew assignment by declared skill/equipment, single-member contingencies, integrated operation review. Installed equipment and actual readiness unverified. |
+| F030 | Ship-specific recommended loadouts | Partial | Stock-relative joint optimizer with declared spare exact-UUID quantity constraints, recursive equipment drafts, role assessments and gross procurement; installed fit and whole-ship feasibility unverified. |
+| F031 | Role-based configuration advice | Partial | Role-specific configuration assessments, native crew skills/role editor, exact assignment, absence contingencies and unique-stock-identity preflight. Actual readiness unverified. |
 | F032 | Power management advice | Partial | Joint full-rate power/cooling constraints, component outage sensitivity and manual allocation scenarios; live redistribution and resource topology unverified. |
 | F033 | Missile defense guidance | Partial | Missile warning and countermeasure checklist; patch-specific behavior unverified. |
-| F034 | Stealth mode (power management, low-signature advice, behavior tips) | Partial | Recorded stock signatures and constrained low-EM component optimization, not a prediction of actual ship detection or live allocation. |
+| F034 | Stealth mode (power management, low-signature advice, behavior tips) | Partial | Recorded stock signatures, constrained low-EM optimization and paired manual IR/EM trials; no actual detection prediction. |
 | F035 | "Go dark" / "lights out" stealth association | Implemented | Exact natural language stealth aliases route to read-only checklist. |
 | F036 | Ship lights on/off | Gated / deferred | Manual lighting guidance now available; no automated game controls. |
 | F037 | Self-destruct mode with confirmation protocol | Gated / deferred | Manual confirmation/cancel information; co-pilot never initiates self-destruct. |
 | F038 | Automatic post-combat systems check | Partial | Manual systems-check command; no confirmed post-combat marker. |
 | F039 | Live UEX public trade data integration | Partial | UEX explicit request implemented; live validation pending. |
 | F040 | UEX route optimizer | Partial | Patch-filtered reported terminal price spreads with stock/demand, budget, fees and capacity; no confirmed navigation or live validation. |
-| F041 | Route planner with long-distance refueling suggestions | Partial | Bounded directed fuel/reserve/refuel routing, multi-destination expedition search, graphical editor and persistent manual progress. Actual game route graph and fuel rates unverified. |
+| F041 | Route planner with long-distance refueling suggestions | Partial | Directed fuel/reserve/refuel routing, saved multi-destination expedition progress, graphical editor and independent closure/fuel sensitivity. Measured route graph and fuel rates unverified. |
 | F042 | Mission efficiency advisor (chaining missions) | Partial | Exact manual prerequisite/deadline/travel-aware expedition optimization, mission board, saved route progress. Live availability and execution times unverified. |
 | F043 | Reputation-aware mission recommendations | Partial | Exact-patch legal shortlist with declared numeric standing, crime stat, prerequisite, once-only and chain checks; unresolved eligibility explicit. Actual account standing and server availability unknown. |
-| F044 | Commodity + mission combo planner | Partial | Manual combined mission/trade estimate and bounded multi-commodity cargo basket with shared budget and stock/demand; no validated live combined route. |
+| F044 | Commodity + mission combo planner | Partial | Manual combined mission/trade estimates, graphical single-trip and common worst-case cargo basket optimization; no verified live combined route. |
 | F045 | Jobs / professions advisor (mining, salvage, bounty, hacking, medical, towing, hauling, exploration) | Implemented | Ten local profession checklists, not patch-verified mission mechanics. |
 | F046 | Game.log parsing (quantum, cargo, weapons, power, missile locks, shields, etc.) | Partial | Build/login/disconnect markers and most recent session marker; clears stale session on rotation or unavailable log. Broader fields pending verified fixtures. |
 | F047 | Advanced telemetry parser (shield %, power pips, IR signature, fuel %, hull damage location, missile type, overheat, quantum state) | Gated / deferred | Typed, immutable replay-only observation contract validates percentages and signatures; actual live fields require supported data. |
 | F048 | Real-time web overlay | Desktop equivalent | Native always-on-top companion window replaces browser overlay. |
 | F049 | WebSocket streaming for live telemetry pushes | Desktop equivalent | Native Qt signal updates replace browser WebSocket transport; live data limits unchanged. |
 | F050 | gRPC telemetry client (Star Citizen 5.0+ local API) | Gated / deferred | Explicit loopback TCP diagnostic only; no stable supported schema or permission verified; community reports unavailable service on recent PTU builds. |
-| F051 | Proactive voice warnings | Partial | Recognized log alerts and opt-in condition, threat, claim, survey and pending expedition-step reminders. Windows audio acceptance pending. |
+| F051 | Proactive voice warnings | Partial | Recognized log alerts, prioritized opt-in manual condition/threat/availability/claim/survey/expedition reminders, noninterrupting speech admission. Windows audio acceptance pending. |
 | F052 | Background Game.log watcher notes | Implemented | Background watcher and optional journal of recognized events. |
 | F053 | Full action/command system (50+ ship, combat, power, FPS, and UI commands) | Gated / deferred | No automatic game-control actions in supported runtime; legacy code archived. |
 | F054 | Real keypress execution via pyautogui | Gated / deferred | Real keypress injection disabled pending game terms/compatibility decision. |
@@ -73,10 +73,10 @@ Baseline: uploaded 95-line feature checklist; supported runtime only. Browser-sp
 | F057 | Voice macros | Gated / deferred | Voice game-action macros disabled; voice advisor commands supported through review. |
 | F058 | Local keybind execution stub | Gated / deferred | No execution stub in supported runtime; legacy archive is not a feature. |
 | F059 | Persistent hangar & inventory system | Implemented | Local persistent hangar and inventory. |
-| F060 | RSI hangar import (Open Hangar / Hangar Sync JSON) | Partial | Normalized JSON importer; actual Open Hangar/Hangar Sync sample schemas not validated. |
+| F060 | RSI hangar import (Open Hangar / Hangar Sync JSON) | Partial | Strict normalized JSON importer with idempotent minimum declared quantities, no deletion; actual Open Hangar/Hangar Sync schemas unverified. |
 | F061 | Ship availability from hangar | Partial | Timestamped player-declared available/unavailable/unknown per hangar identity; expiry defaults to unknown, removal clears status, exact-patch availability-filtered comparison. Actual ownership, claim status and live availability remain unverified. |
-| F062 | Reputation / org tracker | Partial | Manual faction, rank and org-role records; live sync absent. |
-| F063 | Buyback / CCU awareness | Partial | Manual pledge/buyback/upgrade ledger and same-currency CCU difference calculator; no store quote or account integration. |
+| F062 | Reputation / org tracker | Partial | Manual faction, numeric standing, rank and org-role records with timestamped change history; live sync absent. |
+| F063 | Buyback / CCU awareness | Partial | Manual pledge/buyback history, same-currency CCU calculator and graphical confirmed-path cash/credit optimizer; actual quote and redemption rules unverified. |
 | F064 | Shopping list generator | Implemented | Persistent shopping list with explicit quantities. |
 | F065 | Signature calculator | Partial | Recorded stock IR/EM shield/quantum states and axial cross-section values; stock-relative component emission proxy; real detection physics unavailable. |
 | F066 | Fuel / quantum range estimator | Partial | User-entered fuel/rate/reserve range estimate; no live quantum data. |
@@ -87,28 +87,28 @@ Baseline: uploaded 95-line feature checklist; supported runtime only. Browser-sp
 | F071 | All-in-one launcher | Implemented | Native launcher and installer. |
 | F072 | One-click background service starter | Partial | One-click controls for local log monitoring, no separate background service. Auto-discovery may require choosing a log; real Windows paths unverified. |
 | F073 | Windows launcher (.bat) | Desktop equivalent | Installer Start menu shortcut replaces .bat; original archived. |
-| F074 | EXE / installer support (PyInstaller + Inno Setup) | Implemented | Windows build #33 verified 376 regression tests, dependency audit/SBOM, frozen/installed startup, same-version reinstall/uninstall, user-data marker and 459-file artifact integrity. Unsigned preview; subsequent source pending. |
+| F074 | EXE / installer support (PyInstaller + Inno Setup) | Implemented | Windows build #45 verified 437 regression tests, focused source policy, dependency audit/SBOM, frozen/installed startup, same-version reinstall/uninstall, data preservation and 459-file integrity. Unsigned preview; cross-version upgrade and later source pending. |
 | F075 | Health check | Implemented | Diagnostics workspace and privacy-minimal report. |
 | F076 | Demo / log replay mode | Implemented | Native file picker for bounded historical marker replay and synthetic demo; no changes to live state. |
 | F077 | Session export | Implemented | Explicit session journal JSON export; excludes chat/raw game logs. |
 | F078 | Overlay mode notes | Implemented | Native independent overlay; docs and runtime check pending. |
 | F079 | Companion window notes | Implemented | Native companion window; no game injection. |
 | F080 | Mining / salvage advisor | Implemented | Mining/salvage equipment ranking and manual profitability estimates. |
-| F081 | Loadout optimizer | Partial | Bounded exact joint leaf optimizer, budget-aware explicit candidate groups, missile rack candidates and recursive compatibility checks; full catalog multi-system search, owned inventory and complete fit verification outstanding. |
-| F082 | Loadout simulator | Partial | Saved loadouts, full-rate resource deltas, outages, shield recovery, manual thermal and shared energy scenarios; actual network topology and game physics unverified. |
+| F081 | Loadout optimizer | Partial | Exact bounded joint leaf optimizer with declared spare quantities, candidate groups and recursive compatibility; full catalog fit, actual inventory reconciliation and installed configuration unverified. |
+| F082 | Loadout simulator | Partial | Saved loadouts, resource deltas, outage, shield recovery, graphical manual timeline and paired measurements; actual game topology and physics unverified. |
 | F083 | Mission board | Implemented | Persistent manual board, lifecycle and native add/state controls; Windows run #6 passed full suite including Qt smoke. Live contracts and payments are separate gaps; full personal UI acceptance pending. |
-| F084 | Rank tracker | Partial | Manual faction rank and progression summary from completed/failed missions; no RSI account synchronization. |
-| F085 | Threat warnings / threat levels by location | Partial | Expiring player reports in briefing and optional local reminders; no verified live/community threat feed. |
-| F086 | Repair reminders | Partial | Timestamped manual condition records, thresholds and optional local reminders; no live damage trigger. |
+| F084 | Rank tracker | Partial | Manual rank and numeric standing history plus mission outcomes; standing scale and RSI sync unverified. |
+| F085 | Threat warnings / threat levels by location | Partial | Expiring local reports, declared source history and prioritized reminders; no authenticated live/community threat feed. |
+| F086 | Repair reminders | Partial | Manual condition change history, thresholds, repair material planner and reminders; no live damage trigger. |
 | F087 | Claim timers | Implemented | Manual claim countdown with user-entered duration; no server sync. |
-| F088 | After-action summary / voice debrief | Partial | Journal debrief and normal voice output; no automatic event-triggered debrief. |
+| F088 | After-action summary / voice debrief | Partial | Journal debrief, exact-patch/ship scoped manual activity review and optional speech; no automatic combat-end trigger. |
 | F089 | Multi-crew framework + shared state | Partial | Local roster, objectives, authenticated signed/encrypted LAN exchange and bounded recurrence, delivery receipts, expiry; declared skill/equipment assignment and absence contingencies. Physical peers and account identity unverified. |
-| F090 | Maintenance systems knowledge (engineering terminals, RMC, component wear) | Partial | Manual engineering profiles, outage and degradation scenarios, condition reminders and repair/RMC guidance; actual patch-specific wear and repairs unverified. |
+| F090 | Maintenance systems knowledge (engineering terminals, RMC, component wear) | Partial | Engineering profiles, graphical timeline and repair forms with distinct material constraints; actual patch-specific wear, material use and repair mechanics unverified. |
 | F091 | Additional gameplay systems (racing, medical, data running, fuel, boarding, base building, insurance, group/org play, seasonal events) | Partial | Profession curricula, activity history, crew and expedition planning, engineering repair scenarios; patch-specific announced or unavailable systems require verification. |
 | F092 | Less-explored areas (FPS combat depth, quantum precision, economy loops, ship systems interaction, org tools, patch automation, audio/visual cues, player-driven markets) | Partial | Dedicated manual weapon comparisons, fuel/deadline expeditions, resource diagnostics, crew allocation and historical economy reports. Coverage remains incomplete and actual mechanics unverified. |
 | F093 | Hint / rumor mode (later renamed Explore Mode) | Implemented | Persistent Explore preference and sourced rumor command. |
-| F094 | Persistent session memory | Implemented | Conversation history and optional session journal stored locally. |
-| F095 | Community data hooks | Partial | Explicit Wiki and UEX integrations, documented exact-patch compatibility sampling, verified offline source staging and cached quotes. Live endpoint access and content rights unresolved. |
+| F094 | Persistent session memory | Implemented | Local conversation history/session scope and optional journal; private mode disables conversation retention/retrieval and model-selected advisors, not complete local-record isolation. |
+| F095 | Community data hooks | Partial | Explicit Wiki/UEX hooks, compatibility probe, reviewed local acquisition and returned-versus-requested patch coverage; live endpoint access and rights unresolved. |
 
 ## Acceptance gates
 
