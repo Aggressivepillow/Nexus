@@ -25,7 +25,7 @@ class SyncSettingsTests(unittest.TestCase):
             self.assertIsNone(preset['wiki'])
             self.assertEqual(preset['market'],{'catalog':True,'names':[],'minutes':15})
             reviewed=capture(('lifeforms','',target,100),60,None)
-            self.assertEqual(reviewed['wiki']['path'],target)
+            self.assertEqual(Path(reviewed['wiki']['path']),Path(target).resolve())
             self.assertFalse(reviewed['wiki']['automatic'])
 
     def test_invalid_presets_rejected_without_replacing_prior(self):
