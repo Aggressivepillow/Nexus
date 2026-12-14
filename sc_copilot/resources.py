@@ -74,7 +74,7 @@ def nvidia_gpus():
 
 def cpu_cap(mode,percent):
     """Conservative cap under high system CPU; no upgrade."""
-    modes=('offline','light','balanced','quality')
+    modes=('offline','light','balanced','quality','deep')
     if percent is None or not math.isfinite(percent) or not 0<=percent<=100:return mode
     if percent>=95:return modes[min(modes.index(mode),1)]
     if percent>=85:return modes[min(modes.index(mode),2)]
@@ -83,7 +83,7 @@ def cpu_cap(mode,percent):
 
 def gpu_cap(mode,devices):
     """Opt-in conservative NVIDIA cap, not proof of Ollama device assignment."""
-    modes=('offline','light','balanced','quality')
+    modes=('offline','light','balanced','quality','deep')
     cap=modes.index(mode)
     for _,util,used,total in devices:
         free=total-used
