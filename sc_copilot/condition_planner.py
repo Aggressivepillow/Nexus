@@ -16,7 +16,7 @@ def name(value):
     return label(value)
 
 
-def repair_plan(obj,*,stock=None,demands=None):
+def validate(obj,*,stock=None,demands=None):
     """Exact subset search under entered repair time/material constraints.
 
     A system is ready iff its condition meets its entered threshold and every
@@ -54,6 +54,11 @@ def repair_plan(obj,*,stock=None,demands=None):
         for n,row in demands.items():
             if not isinstance(row,dict) or not set(row)<=set(stock):raise ValueError('Unknown repair material.')
             for v in row.values():number(v,0,1e9)
+    return budget,materials,spec
+
+
+def repair_plan(obj,*,stock=None,demands=None):
+    budget,materials,spec=validate(obj,stock=stock,demands=demands)
     candidates=[i for i,s in enumerate(spec) if s[3]>s[1]]
     def evaluate(chosen):
         chosen=set(chosen);ready=set()
