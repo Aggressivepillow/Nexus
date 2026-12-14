@@ -1,6 +1,7 @@
 """Explicit local cache for reported UEX commodity observations; never a live guarantee."""
 import json
 import time
+import math
 from .gameplay import numeric
 from .mission_tools import spread
 from .operations import label,number
@@ -15,12 +16,13 @@ def tables(db):
 
 def save_quotes(kb,commodity,rows,now=None):
     commodity=label(commodity);now=time.time() if now is None else now
+    if type(now) not in (int,float) or not math.isfinite(now) or now<=0:raise ValueError('Invalid retrieval timestamp.')
     if not isinstance(rows,list) or not 1<=len(rows)<=500:raise ValueError('Expected 1–500 commodity reports.')
     allowed=('commodity_name','terminal_name','game_version','price_buy','price_sell','scu_buy','scu_sell','date_modified')
     normalized=[]
     for r in rows:
         if not isinstance(r,dict) or not isinstance(r.get('commodity_name'),str) or r['commodity_name'].casefold()!=commodity.casefold():continue
-        if not isinstance(r.get('terminal_name'),str) or not isinstance(r.get('game_version'),str):continue
+        if not isinstance(r.get('terminal_name'),str) or not isinstance(r.get('game_version'),str) or r['game_version'].strip().casefold() in ('','unknown'):continue
         entry={k:r.get(k) for k in allowed};entry['terminal_name']=label(entry['terminal_name']);entry['game_version']=label(entry['game_version'])
         for field in allowed[3:]:
             v=entry[field]
@@ -28,8 +30,10 @@ def save_quotes(kb,commodity,rows,now=None):
         normalized.append(entry)
     if not normalized:raise ValueError('No matching versioned commodity reports; prior cache retained.')
     with kb.connect() as db:
-        tables(db)
+        db.execute('BEGIN IMMEDIATE');tables(db)
         if not db.execute('SELECT 1 FROM market_cache WHERE commodity=?',(commodity,)).fetchone() and db.execute('SELECT count(*) FROM market_cache').fetchone()[0]>=100:raise ValueError('Cache limit reached; clear first.')
+        existing=db.execute('SELECT fetched FROM market_cache WHERE commodity=?',(commodity,)).fetchone()
+        if existing and existing[0]>now:raise ValueError('Newer cache already exists; prior cache retained.')
         db.execute('INSERT OR REPLACE INTO market_cache VALUES (?,?,?)',(commodity,now,json.dumps(normalized,allow_nan=False)))
     return f'Saved {len(normalized)} UEX reported quotes locally. Cache expires for estimates in 60 minutes; report timestamps may be older.'
 
