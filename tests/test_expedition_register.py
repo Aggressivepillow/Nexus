@@ -59,3 +59,14 @@ class ExpeditionRegisterTests(unittest.TestCase):
         report=evaluate_pipeline(Fake())
         self.assertEqual(report['passed'],3)
         self.assertEqual(report['retained_conversation_rows'],0)
+
+
+    def test_reconciliation_mismatched_version_stops_before_fetch(self):
+        from sc_copilot.reconciliation import export
+        with self.kb.connect() as db:
+            db.execute('INSERT INTO records VALUES (?,?,?,?,?)',('ships','Example',json.dumps({'name':'Example','uuid':'one','version':'v1'}),'fixture','v2'))
+        target=self.kb.path.parent/'proposal.json'
+        def forbidden(*args):self.fail('Invalid local version must block upstream fetch.')
+        with self.assertRaisesRegex(ValueError,'version metadata'):
+            export(self.kb,['ships'],'v2',target,fetcher=forbidden)
+        self.assertFalse(target.exists())
