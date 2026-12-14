@@ -79,6 +79,8 @@ def route_question(kb, question, profile):
     elif q in ('audit knowledge','check knowledge quality','show knowledge audit'): cmd='/knowledge-audit'
     elif q in ('what should i do next?','recommend my next step','what should i do next'): cmd='/recommend'
     elif q in ('show crew readiness','show my crew board'): cmd='/crew-board'
+    elif q in ('show operational context','show my operational context','what am i working on?'): cmd='/operation-context'
+    elif q in ('run operational preflight','review my departure readiness','review my operational readiness'): cmd='/operation-preflight'
     elif q in ('show my expeditions','show expedition progress','list saved expeditions','show expedition board'): cmd='/expedition-list'
     elif re.fullmatch(r'(?:review|show) saved expedition [^|\n]{1,100}',question.strip(),re.I):
         cmd='/expedition-show '+re.sub(r'^(?:review|show) saved expedition ','',question.strip(),flags=re.I)
