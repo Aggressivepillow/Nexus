@@ -161,6 +161,9 @@ def command(kb, question):
         from .crew_objectives import command as objective_command
         result=objective_command(kb,verb,args)
         if result is not None:return result
+        from .activity_history import command as activity_command
+        result=activity_command(kb,verb,args)
+        if result is not None:return result
         from .exploration import command as exploration_command
         result=exploration_command(kb,verb,args)
         if result is not None:return result
