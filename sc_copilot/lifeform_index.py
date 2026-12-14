@@ -1,0 +1,132 @@
+"""Community creature/character index, not a live spawn or game-patch database."""
+import hashlib
+import json
+import time
+import urllib.request
+from pathlib import Path
+from urllib.parse import quote, urlencode
+from .core import NoRedirect,strict_small_json
+from .delta import fingerprint,LIMIT
+
+BASE='https://starcitizen.tools/'
+API=BASE+'api.php'
+ROOTS={'creatures':('Fauna',),'npcs':('Characters','Mission Givers')}
+PROVIDER='Star Citizen Wiki (MediaWiki)'
+MAX_ROWS=3000
+SEED={
+    'creatures':('Aloprat','Banded Fessle','Boreal Stalker','Cave Kopion','Chestnut Beetle','Duck','Flo-Pet','Kopion',"Ma'xy.un",'Marok','Menarik','Midas Fish','Oshi',"Phare's Ape",'Quasi Grazer','Ranta','Ribbon Fish','Stormwal','Thorshu Grey','Tokyai','Tundra kopion','Valakkar','Vindel','Xiphopod','Yormandi'),
+    'npcs':('Clovus Darneely','Constantine Hurston','Devin Bautista','Eddie Parr','Lisa Gibbs','Luca Brunt','Miles Eckhart','Recco Battaglia','Rowena Dulli','Ruto','Tecia Pacheco','Tessa Bannister','Vaughn','Wallace Klim','Wikelo')
+}
+
+
+def entry(category,title,memberships,*,pageid=None,description='',revision=None):
+    if category not in ROOTS or not isinstance(title,str) or not title.strip() or len(title)>200 or any(ord(c)<32 for c in title):
+        raise ValueError('Invalid creature or character title.')
+    if not memberships or not set(memberships)<=set(ROOTS[category]):raise ValueError('Invalid source membership.')
+    row={'name':title,'provider':PROVIDER,'web_url':BASE+quote(title.replace(' ','_'),safe=''),
+         'wiki_categories':sorted(memberships),'availability':'unknown; archive listing, not confirmed in current game',
+         'classification':'fauna archive' if category=='creatures' else 'character archive',
+         'description':description,'license_note':'Wiki content: attribution/share-alike where applicable; underlying game assets may have separate rights.'}
+    if pageid is not None:row['pageid']=pageid
+    if revision is not None:row['wiki_revision']=revision
+    return row
+
+
+def starter(category):
+    membership='Fauna' if category=='creatures' else 'Mission Givers'
+    if category not in SEED:raise ValueError('Choose creatures or npcs.')
+    return [entry(category,name,[membership]) for name in SEED[category]]
+
+
+def fetch(category,*,opener=None,pause=.3,max_requests=60):
+    if category not in ROOTS:raise ValueError('Choose creatures or npcs.')
+    if type(max_requests) is not int or not 1<=max_requests<=100:raise ValueError('Invalid request limit.')
+    opener=opener or urllib.request.build_opener(NoRedirect());requests=0;transferred=0
+    rows={}
+    def get(params):
+        nonlocal requests,transferred
+        if requests>=max_requests:raise ValueError('Wiki request limit exceeded; no update exported.')
+        if requests and pause:time.sleep(pause)
+        requests+=1
+        req=urllib.request.Request(API+'?'+urlencode({'action':'query','format':'json','formatversion':2,**params}),
+                                   headers={'Accept':'application/json','User-Agent':'SC-CoPilot/preview (personal read-only wiki index)'})
+        with opener.open(req,timeout=20) as response:raw=response.read(2*1024*1024+1)
+        transferred+=len(raw)
+        if len(raw)>2*1024*1024 or transferred>LIMIT:raise ValueError('Wiki response size exceeded.')
+        data=strict_small_json(raw.decode('utf-8'),max_depth=32)
+        if not isinstance(data,dict) or 'error' in data or 'warnings' in data:raise ValueError('Unexpected Wiki response.')
+        return data
+    for root in ROOTS[category]:
+        continuation={};seen=set();root_ids=set()
+        while True:
+            data=get({'list':'categorymembers','cmtitle':'Category:'+root,'cmnamespace':0,'cmtype':'page','cmlimit':100,**continuation})
+            query=data.get('query')
+            if not isinstance(query,dict) or not isinstance(query.get('categorymembers'),list):raise ValueError('Missing category members.')
+            for member in query['categorymembers']:
+                if not isinstance(member,dict) or member.get('ns')!=0 or type(member.get('pageid')) is not int or member['pageid']<=0:raise ValueError('Unexpected category member.')
+                ident=member['pageid'];title=member.get('title')
+                if ident in root_ids:raise ValueError('Duplicate page within category pagination.')
+                root_ids.add(ident)
+                entry(category,title,[root],pageid=ident)
+                if ident in rows:
+                    if rows[ident]['name']!=title:raise ValueError('Page identity changed during fetch.')
+                    rows[ident]['wiki_categories'].append(root);rows[ident]['wiki_categories'].sort()
+                else:rows[ident]=entry(category,title,[root],pageid=ident)
+                if len(rows)>MAX_ROWS:raise ValueError('Index row limit exceeded.')
+            continuation=data.get('continue')
+            if continuation is None:break
+            if not isinstance(continuation,dict) or not set(continuation)<= {'continue','cmcontinue'} or 'cmcontinue' not in continuation or any(not isinstance(v,str) or len(v)>1000 for v in continuation.values()):raise ValueError('Invalid continuation.')
+            token=tuple(sorted(continuation.items()))
+            if token in seen:raise ValueError('Repeated continuation.')
+            seen.add(token)
+        if not root_ids:raise ValueError('Empty category; no destructive update.')
+    ids=sorted(rows)
+    for i in range(0,len(ids),50):
+        batch=ids[i:i+50]
+        data=get({'prop':'info|description','pageids':'|'.join(map(str,batch))})
+        query=data.get('query')
+        pages=query.get('pages') if isinstance(query,dict) else None
+        if not isinstance(pages,list):raise ValueError('Missing article details.')
+        found=set()
+        for page in pages:
+            if not isinstance(page,dict):raise ValueError('Invalid article details.')
+            ident=page.get('pageid')
+            if type(ident) is not int or ident not in batch or ident in found or page.get('ns')!=0 or 'missing' in page or page.get('title')!=rows[ident]['name']:raise ValueError('Article identity mismatch.')
+            found.add(ident)
+            desc=page.get('description','');rev=page.get('lastrevid')
+            if not isinstance(desc,str) or len(desc)>500 or any(ord(c)<32 for c in desc) or type(rev) is not int or rev<=0:raise ValueError('Invalid article metadata.')
+            rows[ident]['description']=desc;rows[ident]['wiki_revision']=rev
+        if found!=set(batch):raise ValueError('Incomplete article metadata.')
+    return sorted(rows.values(),key=lambda r:r['name'].casefold())
+
+
+def export(kb,destination,*,offline=False,opener=None,pause=.3):
+    path=Path(destination).resolve()
+    if path==kb.path.resolve() or path.exists():raise ValueError('Choose a new delta filename.')
+    changes={};counts={}
+    with kb.connect() as db:
+        db.execute('BEGIN')
+        for category in ROOTS:
+            base=fingerprint(db,category)
+            retained=[];size=0
+            for body, in db.execute('SELECT body FROM records WHERE category=?',(category,)):
+                size+=len(body.encode('utf-8'))
+                if size>LIMIT:raise ValueError('Existing category too large.')
+                row=json.loads(body)
+                # Preserve curated/manual and exact-patch records. Offline seed never overwrites a live index.
+                if offline or row.get('provider')!=PROVIDER or row.get('version') or row.get('game_version'):
+                    retained.append(row)
+            changes[category]={'base_sha256':base,'records':retained}
+    for category,change in changes.items():
+        rows=starter(category) if offline else fetch(category,opener=opener,pause=pause)
+        retained=change['records']
+        known={str(r.get('name') or r.get('title','')).casefold() for r in retained} if offline else set()
+        added=[r for r in rows if r['name'].casefold() not in known]
+        change['records']=retained+added;counts[category]=len(added)
+    raw=json.dumps({'format':'sc-copilot-category-delta-v1','categories':changes},ensure_ascii=False).encode('utf-8')
+    if len(raw)>LIMIT:raise ValueError('Index update too large.')
+    with path.open('xb') as out:
+        try:out.write(raw)
+        except OSError:out.close();path.unlink(missing_ok=True);raise
+    digest=hashlib.sha256(raw).hexdigest()
+    return f'Creature index: {counts["creatures"]}; NPC index: {counts["npcs"]} newly staged rows. SHA-256: {digest}. Apply via verified delta. Community archive, not confirmed current game availability.'
