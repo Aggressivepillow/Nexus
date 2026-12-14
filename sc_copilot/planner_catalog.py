@@ -103,6 +103,7 @@ ENTRIES = (
     Entry('Remove refuel stop', '/refuel-remove', 'Hurston', 'Navigation & fuel', 'Changes local records'),
     Entry('Show fuel network', '/fuel-network', '', 'Navigation & fuel', 'Local advisor'),
     Entry('Plan fuel-constrained route', '/fuel-route', 'Aberdeen | Hurston | 100 | 80 | 20', 'Navigation & fuel', 'Local advisor'),
+    Entry('Plan fuel-constrained round trip', '/fuel-round-trip', 'Aberdeen | Hurston | 100 | 80 | 20 | 10 | 5', 'Navigation & fuel', 'Local advisor'),
     Entry('Ship role readiness', '/ship-readiness', 'Gladius | combat', 'Engineering & outfitting', 'Local advisor'),
     Entry('Snapshot component optimization', '/component-plan', 'Gladius | Shield | regen | 100 | 1000 | 2', 'Engineering & outfitting', 'Local advisor'),
     Entry('Practice curriculum', '/practice-plan', 'engineering', 'Missions & professions', 'Local advisor'),
