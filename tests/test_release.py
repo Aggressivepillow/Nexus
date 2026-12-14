@@ -42,11 +42,14 @@ class ReleaseTests(unittest.TestCase):
         from sc_copilot.core import Ollama, NoRedirect
         response=MagicMock(); response.__enter__.return_value=response
         opener=MagicMock();opener.open.return_value=response
+        messages=[{'role':'user','content':'fixture question'}]
         with patch('sc_copilot.core.urllib.request.build_opener',return_value=opener) as build:
-            response.read.return_value=b'x'*(2*1024*1024+1)
             with self.assertRaises(ValueError):Ollama().chat([])
+            build.assert_not_called()
+            response.read.return_value=b'x'*(2*1024*1024+1)
+            with self.assertRaises(ValueError):Ollama().chat(messages)
             self.assertIsInstance(build.call_args.args[1],NoRedirect)
             response.read.return_value=b'{"message":null}'
-            with self.assertRaises(ValueError):Ollama().chat([])
+            with self.assertRaises(ValueError):Ollama().chat(messages)
             response.read.return_value=b'{"message":{"content":"ok"}}'
-            self.assertEqual(Ollama().chat([]),'ok')
+            self.assertEqual(Ollama().chat(messages),'ok')
