@@ -219,10 +219,12 @@ class Window(QWidget):
         button(dl,'Export identical duplicate reconciliation delta',self.export_reconciliation)
         planner=QWidget(); tabs.addTab(planner,'Planner'); pl=QFormLayout(planner)
         self.plan_kind=QComboBox()
-        from .planner_catalog import ENTRIES, CATEGORIES, search as search_planner
+        from .planner_catalog import ENTRIES, CATEGORIES, EFFECTS, search as search_planner
         self.plan_examples=[(e.title,e.verb,e.example) for e in ENTRIES]
         self.plan_search=QLineEdit(); self.plan_search.setPlaceholderText('Search operations, e.g. shield, mission, /joint'); self.plan_search.setMaxLength(100); pl.addRow('Search',self.plan_search)
         self.plan_category=QComboBox(); self.plan_category.addItem('All categories',''); self.plan_category.addItems(CATEGORIES); pl.addRow('Category',self.plan_category)
+        self.plan_filter_effect=QComboBox(); self.plan_filter_effect.addItem('All operation types',''); self.plan_filter_effect.addItems(EFFECTS); pl.addRow('Filter operation type',self.plan_filter_effect)
+        self.plan_count=QLabel();pl.addRow('Matches',self.plan_count)
         pl.addRow('Advisor',self.plan_kind)
         self.plan_args=QLineEdit(); self.plan_args.setMaxLength(33000); pl.addRow('Arguments',self.plan_args)
         self.plan_effect=QLabel(); self.plan_effect.setWordWrap(True); pl.addRow('Operation type',self.plan_effect)
@@ -233,14 +235,19 @@ class Window(QWidget):
         def filter_planner():
             old=self.plan_kind.currentData(); args=self.plan_args.text()
             category='' if self.plan_category.currentIndex()==0 else self.plan_category.currentText()
-            entries=search_planner(self.plan_search.text(),category)
+            effect='' if self.plan_filter_effect.currentIndex()==0 else self.plan_filter_effect.currentText()
+            entries=search_planner(self.plan_search.text(),category,effect)
+            self.plan_count.setText(f'{len(entries)} of {len(ENTRIES)} operations')
             self.plan_kind.blockSignals(True); self.plan_kind.clear()
-            for entry in entries:self.plan_kind.addItem(entry.title,entry)
-            if old in entries:self.plan_kind.setCurrentIndex(entries.index(old))
+            for entry in entries:self.plan_kind.addItem(entry.title+' — '+entry.verb,entry)
+            exact=self.plan_search.text().strip().casefold()
+            direct=next((e for e in entries if e.verb.casefold()==exact),None)
+            if direct is not None:self.plan_kind.setCurrentIndex(entries.index(direct))
+            elif old in entries:self.plan_kind.setCurrentIndex(entries.index(old))
             self.plan_kind.blockSignals(False); set_example(self.plan_kind.currentIndex())
             if old is not None and self.plan_kind.currentData()==old:self.plan_args.setText(args)
         self.plan_kind.currentIndexChanged.connect(set_example)
-        self.plan_search.textChanged.connect(filter_planner); self.plan_category.currentIndexChanged.connect(filter_planner); filter_planner()
+        self.plan_search.textChanged.connect(filter_planner); self.plan_category.currentIndexChanged.connect(filter_planner); self.plan_filter_effect.currentIndexChanged.connect(filter_planner); filter_planner()
         planner_note=QLabel('Use exact snapshot names. Enter your own measured travel times, task estimates and crew assignments; examples are format hints only. No live navigation or game actions.'); planner_note.setWordWrap(True); pl.addRow(planner_note)
         guided_button=QPushButton('Create simple expedition with guided fields');guided_button.clicked.connect(self.guided_expedition);pl.addRow(guided_button);self.buttons.append(guided_button)
         multi_button=QPushButton('Open multi-leg expedition editor');multi_button.clicked.connect(self.edit_expedition_graph);pl.addRow(multi_button);self.buttons.append(multi_button)
@@ -893,7 +900,7 @@ class Window(QWidget):
         obj={'start':a,'destinations':[b],'minutes':v['minutes'],'capacity':v['capacity'],'fuel':v['fuel'],'reserve':v['reserve'],'legs':[[a,b,v['travel'],v['cost']]],'refuel':{},'tasks':[]}
         try:plan(obj)
         except ValueError as exc:QMessageBox.warning(self,'Invalid expedition',str(exc));return
-        self.plan_category.setCurrentIndex(0);self.plan_search.setText('/expedition-plan')
+        self.plan_category.setCurrentIndex(0);self.plan_filter_effect.setCurrentIndex(0);self.plan_search.setText('/expedition-plan')
         self.plan_args.setText(json.dumps(obj,ensure_ascii=False,separators=(',',':')))
 
     def edit_crew_graph(self):
@@ -901,13 +908,13 @@ class Window(QWidget):
         from .engineering import decode
         from .scenario_templates import example
         entry=self.plan_kind.currentData()
-        verb=entry.verb if entry is not None and entry.verb in ('/crew-assignment','/crew-contingencies') else '/crew-assignment'
+        verb=entry.verb if entry is not None and entry.verb in ('/crew-assignment','/crew-contingencies','/crew-pair-contingencies') else '/crew-assignment'
         try:
             raw=self.plan_args.text() if entry is not None and entry.verb==verb and self.plan_args.text().strip() else example(verb)
             dialog=CrewEditor(self,decode(raw))
         except (ValueError,TypeError,KeyError) as exc:QMessageBox.warning(self,'Cannot open crew draft',str(exc)[:300]);return
         if dialog.exec()!=dialog.DialogCode.Accepted:return
-        self.plan_category.setCurrentIndex(0);self.plan_search.setText(verb)
+        self.plan_category.setCurrentIndex(0);self.plan_filter_effect.setCurrentIndex(0);self.plan_search.setText(verb)
         for i in range(self.plan_kind.count()):
             if self.plan_kind.itemData(i).verb==verb:self.plan_kind.setCurrentIndex(i);break
         self.plan_args.setText(dialog.result_draft)
@@ -923,7 +930,7 @@ class Window(QWidget):
         try:dialog=ExpeditionEditor(self,obj)
         except ValueError as exc:QMessageBox.warning(self,'Cannot open graphical draft',str(exc));return
         if dialog.exec()!=dialog.DialogCode.Accepted:return
-        self.plan_category.setCurrentIndex(0);self.plan_search.setText('/expedition-plan');self.plan_args.setText(dialog.result_draft)
+        self.plan_category.setCurrentIndex(0);self.plan_filter_effect.setCurrentIndex(0);self.plan_search.setText('/expedition-plan');self.plan_args.setText(dialog.result_draft)
 
     def draft_expedition(self):
         from .scenario_draft import draft
@@ -950,7 +957,7 @@ class Window(QWidget):
             try:dialog=ExpeditionEditor(self,r['scenario'])
             except ValueError as exc:QMessageBox.warning(self,'Cannot open graphical draft',str(exc));return
             if dialog.exec()==dialog.DialogCode.Accepted:
-                self.plan_category.setCurrentIndex(0);self.plan_search.setText('/expedition-plan');self.plan_args.setText(dialog.result_draft)
+                self.plan_category.setCurrentIndex(0);self.plan_filter_effect.setCurrentIndex(0);self.plan_search.setText('/expedition-plan');self.plan_args.setText(dialog.result_draft)
         self.run_job(work,done)
 
     def edit_native_planner_form(self):
@@ -969,7 +976,7 @@ class Window(QWidget):
         except (ValueError,TypeError,KeyError,ArithmeticError) as exc:
             QMessageBox.warning(self,'Cannot open planner draft',str(exc)[:300]);return
         if dialog.exec()!=dialog.DialogCode.Accepted:return
-        self.plan_category.setCurrentIndex(0);self.plan_search.setText(verb)
+        self.plan_category.setCurrentIndex(0);self.plan_filter_effect.setCurrentIndex(0);self.plan_search.setText(verb)
         for i in range(self.plan_kind.count()):
             if self.plan_kind.itemData(i).verb==verb:self.plan_kind.setCurrentIndex(i);break
         self.plan_args.setText(dialog.result_draft)
@@ -992,8 +999,11 @@ class Window(QWidget):
         self.plan_args.setText(compact)
 
     def run_selected_plan(self):
+        from .planner_catalog import confirmation_required
         entry=self.plan_kind.currentData()
         if entry is None:return
+        if confirmation_required(entry):
+            if QMessageBox.question(self,'Review planner operation',f'{entry.title} ({entry.verb})\nOperation type: {entry.effect}.\nRun with the currently entered arguments?',QMessageBox.StandardButton.Yes|QMessageBox.StandardButton.No,QMessageBox.StandardButton.No)!=QMessageBox.StandardButton.Yes:return
         self.run_command(entry.verb+(' '+self.plan_args.text() if entry.example else ''))
     def run_command(self,command):
         self.tabs.setCurrentIndex(0)
