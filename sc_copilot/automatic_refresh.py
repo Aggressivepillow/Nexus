@@ -82,9 +82,9 @@ def run(kb,selection,version,*,exporter=None,discover=None):
         path=Path(folder)/'proposal.json'
         report=exporter(kb,','.join(categories),resolved,path)
         if automatic and discover()!=resolved:raise ValueError('Provider default changed during acquisition; no update applied.')
-        if not path.exists():return f'Automatic refresh [{resolved or 'archive'}]: no changes.'
+        if not path.exists():return f'Automatic refresh [{resolved or "archive"}]: no changes.'
         with path.open('rb') as stream:raw=stream.read(LIMIT+1)
         if len(raw)>LIMIT:raise ValueError('Automatic proposal exceeds limit.')
         digest=hashlib.sha256(raw).hexdigest()
         count=apply_delta(kb,path,digest,preflight=lambda db,prepared:preflight(db,prepared,approved,resolved),precommit=integrity_gate)
-    return f'Automatic refresh [{resolved or 'archive'}]: {count} replacement rows committed after integrity checks. SHA-256: {digest}. Previous categories retained in bounded rollback history. Provider version is not confirmed player build.'
+    return f'Automatic refresh [{resolved or "archive"}]: {count} replacement rows committed after integrity checks. SHA-256: {digest}. Previous categories retained in bounded rollback history. Provider version is not confirmed player build.'
