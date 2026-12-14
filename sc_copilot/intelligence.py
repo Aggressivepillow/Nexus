@@ -96,6 +96,11 @@ def route_question(kb, question, profile):
     elif re.fullmatch(r'(?:review|show) saved expedition [^|\n]{1,100}',question.strip(),re.I):
         cmd='/expedition-show '+re.sub(r'^(?:review|show) saved expedition ','',question.strip(),flags=re.I)
     elif q in ('show my pledges','show my buybacks','list my pledges'): cmd='/pledges'
+    elif q in ('show hangar availability','which of my ships are available?','show my available ships'):cmd='/hangar-availability'
+    elif q in ('show lore coverage','show galactapedia coverage'):cmd='/detail-coverage galactapedia_details'
+    elif q in ('show comm-link coverage','show comm link coverage'):cmd='/detail-coverage comm_links_details'
+    elif q in ('show my reputation','show faction reputation'):cmd='/reputation'
+    elif q in ('show my organizations','show my orgs'):cmd='/orgs'
     elif q in ('go dark','lights out','stealth mode'): cmd='/training stealth'
     elif q in ('lights on','lights off','ship lights on','ship lights off'): cmd='/training lights'
     elif q in ('missile defense','missile warning'): cmd='/training missile defense'
