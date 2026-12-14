@@ -38,7 +38,10 @@ def choose(profile,available,devices,models,cpu=None):
     # Require an explicit adapter even if only one counter instance is visible.
     # The configured capacity belongs to the selected adapter, not every GPU.
     device=matches[0] if len(matches)==1 else None
-    gpu_free=max(0,vram-device['dedicated_used_bytes']-vreserve) if device else None
+    # Prefer measured DXGI capacity; configured capacity is only an upper bound.
+    actual=device.get('capacity_bytes') if device else None
+    if actual is not None:vram=min(vram,actual)
+    gpu_free=max(0,vram-device['dedicated_used_bytes']-vreserve) if device and device['dedicated_used_bytes'] is not None else None
     if device and device['busiest_engine_percent'] is not None and device['busiest_engine_percent']>=90:
         cap=min(cap,1)
     if available is None or available<=reserve:return None,'RAM headroom unavailable or below reservation'
@@ -60,7 +63,9 @@ def choose(profile,available,devices,models,cpu=None):
 def resolve(profile):
     from .core import available_memory_bytes
     from .resources import system_cpu
-    from .wddm import sample
-    try:return choose(profile,available_memory_bytes(),sample(),installed(),system_cpu())
+    from .gpu_identity import report
+    try:
+        devices=[d for d in report()['adapters'] if not d['software'] and d['capacity_bytes']>0]
+        return choose(profile,available_memory_bytes(),devices,installed(),system_cpu())
     except (OSError,ValueError,TypeError,KeyError,RecursionError):
         return None,'resource or local model inventory unavailable'
