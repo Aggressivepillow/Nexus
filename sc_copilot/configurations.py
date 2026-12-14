@@ -5,7 +5,7 @@ import json
 import math
 from .engineering import decode, scalar
 from .gameplay import category_query, named, provenance
-from .operations import KINDS, label
+from .operations import KINDS, label, exact_patch
 from .weapon_advisor import PARENTS, CHILDREN, exact_port, check
 from .ship_advisor import value
 
@@ -49,7 +49,7 @@ def query(db, category, name=None):
 
 def validate(db, ship_name, tree):
     ships = query(db, 'ships', name_text(ship_name))
-    if len(ships) != 1 or not ships[0].get('version'):
+    if len(ships) != 1 or not exact_patch(ships[0]):
         raise ValueError('One unambiguous versioned ship required.')
     ship = ships[0]; version = ship['version']; cache = {}; rows = []; missing = []; evidence = []
     def walk(ports, nodes, path=(), ancestors=()):
@@ -109,7 +109,7 @@ def compatible_choices(db, ship_name, ancestors, used_ports, port_name=None, kin
     from collections import Counter
     from .operations import assess_records
     ships=query(db,'ships',name_text(ship_name))
-    if len(ships)!=1 or not ships[0].get('version') or ships[0]['version']=='Unknown':
+    if len(ships)!=1 or not exact_patch(ships[0]):
         raise ValueError('One unambiguous versioned ship required.')
     ship=ships[0]; ports=ship.get('ports') or []; lineage=set()
     if not isinstance(ancestors,list) or len(ancestors)>=MAX_DEPTH:
@@ -184,7 +184,7 @@ def capacitor(kb, obj):
         if count<1 or count!=int(count) or cost<=0:raise ValueError('Positive energy per shot and whole count 1–32 required.')
         row=named(kb,'items_WeaponGun',weapon)
         rpm=value(row,('vehicle_weapon','rpm'));alpha=value(row,('vehicle_weapon','damage','alpha_total'))
-        if row.get('type')!='WeaponGun' or not row.get('version') or rpm is None or not 0<rpm<=100000 or alpha is None or alpha>1e9:
+        if row.get('type')!='WeaponGun' or not exact_patch(row) or rpm is None or not 0<rpm<=100000 or alpha is None or alpha>1e9:
             raise ValueError('Missing versioned weapon RPM/alpha.')
         versions.add(row['version']); period=60/rpm; attempts=math.floor(duration/period+1e-9)
         events+=attempts*int(count)
@@ -198,7 +198,8 @@ def capacitor(kb, obj):
         energy=min(cap,energy+rate*max(0,t-max(last_t,last_fire+delay)));last_t=t
         # Stable group priority and individual shots; no partial-energy shots.
         for _ in range(s[2]):
-            if energy>=s[3]:energy-=s[3];shots[i]+=1;last_fire=t
+            if energy>=s[3] or math.isclose(energy,s[3],rel_tol=1e-12,abs_tol=0.0):
+                energy=max(0.0,energy-s[3]);shots[i]+=1;last_fire=t
             else:blocked[i]+=1
         if n<s[7]:heapq.heappush(heap,((n+1)*s[5],i,n+1))
     energy=min(cap,energy+rate*max(0,duration-max(last_t,last_fire+delay)))
