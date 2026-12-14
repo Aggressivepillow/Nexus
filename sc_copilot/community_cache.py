@@ -7,6 +7,7 @@ from .mission_tools import spread
 from .operations import label,number
 
 TTL=3600
+CACHE_LIMIT=512
 HELP='/market-cache commodity (internet); /cached-spread commodity | exact patch | capacity | budget | fees; /market-cache-status; /market-cache-clear'
 
 
@@ -31,7 +32,7 @@ def save_quotes(kb,commodity,rows,now=None):
     if not normalized:raise ValueError('No matching versioned commodity reports; prior cache retained.')
     with kb.connect() as db:
         db.execute('BEGIN IMMEDIATE');tables(db)
-        if not db.execute('SELECT 1 FROM market_cache WHERE commodity=?',(commodity,)).fetchone() and db.execute('SELECT count(*) FROM market_cache').fetchone()[0]>=100:raise ValueError('Cache limit reached; clear first.')
+        if not db.execute('SELECT 1 FROM market_cache WHERE commodity=?',(commodity,)).fetchone() and db.execute('SELECT count(*) FROM market_cache').fetchone()[0]>=CACHE_LIMIT:raise ValueError('Cache limit reached; clear first.')
         existing=db.execute('SELECT fetched FROM market_cache WHERE commodity=?',(commodity,)).fetchone()
         if existing and existing[0]>now:raise ValueError('Newer cache already exists; prior cache retained.')
         db.execute('INSERT OR REPLACE INTO market_cache VALUES (?,?,?)',(commodity,now,json.dumps(normalized,allow_nan=False)))
