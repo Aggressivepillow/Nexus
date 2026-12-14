@@ -1,3 +1,3 @@
-Batch: bounded local telemetry recording, review, deletion and restore guard
-Source: 1c9abc2a286eda7a6135e313650a4176d94858de
-Expected regression tests: 516
+Batch: offline fauna and NPC starter, reviewed MediaWiki acquisition, structured archive profiles
+Source: fabb095c4dbd55b988c6e04f098efb9352872e1a
+Expected regression tests: 520
