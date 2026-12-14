@@ -54,3 +54,17 @@ class ResourceMonitorTests(unittest.TestCase):
             choice,reason=resolve(PROFILE,monitor)
             self.assertIsNone(choice)
             self.assertIn('critical',reason)
+
+    def test_unmonitored_gameplay_respects_critical_pressure(self):
+        rows=[{**gpu,'software':False} for gpu in sample()['adapters']]
+        with patch('sc_copilot.model_diagnostics.residency',return_value={'models':[]}), patch('sc_copilot.gpu_identity.report',return_value={'adapters':rows}), patch('sc_copilot.core.available_memory_bytes',return_value=48*GIB), patch('sc_copilot.resources.system_cpu',return_value=99), patch('sc_copilot.model_policy.installed',side_effect=AssertionError('critical pressure must skip model inventory')):
+            choice,reason=resolve(PROFILE)
+            self.assertIsNone(choice)
+            self.assertIn('critical',reason)
+
+    def test_unmonitored_gameplay_distinguishes_busy_and_saturated_game_gpu(self):
+        rows=[{**gpu,'software':False} for gpu in sample()['adapters']]
+        with patch('sc_copilot.model_diagnostics.residency',return_value={'models':[]}), patch('sc_copilot.gpu_identity.report',return_value={'adapters':rows}), patch('sc_copilot.core.available_memory_bytes',return_value=48*GIB), patch('sc_copilot.resources.system_cpu',return_value=20), patch('sc_copilot.model_policy.installed',return_value=MODELS):
+            self.assertEqual(resolve(PROFILE)[0][1],'balanced')
+            rows[1]['dedicated_used_bytes']=16*GIB
+            self.assertEqual(resolve(PROFILE)[0][1],'light')
