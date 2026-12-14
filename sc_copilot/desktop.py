@@ -73,6 +73,7 @@ class Window(QWidget):
         self.delta_timer=QTimer(self);self.delta_timer.setInterval(2000);self.delta_timer.timeout.connect(self.apply_queued_delta)
         self.peer_workers={}; self.peer_stops={}
         self.settings_path = DATA/'desktop-settings.json'
+        self.sync_settings_path=DATA/'sync-presets.json'
         settings = load(self.settings_path)
         self.recorder = Recorder(); self.transcriber = Transcriber(); self.voice_worker = None
         self.speech = QProcess(self); self.speech.started.connect(self.send_speech)
@@ -224,6 +225,9 @@ class Window(QWidget):
         button(dl,'Schedule recurring UEX cache refresh (internet)',self.schedule_market)
         button(dl,'Schedule catalog-wide rotating UEX refresh (internet)',lambda:self.schedule_market(catalog=True))
         button(dl,'Cancel scheduled UEX refresh',self.cancel_market)
+        button(dl,'Save recurring synchronization presets',self.save_sync_presets)
+        button(dl,'Resume saved synchronization presets',self.resume_sync_presets)
+        button(dl,'Forget saved synchronization presets',self.forget_sync_presets)
         button(dl,'Export crew board (contains player names)',self.export_crew_file)
         button(dl,'Review shared crew board',self.review_crew_file)
         button(dl,'Generate encrypted crew key',self.generate_crew_key)
@@ -1466,6 +1470,52 @@ class Window(QWidget):
         batch,next_cursor=rotate(names,self.market_cursor) if isinstance(names,tuple) else (names,0)
         if self.run_job(lambda:refresh(self.kb,batch),self.diagnostics.setPlainText):
             self.market_cursor=next_cursor;self.market_schedule=(names,minutes,time.monotonic()+minutes*60)
+    def save_sync_presets(self):
+        from .sync_settings import capture,save
+        try:
+            preset=capture(self.pending_acquisition,self.acquisition_repeat,self.market_schedule)
+            if preset['wiki'] is None and preset['market'] is None:
+                self.diagnostics.setPlainText('No active recurring schedules to save. Existing preset unchanged.');return
+            if QMessageBox.question(self,'Save synchronization settings?','Replace saved presets with the current recurring schedules? Authorization will not persist across restarts.',QMessageBox.StandardButton.Yes|QMessageBox.StandardButton.No,QMessageBox.StandardButton.No)!=QMessageBox.StandardButton.Yes:return
+            save(self.sync_settings_path,preset)
+            self.diagnostics.setPlainText('Synchronization presets saved locally. Resume and authorize them in a future session.')
+        except (ValueError,OSError) as exc:self.diagnostics.setPlainText('Preset save failed: '+str(exc)[:300])
+    def resume_sync_presets(self):
+        from .sync_settings import load
+        from .market_schedule import discover_catalog
+        from pathlib import Path
+        if self.pending_acquisition is not None or self.market_schedule is not None:
+            self.diagnostics.setPlainText('Cancel active acquisition and market schedules before resuming presets.');return
+        try:
+            preset=load(self.sync_settings_path)
+            wiki,market=preset['wiki'],preset['market']
+            if wiki and wiki['path'] is not None:
+                target=Path(wiki['path'])
+                if target.resolve() in (self.kb.path.resolve(),self.sync_settings_path.resolve(),self.settings_path.resolve()) or not target.parent.is_dir():
+                    raise ValueError('Invalid or unavailable proposal destination.')
+            names=None
+            if market:names=discover_catalog(self.kb) if market['catalog'] else ','.join(market['names'])
+            descriptions=[]
+            if wiki:descriptions.append(f"Wiki: {wiki['targets']} [{wiki['version'] or 'archive'}] every {wiki['minutes']} min; "+('automatic additive application' if wiki['automatic'] else 'review-only proposal: '+wiki['path']))
+            if market:descriptions.append(f"UEX: {len(names)} catalog commodities" if market['catalog'] else 'UEX: '+names)
+            if market:descriptions.append(f"UEX interval: {market['minutes']} min")
+            if not descriptions:self.diagnostics.setPlainText('No saved schedules.');return
+            if QMessageBox.question(self,'Authorize saved schedules?', '\n'.join(descriptions)+'\nRun only while idle, until cancelled or this session ends?',QMessageBox.StandardButton.Yes|QMessageBox.StandardButton.No,QMessageBox.StandardButton.No)!=QMessageBox.StandardButton.Yes:return
+            now=time.monotonic()
+            if wiki:
+                self.acquisition_repeat=wiki['minutes']
+                self.pending_acquisition=(wiki['targets'],wiki['version'],wiki['path'],now+wiki['minutes']*60)
+                self.acquisition_timer.start()
+            if market:
+                self.market_cursor=0
+                self.market_schedule=(names,market['minutes'],now)
+                self.market_timer.start()
+            self.diagnostics.setPlainText('Saved synchronization schedules authorized for this session.')
+        except (ValueError,OSError) as exc:self.diagnostics.setPlainText('Preset resume failed: '+str(exc)[:300])
+    def forget_sync_presets(self):
+        if QMessageBox.question(self,'Forget saved schedules?','Delete saved synchronization presets? Active session schedules are not changed.',QMessageBox.StandardButton.Yes|QMessageBox.StandardButton.No,QMessageBox.StandardButton.No)!=QMessageBox.StandardButton.Yes:return
+        try:self.sync_settings_path.unlink(missing_ok=True);self.diagnostics.setPlainText('Saved presets removed. Active schedules unchanged.')
+        except OSError as exc:self.diagnostics.setPlainText('Preset removal failed: '+type(exc).__name__)
     def verified_delta(self):
         path,_=QFileDialog.getOpenFileName(self,"Select trusted category delta","","JSON (*.json)")
         if not path:return
