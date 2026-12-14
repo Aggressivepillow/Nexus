@@ -86,6 +86,22 @@ def survey_board(kb):
     return '\n'.join(lines)
 
 
+def survey_notices(kb,profile):
+    """Optional reminder candidates, keyed by survey state and update."""
+    words=set(re.findall(r'[a-z]+',profile.get('goal','').casefold()))
+    if not words & {'exploration','explore','survey','scouting'}:return {}
+    with kb.connect() as db:
+        tables(db)
+        rows=db.execute("""SELECT id,version,location,state,updated FROM survey_register
+          WHERE state='visited' OR (state='planned' AND lower(location)=lower(?))
+          ORDER BY CASE state WHEN 'visited' THEN 0 ELSE 1 END,id LIMIT 3""",
+          (profile.get('location',''),)).fetchall()
+    return {f'survey:{ident}:{state}:{updated}':
+            f'Manual survey #{ident}: {name} [{version}] is {state}. '+
+            ('Review and record your findings.' if state=='visited' else 'Review objective and verify location in game before proceeding.')
+            for ident,version,name,state,updated in rows}
+
+
 def next_steps(kb):
     from .intelligence import preferences
     from .briefing import goal_guidance
