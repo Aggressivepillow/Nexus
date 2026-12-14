@@ -16,7 +16,7 @@ def name(value):
     return label(value)
 
 
-def repair_plan(obj):
+def repair_plan(obj,*,stock=None,demands=None):
     """Exact subset search under entered repair time/material constraints.
 
     A system is ready iff its condition meets its entered threshold and every
@@ -47,6 +47,13 @@ def repair_plan(obj):
         cost=number(row['materials'],0,1e9);weight=number(row['weight'],0,1e6)
         seen[key]=len(spec)
         spec.append((n,predicted,minimum,target,duration,cost,weight,deps))
+    if stock is not None:
+        if not isinstance(stock,dict) or not 1<=len(stock)<=16 or not isinstance(demands,dict) or set(demands)!={s[0] for s in spec}:
+            raise ValueError('Enter 1–16 material types and a material-use map for every system.')
+        for k,v in stock.items():name(k);number(v,0,1e9)
+        for n,row in demands.items():
+            if not isinstance(row,dict) or not set(row)<=set(stock):raise ValueError('Unknown repair material.')
+            for v in row.values():number(v,0,1e9)
     candidates=[i for i,s in enumerate(spec) if s[3]>s[1]]
     def evaluate(chosen):
         chosen=set(chosen);ready=set()
@@ -60,6 +67,7 @@ def repair_plan(obj):
         for subset in combinations(candidates,count):
             duration=sum(spec[i][4] for i in subset);cost=sum(spec[i][5] for i in subset)
             if duration>budget or cost>materials:continue
+            if stock is not None and any(sum(demands[spec[i][0]].get(k,0) for i in subset)>qty for k,qty in stock.items()):continue
             score,ready=evaluate(subset)
             rank=(-score,duration,cost,count,subset)
             if best is None or rank<best[0]:best=(rank,ready)
@@ -73,18 +81,27 @@ def repair_plan(obj):
                        for i,s in enumerate(spec)]}
 
 
-def render(obj):
-    r=repair_plan(obj)
+def render(obj,*,stock=None,demands=None):
+    r=repair_plan(obj,stock=stock,demands=demands)
     lines=['Manual degradation and repair plan — linear entered wear rates and readiness thresholds, not game physics.',
            f"Weighted readiness: {r['baseline_score']:g} → {r['final_score']:g}; repair time {r['minutes']:g} min; material units {r['materials']:g}.",
            'Selected repair actions: '+(', '.join(r['repairs']) or 'none')]
     for s in r['systems']:
         lines.append(f"{s['name']}: estimated {s['estimated_condition']:g}% → {s['after_repair']:g}%; {'ready' if s['initial_ready'] else 'not ready'} → {'ready' if s['final_ready'] else 'not ready'}")
+    if stock is not None:
+        for k,qty in stock.items():
+            used=sum(demands[n].get(k,0) for n in r['repairs'])
+            lines.append(f'{k}: {used:g} used / {qty:g} declared; {qty-used:g} remaining.')
     lines.append('Assumes entered repairs are feasible, restore stated condition and occur after the wear interval. Verify tools, access, material units, actual component state and repair mechanics in game.')
     return '\n'.join(lines)
 
 
 def command(kb,verb,args):
+    if verb=='/repair-material-plan':
+        if len(args)!=1:raise ValueError('Use /repair-material-plan JSON scenario.')
+        obj=decode(args[0])
+        if not isinstance(obj,dict) or set(obj)!={'scenario','stock','demands'} or not isinstance(obj['stock'],dict):raise ValueError('Expected scenario, stock and demands.')
+        return render(obj['scenario'],stock=obj['stock'],demands=obj['demands'])
     if verb!='/repair-plan':return None
     if len(args)!=1:raise ValueError('Use /repair-plan JSON scenario.')
     return render(decode(args[0]))
