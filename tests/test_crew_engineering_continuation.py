@@ -104,6 +104,42 @@ class CrewEngineeringTests(unittest.TestCase):
         self.assertIn('matching role/state declarations',' '.join(overlap_report(local,remote[:1])))
         self.assertEqual(objective_overlaps(local,[('Peer A',[[1,'Other','pilot','planned',100]])]),[])
 
+    def test_integrated_crew_briefing_readonly_and_peer_disagreement(self):
+        from sc_copilot.intelligence import route_question
+        command(self.receiver,'/crew-set Pilot | Private player')
+        command(self.receiver,'/crew-ready Pilot | ready')
+        command(self.receiver,'/crew-objective-add Survey moon | Pilot')
+        command(self.receiver,'/crew-objective-add Repair ship | Engineer')
+        command(self.source,'/crew-objective-add Survey moon | Gunner')
+        command(self.source,'/crew-objective-state 1 | active')
+        accept(self.receiver,packet(self.source,self.private,self.group,'Private sender',share_objectives=True),self.group,self.public)
+        before=command(self.receiver,'/crew-objectives')
+        report=command(self.receiver,'/crew-operation-briefing')
+        for phrase in ('Local open objectives: 2 (0 active, 2 planned)','ready 1, unassigned 1','1/1 within time window','role/state disagreements: 1','REVIEW: resolve potential shared objective disagreements'):
+            self.assertIn(phrase,report)
+        self.assertLess(report.index('Repair ship'),report.index('Survey moon'))
+        self.assertNotIn('Private player',report)
+        self.assertNotIn('Private sender',report)
+        self.assertEqual(before,command(self.receiver,'/crew-objectives'))
+        self.assertIn('Offline advisor (/crew-operation-briefing)',route_question(self.receiver,'brief me on crew objectives',{}))
+        with patch('sc_copilot.crew_objectives.time.time',return_value=__import__('time').time()+3601):
+            report=command(self.receiver,'/crew-operation-briefing')
+        self.assertIn('0/1 within time window',report)
+        self.assertIn('role/state disagreements: 0',report)
+        self.assertIn('role readiness unknown or stale',report)
+
+    def test_integrated_crew_briefing_empty_and_bounded(self):
+        from sc_copilot.crew_objectives import operation_briefing
+        self.assertIn('operational coverage is unknown',operation_briefing(self.receiver))
+        with self.receiver.connect() as db:
+            self.assertIsNone(db.execute("SELECT 1 FROM sqlite_master WHERE name='crew_objectives'").fetchone())
+        for i in range(12):
+            command(self.receiver,f'/crew-objective-add Task {i} | Pilot')
+        report=operation_briefing(self.receiver)
+        self.assertIn('12 (0 active, 12 planned)',report)
+        self.assertIn('2 additional local objectives',report)
+        self.assertIn('unassigned 12',report)
+
     def test_completed_objectives_not_shared(self):
         command(self.source,'/crew-objective-add Survey moon | pilot')
         command(self.source,'/crew-objective-state 1 | active')
