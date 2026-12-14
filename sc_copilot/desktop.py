@@ -54,6 +54,8 @@ class Window(QWidget):
         self.global_voice=GlobalVoiceHotkey()
         self.wake_deadline=0
         self.conversation_deadline=0; self.wake_capture=False; self.pending_voice=None
+        from .voice_review import TranscriptGate
+        self.transcript_gate=TranscriptGate();self.transcription_generation=None
         self.dialogue_queue=[]; self.dialogue_deadline=0
         self.context = 'Monitoring disabled.'
         self.worker = None
@@ -1049,6 +1051,7 @@ class Window(QWidget):
         if not self.whisper_path.text().strip():self.voice_status.setText('Select a local Whisper model first.');return
         self.conversation_deadline=time.monotonic()+600;self.conversation_timer.start();self.conversation_tick()
     def disarm_conversation(self):
+        self.transcript_gate.cancel()
         self.conversation_deadline=0;self.conversation_timer.stop();self.wake_capture=False;self.pending_voice=None;self.stop_wake()
         if self.recorder.stream is not None:
             self.timer.stop()
@@ -1122,9 +1125,12 @@ class Window(QWidget):
         except Exception as exc:self.voice_status.setText('Recording failed: '+type(exc).__name__); return
         self.voice_status.setText('Transcribing locally…'); path=self.whisper_path.text().strip()
         threads=1 if preferences(self.kb).get('workload')=='gameplay' else 2
+        self.transcription_generation=self.transcript_gate.generation
         self.voice_worker=Worker(lambda:self.transcriber.transcribe(pcm,path,cpu_threads=threads)); self.voice_worker.done.connect(self.transcript); self.voice_worker.finished.connect(self.release_voice_worker); self.voice_worker.start()
     def release_voice_worker(self):
         worker=self.voice_worker; self.voice_worker=None
+        current=self.transcript_gate.current(self.transcription_generation);self.transcription_generation=None
+        if not current:self.pending_voice=None
         if worker:worker.operation=None; worker.deleteLater()
         if self.pending_voice is not None:
             text=self.pending_voice;self.pending_voice=None
@@ -1133,6 +1139,7 @@ class Window(QWidget):
                 self.question.setText(text);self.ask()
             elif self.isVisible():self.review_voice_text(text)
     def transcript(self,text):
+        if not self.transcript_gate.current(self.transcription_generation):return
         auto=self.wake_capture and self.conversation_deadline>time.monotonic();self.wake_capture=False
         if text.startswith('Operation failed:'):self.disarm_conversation();self.voice_status.setText(text); return
         if not text:self.voice_status.setText('No speech detected.'); return
@@ -1326,7 +1333,9 @@ class Window(QWidget):
 
     def show_reply(self,text):
         self.output.appendPlainText(text)
-        if self.speak_replies.isChecked():self.speak(text)
+        if self.speak_replies.isChecked():
+            from .voice_review import reply_for_speech
+            self.speak(reply_for_speech(text))
     def import_kb(self):
         path,_=QFileDialog.getOpenFileName(self,'Import snapshot','','Knowledge (*.json *.zip)')
         if path and QMessageBox.question(self,'Replace knowledge?','Import this trusted local snapshot without an independently verified checksum? Existing knowledge and rollback history will be replaced; player data is retained.')==QMessageBox.StandardButton.Yes:
