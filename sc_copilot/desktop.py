@@ -1375,16 +1375,18 @@ class Window(QWidget):
         if self.run_job(lambda:f'Queued delta applied: {apply_delta(self.kb,path,digest)} replacement records.',self.diagnostics.setPlainText):
             self.delta_timer.stop();self.pending_delta=None
     def schedule_acquisition(self,*,recurring=False):
-        from .scheduled_refresh import validate,ARCHIVES
+        from .scheduled_refresh import validate_batch,ARCHIVES
         if self.pending_acquisition is not None:
             self.diagnostics.setPlainText('One acquisition already scheduled. Cancel it first.');return
-        category,ok=QInputDialog.getText(self,'Schedule reviewed acquisition','Category: ships, locations, missions, items_TYPE, commodities_index, lifeforms, galactapedia_index or comm_links_index:',text='lifeforms')
+        category,ok=QInputDialog.getText(self,'Schedule reviewed acquisition','Comma-separated targets (1–8): ships, locations, missions, items_TYPE, commodities_index, lifeforms, galactapedia_index, comm_links_index:',text='lifeforms')
         if not ok:return
         category=category.strip();version=''
-        if category not in ARCHIVES:
+        if not all(name.strip() in ARCHIVES for name in category.split(',')):
             version,ok=QInputDialog.getText(self,'Schedule reviewed acquisition','Exact Wiki game-version code:')
             if not ok:return
-        try:category,version=validate(category,version)
+        try:
+            targets=validate_batch(category,version)
+            category=','.join(name for name,_ in targets);version=version.strip()
         except ValueError as exc:self.diagnostics.setPlainText(str(exc));return
         minutes,ok=QInputDialog.getInt(self,'Schedule reviewed acquisition','Interval (minutes), first acquisition after one interval:' if recurring else 'Delay before idle acquisition (minutes):',1440 if recurring else 60,60 if recurring else 1,10080)
         if not ok:return
@@ -1408,8 +1410,8 @@ class Window(QWidget):
         if self.acquisition_repeat and Path(path).exists():
             self.diagnostics.setPlainText('Recurring acquisition waiting: move or remove the existing proposal after review. No download started.')
             return
-        from .scheduled_refresh import export
-        if self.run_job(lambda:export(self.kb,category,version,path),self.diagnostics.setPlainText):
+        from .scheduled_refresh import export_batch
+        if self.run_job(lambda:export_batch(self.kb,category,version,path),self.diagnostics.setPlainText):
             if self.acquisition_repeat:
                 self.pending_acquisition=(category,version,path,time.monotonic()+self.acquisition_repeat*60)
             else:
