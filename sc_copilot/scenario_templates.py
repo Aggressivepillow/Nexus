@@ -12,6 +12,18 @@ TEMPLATES={'/crew-assignment':CREW,'/crew-contingencies':CREW,'/expedition-plan'
            '/operation-review':{'crew':CREW,'expedition':EXPEDITION},'/repair-plan':REPAIR,'/weapon-compare':WEAPON}
 
 
+# Synthetic placeholders only. These are not observed prices, fits or performance.
+CCU={'currency':'USD','start':'Example A','target':'Example B','credit':0,
+     'ships':[{'name':'Example A','value':50},{'name':'Example B','value':100}],
+     'upgrades':[{'from':'Example A','to':'Example B','price':50,'kind':'credit-eligible','confirmed':False}]}
+PRACTICE={'version':'replace-with-exact-patch','ship':'Example ship','test':'Example trial','baseline':'Stock','variant':'Candidate',
+          'metrics':['fuel_used'],'pairs':[{'baseline':{'fuel_used':10},'variant':{'fuel_used':10}} for _ in range(3)]}
+MARKET={'capacity':2,'budget':20,'scenarios':[{'name':n,'fees':0,'items':[{'name':'Example commodity','buy':10,'sell':s,'stock':2,'demand':2}]} for n,s in [('Example normal',15),('Example adverse',10)]]}
+TEMPLATES.update({'/ccu-chain':CCU,'/practice-compare':PRACTICE,'/cargo-risk':MARKET,
+                  '/repair-material-plan':{'scenario':REPAIR,'stock':{'Example material':2},'demands':{'Example power':{'Example material':2}}},
+                  '/expedition-contingencies':{'scenario':EXPEDITION,'alternatives':[{'name':'Example closure','closed_legs':[['Example A','Example B']],'closed_refuel':[],'fuel_percent':100,'task_net':{}}]}})
+
+
 def example(verb):
     obj=TEMPLATES.get(verb)
     return json.dumps(deepcopy(obj),indent=2,ensure_ascii=False) if obj is not None else ''
