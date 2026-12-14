@@ -58,3 +58,21 @@ def command(kb,verb,args):
         if len(args)!=3:raise ValueError('Use /hangar-availability-set ID | available/unavailable/unknown | validity minutes.')
         return record(kb,*args)
     return None
+
+
+def expiry_notices(kb,ship,*,now=None):
+    """Reminder only for matching unexpired available declarations nearing expiry."""
+    if not ship:return {}
+    now=time.time() if now is None else now
+    with kb.connect() as db:
+        db.execute('BEGIN')
+        states=current(db,now=now)
+        if not states:return {}
+        rows=db.execute('SELECT id,name FROM hangar WHERE lower(name)=lower(?) ORDER BY id LIMIT 1000',(ship,)).fetchall()
+    result={}
+    for ident,name in rows:
+        entry=states.get(ident)
+        if entry and entry[0]=='available' and 0<entry[2]-now<=300:
+            result[f'availability:{ident}:{entry[1]}:{entry[2]}']=f'Manual availability declaration for {name} (hangar #{ident}) expires within five minutes. Recheck actual status in game.'
+            if len(result)>=3:break
+    return result
