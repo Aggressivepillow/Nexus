@@ -106,24 +106,40 @@ def command(kb, verb, args):
 
 
 def import_hangar(kb, path):
-    """Accept a normalized local export only; never log in or scrape RSI."""
-    path=Path(path)
-    if path.stat().st_size>4*1024*1024: raise ValueError('Hangar export exceeds 4 MiB.')
-    data=json.loads(path.read_text(encoding='utf-8-sig'))
+    """Normalized local imports only. v2 declares minimum counts, never ownership proof."""
+    from .core import strict_small_json
+    from collections import Counter
+    with Path(path).open('rb') as source:raw=source.read(4*1024*1024+1)
+    if len(raw)>4*1024*1024:raise ValueError('Hangar export exceeds 4 MiB.')
+    data=strict_small_json(raw.decode('utf-8-sig'))
     if not isinstance(data,dict) or not isinstance(data.get('ships'),list) or len(data['ships'])>1000:
         raise ValueError('Expected a normalized JSON object with a ships array (up to 1000).')
-    ships=[]
+    v2=data.get('format')=='sc-copilot-hangar-v2'
+    counts=Counter();names={}
     for entry in data['ships']:
-        if isinstance(entry,str): name=entry
-        elif isinstance(entry,dict) and isinstance(entry.get('name'),str): name=entry['name']
-        else: raise ValueError('Each ship must be a name or object with a name.')
-        ships.append(label(name))
+        if v2:
+            if not isinstance(entry,dict) or set(entry)!={'name','quantity'} or not isinstance(entry['name'],str) or type(entry['quantity']) is not int or not 1<=entry['quantity']<=1000:
+                raise ValueError('v2 requires name and integer quantity (1–1000).')
+            name=label(entry['name']);qty=entry['quantity']
+        else:
+            if isinstance(entry,str):name=label(entry)
+            elif isinstance(entry,dict) and isinstance(entry.get('name'),str):name=label(entry['name'])
+            else:raise ValueError('Each ship must be a name or object with a name.')
+            qty=1
+        key=name.casefold();names.setdefault(key,name)
+        if v2 and key in counts:raise ValueError('Duplicate v2 ship name; combine quantities explicitly.')
+        counts[key]=qty
+    if sum(counts.values())>1000:raise ValueError('Import exceeds 1000 declared units.')
+    location='Imported pledge; in-game location unknown'
     with kb.connect() as db:
+        db.execute('BEGIN IMMEDIATE')
         db.execute('CREATE TABLE IF NOT EXISTS hangar (id INTEGER PRIMARY KEY, name TEXT NOT NULL, location TEXT NOT NULL)')
-        added=0
-        for name in ships:
-            if db.execute('SELECT 1 FROM hangar WHERE name=? COLLATE NOCASE AND location=?',(name,'Imported pledge; in-game location unknown')).fetchone(): continue
-            db.execute('INSERT INTO hangar(name,location) VALUES (?,?)',(name,'Imported pledge; in-game location unknown'));added+=1
+        existing=Counter(n.casefold() for n, in db.execute('SELECT name FROM hangar WHERE location=?',(location,)))
+        added=sum(max(0,n-existing[k]) for k,n in counts.items())
+        if db.execute('SELECT count(*) FROM hangar').fetchone()[0]+added>1000:raise ValueError('Hangar limit of 1000 rows would be exceeded.')
+        for key,qty in counts.items():
+            db.executemany('INSERT INTO hangar(name,location) VALUES (?,?)',[(names[key],location)]*max(0,qty-existing[key]))
+    if v2:return f'Imported {added} additional declared ship units. Existing higher counts retained; no deletion, availability or account verification.'
     return f'Imported {added} distinct ship names. Ownership, quantities, availability and native exporter compatibility are not verified.'
 
 
