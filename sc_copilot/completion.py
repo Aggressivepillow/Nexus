@@ -200,5 +200,9 @@ def local_notices(kb,now=None):
     notices.update(survey_notices(kb,p))
     from .expedition_register import notices as expedition_notices
     notices.update(expedition_notices(kb))
+    with kb.connect() as db:
+        if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='mission_board'").fetchone():
+            for ident,title,changed in db.execute("SELECT id,name,changed FROM mission_board WHERE state='active' ORDER BY changed DESC,id DESC LIMIT 5"):
+                notices[f'mission:{ident}:{changed}']=f'Active manual mission reminder: {title[:100]}. Review objectives and confirm current eligibility in game.'
     from .notice_policy import prioritized
     return prioritized(notices)
