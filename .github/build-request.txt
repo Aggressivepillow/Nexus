@@ -1,3 +1,3 @@
-Batch: vendor-neutral GPU residency and AI evaluation
-Source: 766302919f69dde88fc2d7210deb0815245e5381
-Expected regression tests: 315
+Batch: dual AMD GPU managed inference and model lifecycle
+Source: eaa18d635fb01db89ac650b7ce01c8fff4c95ecb
+Expected regression tests: 322
