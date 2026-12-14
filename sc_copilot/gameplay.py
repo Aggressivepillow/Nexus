@@ -216,6 +216,10 @@ def command(kb, question):
         if verb=='/database-check' and not args:
             from .integrity import check
             return check(kb)
+        if verb in ('/creature','/npc'):
+            from .lifeform_index import lookup
+            if len(args)!=1:raise ValueError('Use '+verb+' name or search terms.')
+            return lookup(kb,'creatures' if verb=='/creature' else 'npcs',args[0])
         if verb=='/knowledge-search':
             if len(args)!=3:raise ValueError('Use /knowledge-search category | exact version | search terms')
             category,version,query=args
