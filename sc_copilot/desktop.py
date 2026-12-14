@@ -1053,13 +1053,24 @@ class Window(QWidget):
         if worker:worker.operation=None; worker.deleteLater()
         if self.pending_voice is not None:
             text=self.pending_voice;self.pending_voice=None
-            if self.conversation_deadline>time.monotonic() and self.isVisible():self.question.setText(text);self.ask()
+            from .voice_review import auto_allowed
+            if auto_allowed(text,self.question.text(),armed=self.conversation_deadline>time.monotonic(),visible=self.isVisible(),busy=self.worker is not None):
+                self.question.setText(text);self.ask()
+            elif self.isVisible():self.review_voice_text(text)
     def transcript(self,text):
         auto=self.wake_capture and self.conversation_deadline>time.monotonic();self.wake_capture=False
         if text.startswith('Operation failed:'):self.disarm_conversation();self.voice_status.setText(text); return
         if not text:self.voice_status.setText('No speech detected.'); return
-        if auto and not text.lstrip().startswith('/'):
+        from .voice_review import auto_allowed
+        if not self.isVisible():return
+        if auto_allowed(text,self.question.text(),armed=auto,visible=True,busy=self.worker is not None):
             self.pending_voice=text;self.voice_status.setText('Hands-free question recognized; submitting locally.');return
+        self.review_voice_text(text)
+
+    def review_voice_text(self,text):
+        if self.question.text().strip():
+            text,ok=QInputDialog.getMultiLineText(self,'Review transcription','An existing question is preserved unless you explicitly replace it. Cancel to keep the original.',text)
+            if not ok:self.voice_status.setText('Original question retained.');return
         self.question.setText(text); self.tabs.setCurrentIndex(0); self.question.setFocus(); self.voice_status.setText('Review transcription and press Ask to send.')
     def speak(self,text,persona=None,sequence=False):
         if self.wake_armed or self.recorder.stream is not None or (self.voice_worker and self.voice_worker.isRunning()):return
