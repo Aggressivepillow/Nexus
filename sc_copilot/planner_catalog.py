@@ -160,6 +160,12 @@ ENTRIES = (
     Entry('Hangar and historical earnings comparison', '/hangar-recommend', 'exact patch | cargo | any', 'Crew & player records', 'Local advisor'),
     Entry('Integrated crew and expedition readiness review', '/operation-review', 'JSON scenario', 'Crew & player records', 'Local advisor'),
     Entry('Prioritize exact-patch knowledge acquisition', '/patch-priorities', 'exact patch', 'Knowledge & exploration', 'Local advisor'),
+    Entry('Save reviewed expedition', '/expedition-save', 'Name | destination | JSON scenario', 'Navigation & fuel', 'Changes local records'),
+    Entry('Saved expedition board', '/expedition-list', '', 'Navigation & fuel', 'Local advisor'),
+    Entry('Review saved expedition progress', '/expedition-show', 'Name', 'Navigation & fuel', 'Local advisor'),
+    Entry('Start or abandon expedition', '/expedition-state', 'Name | start', 'Navigation & fuel', 'Changes local records'),
+    Entry('Confirm next expedition step', '/expedition-confirm', 'Name | 1', 'Navigation & fuel', 'Changes local records'),
+    Entry('Remove saved expedition', '/expedition-remove', 'Name', 'Navigation & fuel', 'Changes local records'),
 )
 
 CATEGORIES = tuple(sorted({e.category for e in ENTRIES}))
