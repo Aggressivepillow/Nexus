@@ -1,3 +1,3 @@
-Batch: voice review, complex scenario examples and portable settings recovery
-Source: 3f028f1d825fd69575194009a79ab6fe4d043b44
-Expected regression tests: 409
+Batch: provider detail provenance and local conversational access
+Source: 58180fac035bea6b5dcb2e5fb35af45e4e5609e0
+Expected regression tests: 420
