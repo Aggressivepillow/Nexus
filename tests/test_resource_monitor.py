@@ -47,7 +47,7 @@ class ResourceMonitorTests(unittest.TestCase):
     def test_managed_inference_uses_fresh_pressure(self):
         monitor=SessionMonitor()
         monitor.add(sample(cpu=92),PROFILE)
-        with patch('sc_copilot.model_policy.installed',return_value=MODELS),patch('sc_copilot.resource_monitor.collect',side_effect=AssertionError('fresh sample should be reused')):
+        with patch('sc_copilot.model_policy.installed',return_value=MODELS),patch('sc_copilot.model_diagnostics.residency',return_value={'models':[]}),patch('sc_copilot.resource_monitor.collect',side_effect=AssertionError('fresh sample should be reused')):
             choice,_=resolve(PROFILE,monitor)
             self.assertEqual(choice[1],'light')
             monitor.add(sample(cpu=99),PROFILE)
