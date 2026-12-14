@@ -27,6 +27,16 @@ class MissionEconomyTests(unittest.TestCase):
     def test_cargo(self):
         obj={'capacity':5,'budget':30,'fees':2,'items':[dict(name='A',buy=10,sell=20,stock=5,demand=5),dict(name='B',buy=4,sell=9,stock=5,demand=5)]}
         r=cargo(obj);self.assertIn('1 SCU A, 4 SCU B',r);self.assertIn('net 28',r);obj['fees']=30;self.assertIn('no profitable purchase',cargo(obj));obj['items'][1]['stock']=True;self.assertRaises(ValueError,cargo,obj)
+    def test_cargo_profitability_and_capital_metrics(self):
+        obj={'capacity':8,'budget':30,'fees':2,'items':[dict(name='A',buy=10,sell=20,stock=1,demand=1),dict(name='B',buy=4,sell=9,stock=4,demand=4)]}
+        r=cargo(obj)
+        for text in ('Gross estimated proceeds 56','total capital committed 28','remaining budget 2','unused cargo 3 SCU','break-even proceeds 28','return on committed capital 100.00%','net sales margin 50.00%'):
+            self.assertIn(text,r)
+        obj['fees']=30
+        r=cargo(obj)
+        for text in ('no profitable purchase','total capital committed 0','remaining budget 30','unused cargo 8 SCU','return on committed capital not applicable','net sales margin not applicable'):
+            self.assertIn(text,r)
+
     def test_equipment_budget(self):
         obj={'ship':'Test','days':30,'budget':30,'groups':[dict(port=n,kind='Shield',candidates=[dict(item='A',score=1),dict(item='B',score=3)]) for n in ('L','R')]}
         r=equipment_budget(self.kb,obj);self.assertIn('score 4',r);self.assertIn('30.00',r);obj['budget']=19;self.assertIn('No complete',equipment_budget(self.kb,obj));obj['groups'][0]['candidates'][0]['item']='invalid';self.assertRaises(ValueError,equipment_budget,self.kb,obj)
