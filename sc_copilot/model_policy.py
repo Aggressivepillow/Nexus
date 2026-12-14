@@ -1,0 +1,64 @@
+"""Estimated resource policy; no claim of reserved memory or guaranteed GPU placement."""
+import re
+from .core import NoRedirect,strict_small_json
+import urllib.request
+
+GIB=1024**3
+MODELS={'light':('qwen2.5:3b',4),'balanced':('qwen2.5:7b',7),
+        'quality':('qwen2.5:14b',12),'deep':('qwen2.5:32b',24)}
+MODES=('offline','light','balanced','quality','deep')
+DEFAULTS={'workload':'manual','ram_reserve':'16','vram_reserve':'6','vram_total':'16',
+          'gpu_adapter':'','cpu_threads':'4','gpu_layers':'-1','hybrid':'off'}
+
+def installed(*,opener=None):
+    opener=opener or urllib.request.build_opener(urllib.request.ProxyHandler({}),NoRedirect())
+    with opener.open('http://127.0.0.1:11434/api/tags',timeout=5) as response:
+        raw=response.read(2*1024*1024+1)
+    if len(raw)>2*1024*1024:raise ValueError('Model inventory too large')
+    data=strict_small_json(raw.decode('utf-8'))
+    if not isinstance(data,dict) or not isinstance(data.get('models'),list) or len(data['models'])>512:
+        raise ValueError('Invalid model inventory')
+    return {m['name']:m['size'] for m in data['models'] if isinstance(m,dict) and isinstance(m.get('name'),str)
+            and type(m.get('size')) is int and 0<m['size']<=2**44}
+
+def choose(profile,available,devices,models,cpu=None):
+    """Pick an installed bounded model, or offline. Estimates are not enforcement."""
+    p={**DEFAULTS,**profile}
+    workload=p['workload'];maximum=p.get('performance','light')
+    if workload not in ('gameplay','desktop') or maximum not in MODES:raise ValueError('Invalid managed workload')
+    cap=min(MODES.index(maximum),2 if workload=='gameplay' else 4)
+    if cpu is not None:
+        if cpu>=95:cap=min(cap,1)
+        elif cpu>=85:cap=min(cap,2)
+    reserve=int(p['ram_reserve'])*GIB
+    vram=int(p['vram_total'])*GIB
+    vreserve=int(p['vram_reserve'])*GIB
+    adapter=p['gpu_adapter'].lower()
+    matches=[d for d in devices if d['adapter']==adapter] if adapter else devices
+    # Do not guess which GPU is used if an iGPU and dGPU are both visible.
+    device=matches[0] if len(matches)==1 else None
+    gpu_free=max(0,vram-device['dedicated_used_bytes']-vreserve) if device else None
+    if device and device['busiest_engine_percent'] is not None and device['busiest_engine_percent']>=90:
+        cap=min(cap,1)
+    if available is None or available<=reserve:return None,'RAM headroom unavailable or below reservation'
+    ram_free=available-reserve
+    hybrid=workload=='desktop' and p['hybrid']=='on'
+    layers=int(p['gpu_layers']);threads=int(p['cpu_threads'])
+    for mode in reversed(MODES[1:cap+1]):
+        name,estimate=MODELS[mode]
+        if name not in models:continue
+        need=max(estimate*GIB,models[name]+2*GIB)
+        if need>ram_free:continue
+        if gpu_free is not None and need<=gpu_free and layers!=0:
+            return (name,mode,threads,layers),'estimated RAM and dedicated GPU headroom'
+        if hybrid and layers>=0 and (layers==0 or (gpu_free is not None and gpu_free>=2*GIB)):
+            return (name,mode,threads,layers),'explicit desktop CPU/hybrid allocation; actual memory placement unverified'
+    return None,'no installed model fits estimated headroom; select adapter or lower reservations only after checking hardware'
+
+def resolve(profile):
+    from .core import available_memory_bytes
+    from .resources import system_cpu
+    from .wddm import sample
+    try:return choose(profile,available_memory_bytes(),sample(),installed(),system_cpu())
+    except (OSError,ValueError,TypeError,KeyError,RecursionError):
+        return None,'resource or local model inventory unavailable'
