@@ -127,6 +127,7 @@ class CrewEngineeringTests(unittest.TestCase):
         class Socket:
             def __enter__(self):return self
             def __exit__(self,*args):return False
+            def settimeout(self,seconds):pass
             def sendall(self,raw):pass
         clock=Clock()
         with patch('sc_copilot.crew_sync.time.monotonic',side_effect=lambda:clock.now), \
@@ -135,6 +136,37 @@ class CrewEngineeringTests(unittest.TestCase):
         self.assertEqual(clock.waits,[1,2,1])
         self.assertIn('1 sent, 2 connection failures',report)
         self.assertIn('1 recovered interruptions',report)
+
+    def test_sync_cancelled_during_snapshot_generation(self):
+        from threading import Event
+        stop=Event()
+        def cancelled(*args,**kwargs):
+            stop.set()
+            return b'fixture'
+        with patch('sc_copilot.crew_sync.packet',side_effect=cancelled), \
+             patch('sc_copilot.crew_sync.socket.create_connection') as connection:
+            report=transmit(self.source,'127.0.0.1',self.private,self.group,'Alice',stop)
+        connection.assert_not_called()
+        self.assertIn('End: cancelled; 0 attempts',report)
+
+    def test_sync_delivery_diagnostics(self):
+        class Clock:
+            now=0
+            def is_set(self):return False
+            def wait(self,seconds):self.now+=seconds
+        class Socket:
+            def __init__(self,fail=False):self.fail=fail
+            def __enter__(self):return self
+            def __exit__(self,*args):return False
+            def settimeout(self,seconds):pass
+            def sendall(self,raw):
+                if self.fail:raise OSError('send failed')
+        clock=Clock()
+        with patch('sc_copilot.crew_sync.time.monotonic',side_effect=lambda:clock.now), \
+             patch('sc_copilot.crew_sync.socket.create_connection',side_effect=[OSError(),Socket(True),Socket()]):
+            report=transmit(self.source,'127.0.0.1',self.private,self.group,'Alice',clock,seconds=30,interval=1,max_attempts=3)
+        for phrase in ('1 sent, 2 connection failures','1 recovered interruptions','End: attempt limit; 3 attempts','1 connect failures, 1 send failures','longest unsuccessful streak 2','trailing unsuccessful streak 0','Receiver acceptance not confirmed'):
+            self.assertIn(phrase,report)
 
     def scenario(self):
         return {'baseline':{'power':10,'cooling':8,'seconds':1,'heat':3,'shield':0,
