@@ -126,8 +126,11 @@ class LiveTelemetryTests(unittest.TestCase):
             cls,_=live.schema(path);frame=cls();frame.vehicle.state.health=.5
             all_streams=[Stream([]),Stream([]),Stream([frame]),Stream([])]
             streams=iter(all_streams);clock=Clock();state=live.LiveState()
+            from unittest.mock import Mock
+            history=Mock()
             with patch('sc_copilot.live_telemetry.time.monotonic',side_effect=lambda:clock.now),patch('grpc.insecure_channel',return_value=Channel()) as connect:
-                live.monitor(path,clock,state,max_seconds=30)
+                live.monitor(path,clock,state,max_seconds=30,history=history)
+            history.record.assert_called_once_with(live.schema(path)[1],{'hull_pct':50.0})
             self.assertEqual(clock.waits,[1,2,1,1])
             self.assertEqual(connect.call_count,4)
             self.assertTrue(all(s.cancelled for s in all_streams))
