@@ -83,6 +83,17 @@ def pack_sections(system,required,sections,ctx,predict):
     return required+''.join(parts),included
 
 
+def validate_local_model(model):
+    """Reject invalid and explicitly cloud-labelled model identifiers.
+    Name validation is not attestation of the Ollama server's runtime configuration.
+    """
+    if not isinstance(model,str) or not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_.:/-]{0,127}',model) or '://' in model:
+        raise ValueError('Invalid Ollama model identifier.')
+    if re.search(r'(?:^|[/:._-])cloud(?:$|[/:._-])',model,re.I):
+        raise ValueError('Cloud-labelled models are disabled in this local-first preview.')
+    return model
+
+
 class Ollama:
     def __init__(self, model='qwen2.5:3b', performance='light'):
         from .intelligence import PROFILES
@@ -91,6 +102,7 @@ class Ollama:
     def chat(self, messages):
         ctx, predict, keep = self.performance
         if not ctx: raise OSError('Knowledge-only mode')
+        validate_local_model(self.model)
         messages = bounded_prompt(messages,ctx,predict)
         body = json.dumps({'model': self.model, 'messages': messages, 'stream': False, 'options': {'num_ctx':ctx,'num_predict':predict,'temperature':0.2}, 'keep_alive':keep}).encode()
         req = urllib.request.Request('http://127.0.0.1:11434/api/chat', data=body, headers={'Content-Type':'application/json'})
@@ -442,6 +454,7 @@ def answer(question, knowledge, provider, context=''):
             if omitted:result+='\n\nContext budget omitted '+str(omitted)+' optional evidence/history section(s).'
     except (OSError, ValueError, KeyError) as exc:
         if profile.get('performance')=='offline' or (adaptive_notice and provider is None):status='Knowledge-only mode.'
+        elif isinstance(exc,ValueError) and str(exc)=='Cloud-labelled models are disabled in this local-first preview.':status=str(exc)
         elif isinstance(exc,ValueError) and str(exc)=='Prompt exceeds conservative input budget':status='Local prompt exceeds the selected context budget; shorten the question or select a larger performance profile.'
         else:status=f'Local model unavailable ({type(exc).__name__}).'
         result = f'{status} Offline search results only:\n{evidence or "No matching records. Import the knowledge snapshot."}'
