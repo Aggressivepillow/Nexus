@@ -57,7 +57,12 @@ class SessionMonitor:
             if key!=self._key:self._level=0;self._healthy=0;self._rows.clear();self._key=key
             if level>=self._level:self._level=level;self._healthy=0
             else:
-                self._healthy+=1
+                # Missing readings cannot establish recovery from pressure.
+                selected=profile.get('gpu_adapter','').lower()
+                known=sample.get('ram_bytes') is not None and sample.get('cpu_percent') is not None
+                if selected and profile.get('gpu_bound')=='on':
+                    known=known and any(g['adapter']==selected and g.get('dedicated_used_bytes') is not None and g.get('busiest_engine_percent') is not None for g in sample.get('adapters',[]))
+                self._healthy=self._healthy+1 if known else 0
                 if self._healthy>=2:self._level=max(level,self._level-1);self._healthy=0
             row={'sample':sample,'stamp':stamp,'level':self._level,'reasons':reasons}
             self._rows.append(row)
