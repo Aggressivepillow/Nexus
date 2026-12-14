@@ -117,6 +117,11 @@ def recommend(kb,include_registers=True):
         planned=db.execute("SELECT name FROM mission_board WHERE state='planned' ORDER BY created LIMIT 5").fetchall()
     if active:lines.append('Review active mission objectives: '+', '.join(n for n, in active))
     elif planned:lines.append('Review planned missions: '+', '.join(n for n, in planned))
+    if include_registers:
+        from .operational_context import snapshot
+        active_expeditions=[e for e in snapshot(kb)['expeditions'] if e['state']=='active']
+        for e in active_expeditions:
+            lines.append(f"Active manual expedition {e['name']}: review step {e['confirmed_steps']+1}; planned action {e['next_planned_action'] or 'unknown'}. Verify actual conditions before confirming.")
     if include_registers and p.get('ship') and p.get('goal'):
         from .ship_advisor import readiness,ROLES
         words=set(re.findall(r'[a-z]+',p['goal'].casefold()))
@@ -180,7 +185,7 @@ def local_notices(kb,now=None):
     with kb.connect() as db:
         tables(db)
         if p.get('ship'):
-            for c,v,h,t in db.execute('SELECT component,percent,threshold,observed FROM conditions WHERE ship=? AND percent<=threshold',(p['ship'],)):
+            for c,v,h,t in db.execute('SELECT component,percent,threshold,observed FROM conditions WHERE ship=? AND percent<=threshold ORDER BY percent,component LIMIT 20',(p['ship'],)):
                 notices[f'condition:{p["ship"]}:{c}:{t}']=f'Manual condition reminder: {c} was recorded at {v:g}%, threshold {h:g}%. Verify current condition.'
         if p.get('location'):
             for level,note,t in db.execute('SELECT level,note,observed FROM threat_reports WHERE location=? AND expires>? AND level IN (\'medium\',\'high\')',(p['location'],now)):
@@ -189,8 +194,11 @@ def local_notices(kb,now=None):
         try:due=float(v)
         except ValueError:continue
         if numeric(due) and due<=now: notices[f'claim:{n}:{due}']=f'Manual claim estimate reached for {n}. Check in-game claim status.'
+    from .hangar_availability import expiry_notices
+    notices.update(expiry_notices(kb,p.get('ship',''),now=now))
     from .exploration import survey_notices
     notices.update(survey_notices(kb,p))
     from .expedition_register import notices as expedition_notices
     notices.update(expedition_notices(kb))
-    return notices
+    from .notice_policy import prioritized
+    return prioritized(notices)
