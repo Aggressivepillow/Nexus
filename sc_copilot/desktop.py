@@ -249,6 +249,8 @@ class Window(QWidget):
         button(d,'Start 10-minute inbound crew sync',lambda:self.start_peer_sync('inbound'),False)
         button(d,'Stop crew sync',self.stop_peer_sync,False)
         button(d,'Show application resource usage',self.show_performance)
+        button(d,'Benchmark local knowledge retrieval',self.benchmark_retrieval)
+        button(d,'Run synthetic database stress test',self.benchmark_synthetic)
         button(d,'Show local vector index status',self.show_vector_status)
         button(d,'Build or refresh next 120 vectors',self.build_vectors)
         button(d,'Clear derived vector index',self.clear_vectors)
@@ -451,6 +453,17 @@ class Window(QWidget):
         from .vector_index import clear
         if QMessageBox.question(self,'Clear derived index?','Only the derived local vector index is removed. Continue?')!=QMessageBox.StandardButton.Yes:return
         self.run_job(lambda:clear(self.kb),self.dashboard_status.setText)
+
+    def benchmark_retrieval(self):
+        from .benchmarks import retrieval
+        self.run_job(lambda:json.dumps(retrieval(self.kb),indent=2),self.dashboard_status.setText)
+
+    def benchmark_synthetic(self):
+        from .benchmarks import synthetic
+        rows,ok=QInputDialog.getInt(self,'Synthetic database benchmark','Temporary synthetic records (no live data modified):',20000,100,50000,100)
+        if not ok:return
+        if QMessageBox.question(self,'Run benchmark?','Uses temporary disk space and CPU. Run outside active gameplay. No network or live knowledge changes.')!=QMessageBox.StandardButton.Yes:return
+        self.run_job(lambda:json.dumps(synthetic(rows),indent=2),self.dashboard_status.setText)
 
     def show_performance(self):
         from .desktop_tools import performance_report
