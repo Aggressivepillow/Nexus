@@ -1,0 +1,3 @@
+Batch: vendor-neutral GPU residency and AI evaluation
+Source: 766302919f69dde88fc2d7210deb0815245e5381
+Expected regression tests: 315
