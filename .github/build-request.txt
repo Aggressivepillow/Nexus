@@ -1,3 +1,3 @@
-Batch: integrated operation review, hangar recommendations and scenario editor
-Source: 3a7558e331052093b1e19d4abc0c07466bcd5027
-Expected regression tests: 356
+Batch: persistent expedition workspace and isolated retrieval diagnostics
+Source: e9cf4487aa5f6f51d85eff31e738ed808af1742b
+Expected regression tests: 361
