@@ -1,3 +1,3 @@
-Batch: advisor evidence budgeting and explicit GPU confirmation
-Source: ae3198250c81bebfdb125b1eb703c3611a8ec613
-Expected regression tests: 442
+Batch: bounded local AI diagnostic session
+Source: b604805e666a01106f8ac79d1d96002a7797d3db
+Expected regression tests: 450
