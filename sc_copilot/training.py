@@ -15,7 +15,12 @@ GUIDES = {
     'mining': 'Check scanner and extraction tools, mining head fit, storage, refinery fees and return route.',
     'salvage': 'Check salvage head fit, contract access, RMC and construction-material storage, sale locations and crew workload.',
     'medical': 'Check rescue contract requirements, patient transport, available medbeds and destination access.',
-    'exploration': 'Confirm location access, navigation references, fuel and return route; distinguish rumors from verified game content.',
+    'exploration': 'Before departure, select an exact recorded patch and location with /exploration-leads or /entity-lookup; verify the destination and access in game. Confirm fuel, equipment and return options. Record a specific objective using /survey-add. During the visit, distinguish actual observations from unverified leads. Use /survey-state to mark visited only after arrival, then reviewed after checking findings. Never assume recorded resource flags guarantee availability.',
+    'scanning survey': 'Choose a repeatable search area in game. Record the patch, ship, location, instrument mode and search objective. Compare displayed returns under comparable conditions; note what was observed, what was not found and what remains unknown. Confirm contacts through the game interface before recording a discovery. A missing return does not prove an empty area.',
+    'racing': 'Select a practice course actually available in your build. Complete a baseline lap, record completion time and missed gates, then change one handling variable at a time. Compare several clean attempts under similar conditions; use the current game controls and review replay if available.',
+    'data running': 'Confirm whether the intended data mission is available in the current build. Check contract instructions, prerequisites, required equipment, destination, deadline and delivery confirmation in game. If the gameplay loop is unavailable, record it as unavailable rather than substituting invented mechanics.',
+    'base building': 'Treat announced or unverified building systems as planning topics, not available gameplay. Confirm current release support, permissions, location constraints, materials and actual interaction prompts before making a plan. Track unsupported mechanics separately.',
+    'towing': 'Verify the contract and supported towing equipment, target state, attachment conditions, destination access and payment terms in game. Plan a return or disengagement option. Record the outcome manually; do not infer successful attachment or completion from snapshot data.',
 }
 LINES={
  'balanced':'From the data I have, the next step is yours.', 'military':'Flight lead, check your instruments. Confirm readiness.',
