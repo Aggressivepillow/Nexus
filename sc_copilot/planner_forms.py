@@ -10,9 +10,10 @@ from .ccu_chain import validate as validate_ccu
 from .cargo_risk import validate as validate_risk
 from .engineering import validate_timeline
 from .crew_qt import CrewEditor
+from .practice_compare import validate as validate_practice, METRICS
 
 TIMELINE_FIELDS=('power','cooling','seconds','heat','shield','shield_max','shield_regen')
-SUPPORTED=('/cargo-basket','/repair-plan','/repair-material-plan','/ccu-chain','/cargo-risk','/engineering-timeline')
+SUPPORTED=('/cargo-basket','/repair-plan','/repair-material-plan','/ccu-chain','/cargo-risk','/engineering-timeline','/practice-compare')
 
 REPAIR_NUMBERS=('condition','minimum','wear_per_hour','hours','repair_to','repair_minutes','materials','weight')
 CARGO_FIELDS=('name','buy','sell','stock','demand')
@@ -35,7 +36,7 @@ class PlannerForm(QDialog):
         super().__init__(parent)
         if verb not in SUPPORTED:raise ValueError('Unsupported graphical planner.')
         self.verb=verb;self.result_draft=None;self.fields={};self.tables={}
-        self.setWindowTitle({'/cargo-basket':'Cargo basket editor','/cargo-risk':'Market risk editor','/ccu-chain':'CCU chain editor','/engineering-timeline':'Engineering timeline editor'}.get(verb,'Engineering repair editor'))
+        self.setWindowTitle({'/cargo-basket':'Cargo basket editor','/cargo-risk':'Market risk editor','/ccu-chain':'CCU chain editor','/engineering-timeline':'Engineering timeline editor','/practice-compare':'Paired practice measurement editor'}.get(verb,'Engineering repair editor'))
         self.resize(960,600)
         layout=QVBoxLayout(self);form=QFormLayout();layout.addLayout(form)
         self.tabs=QTabWidget();layout.addWidget(self.tabs)
@@ -55,6 +56,13 @@ class PlannerForm(QDialog):
             self.make_table('cases','Market cases',['Case name','Trip fees'],5,[[s['name'],s['fees']] for s in scenario['scenarios']])
             self.make_table('quotes','Case commodity inputs',['Case (exact name)','Commodity','Buy / SCU','Sell / SCU','Stock','Demand'],40,
                 [[s['name'],*[r[k] for k in CARGO_FIELDS]] for s in scenario['scenarios'] for r in s['items']])
+        elif verb=='/practice-compare':
+            validate_practice(scenario)
+            self.inputs(form,scenario,[('version','Exact game patch'),('ship','Ship'),('test','Test name'),('baseline','Baseline configuration'),('variant','Variant configuration')])
+            self.make_table('metrics','Selected metrics',['Metric key'],6,[[k] for k in scenario['metrics']])
+            self.make_table('pairs','Paired measurements',['Trial number (1–30)','Metric key','Baseline value','Variant value'],180,
+                [[i,k,pair['baseline'][k],pair['variant'][k]] for i,pair in enumerate(scenario['pairs'],1) for k in scenario['metrics']])
+            hint=QLabel('Metric keys: '+', '.join(METRICS));hint.setWordWrap(True);layout.addWidget(hint)
         elif verb=='/engineering-timeline':
             base,stages=validate_timeline(scenario)
             stage_names=[r['name'] for r in stages]
@@ -123,6 +131,19 @@ class PlannerForm(QDialog):
                 if n not in cases:raise ValueError('Quote references unknown market case.')
                 cases[n]['items'].append(dict(zip(CARGO_FIELDS,[row[0],*[whole(v) for v in row[1:]]])))
             obj['scenarios']=list(cases.values());validate_risk(obj);return obj
+        if self.verb=='/practice-compare':
+            obj={k:w.text().strip() for k,w in self.fields.items()}
+            metrics=[k for k, in ExpeditionEditor.cells(self.tables['metrics'])]
+            pairs={}
+            for index,k,x,y in ExpeditionEditor.cells(self.tables['pairs']):
+                i=whole(index)
+                if not 1<=i<=30 or k not in metrics:raise ValueError('Unknown metric or invalid trial number.')
+                pair=pairs.setdefault(i,{'baseline':{},'variant':{}})
+                if k in pair['baseline']:raise ValueError('Duplicate trial metric.')
+                pair['baseline'][k]=decimal(x);pair['variant'][k]=decimal(y)
+            if sorted(pairs)!=list(range(1,len(pairs)+1)):raise ValueError('Trial numbers must be consecutive from 1.')
+            obj.update(metrics=metrics,pairs=[pairs[i] for i in sorted(pairs)])
+            validate_practice(obj);return obj
         if self.verb=='/engineering-timeline':
             base={k:decimal(w.text().strip()) for k,w in self.fields.items()}
             base['systems']=[{'name':n,'power':decimal(p),'cooling':decimal(c),'condition':decimal(h),
