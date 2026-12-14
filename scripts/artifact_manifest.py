@@ -73,7 +73,14 @@ def verify(root):
     # Never dereference paths supplied by the manifest. Compare to independently
     # enumerated file paths and hashes; additions and omissions are rejected.
     observed=inventory(root)
-    if expected!=observed:raise ValueError('Artifact manifest mismatch.')
+    if expected!=observed:
+        if isinstance(expected,dict) and isinstance(expected.get('files'),dict):
+            old=expected['files'];new=observed['files']
+            missing=set(old)-set(new);extra=set(new)-set(old)
+            changed={k for k in old.keys() & new.keys() if old[k]!=new[k]}
+            # Only counts; do not print untrusted manifest paths.
+            raise ValueError(f'Artifact manifest mismatch: {len(missing)} missing, {len(extra)} extra, {len(changed)} changed files; metadata may also differ.')
+        raise ValueError('Artifact manifest mismatch.')
     return len(observed['files'])
 
 
