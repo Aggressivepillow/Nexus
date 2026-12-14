@@ -45,6 +45,22 @@ class ConsolidationTests(unittest.TestCase):
         self.assertIn('/joint-save',command(self.kb,'/planner-help joint-save'))
         self.assertIn('Changes local records',command(self.kb,'/planner-help joint-save'))
 
+    def test_planner_effect_filters_and_exact_command_order(self):
+        from sc_copilot.planner_catalog import EFFECTS, confirmation_required, Entry
+        self.assertEqual(len(EFFECTS),4)
+        for effect in EFFECTS:
+            entries=search(effect=effect)
+            self.assertTrue(entries)
+            self.assertTrue(all(e.effect==effect for e in entries))
+            self.assertTrue(all(confirmation_required(e)==(effect!='Local advisor') for e in entries))
+        self.assertEqual(search('/crew-assignment',effect='Changes local records'),())
+        self.assertEqual(search('/expedition-plan')[0].verb,'/expedition-plan')
+        self.assertEqual(search(' /CREW-OBJECTIVES ')[0].verb,'/crew-objectives')
+        subset=search('crew',category='Crew & player records',effect='Local advisor')
+        self.assertTrue(subset)
+        self.assertTrue(all(e.category=='Crew & player records' and e.effect=='Local advisor' for e in subset))
+        self.assertTrue(confirmation_required(Entry('Unknown','/unknown','','Unknown','Unclassified')))
+
     def test_json_tail_preserved(self):
         raw='{"name":"A|B"}'
         self.assertEqual(split_args('/configuration-save','Name | Gladius | '+raw),['Name','Gladius',raw])
