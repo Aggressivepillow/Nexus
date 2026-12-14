@@ -54,8 +54,9 @@ def window_check():
     try:
         if not w.private_conversation.isChecked() or w.volume.value()!=43 or w.speak_alerts.isChecked():
             raise ValueError('Restored UI preferences not applied.')
-        if w.kb.recent_context() and not w.private_conversation.isChecked():
-            raise ValueError('Privacy preference not loaded.')
+        with w.kb.connect() as db:
+            if not db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='conversation_scope'").fetchone():
+                raise ValueError('Current session schema not created.')
         verify(root)
     finally:w.close();app.processEvents()
     return 0
