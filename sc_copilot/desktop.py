@@ -154,6 +154,7 @@ class Window(QWidget):
         pilot_sample=QPushButton('Crew demo — pilot (balanced voice)'); pilot_sample.clicked.connect(lambda:self.speak('Pilot: Confirm ready for departure.',persona='balanced')); form.addRow(pilot_sample)
         gunner_sample=QPushButton('Crew demo — gunner (military voice)'); gunner_sample.clicked.connect(lambda:self.speak('Gunner: Station check complete in this demo.',persona='military')); form.addRow(gunner_sample)
         dialogue=QPushButton('Play sequential pilot / gunner demo'); dialogue.clicked.connect(self.start_dialogue); form.addRow(dialogue)
+        crew_brief=QPushButton('Speak recorded crew readiness briefing'); crew_brief.clicked.connect(self.start_crew_briefing); form.addRow(crew_brief)
         profile=preferences(self.kb)
         self.persona=QComboBox(); self.persona.addItems(list(PERSONAS)); self.persona.setCurrentText(profile.get('persona','balanced')); form.addRow('Personality',self.persona)
         self.model_tools=QCheckBox('Allow up to 3 read-only advisors (extra inference; quality mode may refine once)'); self.model_tools.setChecked(profile.get('tools')=='on'); form.addRow(self.model_tools)
@@ -1065,8 +1066,16 @@ class Window(QWidget):
     def start_dialogue(self):
         if self.wake_armed or self.recorder.stream is not None or self.voice_worker is not None:return
         self.stop_speech();self.dialogue_queue=[('balanced','Pilot: Confirm ready for departure.'),('military','Gunner: Station check complete in this demonstration.'),('balanced','Pilot: Acknowledged. Verify actual crew readiness in game.')];self.dialogue_deadline=time.monotonic()+180;self.dialogue_timer.start();self.dialogue_tick()
+    def start_crew_briefing(self):
+        if not self.isVisible() or self.worker is not None or self.wake_armed or self.recorder.stream is not None or self.voice_worker is not None or self.question.text().strip() or self.conversation_deadline>time.monotonic() or self.speech.state()!=QProcess.ProcessState.NotRunning or (self.neural and self.neural.active) or self.dialogue_queue:
+            self.voice_status.setText('Finish active conversation, draft or audio before starting a crew briefing.');return
+        from .fleet_tools import crew_briefing
+        try:lines=crew_briefing(self.kb)
+        except Exception as exc:self.voice_status.setText('Crew briefing unavailable: '+type(exc).__name__);return
+        self.output.appendPlainText('\n'.join(text for _,text in lines))
+        self.stop_speech();self.dialogue_queue=lines;self.dialogue_deadline=time.monotonic()+180;self.dialogue_timer.start();self.dialogue_tick()
     def dialogue_tick(self):
-        if time.monotonic()>self.dialogue_deadline or self.wake_armed or self.recorder.stream is not None or self.voice_worker is not None:
+        if time.monotonic()>self.dialogue_deadline or not self.isVisible() or self.worker is not None or self.question.text().strip() or self.wake_armed or self.recorder.stream is not None or self.voice_worker is not None:
             self.stop_speech();return
         if self.speech.state()!=QProcess.ProcessState.NotRunning or (self.neural and self.neural.active):return
         if not self.dialogue_queue:self.dialogue_timer.stop();return
