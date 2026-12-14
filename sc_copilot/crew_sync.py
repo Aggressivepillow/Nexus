@@ -15,12 +15,14 @@ def duration(seconds, interval=5):
         raise ValueError('Session 1–600 seconds; interval 1–60 seconds.')
 
 
-def transmit(kb, host, private, group, sender, stop, *, seconds=600, interval=5, port=PORT, receiver_public=None):
+def transmit(kb, host, private, group, sender, stop, *, seconds=600, interval=5, port=PORT, receiver_public=None, share_objectives=False):
     duration(seconds,interval); host=address(host); dec(private); cipher(group); label(sender)
     if receiver_public is not None:dec(receiver_public)
     end=time.monotonic()+seconds; sent=failed=confirmed=unconfirmed=0
+    consecutive=recovered=0
     while not stop.is_set() and time.monotonic()<end:
-        token=packet(kb,private,group,sender)
+        token=packet(kb,private,group,sender,share_objectives=share_objectives)
+        success=False
         try:
             with socket.create_connection((host,port),timeout=min(2,max(.01,end-time.monotonic()))) as conn:
                 conn.sendall(struct.pack('!I',len(token))+token)
@@ -28,11 +30,17 @@ def transmit(kb, host, private, group, sender, stop, *, seconds=600, interval=5,
                 if receiver_public is not None:
                     try:
                         verify_receipt(token,read_exact(conn,64,min(end,time.monotonic()+2)),receiver_public)
-                        confirmed+=1
+                        confirmed+=1;success=True
                     except (OSError,ValueError):unconfirmed+=1
+                else:success=True
         except OSError:failed+=1
-        stop.wait(max(0,min(interval,end-time.monotonic())))
-    result=f'Crew outbound session finished: {sent} sent, {failed} connection failures.'
+        if success:
+            if consecutive:recovered+=1
+            consecutive=0
+        else:consecutive=min(consecutive+1,6)
+        delay=min(60,interval*(2**min(max(consecutive-1,0),4)))
+        stop.wait(max(0,min(delay,end-time.monotonic())))
+    result=f'Crew outbound session finished: {sent} sent, {failed} connection failures. {recovered} recovered interruptions.'
     return result+(f' {confirmed} signed acceptances verified, {unconfirmed} unconfirmed.' if receiver_public is not None else ' Receiver acceptance not confirmed.')
 
 
