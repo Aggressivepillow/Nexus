@@ -228,6 +228,10 @@ def command(kb, question):
             from .entity_lookup import lookup
             if len(args)!=3:raise ValueError('Use /entity-lookup category | exact version | exact name or uuid:ID')
             return lookup(kb,*args)
+        if verb=='/detail-coverage':
+            from .provider_details import coverage_text
+            if len(args) not in (1,2):raise ValueError('Use /detail-coverage category | exact requested patch (omit patch for archive categories).')
+            return coverage_text(kb,*args)
         if verb=='/knowledge-coverage':
             from .coverage import coverage
             if len(args)!=1:raise ValueError('Use /knowledge-coverage exact snapshot version')
