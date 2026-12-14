@@ -276,6 +276,7 @@ class Window(QWidget):
         button(d,'Run local AI quality diagnostic',self.evaluate_local_model)
         button(d,'Benchmark local knowledge retrieval',self.benchmark_retrieval)
         button(d,'Run synthetic database stress test',self.benchmark_synthetic)
+        button(d,'Run extended synthetic retrieval soak',self.benchmark_soak)
         button(d,'Show local vector index status',self.show_vector_status)
         button(d,'Build or refresh next 120 vectors',self.build_vectors)
         button(d,'Clear derived vector index',self.clear_vectors)
@@ -482,6 +483,13 @@ class Window(QWidget):
     def benchmark_retrieval(self):
         from .benchmarks import retrieval
         self.run_job(lambda:json.dumps(retrieval(self.kb),indent=2),self.dashboard_status.setText)
+
+    def benchmark_soak(self):
+        from .benchmarks import synthetic
+        cycles,ok=QInputDialog.getInt(self,'Synthetic stability workload','Repeated four-query cycles:',100,1,1000,10)
+        if not ok:return
+        if QMessageBox.question(self,'Run extended workload?','Uses a temporary 20,000-row database and repeated searches. Run outside gameplay. No live knowledge changes or model inference. Continue?')!=QMessageBox.StandardButton.Yes:return
+        self.run_job(lambda:json.dumps(synthetic(20000,20,soak_cycles=cycles),indent=2),self.dashboard_status.setText)
 
     def benchmark_synthetic(self):
         from .benchmarks import synthetic
