@@ -7,6 +7,7 @@ from pathlib import Path
 from urllib.parse import quote, urlencode
 from .core import NoRedirect,strict_small_json
 from .delta import fingerprint,LIMIT
+from .lifeform_profiles import enrich
 
 BASE='https://starcitizen.tools/'
 API=BASE+'api.php'
@@ -29,7 +30,7 @@ def entry(category,title,memberships,*,pageid=None,description='',revision=None)
          'description':description,'license_note':'Wiki content: attribution/share-alike where applicable; underlying game assets may have separate rights.'}
     if pageid is not None:row['pageid']=pageid
     if revision is not None:row['wiki_revision']=revision
-    return row
+    return enrich(category,row)
 
 
 def starter(category):
@@ -115,7 +116,7 @@ def export(kb,destination,*,offline=False,opener=None,pause=.3):
                 row=json.loads(body)
                 # Preserve curated/manual and exact-patch records. Offline seed never overwrites a live index.
                 if offline or row.get('provider')!=PROVIDER or row.get('version') or row.get('game_version'):
-                    retained.append(row)
+                    retained.append(enrich(category,row) if row.get('provider')==PROVIDER and not row.get('version') and not row.get('game_version') else row)
             changes[category]={'base_sha256':base,'records':retained}
     for category,change in changes.items():
         rows=starter(category) if offline else fetch(category,opener=opener,pause=pause)
