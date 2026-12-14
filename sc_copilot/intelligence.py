@@ -13,6 +13,7 @@ def preferences(kb, key=None, value=None):
     with kb.connect() as db:
         db.execute('CREATE TABLE IF NOT EXISTS preferences (key TEXT PRIMARY KEY, value TEXT NOT NULL)')
         if key is not None:
+            if value is not None:db.execute('BEGIN IMMEDIATE')
             if key not in FIELDS: raise ValueError('Unknown preference.')
             if value is not None:
                 value = value.strip()
@@ -28,6 +29,9 @@ def preferences(kb, key=None, value=None):
                     lo,hi=ranges[key]
                     if not re.fullmatch(r'-?\d{1,3}',value) or not lo<=int(value)<=hi:raise ValueError('Resource setting outside supported range.')
                 if key=='gpu_adapter' and value and not re.fullmatch(r'luid_0x[0-9a-fA-F]{8}_0x[0-9a-fA-F]{8}',value):raise ValueError('Enter a sampled WDDM adapter LUID.')
+                if key=='gpu_bound' and value=='on':
+                    selected=db.execute("SELECT value FROM preferences WHERE key='gpu_adapter'").fetchone()
+                    if not selected or not re.fullmatch(r'luid_0x[0-9a-fA-F]{8}_0x[0-9a-fA-F]{8}',selected[0]):raise ValueError('Select a sampled adapter LUID before confirming Ollama placement.')
                 if key=='gpu_adapter':
                     old=db.execute("SELECT value FROM preferences WHERE key='gpu_adapter'").fetchone()
                     if (old[0] if old else '')!=value:db.execute("DELETE FROM preferences WHERE key='gpu_bound'")
