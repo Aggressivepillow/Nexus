@@ -234,6 +234,7 @@ class Window(QWidget):
         self.plan_kind.currentIndexChanged.connect(set_example)
         self.plan_search.textChanged.connect(filter_planner); self.plan_category.currentIndexChanged.connect(filter_planner); filter_planner()
         planner_note=QLabel('Use exact snapshot names. Enter your own measured travel times, task estimates and crew assignments; examples are format hints only. No live navigation or game actions.'); planner_note.setWordWrap(True); pl.addRow(planner_note)
+        guided_button=QPushButton('Create simple expedition with guided fields');guided_button.clicked.connect(self.guided_expedition);pl.addRow(guided_button);self.buttons.append(guided_button)
         scenario_button=QPushButton('Edit structured scenario / example');scenario_button.clicked.connect(self.edit_planner_scenario);pl.addRow(scenario_button);self.buttons.append(scenario_button)
         plan_button=QPushButton('Run planner command'); plan_button.clicked.connect(self.run_selected_plan); pl.addRow(plan_button); self.buttons.append(plan_button)
         editor_button=QPushButton('Open graphical loadout editor'); editor_button.clicked.connect(self.open_loadout_editor); pl.addRow(editor_button); self.buttons.append(editor_button)
@@ -246,6 +247,8 @@ class Window(QWidget):
         button(d,'Refresh selected dashboard',self.refresh_dashboard)
         button(d,'Add manual mission',self.add_dashboard_mission)
         button(d,'Compare recorded activity earnings',self.compare_activity_earnings)
+        button(d,'Review operational command board',self.show_operation_board)
+        button(d,'Review saved expedition progress',self.show_saved_expedition)
         button(d,'Change selected mission state',self.change_dashboard_mission)
         button(d,'Back up complete local database',self.backup_database)
         button(d,'Restore trusted local database backup',self.restore_database)
@@ -785,6 +788,35 @@ class Window(QWidget):
             for key,field in self.advanced_preferences.items():preferences(self.kb,key,'on' if field.isChecked() else 'off')
             self.voice_status.setText('Settings saved locally.')
         except Exception as exc: self.voice_status.setText('Settings not saved: '+type(exc).__name__)
+    def show_operation_board(self):
+        from .expedition_register import board
+        from .completion import recommend
+        self.run_job(lambda:board(self.kb)+'\n\n'+recommend(self.kb,include_registers=False),self.dashboard_status.setText)
+
+    def show_saved_expedition(self):
+        from .expedition_register import show
+        title,ok=QInputDialog.getText(self,'Saved expedition','Exact saved expedition name:')
+        if ok and title.strip():self.run_job(lambda:show(self.kb,title.strip()),self.dashboard_status.setText)
+
+    def guided_expedition(self):
+        from PySide6.QtWidgets import QDialog,QDialogButtonBox
+        from .expedition import plan
+        dialog=QDialog(self);dialog.setWindowTitle('Simple one-leg expedition');form=QFormLayout(dialog)
+        origin=QLineEdit();destination=QLineEdit();origin.setMaxLength(100);destination.setMaxLength(100)
+        form.addRow('Departure',origin);form.addRow('Destination',destination)
+        fields={}
+        for key,label,lo,hi,default in [('minutes','Total time budget (min)',1,10080,30),('travel','Travel time (min)',1,10080,5),('capacity','Fuel capacity (ticks)',1,1000,10),('fuel','Starting fuel (ticks)',0,1000,8),('reserve','Minimum reserve (ticks)',0,999,2),('cost','Travel fuel (ticks)',0,1000,4)]:
+            field=QSpinBox();field.setRange(lo,hi);field.setValue(default);fields[key]=field;form.addRow(label,field)
+        note=QLabel('Manual estimates, one directed leg only. Advanced tasks, alternate destinations and refueling can be added in the structured editor.');note.setWordWrap(True);form.addRow(note)
+        buttons=QDialogButtonBox(QDialogButtonBox.StandardButton.Ok|QDialogButtonBox.StandardButton.Cancel);buttons.accepted.connect(dialog.accept);buttons.rejected.connect(dialog.reject);form.addRow(buttons)
+        if dialog.exec()!=QDialog.DialogCode.Accepted:return
+        v={k:w.value() for k,w in fields.items()};a=origin.text().strip();b=destination.text().strip()
+        obj={'start':a,'destinations':[b],'minutes':v['minutes'],'capacity':v['capacity'],'fuel':v['fuel'],'reserve':v['reserve'],'legs':[[a,b,v['travel'],v['cost']]],'refuel':{},'tasks':[]}
+        try:plan(obj)
+        except ValueError as exc:QMessageBox.warning(self,'Invalid expedition',str(exc));return
+        self.plan_category.setCurrentIndex(0);self.plan_search.setText('/expedition-plan')
+        self.plan_args.setText(json.dumps(obj,ensure_ascii=False,separators=(',',':')))
+
     def edit_planner_scenario(self):
         from .scenario_templates import example
         from .gameplay import JSON_TAILS
