@@ -244,6 +244,7 @@ class Window(QWidget):
         button(d,'Send signed crew board to LAN peer',self.send_peer)
         button(d,'Receive signed crew board (20s listener)',self.receive_peer)
         button(d,'Show signed peer boards',self.show_peers)
+        button(d,'Remove expired received crew data',self.purge_expired_peers)
         button(d,'Start 10-minute outbound crew sync',lambda:self.start_peer_sync('outbound'),False)
         button(d,'Start 10-minute inbound crew sync',lambda:self.start_peer_sync('inbound'),False)
         button(d,'Stop crew sync',self.stop_peer_sync,False)
@@ -427,6 +428,13 @@ class Window(QWidget):
     def stop_peer_sync(self):
         for stop in self.peer_stops.values():stop.set()
         if self.peer_workers:self.dashboard_status.setText('Stopping crew synchronization…')
+    def purge_expired_peers(self):
+        from .crew_peer import purge_expired
+        if self.peer_workers:
+            self.dashboard_status.setText('Stop crew synchronization before removing expired peer records.');return
+        if QMessageBox.question(self,'Remove expired crew records?','Delete expired received crew boards and objective snapshots from this database? Active boards, local crew and existing backups are retained.')!=QMessageBox.StandardButton.Yes:return
+        self.run_job(lambda:purge_expired(self.kb),self.dashboard_status.setText)
+
     def show_peers(self):
         from .crew_peer import boards
         self.tabs.setCurrentIndex(0);self.run_job(lambda:boards(self.kb))
