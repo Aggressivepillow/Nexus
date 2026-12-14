@@ -201,6 +201,47 @@ class AdvancedIntegration(unittest.TestCase):
             r=answer('x'*7000,self.kb,provider)
             self.assertIn('context budget',r);chat.assert_not_called()
 
+
+    def test_unresolved_build_withholds_historical_evidence(self):
+        self.ingest({'ships':[{'name':'Old Ship','version':'v.12345','marker':'historical shield'}]})
+        class Fake:
+            def chat(inner,messages):inner.messages=messages;return 'fixture'
+        provider=Fake()
+        r=answer('Explain shield mechanics',self.kb,provider,'Log: readable; build ID: 99999;')
+        self.assertIn('historical retrieval withheld',r)
+        self.assertNotIn('Retrieved sources',r)
+        self.assertIn('No matching records',provider.messages[-1]['content'])
+        self.assertNotIn('Old Ship',provider.messages[-1]['content'])
+
+    def test_ambiguous_build_withholds_vector_and_unscoped_tools(self):
+        from sc_copilot.core import Ollama
+        from unittest.mock import patch
+        self.ingest({'ships':[{'name':'Fixture A','version':'live.12345','marker':'shield'},
+                             {'name':'Fixture B','version':'ptu.12345','marker':'shield'}]})
+        for key in ('tools','semantic','vector'):preferences(self.kb,key,'on')
+        provider=Ollama(performance='quality')
+        with patch.object(provider,'chat',return_value='fixture') as chat, \
+             patch('sc_copilot.sprint.model_evidence',side_effect=AssertionError('unscoped tool')), \
+             patch('sc_copilot.core.local_embeddings',side_effect=AssertionError('unscoped embed')), \
+             patch('sc_copilot.vector_index.search',side_effect=AssertionError('unscoped index')):
+            r=answer('Explain shield mechanics',self.kb,provider,'build ID: 12345;')
+            self.assertIn('historical retrieval withheld',r)
+            chat.assert_called_once()
+            self.assertNotIn('Fixture A',chat.call_args.args[0][-1]['content'])
+
+    def test_unique_build_blocks_unscoped_model_tools(self):
+        from sc_copilot.core import Ollama
+        from unittest.mock import patch
+        self.ingest({'ships':[{'name':'Current','version':'v.12345','marker':'shield'},
+                             {'name':'Old','version':'v.54321','marker':'shield'}]})
+        preferences(self.kb,'tools','on')
+        provider=Ollama(performance='quality')
+        with patch.object(provider,'chat',return_value='fixture') as chat, \
+             patch('sc_copilot.sprint.model_evidence',side_effect=AssertionError('unscoped tool')):
+            r=answer('Explain shield mechanics',self.kb,provider,'build ID: 12345;')
+            self.assertIn('Current',r);self.assertNotIn('Old',r)
+            chat.assert_called_once()
+
     def test_session_scope_and_clear(self):
         preferences(self.kb,'memory','on');preferences(self.kb,'ship','Gladius')
         for i in range(5):self.kb.remember('Gladius old secret '+str(i),'old answer')
