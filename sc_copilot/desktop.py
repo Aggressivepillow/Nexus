@@ -67,6 +67,8 @@ class Window(QWidget):
         self.resource_timer=QTimer(self);self.resource_timer.setInterval(30000);self.resource_timer.timeout.connect(self.sample_resources)
         self.pending_delta=None
         self.pending_acquisition=None;self.acquisition_repeat=0
+        self.market_schedule=None
+        self.market_timer=QTimer(self);self.market_timer.setInterval(60000);self.market_timer.timeout.connect(self.refresh_market_when_idle)
         self.acquisition_timer=QTimer(self);self.acquisition_timer.setInterval(60000);self.acquisition_timer.timeout.connect(self.acquire_when_idle)
         self.delta_timer=QTimer(self);self.delta_timer.setInterval(2000);self.delta_timer.timeout.connect(self.apply_queued_delta)
         self.peer_workers={}; self.peer_stops={}
@@ -219,6 +221,8 @@ class Window(QWidget):
         button(dl,'Schedule recurring reviewed Wiki acquisition (internet)',lambda:self.schedule_acquisition(recurring=True))
         button(dl,'Schedule automatic additive patch updates (internet)',lambda:self.schedule_acquisition(recurring=True,automatic_apply=True))
         button(dl,'Cancel scheduled acquisition',self.cancel_acquisition)
+        button(dl,'Schedule recurring UEX cache refresh (internet)',self.schedule_market)
+        button(dl,'Cancel scheduled UEX refresh',self.cancel_market)
         button(dl,'Export crew board (contains player names)',self.export_crew_file)
         button(dl,'Review shared crew board',self.review_crew_file)
         button(dl,'Generate encrypted crew key',self.generate_crew_key)
@@ -478,7 +482,7 @@ class Window(QWidget):
         digest,ok=QInputDialog.getText(self,'Verify trusted backup','Expected SHA-256 from trusted backup record')
         if not ok:return
         if QMessageBox.question(self,'Restore database?','Replaces knowledge, player data and conversation history. A pre-restore backup is created. Continue?')!=QMessageBox.StandardButton.Yes:return
-        if self.watcher or self.local_reminders.isChecked() or self.patch_schedule.isChecked() or self.integrity_schedule.isChecked() or self.resource_monitor_enabled.isChecked() or self.resource_worker is not None or self.reminder_worker is not None or self.pending_delta is not None or self.pending_acquisition is not None:
+        if self.watcher or self.local_reminders.isChecked() or self.patch_schedule.isChecked() or self.integrity_schedule.isChecked() or self.resource_monitor_enabled.isChecked() or self.resource_worker is not None or self.reminder_worker is not None or self.pending_delta is not None or self.pending_acquisition is not None or self.market_schedule is not None:
             self.dashboard_status.setText('Stop game/resource monitoring, reminders and scheduled patch checks before restore.');return
         self.disarm_conversation();self.run_job(lambda:restore(self.kb,path,digest.strip()),self.dashboard_status.setText)
     def generate_peer_identity(self):
@@ -1433,6 +1437,29 @@ class Window(QWidget):
                 self.pending_acquisition=(category,version,path,time.monotonic()+self.acquisition_repeat*60)
             else:
                 self.acquisition_timer.stop();self.pending_acquisition=None
+    def schedule_market(self):
+        from .market_schedule import selection
+        if self.market_schedule is not None:
+            self.diagnostics.setPlainText('Cancel existing market schedule before changing it.');return
+        text,ok=QInputDialog.getText(self,'Schedule UEX refresh','Comma-separated commodity names (1–8):',text='Gold, Agricium, Laranite')
+        if not ok:return
+        try:names=selection(text)
+        except ValueError as exc:self.diagnostics.setPlainText(str(exc));return
+        minutes,ok=QInputDialog.getInt(self,'Schedule UEX refresh','Interval (minutes):',30,15,60)
+        if not ok:return
+        if QMessageBox.question(self,'Authorize recurring market requests?',f'Request community prices for {", ".join(names)} every {minutes} minutes while idle. Store local reports for offline estimates, not verified live prices. Schedule ends on exit. Continue?',QMessageBox.StandardButton.Yes|QMessageBox.StandardButton.No,QMessageBox.StandardButton.No)!=QMessageBox.StandardButton.Yes:return
+        self.market_schedule=(','.join(names),minutes,time.monotonic());self.market_timer.start()
+        self.diagnostics.setPlainText('Market refresh scheduled for this session; first request when idle.')
+    def cancel_market(self):
+        self.market_timer.stop();self.market_schedule=None
+        self.diagnostics.setPlainText('Scheduled market refresh cancelled. Running requests are not interrupted.')
+    def refresh_market_when_idle(self):
+        if self.market_schedule is None:return
+        names,minutes,due=self.market_schedule
+        if time.monotonic()<due or not self.idle_for_maintenance() or self.pending_delta is not None:return
+        from .market_schedule import refresh
+        if self.run_job(lambda:refresh(self.kb,names),self.diagnostics.setPlainText):
+            self.market_schedule=(names,minutes,time.monotonic()+minutes*60)
     def verified_delta(self):
         path,_=QFileDialog.getOpenFileName(self,"Select trusted category delta","","JSON (*.json)")
         if not path:return
@@ -1607,6 +1634,7 @@ class Window(QWidget):
         self.integrity_timer.stop()
         self.delta_timer.stop();self.pending_delta=None
         self.acquisition_timer.stop();self.pending_acquisition=None;self.acquisition_repeat=0
+        self.market_timer.stop();self.market_schedule=None
         self.stop_peer_sync()
         if self.peer_workers:
             self.dashboard_status.setText("Stopping crew sessions; close again after they finish.");event.ignore();return
