@@ -11,7 +11,7 @@ class ExpeditionEditor(QDialog):
         self.setWindowTitle('Expedition and mission editor');self.resize(850,650)
         layout=QVBoxLayout(self);form=QFormLayout();layout.addLayout(form)
         self.start=QLineEdit();self.start.setMaxLength(100);form.addRow('Departure',self.start)
-        self.destinations=QLineEdit();self.destinations.setMaxLength(404);form.addRow('Final destinations (semicolon separated)',self.destinations)
+        self.destinations=QLineEdit();self.destinations.setMaxLength(410);form.addRow('Final destinations (semicolon separated)',self.destinations)
         self.fields={}
         for key,title,lo,hi,default in [('minutes','Total minutes',1,10080,30),('capacity','Fuel capacity (ticks)',1,1000,10),
                                         ('fuel','Starting fuel (ticks)',0,1000,8),('reserve','Reserve (ticks)',0,999,2)]:
@@ -44,6 +44,8 @@ class ExpeditionEditor(QDialog):
         for row in sorted({i.row() for i in table.selectedIndexes()},reverse=True):table.removeRow(row)
 
     def populate(self,obj):
+        if any(';' in n for n in obj['destinations']) or any(';' in n for t in obj['tasks'] for n in t['requires']):
+            raise ValueError('Semicolons in destination or prerequisite names require the structured JSON editor.')
         self.start.setText(obj['start']);self.destinations.setText('; '.join(obj['destinations']))
         for k,w in self.fields.items():w.setValue(obj[k])
         for leg in obj['legs']:self.add_row(self.tables['legs'],144,leg)
