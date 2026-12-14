@@ -40,13 +40,14 @@ def available_memory_bytes():
 
 def adaptive_mode(selected,available):
     """Conservative opt-in per-request downgrade; never increase selected mode."""
-    if selected not in ('light','balanced','quality','offline'):raise ValueError('Unknown performance mode')
+    if selected not in ('light','balanced','quality','deep','offline'):raise ValueError('Unknown performance mode')
     if available is None or selected=='offline':return selected
     if type(available) is not int or available<0:return selected
     gib=1024**3
     if available<2*gib:return 'offline'
     if available<4*gib:return 'light'
-    if available<8*gib and selected=='quality':return 'balanced'
+    if available<8*gib and selected in ('quality','deep'):return 'balanced'
+    if available<16*gib and selected=='deep':return 'quality'
     return selected
 
 
@@ -95,16 +96,21 @@ def validate_local_model(model):
 
 
 class Ollama:
-    def __init__(self, model='qwen2.5:3b', performance='light'):
+    def __init__(self, model='qwen2.5:3b', performance='light', *, cpu_threads=None, gpu_layers=None):
         from .intelligence import PROFILES
         self.model = model
         self.performance = PROFILES[performance]
+        if cpu_threads is not None and (type(cpu_threads) is not int or not 1<=cpu_threads<=32):raise ValueError('Invalid CPU thread limit')
+        if gpu_layers is not None and (type(gpu_layers) is not int or not 0<=gpu_layers<=128):raise ValueError('Invalid GPU layer limit')
+        self.options={}
+        if cpu_threads is not None:self.options['num_thread']=cpu_threads
+        if gpu_layers is not None:self.options['num_gpu']=gpu_layers
     def chat(self, messages):
         ctx, predict, keep = self.performance
         if not ctx: raise OSError('Knowledge-only mode')
         validate_local_model(self.model)
         messages = bounded_prompt(messages,ctx,predict)
-        body = json.dumps({'model': self.model, 'messages': messages, 'stream': False, 'options': {'num_ctx':ctx,'num_predict':predict,'temperature':0.2}, 'keep_alive':keep}).encode()
+        body = json.dumps({'model': self.model, 'messages': messages, 'stream': False, 'options': {'num_ctx':ctx,'num_predict':predict,'temperature':0.2,**self.options}, 'keep_alive':keep}).encode()
         req = urllib.request.Request('http://127.0.0.1:11434/api/chat', data=body, headers={'Content-Type':'application/json'})
         opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirect())
         with opener.open(req, timeout=180) as response:
@@ -345,8 +351,18 @@ def answer(question, knowledge, provider, context=''):
     if direct is not None: return direct
     profile = preferences(knowledge)
     if len(question)>8000:return 'Conversational request exceeds 8,000 characters. Shorten the question or use an explicit planner command.'
-    adaptive_notice=''
+    adaptive_notice='';managed_notice=''
     if profile.get('performance')=='offline':provider=None
+    elif isinstance(provider,Ollama) and profile.get('workload') in ('gameplay','desktop'):
+        from .model_policy import resolve
+        choice,reason=resolve(profile)
+        if choice is None:
+            provider=None;adaptive_notice='Managed model policy: offline ('+reason+').'
+        else:
+            name,mode,threads,layers=choice
+            provider=Ollama(name,mode,cpu_threads=threads,gpu_layers=None if layers==-1 else layers)
+            managed_notice=f'Managed model policy: {name} / {mode} ({reason}).'
+            if mode!=profile.get('performance','light') or profile['workload']=='gameplay':adaptive_notice='Managed policy reduced or gameplay-limited optional inference.'
     elif isinstance(provider,Ollama) and profile.get('adaptive')=='on':
         from .intelligence import PROFILES
         selected=next((name for name,settings in PROFILES.items() if settings==provider.performance),'light')
@@ -477,6 +493,7 @@ def answer(question, knowledge, provider, context=''):
         result = f'{status} Offline search results only:\n{evidence or "No matching records. Import the knowledge snapshot."}'
     if patch_unresolved:result='Observed build has no unique matching snapshot version; historical retrieval withheld. Import a matching snapshot or use an explicit historical advisor.\n'+result
     if adaptive_notice:result=adaptive_notice+'\n'+result
+    if managed_notice:result=managed_notice+'\n'+result
     if tool_results: result += '\n\nAdvisor results (bounded excerpts):\n'+tool_results
     if sources:
         result += '\n\nRetrieved sources:\n'+sources
