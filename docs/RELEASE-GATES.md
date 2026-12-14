@@ -82,3 +82,7 @@ No manual workflow was found on exploration successor 99738a5e4ed4409977358aa1a8
 ### Patch reconciliation and recovery continuation
 
 No manual workflow was found on prior commit 62bb9221f08601c9f3382beec23bd2f02e9ca6be before this batch. Build #11 (260 tests) remains the last verified baseline. Seven new reconciliation/recovery cases bring the expected combined suite to 296 tests. Windows CI has not run on the successor. An isolated local SQLite check confirmed FTS5 integrity-check runs with trusted_schema=OFF; this is not full application testing. Validate additive proposals, conflict rejection, preserved historical versions, baseline race rejection, scheduled idle behavior, backup verification and standalone recovery export. Actual upstream data and corrupted live DB recovery remain unverified. Do not distribute a stable release until the combined suite and installed runtime acceptance pass.
+
+### Integration audit gate
+
+The last verified Windows baseline remains Build #11 (260 tests). No workflow was found on 4555f14099c86557fc6c729631cc758514673793 before this pass. The expected combined suite is now 299 tests, with new patch mismatch/ambiguity and advisor scope checks plus expanded Qt assertions. Local clone was blocked by GitHub DNS resolution. Run Windows CI before additional broad changes, then address regression findings and complete installed runtime/security acceptance. See INTEGRATION-AUDIT.md.
