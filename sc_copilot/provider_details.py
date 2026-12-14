@@ -8,7 +8,7 @@ import time
 import urllib.request
 from pathlib import Path
 from urllib.parse import quote, urlencode
-from .core import NoRedirect
+from .core import NoRedirect, strict_small_json
 from .delta import fingerprint, LIMIT
 
 DETAILS = {
@@ -48,9 +48,7 @@ def fetch_detail(category, identifier, version='', *, opener=None):
         raw = response.read(MAX_DETAIL + 1)
     if len(raw) > MAX_DETAIL:
         raise ValueError('Detail response exceeds limit.')
-    def reject_constant(value):
-        raise ValueError('Non-finite JSON number: '+value)
-    obj = json.loads(raw, parse_constant=reject_constant)
+    obj = strict_small_json(raw.decode('utf-8'),max_depth=64)
     if not isinstance(obj, dict) or not isinstance(obj.get('data'), dict):
         raise ValueError('Unexpected detail response.')
     record = obj['data']
@@ -60,6 +58,8 @@ def fetch_detail(category, identifier, version='', *, opener=None):
     if not isinstance(record.get(title), str) or not record[title].strip():
         raise ValueError('Missing record title.')
     actual = record.get('version') or record.get('game_version')
+    if versioned and record.get('version') and record.get('game_version') and record['version']!=record['game_version']:
+        raise ValueError('Conflicting provider version fields.')
     if versioned and actual is not None and actual != version:
         raise ValueError('Returned version differs from requested patch.')
     # Wrap the raw data; never execute HTML, fetch embedded URLs or infer observed version.
@@ -180,24 +180,32 @@ def detail_coverage(kb, category, version=''):
         raise ValueError('Archive records do not have a game patch.')
     index = category.removesuffix('_details') + '_index'
     def identities(db, cat):
-        found = set()
-        for n, (body,) in enumerate(db.execute('SELECT body FROM records WHERE category=?', (cat,)), 1):
+        found = set();confirmed=set()
+        for n, (body,stored_version) in enumerate(db.execute('SELECT body,version FROM records WHERE category=?', (cat,)), 1):
             if n > MAX_INDEX_ROWS:
                 raise ValueError('Coverage scan exceeds record limit.')
-            row = json.loads(body)
+            row = strict_small_json(body,max_depth=64)
+            if not isinstance(row,dict):raise ValueError('Invalid indexed row.')
             if versioned and row.get('requested_version') != version:
                 continue
             ident = row.get(key)
             if type(ident) not in (str, int) or not str(ident).strip() or str(ident) in found:
                 raise ValueError('Invalid or duplicate indexed identity; audit first.')
             found.add(str(ident))
-        return found
+            if cat==category and versioned:
+                actual=row.get('version') or row.get('game_version')
+                if actual and (actual!=version or stored_version!=version):raise ValueError('Detail version metadata mismatch; audit first.')
+                if actual==version:confirmed.add(str(ident))
+        return found,confirmed
     with kb.connect() as db:
         db.execute('BEGIN')
-        indexed, acquired = identities(db, index), identities(db, category)
+        indexed,_=identities(db,index)
+        acquired,confirmed=identities(db,category)
     missing = sorted(indexed - acquired)
     return {'indexed': len(indexed), 'covered': len(indexed & acquired), 'outside_index': len(acquired - indexed),
-            'missing': len(missing), 'next_ids': missing[:MAX_BATCH]}
+            'missing': len(missing), 'next_ids': missing[:MAX_BATCH],
+            'confirmed':len(indexed & confirmed) if versioned else None,
+            'requested_only':len((indexed & acquired)-confirmed) if versioned else None}
 
 
 def coverage_text(kb, category, version=''):
@@ -207,7 +215,8 @@ def coverage_text(kb, category, version=''):
     return (f'{category}: {c["covered"]}/{c["indexed"]} indexed IDs have reviewed details; '
             f'{c["missing"]} missing; {c["outside_index"]} details outside this index. '
             'Coverage is against this local index, not the entire game. Next missing IDs: '
-            + (', '.join(c['next_ids']) or 'none'))
+            + (', '.join(c['next_ids']) or 'none')
+            + (f". Returned exact-version tags: {c['confirmed']}; requested-version only (unverified): {c['requested_only']}." if c['confirmed'] is not None else ''))
 
 
 def export_next_details(kb, category, version, destination, *, opener=None, pause=1.1):
