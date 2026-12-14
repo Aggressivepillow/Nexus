@@ -4,7 +4,7 @@ from math import prod
 from .mission_economy import integer,label
 from .engineering import decode
 
-def review(obj):
+def validate(obj):
     if not isinstance(obj,dict) or set(obj)!={'capacity','budget','scenarios'}:raise ValueError('Expected capacity, budget and scenarios.')
     cap=integer(obj['capacity'],0,10000);budget=integer(obj['budget'],0,10**12)
     cases=obj['scenarios']
@@ -28,6 +28,11 @@ def review(obj):
         scenarios.append((title,fees,[rows[n] for n in names]))
     limits=[min([cap]+[min(r[i][2],r[i][3],(budget-f)//r[i][0]) for _,f,r in scenarios]) for i in range(len(names))]
     if prod(q+1 for q in limits)>100000:raise ValueError('Search limit exceeded; reduce quantities.')
+    return cap,budget,scenarios,names,limits
+
+
+def review(obj):
+    cap,budget,scenarios,names,limits=validate(obj)
     best=None
     for picks in product(*(range(q+1) for q in limits)):
         units=sum(picks)
