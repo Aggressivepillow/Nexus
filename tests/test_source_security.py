@@ -1,0 +1,22 @@
+import tempfile
+import unittest
+from pathlib import Path
+from scripts.source_security import findings
+from sc_copilot.settings import load,DEFAULTS
+
+
+class SourceSecurityTests(unittest.TestCase):
+    def test_detects_direct_and_import_aliased_calls(self):
+        code="import subprocess as sp\nfrom pickle import loads as deserialize\nimport requests\nsp.run('x', shell=True)\ndeserialize(b'x')\neval('x')\nrequests.get('https://example.com', verify=False)\n"
+        self.assertEqual([line for line,_ in findings(code)],[4,5,6,7])
+
+    def test_safe_process_and_qt_exec_not_flagged(self):
+        code="import subprocess as sp\nsp.run(['program','argument'], shell=False)\napp.exec()\n"
+        self.assertEqual(findings(code),[])
+
+    def test_settings_duplicate_and_nonfinite_fail_closed(self):
+        with tempfile.TemporaryDirectory() as d:
+            p=Path(d)/'desktop-settings.json'
+            for raw in ('{"volume":42,"volume":50,"speak_replies":true}','{"volume":NaN,"speak_replies":true}'):
+                p.write_text(raw,encoding='utf-8')
+                self.assertEqual(load(p),DEFAULTS)
