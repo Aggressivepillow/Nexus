@@ -335,7 +335,8 @@ class Window(QWidget):
         if QMessageBox.question(self,'Verify delivery receipt?','Require a signed receipt from a separately verified receiver public key? Both peers must enable receipts.')==QMessageBox.StandardButton.Yes:
             pinned=self.peer_input('Verify receipt','Receiver PUBLIC key, verified separately')
             if not pinned:return
-        self.run_job(lambda:send(host,packet(self.kb,private,group,sender),receiver_public=pinned),self.dashboard_status.setText)
+        share=QMessageBox.question(self,'Include open objectives?','Share local open objective titles, roles and states as well? Requires an updated peer.')==QMessageBox.StandardButton.Yes
+        self.run_job(lambda:send(host,packet(self.kb,private,group,sender,share_objectives=share),receiver_public=pinned),self.dashboard_status.setText)
     def receive_peer(self):
         from .crew_peer import receive
         host=self.peer_input('Receive crew board','Your specific LAN IPv4 (127.0.0.1 for local test)',default='127.0.0.1')
@@ -372,8 +373,9 @@ class Window(QWidget):
             receipt_key=self.peer_input('Session receipts','Pinned receiver PUBLIC key' if direction=='outbound' else 'Your PRIVATE identity key',direction=='inbound')
             if not receipt_key:return
         if QMessageBox.question(self,'Start crew synchronization?', 'For up to 10 minutes, send your declared crew board every five seconds, or listen on the selected private address for one pinned sender. Stop at any time. No internet exposure or game data access. Continue?')!=QMessageBox.StandardButton.Yes:return
+        share=direction=='outbound' and QMessageBox.question(self,'Include open objectives?','Share local open objective titles, roles and states throughout this session? Requires an updated peer.')==QMessageBox.StandardButton.Yes
         stop=threading.Event()
-        operation=(lambda:transmit(self.kb,host,key,group,sender,stop,receiver_public=receipt_key)) if direction=='outbound' else (lambda:listen(self.kb,host,group,key,stop,receiver_private=receipt_key))
+        operation=(lambda:transmit(self.kb,host,key,group,sender,stop,receiver_public=receipt_key,share_objectives=share)) if direction=='outbound' else (lambda:listen(self.kb,host,group,key,stop,receiver_private=receipt_key))
         worker=Worker(operation);self.peer_workers[direction]=worker;self.peer_stops[direction]=stop
         worker.done.connect(self.dashboard_status.setText)
         worker.finished.connect(self.finish_peer_sync)
