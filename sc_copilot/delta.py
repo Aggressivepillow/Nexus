@@ -54,12 +54,13 @@ def preview_delta(kb,path,checksum):
     return '\n'.join(lines)+'\nChecksum verifies bytes, not authenticity. Application repeats verification and requires explicit approval.'
 
 
-def apply_delta(kb, path, checksum):
+def apply_delta(kb, path, checksum, *, precommit=None, preflight=None):
     prepared=read_delta(path,checksum)
     with kb.connect() as db:
         db.execute('BEGIN IMMEDIATE')
         for category,(base,rows) in prepared.items():
             if fingerprint(db,category)!=base: raise ValueError('Baseline mismatch for '+category+'; no changes applied.')
+        if preflight is not None:preflight(db,prepared)
         from .knowledge_history import capture, finish
         batch=capture(db,prepared,checksum.lower())
         for category,(base,rows) in prepared.items():
@@ -71,6 +72,7 @@ def apply_delta(kb, path, checksum):
                 db.execute('INSERT INTO records VALUES (?,?,?,?,?)',(category,name,json.dumps(row,ensure_ascii=False,allow_nan=False),source,version))
         if not db.execute('SELECT 1 FROM records LIMIT 1').fetchone(): raise ValueError('Delta would empty knowledge database.')
         finish(db,batch,prepared)
+        if precommit is not None:precommit(db,prepared)
     return sum(len(rows) for _,rows in prepared.values())
 
 
