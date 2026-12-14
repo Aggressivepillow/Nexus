@@ -54,6 +54,14 @@ def fit_assessment(kb, ship_name, port_name, kind, item_name):
     return ship, port, item, reasons, unknown
 
 
+def exact_patch(row):
+    """Require a nonempty, consistent explicit version for equipment checks."""
+    version=row.get('version')
+    alternate=row.get('game_version')
+    return (isinstance(version,str) and bool(version.strip()) and version==version.strip()
+            and version.casefold()!='unknown' and (alternate is None or alternate==version))
+
+
 def assess_records(ship, port, kind, item):
     reasons, unknown = [], []
     if port.get('editable') is not True: reasons.append('port not declared editable')
@@ -64,7 +72,7 @@ def assess_records(ship, port, kind, item):
     if not isinstance(specs, list) or not specs: unknown.append('compatible types')
     elif not any(isinstance(s, dict) and s.get('type') == kind and (not s.get('sub_types') or item.get('sub_type') in s['sub_types']) for s in specs): reasons.append('type/subtype mismatch')
     if item.get('type') != kind: reasons.append('item type mismatch')
-    if not ship.get('version') or not item.get('version'): unknown.append('patch')
+    if not exact_patch(ship) or not exact_patch(item): unknown.append('patch')
     elif ship['version'] != item['version']: reasons.append('snapshot patch mismatch')
     tags, required = port.get('port_tags'), item.get('required_tags')
     if not isinstance(required, list) or not all(isinstance(t,str) for t in required): unknown.append('item required tags')
