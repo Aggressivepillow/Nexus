@@ -1,3 +1,3 @@
-Batch: peer synchronization cancellation, deadlines and delivery diagnostics
-Source: 03280381a6df291f408fea3d81f6c6058fbe319a
-Expected regression tests: 504
+Batch: integrated crew operational briefing and dashboard entry
+Source: 812fb190cd40c47a1185920b1b96392135a01d3d
+Expected regression tests: 506
