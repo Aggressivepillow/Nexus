@@ -48,8 +48,24 @@ def review(obj):
         if best is None or rank<best[0]:best=(rank,totals)
     rank,totals=best
     lines=['Common cargo basket maximizing lowest modeled net across all entered cases: '+(', '.join(f'{q} SCU {n}' for q,n in zip(rank[3],names) if q) or 'no purchase')+'.']
-    lines.extend(f'{n}: purchase plus fees {cost:,}; net {net:,} aUEC' for n,cost,net in totals)
+    markdowns=[]
+    for n,cost,net in totals:
+        gross=cost+net
+        roi=f'{net/cost*100:.2f}%' if cost else 'not applicable'
+        # Uniform reduction in gross sale proceeds that would eliminate net profit.
+        # Quantities, purchase costs and fees are held fixed.
+        markdown=net/gross*100 if gross else None
+        if markdown is not None:markdowns.append(markdown)
+        headroom=f'{markdown:.2f}%' if markdown is not None else 'not applicable'
+        lines.append(f'{n}: purchase plus fees {cost:,}; net {net:,} aUEC; gross proceeds {gross:,}; return on committed capital {roi}; break-even sales markdown {headroom}.')
+    worst=min(t[2] for t in totals);highest=max(t[2] for t in totals)
     lines.append(f'Lowest modeled net {-rank[0]:,} aUEC; {rank[2]}/{cap} SCU. Shared budget, capacity, stock and demand must hold in every case.')
+    lines.append(f'Highest modeled net {highest:,} aUEC; net spread {highest-worst:,}; peak capital committed {rank[1]:,}; minimum remaining budget {budget-rank[1]:,}.')
+    lines.append('Worst-net cases: '+', '.join(t[0] for t in totals if t[2]==worst)+'.')
+    if markdowns:
+        lines.append(f'Minimum modeled break-even sales markdown {min(markdowns):.2f}% across entered cases (uniform reduction in sale proceeds, quantities and costs unchanged).')
+    else:
+        lines.append('Break-even sales markdown not applicable without a purchase.')
     lines.append('Whole-SCU manual common-endpoint scenarios only, no probabilities or live prices. Enter all trip costs in fees and verify route, packing and availability.')
     return '\n'.join(lines)
 
