@@ -1,3 +1,3 @@
-Batch: guided dual GPU identity and allocation diagnostic
-Source: b8f1c8b412a0ee927af62ee0127ac64cb2a9e49c
-Expected regression tests: 327
+Batch: measured activity history and profession comparison
+Source: 1ca1e88780a028a4c1965ed8c7cccfd8fc1ef06c
+Expected regression tests: 336
