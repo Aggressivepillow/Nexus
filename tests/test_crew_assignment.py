@@ -61,6 +61,31 @@ class CrewAssignmentTests(unittest.TestCase):
         self.assertFalse(r['single_absence_resilient'])
         self.assertEqual(r['worst_required_filled'],1)
 
+    def test_pair_contingencies_exhaustive_coverage(self):
+        from sc_copilot.crew_assignment import dual_absence_review
+        s=scenario()
+        report=dual_absence_review(s)
+        for phrase in ('available crew: 3; pairs evaluated: 3','Worst pair required coverage: 0/2','Pairs preserving full required coverage: 0/3','Worst-coverage pairs (1): Alex + Blair','Flight=UNFILLED, Repair=UNFILLED'):
+            self.assertIn(phrase,report)
+        s['absent']=['Casey','Blair']
+        self.assertIn('fewer than two available people',dual_absence_review(s))
+
+    def test_pair_contingencies_resilience_and_dispatch(self):
+        from sc_copilot.crew_assignment import dual_absence_review
+        s=scenario()
+        for person in s['crew']:
+            person.update(available=True,skills={'pilot':90,'engineer':90},equipment=['repair tool'])
+        report=dual_absence_review(s)
+        self.assertIn('Worst pair required coverage: 2/2',report)
+        self.assertIn('Pairs preserving full required coverage: 6/6',report)
+        s['absent']=['Dev']
+        self.assertIn('Worst pair required coverage: 1/2',dual_absence_review(s))
+        with tempfile.TemporaryDirectory() as temp:
+            kb=Knowledge(Path(temp)/'kb.sqlite')
+            self.assertIn('pairs evaluated: 3',command(kb,'/crew-pair-contingencies '+json.dumps(s)))
+            with kb.connect() as db:
+                self.assertIsNone(db.execute("SELECT 1 FROM sqlite_master WHERE name='plan_crew'").fetchone())
+
     def test_required_precedes_optional_priority(self):
         s=scenario();s['crew']=s['crew'][:1]
         s['roles'][0].update(required=False,priority=100)
