@@ -74,8 +74,10 @@ def preflight(kb):
             matches=db.execute("SELECT name,version,body FROM records WHERE category='ships' AND lower(name)=lower(?) LIMIT 2",(ship,)).fetchall()
         from .operations import exact_patch
         row=json.loads(matches[0][2]) if len(matches)==1 else None
-        if row is None or not exact_patch(row) or row['version']!=matches[0][1]:
-            lines.append('Ship identity absent, ambiguous or lacking a consistent exact patch across local snapshots; stock resource and signature advisors held until a unique versioned record is available.')
+        if row is None:
+            lines.append('Ship identity absent or ambiguous across local snapshots; stock resource and signature advisors held until a unique record is available.')
+        elif not exact_patch(row) or row['version']!=matches[0][1]:
+            lines.append('Ship identity lacking a consistent exact patch across local snapshots; stock resource and signature advisors held until a unique versioned record is available.')
         else:
             lines.append('Resolved stock snapshot: '+matches[0][0]+' ['+str(matches[0][1])+']. Installed configuration remains unknown.')
             lines.append(engineering_priorities(kb,row))
