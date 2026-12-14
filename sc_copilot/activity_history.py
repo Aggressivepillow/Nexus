@@ -2,7 +2,6 @@
 import re
 import time
 from collections import defaultdict
-from decimal import Decimal, InvalidOperation
 
 ACTIVITIES=('mining','salvage','hauling','trade','bounty','combat','medical','exploration','racing','towing','hacking','data running','other')
 LIMIT=10000
