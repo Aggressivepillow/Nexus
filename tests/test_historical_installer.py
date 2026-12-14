@@ -19,7 +19,7 @@ class HistoricalInstallerTests(unittest.TestCase):
     def test_portable_omission_does_not_validate_full_artifact(self):
         (self.root/'portable'/'.hidden').unlink()
         with self.assertRaisesRegex(ValueError,'1 missing'):verify(self.root)
-        self.assertEqual(verify_installer(self.root),self.root/INSTALLER)
+        self.assertEqual(verify_installer(self.root), (self.root/INSTALLER).resolve())
 
     def test_changed_installer_and_metadata_rejected(self):
         p=self.root/INSTALLER
