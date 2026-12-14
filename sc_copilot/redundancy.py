@@ -8,7 +8,9 @@ from .joint_loadout import ReadView, online, _plan, saved
 
 HELP = ('/redundancy ship; /outage ship | port [| port ...]; /saved-redundancy plan; '
         '/shield-recovery ship | starting percent | seconds | capacity retained percent | recharge retained percent; '
-        '/saved-shield-recovery plan | starting percent | seconds | capacity retained percent | recharge retained percent')
+        '/saved-shield-recovery plan | starting percent | seconds | capacity retained percent | recharge retained percent; '
+        '/outage-recovery ship | starting percent | seconds | capacity retained percent | recharge retained percent | port [| port ...]; '
+        '/saved-outage-recovery plan | starting percent | seconds | capacity retained percent | recharge retained percent | port [| port ...]')
 
 
 def build(kb, ship_name, candidate=None):
@@ -131,11 +133,33 @@ def recovery(m, initial, seconds, capacity_pct, regen_pct):
     return '\n'.join(lines)
 
 
+def outage_recovery(m, initial, seconds, capacity_pct, regen_pct, names):
+    """Hold declared failed ports offline for the entire recovery interval."""
+    case=outage(m,names)
+    lost={n.casefold() for n in case['ports']}
+    failed=[r for r in m['rows'] if r['port'].casefold() in lost]
+    surviving=[r for r in m['rows'] if r['port'].casefold() not in lost]
+    residual=[max(0,x-sum(r['rates'][i] for r in failed)) for i,x in enumerate(m['base'])]
+    # Validate inputs even if no documented shield survives.
+    for v,maximum in ((initial,100),(seconds,3600),(capacity_pct,100),(regen_pct,100)):
+        number(v,0,maximum)
+    lines=[report(m,names), 'Selected outages held for the entire recovery interval. Failed shields do not contribute to recovery.']
+    if any(r['kind']=='Shield' and r['shield'] is not None for r in surviving):
+        lines.append(recovery({**m,'rows':surviving,'base':residual},initial,seconds,capacity_pct,regen_pct))
+    else:
+        lines.append('No documented surviving shield with complete recovery data; remaining whole-ship shield recovery is unknown.')
+    if min(case['power'],case['coolant']) < -1e-6:
+        lines.append('Post-outage resource deficit: surviving shield operation cannot be established. Any modeled recovery is conditional, not available capacity.')
+    return '\n'.join(lines)
+
+
 def command(kb,verb,args):
     if verb=='/redundancy' and len(args)==1:return report(model(kb,args[0]))
     if verb=='/outage' and 2<=len(args)<=17:return report(model(kb,args[0]),args[1:])
     if verb=='/saved-redundancy' and len(args)==1:return report(model(kb,args[0],True))
     if verb in ('/shield-recovery','/saved-shield-recovery') and len(args)==5:
         return recovery(model(kb,args[0],verb.startswith('/saved-')),*args[1:])
-    if verb in ('/redundancy','/outage','/saved-redundancy','/shield-recovery','/saved-shield-recovery'):raise ValueError(HELP)
+    if verb in ('/outage-recovery','/saved-outage-recovery') and 6<=len(args)<=21:
+        return outage_recovery(model(kb,args[0],verb.startswith('/saved-')),*args[1:5],args[5:])
+    if verb in ('/redundancy','/outage','/saved-redundancy','/shield-recovery','/saved-shield-recovery','/outage-recovery','/saved-outage-recovery'):raise ValueError(HELP)
     return None
