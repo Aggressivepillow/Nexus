@@ -320,6 +320,24 @@ class AdvancedIntegration(unittest.TestCase):
     def test_notification_priority_and_throttle(self):
         gate=NoticeGate();events=[Event('build','12345','t'),Event('disconnect','30000','t'),Event('disconnect','30001','t'),Event('login','success','t')]
         result=gate.select(events,10);self.assertEqual(len(result),2);self.assertIn('30001',result[0]);self.assertIn('12345',result[1]);self.assertEqual(gate.select(events,39),[]);self.assertEqual(len(gate.select(events,40)),2)
+    def test_provider_rejects_conflicting_version_fields(self):
+        class Opener:
+            def __init__(inner,row):
+                inner.raw=json.dumps({'data':[row],'meta':{'last_page':1,'total':1,'current_page':1}}).encode()
+            def open(inner,*args,**kwargs):return io.BytesIO(inner.raw)
+        for category in ('ships','missions','locations','items_Shield'):
+            row={'uuid':'A','name':'Fixture','version':'v2','game_version':'v1','ports':[],'type':'Shield'}
+            with self.subTest(category=category):
+                with self.assertRaises(ValueError):
+                    fetch_category(category,'v2',opener=Opener(row),pause=0)
+                row['game_version']='v2'
+                self.assertEqual(fetch_category(category,'v2',opener=Opener(row),pause=0),[row])
+        row={'uuid':'A','name':'Fixture','game_version':'v2'}
+        self.assertEqual(fetch_category('missions','v2',opener=Opener(row),pause=0),[row])
+        row['version']=''
+        with self.assertRaises(ValueError):
+            fetch_category('missions','v2',opener=Opener(row),pause=0)
+
     def test_reviewed_provider_acquisition(self):
         self.ingest({'missions':[{'name':'Old','uuid':'A','version':'v1'}]})
         class Opener:
