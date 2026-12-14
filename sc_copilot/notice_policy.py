@@ -16,4 +16,4 @@ def may_speak(*,enabled,visible,busy,recording,transcribing,wake,conversation,sp
 def spoken_summary(messages,omitted=0):
     if not messages:return ''
     extra=len(messages)-1+omitted
-    return messages[0]+(f' {extra} additional local reminders are available in the text output.' if extra else '')
+    return messages[0]+(f' {extra} additional local reminders; review the text output and your records.' if extra else '')
