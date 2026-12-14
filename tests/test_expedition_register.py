@@ -70,3 +70,15 @@ class ExpeditionRegisterTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,'version metadata'):
             export(self.kb,['ships'],'v2',target,fetcher=forbidden)
         self.assertFalse(target.exists())
+
+
+    def test_active_expedition_reminders_clear_on_completion(self):
+        from sc_copilot.expedition_register import notices
+        self.create()
+        self.assertEqual(notices(self.kb),{})
+        advance(self.kb,'Trip','start')
+        first=notices(self.kb)
+        self.assertEqual(first,notices(self.kb))
+        self.assertIn('pending step 1',next(iter(first.values())))
+        advance(self.kb,'Trip','confirm',1)
+        self.assertEqual(notices(self.kb),{})
