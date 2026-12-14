@@ -5,8 +5,8 @@ import json
 PERSONAS = {'balanced': 'Clear, friendly and practical.', 'military': 'Concise tactical briefing; no invented facts.', 'technical': 'Precise engineering terms and assumptions.', 'immersive': 'In-universe flight companion; label fiction and uncertainty.'}
 PERSONAS.update({'abathur':'Clipped analytical science-fiction delivery, original wording.', 'cyberpunk':'Neon-noir technical tone, original wording.', 'casual':'Relaxed conversational delivery.', 'engineer':'Practical engineering specialist.', 'veteran':'Experienced pilot, restrained and practical.', 'netrunner':'Technical operations specialist, original wording.'})
 TRAITS = {'formality','humor','verbosity','confidence','role'}
-PROFILES = {'light': (4096, 350, '0'), 'balanced': (8192, 650, '1m'), 'quality': (12288, 1000, '3m'), 'offline': (0, 0, '0')}
-FIELDS = {'ship': 100, 'location': 100, 'goal': 300, 'persona': 20, 'performance': 20, 'explore': 3, 'tools':3, 'memory':3, 'semantic':3, 'adaptive':3, 'vector':3, 'gpu_guard':3, 'private':3, **{k:20 for k in TRAITS}}
+PROFILES = {'light': (4096, 350, '0'), 'balanced': (8192, 650, '1m'), 'quality': (12288, 1000, '3m'), 'deep': (16384, 1500, '3m'), 'offline': (0, 0, '0')}
+FIELDS = {'ship': 100, 'location': 100, 'goal': 300, 'persona': 20, 'performance': 20, 'explore': 3, 'tools':3, 'memory':3, 'semantic':3, 'adaptive':3, 'vector':3, 'gpu_guard':3, 'private':3, 'workload':8, 'ram_reserve':3, 'vram_reserve':3, 'vram_total':3, 'gpu_adapter':64, 'cpu_threads':2, 'gpu_layers':3, 'hybrid':3, **{k:20 for k in TRAITS}}
 
 
 def preferences(kb, key=None, value=None):
@@ -18,10 +18,16 @@ def preferences(kb, key=None, value=None):
                 value = value.strip()
                 if len(value)>FIELDS[key] or any(ord(c)<32 for c in value): raise ValueError('Invalid preference value.')
                 if key=='persona' and value and value not in PERSONAS: raise ValueError('Unknown personality.')
-                if key in ('explore','tools','memory','semantic','adaptive','vector','gpu_guard','private') and value and value not in ('on','off'): raise ValueError('Choose on or off.')
+                if key in ('explore','tools','memory','semantic','adaptive','vector','gpu_guard','private','hybrid') and value and value not in ('on','off'): raise ValueError('Choose on or off.')
                 if key in TRAITS and value and value not in ('low','medium','high') and key!='role': raise ValueError('Trait level must be low, medium or high.')
                 if key=='role' and value and value not in ('pilot','engineer','gunner','medic','trader','explorer'): raise ValueError('Choose a supported role.')
                 if key=='performance' and value and value not in PROFILES: raise ValueError('Unknown performance mode.')
+                if key=='workload' and value and value not in ('manual','gameplay','desktop'):raise ValueError('Choose manual, gameplay or desktop.')
+                ranges={'ram_reserve':(2,128),'vram_reserve':(0,96),'vram_total':(1,128),'cpu_threads':(1,32),'gpu_layers':(-1,128)}
+                if key in ranges and value:
+                    lo,hi=ranges[key]
+                    if not re.fullmatch(r'-?\d{1,3}',value) or not lo<=int(value)<=hi:raise ValueError('Resource setting outside supported range.')
+                if key=='gpu_adapter' and value and not re.fullmatch(r'luid_0x[0-9a-fA-F]{8}_0x[0-9a-fA-F]{8}',value):raise ValueError('Enter a sampled WDDM adapter LUID.')
                 if value: db.execute('INSERT INTO preferences VALUES (?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value',(key,value))
                 else: db.execute('DELETE FROM preferences WHERE key=?',(key,))
         return dict(db.execute('SELECT key,value FROM preferences'))
