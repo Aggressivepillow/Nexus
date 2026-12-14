@@ -6,7 +6,7 @@ PERSONAS = {'balanced': 'Clear, friendly and practical.', 'military': 'Concise t
 PERSONAS.update({'abathur':'Clipped analytical science-fiction delivery, original wording.', 'cyberpunk':'Neon-noir technical tone, original wording.', 'casual':'Relaxed conversational delivery.', 'engineer':'Practical engineering specialist.', 'veteran':'Experienced pilot, restrained and practical.', 'netrunner':'Technical operations specialist, original wording.'})
 TRAITS = {'formality','humor','verbosity','confidence','role'}
 PROFILES = {'light': (4096, 350, '0'), 'balanced': (8192, 650, '1m'), 'quality': (12288, 1000, '3m'), 'offline': (0, 0, '0')}
-FIELDS = {'ship': 100, 'location': 100, 'goal': 300, 'persona': 20, 'performance': 20, 'explore': 3, 'tools':3, 'memory':3, 'semantic':3, 'adaptive':3, 'vector':3, **{k:20 for k in TRAITS}}
+FIELDS = {'ship': 100, 'location': 100, 'goal': 300, 'persona': 20, 'performance': 20, 'explore': 3, 'tools':3, 'memory':3, 'semantic':3, 'adaptive':3, 'vector':3, 'gpu_guard':3, **{k:20 for k in TRAITS}}
 
 
 def preferences(kb, key=None, value=None):
@@ -18,7 +18,7 @@ def preferences(kb, key=None, value=None):
                 value = value.strip()
                 if len(value)>FIELDS[key] or any(ord(c)<32 for c in value): raise ValueError('Invalid preference value.')
                 if key=='persona' and value and value not in PERSONAS: raise ValueError('Unknown personality.')
-                if key in ('explore','tools','memory','semantic','adaptive','vector') and value and value not in ('on','off'): raise ValueError('Choose on or off.')
+                if key in ('explore','tools','memory','semantic','adaptive','vector','gpu_guard') and value and value not in ('on','off'): raise ValueError('Choose on or off.')
                 if key in TRAITS and value and value not in ('low','medium','high') and key!='role': raise ValueError('Trait level must be low, medium or high.')
                 if key=='role' and value and value not in ('pilot','engineer','gunner','medic','trader','explorer'): raise ValueError('Choose a supported role.')
                 if key=='performance' and value and value not in PROFILES: raise ValueError('Unknown performance mode.')
