@@ -6,6 +6,13 @@ from PySide6.QtWidgets import (QDialog,QDialogButtonBox,QVBoxLayout,QFormLayout,
 from .expedition_qt import ExpeditionEditor
 from .condition_planner import validate as validate_repair
 from .mission_economy import validate_cargo
+from .ccu_chain import validate as validate_ccu
+from .cargo_risk import validate as validate_risk
+from .engineering import validate_timeline
+from .crew_qt import CrewEditor
+
+TIMELINE_FIELDS=('power','cooling','seconds','heat','shield','shield_max','shield_regen')
+SUPPORTED=('/cargo-basket','/repair-plan','/repair-material-plan','/ccu-chain','/cargo-risk','/engineering-timeline')
 
 REPAIR_NUMBERS=('condition','minimum','wear_per_hour','hours','repair_to','repair_minutes','materials','weight')
 CARGO_FIELDS=('name','buy','sell','stock','demand')
@@ -26,9 +33,9 @@ def whole(text):
 class PlannerForm(QDialog):
     def __init__(self,parent=None,*,verb,scenario):
         super().__init__(parent)
-        if verb not in ('/cargo-basket','/repair-plan','/repair-material-plan'):raise ValueError('Unsupported graphical planner.')
+        if verb not in SUPPORTED:raise ValueError('Unsupported graphical planner.')
         self.verb=verb;self.result_draft=None;self.fields={};self.tables={}
-        self.setWindowTitle('Cargo basket editor' if verb=='/cargo-basket' else 'Engineering repair editor')
+        self.setWindowTitle({'/cargo-basket':'Cargo basket editor','/cargo-risk':'Market risk editor','/ccu-chain':'CCU chain editor','/engineering-timeline':'Engineering timeline editor'}.get(verb,'Engineering repair editor'))
         self.resize(960,600)
         layout=QVBoxLayout(self);form=QFormLayout();layout.addLayout(form)
         self.tabs=QTabWidget();layout.addWidget(self.tabs)
@@ -36,6 +43,29 @@ class PlannerForm(QDialog):
             validate_cargo(scenario)
             self.inputs(form,scenario,[('capacity','Cargo capacity (SCU)'),('budget','Budget (aUEC)'),('fees','Trip costs (aUEC)')])
             self.make_table('items','Commodities',['Name','Buy / SCU','Sell / SCU','Stock (SCU)','Demand (SCU)'],8,[[r[k] for k in CARGO_FIELDS] for r in scenario['items']])
+        elif verb=='/ccu-chain':
+            validate_ccu(scenario)
+            self.inputs(form,scenario,[('currency','Currency code'),('start','Starting ship'),('target','Target ship'),('credit','Available store credit')])
+            self.make_table('ships','Ship values',['Ship','Declared value'],64,[[r['name'],r['value']] for r in scenario['ships']])
+            self.make_table('upgrades','Upgrade options',['From','To','Additional price','Kind (owned / credit-eligible / cash-only)','Confirmed (yes/no)'],256,
+                [[r['from'],r['to'],r['price'],r['kind'],'yes' if r['confirmed'] else 'no'] for r in scenario['upgrades']])
+        elif verb=='/cargo-risk':
+            validate_risk(scenario)
+            self.inputs(form,scenario,[('capacity','Cargo capacity (SCU)'),('budget','Budget (aUEC)')])
+            self.make_table('cases','Market cases',['Case name','Trip fees'],5,[[s['name'],s['fees']] for s in scenario['scenarios']])
+            self.make_table('quotes','Case commodity inputs',['Case (exact name)','Commodity','Buy / SCU','Sell / SCU','Stock','Demand'],40,
+                [[s['name'],*[r[k] for k in CARGO_FIELDS]] for s in scenario['scenarios'] for r in s['items']])
+        elif verb=='/engineering-timeline':
+            base,stages=validate_timeline(scenario)
+            if any(';' in d or d!=d.strip() for r in base['systems'] for d in r['requires']):
+                raise ValueError('Dependency labels containing semicolons or outer whitespace require the JSON editor.')
+            self.inputs(form,base,[(k,k.replace('_',' ').title()) for k in TIMELINE_FIELDS])
+            self.make_table('baseline_systems','Baseline systems (priority order)',['System','Power','Cooling','Condition %','Earlier dependencies (; separated)','Shield regeneration (yes/no)'],32,
+                [[r['name'],r['power'],r['cooling'],r['condition'],'; '.join(r['requires']),'yes' if r['shield'] else 'no'] for r in base['systems']])
+            self.make_table('stages','Timeline stages',['Stage','Seconds','Power override (blank = retain)','Cooling override (blank = retain)'],24,
+                [[r['name'],r['seconds'],'' if r['power'] is None else r['power'],'' if r['cooling'] is None else r['cooling']] for r in stages])
+            self.make_table('conditions','Condition overrides',['Stage number (1-based)','System','Condition %'],768,
+                [[i+1,k,v] for i,r in enumerate(stages) for k,v in r['conditions'].items()])
         else:
             if verb=='/repair-material-plan':
                 if not isinstance(scenario,dict) or set(scenario)!={'scenario','stock','demands'} or not isinstance(scenario['stock'],dict):raise ValueError('Expected scenario, stock and demands.')
@@ -74,6 +104,34 @@ class PlannerForm(QDialog):
             obj={k:whole(w.text().strip()) for k,w in self.fields.items()}
             obj['items']=[dict(zip(CARGO_FIELDS,[row[0],*[whole(v) for v in row[1:]]])) for row in ExpeditionEditor.cells(self.tables['items'])]
             validate_cargo(obj);return obj
+        if self.verb=='/ccu-chain':
+            obj={k:w.text().strip() for k,w in self.fields.items()}
+            obj['credit']=decimal(obj['credit'])
+            obj['ships']=[{'name':n,'value':decimal(v)} for n,v in ExpeditionEditor.cells(self.tables['ships'])]
+            obj['upgrades']=[{'from':a,'to':b,'price':decimal(p),'kind':k,'confirmed':CrewEditor.boolean(y)} for a,b,p,k,y in ExpeditionEditor.cells(self.tables['upgrades'])]
+            validate_ccu(obj);return obj
+        if self.verb=='/cargo-risk':
+            obj={k:whole(w.text().strip()) for k,w in self.fields.items()}
+            cases={}
+            for n,fees in ExpeditionEditor.cells(self.tables['cases']):
+                if n in cases:raise ValueError('Duplicate market case.')
+                cases[n]={'name':n,'fees':whole(fees),'items':[]}
+            for n,*row in ExpeditionEditor.cells(self.tables['quotes']):
+                if n not in cases:raise ValueError('Quote references unknown market case.')
+                cases[n]['items'].append(dict(zip(CARGO_FIELDS,[row[0],*[whole(v) for v in row[1:]]])))
+            obj['scenarios']=list(cases.values());validate_risk(obj);return obj
+        if self.verb=='/engineering-timeline':
+            base={k:decimal(w.text().strip()) for k,w in self.fields.items()}
+            base['systems']=[{'name':n,'power':decimal(p),'cooling':decimal(c),'condition':decimal(h),
+                'requires':[s.strip() for s in deps.split(';') if s.strip()],'shield':CrewEditor.boolean(y)}
+                for n,p,c,h,deps,y in ExpeditionEditor.cells(self.tables['baseline_systems'])]
+            stages=[{'name':n,'seconds':decimal(t),'power':decimal(p) if p else None,'cooling':decimal(c) if c else None,'conditions':{}}
+                for n,t,p,c in ExpeditionEditor.cells(self.tables['stages'])]
+            for i,n,v in ExpeditionEditor.cells(self.tables['conditions']):
+                idx=whole(i)-1
+                if not 0<=idx<len(stages) or n in stages[idx]['conditions']:raise ValueError('Unknown stage number or duplicate condition override.')
+                stages[idx]['conditions'][n]=decimal(v)
+            obj={'baseline':base,'stages':stages};validate_timeline(obj);return obj
         base={k:decimal(w.text().strip()) for k,w in self.fields.items()}
         base['systems']=[]
         for row in ExpeditionEditor.cells(self.tables['systems']):
