@@ -235,6 +235,8 @@ class Window(QWidget):
         self.plan_search.textChanged.connect(filter_planner); self.plan_category.currentIndexChanged.connect(filter_planner); filter_planner()
         planner_note=QLabel('Use exact snapshot names. Enter your own measured travel times, task estimates and crew assignments; examples are format hints only. No live navigation or game actions.'); planner_note.setWordWrap(True); pl.addRow(planner_note)
         guided_button=QPushButton('Create simple expedition with guided fields');guided_button.clicked.connect(self.guided_expedition);pl.addRow(guided_button);self.buttons.append(guided_button)
+        multi_button=QPushButton('Open multi-leg expedition editor');multi_button.clicked.connect(self.edit_expedition_graph);pl.addRow(multi_button);self.buttons.append(multi_button)
+        draft_button=QPushButton('Draft expedition from description (local AI)');draft_button.clicked.connect(self.draft_expedition);pl.addRow(draft_button);self.buttons.append(draft_button)
         scenario_button=QPushButton('Edit structured scenario / example');scenario_button.clicked.connect(self.edit_planner_scenario);pl.addRow(scenario_button);self.buttons.append(scenario_button)
         plan_button=QPushButton('Run planner command'); plan_button.clicked.connect(self.run_selected_plan); pl.addRow(plan_button); self.buttons.append(plan_button)
         editor_button=QPushButton('Open graphical loadout editor'); editor_button.clicked.connect(self.open_loadout_editor); pl.addRow(editor_button); self.buttons.append(editor_button)
@@ -827,6 +829,45 @@ class Window(QWidget):
         except ValueError as exc:QMessageBox.warning(self,'Invalid expedition',str(exc));return
         self.plan_category.setCurrentIndex(0);self.plan_search.setText('/expedition-plan')
         self.plan_args.setText(json.dumps(obj,ensure_ascii=False,separators=(',',':')))
+
+    def edit_expedition_graph(self):
+        from .expedition_qt import ExpeditionEditor
+        from .expedition import validate
+        from .engineering import decode
+        entry=self.plan_kind.currentData();obj=None
+        if entry is not None and entry.verb=='/expedition-plan' and self.plan_args.text().strip():
+            try:obj=decode(self.plan_args.text());validate(obj)
+            except (ValueError,TypeError,KeyError) as exc:QMessageBox.warning(self,'Invalid current draft',str(exc)[:300]);return
+        dialog=ExpeditionEditor(self,obj)
+        if dialog.exec()!=dialog.DialogCode.Accepted:return
+        self.plan_category.setCurrentIndex(0);self.plan_search.setText('/expedition-plan');self.plan_args.setText(dialog.result_draft)
+
+    def draft_expedition(self):
+        from .scenario_draft import draft
+        from .core import validate_local_model
+        from .model_policy import installed
+        profile=preferences(self.kb)
+        if profile.get('workload','manual')!='manual' or profile.get('performance','light') not in ('balanced','quality','deep'):
+            QMessageBox.information(self,'Drafting unavailable','Use saved Manual workload with Balanced, Quality or Deep local inference outside gameplay. Managed gameplay settings are not bypassed.');return
+        model=self.model.text().strip()
+        try:validate_local_model(model)
+        except ValueError as exc:QMessageBox.warning(self,'Invalid model',str(exc));return
+        description,ok=QInputDialog.getMultiLineText(self,'Draft expedition locally','Enter all known starting fuel, reserve, capacity, time budget, endpoints, travel legs and task estimates. Explicitly state if no refueling or tasks. Missing or incorrect model values require review. No game actions.','')
+        if not ok:return
+        if QMessageBox.question(self,'Use local model?','Run outside gameplay, with Ollama cloud disabled and the intended GPU configured. Only this description is sent to the local server. The draft will not run or save automatically. Continue?')!=QMessageBox.StandardButton.Yes:return
+        def work():
+            if model not in installed():raise ValueError('Choose an installed local model; no download.')
+            return json.dumps(draft(Ollama(model,profile['performance']),description),ensure_ascii=False)
+        def done(raw):
+            try:r=json.loads(raw)
+            except (ValueError,TypeError):QMessageBox.warning(self,'Draft failed',str(raw)[:300]);return
+            if r['missing']:
+                QMessageBox.information(self,'More details required','\n'.join(r['missing']));return
+            from .expedition_qt import ExpeditionEditor
+            dialog=ExpeditionEditor(self,r['scenario'])
+            if dialog.exec()==dialog.DialogCode.Accepted:
+                self.plan_category.setCurrentIndex(0);self.plan_search.setText('/expedition-plan');self.plan_args.setText(dialog.result_draft)
+        self.run_job(work,done)
 
     def edit_planner_scenario(self):
         from .scenario_templates import example
