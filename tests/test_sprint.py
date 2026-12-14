@@ -43,7 +43,8 @@ class SprintTests(unittest.TestCase):
     def test_model_synthesis_and_memory(self):
         k=self.kb('a',{'ships':[{'name':'Gladius','version':'v'}]})
         class Fake(Ollama):
-            def __init__(self):self.calls=[]
+            def __init__(self):
+                super().__init__(performance='balanced');self.calls=[]
             def chat(self,m):
                 self.calls.append(m)
                 return '{"calls":[{"tool":"ship","args":["Gladius"]},{"tool":"loadout","args":["Gladius"]}]}' if len(self.calls)==1 else 'Local response'
