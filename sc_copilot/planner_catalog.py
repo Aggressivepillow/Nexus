@@ -152,6 +152,8 @@ ENTRIES = (
     Entry('Show patch-specific activity history', '/activity-history', 'exact patch', 'Missions & professions', 'Local advisor'),
     Entry('Compare measured profession earnings', '/activity-compare', 'exact patch', 'Missions & professions', 'Local advisor'),
     Entry('Remove activity record', '/activity-remove', '1', 'Missions & professions', 'Changes local records'),
+    Entry('Dependency-aware degradation and repair plan', '/repair-plan', 'JSON scenario', 'Engineering & outfitting', 'Local advisor'),
+    Entry('Exact-patch weapon firing comparison', '/weapon-compare', 'JSON scenario', 'Combat & weapons', 'Local advisor'),
 )
 
 CATEGORIES = tuple(sorted({e.category for e in ENTRIES}))
