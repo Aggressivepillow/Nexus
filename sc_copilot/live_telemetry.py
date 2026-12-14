@@ -4,6 +4,7 @@ https://github.com/Sokren/sc-telemetry-deck/blob/main/docs/api/game-telemetry-ap
 """
 import hashlib
 import math
+import re
 import time
 from pathlib import Path
 
@@ -51,7 +52,7 @@ def present(message,path):
 def project(frame):
     values={}
     ship=present(frame,'vehicle.state.class_name')
-    if isinstance(ship,str) and 0<len(ship)<=100 and not any(ord(c)<32 for c in ship):
+    if isinstance(ship,str) and re.fullmatch(r'[A-Za-z0-9_./-]{1,100}',ship):
         values['ship_class']=ship
     for key,path in [('shield_pct','vehicle.state.shields.level'),('hull_pct','vehicle.state.health')]:
         value=present(frame,path)
@@ -74,8 +75,7 @@ def sample(path,*,seconds=5):
             for frame in call:
                 count+=1
                 values=project(frame)
-                if values:
-                    latest=values;last=time.monotonic()
+                latest=values;last=time.monotonic()
                 if count>=256 or time.monotonic()>=end:break
         except grpc.RpcError as exc:
             status=exc.code().name
@@ -83,7 +83,7 @@ def sample(path,*,seconds=5):
     fresh=last is not None and time.monotonic()-last<=3
     lines=['Experimental local telemetry sample (read-only; community schema, game build compatibility unverified).',
            'Descriptor SHA-256: '+digest,f'Stream frames received: {count}; status: {status}.']
-    if not fresh:lines.append('No fresh recognized observation; ship state unknown.')
+    if not fresh or not latest:lines.append('No fresh recognized observation; ship state unknown.')
     else:
         lines.extend(f'{k}: {latest.get(k,"unknown")}' for k in ('ship_class','shield_pct','hull_pct'))
         lines.append('Latest recognized frame only; missing values unknown. Shield and hull use community-documented fraction units.')
