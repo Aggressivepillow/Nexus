@@ -24,6 +24,8 @@ TEMPLATES.update({'/cargo-basket':{'capacity':2,'budget':20,'fees':0,'items':[{'
                   '/expedition-contingencies':{'scenario':EXPEDITION,'alternatives':[{'name':'Example closure','closed_legs':[['Example A','Example B']],'closed_refuel':[],'fuel_percent':100,'task_net':{}}]}})
 
 
+TEMPLATES['/engineering-timeline']={'baseline':{'power':10,'cooling':8,'seconds':1,'heat':2,'shield':20,'shield_max':100,'shield_regen':5,'systems':[{'name':'Example shield','power':3,'cooling':2,'condition':100,'requires':[],'shield':True}]},'stages':[{'name':'Example recovery','seconds':10,'power':None,'cooling':None,'conditions':{}}]}
+
 def example(verb):
     obj=TEMPLATES.get(verb)
     return json.dumps(deepcopy(obj),indent=2,ensure_ascii=False) if obj is not None else ''
