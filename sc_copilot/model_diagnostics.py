@@ -159,3 +159,31 @@ def probe_allocation(model,*,snapshot=None,inventory=None,running=None,operation
             raise ValueError('Probe cleanup not confirmed; check Ollama running models manually.') from exc
     result['unload_acknowledged']=True
     return result
+
+
+def evaluate_pipeline(provider):
+    """Isolated synthetic RAG diagnostic; never opens a player's database."""
+    import tempfile,re
+    from pathlib import Path
+    from .core import Knowledge,answer
+    from .intelligence import preferences
+    cases=[]
+    with tempfile.TemporaryDirectory(prefix='sc-copilot-rag-check-') as tmp:
+        kb=Knowledge(Path(tmp)/'fixture.sqlite')
+        with kb.connect() as db:
+            for version,capacity in [('fixture.10001',99),('fixture.10002',42)]:
+                body=json.dumps({'name':'Fixture Courier','version':version,'cargo_capacity':capacity})
+                db.execute('INSERT INTO records VALUES (?,?,?,?,?)',('ships','Fixture Courier',body,'Synthetic fixture',version))
+        preferences(kb,'private','on')
+        for build,expected in [('10002','42'),('10001','99'),('99999','UNKNOWN')]:
+            start=time.perf_counter()
+            response=answer('What is the Fixture Courier cargo capacity? Answer only with the number and citation, or UNKNOWN if evidence is missing.',kb,provider,'build ID: '+build)
+            # Strip only application-added source section and observed-build warning.
+            text=response.split('\n\nRetrieved sources:',1)[0]
+            if build=='99999' and text.startswith('Observed build has no unique matching snapshot version;'):
+                text=text.split('\n',1)[-1]
+            good=bool(re.fullmatch(re.escape(expected)+(r'\s*(?:SCU\s*)?\[1\]' if expected.isdigit() else ''),text.strip(),re.I))
+            cases.append({'build':build,'passed':good,'elapsed_ms':round((time.perf_counter()-start)*1000,2)})
+        retained=len(kb.history())
+    return {'cases':cases,'passed':sum(r['passed'] for r in cases),'total':len(cases),'retained_conversation_rows':retained,
+            'scope':'Synthetic exact-format end-to-end retrieval checks, not general accuracy or hardware acceptance.'}
