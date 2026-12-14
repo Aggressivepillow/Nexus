@@ -32,6 +32,35 @@ class CrewAssignmentTests(unittest.TestCase):
         self.assertTrue(all(a['result']['required_filled']==1 for a in r['contingencies']))
         s['absent']=['Alex'];self.assertFalse(plan(s)['all_required_filled'])
 
+    def test_critical_personnel_and_assignment_changes(self):
+        r=plan(scenario(),contingencies=True)
+        self.assertFalse(r['single_absence_resilient'])
+        self.assertEqual(r['critical_people'],['Alex','Blair'])
+        self.assertEqual(r['worst_required_filled'],1)
+        self.assertEqual(r['required_without_alternative'],['Repair'])
+        self.assertEqual(r['unassigned_available'],['Casey'])
+        self.assertEqual(r['contingencies'][0]['required_loss'],1)
+        self.assertIn({'slot':'Repair','before':'Alex','after':None},r['contingencies'][0]['changes'])
+
+    def test_redundant_crew_and_shared_backup(self):
+        s=scenario()
+        s['crew'][2]['equipment']=['repair tool']
+        r=plan(s,contingencies=True)
+        self.assertTrue(r['single_absence_resilient'])
+        self.assertEqual(r['critical_people'],[])
+        self.assertEqual(r['worst_required_filled'],2)
+        self.assertEqual(r['required_without_alternative'],[])
+        self.assertEqual(r['unassigned_available'],['Blair'])
+        self.assertTrue(all(c['changes'] for c in r['contingencies']))
+        # Individually eligible backups do not imply simultaneous coverage.
+        s['crew']=s['crew'][:2]
+        s['crew'][1]['skills']['engineer']=80
+        s['crew'][1]['equipment']=['repair tool']
+        r=plan(s,contingencies=True)
+        self.assertEqual(r['required_without_alternative'],[])
+        self.assertFalse(r['single_absence_resilient'])
+        self.assertEqual(r['worst_required_filled'],1)
+
     def test_required_precedes_optional_priority(self):
         s=scenario();s['crew']=s['crew'][:1]
         s['roles'][0].update(required=False,priority=100)
