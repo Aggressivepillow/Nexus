@@ -6,7 +6,7 @@ import tempfile
 import urllib.request
 from pathlib import Path
 from urllib.parse import urlsplit
-from .core import NoRedirect
+from .core import NoRedirect,validate_local_model
 from .release import import_verified_snapshot
 
 LIMIT=512*1024*1024
@@ -36,7 +36,7 @@ def download_snapshot(kb,url,expected,*,opener=None,limit=LIMIT):
 
 
 def model_readiness(model,*,opener=None):
-    if not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_.:/-]{0,127}',model): raise ValueError('Invalid Ollama model identifier.')
+    validate_local_model(model)
     opener=opener or urllib.request.build_opener(urllib.request.ProxyHandler({}),NoRedirect())
     try:
         with opener.open('http://127.0.0.1:11434/api/tags',timeout=5) as response:
@@ -48,5 +48,5 @@ def model_readiness(model,*,opener=None):
     except (OSError,ValueError,TypeError):
         return 'Ollama unavailable or model list invalid. Install/start Ollama from its official site; offline advisors remain available.'
     if model in installed or model+':latest' in installed:
-        return 'Selected model is installed. Inference must still be tested.'
+        return 'Selected model is installed. Inference must still be tested. Disable Ollama cloud features and verify server configuration separately.'
     return 'Selected model not listed. Review and run: ollama pull '+model+' . No download started.'
