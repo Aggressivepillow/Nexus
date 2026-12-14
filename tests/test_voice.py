@@ -9,6 +9,29 @@ from sc_copilot.voice import wav_bytes, speech_request, wake_request, Transcribe
 from sc_copilot.settings import load, save, validate
 
 class VoiceTests(unittest.TestCase):
+    def test_cancelled_transcript_generation(self):
+        from sc_copilot.voice_review import TranscriptGate
+        gate=TranscriptGate()
+        old=gate.generation
+        self.assertTrue(gate.current(old))
+        gate.cancel()
+        self.assertFalse(gate.current(old))
+        self.assertFalse(gate.current(None))
+        self.assertTrue(gate.current(gate.generation))
+        gate.cancel()
+        self.assertFalse(gate.current(old))
+
+    def test_bounded_spoken_reply(self):
+        from sc_copilot.voice_review import reply_for_speech
+        self.assertEqual(reply_for_speech(' Short answer. '),'Short answer.')
+        original='A complete sentence. '*200
+        spoken=reply_for_speech(original)
+        self.assertLessEqual(len(spoken),1200)
+        self.assertTrue(spoken.endswith('Full response is available in the text output.'))
+        self.assertTrue(spoken.split('…')[0].endswith('.'))
+        self.assertTrue(original.startswith(spoken.split('…')[0]))
+        self.assertLessEqual(len(reply_for_speech('x'*5000)),1200)
+
     def test_wav_format(self):
         data=b'\x01\x00'*RATE
         with wave.open(io.BytesIO(wav_bytes(data))) as f:
