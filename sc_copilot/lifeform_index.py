@@ -151,7 +151,7 @@ def lookup(kb,category,query):
                 if strings:lines.append(f'{key.title()}: '+', '.join(strings))
         for url in row.get('reference_urls',[])[:5] if isinstance(row.get('reference_urls'),list) else []:
             if isinstance(url,str) and url.startswith(BASE):lines.append('Reference: '+url[:300])
-        return '\\n'.join(lines)
+        return '\n'.join(lines)
     rows=kb.search(query,limit=10,category=category)
     if not rows:return 'No matching local '+category+' records. Install the offline starter or import a reviewed Wiki index; no live spawn inferred.'
     lines=['Creature / NPC knowledge results — community archive and local records; current spawn, availability and stats require in-game verification.']
