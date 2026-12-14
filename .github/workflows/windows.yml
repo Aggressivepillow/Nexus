@@ -68,7 +68,7 @@ jobs:
           Get-ChildItem dist/installer/*.exe | ForEach-Object { "$((Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower())  $($_.Name)" } | Set-Content dist/installer/SHA256SUMS.txt
       - name: Record synthetic database performance baseline
         shell: pwsh
-        run: python -m sc_copilot.benchmarks --rows 20000 --repeats 20 --output dist/installer/benchmark.json
+        run: python -m sc_copilot.benchmarks --rows 20000 --repeats 20 --soak-cycles 100 --output dist/installer/benchmark.json
       - name: Generate and verify full artifact manifest
         shell: pwsh
         run: |
