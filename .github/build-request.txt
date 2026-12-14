@@ -1,3 +1,3 @@
-Batch: continuous read-only telemetry, automatic reconnect and fresh AI context
-Source: 3958e461bcc63210b02a80bb8cd5a065145c0fbf
-Expected regression tests: 513
+Batch: unified observation context, command deck telemetry status, sample invalidation
+Source: 990fbeeaf351e596c3d4706dd86e8c1a35923f95
+Expected regression tests: 514
