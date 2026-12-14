@@ -200,3 +200,13 @@ Planner > Exact-patch weapon firing comparison accepts /weapon-compare followed 
 ```
 
 The comparison reads exact-version recorded RPM and alpha, rejects ambiguous names, and ranks adjusted modeled damage using full-burst/full-refill arithmetic. Damage factor is an entered multiplier, not a simulated shield/armor resistance. No actual fit, shared capacitor, heat, projectile travel or combat outcome is inferred. Both commands are read-only and appear in the searchable native planner.
+
+### Multi-destination expedition planner
+
+The read-only /expedition-plan JSON scenario (Planner > Multi-destination fuel and deadline expedition) combines explicit directed travel legs, starting fuel, reserve, confirmed refueling, elapsed mission deadlines, task prerequisites and up to four alternative end locations. Example:
+
+```json
+{"start":"A","destinations":["A","C"],"minutes":30,"capacity":10,"fuel":8,"reserve":2,"legs":[["A","B",4,4],["B","C",4,6],["C","A",4,2]],"refuel":{"B":3},"tasks":[{"name":"Survey","location":"B","minutes":2,"fuel":1,"deadline":10,"net":100,"requires":[],"confirmed":true}]}
+```
+
+Use one consistent integer fuel unit (capacity at most 1000 ticks); all durations and deadlines are whole minutes from departure. Tasks are local to their stated location; explicitly enter travel as legs and include travel/refuel costs in the estimated net amounts. Refuel is a full refill with entered duration, not a verified service. At most eight tasks, twelve locations and 100000 search states. For each destination maximize confirmed task net, then minimize elapsed time, then maximize fuel remaining. Each alternative is a separate optimized route from the starting state, not a guaranteed mid-trip escape route. Replan from your actual position, remaining time, fuel and remaining task prerequisites if circumstances change. No current-patch route or service availability is inferred.
