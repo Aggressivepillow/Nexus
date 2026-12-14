@@ -27,6 +27,23 @@ class AdvancedIntegration(unittest.TestCase):
         self.assertEqual(self.kb.search('Gladius',category='ships',version='v3'),[])
         self.assertIn('no fallback',command(self.kb,'/knowledge-search ships | v3 | Gladius'))
         self.assertIn('Advisor input',command(self.kb,'/knowledge-search ships | Unknown | Gladius'))
+    def test_lexical_shortlist_deduplicates_visible_evidence(self):
+        repeated={'name':'Fixture','version':'v1','description':'shield alpha'}
+        self.ingest({'ships':[repeated]*6+[
+            {'name':'Fixture','version':'v1','description':'shield beta'},
+            {'name':'Fixture','version':'v2','description':'shield alpha'},
+            {'name':'Fixture Variant','version':'v1','description':'shield gamma'}]})
+        rows=self.kb.search('Fixture',limit=4,category='ships')
+        self.assertEqual(len(rows),4)
+        self.assertEqual(len(set(rows)),4)
+        self.assertEqual({r[4] for r in rows},{'v1','v2'})
+        self.assertTrue(any('beta' in r[2] for r in rows))
+        scoped=self.kb.search('Fixture',limit=4,category='ships',version='v1')
+        self.assertEqual(len(scoped),3)
+        self.assertTrue(all(r[4]=='v1' for r in scoped))
+        with self.kb.connect() as db:
+            self.assertEqual(db.execute('SELECT count(*) FROM records').fetchone()[0],9)
+
     def test_observed_build_evidence_filter(self):
         self.ingest({'ships':[{'name':'Gladius','version':'v.12345','marker':'good'},{'name':'Gladius','version':'v.54321','marker':'old'}]})
         class Fake:
