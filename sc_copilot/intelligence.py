@@ -89,6 +89,7 @@ def route_question(kb, question, profile):
     elif q in ('audit knowledge','check knowledge quality','show knowledge audit'): cmd='/knowledge-audit'
     elif q in ('what should i do next?','recommend my next step','what should i do next'): cmd='/recommend'
     elif q in ('show crew readiness','show my crew board'): cmd='/crew-board'
+    elif q in ('crew operational briefing','show crew operational briefing','brief me on crew objectives'): cmd='/crew-operation-briefing'
     elif q in EXPEDITION_FOLLOWUPS:
         if profile.get('private')=='on' or profile.get('memory')!='on':return None
         recent=kb.recent_context()
