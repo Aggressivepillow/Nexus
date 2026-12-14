@@ -1,3 +1,3 @@
-Batch: planner discoverability, operation type filters and confirmation guard
-Source: c7783a8389c259d5426d4a17ca9f651eb2b46344
-Expected regression tests: 507
+Batch: independent in-memory planner drafts and explicit clearing
+Source: 6bb73bab22fe5d95c5c4dbb4731ac630891beb4d
+Expected regression tests: 507 (expanded Qt smoke coverage)
