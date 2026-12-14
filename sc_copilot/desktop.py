@@ -244,6 +244,7 @@ class Window(QWidget):
         self.dashboard_kind.currentTextChanged.connect(self.clear_dashboard)
         button(d,'Refresh selected dashboard',self.refresh_dashboard)
         button(d,'Add manual mission',self.add_dashboard_mission)
+        button(d,'Compare recorded activity earnings',self.compare_activity_earnings)
         button(d,'Change selected mission state',self.change_dashboard_mission)
         button(d,'Back up complete local database',self.backup_database)
         button(d,'Restore trusted local database backup',self.restore_database)
@@ -314,6 +315,11 @@ class Window(QWidget):
         for i,row in enumerate(rows):
             for j,value in enumerate(row):table.setItem(i,j,QTableWidgetItem(str(value)))
         table.resizeColumnsToContents();self.dashboard_status.setText(f'{len(rows)} local rows shown (maximum 1000); not live game state.')
+    def compare_activity_earnings(self):
+        from .activity_history import report
+        version,ok=QInputDialog.getText(self,'Historical activity comparison','Exact recorded game patch:')
+        if ok and version.strip():self.run_job(lambda:report(self.kb,version.strip()),self.dashboard_status.setText)
+
     def add_dashboard_mission(self):
         from .completion import mission_board
         args=[]
