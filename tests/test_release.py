@@ -53,3 +53,19 @@ class ReleaseTests(unittest.TestCase):
             with self.assertRaises(ValueError):Ollama().chat(messages)
             response.read.return_value=b'{"message":{"content":"ok"}}'
             self.assertEqual(Ollama().chat(messages),'ok')
+
+    def test_local_model_name_guard(self):
+        from sc_copilot.core import validate_local_model
+        for model in ('qwen2.5:3b','nomic-embed-text','namespace/local-model:latest'):
+            self.assertEqual(validate_local_model(model),model)
+        for model in ('model:cloud','model:120b-cloud','model:CLOUD','cloud/model','https://example.com/model','bad model',''):
+            with self.assertRaises(ValueError):validate_local_model(model)
+
+    def test_cloud_model_never_reaches_transport(self):
+        from sc_copilot.core import Ollama
+        from sc_copilot.acquisition import model_readiness
+        from unittest.mock import patch
+        with patch('sc_copilot.core.urllib.request.build_opener') as transport:
+            with self.assertRaises(ValueError):Ollama('model:cloud').chat([{'role':'user','content':'private fixture'}])
+            with self.assertRaises(ValueError):model_readiness('model:cloud')
+            transport.assert_not_called()
