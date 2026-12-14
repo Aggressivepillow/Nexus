@@ -115,6 +115,17 @@ class DesktopTests(unittest.TestCase):
             w.plan_category.setCurrentIndex(0);self.assertEqual(w.plan_kind.count(),len(ENTRIES))
             self.assertIn("Loadout comparisons",[w.dashboard_kind.itemText(i) for i in range(w.dashboard_kind.count())])
             self.assertIn("Custom configurations",[w.dashboard_kind.itemText(i) for i in range(w.dashboard_kind.count())])
+            from sc_copilot.desktop_tools import dashboard
+            import json
+            for section in ('Crew readiness','Crew objectives'):
+                w.dashboard_kind.setCurrentText(section)
+                self.assertEqual(w.dashboard_kind.currentText(),section)
+                headers,rows=dashboard(w.kb,section)
+                w.render_dashboard(json.dumps([headers,rows]),section)
+                self.assertEqual(w.dashboard_table.columnCount(),len(headers))
+                self.assertEqual(w.dashboard_table.rowCount(),len(rows))
+            w.dashboard_kind.setCurrentText('Missions')
+
             self.assertFalse(w.neural_enabled.isChecked())
             self.assertEqual(w.plan_args.text(),'')
             self.assertEqual([w.tabs.tabText(i) for i in range(w.tabs.count())],['Command deck','Operations','Settings','Diagnostics','Planner','Dashboards'])
