@@ -71,6 +71,9 @@ jobs:
       - name: Record synthetic database performance baseline
         shell: pwsh
         run: python -m sc_copilot.benchmarks --rows 20000 --repeats 20 --soak-cycles 100 --output dist/installer/benchmark.json
+      - name: Generate build-bound personal acceptance worksheet
+        shell: pwsh
+        run: python scripts/acceptance_packet.py --commit $env:GITHUB_SHA --run $env:GITHUB_RUN_ID --output dist/installer/personal-acceptance.json
       - name: Generate and verify full artifact manifest
         shell: pwsh
         run: |
