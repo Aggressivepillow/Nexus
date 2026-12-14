@@ -78,3 +78,26 @@ class LifeformTests(unittest.TestCase):
         self.assertNotIn('version',result)
         self.assertNotIn('diet',row)
         self.assertEqual(enrich('npcs',{'name':'Unknown'}),{'name':'Unknown'})
+
+
+    def test_exact_archive_associations_and_snapshot_versions(self):
+        with tempfile.TemporaryDirectory() as folder:
+            kb=Knowledge(Path(folder)/'kb.sqlite')
+            with kb.connect() as db:
+                db.execute('INSERT INTO records VALUES (?,?,?,?,?)',('locations','Hurston','{}','fixture','v1'))
+                db.execute('INSERT INTO records VALUES (?,?,?,?,?)',('missions','Eckhart Security Job Op','{}','fixture','v2'))
+                db.execute('INSERT INTO records VALUES (?,?,?,?,?)',('npcs','Unrelated',json.dumps({'name':'Unrelated','description':'Hurston'}),'fixture','Unknown'))
+            path=Path(folder)/'delta.json'
+            export(kb,path,offline=True)
+            apply_delta(kb,path,hashlib.sha256(path.read_bytes()).hexdigest())
+            result=command(kb,'/lifeform-associations location | hurston')
+            self.assertIn('Cave Kopion',result)
+            self.assertIn('Miles Eckhart',result)
+            self.assertNotIn('Unrelated',result)
+            self.assertIn('version tags: v1',result)
+            result=command(kb,'/lifeform-associations mission | Eckhart Security Job Op')
+            self.assertIn('Miles Eckhart',result)
+            self.assertIn('version tags: v2',result)
+            self.assertIn('Kopion',command(kb,'/lifeform-associations habitat | Caves'))
+            self.assertIn('Constantine Hurston',command(kb,'/lifeform-associations faction | Hurston Dynamics'))
+            self.assertIn('No explicit association',command(kb,'/lifeform-associations location | Hurst'))
