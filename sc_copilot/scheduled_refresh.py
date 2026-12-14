@@ -9,6 +9,7 @@ from .delta import LIMIT,read_delta,fingerprint
 
 ARCHIVES={'lifeforms','galactapedia_index','comm_links_index'}
 VERSIONED_INDEXES={'commodities_index'}
+AUTO='@provider-default'
 
 
 def validate(category,version):
@@ -40,15 +41,28 @@ def validate_batch(selection,version):
     names=[name.strip() for name in selection.split(',')]
     if not 1<=len(names)<=8 or len(set(names))!=len(names):raise ValueError('Choose 1–8 distinct acquisition targets.')
     if all(name in ARCHIVES for name in names) and version.strip():raise ValueError('Archive-only batch requires no patch.')
+    if version.strip()==AUTO:
+        # Validate the scope without treating the policy token as a patch code.
+        return tuple((name,AUTO if name not in ARCHIVES else '') for name,_ in (validate(n,'' if n in ARCHIVES else 'validation') for n in names))
     return tuple(validate(name,'' if name in ARCHIVES else version) for name in names)
 
 
-def export_batch(kb,selection,version,path,*,exporter=None):
+def export_batch(kb,selection,version,path,*,exporter=None,discover=None):
     """Stage individual proposals; publish exactly one complete batch or no file."""
     targets=validate_batch(selection,version)
     destination=Path(path).resolve()
     if destination.exists() or destination==kb.path.resolve():raise ValueError('Choose a new proposal filename.')
     exporter=exporter or export
+    automatic=any(patch==AUTO for _,patch in targets)
+    resolved=None
+    if automatic:
+        from .wiki_refresh import discover_default_version
+        discover=discover or discover_default_version
+        resolved=discover()
+        validate('ships',resolved)
+        # Pin every versioned target to the same provider version for this batch.
+        targets=tuple((category,resolved if patch==AUTO else patch) for category,patch in targets)
+    context=f'Provider default: {resolved} (not verified player build). ' if automatic else ''
     changes={};reports=[];total=0
     with tempfile.TemporaryDirectory(prefix='.copilot-refresh-',dir=destination.parent) as folder:
         for index,(category,patch) in enumerate(targets):
@@ -63,7 +77,8 @@ def export_batch(kb,selection,version,path,*,exporter=None):
             if not set(prepared)<=expected or set(prepared)&set(changes):raise ValueError('Unexpected or overlapping category in staged proposal.')
             for key,(base,rows) in prepared.items():
                 changes[key]={'base_sha256':base,'records':rows}
-        if not changes:return 'No changes requiring a combined proposal; no file written.'
+        if automatic and discover()!=resolved:raise ValueError('Provider default changed during acquisition; no batch published.')
+        if not changes:return context+'No changes requiring a combined proposal; no file written.'
         # Every constituent baseline must still match; application rechecks them.
         with kb.connect() as db:
             db.execute('BEGIN')
@@ -74,4 +89,4 @@ def export_batch(kb,selection,version,path,*,exporter=None):
         staged=Path(folder)/'combined.json'
         staged.write_bytes(raw)
         os.link(staged,destination)
-    return f'Combined proposal: {len(changes)} categories, {sum(len(c["records"]) for c in changes.values())} replacement rows. SHA-256: {hashlib.sha256(raw).hexdigest()}. Review before applying; no database records changed.'
+    return context+f'Combined proposal: {len(changes)} categories, {sum(len(c["records"]) for c in changes.values())} replacement rows. SHA-256: {hashlib.sha256(raw).hexdigest()}. Review before applying; no database records changed.'
