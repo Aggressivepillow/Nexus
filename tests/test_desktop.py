@@ -70,10 +70,23 @@ class DesktopTests(unittest.TestCase):
             self.assertEqual(w.plan_args.text(),'')
             w.plan_args.setText('keep draft arguments');w.plan_search.setText('joint-save')
             self.assertEqual(w.plan_args.text(),'keep draft arguments')
-            with patch.object(w,'run_command') as run:
+            from PySide6.QtWidgets import QMessageBox
+            with patch.object(w,'run_command') as run, patch.object(QMessageBox,'question',return_value=QMessageBox.StandardButton.No) as confirm:
+                w.run_selected_plan();confirm.assert_called_once();run.assert_not_called()
+                self.assertEqual(w.plan_args.text(),'keep draft arguments')
+                confirm.return_value=QMessageBox.StandardButton.Yes
                 w.run_selected_plan();run.assert_called_once_with('/joint-save keep draft arguments')
+                self.assertEqual(confirm.call_count,2)
                 w.plan_search.setText('zz-no-matching-advisor');self.assertEqual(w.plan_kind.count(),0)
                 w.run_selected_plan();self.assertEqual(run.call_count,1)
+                self.assertEqual(confirm.call_count,2)
+                w.plan_search.setText('/crew-objectives')
+                w.run_selected_plan();self.assertEqual(run.call_count,2)
+                self.assertEqual(confirm.call_count,2)
+            w.plan_search.clear()
+            w.plan_filter_effect.setCurrentText('Local advisor')
+            self.assertEqual(w.plan_kind.count(),len(search(effect='Local advisor')))
+            w.plan_filter_effect.setCurrentIndex(0)
             w.plan_search.setText('/operation-review')
             self.assertEqual(w.plan_kind.count(),1)
             with patch('sc_copilot.desktop.QInputDialog.getMultiLineText',return_value=('{"crew":{},"expedition":{}}',True)),patch.object(w,'run_command') as run:
