@@ -122,11 +122,16 @@ def process_memory_bytes():
 
 def performance_report():
     import shutil,sys
+    from .resources import system_cpu,nvidia_gpus
     from .core import DATA,available_memory_bytes
     available=available_memory_bytes()
     system_memory=f'{available/1024**3:.2f} GiB' if available is not None else 'unknown'
+    total_cpu=system_cpu()
+    system_cpu_text=f'{total_cpu:.1f}%' if total_cpu is not None else 'unknown'
+    gpus=nvidia_gpus()
+    gpu_text='; '.join(f'GPU {i}: {util:.1f}% utilization, {used:.0f}/{total:.0f} MiB VRAM' for i,util,used,total in gpus) or 'unavailable (supported NVIDIA utility not found or query failed)'
     free=shutil.disk_usage(DATA).free
     rss=process_memory_bytes();memory=f'{rss/1024**2:.2f} MiB' if rss is not None else 'unknown'
     start=time.monotonic();cpu=time.process_time();time.sleep(.25)
     elapsed=time.monotonic()-start;used=max(0,time.process_time()-cpu)
-    return (f'Co-Pilot process CPU time: {time.process_time():.2f}s; sampled CPU: {used/elapsed*100:.2f}% of one logical core over {elapsed:.2f}s; current process resident memory: {memory}; logical CPUs: {os.cpu_count()}; data drive free: {free/1024**3:.2f} GiB. Platform: {sys.platform}. System-wide available physical RAM: {system_memory}. CPU/RSS sample covers only this process, not separate Ollama/Piper/game processes or GPU. Optional RAM guard may downgrade the selected AI mode per request.')
+    return (f'Co-Pilot process CPU time: {time.process_time():.2f}s; sampled CPU: {used/elapsed*100:.2f}% of one logical core over {elapsed:.2f}s; current process resident memory: {memory}; logical CPUs: {os.cpu_count()}; data drive free: {free/1024**3:.2f} GiB. Platform: {sys.platform}. System-wide available physical RAM: {system_memory}. System CPU: {system_cpu_text}. NVIDIA GPU: {gpu_text}. App CPU/RSS sample covers only this process; device metrics are not attributed to Ollama or the game. Optional resource guard may downgrade the selected AI mode per request.')
