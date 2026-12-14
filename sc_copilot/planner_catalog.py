@@ -171,6 +171,10 @@ ENTRIES = (
     Entry('Manual hangar availability board', '/hangar-availability', '', 'Crew & player records', 'Local advisor'),
     Entry('Declare temporary ship availability', '/hangar-availability-set', '1 | available | 60', 'Crew & player records', 'Changes local records'),
     Entry('Compare declared available ships', '/hangar-available-compare', 'exact patch | cargo | any', 'Crew & player records', 'Local advisor'),
+    Entry('Player record change history', '/record-history', 'standing | faction', 'Crew & player records', 'Local advisor'),
+    Entry('Clear selected player record history', '/record-history-clear', 'standing | faction', 'Crew & player records', 'Changes local records'),
+    Entry('Threat report with declared provenance', '/threat-report-source', 'location | medium | 60 | source | note', 'Crew & player records', 'Changes local records'),
+    Entry('Ship activity after-action review', '/activity-debrief', 'exact patch | ship', 'Missions & professions', 'Local advisor'),
 )
 
 CATEGORIES = tuple(sorted({e.category for e in ENTRIES}))
