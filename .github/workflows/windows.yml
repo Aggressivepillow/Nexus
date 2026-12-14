@@ -66,10 +66,18 @@ jobs:
           if (!(Test-Path "dist/installer/SC-CoPilot-Setup-$version.exe")) { throw 'Installer version mismatch' }
           @{version=$version; commit=$env:GITHUB_SHA; run_id=$env:GITHUB_RUN_ID; attempt=$env:GITHUB_RUN_ATTEMPT; signed=$false} | ConvertTo-Json | Set-Content dist/installer/build-info.json
           Get-ChildItem dist/installer/*.exe | ForEach-Object { "$((Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower())  $($_.Name)" } | Set-Content dist/installer/SHA256SUMS.txt
+      - name: Generate and verify full artifact manifest
+        shell: pwsh
+        run: |
+          python scripts/artifact_manifest.py create dist
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python scripts/artifact_manifest.py verify dist
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - uses: actions/upload-artifact@v4
         with:
           name: SC-CoPilot-Windows-preview
           path: |
             dist/SC-CoPilot/
             dist/installer/
+            dist/artifact-manifest.json
           if-no-files-found: error
