@@ -38,6 +38,31 @@ class OperationalContextTests(unittest.TestCase):
         self.assertIn('Declare your exact ship',command(self.kb,'/operation-preflight'))
         self.assertIn('Declared operational context',route_question(self.kb,'show operational context',{}))
 
+    def test_preflight_engineering_priorities(self):
+        ship={'name':'Example','version':'v1','power':{'generation_segments':10,'used_segments_shields':12,'used_segments_quantum':8}}
+        with self.kb.connect() as db:
+            db.execute('INSERT INTO records VALUES (?,?,?,?,?)',('ships','Example',json.dumps(ship),'fixture','v1'))
+        preferences(self.kb,'ship','Example')
+        report=command(self.kb,'/operation-preflight')
+        self.assertIn('no manual component readings recorded',report)
+        self.assertIn('power/shields: stock deficit -2',report)
+        self.assertIn('cooling/shields: stock margin unknown',report)
+        command(self.kb,'/condition-set Example | Plant A | 25 | 30')
+        command(self.kb,'/condition-set Example | Cooler | 80 | 30')
+        report=command(self.kb,'/operation-preflight')
+        self.assertIn('1/2 recorded readings at or below',report)
+        self.assertIn('Verify Plant A: 25% versus entered 30%',report)
+        self.assertIn('unrecorded components remain unknown',report)
+
+    def test_preflight_holds_conflicting_patch(self):
+        ship={'name':'Example','version':'v1','game_version':'v2'}
+        with self.kb.connect() as db:
+            db.execute('INSERT INTO records VALUES (?,?,?,?,?)',('ships','Example',json.dumps(ship),'fixture','v1'))
+        preferences(self.kb,'ship','Example')
+        report=command(self.kb,'/operation-preflight')
+        self.assertIn('lacking a consistent exact patch',report)
+        self.assertNotIn('Engineering review priorities',report)
+
     def test_followup_opt_in_and_private(self):
         self.trip()
         preferences(self.kb,'memory','on')
