@@ -37,4 +37,6 @@ def briefing(kb, context):
     from .completion import recommend
     lines.append(recommend(kb, include_registers=False))
     lines.extend(goal_guidance(profile.get('goal','')) or ['Set a goal using /profile-set goal | mining (or another activity). Verify current state in game.'])
+    from .exploration import next_steps
+    lines.append(next_steps(kb))
     return '\n'.join(lines)
