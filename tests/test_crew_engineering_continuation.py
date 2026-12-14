@@ -140,6 +140,34 @@ class CrewEngineeringTests(unittest.TestCase):
         self.assertIn('2 additional local objectives',report)
         self.assertIn('unassigned 12',report)
 
+    def test_native_crew_dashboards_local_freshness_and_privacy(self):
+        from sc_copilot.desktop_tools import dashboard
+        self.assertEqual(dashboard(self.receiver,'Crew readiness')[1],[])
+        self.assertEqual(dashboard(self.receiver,'Crew objectives')[1],[])
+        with self.receiver.connect() as db:
+            self.assertIsNone(db.execute("SELECT 1 FROM sqlite_master WHERE name='crew_objectives'").fetchone())
+        command(self.receiver,'/crew-set Pilot | Private player')
+        with patch('sc_copilot.fleet_tools.now_stamp',return_value=1000):
+            command(self.receiver,'/crew-ready Pilot | ready')
+        command(self.receiver,'/crew-objective-add Navigate | Pilot')
+        command(self.receiver,'/crew-objective-add Repair | Engineer')
+        command(self.receiver,'/crew-objective-state 1 | active')
+        command(self.source,'/crew-objective-add Remote task | Pilot')
+        accept(self.receiver,packet(self.source,self.private,self.group,'Peer',share_objectives=True),self.group,self.public)
+        with patch('sc_copilot.desktop_tools.time.time',return_value=1001):
+            headers,rows=dashboard(self.receiver,'Crew readiness')
+            self.assertEqual(headers,('Local role','Declared readiness','Review'))
+            self.assertEqual(rows,[('pilot','ready','role manually reported ready; verify now')])
+            _,rows=dashboard(self.receiver,'Crew objectives')
+            self.assertEqual(rows[0],(1,'Navigate','Pilot','active','role manually reported ready; verify now'))
+            self.assertEqual(rows[1][-1],'no local role assignment')
+            self.assertNotIn('Remote task',str(rows))
+            self.assertNotIn('Private player',str(rows))
+        with patch('sc_copilot.desktop_tools.time.time',return_value=1901):
+            self.assertEqual(dashboard(self.receiver,'Crew readiness')[1][0][1],'unknown')
+        command(self.receiver,'/crew-objective-state 1 | done')
+        self.assertEqual(dashboard(self.receiver,'Crew objectives')[1][-1][-1],'Closed objective')
+
     def test_completed_objectives_not_shared(self):
         command(self.source,'/crew-objective-add Survey moon | pilot')
         command(self.source,'/crew-objective-state 1 | active')
