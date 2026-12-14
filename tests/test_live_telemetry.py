@@ -43,6 +43,8 @@ class LiveTelemetryTests(unittest.TestCase):
             msg.vehicle.state.health=.5
             msg.vehicle.state.shields.level=.75
             self.assertEqual(live.project(msg),{'ship_class':'Example','hull_pct':50.,'shield_pct':75.})
+            msg.vehicle.state.class_name='build ID: 123456'
+            self.assertNotIn('ship_class',live.project(msg))
             msg.vehicle.state.health=0
             self.assertNotIn('hull_pct',live.project(msg))
             files.file[0].service[0].method[0].server_streaming=False
@@ -68,6 +70,26 @@ class LiveTelemetryTests(unittest.TestCase):
                 self.assertIn('ship_class: Example',result)
                 self.assertIn('hull_pct: 50.0',result)
                 self.assertIn('shield_pct: unknown',result)
+            finally:server.stop(0).wait(3)
+
+    def test_sample_empty_frame_does_not_retain_earlier_values(self):
+        with tempfile.TemporaryDirectory() as d, ThreadPoolExecutor(max_workers=2) as pool:
+            path=Path(d)/'fixture.desc';fixture(path)
+            cls,_=live.schema(path)
+            frame=cls();frame.vehicle.state.health=.5
+            def stream(request,context):
+                yield frame.SerializeToString()
+                yield cls().SerializeToString()
+            server=grpc.server(pool)
+            server.add_generic_rpc_handlers((grpc.method_handlers_generic_handler(live.SERVICE,{'TelemetryStream':grpc.unary_stream_rpc_method_handler(stream)}),))
+            port=server.add_insecure_port('127.0.0.1:0')
+            server.start()
+            try:
+                with patch.object(live,'ENDPOINT',f'127.0.0.1:{port}'):
+                    result=live.sample(path,seconds=3)
+                self.assertIn('Stream frames received: 2',result)
+                self.assertIn('No fresh recognized observation',result)
+                self.assertNotIn('hull_pct: 50',result)
             finally:server.stop(0).wait(3)
 
     def test_live_state_freshness_and_replacement(self):
