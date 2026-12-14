@@ -1,3 +1,3 @@
-Batch: scheduled recurring Wiki and lifeform acquisition, archive/version dispatch, idle safeguards
-Source: f2aee9831ae3ba6ba27cf55515b5f4c7ab789ed9
-Expected regression tests: 523
+Batch: correct desktop regression import shadowing; mixed scheduled knowledge batches and atomic publication
+Source: 96a2bdee3f6b58407ede833dd1aac90e3837a200
+Expected regression tests: 525
