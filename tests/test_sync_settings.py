@@ -33,7 +33,7 @@ class SyncSettingsTests(unittest.TestCase):
             path=Path(folder)/'preset.json'
             valid=capture(('ships','v1',None,100),60,None)
             save(path,valid)
-            for wiki in ({**valid['wiki'],'minutes':True},{**valid['wiki'],'targets':'lifeforms'},{**valid['wiki'],'path':'bad.json'},{**valid['wiki'],'version':'unknown'}):
+            for wiki in ({**valid['wiki'],'minutes':True},{**valid['wiki'],'targets':'galactapedia_index'},{**valid['wiki'],'path':'bad.json'},{**valid['wiki'],'version':'unknown'}):
                 with self.assertRaises(ValueError):save(path,{**valid,'wiki':wiki})
                 self.assertEqual(load(path),valid)
             for market in ({'catalog':True,'names':['Gold'],'minutes':30},{'catalog':False,'names':['Gold','gold'],'minutes':30},{'catalog':False,'names':['Gold'],'minutes':1}):
