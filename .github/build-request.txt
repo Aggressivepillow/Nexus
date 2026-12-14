@@ -1,3 +1,3 @@
-Batch: combined outage and shield recovery
-Source: b0ba77fc8507ada3f63caeff5db17e0dae3930a9
+Batch: combined outage and shield recovery, catalog assertion correction
+Source: 04c4f0e7e25f34773e4d65f134b49ac8ba3647dd
 Expected regression tests: 469
