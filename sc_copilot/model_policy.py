@@ -34,8 +34,9 @@ def choose(profile,available,devices,models,cpu=None):
     vram=int(p['vram_total'])*GIB
     vreserve=int(p['vram_reserve'])*GIB
     adapter=p['gpu_adapter'].lower()
-    matches=[d for d in devices if d['adapter']==adapter] if adapter else devices
-    # Do not guess which GPU is used if an iGPU and dGPU are both visible.
+    matches=[d for d in devices if d['adapter']==adapter] if adapter else []
+    # Require an explicit adapter even if only one counter instance is visible.
+    # The configured capacity belongs to the selected adapter, not every GPU.
     device=matches[0] if len(matches)==1 else None
     gpu_free=max(0,vram-device['dedicated_used_bytes']-vreserve) if device else None
     if device and device['busiest_engine_percent'] is not None and device['busiest_engine_percent']>=90:
