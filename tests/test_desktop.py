@@ -35,6 +35,15 @@ class DesktopTests(unittest.TestCase):
             self.assertFalse(w.resource_timer.isActive())
             self.assertEqual(w.workload.currentText(),'manual')
             self.assertFalse(w.gpu_bound.isChecked())
+            from sc_copilot.intelligence import preferences
+            preferences(w.kb,'private','on')
+            with patch.object(w,'show_reply'):
+                w.show_command_reply('/profile-set private|on','fixture')
+            self.assertTrue(w.private_conversation.isChecked())
+            preferences(w.kb,'private','off')
+            with patch.object(w,'show_reply'):
+                w.show_command_reply('/profile-set private|off','fixture')
+            self.assertFalse(w.private_conversation.isChecked())
             self.assertFalse(w.overlay.isVisible())
             self.assertEqual(w.overlay_opacity.value(),100)
             w.overlay_opacity.setValue(70);self.assertEqual(w.overlay_opacity.value(),70)
