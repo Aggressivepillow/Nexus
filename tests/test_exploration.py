@@ -78,6 +78,13 @@ class ExplorationTests(unittest.TestCase):
         self.assertIn('Confirm snapshot relevance',result)
         self.assertIn('neither is automatically detected',result)
 
+    def test_expanded_training_topics(self):
+        for topic in ('scanning survey','racing','data running','base building','towing'):
+            result=command(self.kb,'/training '+topic)
+            self.assertIn('not patch-verified',result)
+            self.assertNotIn('Advisor input',result)
+        self.assertIn('/survey-state',command(self.kb,'/training exploration'))
+
     def test_invalid_commands_do_not_create_records(self):
         for q in ('/survey-add v2 | Child | scout','/survey-add v1 | Child | ',
                   '/survey-state 0 | visited | note','/survey-board unwanted',
