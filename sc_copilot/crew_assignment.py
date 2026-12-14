@@ -98,6 +98,50 @@ def plan(obj,*,contingencies=False):
     return result
 
 
+
+def dual_absence_review(obj):
+    """Exhaustive pairs of available crew; exact matching for required coverage.
+    Unlike full assignment optimization, cardinality matching avoids repeating
+    exponential weighted searches for every possible absence pair.
+    """
+    from itertools import combinations
+    people,slots,absent=validate(obj)
+    baseline=optimize(people,slots,absent)
+    available=[i for i,(n,a,_,_) in enumerate(people) if a and n.casefold() not in absent]
+    required=[s for s in slots if s[3]]
+    eligible=[[i for i in available if people[i][2].get(s[1],0)>=s[2] and s[5]<=people[i][3]] for s in required]
+    def coverage(excluded):
+        matched={}
+        def augment(slot,seen):
+            for i in eligible[slot]:
+                if i in excluded or i in seen:continue
+                seen.add(i)
+                if i not in matched or augment(matched[i],seen):
+                    matched[i]=slot
+                    return True
+            return False
+        return sum(augment(slot,set()) for slot in range(len(required)))
+    pairs=[(coverage(set(pair)),tuple(people[i][0] for i in pair)) for pair in combinations(available,2)]
+    pairs.sort()
+    worst=pairs[0][0] if pairs else None
+    lines=['Manual simultaneous two-person absence review. Required coverage uses exact distinct-person matching.',
+           f"Baseline required coverage: {baseline['required_filled']}/{len(required)}; available crew: {len(available)}; pairs evaluated: {len(pairs)}."]
+    if not pairs:
+        lines.append('Two-person absence review not applicable: fewer than two available people.')
+    else:
+        lines.append(f'Worst pair required coverage: {worst}/{len(required)}.')
+        lines.append(f'Pairs preserving full required coverage: {sum(n==len(required) for n,_ in pairs)}/{len(pairs)}.')
+        lines.append('Two-person absence resilience: '+('all required slots remain fillable' if worst==len(required) else 'required coverage not guaranteed')+'.')
+        worst_pairs=[pair for n,pair in pairs if n==worst]
+        lines.append(f'Worst-coverage pairs ({len(worst_pairs)}): '+('; '.join(' + '.join(pair) for pair in worst_pairs[:10])))
+        if len(worst_pairs)>10:lines.append('Additional equally adverse pairs omitted.')
+        pair=worst_pairs[0]
+        alternate=optimize(people,slots,absent|{n.casefold() for n in pair})
+        lines.append('Example optimized reassignment if '+ ' + '.join(pair)+' unavailable: '+', '.join(f"{a['slot']}={a['player'] or 'UNFILLED'}" for a in alternate['assignments']))
+    lines.append('Pair counts are scenario coverage, not probabilities. Skills, equipment and availability are declared; no roster changes, live telemetry or guarantee of actual readiness.')
+    return '\n'.join(lines)
+
+
 def render(obj,contingencies=False):
     result=plan(obj,contingencies=contingencies)
     lines=['Manual crew readiness and assignment plan. Maximize filled required slots, then covered priorities, then skill totals.',
@@ -122,6 +166,9 @@ def render(obj,contingencies=False):
 
 
 def command(kb,verb,args):
+    if verb=='/crew-pair-contingencies':
+        if len(args)!=1:raise ValueError('Use /crew-pair-contingencies JSON scenario.')
+        return dual_absence_review(decode(args[0]))
     if verb not in ('/crew-assignment','/crew-contingencies'):return None
     if len(args)!=1:raise ValueError('Use /crew-assignment or /crew-contingencies followed by JSON scenario.')
     return render(decode(args[0]),verb=='/crew-contingencies')
