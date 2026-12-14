@@ -12,7 +12,7 @@ METRICS={
     'power_margin':('recorded segments',1e9,True),'coolant_margin':('recorded segments',1e9,True),
     'net_earnings':('aUEC',1e12,True)
 }
-def review(obj):
+def validate(obj):
     if not isinstance(obj,dict) or set(obj)!={'version','ship','test','baseline','variant','metrics','pairs'}:
         raise ValueError('Expected version, ship, test, baseline, variant, metrics and paired trials.')
     version=patch(obj['version']);ship=name(obj['ship']);test=name(obj['test']);a=name(obj['baseline']);b=name(obj['variant'])
@@ -30,6 +30,11 @@ def review(obj):
             _,hi,_=METRICS[k];lo=-hi if k in ('power_margin','coolant_margin','net_earnings') else 0
             x=number(pair['baseline'][k],lo,hi);y=number(pair['variant'][k],lo,hi)
             observed[k].append((x,y))
+    return version,ship,test,a,b,pairs,observed
+
+
+def review(obj):
+    version,ship,test,a,b,pairs,observed=validate(obj)
     lines=[f'Star Citizen paired practice review [{version}] — {ship}, {test}. {len(pairs)} declared paired trials: {a} vs {b}.']
     for k,vals in observed.items():
         unit,_,higher=METRICS[k];diff=[y-x for x,y in vals]
