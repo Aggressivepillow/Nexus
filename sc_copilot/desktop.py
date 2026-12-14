@@ -239,6 +239,7 @@ class Window(QWidget):
         guided_button=QPushButton('Create simple expedition with guided fields');guided_button.clicked.connect(self.guided_expedition);pl.addRow(guided_button);self.buttons.append(guided_button)
         multi_button=QPushButton('Open multi-leg expedition editor');multi_button.clicked.connect(self.edit_expedition_graph);pl.addRow(multi_button);self.buttons.append(multi_button)
         draft_button=QPushButton('Draft expedition from description (local AI)');draft_button.clicked.connect(self.draft_expedition);pl.addRow(draft_button);self.buttons.append(draft_button)
+        crew_button=QPushButton('Open crew skills and role editor');crew_button.clicked.connect(self.edit_crew_graph);pl.addRow(crew_button);self.buttons.append(crew_button)
         scenario_button=QPushButton('Edit structured scenario / example');scenario_button.clicked.connect(self.edit_planner_scenario);pl.addRow(scenario_button);self.buttons.append(scenario_button)
         plan_button=QPushButton('Run planner command'); plan_button.clicked.connect(self.run_selected_plan); pl.addRow(plan_button); self.buttons.append(plan_button)
         editor_button=QPushButton('Open graphical loadout editor'); editor_button.clicked.connect(self.open_loadout_editor); pl.addRow(editor_button); self.buttons.append(editor_button)
@@ -869,6 +870,22 @@ class Window(QWidget):
         except ValueError as exc:QMessageBox.warning(self,'Invalid expedition',str(exc));return
         self.plan_category.setCurrentIndex(0);self.plan_search.setText('/expedition-plan')
         self.plan_args.setText(json.dumps(obj,ensure_ascii=False,separators=(',',':')))
+
+    def edit_crew_graph(self):
+        from .crew_qt import CrewEditor
+        from .engineering import decode
+        from .scenario_templates import example
+        entry=self.plan_kind.currentData()
+        verb=entry.verb if entry is not None and entry.verb in ('/crew-assignment','/crew-contingencies') else '/crew-assignment'
+        try:
+            raw=self.plan_args.text() if entry is not None and entry.verb==verb and self.plan_args.text().strip() else example(verb)
+            dialog=CrewEditor(self,decode(raw))
+        except (ValueError,TypeError,KeyError) as exc:QMessageBox.warning(self,'Cannot open crew draft',str(exc)[:300]);return
+        if dialog.exec()!=dialog.DialogCode.Accepted:return
+        self.plan_category.setCurrentIndex(0);self.plan_search.setText(verb)
+        for i in range(self.plan_kind.count()):
+            if self.plan_kind.itemData(i).verb==verb:self.plan_kind.setCurrentIndex(i);break
+        self.plan_args.setText(dialog.result_draft)
 
     def edit_expedition_graph(self):
         from .expedition_qt import ExpeditionEditor
