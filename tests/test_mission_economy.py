@@ -37,6 +37,22 @@ class MissionEconomyTests(unittest.TestCase):
         for text in ('no profitable purchase','total capital committed 0','remaining budget 30','unused cargo 8 SCU','return on committed capital not applicable','net sales margin not applicable'):
             self.assertIn(text,r)
 
+    def test_spread_conflicting_terminals_and_quote_age(self):
+        from sc_copilot.mission_tools import spread
+        from time import time
+        now=time()
+        buy=dict(commodity_name='Gold',terminal_name='A',game_version='v',price_buy=2,scu_buy=10,date_modified=now-7200)
+        sell=dict(commodity_name='Gold',terminal_name='B',game_version='v',price_sell=4,scu_sell=10)
+        r=spread([buy,dict(buy,terminal_name=' a '),sell],'Gold','v',10,100,0)
+        self.assertEqual(r.count('→'),1)
+        self.assertIn('buy 2.0h old, sell age unknown',r)
+        r=spread([buy,dict(buy,price_buy=1),sell],'Gold','v',10,100,0)
+        self.assertIn('Excluded 1 conflicting terminal',r)
+        self.assertNotIn('→',r)
+        r=spread([buy,dict(sell,date_modified=now+3600)],'Gold','v',10,100,0)
+        self.assertIn('future timestamp; freshness unknown',r)
+        with self.assertRaises(ValueError):spread([buy,sell],'Gold','Unknown',10,100,0)
+
     def test_equipment_budget(self):
         obj={'ship':'Test','days':30,'budget':30,'groups':[dict(port=n,kind='Shield',candidates=[dict(item='A',score=1),dict(item='B',score=3)]) for n in ('L','R')]}
         r=equipment_budget(self.kb,obj);self.assertIn('score 4',r);self.assertIn('30.00',r);obj['budget']=19;self.assertIn('No complete',equipment_budget(self.kb,obj));obj['groups'][0]['candidates'][0]['item']='invalid';self.assertRaises(ValueError,equipment_budget,self.kb,obj)
