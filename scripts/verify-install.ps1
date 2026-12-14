@@ -35,12 +35,21 @@ try {
     $env:SC_COPILOT_SMOKE = '1'
     Invoke-CheckedProcess -File $exe -TimeoutMs 60000
     $env:SC_COPILOT_SMOKE = $previousSmoke
+    # Repeat installation in place. This is a same-version reinstall, not an
+    # assertion of compatibility with an older released binary.
+    Invoke-CheckedProcess -File $installers[0].FullName -Arguments ('/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR="' + $target + '"')
+    if (!(Test-Path -LiteralPath $marker) -or (Get-Content -LiteralPath $marker -Raw) -ne $markerText) {
+        throw 'In-place reinstall did not preserve the synthetic user-data marker.'
+    }
+    $env:SC_COPILOT_SMOKE = '1'
+    Invoke-CheckedProcess -File $exe -TimeoutMs 60000
+    $env:SC_COPILOT_SMOKE = $previousSmoke
     Invoke-CheckedProcess -File $uninstall -Arguments '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART'
     if (Test-Path -LiteralPath $exe) { throw 'Application executable remains after uninstall.' }
     if (!(Test-Path -LiteralPath $marker) -or (Get-Content -LiteralPath $marker -Raw) -ne $markerText) {
         throw 'Uninstall did not preserve the synthetic user-data marker.'
     }
-    Write-Host 'Per-user install, installed startup, uninstall and user-data marker preservation passed.'
+    Write-Host 'Per-user install, same-version reinstall, installed startup, uninstall and user-data marker preservation passed.'
 } finally {
     $env:SC_COPILOT_SMOKE = $previousSmoke
     if (Test-Path -LiteralPath $uninstall) {
