@@ -76,27 +76,54 @@ def backup(kb,path):
     finally:Path(tmp).unlink(missing_ok=True)
 
 
+def stage_verified_backup(path,expected,destination):
+    import hashlib,re
+    path=Path(path);destination=Path(destination)
+    if path.stat().st_size>LIMIT or not re.fullmatch(r'[a-fA-F0-9]{64}',expected or ''):
+        raise ValueError('Trusted SHA-256 and backup within size limit required')
+    h=hashlib.sha256();total=0
+    with path.open('rb') as s,destination.open('xb') as d:
+        for chunk in iter(lambda:s.read(1024**2),b''):
+            total+=len(chunk)
+            if total>LIMIT:raise ValueError('Backup exceeds limit')
+            h.update(chunk);d.write(chunk)
+    if h.hexdigest()!=expected.lower():raise ValueError('Backup checksum mismatch')
+
+
+def inspect_backup(kb,path,expected):
+    """Verify a staged copy without replacing live data or revealing record contents."""
+    path=Path(path).resolve()
+    if path==kb.path.resolve():raise ValueError('Select a separate backup')
+    with tempfile.TemporaryDirectory(dir=kb.path.parent) as temp:
+        copy=Path(temp)/'verified.sqlite'
+        stage_verified_backup(path,expected,copy)
+        with closing(sqlite3.connect(copy)) as db:
+            validate_db(db)
+            db.execute('BEGIN IMMEDIATE')
+            try:
+                db.execute("INSERT INTO records(records) VALUES('integrity-check')")
+                knowledge=db.execute('SELECT count(*) FROM records').fetchone()[0]
+                history=db.execute('SELECT count(*) FROM history').fetchone()[0]
+            finally:db.rollback()
+    return f'Backup checksum, schema, quick_check and FTS5 integrity-check passed. {knowledge} knowledge records; {history} conversation exchanges. No live data changed. Hash is not publisher authentication.'
+
+
 def restore(kb,path,expected):
     path=Path(path).resolve()
-    if path==kb.path.resolve() or path.stat().st_size>LIMIT:raise ValueError('Invalid backup source')
-    # Stage exact verified bytes; reject external databases unless user has trusted hash.
-    import hashlib,re
-    if not re.fullmatch(r'[a-fA-F0-9]{64}',expected):raise ValueError('Trusted SHA-256 required')
+    if path==kb.path.resolve():raise ValueError('Invalid backup source')
     with tempfile.TemporaryDirectory(dir=kb.path.parent) as temp:
-        copy=Path(temp)/'verified.sqlite';h=hashlib.sha256();total=0
-        with path.open('rb') as s,copy.open('xb') as d:
-            for chunk in iter(lambda:s.read(1024**2),b''):
-                total+=len(chunk)
-                if total>LIMIT:raise ValueError('Backup exceeds limit')
-                h.update(chunk);d.write(chunk)
-        if h.hexdigest()!=expected.lower():raise ValueError('Backup checksum mismatch')
-        with closing(sqlite3.connect(copy.as_uri()+'?mode=ro',uri=True)) as source:
+        copy=Path(temp)/'verified.sqlite'
+        stage_verified_backup(path,expected,copy)
+        with closing(sqlite3.connect(copy)) as source:
             validate_db(source)
+            source.execute('BEGIN IMMEDIATE')
+            try:source.execute("INSERT INTO records(records) VALUES('integrity-check')")
+            finally:source.rollback()
             # Preserve a recoverable copy before replacing current state.
             recovery=kb.path.with_name('pre-restore-'+str(time.time_ns())+'.sqlite')
-            backup(kb,recovery)
+            report=backup(kb,recovery)
             with kb.connect() as dest:source.backup(dest)
-        return f'Database restored from verified backup. Previous database saved as {recovery.name}. Restart application to reload preferences.'
+        return f'Database restored from verified backup. Previous database saved as {recovery.name}. {report} Restart application to reload preferences.'
 
 
 def process_memory_bytes():
