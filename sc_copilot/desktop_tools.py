@@ -14,6 +14,19 @@ LIMIT=2*1024**3
 
 def dashboard(kb, section):
     with kb.connect() as db:
+        if section in ('Crew readiness','Crew objectives'):
+            from .crew_objectives import objective_readiness,readiness_label
+            db.execute('BEGIN')
+            now=time.time()
+            readiness=objective_readiness(db,now)
+            if section=='Crew readiness':
+                headers=('Local role','Declared readiness','Review')
+                if readiness is None:return headers,[('Roster limit exceeded','Unknown','Review full crew board')]
+                return headers,[(role,state,readiness_label(role,readiness)) for role,state in sorted(readiness.items())]
+            headers=('ID','Objective','Role','State','Readiness review')
+            if not db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='crew_objectives'").fetchone():return headers,[]
+            rows=db.execute("SELECT id,title,role,state FROM crew_objectives ORDER BY CASE state WHEN 'active' THEN 0 WHEN 'planned' THEN 1 ELSE 2 END,id DESC LIMIT 1000").fetchall()
+            return headers,[(ident,title,role,state,readiness_label(role,readiness) if state in ('active','planned') else 'Closed objective') for ident,title,role,state in rows]
         if section=='Missions':
             mission_tables(db)
             return ('ID','Mission','Faction','State','Reward','Minutes'),db.execute('SELECT id,name,faction,state,reward,minutes FROM mission_board ORDER BY changed DESC LIMIT 1000').fetchall()
