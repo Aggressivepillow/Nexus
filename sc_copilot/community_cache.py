@@ -40,6 +40,10 @@ def save_quotes(kb,commodity,rows,now=None):
 
 
 def command(kb,verb,args):
+    if verb=='/cached-trade-shortlist':
+        if len(args)!=5:raise ValueError('Use /cached-trade-shortlist exact patch | capacity | budget | fees | maximum source age minutes.')
+        from .trade_shortlist import shortlist
+        return shortlist(kb,args[0],*[number(v,0,1e12) for v in args[1:]])
     if verb=='/market-cache' and len(args)==1:
         from .market import fetch_prices
         try:return save_quotes(kb,args[0],fetch_prices(args[0]))
