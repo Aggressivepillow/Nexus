@@ -20,6 +20,8 @@ ENTRIES = (
     Entry('Record survey progress', '/survey-state', '1 | visited | note', 'Knowledge & exploration', 'Changes local records'),
     Entry('Review survey register', '/survey-board', '', 'Knowledge & exploration', 'Local advisor'),
     Entry('Prioritized next steps', '/next-steps', '', 'Knowledge & exploration', 'Local advisor'),
+    Entry('Find creature or fauna', '/creature', 'Kopion', 'Knowledge & exploration', 'Local advisor'),
+    Entry('Find NPC or mission giver', '/npc', 'Wikelo', 'Knowledge & exploration', 'Local advisor'),
     Entry('Resolve exact snapshot entity', '/entity-lookup', 'ships | exact version | Gladius', 'Knowledge & exploration', 'Local advisor'),
     Entry('Save gameplay context preset', '/context-save', 'Combat', 'Crew & player records', 'Changes local records'),
     Entry('Load gameplay context preset', '/context-load', 'Combat', 'Crew & player records', 'Changes local records'),
