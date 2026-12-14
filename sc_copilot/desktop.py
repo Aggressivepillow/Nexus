@@ -67,7 +67,7 @@ class Window(QWidget):
         self.resource_timer=QTimer(self);self.resource_timer.setInterval(30000);self.resource_timer.timeout.connect(self.sample_resources)
         self.pending_delta=None
         self.pending_acquisition=None;self.acquisition_repeat=0
-        self.market_schedule=None
+        self.market_schedule=None;self.market_cursor=0
         self.market_timer=QTimer(self);self.market_timer.setInterval(60000);self.market_timer.timeout.connect(self.refresh_market_when_idle)
         self.acquisition_timer=QTimer(self);self.acquisition_timer.setInterval(60000);self.acquisition_timer.timeout.connect(self.acquire_when_idle)
         self.delta_timer=QTimer(self);self.delta_timer.setInterval(2000);self.delta_timer.timeout.connect(self.apply_queued_delta)
@@ -222,6 +222,7 @@ class Window(QWidget):
         button(dl,'Schedule automatic additive patch updates (internet)',lambda:self.schedule_acquisition(recurring=True,automatic_apply=True))
         button(dl,'Cancel scheduled acquisition',self.cancel_acquisition)
         button(dl,'Schedule recurring UEX cache refresh (internet)',self.schedule_market)
+        button(dl,'Schedule catalog-wide rotating UEX refresh (internet)',lambda:self.schedule_market(catalog=True))
         button(dl,'Cancel scheduled UEX refresh',self.cancel_market)
         button(dl,'Export crew board (contains player names)',self.export_crew_file)
         button(dl,'Review shared crew board',self.review_crew_file)
@@ -1437,29 +1438,34 @@ class Window(QWidget):
                 self.pending_acquisition=(category,version,path,time.monotonic()+self.acquisition_repeat*60)
             else:
                 self.acquisition_timer.stop();self.pending_acquisition=None
-    def schedule_market(self):
-        from .market_schedule import selection
+    def schedule_market(self,*,catalog=False):
+        from .market_schedule import selection,discover_catalog
         if self.market_schedule is not None:
             self.diagnostics.setPlainText('Cancel existing market schedule before changing it.');return
-        text,ok=QInputDialog.getText(self,'Schedule UEX refresh','Comma-separated commodity names (1–8):',text='Gold, Agricium, Laranite')
-        if not ok:return
-        try:names=selection(text)
+        try:
+            if catalog:names=discover_catalog(self.kb)
+            else:
+                text,ok=QInputDialog.getText(self,'Schedule UEX refresh','Comma-separated commodity names (1–8):',text='Gold, Agricium, Laranite')
+                if not ok:return
+                names=selection(text)
         except ValueError as exc:self.diagnostics.setPlainText(str(exc));return
         minutes,ok=QInputDialog.getInt(self,'Schedule UEX refresh','Interval (minutes):',30,15,60)
         if not ok:return
-        if QMessageBox.question(self,'Authorize recurring market requests?',f'Request community prices for {", ".join(names)} every {minutes} minutes while idle. Store local reports for offline estimates, not verified live prices. Schedule ends on exit. Continue?',QMessageBox.StandardButton.Yes|QMessageBox.StandardButton.No,QMessageBox.StandardButton.No)!=QMessageBox.StandardButton.Yes:return
-        self.market_schedule=(','.join(names),minutes,time.monotonic());self.market_timer.start()
+        description=f'{len(names)} locally discovered commodity names, rotating up to 8 per cycle' if catalog else ', '.join(names)
+        if QMessageBox.question(self,'Authorize recurring market requests?',f'Request community prices for {description} every {minutes} minutes while idle. Store local reports for offline estimates, not verified live prices. Catalog selection is fixed for this session; some quotes may expire before their next turn. Schedule ends on exit. Continue?',QMessageBox.StandardButton.Yes|QMessageBox.StandardButton.No,QMessageBox.StandardButton.No)!=QMessageBox.StandardButton.Yes:return
+        self.market_cursor=0;self.market_schedule=(names if catalog else ','.join(names),minutes,time.monotonic());self.market_timer.start()
         self.diagnostics.setPlainText('Market refresh scheduled for this session; first request when idle.')
     def cancel_market(self):
-        self.market_timer.stop();self.market_schedule=None
+        self.market_timer.stop();self.market_schedule=None;self.market_cursor=0
         self.diagnostics.setPlainText('Scheduled market refresh cancelled. Running requests are not interrupted.')
     def refresh_market_when_idle(self):
         if self.market_schedule is None:return
         names,minutes,due=self.market_schedule
         if time.monotonic()<due or not self.idle_for_maintenance() or self.pending_delta is not None:return
-        from .market_schedule import refresh
-        if self.run_job(lambda:refresh(self.kb,names),self.diagnostics.setPlainText):
-            self.market_schedule=(names,minutes,time.monotonic()+minutes*60)
+        from .market_schedule import refresh,rotate
+        batch,next_cursor=rotate(names,self.market_cursor) if isinstance(names,tuple) else (names,0)
+        if self.run_job(lambda:refresh(self.kb,batch),self.diagnostics.setPlainText):
+            self.market_cursor=next_cursor;self.market_schedule=(names,minutes,time.monotonic()+minutes*60)
     def verified_delta(self):
         path,_=QFileDialog.getOpenFileName(self,"Select trusted category delta","","JSON (*.json)")
         if not path:return
@@ -1634,7 +1640,7 @@ class Window(QWidget):
         self.integrity_timer.stop()
         self.delta_timer.stop();self.pending_delta=None
         self.acquisition_timer.stop();self.pending_acquisition=None;self.acquisition_repeat=0
-        self.market_timer.stop();self.market_schedule=None
+        self.market_timer.stop();self.market_schedule=None;self.market_cursor=0
         self.stop_peer_sync()
         if self.peer_workers:
             self.dashboard_status.setText("Stopping crew sessions; close again after they finish.");event.ignore();return
