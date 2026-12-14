@@ -104,9 +104,14 @@ def compare_models(*,inventory=None,provider_factory=None,cleanup=None,running=N
             report=evaluate(provider_factory(name,mode))
             reports.append({'model':name,'mode':mode,'status':'evaluated','quality':report,
                             'elapsed_ms':round((time.perf_counter()-start)*1000,2)})
+        except (OSError,ValueError,TypeError,KeyError,RecursionError) as exc:
+            reports.append({'model':name,'status':'evaluation unavailable','error':type(exc).__name__})
         finally:
+            unloaded=True
             try:cleanup(name)
             except (OSError,ValueError,TypeError,KeyError,RecursionError):
-                reports.append({'model':name,'status':'unload unconfirmed; comparison stopped'})
-                break
+                unloaded=False
+        if not unloaded:
+            reports.append({'model':name,'status':'unload unconfirmed; comparison stopped'})
+            break
     return {'models':reports,'scope':'Four synthetic exact-format prompts per installed model, sequential. No game FPS or general accuracy claim.'}
