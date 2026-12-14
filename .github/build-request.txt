@@ -1,3 +1,3 @@
-Batch: validated persistent recurring synchronization presets, explicit resume authorization, catalog rediscovery
-Source: 35b9f41a380de924c04e9abf873a32744f8e6f2f
-Expected regression tests: 540
+Batch: resolved Windows paths in preset regression, additive creature/NPC archive revisions and rollback
+Source: 1b086fc1a566f69be176e11ccac7836e44c8c919
+Expected regression tests: 542
