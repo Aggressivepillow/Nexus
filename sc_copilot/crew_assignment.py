@@ -83,9 +83,18 @@ def plan(obj,*,contingencies=False):
     if contingencies:
         result['contingencies']=[]
         assigned={a['player'] for a in result['assignments'] if a['player'] is not None}
+        baseline={a['slot']:a['player'] for a in result['assignments']}
         for player in sorted(assigned,key=str.casefold):
             alternate=optimize(people,slots,absent|{player.casefold()})
-            result['contingencies'].append({'absent':player,'result':alternate})
+            changes=[{'slot':a['slot'],'before':baseline[a['slot']],'after':a['player']}
+                     for a in alternate['assignments'] if a['player']!=baseline[a['slot']]]
+            result['contingencies'].append({'absent':player,'result':alternate,'changes':changes,
+                                           'required_loss':result['required_filled']-alternate['required_filled']})
+        result['critical_people']=[c['absent'] for c in result['contingencies'] if c['required_loss']>0]
+        result['worst_required_filled']=min([result['required_filled']]+[c['result']['required_filled'] for c in result['contingencies']])
+        result['single_absence_resilient']=result['all_required_filled'] and all(c['result']['all_required_filled'] for c in result['contingencies'])
+        result['unassigned_available']=[n for n,available,_,_ in people if available and n.casefold() not in absent and n not in assigned]
+        result['required_without_alternative']=[a['slot'] for a in result['assignments'] if a['required'] and a['player'] is not None and len(a['eligible'])==1]
     return result
 
 
@@ -96,10 +105,18 @@ def render(obj,contingencies=False):
     for a in result['assignments']:
         lines.append(f"{a['slot']} ({'required' if a['required'] else 'optional'}): "+(f"{a['player']} | declared skill {a['skill']}" if a['player'] is not None else 'UNFILLED')+
                      ' | eligible: '+(', '.join(a['eligible']) or 'none'))
+    if contingencies:
+        lines.append('Single assigned-person absence resilience: '+('all required slots remain fillable' if result['single_absence_resilient'] else 'required coverage not guaranteed')+'.')
+        lines.append(f"Worst required coverage: {result['worst_required_filled']}/{result['required_total']}.")
+        lines.append('Critical personnel (loss reduces required coverage): '+(', '.join(result['critical_people']) or 'none identified'))
+        lines.append('Required filled slots with only one eligible person: '+(', '.join(result['required_without_alternative']) or 'none'))
+        lines.append('Available unassigned personnel (not necessarily qualified backups): '+(', '.join(result['unassigned_available']) or 'none'))
     for c in result.get('contingencies',[]):
         r=c['result']
         lines.append(f"If {c['absent']} unavailable: {r['required_filled']}/{r['required_total']} required slots; "+
                      ', '.join(f"{a['slot']}={a['player'] or 'UNFILLED'}" for a in r['assignments']))
+        lines.append('  Assignment changes: '+('; '.join(f"{a['slot']}: {a['before'] or 'UNFILLED'} → {a['after'] or 'UNFILLED'}" for a in c['changes']) or 'none'))
+    if contingencies:lines.append('Each absence is evaluated independently with a fresh optimized assignment; no simultaneous backup guarantee or multiple-absence guarantee.')
     lines.append('Simultaneous slots require distinct available people. Enter verified skills and individually available equipment; this does not validate installed gear, game role requirements or actual readiness. No local roster changes or remote actions.')
     return '\n'.join(lines)
 
