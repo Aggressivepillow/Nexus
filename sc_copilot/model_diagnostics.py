@@ -115,3 +115,47 @@ def compare_models(*,inventory=None,provider_factory=None,cleanup=None,running=N
             reports.append({'model':name,'status':'unload unconfirmed; comparison stopped'})
             break
     return {'models':reports,'scope':'Four synthetic exact-format prompts per installed model, sequential. No game FPS or general accuracy claim.'}
+
+
+def allocation_delta(before,after):
+    """Correlate memory deltas by exact LUID; never infer placement from missing samples."""
+    old={r['adapter']:r for r in before}
+    rows=[]
+    for row in after:
+        prior=old.get(row['adapter'],{})
+        a=prior.get('dedicated_used_bytes');b=row.get('dedicated_used_bytes')
+        rows.append({'adapter':row['adapter'],'name':row.get('name'),
+                     'dedicated_delta_bytes':b-a if type(a) is int and type(b) is int else None})
+    return rows
+
+
+def probe_allocation(model,*,snapshot=None,inventory=None,running=None,operation=None,observe=None):
+    """One explicit idle-server load, measure, unload; no player data or automatic download."""
+    from .gpu_identity import report
+    from .model_policy import installed
+    validate_local_model(model)
+    snapshot=snapshot or (lambda:report()['adapters'])
+    inventory=installed() if inventory is None else inventory
+    observe=observe or residency
+    operation=operation or (lambda name,load:lifecycle(name,load,inventory=inventory))
+    if model not in inventory:raise ValueError('Select an exact installed model.')
+    if inventory[model]>8*1024**3:raise ValueError('Use a lightweight installed model for the allocation probe (maximum 8 GiB model file).')
+    if running is None:running=observe()['models']
+    if running:raise ValueError('Unload existing models and stop other Ollama clients before probing.')
+    before=snapshot()
+    if not any(type(r.get('dedicated_used_bytes')) is int for r in before):
+        raise ValueError('GPU memory counters unavailable; no model loaded.')
+    result=None
+    try:
+        operation(model,True)
+        loaded=observe()['models']
+        after=snapshot()
+        result={'model':model,'reported_residency':[r for r in loaded if r['name']==model],
+                'adapter_deltas':allocation_delta(before,after),
+                'scope':'Observed memory changes only; concurrent processes may affect counters. Not proof of exclusive affinity.'}
+    finally:
+        try:operation(model,False)
+        except (OSError,ValueError,TypeError,KeyError,RecursionError) as exc:
+            raise ValueError('Probe cleanup not confirmed; check Ollama running models manually.') from exc
+    result['unload_acknowledged']=True
+    return result
