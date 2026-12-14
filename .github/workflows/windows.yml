@@ -11,6 +11,7 @@ concurrency:
   cancel-in-progress: false
 permissions:
   contents: read
+  actions: read
 jobs:
   build:
     runs-on: windows-2025
@@ -58,6 +59,16 @@ jobs:
       - name: Verify per-user installation and uninstall
         shell: pwsh
         run: ./scripts/verify-install.ps1
+      - name: Download pinned historical preview artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: SC-CoPilot-Windows-preview
+          run-id: 49207924014
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/historical-preview
+      - name: Verify historical cross-build upgrade and synthetic data preservation
+        shell: pwsh
+        run: ./scripts/verify-upgrade.ps1 -PriorRoot "$env:RUNNER_TEMP/historical-preview"
       - name: Record dependencies and installer checksum
         shell: pwsh
         run: |
