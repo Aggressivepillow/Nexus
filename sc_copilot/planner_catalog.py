@@ -148,6 +148,10 @@ ENTRIES = (
     Entry('Start new AI conversation session', '/session-new', '', 'Crew & player records', 'Changes local records'),
     Entry('Review current session questions', '/session-summary', '', 'Crew & player records', 'Local advisor'),
     Entry('Check SQLite and search index integrity', '/database-check', '', 'Knowledge & exploration', 'Local advisor'),
+    Entry('Record completed activity attempt', '/activity-record', 'exact patch | salvage | Vulture | Stanton | 30 | 40000 | 5000 | completed', 'Missions & professions', 'Changes local records'),
+    Entry('Show patch-specific activity history', '/activity-history', 'exact patch', 'Missions & professions', 'Local advisor'),
+    Entry('Compare measured profession earnings', '/activity-compare', 'exact patch', 'Missions & professions', 'Local advisor'),
+    Entry('Remove activity record', '/activity-remove', '1', 'Missions & professions', 'Changes local records'),
 )
 
 CATEGORIES = tuple(sorted({e.category for e in ENTRIES}))
