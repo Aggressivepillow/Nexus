@@ -60,9 +60,78 @@ def advance(kb,title,action,expected=None):
         db.execute('UPDATE expedition_register SET state=?,completed=?,updated=? WHERE name=?',(state,completed,time.time(),n))
     return f'{n}: {state}, {completed}/{total} manually confirmed steps.'
 
+
+def replan(kb,title,position,elapsed,fuel,changes):
+    """Read-only continuation from explicitly declared current resources."""
+    from copy import deepcopy
+    from .expedition import validate,render
+    from .mission_economy import integer
+    with kb.connect() as db:
+        tables(db);n,body,state,completed=get(db,title)
+    if state!='active':raise ValueError('Replanning requires an active saved expedition.')
+    scenario=deepcopy(body['scenario']);validate(scenario)
+    position=name(position)
+    elapsed=integer(elapsed,0,scenario['minutes']-1)
+    fuel=integer(fuel,scenario['reserve'],scenario['capacity'])
+    if not isinstance(changes,dict) or not set(changes)<={'cancelled_tasks','closed_legs','closed_refuel'}:
+        raise ValueError('Changes may contain cancelled_tasks, closed_legs and closed_refuel.')
+    tasks=scenario['tasks']
+    for t in tasks:t['name']=name(t['name'])
+    known_tasks={t['name'] for t in tasks}
+    known_locations={name(scenario['start']),*(name(x) for x in scenario['destinations']),
+                     *(name(x) for leg in scenario['legs'] for x in leg[:2]),
+                     *(name(x) for x in scenario['refuel']),*(name(t['location']) for t in tasks)}
+    if position not in known_locations:raise ValueError('Current position must be an exact location in the saved scenario.')
+    done={s['action'][len('Complete '):] for s in body['route']['steps'][:completed] if s['action'].startswith('Complete ')}
+    if not done<=known_tasks:raise ValueError('Saved completed task identity is inconsistent.')
+    def exclusions(key,known,limit):
+        values=changes.get(key,[])
+        if not isinstance(values,list) or len(values)>limit or any(not isinstance(x,str) for x in values):raise ValueError('Invalid '+key+'.')
+        values=[name(x) for x in values]
+        if len(set(values))!=len(values) or not set(values)<=known:raise ValueError('Unknown or duplicate '+key+'.')
+        return set(values)
+    cancelled=exclusions('cancelled_tasks',known_tasks-done,8)
+    closed_refuel=exclusions('closed_refuel',{name(x) for x in scenario['refuel']},12)
+    known_legs={tuple(map(name,leg[:2])) for leg in scenario['legs']}
+    closed=changes.get('closed_legs',[])
+    if not isinstance(closed,list) or len(closed)>144:raise ValueError('Invalid closed_legs.')
+    closed_legs=set()
+    for leg in closed:
+        if not isinstance(leg,list) or len(leg)!=2:raise ValueError('Closed leg requires origin and destination.')
+        key=tuple(map(name,leg))
+        if key not in known_legs or key in closed_legs:raise ValueError('Unknown or duplicate closed leg.')
+        closed_legs.add(key)
+    expired=[]
+    remaining=[]
+    for t in tasks:
+        if t['name'] in done:continue
+        t['requires']=[r for r in t['requires'] if r not in done]
+        deadline=t['deadline']-elapsed
+        if deadline<=0:
+            expired.append(t['name']);t['confirmed']=False
+        if t['name'] in cancelled:t['confirmed']=False
+        t['deadline']=max(1,deadline)
+        remaining.append(t)
+    scenario.update(start=position,minutes=scenario['minutes']-elapsed,fuel=fuel,tasks=remaining)
+    scenario['legs']=[leg for leg in scenario['legs'] if tuple(map(name,leg[:2])) not in closed_legs]
+    scenario['refuel']={k:v for k,v in scenario['refuel'].items() if name(k) not in closed_refuel}
+    return '\n'.join([
+        f'Read-only continuation proposal for {n}; {completed} saved steps confirmed. Original saved plan unchanged.',
+        f'Declared position {position}; elapsed {elapsed} min; remaining budget {scenario["minutes"]} min; fuel {fuel} ticks.',
+        'Completed objectives excluded from remaining earnings and prerequisites: '+(', '.join(sorted(done)) or 'none'),
+        'Expired objectives: '+(', '.join(expired) or 'none'),
+        'Cancelled objectives: '+(', '.join(sorted(cancelled)) or 'none'),
+        'All original acceptable endpoints considered independently; deadlines now measured from declared current time.',
+        render(scenario)
+    ])
+
+
 def command(kb,verb,args):
-    if verb not in ('/expedition-save','/expedition-list','/expedition-show','/expedition-state','/expedition-confirm','/expedition-remove'):return None
+    if verb not in ('/expedition-save','/expedition-list','/expedition-show','/expedition-state','/expedition-confirm','/expedition-remove','/expedition-replan'):return None
     if verb=='/expedition-save' and len(args)==3:return save(kb,args[0],args[1],decode(args[2]))
+    if verb=='/expedition-replan' and len(args)==5:
+        if any(not v.isascii() or not v.isdigit() or len(v)>5 for v in args[2:4]):raise ValueError('Enter whole elapsed minutes and fuel ticks.')
+        return replan(kb,args[0],args[1],int(args[2]),int(args[3]),decode(args[4]))
     if verb=='/expedition-list' and not args:return board(kb)
     if verb=='/expedition-show' and len(args)==1:return show(kb,args[0])
     if verb=='/expedition-state' and len(args)==2:return advance(kb,args[0],args[1])
@@ -76,7 +145,7 @@ def command(kb,verb,args):
             if state=='active':raise ValueError('Abandon an active expedition before removing it.')
             db.execute('DELETE FROM expedition_register WHERE name=?',(n,))
         return 'Local expedition removed.'
-    raise ValueError('Use /expedition-save name | destination | JSON; /expedition-list; /expedition-show name; /expedition-state name | start/abandon; /expedition-confirm name | expected next step; /expedition-remove name.')
+    raise ValueError('Use /expedition-save name | destination | JSON; /expedition-list; /expedition-show name; /expedition-state name | start/abandon; /expedition-confirm name | expected next step; /expedition-remove name; /expedition-replan name | position | elapsed minutes | fuel ticks | JSON changes.')
 
 
 def notices(kb):
