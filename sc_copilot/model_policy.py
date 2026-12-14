@@ -8,7 +8,7 @@ MODELS={'light':('qwen2.5:3b',4),'balanced':('qwen2.5:7b',7),
         'quality':('qwen2.5:14b',12),'deep':('qwen2.5:32b',24)}
 MODES=('offline','light','balanced','quality','deep')
 DEFAULTS={'workload':'manual','ram_reserve':'16','vram_reserve':'6','vram_total':'16',
-          'gpu_adapter':'','cpu_threads':'4','gpu_layers':'-1','hybrid':'off'}
+          'gpu_adapter':'','cpu_threads':'4','gpu_layers':'-1','hybrid':'off','gpu_bound':'off'}
 
 def installed(*,opener=None):
     opener=opener or urllib.request.build_opener(urllib.request.ProxyHandler({}),NoRedirect())
@@ -34,7 +34,7 @@ def choose(profile,available,devices,models,cpu=None):
     vram=int(p['vram_total'])*GIB
     vreserve=int(p['vram_reserve'])*GIB
     adapter=p['gpu_adapter'].lower()
-    matches=[d for d in devices if d['adapter']==adapter] if adapter else []
+    matches=[d for d in devices if d['adapter']==adapter] if adapter and p['gpu_bound']=='on' else []
     # Require an explicit adapter even if only one counter instance is visible.
     # The configured capacity belongs to the selected adapter, not every GPU.
     device=matches[0] if len(matches)==1 else None
@@ -45,6 +45,7 @@ def choose(profile,available,devices,models,cpu=None):
     ram_free=available-reserve
     hybrid=workload=='desktop' and p['hybrid']=='on'
     layers=int(p['gpu_layers']);threads=int(p['cpu_threads'])
+    if vreserve>=vram:return None,'GPU reservation must be below configured capacity'
     for mode in reversed(MODES[1:cap+1]):
         name,estimate=MODELS[mode]
         if name not in models:continue
