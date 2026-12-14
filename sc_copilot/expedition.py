@@ -59,6 +59,11 @@ def validate(obj):
 def plan(obj):
     start,limit,capacity,reserve,initial,destinations,graph,refuel,spec,names,req=validate(obj)
     net=[sum(s[4] for i,s in enumerate(spec) if mask&(1<<i)) for mask in range(1<<len(spec))]
+    unconfirmed=sum(1<<i for i,s in enumerate(spec) if not s[6])
+    blocked=unconfirmed
+    for _ in names:
+        blocked |= sum(1<<i for i,r in enumerate(req) if r&blocked and not blocked&(1<<i))
+    reachable_tasks={d:0 for d in destinations}
     # Earliest arrival dominates later arrival for identical completed tasks, node and fuel.
     # No time-dependent availability, waiting or fuel prices are assumed.
     origin=(0,start,initial);best={origin:0};prev={};queue=[(0,origin)];final={}
@@ -67,6 +72,7 @@ def plan(obj):
         if best.get(state)!=elapsed:continue
         mask,node,fuel=state
         if node in destinations:
+            reachable_tasks[node]|=mask
             rank=(-net[mask],elapsed,-fuel,mask)
             if node not in final or rank<final[node][0]:final[node]=(rank,state)
         options=[]
@@ -74,7 +80,7 @@ def plan(obj):
             if fuel-cost>=reserve:options.append(((mask,dest,fuel-cost),duration,f'Travel {node} → {dest}'))
         if node in refuel and fuel<capacity:options.append(((mask,node,capacity),refuel[node],f'Refuel at {node}'))
         for i,s in enumerate(spec):
-            if s[0]!=node or not s[6] or mask&(1<<i) or req[i]&~mask or fuel-s[2]<reserve or elapsed+s[1]>s[3]:continue
+            if s[0]!=node or blocked&(1<<i) or mask&(1<<i) or req[i]&~mask or fuel-s[2]<reserve or elapsed+s[1]>s[3]:continue
             options.append(((mask|1<<i,node,fuel-s[2]),s[1],f'Complete {names[i]}'))
         for dest,duration,action in options:
             finish=elapsed+duration
@@ -91,9 +97,12 @@ def plan(obj):
             path.append({'action':action,'minutes':duration,'elapsed':best[state],'fuel':state[2]})
             state=previous
         results.append({'destination':destination,'feasible':True,'net':-rank[0],'minutes':rank[1],'fuel':fuel,
-                        'tasks':[n for i,n in enumerate(names) if mask&(1<<i)],'steps':list(reversed(path))})
+                        'tasks':[n for i,n in enumerate(names) if mask&(1<<i)],'steps':list(reversed(path)),
+                        'feasible_not_selected':[n for i,n in enumerate(names) if reachable_tasks[destination]&(1<<i) and not mask&(1<<i)],
+                        'not_feasible':[n for i,n in enumerate(names) if not reachable_tasks[destination]&(1<<i) and not blocked&(1<<i)]})
     return {'destinations':results,'states':len(best),'reserve':reserve,
-            'excluded_unconfirmed':[n for n,s in zip(names,spec) if not s[6]]}
+            'excluded_unconfirmed':[n for n,s in zip(names,spec) if not s[6]],
+            'blocked_prerequisites':[n for i,n in enumerate(names) if blocked&(1<<i) and not unconfirmed&(1<<i)]}
 
 
 def render(obj):
@@ -106,7 +115,10 @@ def render(obj):
         lines.append(f"{r['destination']}: {r['minutes']} min | net {r['net']:,} aUEC | arrival fuel {r['fuel']} ticks (reserve {result['reserve']}).")
         for step in r['steps']:lines.append(f"  {step['action']} | elapsed {step['elapsed']} min | remaining {step['fuel']} ticks")
         if not r['steps']:lines.append('  Stay at starting location; no selected tasks.')
+        if r['feasible_not_selected']:lines.append('  Individually feasible in another route, not selected by objective: '+', '.join(r['feasible_not_selected']))
+        if r['not_feasible']:lines.append('  No feasible completion with this endpoint under entered time, fuel and dependencies: '+', '.join(r['not_feasible']))
     if result['excluded_unconfirmed']:lines.append('Excluded unconfirmed: '+', '.join(result['excluded_unconfirmed']))
+    if result['blocked_prerequisites']:lines.append('Blocked by unconfirmed prerequisite chain: '+', '.join(result['blocked_prerequisites']))
     lines.append('Alternatives are independent departure plans, not escape routes from mid-trip. Enter a new scenario from actual position/fuel for replanning. No live navigation, access, fuel rate, mission availability or earnings guarantee; include travel/refuel costs in entered net estimates.')
     return '\n'.join(lines)
 
