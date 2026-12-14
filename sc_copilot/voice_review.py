@@ -26,7 +26,7 @@ def reply_for_speech(text):
     text=str(text).strip()
     if len(text)<=limit:return text
     suffix=' Full response is available in the text output.'
-    prefix=text[:limit-len(suffix)]
+    prefix=text[:limit-len(suffix)-1]
     # Prefer a complete sentence or paragraph near the end of the excerpt.
     boundaries=[m.end() for m in re.finditer(r'[.!?](?=\s)|\n',prefix)]
     if boundaries and boundaries[-1]>=len(prefix)//2:
