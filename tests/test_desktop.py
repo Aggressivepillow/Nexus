@@ -24,6 +24,17 @@ class DesktopTests(unittest.TestCase):
             self.assertIsNone(w.live_worker)
             self.assertFalse(w.live_timer.isActive())
             self.assertFalse(w.live_record.isChecked())
+            self.assertIsNone(w.market_schedule)
+            self.assertFalse(w.market_timer.isActive())
+            w.market_schedule=('Gold,Laranite',30,0)
+            with patch.object(w,'idle_for_maintenance',return_value=False),patch.object(w,'run_job') as market_run:
+                w.refresh_market_when_idle();market_run.assert_not_called()
+            with patch.object(w,'idle_for_maintenance',return_value=True),patch.object(w,'run_job',return_value=True) as market_run:
+                w.refresh_market_when_idle();market_run.assert_called_once()
+            self.assertGreater(w.market_schedule[2],0)
+            w.cancel_market()
+            self.assertIsNone(w.market_schedule)
+
             self.assertEqual(w.current_context(),w.context)
             import threading
             w.live_worker=object();w.live_stop=threading.Event()
