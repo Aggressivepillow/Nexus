@@ -21,6 +21,10 @@ def dashboard_matches(row,query):
 
 def dashboard(kb, section):
     with kb.connect() as db:
+        if section in ('Knowledge freshness','Market freshness'):
+            from .freshness import knowledge,market
+            db.execute('BEGIN')
+            return knowledge(db) if section=='Knowledge freshness' else market(db)
         if section in ('Crew readiness','Crew objectives'):
             from .crew_objectives import objective_readiness,readiness_label
             db.execute('BEGIN')
