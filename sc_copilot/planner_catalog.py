@@ -104,6 +104,7 @@ ENTRIES = (
     Entry('Show fuel network', '/fuel-network', '', 'Navigation & fuel', 'Local advisor'),
     Entry('Plan fuel-constrained route', '/fuel-route', 'Aberdeen | Hurston | 100 | 80 | 20', 'Navigation & fuel', 'Local advisor'),
     Entry('Plan fuel-constrained round trip', '/fuel-round-trip', 'Aberdeen | Hurston | 100 | 80 | 20 | 10 | 5', 'Navigation & fuel', 'Local advisor'),
+    Entry('Round-trip deadline and earnings estimate', '/fuel-round-trip-estimate', 'Aberdeen | Hurston | 100 | 80 | 20 | 10 | 5 | 30 | 60 | 10000 | 1000 | 500', 'Trading & procurement', 'Local advisor'),
     Entry('Ship role readiness', '/ship-readiness', 'Gladius | combat', 'Engineering & outfitting', 'Local advisor'),
     Entry('Snapshot component optimization', '/component-plan', 'Gladius | Shield | regen | 100 | 1000 | 2', 'Engineering & outfitting', 'Local advisor'),
     Entry('Practice curriculum', '/practice-plan', 'engineering', 'Missions & professions', 'Local advisor'),
