@@ -13,6 +13,7 @@ ENTRIES = (
     Entry('Plan shared crew objective', '/crew-objective-add', 'objective | role', 'Crew & player records', 'Changes local records'),
     Entry('Update crew objective state', '/crew-objective-state', '1 | active', 'Crew & player records', 'Changes local records'),
     Entry('Review local crew objectives', '/crew-objectives', '', 'Crew & player records', 'Local advisor'),
+    Entry('Integrated crew operational briefing', '/crew-operation-briefing', '', 'Crew & player records', 'Local advisor'),
     Entry('Simulate engineering timeline', '/engineering-timeline', 'JSON scenario', 'Engineering & outfitting', 'Local advisor'),
     Entry('Explore recorded child locations', '/exploration-leads', 'exact version | parent location', 'Knowledge & exploration', 'Local advisor'),
     Entry('Plan a survey', '/survey-add', 'exact version | location | objective', 'Knowledge & exploration', 'Changes local records'),
