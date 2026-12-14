@@ -1,5 +1,14 @@
 name: Windows preview test and package
-on: [workflow_dispatch]
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/build-request.txt'
+      - '.github/workflows/windows.yml'
+concurrency:
+  group: windows-preview-${{ github.ref }}
+  cancel-in-progress: false
 permissions:
   contents: read
 jobs:
