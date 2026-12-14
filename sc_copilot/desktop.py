@@ -279,6 +279,7 @@ class Window(QWidget):
         button(d,'Unload selected installed model',lambda:self.model_lifecycle(False))
         button(d,'Compare installed 3B / 7B / 14B / 32B models',self.compare_local_models)
         button(d,'Run local AI quality diagnostic',self.evaluate_local_model)
+        button(d,'Run isolated retrieval and answer diagnostic',self.evaluate_retrieval_pipeline)
         button(d,'Benchmark local knowledge retrieval',self.benchmark_retrieval)
         button(d,'Run synthetic database stress test',self.benchmark_synthetic)
         button(d,'Run extended synthetic retrieval soak',self.benchmark_soak)
@@ -562,6 +563,16 @@ class Window(QWidget):
     def show_model_residency(self):
         from .model_diagnostics import residency
         self.run_job(lambda:json.dumps(residency(),indent=2),self.dashboard_status.setText)
+
+    def evaluate_retrieval_pipeline(self):
+        from .model_diagnostics import evaluate_pipeline
+        from .core import validate_local_model
+        model=self.model.text().strip();mode=self.performance.currentText()
+        try:validate_local_model(model)
+        except ValueError as exc:self.dashboard_status.setText(str(exc));return
+        if mode=='offline':self.dashboard_status.setText('Choose a local inference mode first.');return
+        if QMessageBox.question(self,'Run synthetic retrieval diagnostic?','Run outside gameplay with Ollama cloud disabled. Uses three synthetic questions and a temporary database; no player records. Continue?')!=QMessageBox.StandardButton.Yes:return
+        self.run_job(lambda:json.dumps(evaluate_pipeline(Ollama(model,mode)),indent=2),self.dashboard_status.setText)
 
     def evaluate_local_model(self):
         from .model_diagnostics import run_local
