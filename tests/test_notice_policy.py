@@ -30,6 +30,22 @@ class NoticePolicyTests(unittest.TestCase):
         for k,v in opts.items():
             self.assertFalse(may_speak(**{**opts,k:not v}))
 
+    def test_shared_speech_cooldown_and_draft(self):
+        from sc_copilot.notice_policy import NoticeSpeechGate
+        gate=NoticeSpeechGate()
+        opts=dict(enabled=True,visible=True,busy=False,recording=False,transcribing=False,wake=False,conversation=False,speech=False,dialogue=False)
+        self.assertFalse(gate.admit(100,**opts,draft=True))
+        self.assertIsNone(gate.next_allowed)
+        self.assertTrue(gate.admit(100,**opts))
+        self.assertFalse(gate.admit(101,**opts))
+        self.assertFalse(gate.admit(129.999,**opts))
+        self.assertFalse(gate.admit(130,**{**opts,'recording':True}))
+        self.assertFalse(gate.admit(130,**opts,draft=True))
+        self.assertEqual(gate.next_allowed,130)
+        self.assertTrue(gate.admit(130,**opts))
+        self.assertFalse(gate.admit(131,**opts))
+        self.assertFalse(gate.admit(float('nan'),**opts))
+
     def test_availability_expiry_exact_ship(self):
         with tempfile.TemporaryDirectory() as d:
             kb=Knowledge(Path(d)/'kb.sqlite')
