@@ -242,6 +242,32 @@ class AdvancedIntegration(unittest.TestCase):
             self.assertIn('Current',r);self.assertNotIn('Old',r)
             chat.assert_called_once()
 
+    def test_private_mode_suppresses_history_retrieval_and_storage(self):
+        self.kb.remember('old private context','old response')
+        preferences(self.kb,'memory','on')
+        preferences(self.kb,'private','on')
+        class Fake:
+            def chat(inner,messages):inner.messages=messages;return 'fixture'
+        p=Fake()
+        answer('Explain the universe',self.kb,p)
+        self.assertNotIn('old private context',str(p.messages))
+        self.assertEqual(self.kb.history(),[('old private context','old response')])
+        self.kb.remember('direct exchange','answer')
+        self.assertEqual(len(self.kb.history()),1)
+        preferences(self.kb,'private','off')
+        self.kb.remember('new exchange','answer')
+        self.assertEqual(len(self.kb.history()),2)
+
+    def test_private_opt_out_survives_profile_reset(self):
+        from sc_copilot.intelligence import clear_preferences
+        preferences(self.kb,'private','on')
+        preferences(self.kb,'goal','exploration')
+        clear_preferences(self.kb)
+        self.assertEqual(preferences(self.kb),{'private':'on'})
+        self.kb.clear_history()
+        self.kb.remember('not retained','answer')
+        self.assertEqual(self.kb.history(),[])
+
     def test_session_scope_and_clear(self):
         preferences(self.kb,'memory','on');preferences(self.kb,'ship','Gladius')
         for i in range(5):self.kb.remember('Gladius old secret '+str(i),'old answer')
