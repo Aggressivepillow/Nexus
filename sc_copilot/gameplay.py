@@ -161,6 +161,9 @@ def command(kb, question):
         from .crew_objectives import command as objective_command
         result=objective_command(kb,verb,args)
         if result is not None:return result
+        from .operational_context import command as operational_context_command
+        result=operational_context_command(kb,verb,args)
+        if result is not None:return result
         from .fleet_recommend import command as fleet_recommend_command
         result=fleet_recommend_command(kb,verb,args)
         if result is not None:return result
