@@ -2,11 +2,9 @@
 param([Parameter(Mandatory=$true)][string]$PriorRoot)
 $ErrorActionPreference = 'Stop'
 if ($env:GITHUB_ACTIONS -ne 'true' -or -not $env:RUNNER_TEMP) { throw 'CI only.' }
-$info = Get-Content (Join-Path $PriorRoot 'installer/build-info.json') -Raw | ConvertFrom-Json
-if ($info.commit -ne '519992be05f5ba34a7ce04e0d42e54e63ef0a397' -or "$($info.run_id)" -ne '49207924014') { throw 'Unexpected historical build.' }
-python scripts/artifact_manifest.py verify $PriorRoot
-if ($LASTEXITCODE -ne 0) { throw 'Prior artifact integrity failed.' }
-$prior = @(Get-ChildItem (Join-Path $PriorRoot 'installer/SC-CoPilot-Setup-*.exe'))
+python -m scripts.historical_installer $PriorRoot
+if ($LASTEXITCODE -ne 0) { throw 'Historical installer verification failed.' }
+$prior = @(Get-Item -LiteralPath (Join-Path $PriorRoot 'installer/SC-CoPilot-Setup-0.8.0.exe'))
 $current = @(Get-ChildItem 'dist/installer/SC-CoPilot-Setup-*.exe')
 if ($prior.Count -ne 1 -or $current.Count -ne 1) { throw 'Expected one installer per build.' }
 if ((Get-FileHash $prior[0].FullName).Hash -eq (Get-FileHash $current[0].FullName).Hash) { throw 'Expected distinct binaries.' }
@@ -31,6 +29,7 @@ $previousSmoke=$env:SC_COPILOT_SMOKE
 $previousUpgrade=$env:SC_COPILOT_UPGRADE_SMOKE
 $env:SC_COPILOT_DATA=$data
 try {
+    Write-Host 'Installing verified historical installer.'
     Invoke-Checked -File $prior[0].FullName -Arguments $argsInstall
     $env:SC_COPILOT_SMOKE='1'
     Invoke-Checked -File $exe -Timeout 60000
@@ -38,9 +37,11 @@ try {
     python -c "import os; from sc_copilot.upgrade_fixture import seed; seed(os.environ['SC_COPILOT_DATA'])"
     if ($LASTEXITCODE -ne 0) {throw 'Fixture seed failed.'}
     $oldHash=(Get-FileHash $exe).Hash
+    Write-Host 'Installing successor over historical build.'
     Invoke-Checked -File $current[0].FullName -Arguments $argsInstall
     if ((Get-FileHash $exe).Hash -eq $oldHash) {throw 'Executable was not replaced.'}
     $env:SC_COPILOT_UPGRADE_SMOKE='1'
+    Write-Host 'Checking successor against isolated synthetic fixture.'
     Invoke-Checked -File $exe -Timeout 60000
     $env:SC_COPILOT_UPGRADE_SMOKE=$null
     Invoke-Checked -File $uninstall -Arguments '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART'
