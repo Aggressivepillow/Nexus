@@ -47,3 +47,35 @@ class ProviderDetailsTests(unittest.TestCase):
             db.execute('INSERT INTO signed_peers VALUES (?,?,?,?)',('fingerprint','Peer',10000,json.dumps([['pilot','P','ready',1],['gunner','G','ready',9999]])))
         with patch('sc_copilot.crew_peer.time.time',return_value=10001):
             text=boards(self.kb);self.assertIn('pilot: P — unknown',text);self.assertIn('gunner: G — ready',text)
+
+
+    def test_detail_coverage_distinguishes_requested_only(self):
+        p=self.root/'unverified.json'
+        export_details(self.kb,'commodities_details',['x'],'v1',p,opener=Opener([{'data':{'uuid':'x','name':'Gold'}}]),pause=0)
+        self.apply(p)
+        c=detail_coverage(self.kb,'commodities_details','v1')
+        self.assertEqual((c['covered'],c['confirmed'],c['requested_only']),(1,0,1))
+        p=self.root/'verified.json'
+        export_details(self.kb,'commodities_details',['x'],'v1',p,opener=Opener([{'data':{'uuid':'x','name':'Gold','version':'v1'}}]),pause=0)
+        self.apply(p)
+        c=detail_coverage(self.kb,'commodities_details','v1')
+        self.assertEqual((c['covered'],c['confirmed'],c['requested_only']),(1,1,0))
+        from sc_copilot.gameplay import command
+        self.assertIn('Returned exact-version tags: 1',command(self.kb,'/detail-coverage commodities_details | v1'))
+
+    def test_detail_strict_json_and_conflicting_versions(self):
+        class Raw:
+            def __init__(self,raw):self.raw=raw
+            def open(self,request,timeout):return io.BytesIO(self.raw)
+        for raw in (b'{"data":{"uuid":"x","uuid":"x","name":"Gold"}}',
+                    b'{"data":{"uuid":"x","name":"Gold","price":1e999}}',
+                    b'{"data":{"uuid":"x","name":"Gold","version":"v1","game_version":"v2"}}'):
+            with self.assertRaises(ValueError):fetch_detail('commodities_details','x','v1',opener=Raw(raw))
+
+    def test_readonly_conversational_detail_and_player_aliases(self):
+        from sc_copilot.intelligence import route_question
+        from sc_copilot.player_tools import player_records
+        player_records(self.kb,'reputation','Faction','Member')
+        self.assertIn('0/2',route_question(self.kb,'Show lore coverage',{}))
+        self.assertIn('Faction: Member',route_question(self.kb,'Show my reputation',{}))
+        self.assertIn('/hangar-availability',route_question(self.kb,'Show my available ships',{}))
