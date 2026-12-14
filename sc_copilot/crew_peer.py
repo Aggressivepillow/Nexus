@@ -75,23 +75,62 @@ def accept(kb,token,group,public):
         else:db.execute('INSERT OR REPLACE INTO peer_objectives VALUES (?,?,?)',(fingerprint,created,json.dumps(objectives,ensure_ascii=False,allow_nan=False)))
     return f'Received signed crew board from {sender} (key {fingerprint[:16]}). Pinned key authenticated; declared name and game state are not verified.'
 
+
+def objective_overlaps(local,remote):
+    """Compare exact normalized titles, never sender-local numeric IDs."""
+    from collections import defaultdict
+    grouped=defaultdict(list)
+    for source,rows in [('Local',local)]+remote:
+        for ident,title,role,state,_ in rows:
+            grouped[title.strip().casefold()].append((source,ident,title,role,state))
+    findings=[]
+    for key,entries in sorted(grouped.items()):
+        if len({e[0] for e in entries})<2:continue
+        roles={e[3].strip().casefold() for e in entries}
+        states={e[4] for e in entries}
+        reasons=[]
+        if len(roles)>1:reasons.append('role disagreement')
+        if len(states)>1:reasons.append('state disagreement')
+        findings.append((entries,reasons))
+    return findings
+
+
+def overlap_report(local,remote):
+    findings=objective_overlaps(local,remote)
+    if not findings:return []
+    lines=['Potential shared objective overlaps (exact title match across sources; identity not established):']
+    for entries,reasons in sorted(findings,key=lambda f:(not bool(f[1]),f[0][0][2].casefold()))[:20]:
+        lines.append(f"  {entries[0][2]}: "+(', '.join(reasons) or 'matching role/state declarations')+f'; {len(entries)} open declarations.')
+        lines.extend(f'    {source} #{ident}: {role} | {state}' for source,ident,_,role,state in entries[:8])
+        if len(entries)>8:lines.append(f'    {len(entries)-8} additional declarations omitted.')
+    if len(findings)>20:lines.append(f'{len(findings)-20} additional title groups omitted.')
+    lines.append('Review with crew; equal titles can refer to different tasks. No merging, completion inference or assignment changes.')
+    return lines
+
+
 def boards(kb):
     with kb.connect() as db:
         db.execute('CREATE TABLE IF NOT EXISTS signed_peers (fingerprint TEXT PRIMARY KEY, sender TEXT, created REAL, body TEXT)')
         from .crew_objectives import tables as objective_tables
         objective_tables(db)
-        rows=db.execute('SELECT s.fingerprint,s.sender,s.created,s.body,o.body FROM signed_peers s LEFT JOIN peer_objectives o ON o.fingerprint=s.fingerprint AND o.created=s.created ORDER BY s.sender').fetchall()
+        rows=db.execute('SELECT s.fingerprint,s.sender,s.created,s.body,o.body FROM signed_peers s LEFT JOIN peer_objectives o ON o.fingerprint=s.fingerprint AND o.created=s.created ORDER BY s.sender,s.fingerprint LIMIT 100').fetchall()
+        local=db.execute("SELECT id,title,role,state,updated FROM crew_objectives WHERE state IN ('planned','active') ORDER BY id LIMIT 50").fetchall()
+    now=time.time();remote=[]
     lines=['Signed peer boards (separate from local assignments):']
     for fp,sender,created,body,objectives in rows:
         lines.append(f'{sender} [{fp[:16]}]')
-        if time.time()-created>TTL:lines.append('Expired; readiness unknown');continue
+        if now-created>TTL:lines.append('Expired; readiness unknown');continue
+        if created>now:lines.append('Future timestamp; review clock before trusting board');continue
         # A recently transmitted board does not refresh old readiness observations.
         for role,player,state,observed in json.loads(body):
-            fresh = observed is not None and 0 <= time.time()-observed <= TTL
+            fresh = observed is not None and 0 <= now-observed <= TTL
             lines.append(f'{role}: {player} — {state if state and fresh else "unknown (no fresh readiness observation)"}')
         if objectives is not None:
             lines.append('Shared open objectives (peer declarations only):')
-            lines.extend(f'#{ident} {title} | {role} | {state}' for ident,title,role,state,_ in json.loads(objectives))
+            items=json.loads(objectives)
+            lines.extend(f'#{ident} {title} | {role} | {state}' for ident,title,role,state,_ in items)
+            remote.append((f'{sender} [{fp}]', [r for r in items if r[4]<=now]))
+    lines.extend(overlap_report(local,remote))
     return '\n'.join(lines if rows else lines+['No peer boards.'])
 
 def purge_expired(kb):
