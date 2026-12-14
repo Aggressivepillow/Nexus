@@ -1,3 +1,3 @@
-Batch: provider compatibility and verified offline source reconciliation
-Source: d8afe96130625e95f95b44a799eb4d06acf7314a
-Expected regression tests: 381
+Batch: original feature matrix review and expiring manual hangar availability
+Source: 99191723db4a9a3755c37e7fa7ec1e5e23e6419c
+Expected regression tests: 387
