@@ -178,6 +178,9 @@ ENTRIES = (
     Entry('Manual CCU chain cash and credit optimization', '/ccu-chain', 'JSON scenario', 'Crew & player records', 'Local advisor'),
     Entry('Owned spare equipment joint optimization', '/joint-owned-plan', 'ship | regen | 0 | 0 | 0 | 0 | 3 | JSON owned list', 'Engineering & outfitting', 'Local advisor'),
     Entry('Multi-material dependency-aware repair planning', '/repair-material-plan', 'JSON scenario', 'Engineering & outfitting', 'Local advisor'),
+    Entry('Expedition closure and fuel sensitivity', '/expedition-contingencies', 'JSON scenario', 'Navigation & fuel', 'Local advisor'),
+    Entry('Compare paired in-game practice measurements', '/practice-compare', 'JSON scenario', 'Combat & weapons', 'Local advisor'),
+    Entry('Common cargo basket across market scenarios', '/cargo-risk', 'JSON scenario', 'Missions & professions', 'Local advisor'),
 )
 
 CATEGORIES = tuple(sorted({e.category for e in ENTRIES}))
