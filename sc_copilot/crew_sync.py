@@ -15,12 +15,17 @@ def duration(seconds, interval=5):
         raise ValueError('Session 1–600 seconds; interval 1–60 seconds.')
 
 
-def transmit(kb, host, private, group, sender, stop, *, seconds=600, interval=5, port=PORT, receiver_public=None, share_objectives=False):
+def transmit(kb, host, private, group, sender, stop, *, seconds=600, interval=5, port=PORT, receiver_public=None, share_objectives=False, max_attempts=None):
     duration(seconds,interval); host=address(host); dec(private); cipher(group); label(sender)
     if receiver_public is not None:dec(receiver_public)
+    if max_attempts is not None and (type(max_attempts) is not int or not 1<=max_attempts<=600):
+        raise ValueError('Attempt limit must be 1–600.')
+    attempts=0
     end=time.monotonic()+seconds; sent=failed=confirmed=unconfirmed=0
     consecutive=recovered=0
     while not stop.is_set() and time.monotonic()<end:
+        if max_attempts is not None and attempts>=max_attempts:break
+        attempts+=1
         token=packet(kb,private,group,sender,share_objectives=share_objectives)
         success=False
         try:
@@ -38,6 +43,7 @@ def transmit(kb, host, private, group, sender, stop, *, seconds=600, interval=5,
             if consecutive:recovered+=1
             consecutive=0
         else:consecutive=min(consecutive+1,6)
+        if max_attempts is not None and attempts>=max_attempts:break
         delay=min(60,interval*(2**min(max(consecutive-1,0),4)))
         stop.wait(max(0,min(delay,end-time.monotonic())))
     result=f'Crew outbound session finished: {sent} sent, {failed} connection failures. {recovered} recovered interruptions.'
