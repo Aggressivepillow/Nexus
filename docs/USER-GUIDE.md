@@ -210,3 +210,13 @@ The read-only /expedition-plan JSON scenario (Planner > Multi-destination fuel a
 ```
 
 Use one consistent integer fuel unit (capacity at most 1000 ticks); all durations and deadlines are whole minutes from departure. Tasks are local to their stated location; explicitly enter travel as legs and include travel/refuel costs in the estimated net amounts. Refuel is a full refill with entered duration, not a verified service. At most eight tasks, twelve locations and 100000 search states. For each destination maximize confirmed task net, then minimize elapsed time, then maximize fuel remaining. Each alternative is a separate optimized route from the starting state, not a guaranteed mid-trip escape route. Replan from your actual position, remaining time, fuel and remaining task prerequisites if circumstances change. No current-patch route or service availability is inferred.
+
+### Crew assignments and single-member contingencies
+
+Planner > Crew skill and equipment assignment accepts /crew-assignment JSON; Crew single-member loss contingencies accepts /crew-contingencies with the same scenario. Supply up to 12 people, up to 10 simultaneous role slots and an absent list. Example:
+
+```json
+{"crew":[{"name":"Alex","available":true,"skills":{"pilot":95,"engineer":80},"equipment":["repair tool"]},{"name":"Blair","available":true,"skills":{"pilot":70},"equipment":[]}],"roles":[{"slot":"Flight","skill":"pilot","minimum":60,"required":true,"priority":10,"equipment":[]},{"slot":"Repair","skill":"engineer","minimum":70,"required":true,"priority":10,"equipment":["repair tool"]}],"absent":[]}
+```
+
+The exact assignment maximizes filled required slots first, total covered priorities second and sum of entered skill scores third. A person may fill only one simultaneous slot; missing skill or required personal gear excludes that candidate. Contingency mode repeats the optimization with each selected member individually unavailable. These are separate hypothetical absences, not automatic reassignment or actual game readiness; enter skills and equipment honestly and verify roles and gear in game. Results never change the local roster, crew objectives or remote peers. No external calls.
