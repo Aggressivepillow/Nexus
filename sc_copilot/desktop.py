@@ -190,6 +190,8 @@ class Window(QWidget):
         button(dl,'Receive encrypted crew board',self.receive_secure_crew)
         button(dl,'Discover Wiki default patch (internet)',self.discover_patch)
         button(dl,'Audit knowledge quality',self.audit_knowledge)
+        button(dl,'Show exact-patch knowledge gaps',self.show_knowledge_gaps)
+        button(dl,'Export additive patch reconciliation (internet)',self.export_patch_reconciliation)
         button(dl,'Export identical duplicate reconciliation delta',self.export_reconciliation)
         planner=QWidget(); tabs.addTab(planner,'Planner'); pl=QFormLayout(planner)
         self.plan_kind=QComboBox()
@@ -229,6 +231,10 @@ class Window(QWidget):
         button(d,'Change selected mission state',self.change_dashboard_mission)
         button(d,'Back up complete local database',self.backup_database)
         button(d,'Restore trusted local database backup',self.restore_database)
+        button(d,'Verify backup without restoring',self.inspect_backup)
+        self.integrity_schedule=QCheckBox('Check database integrity every 30 minutes when idle (session only)');d.addWidget(self.integrity_schedule)
+        self.integrity_timer=QTimer(self);self.integrity_timer.setInterval(60000);self.integrity_timer.timeout.connect(self.scheduled_integrity_check);self.next_integrity_check=0.0
+        self.integrity_schedule.toggled.connect(self.toggle_integrity_schedule)
         button(d,'Generate individual crew identity',self.generate_peer_identity)
         button(d,'Send signed crew board to LAN peer',self.send_peer)
         button(d,'Receive signed crew board (20s listener)',self.receive_peer)
@@ -301,6 +307,25 @@ class Window(QWidget):
         from .desktop_tools import backup
         path,_=QFileDialog.getSaveFileName(self,'Choose new private backup file','','SQLite (*.sqlite)')
         if path:self.run_job(lambda:backup(self.kb,path),self.dashboard_status.setText)
+    def inspect_backup(self):
+        from .desktop_tools import inspect_backup
+        path,_=QFileDialog.getOpenFileName(self,'Verify trusted backup without restoring','','SQLite (*.sqlite)')
+        if not path:return
+        digest,ok=QInputDialog.getText(self,'Verify backup','Expected SHA-256 from trusted backup record')
+        if ok:self.run_job(lambda:inspect_backup(self.kb,path,digest.strip()),self.dashboard_status.setText)
+
+    def toggle_integrity_schedule(self,enabled):
+        if enabled:
+            self.next_integrity_check=time.monotonic()+1800
+            self.integrity_timer.start()
+        else:self.integrity_timer.stop()
+
+    def scheduled_integrity_check(self):
+        if not self.integrity_schedule.isChecked() or time.monotonic()<self.next_integrity_check or not self.idle_for_maintenance():return
+        from .integrity import check
+        if self.run_job(lambda:check(self.kb),self.dashboard_status.setText):
+            self.next_integrity_check=time.monotonic()+1800
+
     def restore_database(self):
         if self.peer_workers:
             self.dashboard_status.setText("Stop crew synchronization before restoring a database.");return
@@ -449,6 +474,23 @@ class Window(QWidget):
         if not ok:return
         path,_=QFileDialog.getSaveFileName(self,'Export proposed reconciliation','deduplicate-delta.json','JSON (*.json)')
         if path:self.run_job(lambda:export_exact_duplicates(self.kb,category,path),self.diagnostics.setPlainText)
+    def show_knowledge_gaps(self):
+        from .reconciliation import gaps
+        version,ok=QInputDialog.getText(self,'Knowledge gaps','Exact recorded snapshot version:')
+        if ok:self.run_job(lambda:gaps(self.kb,version.strip()),self.diagnostics.setPlainText)
+
+    def export_patch_reconciliation(self):
+        from .reconciliation import export
+        version,ok=QInputDialog.getText(self,'Patch reconciliation','Exact Wiki game-version code:')
+        if not ok:return
+        categories,ok=QInputDialog.getText(self,'Patch reconciliation','Comma-separated categories (up to 10):')
+        if not ok:return
+        path,_=QFileDialog.getSaveFileName(self,'Export additive patch proposal','patch-reconcile.json','JSON (*.json)')
+        if not path:return
+        if QMessageBox.question(self,'Fetch reconciliation data?','Contact Wiki and export a reviewed proposal retaining historical versions and absent provider entities? No changes applied.')!=QMessageBox.StandardButton.Yes:return
+        selected=[x.strip() for x in categories.split(',') if x.strip()]
+        self.run_job(lambda:export(self.kb,selected,version.strip(),path),self.diagnostics.setPlainText)
+
     def audit_knowledge(self):
         from .completion import audit_text
         self.run_job(lambda:audit_text(self.kb),self.diagnostics.setPlainText)
@@ -824,8 +866,8 @@ class Window(QWidget):
         if self.pending_acquisition is None:return
         category,version,path,due=self.pending_acquisition
         if time.monotonic()<due or not self.idle_for_maintenance() or self.pending_delta is not None:return
-        from .wiki_refresh import export_categories_delta
-        if self.run_job(lambda:export_categories_delta(self.kb,[category],version,path),self.diagnostics.setPlainText):
+        from .reconciliation import export
+        if self.run_job(lambda:export(self.kb,[category],version,path),self.diagnostics.setPlainText):
             self.acquisition_timer.stop();self.pending_acquisition=None
     def verified_delta(self):
         path,_=QFileDialog.getOpenFileName(self,"Select trusted category delta","","JSON (*.json)")
@@ -953,6 +995,7 @@ class Window(QWidget):
         if QMessageBox.question(self,"Clear memory?","Delete local conversations, player preferences and saved gameplay context presets? Hangar and inventory are retained.") != QMessageBox.StandardButton.Yes:return
         self.kb.clear_history(); clear_preferences(self.kb); self.output.clear(); self.persona.setCurrentText("balanced"); self.performance.setCurrentText("light"); self.model_tools.setChecked(False); self.older_memory.setChecked(False)
     def closeEvent(self,event):
+        self.integrity_timer.stop()
         self.delta_timer.stop();self.pending_delta=None
         self.acquisition_timer.stop();self.pending_acquisition=None
         self.stop_peer_sync()
@@ -971,6 +1014,7 @@ class Window(QWidget):
             self.output.appendPlainText('Please finish the current operation before closing.'); event.ignore()
             if self.local_reminders.isChecked():self.reminder_timer.start()
             if self.patch_schedule.isChecked():self.patch_timer.start()
+            if self.integrity_schedule.isChecked():self.integrity_timer.start()
         elif not self.stop_watch(): event.ignore()
         else:
             try:self.global_voice.disable()
