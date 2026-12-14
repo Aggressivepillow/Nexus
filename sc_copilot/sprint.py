@@ -27,8 +27,17 @@ def industry_cycle(activity,raw,yield_pct,sale,costs,work,travel,processing):
     work,travel,processing=(number(x,0,10080) for x in (work,travel,processing))
     total=work+travel+processing
     if total<=0:raise ValueError('Positive cycle duration required.')
-    sellable=raw*yield_pct/100; net=sellable*sale-costs
-    return f'{activity.title()} cycle: {sellable:,.2f} sellable SCU; net {net:,.2f} aUEC; elapsed {total:g} min; {net*60/total:,.2f} aUEC per elapsed hour. Manual scenario, assumes sequential processing and all output sold; not a live quote.'
+    sellable=raw*yield_pct/100; gross=sellable*sale; net=gross-costs
+    price_floor=f'{costs/sellable:,.2f} aUEC/SCU' if sellable else 'unavailable (no sellable output)'
+    yield_floor=costs/(raw*sale)*100 if raw and sale else None
+    yield_text=('unavailable (zero input or sale price)' if yield_floor is None else
+                f'{yield_floor:.2f}%'+(' (above 100%; cannot break even at entered price and input)' if yield_floor>100 else ''))
+    margin=f'{net/gross*100:.2f}%' if gross else 'not applicable'
+    return (f'{activity.title()} cycle: {sellable:,.2f} sellable SCU; net {net:,.2f} aUEC; elapsed {total:g} min; {net*60/total:,.2f} aUEC per elapsed hour. '
+            f'Gross proceeds {gross:,.2f}; entered expenses {costs:,.2f}; modeled yield loss {raw-sellable:,.2f} SCU; net sales margin {margin}. '
+            f'Break-even sale price {price_floor}; break-even recovery yield {yield_text}. '
+            f'Time allocation: extraction/work {work:g} min ({work/total*100:.1f}%); travel {travel:g} min ({travel/total*100:.1f}%); processing {processing:g} min ({processing/total*100:.1f}%). '
+            'Manual scenario, assumes sequential processing and all output sold; break-even holds costs and other inputs fixed; not a live quote.')
 
 
 def optimal_schedule(tasks,budget):
