@@ -240,6 +240,7 @@ class Window(QWidget):
         multi_button=QPushButton('Open multi-leg expedition editor');multi_button.clicked.connect(self.edit_expedition_graph);pl.addRow(multi_button);self.buttons.append(multi_button)
         draft_button=QPushButton('Draft expedition from description (local AI)');draft_button.clicked.connect(self.draft_expedition);pl.addRow(draft_button);self.buttons.append(draft_button)
         crew_button=QPushButton('Open crew skills and role editor');crew_button.clicked.connect(self.edit_crew_graph);pl.addRow(crew_button);self.buttons.append(crew_button)
+        form_button=QPushButton('Open engineering repair / cargo form');form_button.clicked.connect(self.edit_native_planner_form);pl.addRow(form_button);self.buttons.append(form_button)
         scenario_button=QPushButton('Edit structured scenario / example');scenario_button.clicked.connect(self.edit_planner_scenario);pl.addRow(scenario_button);self.buttons.append(scenario_button)
         plan_button=QPushButton('Run planner command'); plan_button.clicked.connect(self.run_selected_plan); pl.addRow(plan_button); self.buttons.append(plan_button)
         editor_button=QPushButton('Open graphical loadout editor'); editor_button.clicked.connect(self.open_loadout_editor); pl.addRow(editor_button); self.buttons.append(editor_button)
@@ -927,6 +928,27 @@ class Window(QWidget):
             if dialog.exec()==dialog.DialogCode.Accepted:
                 self.plan_category.setCurrentIndex(0);self.plan_search.setText('/expedition-plan');self.plan_args.setText(dialog.result_draft)
         self.run_job(work,done)
+
+    def edit_native_planner_form(self):
+        from .planner_forms import PlannerForm
+        from .engineering import decode
+        from .scenario_templates import example
+        supported=('/repair-plan','/repair-material-plan','/cargo-basket')
+        entry=self.plan_kind.currentData()
+        if entry is not None and entry.verb in supported:verb=entry.verb
+        else:
+            verb,ok=QInputDialog.getItem(self,'Native planner form','Choose operation:',list(supported),0,False)
+            if not ok:return
+        try:
+            raw=self.plan_args.text() if entry is not None and entry.verb==verb and self.plan_args.text().strip() else example(verb)
+            dialog=PlannerForm(self,verb=verb,scenario=decode(raw))
+        except (ValueError,TypeError,KeyError,ArithmeticError) as exc:
+            QMessageBox.warning(self,'Cannot open planner draft',str(exc)[:300]);return
+        if dialog.exec()!=dialog.DialogCode.Accepted:return
+        self.plan_category.setCurrentIndex(0);self.plan_search.setText(verb)
+        for i in range(self.plan_kind.count()):
+            if self.plan_kind.itemData(i).verb==verb:self.plan_kind.setCurrentIndex(i);break
+        self.plan_args.setText(dialog.result_draft)
 
     def edit_planner_scenario(self):
         from .scenario_templates import example
