@@ -125,6 +125,30 @@ class DesktopTests(unittest.TestCase):
                 self.assertEqual(w.dashboard_table.columnCount(),len(headers))
                 self.assertEqual(w.dashboard_table.rowCount(),len(rows))
             w.dashboard_kind.setCurrentText('Missions')
+            fixture=json.dumps([['ID','Mission','Faction','State','Reward','Minutes'],
+                                [[1,'Cargo run','Example','planned',100,5],[2,'Repair ship','Example','active',200,10]]])
+            generation=w.dashboard_generation
+            w.render_dashboard(fixture,'Missions',generation)
+            self.assertEqual(w.dashboard_count.text(),'2 of 2 loaded rows shown')
+            w.dashboard_table.selectRow(0)
+            w.dashboard_search.setText('REPAIR active')
+            self.assertTrue(w.dashboard_table.isRowHidden(0))
+            self.assertFalse(w.dashboard_table.isRowHidden(1))
+            self.assertEqual(w.dashboard_count.text(),'1 of 2 loaded rows shown')
+            self.assertFalse(w.dashboard_table.selectedIndexes())
+            with patch('sc_copilot.desktop.QInputDialog.getItem') as dialog:
+                w.change_dashboard_mission();dialog.assert_not_called()
+            w.dashboard_table.selectRow(1)
+            with patch('sc_copilot.desktop.QInputDialog.getItem',return_value=('completed',True)),patch.object(w,'run_job') as job:
+                w.change_dashboard_mission();job.assert_called_once()
+            w.dashboard_search.setText('no matches')
+            self.assertEqual(w.dashboard_count.text(),'0 of 2 loaded rows shown')
+            w.dashboard_search.clear()
+            self.assertEqual(w.dashboard_count.text(),'2 of 2 loaded rows shown')
+            w.dashboard_kind.setCurrentText('Crew objectives')
+            w.dashboard_kind.setCurrentText('Missions')
+            w.render_dashboard(fixture,'Missions',generation)
+            self.assertEqual(w.dashboard_table.rowCount(),0)
 
             self.assertFalse(w.neural_enabled.isChecked())
             self.assertEqual(w.plan_args.text(),'')
