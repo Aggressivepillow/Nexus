@@ -1,5 +1,5 @@
 """Bounded notification policy for declared in-game records."""
-PRIORITY={'threat':0,'condition':1,'availability':2,'claim':3,'expedition':4,'survey':5}
+PRIORITY={'threat':0,'condition':1,'availability':2,'claim':3,'expedition':4,'mission':5,'survey':6}
 MAX_VISIBLE=40
 
 def prioritized(notices):
