@@ -103,9 +103,11 @@ class Ollama:
         if cpu_threads is not None and (type(cpu_threads) is not int or not 1<=cpu_threads<=32):raise ValueError('Invalid CPU thread limit')
         if gpu_layers is not None and (type(gpu_layers) is not int or not 0<=gpu_layers<=128):raise ValueError('Invalid GPU layer limit')
         self.options={}
+        self.last_metrics=None
         if cpu_threads is not None:self.options['num_thread']=cpu_threads
         if gpu_layers is not None:self.options['num_gpu']=gpu_layers
     def chat(self, messages):
+        self.last_metrics=None
         ctx, predict, keep = self.performance
         if not ctx: raise OSError('Knowledge-only mode')
         validate_local_model(self.model)
@@ -120,6 +122,8 @@ class Ollama:
             if not isinstance(payload,dict) or not isinstance(payload.get('message'),dict): raise ValueError('Malformed model response')
             content=payload['message'].get('content')
             if not isinstance(content,str) or not content.strip(): raise ValueError('Invalid model response content')
+            from .inference_metrics import parse_metrics
+            self.last_metrics=parse_metrics(payload)
             return content
 
 def local_embeddings(texts,*,keep_alive='0'):
@@ -366,8 +370,10 @@ def answer(question, knowledge, provider, context='', *, resource_monitor=None):
         else:
             name,mode,threads,layers=choice
             provider=Ollama(name,mode,cpu_threads=threads,gpu_layers=None if layers==-1 else layers)
+            # Request release after each managed answer; never unload another client's model.
+            provider.performance=(*provider.performance[:2],0)
             managed_notice=f'Managed model policy: {name} / {mode} ({reason}).'
-            if mode!=profile.get('performance','light') or profile['workload']=='gameplay':adaptive_notice='Managed policy reduced or gameplay-limited optional inference.'
+            adaptive_notice='Managed policy: optional advisor and embedding inference disabled for single-model admission; release requested after answer.'
     elif isinstance(provider,Ollama) and profile.get('adaptive')=='on':
         from .intelligence import PROFILES
         selected=next((name for name,settings in PROFILES.items() if settings==provider.performance),'light')
