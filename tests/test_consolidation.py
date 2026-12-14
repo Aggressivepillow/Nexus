@@ -26,19 +26,19 @@ class ConsolidationTests(unittest.TestCase):
         for p in root.glob('*.py'):
             if p.name=='planner_catalog.py':continue
             strings.update(n.value for n in ast.walk(ast.parse(p.read_text(encoding='utf-8'))) if isinstance(n,ast.Constant) and isinstance(n.value,str))
-        self.assertEqual(len(ENTRIES),168)
-        self.assertEqual(len({e.verb for e in ENTRIES}),168)
+        self.assertEqual(len(ENTRIES),171)
+        self.assertEqual(len({e.verb for e in ENTRIES}),171)
         self.assertTrue(all(e.verb in strings for e in ENTRIES))
         self.assertEqual(len(CATEGORIES),7)
         counts=Counter(e.effect for e in ENTRIES)
-        self.assertEqual(counts,{'Local advisor':117,'Changes local records':49,'Internet request':1,'Internet + local cache':1})
+        self.assertEqual(counts,{'Local advisor':120,'Changes local records':49,'Internet request':1,'Internet + local cache':1})
         by_verb={e.verb:e for e in ENTRIES}
         for verb,*_ in TOOLS.values():
             if verb in by_verb:self.assertEqual(by_verb[verb].effect,'Local advisor')
 
     def test_catalog_search(self):
         self.assertEqual([e.verb for e in search('/joint-save')],['/joint-save'])
-        self.assertEqual(len(search(category='Navigation & fuel')),18)
+        self.assertEqual(len(search(category='Navigation & fuel')),19)
         self.assertFalse(search('zz-no-advisor'))
         self.assertIn('/joint-save',command(self.kb,'/planner-help joint-save'))
         self.assertIn('Changes local records',command(self.kb,'/planner-help joint-save'))
