@@ -49,16 +49,36 @@ def dashboard(kb, section):
 
 
 def validate_db(db):
+    """Validate supported core schema and optional privacy tables on a staged copy."""
+    import re
     db.execute('PRAGMA trusted_schema=OFF')
-    if db.execute('PRAGMA quick_check').fetchall()!=[('ok',)]:raise ValueError('SQLite integrity check failed')
-    # Supported databases use plain tables and one FTS5 virtual table, no views or triggers.
-    if db.execute("SELECT 1 FROM sqlite_master WHERE type IN ('trigger','view') OR (name <> 'records' AND upper(ltrim(sql)) LIKE 'CREATE VIRTUAL TABLE%') LIMIT 1").fetchone():
+    # SQLite itself identifies virtual tables; textual CREATE-prefix checks can
+    # miss valid alternate formatting such as embedded SQL comments.
+    types={name:kind for schema,name,kind,*_ in db.execute('PRAGMA table_list') if schema=='main'}
+    if types.get('records')!='virtual' or types.get('history')!='table':
+        raise ValueError('Not a recognized Co-Pilot database')
+    if any(kind=='virtual' and name!='records' for name,kind in types.items()) or db.execute("SELECT 1 FROM sqlite_master WHERE type IN ('trigger','view') LIMIT 1").fetchone():
         raise ValueError('Unexpected executable database schema (trigger, view or virtual table)')
     schema=dict(db.execute("SELECT name,sql FROM sqlite_master WHERE name IN ('records','history')"))
-    if 'using fts5(' not in (schema.get('records') or '').lower() or not (schema.get('history') or '').lower().startswith('create table history'):
-        raise ValueError('Not a recognized Co-Pilot database')
-    for table,columns in [('records',['category','name','body','source','version']),('history',['id','question','answer'])]:
-        if [r[1] for r in db.execute('PRAGMA table_info('+table+')')]!=columns:raise ValueError('Unexpected database schema')
+    canonical=re.sub(r'\s+','',(schema.get('records') or '').lower()).rstrip(';')
+    if canonical!='createvirtualtablerecordsusingfts5(category,name,body,sourceunindexed,versionunindexed)':
+        raise ValueError('Unexpected knowledge index schema')
+    if [r[1] for r in db.execute('PRAGMA table_info(records)')]!=['category','name','body','source','version']:
+        raise ValueError('Unexpected knowledge columns')
+    # Old backups may omit these optional tables, but present tables must match
+    # the privacy/session contract, including no hidden/generated columns.
+    for table,expected in [('history',['id','question','answer']),('preferences',['key','value']),('conversation_scope',['id','floor'])]:
+        if table not in types and table!='history':continue
+        columns=db.execute('PRAGMA table_xinfo('+table+')').fetchall()
+        if types.get(table)!='table' or [r[1] for r in columns]!=expected or any(r[6]!=0 for r in columns) or columns[0][5]!=1:
+            raise ValueError('Unexpected database schema: '+table)
+    if 'preferences' in types:
+        if db.execute("SELECT 1 FROM preferences WHERE key='private' AND (value IS NULL OR value NOT IN ('on','off')) LIMIT 1").fetchone():
+            raise ValueError('Invalid restored privacy preference')
+    if 'conversation_scope' in types:
+        if db.execute("SELECT 1 FROM conversation_scope WHERE id IS NULL OR id<>1 OR typeof(floor)<>'integer' OR floor<0 LIMIT 1").fetchone():
+            raise ValueError('Invalid restored conversation scope')
+    if db.execute('PRAGMA quick_check').fetchall()!=[('ok',)]:raise ValueError('SQLite integrity check failed')
 
 
 def backup(kb,path):
