@@ -1,3 +1,3 @@
-Batch: contextual multi-persona crew readiness briefing
-Source: a704a244d43e4c74de11aba0c357bb6094fb54d6
-Expected regression tests: 494
+Batch: local crew objective readiness and peer isolation
+Source: bf793c04752d9cd92ec5bac970f5b6abbbd96da6
+Expected regression tests: 496
