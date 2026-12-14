@@ -399,7 +399,7 @@ def answer(question, knowledge, provider, context='', *, resource_monitor=None):
         if len(versions)==1:version=versions[0]
     # Model-selected advisors are not uniformly version-scoped. Do not mix them
     # into a response when an observed numeric build is available.
-    if isinstance(provider,Ollama) and profile.get('tools')=='on' and not adaptive_notice and not build:
+    if isinstance(provider,Ollama) and profile.get('tools')=='on' and profile.get('private')!='on' and not adaptive_notice and not build:
         tool_results=model_evidence(knowledge,provider,question,refine=profile.get("performance")=="quality",context=recent[-1][0] if recent and profile.get("memory")=="on" else "")
     patch_unresolved=bool(build and version is None)
     from .intelligence import ship_names
