@@ -1,0 +1,65 @@
+import hashlib
+import io
+import json
+import tempfile
+import unittest
+from pathlib import Path
+from urllib.parse import parse_qs,urlsplit
+from sc_copilot.core import Knowledge
+from sc_copilot.delta import apply_delta
+from sc_copilot.gameplay import command
+from sc_copilot.lifeform_index import export,fetch,starter
+
+
+class Fixture:
+    def __init__(self,responses):
+        self.responses=iter(responses)
+        self.queries=[]
+    def open(self,request,timeout):
+        self.queries.append(parse_qs(urlsplit(request.full_url).query))
+        return io.BytesIO(json.dumps(next(self.responses)).encode())
+
+
+def members(rows,continuation=None):
+    obj={'query':{'categorymembers':[{'pageid':i,'ns':0,'title':name} for i,name in rows]}}
+    if continuation is not None:obj['continue']={'continue':'-||','cmcontinue':continuation}
+    return obj
+
+
+class LifeformTests(unittest.TestCase):
+    def test_seed_import_and_isolated_lookup(self):
+        with tempfile.TemporaryDirectory() as folder:
+            kb=Knowledge(Path(folder)/'kb.sqlite')
+            self.assertEqual(len(starter('creatures')),25)
+            self.assertEqual(len(starter('npcs')),15)
+            with kb.connect() as db:
+                db.execute('INSERT INTO records VALUES (?,?,?,?,?)',('ships','Example','{}','fixture','v1'))
+            for i in range(2):
+                path=Path(folder)/f'delta{i}.json'
+                export(kb,path,offline=True)
+                self.assertEqual(apply_delta(kb,path,hashlib.sha256(path.read_bytes()).hexdigest()),40)
+            self.assertIn('Kopion',command(kb,'/creature Kopion'))
+            self.assertIn('Wikelo',command(kb,'/npc Wikelo'))
+            self.assertIn('No matching',command(kb,'/npc Kopion'))
+            with kb.connect() as db:
+                self.assertEqual(db.execute('SELECT count(*) FROM records').fetchone()[0],41)
+                self.assertEqual(db.execute("SELECT DISTINCT version FROM records WHERE category='creatures'").fetchall(),[('Unknown',)])
+
+    def test_paginated_npcs_merge_mission_giver_membership(self):
+        f=Fixture([members([(1,'Example NPC')],'next'),members([(2,'Example Other')]),
+                   members([(1,'Example NPC')]),{'query':{'pages':[
+                   {'pageid':1,'ns':0,'title':'Example NPC','description':'Example contact','lastrevid':101},
+                   {'pageid':2,'ns':0,'title':'Example Other','lastrevid':102}]}}])
+        rows=fetch('npcs',opener=f,pause=0)
+        self.assertEqual(len(rows),2)
+        self.assertEqual(rows[0]['wiki_categories'],['Characters','Mission Givers'])
+        self.assertEqual(rows[0]['description'],'Example contact')
+        self.assertNotIn('version',rows[0])
+        self.assertEqual(f.queries[1]['cmcontinue'],['next'])
+        self.assertEqual(f.queries[-1]['pageids'],['1|2'])
+
+    def test_incomplete_or_repeated_index_rejected(self):
+        for responses in ([members([])],
+                          [members([(1,'A')],'x'),members([(2,'B')],'x')],
+                          [members([(1,'A')]),{'query':{'pages':[]}}]):
+            with self.assertRaises(ValueError):fetch('creatures',opener=Fixture(responses),pause=0)
