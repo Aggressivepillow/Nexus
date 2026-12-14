@@ -158,6 +158,9 @@ def command(kb, question):
         from .planner_catalog import help_text
         return help_text(tail.strip())
     try:
+        from .exploration import command as exploration_command
+        result=exploration_command(kb,verb,args)
+        if result is not None:return result
         if verb=='/session-new' and not args:return kb.new_session()
         if verb=='/session-summary' and not args:return kb.session_summary()
         if verb=='/database-check' and not args:
