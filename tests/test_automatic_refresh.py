@@ -55,3 +55,49 @@ class AutomaticRefreshTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,'changed'):
             run(self.kb,'ships',AUTO,exporter=self.exporter([self.old,self.previous]),discover=iter(['v1','v2']).__next__)
         self.assertEqual(self.rows(),[self.old,self.previous])
+
+
+    def test_additive_lifeform_sync_retains_missing_curated_and_patch_records(self):
+        from sc_copilot.lifeform_index import entry
+        from sc_copilot.scheduled_refresh import AUTO
+        seed={**entry('creatures','Kopion',['Fauna']),'local_note':'keep'}
+        absent=entry('creatures','Valakkar',['Fauna'],pageid=9,revision=2)
+        patch_record={'name':'Patch example','version':'v1','uuid':'example'}
+        incoming=entry('creatures','Kopion',['Fauna'],pageid=1,revision=5,description='Updated fixture')
+        npc=entry('npcs','Wikelo',['Characters','Mission Givers'],pageid=2,revision=3)
+        with self.kb.connect() as db:
+            for row in (seed,absent,patch_record):
+                db.execute('INSERT INTO records VALUES (?,?,?,?,?)',('creatures',row['name'],json.dumps(row),'fixture',row.get('version','Unknown')))
+        def fetch(category):return [incoming] if category=='creatures' else [npc]
+        with patch('sc_copilot.lifeform_index.fetch',side_effect=fetch):
+            self.assertIn('committed',run(self.kb,'lifeforms',''))
+            self.assertIn('no changes',run(self.kb,'lifeforms',''))
+        with self.kb.connect() as db:
+            rows=[json.loads(body) for body, in db.execute("SELECT body FROM records WHERE category='creatures' ORDER BY rowid")]
+        self.assertEqual(len(rows),3)
+        self.assertEqual(rows[0]['pageid'],1)
+        self.assertEqual(rows[0]['description'],'Updated fixture')
+        self.assertEqual(rows[0]['local_note'],'keep')
+        self.assertEqual(rows[1:],[absent,patch_record])
+        self.assertEqual(scope('ships,lifeforms',AUTO),(('ships',AUTO),('lifeforms','')))
+        self.assertIn('Rolled back',rollback_latest(self.kb))
+        with self.kb.connect() as db:
+            self.assertEqual([json.loads(body) for body, in db.execute("SELECT body FROM records WHERE category='creatures' ORDER BY rowid")],[seed,absent,patch_record])
+            self.assertEqual(db.execute("SELECT count(*) FROM records WHERE category='npcs'").fetchone()[0],0)
+
+    def test_archive_revision_downgrade_and_deletion_blocked(self):
+        from sc_copilot.lifeform_index import entry,additive_rows
+        old=entry('creatures','Kopion',['Fauna'],pageid=1,revision=5,description='Newer')
+        absent=entry('creatures','Valakkar',['Fauna'],pageid=2,revision=4)
+        older=entry('creatures','Kopion',['Fauna'],pageid=1,revision=3,description='Older')
+        self.assertEqual(additive_rows('creatures',[old,absent],[older]),[old,absent])
+        with self.kb.connect() as db:
+            for row in (old,absent):
+                db.execute('INSERT INTO records VALUES (?,?,?,?,?)',('creatures',row['name'],json.dumps(row),'fixture','Unknown'))
+        def exporter(kb,selection,version,path):
+            with kb.connect() as db:base=fingerprint(db,'creatures')
+            changed={**old,'wiki_revision':6}
+            path.write_text(json.dumps({'format':'sc-copilot-category-delta-v1','categories':{'creatures':{'base_sha256':base,'records':[changed]}}}),encoding='utf-8')
+            return 'fixture'
+        with self.assertRaises(ValueError):run(self.kb,'lifeforms','',exporter=exporter)
+        with self.kb.connect() as db:self.assertEqual(db.execute("SELECT count(*) FROM records WHERE category='creatures'").fetchone()[0],2)
