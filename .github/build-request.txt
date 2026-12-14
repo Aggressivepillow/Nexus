@@ -1,3 +1,3 @@
-Batch: round-trip deadline constraints and economic estimates
-Source: a714f34d181e81000e0267cadc9769cdf2956f20
-Expected regression tests: 483
+Batch: expedition dependency and task feasibility explanations
+Source: da3911266c19beda9edc86c4e17e5a9e4f503554
+Expected regression tests: 485
