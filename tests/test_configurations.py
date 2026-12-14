@@ -45,6 +45,33 @@ class ConfigurationTests(unittest.TestCase):
         s['capacity']=1;s['initial']=1;r=capacitor(self.kb,s);self.assertIn('Second (1 × Gun): 0 shots',r)
         s['recharge']=1;r=capacitor(self.kb,s);self.assertIn('Total expected nominal damage 300',r)
         s['delay']=2;r=capacitor(self.kb,s);self.assertIn('Total expected nominal damage 100',r)
+    def test_fractional_capacitor_boundary(self):
+        s=self.scenario();s['capacity']=0.3;s['initial']=0.3
+        s['weapons']=s['weapons'][:1];s['weapons'][0]['energy_per_shot']=0.1
+        r=capacitor(self.kb,s)
+        self.assertIn('3 shots, 0 energy-blocked',r)
+        self.assertIn('final pool 0/0.3',r)
+        s['initial']=0.299
+        self.assertIn('2 shots, 1 energy-blocked',capacitor(self.kb,s))
+
+    def test_unknown_or_conflicting_equipment_versions(self):
+        from sc_copilot.operations import assess_records
+        ship=self.data['ships'][0];port=ship['ports'][0];item=self.data['items_Turret'][0]
+        self.assertEqual(assess_records(ship,port,'Turret',item),([],[]))
+        for invalid in ('Unknown','unknown',' ',123):
+            with self.subTest(version=invalid):
+                self.assertIn('patch',assess_records({**ship,'version':invalid},port,'Turret',{**item,'version':invalid})[1])
+        self.assertIn('patch',assess_records(ship,port,'Turret',{**item,'game_version':'other'})[1])
+        self.data['items_WeaponGun'][0]['game_version']='other';self.ingest()
+        with self.assertRaises(ValueError):self.check()
+        with self.assertRaises(ValueError):capacitor(self.kb,self.scenario())
+        self.data['items_WeaponGun'][0].pop('game_version')
+        for rows in self.data.values():
+            for row in rows:row['version']='Unknown'
+        self.ingest()
+        with self.assertRaises(ValueError):self.check()
+        with self.assertRaises(ValueError):capacitor(self.kb,self.scenario())
+
     def test_bounds(self):
         s=self.scenario();s['weapons'][0]['count']=True
         with self.assertRaises(ValueError):capacitor(self.kb,s)
