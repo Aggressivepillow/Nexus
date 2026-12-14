@@ -1,3 +1,3 @@
-Batch: native crew editor and contextual ship preflight
-Source: 5cf30a9579b4f9d755a50de6fab6c40e5ac02fd4
-Expected regression tests: 424
+Batch: native graphical engineering repair and cargo forms
+Source: 78cb625645342966abb2d98962cb2bec922c50d8
+Expected regression tests: 428
