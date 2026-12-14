@@ -64,34 +64,46 @@ def simulate(obj):
             'accumulated_heat':net_heat,'shield_final':min(shield_max,shield+(regen*seconds if regen_enabled else 0))}
 
 
-def timeline(obj):
-    """Evaluate successive manual changes with carried shield and heat accumulation."""
+def validate_timeline(obj):
+    """Validate a bounded timeline before carrying simulated state across stages."""
     if not isinstance(obj,dict) or set(obj)!={'baseline','stages'}:raise ValueError('Expected baseline and stages.')
     baseline=obj['baseline']
-    simulate(baseline)
+    simulate(baseline)  # one bounded, local baseline check
     stages=obj['stages']
     if not isinstance(stages,list) or not 1<=len(stages)<=24:raise ValueError('Enter 1–24 stages.')
-    current=json.loads(json.dumps(baseline,allow_nan=False))
-    heat_total=elapsed=0
-    lines=['Manual engineering timeline; independent priority allocation each stage, not game physics or telemetry.']
+    elapsed=0;names={s['name'].casefold() for s in baseline['systems']}
     for stage in stages:
         if not isinstance(stage,dict) or set(stage)!={'name','seconds','power','cooling','conditions'}:
             raise ValueError('Each stage needs name, seconds, power, cooling and conditions.')
         if not isinstance(stage['name'],str):raise ValueError('Invalid stage name.')
-        name=label(stage['name'])
+        label(stage['name'])
         seconds=scalar(stage['seconds'],3600)
         if seconds<=0 or elapsed+seconds>3600:raise ValueError('Total duration must be positive and at most 3600 seconds.')
-        current['seconds']=seconds
+        elapsed+=seconds
         for field in ('power','cooling'):
-            if stage[field] is not None:current[field]=scalar(stage[field])
+            if stage[field] is not None:scalar(stage[field])
         changes=stage['conditions']
         if not isinstance(changes,dict) or len(changes)>32:raise ValueError('Conditions must map system names to 0–100.')
-        names={s['name'].casefold():s for s in current['systems']}
         seen=set()
         for system,value in changes.items():
             if not isinstance(system,str) or system.casefold() not in names or system.casefold() in seen:
                 raise ValueError('Unknown or repeated condition override.')
-            seen.add(system.casefold());names[system.casefold()]['condition']=scalar(value,100)
+            seen.add(system.casefold());scalar(value,100)
+    return baseline,stages
+
+
+def timeline(obj):
+    """Evaluate successive manual changes with carried shield and heat accumulation."""
+    baseline,stages=validate_timeline(obj)
+    current=json.loads(json.dumps(baseline,allow_nan=False))
+    heat_total=elapsed=0
+    lines=['Manual engineering timeline; independent priority allocation each stage, not game physics or telemetry.']
+    for stage in stages:
+        name=label(stage['name']);seconds=stage['seconds'];current['seconds']=seconds
+        for field in ('power','cooling'):
+            if stage[field] is not None:current[field]=stage[field]
+        names={s['name'].casefold():s for s in current['systems']}
+        for system,value in stage['conditions'].items():names[system.casefold()]['condition']=value
         result=simulate(current)
         elapsed+=seconds;heat_total+=result['accumulated_heat']
         current['shield']=result['shield_final']
