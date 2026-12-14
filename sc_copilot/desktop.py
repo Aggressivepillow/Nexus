@@ -237,6 +237,9 @@ class Window(QWidget):
         button(d,'Start 10-minute inbound crew sync',lambda:self.start_peer_sync('inbound'),False)
         button(d,'Stop crew sync',self.stop_peer_sync,False)
         button(d,'Show application resource usage',self.show_performance)
+        button(d,'Show local vector index status',self.show_vector_status)
+        button(d,'Build or refresh next 120 vectors',self.build_vectors)
+        button(d,'Clear derived vector index',self.clear_vectors)
         self.tabs=tabs
         self.tray=None
         if QSystemTrayIcon.isSystemTrayAvailable():
@@ -386,6 +389,20 @@ class Window(QWidget):
     def show_peers(self):
         from .crew_peer import boards
         self.tabs.setCurrentIndex(0);self.run_job(lambda:boards(self.kb))
+    def show_vector_status(self):
+        from .vector_index import status
+        self.run_job(lambda:status(self.kb),self.dashboard_status.setText)
+
+    def build_vectors(self):
+        from .vector_index import build
+        if QMessageBox.question(self,'Build local vector index?','Runs up to 120 record embeddings through the installed local model. This may consume significant CPU, RAM or GPU time. Run outside gameplay. Continue?')!=QMessageBox.StandardButton.Yes:return
+        self.run_job(lambda:build(self.kb),self.dashboard_status.setText)
+
+    def clear_vectors(self):
+        from .vector_index import clear
+        if QMessageBox.question(self,'Clear derived index?','Only the derived local vector index is removed. Continue?')!=QMessageBox.StandardButton.Yes:return
+        self.run_job(lambda:clear(self.kb),self.dashboard_status.setText)
+
     def show_performance(self):
         from .desktop_tools import performance_report
         self.run_job(performance_report,self.dashboard_status.setText)
