@@ -12,6 +12,7 @@ class DesktopTests(unittest.TestCase):
         os.environ.setdefault('QT_QPA_PLATFORM','offscreen')
         from PySide6.QtWidgets import QApplication
         from sc_copilot import desktop
+        from sc_copilot.planner_catalog import ENTRIES, search
         app=QApplication.instance() or QApplication([])
         with tempfile.TemporaryDirectory() as d, patch.object(desktop,'DATA',Path(d)):
             w=desktop.Window()
@@ -30,6 +31,10 @@ class DesktopTests(unittest.TestCase):
             self.assertEqual(set(w.advanced_preferences),{'semantic','vector','adaptive','gpu_guard'})
             self.assertTrue(all(not field.isChecked() for field in w.advanced_preferences.values()))
             self.assertFalse(w.integrity_schedule.isChecked())
+            self.assertFalse(w.resource_monitor_enabled.isChecked())
+            self.assertFalse(w.resource_timer.isActive())
+            self.assertEqual(w.workload.currentText(),'manual')
+            self.assertFalse(w.gpu_bound.isChecked())
             self.assertFalse(w.overlay.isVisible())
             self.assertEqual(w.overlay_opacity.value(),100)
             w.overlay_opacity.setValue(70);self.assertEqual(w.overlay_opacity.value(),70)
@@ -47,7 +52,8 @@ class DesktopTests(unittest.TestCase):
             self.assertIsNone(w.pending_acquisition)
             w.pending_acquisition=('ships','v','not-used.json',0)
             w.cancel_acquisition();self.assertIsNone(w.pending_acquisition)
-            self.assertEqual(w.plan_kind.count(),138)
+            self.assertEqual(w.plan_kind.count(),len(ENTRIES))
+            self.assertEqual({w.plan_kind.itemData(i).verb for i in range(w.plan_kind.count())},{e.verb for e in ENTRIES})
             w.plan_search.setText('/joint-save')
             self.assertEqual(w.plan_kind.count(),1)
             self.assertEqual(w.plan_kind.currentData().verb,'/joint-save')
@@ -59,9 +65,9 @@ class DesktopTests(unittest.TestCase):
                 w.run_selected_plan();run.assert_called_once_with('/joint-save keep draft arguments')
                 w.plan_search.setText('zz-no-matching-advisor');self.assertEqual(w.plan_kind.count(),0)
                 w.run_selected_plan();self.assertEqual(run.call_count,1)
-            w.plan_search.clear();self.assertEqual(w.plan_kind.count(),138)
-            w.plan_category.setCurrentText('Navigation & fuel');self.assertEqual(w.plan_kind.count(),11)
-            w.plan_category.setCurrentIndex(0);self.assertEqual(w.plan_kind.count(),138)
+            w.plan_search.clear();self.assertEqual(w.plan_kind.count(),len(ENTRIES))
+            w.plan_category.setCurrentText('Navigation & fuel');self.assertEqual(w.plan_kind.count(),len(search(category='Navigation & fuel')))
+            w.plan_category.setCurrentIndex(0);self.assertEqual(w.plan_kind.count(),len(ENTRIES))
             self.assertIn("Loadout comparisons",[w.dashboard_kind.itemText(i) for i in range(w.dashboard_kind.count())])
             self.assertIn("Custom configurations",[w.dashboard_kind.itemText(i) for i in range(w.dashboard_kind.count())])
             self.assertFalse(w.neural_enabled.isChecked())
