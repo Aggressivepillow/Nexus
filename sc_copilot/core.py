@@ -324,10 +324,14 @@ def answer(question, knowledge, provider, context=''):
     elif isinstance(provider,Ollama) and profile.get('adaptive')=='on':
         from .intelligence import PROFILES
         selected=next((name for name,settings in PROFILES.items() if settings==provider.performance),'light')
-        from .resources import system_cpu,cpu_cap
+        from .resources import system_cpu,cpu_cap,nvidia_gpus,gpu_cap
         ram_mode=adaptive_mode(selected,available_memory_bytes())
         effective=cpu_cap(ram_mode,system_cpu()) if ram_mode!='offline' else ram_mode
         reason='available physical RAM' if effective==ram_mode else 'system CPU / available RAM'
+        if effective!='offline' and profile.get('gpu_guard')=='on':
+            gpu_mode=gpu_cap(effective,nvidia_gpus())
+            if gpu_mode!=effective:reason+=' / NVIDIA GPU pressure'
+            effective=gpu_mode
         if effective!=selected:
             adaptive_notice=f'Resource guard: {selected} → {effective} for this request ({reason}).'
             provider=None if effective=='offline' else Ollama(provider.model,effective)
