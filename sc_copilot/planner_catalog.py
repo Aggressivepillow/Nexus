@@ -10,6 +10,11 @@ class Entry:
     effect: str
 
 ENTRIES = (
+    Entry('Explore recorded child locations', '/exploration-leads', 'exact version | parent location', 'Knowledge & exploration', 'Local advisor'),
+    Entry('Plan a survey', '/survey-add', 'exact version | location | objective', 'Knowledge & exploration', 'Changes local records'),
+    Entry('Record survey progress', '/survey-state', '1 | visited | note', 'Knowledge & exploration', 'Changes local records'),
+    Entry('Review survey register', '/survey-board', '', 'Knowledge & exploration', 'Local advisor'),
+    Entry('Prioritized next steps', '/next-steps', '', 'Knowledge & exploration', 'Local advisor'),
     Entry('Resolve exact snapshot entity', '/entity-lookup', 'ships | exact version | Gladius', 'Knowledge & exploration', 'Local advisor'),
     Entry('Save gameplay context preset', '/context-save', 'Combat', 'Crew & player records', 'Changes local records'),
     Entry('Load gameplay context preset', '/context-load', 'Combat', 'Crew & player records', 'Changes local records'),
