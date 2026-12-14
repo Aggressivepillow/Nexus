@@ -288,6 +288,7 @@ class Window(QWidget):
         button(d,'Unload selected installed model',lambda:self.model_lifecycle(False))
         button(d,'Compare installed 3B / 7B / 14B / 32B models',self.compare_local_models)
         button(d,'Run local AI quality diagnostic',self.evaluate_local_model)
+        button(d,'Run bounded AI diagnostic session',self.run_diagnostic_session)
         button(d,'Run isolated retrieval and answer diagnostic',self.evaluate_retrieval_pipeline)
         button(d,'Benchmark local knowledge retrieval',self.benchmark_retrieval)
         button(d,'Run synthetic database stress test',self.benchmark_synthetic)
@@ -596,6 +597,12 @@ class Window(QWidget):
         if mode=='offline':self.dashboard_status.setText('Choose a local inference mode first.');return
         if QMessageBox.question(self,'Run synthetic retrieval diagnostic?','Run outside gameplay with Ollama cloud disabled. Uses three synthetic questions and a temporary database; no player records. Continue?')!=QMessageBox.StandardButton.Yes:return
         self.run_job(lambda:json.dumps(evaluate_pipeline(Ollama(model,mode)),indent=2),self.dashboard_status.setText)
+
+    def run_diagnostic_session(self):
+        from .diagnostic_session import run
+        model=self.model.text().strip();mode=self.performance.currentText()
+        if QMessageBox.question(self,'Run bounded AI diagnostic session?','Close the game and stop other Ollama clients. Verify cloud is disabled. Tests one installed model (maximum 8 GiB file) in Light or Balanced mode, measures local allocation, and requests unload. No player data. Continue?')!=QMessageBox.StandardButton.Yes:return
+        self.run_job(lambda:json.dumps(run(model,mode),indent=2),self.dashboard_status.setText)
 
     def evaluate_local_model(self):
         from .model_diagnostics import run_local
