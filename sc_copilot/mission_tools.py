@@ -25,7 +25,7 @@ def mission_standing(kb,term):
     return '\n'.join(['Snapshot standing comparison only. Enter values on the same scale as the reported bounds; dictionary tiers specify minimum reputation, not a maximum ceiling; prerequisites, rank, crime stat and availability are not established.']+[f"{r.get('title') or r.get('name')}: {f or 'unknown faction'} [{lo}, {hi}] {state}{provenance(r)}" for state,r,f,lo,hi in rows[:15]])
 
 
-def spread(rows,commodity,patch,capacity,budget,fees):
+def spread_candidates(rows,commodity,patch,capacity,budget,fees,*,now=None,max_age=None):
     from datetime import datetime, timezone
     if not isinstance(patch,str) or not patch.strip() or patch.casefold()=='unknown':
         raise ValueError('An explicit known patch is required.')
@@ -48,7 +48,10 @@ def spread(rows,commodity,patch,capacity,budget,fees):
             conflicts+=1
             continue
         unique.append(max(group,key=lambda r:timestamp(r) or 0))
-    now=datetime.now(timezone.utc).timestamp()
+    now=datetime.now(timezone.utc).timestamp() if now is None else now
+    if max_age is not None:
+        if not numeric(max_age) or max_age<=0:raise ValueError('Positive source age limit required.')
+        unique=[r for r in unique if timestamp(r) is not None and 0<=now-timestamp(r)<=max_age]
     def age(r):
         t=timestamp(r)
         if t is None:return 'age unknown'
@@ -66,6 +69,11 @@ def spread(rows,commodity,patch,capacity,budget,fees):
             net=units*(sell-buy)-fees
             if net>0 and math.isfinite(net):results.append((net,a['terminal_name'],b['terminal_name'],units,age(a),age(b)))
     results.sort(reverse=True)
+    return results[:10],conflicts
+
+
+def spread(rows,commodity,patch,capacity,budget,fees):
+    results,conflicts=spread_candidates(rows,commodity,patch,capacity,budget,fees)
     lines=['UEX reported-price spread candidates, exact requested patch only. Reported stock and forecast demand are not live guarantees; no route, legality or travel-time validation.']
     if conflicts:lines.append(f'Excluded {conflicts} conflicting terminal name group(s); verify terminal identity and quotes manually.')
     if not results:lines.append('No profitable pair with matching patch and positive reported stock/demand.')
