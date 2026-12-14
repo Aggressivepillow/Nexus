@@ -30,6 +30,27 @@ class ExpeditionRegisterTests(unittest.TestCase):
         reopened=Knowledge(self.kb.path)
         self.assertIn('completed | 1/1',show(reopened,'Trip'))
 
+    def test_replan_completed_prerequisites_and_actual_resources(self):
+        obj={'start':'A','destinations':['C'],'minutes':20,'capacity':10,'fuel':10,'reserve':2,
+             'legs':[['A','B',2,2],['B','C',2,2]],'refuel':{},
+             'tasks':[{'name':'Survey','location':'A','minutes':1,'fuel':1,'deadline':5,'net':100,'requires':[],'confirmed':True},
+                      {'name':'Delivery','location':'B','minutes':1,'fuel':0,'deadline':12,'net':200,'requires':['Survey'],'confirmed':True}]}
+        save(self.kb,'Continuation','C',obj)
+        query='/expedition-replan Continuation | A | 3 | 9 | '
+        self.assertIn('requires an active',command(self.kb,query+'{}'))
+        advance(self.kb,'Continuation','start')
+        advance(self.kb,'Continuation','confirm',1)
+        before=show(self.kb,'Continuation')
+        report=command(self.kb,query+'{}')
+        for phrase in ('remaining budget 17 min','Completed objectives excluded from remaining earnings and prerequisites: Survey','C: 5 min | net 200 aUEC','Complete Delivery','arrival fuel 5 ticks'):
+            self.assertIn(phrase,report)
+        self.assertNotIn('Complete Survey',report)
+        self.assertIn('C: no feasible route',command(self.kb,query+'{"closed_legs":[["B","C"]]}'))
+        self.assertIn('Cancelled objectives: Delivery',command(self.kb,query+'{"cancelled_tasks":["Delivery"]}'))
+        self.assertIn('Unknown or duplicate cancelled_tasks',command(self.kb,query+'{"cancelled_tasks":["Survey"]}'))
+        self.assertIn('Expired objectives: Delivery',command(self.kb,query.replace(' | 3 |',' | 12 |')+'{}'))
+        self.assertEqual(before,show(self.kb,'Continuation'))
+
     def test_duplicate_and_active_removal(self):
         obj=self.create()
         with self.assertRaises(ValueError):save(self.kb,'trip','Example B',obj)
