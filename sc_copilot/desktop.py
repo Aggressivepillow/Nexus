@@ -250,6 +250,7 @@ class Window(QWidget):
         button(d,'Add manual mission',self.add_dashboard_mission)
         button(d,'Compare recorded activity earnings',self.compare_activity_earnings)
         button(d,'Review operational command board',self.show_operation_board)
+        button(d,'Run operational preflight',lambda:self.run_command('/operation-preflight'))
         button(d,'Review saved expedition progress',self.show_saved_expedition)
         button(d,'Change selected mission state',self.change_dashboard_mission)
         button(d,'Back up complete local database',self.backup_database)
@@ -899,7 +900,7 @@ class Window(QWidget):
         def work():
             profile=preferences(self.kb)
             return answer(command,self.kb,Ollama(model,profile.get('performance','light')),context,resource_monitor=monitor)
-        if self.run_job(work,self.show_reply):self.output.appendPlainText('\nYou: '+command)
+        if self.run_job(work,lambda text:self.show_command_reply(command,text)):self.output.appendPlainText('\nYou: '+command)
     def select_model(self):
         path=QFileDialog.getExistingDirectory(self,'Local faster-whisper model folder')
         if path:self.whisper_path.setText(path)
@@ -1193,8 +1194,18 @@ class Window(QWidget):
         def work():
             profile=preferences(self.kb)
             return answer(q,self.kb,Ollama(model,profile.get('performance','light')),context,resource_monitor=monitor)
-        if self.run_job(work,self.show_reply):
+        if self.run_job(work,lambda text:self.show_command_reply(q,text)):
             self.question.clear(); self.output.appendPlainText('\nYou: '+q)
+    def show_command_reply(self,question,text):
+        if question=='/profile-clear' or question.startswith('/profile-set '):
+            p=preferences(self.kb)
+            self.private_conversation.setChecked(p.get('private')=='on')
+            if question=='/profile-clear' or question.startswith('/profile-set gpu_adapter '):
+                self.gpu_adapter.setText(p.get('gpu_adapter',''))
+                self.gpu_bound.setChecked(p.get('gpu_bound')=='on')
+            elif question.startswith('/profile-set gpu_bound '):self.gpu_bound.setChecked(p.get('gpu_bound')=='on')
+        self.show_reply(text)
+
     def show_reply(self,text):
         self.output.appendPlainText(text)
         if self.speak_replies.isChecked():self.speak(text)
