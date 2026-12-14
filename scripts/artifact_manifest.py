@@ -8,13 +8,32 @@ from pathlib import Path
 NAME='artifact-manifest.json'
 MAX_FILES=20000
 MAX_BYTES=8*1024**3
+MAX_MANIFEST=16*1024**2
+
+
+def checked_root(root):
+    root=Path(root)
+    if root.is_symlink() or getattr(root.lstat(),'st_file_attributes',0)&0x400 or not root.is_dir():
+        raise ValueError('Artifact root must be a regular directory, not a link or reparse point.')
+    return root.resolve()
+
+
+def walk_error(exc):
+    raise exc
+
+
+def unique_keys(pairs):
+    result={}
+    for key,value in pairs:
+        if key in result:raise ValueError('Duplicate manifest key.')
+        result[key]=value
+    return result
 
 
 def inventory(root):
-    root=Path(root).resolve()
-    if not root.is_dir():raise ValueError('Artifact directory required.')
+    root=checked_root(root)
     result={};total=0
-    for directory,dirs,files in os.walk(root,followlinks=False):
+    for directory,dirs,files in os.walk(root,followlinks=False,onerror=walk_error):
         for name in dirs+files:
             path=Path(directory)/name
             if path.is_symlink() or getattr(path.lstat(),'st_file_attributes',0)&0x400:
@@ -36,19 +55,21 @@ def inventory(root):
 
 
 def create(root):
-    root=Path(root)
+    root=checked_root(root)
     payload=inventory(root)
-    with (root/NAME).open('x',encoding='utf-8') as out:json.dump(payload,out,indent=2)
+    raw=json.dumps(payload,indent=2).encode('utf-8')
+    if len(raw)>MAX_MANIFEST:raise ValueError('Manifest exceeds size limit.')
+    with (root/NAME).open('xb') as out:out.write(raw)
     return len(payload['files'])
 
 
 def verify(root):
-    root=Path(root);path=root/NAME
+    root=checked_root(root);path=root/NAME
     if path.is_symlink() or getattr(path.lstat(),'st_file_attributes',0)&0x400:
         raise ValueError('Manifest must not be a link.')
-    with path.open('rb') as source:raw=source.read(16*1024**2+1)
-    if len(raw)>16*1024**2:raise ValueError('Manifest exceeds size limit.')
-    expected=json.loads(raw)
+    with path.open('rb') as source:raw=source.read(MAX_MANIFEST+1)
+    if len(raw)>MAX_MANIFEST:raise ValueError('Manifest exceeds size limit.')
+    expected=json.loads(raw,object_pairs_hook=unique_keys)
     # Never dereference paths supplied by the manifest. Compare to independently
     # enumerated file paths and hashes; additions and omissions are rejected.
     observed=inventory(root)
