@@ -6,7 +6,7 @@ import math
 from .operations import number
 from .gameplay import named
 
-HELP='/fuel-edge-set origin | destination | minutes | fuel ticks; /fuel-edge-remove origin | destination; /refuel-set location | minutes; /refuel-remove location; /fuel-network; /fuel-route origin | destination | capacity ticks | starting ticks | reserve ticks; /fuel-trip-estimate origin | destination | capacity | starting fuel | reserve | mission reward | trade net | additional expenses | work minutes; /fuel-round-trip origin | destination | capacity | starting fuel | reserve | work minutes | work fuel ticks'
+HELP='/fuel-edge-set origin | destination | minutes | fuel ticks; /fuel-edge-remove origin | destination; /refuel-set location | minutes; /refuel-remove location; /fuel-network; /fuel-route origin | destination | capacity ticks | starting ticks | reserve ticks; /fuel-trip-estimate origin | destination | capacity | starting fuel | reserve | mission reward | trade net | additional expenses | work minutes; /fuel-round-trip origin | destination | capacity | starting fuel | reserve | work minutes | work fuel ticks; /fuel-round-trip-estimate origin | destination | capacity | starting fuel | reserve | work minutes | work fuel | work deadline | return deadline | reward | trade net | additional costs'
 
 
 def ticks(v,lo=0):
@@ -15,9 +15,13 @@ def ticks(v,lo=0):
     return int(value)
 
 
-def solve(edges,stops,start,end,capacity,initial,reserve,*,round_trip_work=None):
+def solve(edges,stops,start,end,capacity,initial,reserve,*,round_trip_work=None,work_deadline=None,return_deadline=None):
     if not 0<=reserve<=initial<=capacity<=10000 or reserve==capacity:raise ValueError('Require reserve <= starting fuel <= capacity, and usable capacity above reserve.')
     if len(edges)>1000 or len(stops)>200:raise ValueError('Network exceeds supported size.')
+    if work_deadline is not None or return_deadline is not None:
+        if round_trip_work is None:raise ValueError('Deadlines require a round trip.')
+        if work_deadline is not None:work_deadline=number(work_deadline,0.01,10080)
+        if return_deadline is not None:return_deadline=number(return_deadline,0.01,10080)
     if round_trip_work is not None:
         if start==end:raise ValueError('Select distinct mission endpoints.')
         work_minutes,work_fuel=round_trip_work
@@ -48,6 +52,8 @@ def solve(edges,stops,start,end,capacity,initial,reserve,*,round_trip_work=None)
             options.append((node,work_minutes,remaining-work_fuel,1,f'Mission work at {node}: {work_minutes:g} min, {work_fuel} fuel ticks'))
         for dest,duration,left,next_phase,note in options:
             time=elapsed+duration;next_state=(dest,left,next_phase)
+            if return_deadline is not None and time>return_deadline:continue
+            if work_deadline is not None and phase==0 and time>work_deadline:continue
             if time<best.get(next_state,float('inf')):
                 if len(best)>=100000 or len(frontier)>=100000:raise ValueError('Search limit reached; reduce network or fuel tick precision.')
                 best[next_state]=time;previous[next_state]=(state,note);heapq.heappush(frontier,(time,dest,-left,next_phase))
@@ -79,8 +85,28 @@ def trip_estimate(edges,stops,start,end,capacity,initial,reserve,reward,trade,co
     ])
 
 
+
+def round_trip_estimate(edges,stops,start,end,capacity,initial,reserve,work,work_fuel,work_deadline,return_deadline,reward,trade,costs):
+    """Deadline-constrained whole trip; work deadline is completion, not arrival."""
+    work=number(work,0,10080);work_fuel=ticks(work_fuel)
+    work_deadline=number(work_deadline,0.01,10080);return_deadline=number(return_deadline,0.01,10080)
+    reward=number(reward,0,1e12);trade=number(trade,-1e12,1e12);costs=number(costs,0,1e12)
+    result=solve(edges,stops,start,end,capacity,initial,reserve,round_trip_work=(work,work_fuel),work_deadline=work_deadline,return_deadline=return_deadline)
+    if result is None:return 'No feasible round trip under both entered deadlines and fuel reserve; earnings estimate withheld.'
+    elapsed,left,path=result
+    net=reward+trade-costs
+    return '\n'.join([
+        f'Deadline-constrained round trip: {start} → {end} → {start}.',
+        f'Work must finish within {work_deadline:g} min of departure; return within {return_deadline:g} min.',
+        f'Total {elapsed:g} min including work and refueling; return deadline slack {return_deadline-elapsed:g} min; return fuel {left} ticks; reserve {reserve} ticks.',
+        f'Mission reward {reward:,.2f}; trade net {trade:,.2f}; additional expenses {costs:,.2f}; estimated net {net:,.2f} aUEC; {net*60/elapsed:,.2f} aUEC/hour.',
+        *path,
+        'Fastest complete feasible route in entered network, not maximum profit over route-dependent expenses. Include return and refueling costs not already in trade net. Deadlines, access and payment require in-game verification.'
+    ])
+
+
 def command(kb,verb,args):
-    if verb not in ('/fuel-edge-set','/fuel-edge-remove','/refuel-set','/refuel-remove','/fuel-network','/fuel-route','/fuel-trip-estimate','/fuel-round-trip'):return None
+    if verb not in ('/fuel-edge-set','/fuel-edge-remove','/refuel-set','/refuel-remove','/fuel-network','/fuel-route','/fuel-trip-estimate','/fuel-round-trip','/fuel-round-trip-estimate'):return None
     def location(v):return named(kb,'locations',v)['name']
     with kb.connect() as db:
         tables(db)
@@ -100,6 +126,9 @@ def command(kb,verb,args):
         edges=db.execute('SELECT * FROM fuel_edges ORDER BY origin,destination').fetchall();stops=dict(db.execute('SELECT * FROM refuel_stops ORDER BY location'))
     if verb=='/fuel-network' and not args:
         return '\n'.join(['Player-entered fuel network (one consistent tick unit; verify access and patch).']+[f'{a} → {b}: {m:g} min, {f} ticks' for a,b,m,f in edges[:100]]+[f'Refill at {a}: {m:g} min' for a,m in list(stops.items())[:100]])
+    if verb=='/fuel-round-trip-estimate' and len(args)==12:
+        a,b=map(location,args[:2]);cap,initial,reserve=map(ticks,args[2:5])
+        return round_trip_estimate(edges,stops,a,b,cap,initial,reserve,*args[5:])
     if verb=='/fuel-round-trip' and len(args)==7:
         a,b=map(location,args[:2]);cap,initial,reserve=map(ticks,args[2:5]);work=number(args[5],0,10080);fuel=ticks(args[6])
         result=solve(edges,stops,a,b,cap,initial,reserve,round_trip_work=(work,fuel))
