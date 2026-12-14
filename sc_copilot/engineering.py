@@ -64,6 +64,43 @@ def simulate(obj):
             'accumulated_heat':net_heat,'shield_final':min(shield_max,shield+(regen*seconds if regen_enabled else 0))}
 
 
+def timeline(obj):
+    """Evaluate successive manual changes with carried shield and heat accumulation."""
+    if not isinstance(obj,dict) or set(obj)!={'baseline','stages'}:raise ValueError('Expected baseline and stages.')
+    baseline=obj['baseline']
+    simulate(baseline)
+    stages=obj['stages']
+    if not isinstance(stages,list) or not 1<=len(stages)<=24:raise ValueError('Enter 1–24 stages.')
+    current=json.loads(json.dumps(baseline,allow_nan=False))
+    heat_total=elapsed=0
+    lines=['Manual engineering timeline; independent priority allocation each stage, not game physics or telemetry.']
+    for stage in stages:
+        if not isinstance(stage,dict) or set(stage)!={'name','seconds','power','cooling','conditions'}:
+            raise ValueError('Each stage needs name, seconds, power, cooling and conditions.')
+        if not isinstance(stage['name'],str):raise ValueError('Invalid stage name.')
+        name=label(stage['name'])
+        seconds=scalar(stage['seconds'],3600)
+        if seconds<=0 or elapsed+seconds>3600:raise ValueError('Total duration must be positive and at most 3600 seconds.')
+        current['seconds']=seconds
+        for field in ('power','cooling'):
+            if stage[field] is not None:current[field]=scalar(stage[field])
+        changes=stage['conditions']
+        if not isinstance(changes,dict) or len(changes)>32:raise ValueError('Conditions must map system names to 0–100.')
+        names={s['name'].casefold():s for s in current['systems']}
+        seen=set()
+        for system,value in changes.items():
+            if not isinstance(system,str) or system.casefold() not in names or system.casefold() in seen:
+                raise ValueError('Unknown or repeated condition override.')
+            seen.add(system.casefold());names[system.casefold()]['condition']=scalar(value,100)
+        result=simulate(current)
+        elapsed+=seconds;heat_total+=result['accumulated_heat']
+        current['shield']=result['shield_final']
+        lines.append(f'{name} | elapsed {elapsed:g}s | shield {current["shield"]:g} | accumulated modeled heat {heat_total:g} | spare power {result["power_remaining"]:g} | spare cooling {result["cooling_remaining"]:g}')
+        lines.extend(f'  {n}: {state}' for n,state in result['systems'])
+    lines.append('Heat is cumulative positive excess only; no passive cooling, damage or physical resource topology is inferred. Changes persist until explicitly overridden.')
+    return '\n'.join(lines)
+
+
 def optimize(obj):
     """Exact selection for manually vetted candidates subject to budget and resource limits."""
     if not isinstance(obj,dict) or set(obj) != {'budget','power','cooling','groups'}:
@@ -100,6 +137,9 @@ def tables(db):
 
 
 def command(kb,verb,args):
+    if verb=='/engineering-timeline':
+        if len(args)!=1:raise ValueError('Use /engineering-timeline JSON scenario.')
+        return timeline(decode(args[0]))
     if verb not in ('/engineering-save','/engineering-run','/engineering-list','/engineering-remove','/engineering-optimize'):return None
     if verb=='/engineering-optimize' and len(args)==1:return optimize(decode(args[0]))
     with kb.connect() as db:
