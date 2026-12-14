@@ -204,6 +204,8 @@ class Window(QWidget):
         button(dl,'Roll back latest category update',self.rollback_knowledge)
         button(dl,'Show knowledge update history',lambda:self.run_command('/update-history'))
         button(dl,'Export commodity / lore metadata index (internet)',self.export_metadata_index)
+        button(dl,'Install offline creature and NPC starter index',self.install_lifeform_starter)
+        button(dl,'Fetch creature and NPC indexes for review (internet)',self.export_lifeform_index)
         button(dl,'Wiki detail coverage (offline)',self.provider_detail_coverage)
         button(dl,'Export selected Wiki details (internet)',self.export_provider_details)
         button(dl,'Export next missing detail batch (internet)',lambda:self.export_provider_details(next_batch=True))
@@ -849,6 +851,26 @@ class Window(QWidget):
         from .knowledge_history import rollback_latest
         if QMessageBox.question(self,'Roll back knowledge?','Restore only the previous category records. Player records are retained. Continue?')==QMessageBox.StandardButton.Yes:
             self.run_job(lambda:rollback_latest(self.kb),self.diagnostics.setPlainText)
+    def install_lifeform_starter(self):
+        from .lifeform_index import export
+        import tempfile
+        import hashlib
+        from pathlib import Path
+        if QMessageBox.question(self,'Install starter index?','Add documented creature and mission-giver names locally without replacing existing entries. No internet request. Continue?',QMessageBox.StandardButton.Yes|QMessageBox.StandardButton.No,QMessageBox.StandardButton.No)!=QMessageBox.StandardButton.Yes:return
+        def work():
+            with tempfile.TemporaryDirectory() as folder:
+                path=Path(folder)/'lifeforms.json'
+                report=export(self.kb,path,offline=True)
+                count=apply_delta(self.kb,path,hashlib.sha256(path.read_bytes()).hexdigest())
+                return report+'\\nApplied: '+str(count)+' total replacement-category rows.'
+        self.run_job(work,self.diagnostics.setPlainText)
+
+    def export_lifeform_index(self):
+        from .lifeform_index import export
+        path,_=QFileDialog.getSaveFileName(self,'Export creature and NPC archive update','lifeforms-delta.json','JSON (*.json)')
+        if path and QMessageBox.question(self,'Fetch public Wiki index?','Retrieve public fauna and character metadata. These are archive records, not live spawn data. Review before applying.',QMessageBox.StandardButton.Yes|QMessageBox.StandardButton.No,QMessageBox.StandardButton.No)==QMessageBox.StandardButton.Yes:
+            self.run_job(lambda:export(self.kb,path),self.diagnostics.setPlainText)
+
     def export_metadata_index(self):
         from .index_refresh import INDEXES,export_index
         category,ok=QInputDialog.getItem(self,'Provider metadata index','Index:',list(INDEXES),0,False)
