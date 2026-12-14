@@ -157,6 +157,9 @@ ENTRIES = (
     Entry('Multi-destination fuel and deadline expedition', '/expedition-plan', 'JSON scenario', 'Navigation & fuel', 'Local advisor'),
     Entry('Crew skill and equipment assignment', '/crew-assignment', 'JSON scenario', 'Crew & player records', 'Local advisor'),
     Entry('Crew single-member loss contingencies', '/crew-contingencies', 'JSON scenario', 'Crew & player records', 'Local advisor'),
+    Entry('Hangar and historical earnings comparison', '/hangar-recommend', 'exact patch | cargo | any', 'Crew & player records', 'Local advisor'),
+    Entry('Integrated crew and expedition readiness review', '/operation-review', 'JSON scenario', 'Crew & player records', 'Local advisor'),
+    Entry('Prioritize exact-patch knowledge acquisition', '/patch-priorities', 'exact patch', 'Knowledge & exploration', 'Local advisor'),
 )
 
 CATEGORIES = tuple(sorted({e.category for e in ENTRIES}))
