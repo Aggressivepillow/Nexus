@@ -40,6 +40,10 @@ class LifeformTests(unittest.TestCase):
                 self.assertEqual(apply_delta(kb,path,hashlib.sha256(path.read_bytes()).hexdigest()),40)
             self.assertIn('Kopion',command(kb,'/creature Kopion'))
             self.assertIn('Wikelo',command(kb,'/npc Wikelo'))
+            self.assertIn('Species: Banu',command(kb,'/npc Wikelo'))
+            self.assertIn('Habitats: Leir III, Daymar, Monox, Pyro I',command(kb,'/creature Valakkar'))
+            self.assertIn('Eckhart Security Job Op',command(kb,'/npc Miles Eckhart'))
+            self.assertIn('current spawn',command(kb,'/npc Wikelo'))
             self.assertIn('No matching',command(kb,'/npc Kopion'))
             with kb.connect() as db:
                 self.assertEqual(db.execute('SELECT count(*) FROM records').fetchone()[0],41)
@@ -63,3 +67,14 @@ class LifeformTests(unittest.TestCase):
                           [members([(1,'A')],'x'),members([(2,'B')],'x')],
                           [members([(1,'A')]),{'query':{'pages':[]}}]):
             with self.assertRaises(ValueError):fetch('creatures',opener=Fixture(responses),pause=0)
+
+
+    def test_profile_enrichment_does_not_override_curated_data(self):
+        from sc_copilot.lifeform_profiles import enrich
+        row={'name':'Kopion','behavior':'Local curated observation'}
+        result=enrich('creatures',row)
+        self.assertEqual(result['behavior'],row['behavior'])
+        self.assertEqual(result['diet'],'Carnivore')
+        self.assertNotIn('version',result)
+        self.assertNotIn('diet',row)
+        self.assertEqual(enrich('npcs',{'name':'Unknown'}),{'name':'Unknown'})
