@@ -249,6 +249,8 @@ class Window(QWidget):
         button(d,'Start 10-minute inbound crew sync',lambda:self.start_peer_sync('inbound'),False)
         button(d,'Stop crew sync',self.stop_peer_sync,False)
         button(d,'Show application resource usage',self.show_performance)
+        button(d,'Check local model GPU residency',self.show_model_residency)
+        button(d,'Run local AI quality diagnostic',self.evaluate_local_model)
         button(d,'Benchmark local knowledge retrieval',self.benchmark_retrieval)
         button(d,'Run synthetic database stress test',self.benchmark_synthetic)
         button(d,'Show local vector index status',self.show_vector_status)
@@ -464,6 +466,16 @@ class Window(QWidget):
         if not ok:return
         if QMessageBox.question(self,'Run benchmark?','Uses temporary disk space and CPU. Run outside active gameplay. No network or live knowledge changes.')!=QMessageBox.StandardButton.Yes:return
         self.run_job(lambda:json.dumps(synthetic(rows),indent=2),self.dashboard_status.setText)
+
+    def show_model_residency(self):
+        from .model_diagnostics import residency
+        self.run_job(lambda:json.dumps(residency(),indent=2),self.dashboard_status.setText)
+
+    def evaluate_local_model(self):
+        from .model_diagnostics import run_local
+        model=self.model.text().strip();mode=self.performance.currentText()
+        if QMessageBox.question(self,'Run local AI diagnostic?','Four synthetic inference prompts may use significant CPU/GPU resources. Run outside gameplay. Verify Ollama cloud is disabled first. No player records used. Continue?')!=QMessageBox.StandardButton.Yes:return
+        self.run_job(lambda:json.dumps(run_local(model,mode),indent=2),self.dashboard_status.setText)
 
     def show_performance(self):
         from .desktop_tools import performance_report
