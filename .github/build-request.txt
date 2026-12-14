@@ -1,3 +1,3 @@
-Batch: historical earnings, expenses and observed downside
-Source: f896673ad9860b960ba429581e044801ab595a39
-Expected regression tests: 478
+Batch: integrated fuel-constrained trip earnings
+Source: 08017add2a9605c6ee142e6b9083f8e9658f7352
+Expected regression tests: 479
