@@ -7,7 +7,7 @@ from .mission_economy import integer
 MAX_STATES=100000
 
 
-def plan(obj):
+def validate(obj):
     fields={'start','destinations','minutes','capacity','fuel','reserve','legs','refuel','tasks'}
     if not isinstance(obj,dict) or set(obj)!=fields:raise ValueError('Expected start, destinations, minutes, capacity, fuel, reserve, legs, refuel and tasks.')
     start=name(obj['start']);limit=integer(obj['minutes'],1,10080)
@@ -53,6 +53,11 @@ def plan(obj):
     done=0
     for _ in names:done|=sum(1<<i for i,r in enumerate(req) if not r&~done and not done&(1<<i))
     if done!=(1<<len(names))-1:raise ValueError('Cyclic prerequisites.')
+    return start,limit,capacity,reserve,initial,destinations,graph,refuel,spec,names,req
+
+
+def plan(obj):
+    start,limit,capacity,reserve,initial,destinations,graph,refuel,spec,names,req=validate(obj)
     net=[sum(s[4] for i,s in enumerate(spec) if mask&(1<<i)) for mask in range(1<<len(spec))]
     # Earliest arrival dominates later arrival for identical completed tasks, node and fuel.
     # No time-dependent availability, waiting or fuel prices are assumed.
