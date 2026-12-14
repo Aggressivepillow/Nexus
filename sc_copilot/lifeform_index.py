@@ -135,6 +135,23 @@ def export(kb,destination,*,offline=False,opener=None,pause=.3):
 
 def lookup(kb,category,query):
     if category not in ROOTS or not isinstance(query,str) or not query.strip() or len(query)>200:raise ValueError('Enter a creature or NPC name or search terms (maximum 200 characters).')
+    # Exact name gets structured profile details instead of a truncated FTS snippet.
+    with kb.connect() as db:
+        exact=db.execute('SELECT body,source,version FROM records WHERE category=? AND lower(name)=lower(?) ORDER BY rowid LIMIT 21',(category,query.strip())).fetchall()
+    if len(exact)==1:
+        body,source,version=exact[0]
+        row=json.loads(body)
+        lines=[f'{row.get("name",query)} [{version}] — {source[:300]}','Archive record; current spawn, availability and stats require in-game verification.']
+        fields=('description','species','origin','habitats','diet','behavior','locations','faction','role','activities','missions','aliases','availability','profile_scope')
+        for key in fields:
+            value=row.get(key)
+            if isinstance(value,str) and value:lines.append(f'{key.replace("_"," ").title()}: {value[:500]}')
+            elif isinstance(value,list):
+                strings=[v[:200] for v in value[:20] if isinstance(v,str)]
+                if strings:lines.append(f'{key.title()}: '+', '.join(strings))
+        for url in row.get('reference_urls',[])[:5] if isinstance(row.get('reference_urls'),list) else []:
+            if isinstance(url,str) and url.startswith(BASE):lines.append('Reference: '+url[:300])
+        return '\\n'.join(lines)
     rows=kb.search(query,limit=10,category=category)
     if not rows:return 'No matching local '+category+' records. Install the offline starter or import a reviewed Wiki index; no live spawn inferred.'
     lines=['Creature / NPC knowledge results — community archive and local records; current spawn, availability and stats require in-game verification.']
