@@ -79,6 +79,41 @@ def callout(event,persona):
     return lines[event].get(persona,{'disconnect':'Check your connection.','build':'Check the knowledge version.','ready':'Confirm readiness.'}[event])
 
 
+
+CREW_READINESS_MAX_AGE=900
+CREW_BRIEFING_LIMIT=5
+
+def crew_briefing(kb,now=None):
+    """Bounded, role-only spoken review of local readiness declarations."""
+    now=now_stamp() if now is None else now
+    if not numeric(now):raise ValueError('Invalid briefing time.')
+    with kb.connect() as db:
+        existing={n for n, in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+        if 'plan_crew' not in existing:
+            rows=[]
+        elif 'crew_readiness' not in existing:
+            rows=[(r,None,None) for r, in db.execute('SELECT role FROM plan_crew ORDER BY role LIMIT 101')]
+        else:
+            rows=db.execute('SELECT c.role,r.state,r.observed FROM plan_crew c LEFT JOIN crew_readiness r ON c.role=r.role AND c.player=r.player ORDER BY c.role LIMIT 101').fetchall()
+    if not rows:return [('balanced','Crew briefing: no local role assignments recorded. Confirm crew availability in game.')]
+    personas={'pilot':'veteran','gunner':'military','engineer':'engineer','medic':'balanced','miner':'technical','salvage':'technical'}
+    priority={'offline':0,'busy':1,'unknown':2,'ready':3}
+    entries=[]
+    for role,state,observed in rows:
+        fresh=(numeric(observed) and 0<=now-observed<=CREW_READINESS_MAX_AGE and state in ('ready','busy','offline'))
+        status=state if fresh else 'unknown'
+        role=role[:100]
+        message=(f'{role}: manually reported {status}. Confirm current status.' if fresh else
+                 f'{role}: current readiness unknown; missing, stale or invalid declaration. Request confirmation.')
+        entries.append((priority[status],role,personas.get(role.casefold(),'balanced'),message))
+    entries.sort(key=lambda e:(e[0],e[1].casefold(),e[1]))
+    lines=[('balanced','Crew readiness briefing. Local manual declarations only; no live crew communications or telemetry.')]
+    lines.extend((e[2],e[3]) for e in entries[:CREW_BRIEFING_LIMIT])
+    if len(entries)>CREW_BRIEFING_LIMIT:
+        lines.append(('balanced','Additional role assignments omitted. Review the full crew board.'))
+    return lines
+
+
 def command(kb,verb,args):
     if verb=='/telemetry-check' and not args:
         from .telemetry_check import probe
