@@ -169,6 +169,9 @@ def command(kb, question):
         from .operational_context import command as operational_context_command
         result=operational_context_command(kb,verb,args)
         if result is not None:return result
+        from .record_history import command as record_history_command
+        result=record_history_command(kb,verb,args)
+        if result is not None:return result
         from .hangar_availability import command as hangar_availability_command
         result=hangar_availability_command(kb,verb,args)
         if result is not None:return result
