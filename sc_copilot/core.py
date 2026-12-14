@@ -292,7 +292,10 @@ class Knowledge:
         sql='SELECT category,name,snippet(records,2,"",""," … ",48),source,version FROM records WHERE '+' AND '.join(conditions)
         sql+=' ORDER BY CASE WHEN lower(name)=? OR lower(name)=? THEN 0 WHEN instr(lower(name),?)>0 THEN 1 ELSE 2 END, bm25(records,2,12,1,0,0), rowid LIMIT ?'
         with self.connect() as db:
-            return db.execute(sql,(*params,query.strip().lower(),phrase,phrase,limit)).fetchall()
+            # Oversample within a fixed bound so identical projected evidence does not
+            # consume the entire shortlist. Keep distinct snippets and patch/source tags.
+            rows=db.execute(sql,(*params,query.strip().lower(),phrase,phrase,min(80,limit*4))).fetchall()
+            return list(dict.fromkeys(rows))[:limit]
     @staticmethod
     def scope_floor(db):
         # Older verified backups may predate this table; do not require a migration to read history.
