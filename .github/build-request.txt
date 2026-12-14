@@ -1,3 +1,3 @@
-Batch: risk-adjusted cargo profitability and break-even sensitivity
-Source: 1e27b8f184db3608f825e10a7b06dfcf315861ee
-Expected regression tests: 476
+Batch: mining and salvage break-even and time allocation
+Source: 6338d66df4ca3221136e57fa1f57ca46955c7935
+Expected regression tests: 477
