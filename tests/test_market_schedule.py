@@ -40,3 +40,32 @@ class MarketScheduleTests(unittest.TestCase):
             with self.assertRaises(ValueError):save_quotes(self.kb,'Gold',rows,now=stamp)
         with self.kb.connect() as db:
             self.assertEqual(json.loads(db.execute('SELECT body FROM market_cache').fetchone()[0])[0]['price_buy'],10)
+
+
+    def test_catalog_discovery_deduplicates_and_ignores_unrelated_names(self):
+        from sc_copilot.market_schedule import discover_catalog
+        with self.kb.connect() as db:
+            for category,name in [('commodities','Gold'),('commodities_index','gold'),('commodities_details','Laranite'),('ships','Example'),('commodities','Unnamed')]:
+                db.execute('INSERT INTO records VALUES (?,?,?,?,?)',(category,name,'{}','fixture','v1'))
+        self.assertEqual(discover_catalog(self.kb),('Gold','Laranite'))
+
+    def test_rotation_covers_catalog_without_starvation(self):
+        from sc_copilot.market_schedule import rotate
+        names=tuple(f'Commodity {i}' for i in range(19))
+        first,cursor=rotate(names,0)
+        second,cursor=rotate(names,cursor)
+        third,cursor=rotate(names,cursor)
+        self.assertEqual(first+second+third,names)
+        self.assertEqual(tuple(map(len,(first,second,third))),(8,8,3))
+        self.assertEqual(cursor,0)
+        self.assertIn('2/2 commodities refreshed',refresh(self.kb,('Gold','Laranite'),fetcher=lambda name:[quote(name)],pause=0))
+
+    def test_empty_or_oversized_catalog_rejected(self):
+        from sc_copilot.market_schedule import discover_catalog
+        from unittest.mock import patch
+        with self.assertRaises(ValueError):discover_catalog(self.kb)
+        with self.kb.connect() as db:
+            for name in ('Gold','Laranite'):
+                db.execute('INSERT INTO records VALUES (?,?,?,?,?)',('commodities',name,'{}','fixture','v1'))
+        with patch('sc_copilot.market_schedule.CACHE_LIMIT',1):
+            with self.assertRaises(ValueError):discover_catalog(self.kb)
