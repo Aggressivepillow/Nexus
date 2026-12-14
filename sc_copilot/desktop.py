@@ -256,6 +256,8 @@ class Window(QWidget):
         button(d,'Review saved expedition progress',self.show_saved_expedition)
         button(d,'Change selected mission state',self.change_dashboard_mission)
         button(d,'Back up complete local database',self.backup_database)
+        button(d,'Export portable desktop settings',self.backup_portable_settings)
+        button(d,'Recover portable settings to separate file',self.recover_portable_settings)
         button(d,'Restore trusted local database backup',self.restore_database)
         button(d,'Verify backup without restoring',self.inspect_backup)
         button(d,'Export verified separate recovery copy',self.export_recovery_copy)
@@ -353,6 +355,20 @@ class Window(QWidget):
         selected,ok=QInputDialog.getItem(self,'Mission state','Player-declared next state',list(options),0,False)
         mission_id=ident.text()
         if ok:self.run_job(lambda:mission_board(self.kb,'/mission-state',[mission_id,selected]),self.dashboard_status.setText)
+    def backup_portable_settings(self):
+        from .settings_recovery import export
+        path,_=QFileDialog.getSaveFileName(self,'Export saved portable settings','portable-settings.json','JSON (*.json)')
+        if path:self.run_job(lambda:export(self.settings_path,path),self.dashboard_status.setText)
+
+    def recover_portable_settings(self):
+        from .settings_recovery import recover
+        source,_=QFileDialog.getOpenFileName(self,'Choose trusted portable settings backup','','JSON (*.json)')
+        if not source:return
+        digest,ok=QInputDialog.getText(self,'Verify backup','Expected SHA-256 from trusted backup record')
+        if not ok:return
+        destination,_=QFileDialog.getSaveFileName(self,'Create separate recovered settings file','recovered-settings.json','JSON (*.json)')
+        if destination:self.run_job(lambda:recover(source,digest.strip(),destination,protected=self.settings_path),self.dashboard_status.setText)
+
     def backup_database(self):
         from .desktop_tools import backup
         path,_=QFileDialog.getSaveFileName(self,'Choose new private backup file','','SQLite (*.sqlite)')
