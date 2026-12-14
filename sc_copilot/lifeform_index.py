@@ -130,3 +130,14 @@ def export(kb,destination,*,offline=False,opener=None,pause=.3):
         except OSError:out.close();path.unlink(missing_ok=True);raise
     digest=hashlib.sha256(raw).hexdigest()
     return f'Creature index: {counts["creatures"]}; NPC index: {counts["npcs"]} newly staged rows. SHA-256: {digest}. Apply via verified delta. Community archive, not confirmed current game availability.'
+
+
+def lookup(kb,category,query):
+    if category not in ROOTS or not isinstance(query,str) or not query.strip() or len(query)>200:raise ValueError('Enter a creature or NPC name or search terms (maximum 200 characters).')
+    rows=kb.search(query,limit=10,category=category)
+    if not rows:return 'No matching local '+category+' records. Install the offline starter or import a reviewed Wiki index; no live spawn inferred.'
+    lines=['Creature / NPC knowledge results — community archive and local records; current spawn, availability and stats require in-game verification.']
+    for _,name,snippet,source,version in rows:
+        lines.append(f'{name} [{version}] — {source[:300]}')
+        lines.append(snippet[:500])
+    return '\n'.join(lines)
