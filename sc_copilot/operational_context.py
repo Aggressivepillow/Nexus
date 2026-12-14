@@ -35,6 +35,35 @@ def report(kb):
     return '\n'.join(lines)
 
 
+def engineering_priorities(kb, ship):
+    """Combine bounded manual maintenance evidence with stock resource margins."""
+    from .ship_advisor import value
+    lines=['Engineering review priorities (manual condition and stock snapshot only):']
+    with kb.connect() as db:
+        db.execute('BEGIN')
+        exists=db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='conditions'").fetchone()
+        total=due=0;rows=[]
+        if exists:
+            total,due=db.execute('SELECT count(*),coalesce(sum(CASE WHEN percent<=threshold THEN 1 ELSE 0 END),0) FROM conditions WHERE ship=?',(ship['name'],)).fetchone()
+            rows=db.execute('SELECT component,percent,threshold FROM conditions WHERE ship=? AND percent<=threshold ORDER BY percent ASC,component LIMIT 10',(ship['name'],)).fetchall()
+    if not total:lines.append('Maintenance coverage unknown: no manual component readings recorded.')
+    else:
+        lines.append(f'Manual maintenance: {due}/{total} recorded readings at or below their entered thresholds; unrecorded components remain unknown.')
+        for component,percent,threshold in rows:
+            lines.append(f'  Verify {component}: {percent:g}% versus entered {threshold:g}% threshold.')
+        if due>len(rows):lines.append(f'  {due-len(rows)} additional threshold reminders omitted; review full maintenance register.')
+    for resource in ('power','cooling'):
+        gen=value(ship,(resource,'generation_segments'))
+        for state in ('shields','quantum'):
+            demand=value(ship,(resource,'used_segments_'+state))
+            if gen is None or demand is None:
+                lines.append(f'  Verify {resource}/{state}: stock margin unknown.')
+            elif gen<demand:
+                lines.append(f'  Review {resource}/{state}: stock deficit {gen-demand:+g} recorded segments.')
+    lines.append('Manual condition is not a measured wear rate, resource derating factor, or departure clearance. Verify the installed loadout and actual allocation in-game.')
+    return '\n'.join(lines)
+
+
 def preflight(kb):
     from .gameplay import command
     p=preferences(kb)
@@ -42,11 +71,14 @@ def preflight(kb):
     if p.get('ship') and not any(c in p['ship'] for c in ('|','\n','\r')):
         ship=p['ship']
         with kb.connect() as db:
-            matches=db.execute("SELECT name,version FROM records WHERE category='ships' AND lower(name)=lower(?) LIMIT 2",(ship,)).fetchall()
-        if len(matches)!=1:
-            lines.append('Ship identity absent or ambiguous across local snapshots; stock resource and signature advisors held until a unique record is available.')
+            matches=db.execute("SELECT name,version,body FROM records WHERE category='ships' AND lower(name)=lower(?) LIMIT 2",(ship,)).fetchall()
+        from .operations import exact_patch
+        row=json.loads(matches[0][2]) if len(matches)==1 else None
+        if row is None or not exact_patch(row) or row['version']!=matches[0][1]:
+            lines.append('Ship identity absent, ambiguous or lacking a consistent exact patch across local snapshots; stock resource and signature advisors held until a unique versioned record is available.')
         else:
             lines.append('Resolved stock snapshot: '+matches[0][0]+' ['+str(matches[0][1])+']. Installed configuration remains unknown.')
+            lines.append(engineering_priorities(kb,row))
             for verb in ('/maintenance','/resources','/ship-signatures'):
                 lines.append(command(kb,verb+' '+ship)[:1800])
             role={'pilot':'combat','engineer':'engineering','gunner':'combat','medic':'medical','trader':'hauling','explorer':'exploration'}.get(p.get('role'))
