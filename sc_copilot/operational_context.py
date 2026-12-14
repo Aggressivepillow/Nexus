@@ -40,8 +40,17 @@ def preflight(kb):
     p=preferences(kb)
     lines=[report(kb)]
     if p.get('ship') and not any(c in p['ship'] for c in ('|','\n','\r')):
-        for verb in ('/maintenance','/resources'):
-            lines.append(command(kb,verb+' '+p['ship'])[:1800])
+        ship=p['ship']
+        with kb.connect() as db:
+            matches=db.execute("SELECT name,version FROM records WHERE category='ships' AND lower(name)=lower(?) LIMIT 2",(ship,)).fetchall()
+        if len(matches)!=1:
+            lines.append('Ship identity absent or ambiguous across local snapshots; stock resource and signature advisors held until a unique record is available.')
+        else:
+            lines.append('Resolved stock snapshot: '+matches[0][0]+' ['+str(matches[0][1])+']. Installed configuration remains unknown.')
+            for verb in ('/maintenance','/resources','/ship-signatures'):
+                lines.append(command(kb,verb+' '+ship)[:1800])
+            role={'pilot':'combat','engineer':'engineering','gunner':'combat','medic':'medical','trader':'hauling','explorer':'exploration'}.get(p.get('role'))
+            if role:lines.append(command(kb,'/ship-readiness '+ship+' | '+role)[:1800])
     else:lines.append('Declare your exact ship to review recorded resource and maintenance information.')
     lines.append('Review each individual advisor version tag. This is a bounded local review, not permission to depart.')
     return '\n\n'.join(lines)
