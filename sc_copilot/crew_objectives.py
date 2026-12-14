@@ -40,6 +40,36 @@ def validate(rows,now):
     return clean
 
 
+
+def objective_readiness(db,now):
+    """Join only local role declarations; never use peer data as local readiness."""
+    from .fleet_tools import CREW_READINESS_MAX_AGE
+    from collections import defaultdict
+    existing={n for n, in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+    if 'plan_crew' not in existing:return {}
+    if 'crew_readiness' in existing:
+        rows=db.execute('SELECT c.role,r.state,r.observed FROM plan_crew c LEFT JOIN crew_readiness r ON c.role=r.role AND c.player=r.player ORDER BY c.role LIMIT 101').fetchall()
+    else:
+        rows=[(r,None,None) for r, in db.execute('SELECT role FROM plan_crew ORDER BY role LIMIT 101')]
+    if len(rows)>100:return None
+    grouped=defaultdict(list)
+    for role,state,observed in rows:
+        fresh=(type(observed) in (int,float) and math.isfinite(observed) and 0<=now-observed<=CREW_READINESS_MAX_AGE)
+        grouped[role.casefold()].append(state if fresh and state in ('ready','busy','offline') else 'unknown')
+    return {role:states[0] if len(states)==1 else 'ambiguous' for role,states in grouped.items()}
+
+
+def readiness_label(role,readiness):
+    if readiness is None:return 'role review withheld (crew roster exceeds review limit)'
+    state=readiness.get(role.casefold())
+    return {'ready':'role manually reported ready; verify now',
+            'busy':'role manually reported busy',
+            'offline':'role manually reported offline',
+            'unknown':'role readiness unknown or stale',
+            'ambiguous':'ambiguous local role assignments',
+            None:'no local role assignment'}.get(state,'role readiness unknown')
+
+
 def command(kb,verb,args):
     if verb not in ('/crew-objective-add','/crew-objective-state','/crew-objectives'):return None
     with kb.connect() as db:
@@ -60,5 +90,13 @@ def command(kb,verb,args):
             return f'Local crew objective #{ident} marked {state}.'
         if verb=='/crew-objectives' and not args:
             rows=db.execute('SELECT id,title,role,state FROM crew_objectives ORDER BY id DESC LIMIT 100').fetchall()
-            return 'Local crew objectives (manual; latest 100):\n'+('\n'.join(f'#{i} | {title} | {role} | {state}' for i,title,role,state in rows) or 'None.')
+            readiness=objective_readiness(db,time.time())
+            lines=['Local crew objectives (manual; latest 100):']
+            for i,title,role,state in rows:
+                line=f'#{i} | {title} | {role} | {state}'
+                if state in ('planned','active'):line+=' | '+readiness_label(role,readiness)
+                lines.append(line)
+            if not rows:lines.append('None.')
+            lines.append('Readiness uses only local role declarations within 15 minutes, not peer reports or live game state. Objective status is unchanged.')
+            return '\n'.join(lines)
     raise ValueError('Use /crew-objective-add title | role, /crew-objective-state ID | active/done/cancelled, or /crew-objectives.')
