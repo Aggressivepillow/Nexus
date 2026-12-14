@@ -320,6 +320,17 @@ class Knowledge:
             db.execute('DELETE FROM history')
             if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='conversation_scope'").fetchone():db.execute('DELETE FROM conversation_scope')
 
+def citation_warning(text,allowed):
+    """Check simple numeric citation markers against evidence actually supplied.
+    A valid marker establishes neither entailment nor factual correctness.
+    """
+    invalid=set()
+    for match in re.finditer(r'\[([0-9]{1,12})\]',text):
+        if int(match[1]) not in allowed:invalid.add(int(match[1]))
+    if not invalid:return ''
+    return 'Citation warning: model referenced unavailable evidence '+', '.join(f'[{i}]' for i in sorted(invalid)[:20])+'. Do not rely on those references.'
+
+
 def answer(question, knowledge, provider, context=''):
     from .gameplay import command
     from .intelligence import control, preferences, route_question, PERSONAS
@@ -452,6 +463,9 @@ def answer(question, knowledge, provider, context=''):
             omitted=len(sections)-len(used)
         result = provider.chat(messages)
         if not isinstance(result,str) or not result.strip(): raise ValueError('Empty model response')
+        allowed={i for i in used if type(i) is int} if isinstance(provider,Ollama) else set(range(1,len(hits)+1))
+        warning=citation_warning(result,allowed)
+        if warning:result+='\n\n'+warning
         if isinstance(provider,Ollama):
             sources=model_sources
             if omitted:result+='\n\nContext budget omitted '+str(omitted)+' optional evidence/history section(s).'
