@@ -240,7 +240,7 @@ class Window(QWidget):
         multi_button=QPushButton('Open multi-leg expedition editor');multi_button.clicked.connect(self.edit_expedition_graph);pl.addRow(multi_button);self.buttons.append(multi_button)
         draft_button=QPushButton('Draft expedition from description (local AI)');draft_button.clicked.connect(self.draft_expedition);pl.addRow(draft_button);self.buttons.append(draft_button)
         crew_button=QPushButton('Open crew skills and role editor');crew_button.clicked.connect(self.edit_crew_graph);pl.addRow(crew_button);self.buttons.append(crew_button)
-        form_button=QPushButton('Open engineering repair / cargo form');form_button.clicked.connect(self.edit_native_planner_form);pl.addRow(form_button);self.buttons.append(form_button)
+        form_button=QPushButton('Open graphical planner form');form_button.clicked.connect(self.edit_native_planner_form);pl.addRow(form_button);self.buttons.append(form_button)
         scenario_button=QPushButton('Edit structured scenario / example');scenario_button.clicked.connect(self.edit_planner_scenario);pl.addRow(scenario_button);self.buttons.append(scenario_button)
         plan_button=QPushButton('Run planner command'); plan_button.clicked.connect(self.run_selected_plan); pl.addRow(plan_button); self.buttons.append(plan_button)
         editor_button=QPushButton('Open graphical loadout editor'); editor_button.clicked.connect(self.open_loadout_editor); pl.addRow(editor_button); self.buttons.append(editor_button)
@@ -930,10 +930,10 @@ class Window(QWidget):
         self.run_job(work,done)
 
     def edit_native_planner_form(self):
-        from .planner_forms import PlannerForm
+        from .planner_forms import PlannerForm,SUPPORTED
         from .engineering import decode
         from .scenario_templates import example
-        supported=('/repair-plan','/repair-material-plan','/cargo-basket')
+        supported=SUPPORTED
         entry=self.plan_kind.currentData()
         if entry is not None and entry.verb in supported:verb=entry.verb
         else:
