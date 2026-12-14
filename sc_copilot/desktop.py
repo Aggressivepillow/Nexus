@@ -155,7 +155,14 @@ class Window(QWidget):
         self.advanced_preferences={}
         for key,caption in [('semantic','Local semantic reranking (Balanced/Quality)'),('vector','Persistent vector search (Quality)'),('adaptive','Adaptive RAM and CPU protection'),('gpu_guard','Also sample NVIDIA GPU pressure (requires adaptive protection)')]:
             field=QCheckBox(caption);field.setChecked(profile.get(key)=='on');form.addRow(field);self.advanced_preferences[key]=field
-        self.performance=QComboBox(); self.performance.addItems(['light','balanced','quality','offline']); self.performance.setCurrentText(profile.get('performance','light')); form.addRow('Performance',self.performance)
+        self.performance=QComboBox(); self.performance.addItems(['light','balanced','quality','deep','offline']); self.performance.setCurrentText(profile.get('performance','light')); form.addRow('Performance ceiling / manual mode',self.performance)
+        from .model_policy import DEFAULTS as policy_defaults
+        self.workload=QComboBox();self.workload.addItems(['manual','gameplay','desktop']);self.workload.setCurrentText(profile.get('workload','manual'));form.addRow('Model selection policy',self.workload)
+        self.resource_fields={}
+        for key,caption,lo,hi in [('ram_reserve','Reserve available RAM (GiB)',2,128),('vram_total','Selected GPU nominal VRAM (GiB)',1,128),('vram_reserve','Reserve GPU memory (GiB)',0,96),('cpu_threads','Managed inference CPU threads',1,32),('gpu_layers','GPU layers (-1 automatic, 0 CPU only)',-1,128)]:
+            field=QSpinBox();field.setRange(lo,hi);field.setValue(int(profile.get(key,policy_defaults[key])));form.addRow(caption,field);self.resource_fields[key]=field
+        self.gpu_adapter=QLineEdit(profile.get('gpu_adapter',''));self.gpu_adapter.setMaxLength(64);form.addRow('WDDM adapter LUID (recheck after reboot)',self.gpu_adapter)
+        self.hybrid=QCheckBox('Allow explicit CPU/hybrid allocation in desktop mode');self.hybrid.setChecked(profile.get('hybrid')=='on');form.addRow(self.hybrid)
         self.overlay_opacity=QSpinBox();self.overlay_opacity.setRange(30,100);self.overlay_opacity.setSuffix('%');self.overlay_opacity.setValue(settings['overlay_opacity']);form.addRow('Overlay opacity',self.overlay_opacity);self.overlay_opacity.valueChanged.connect(lambda v:self.overlay.setWindowOpacity(v/100))
         apply=QPushButton('Save settings'); apply.clicked.connect(self.save_settings); form.addRow(apply)
         form.addRow(QLabel('Windows speech uses the default device; optional neural speech supports selected output. Ctrl+Enter toggles recording within this app.'))
@@ -250,6 +257,10 @@ class Window(QWidget):
         button(d,'Stop crew sync',self.stop_peer_sync,False)
         button(d,'Show application resource usage',self.show_performance)
         button(d,'Check local model GPU residency',self.show_model_residency)
+        button(d,'Sample Windows GPU adapters (AMD/Intel/NVIDIA)',self.show_wddm)
+        button(d,'Load selected installed model for one minute',lambda:self.model_lifecycle(True))
+        button(d,'Unload selected installed model',lambda:self.model_lifecycle(False))
+        button(d,'Compare installed 3B / 7B / 14B / 32B models',self.compare_local_models)
         button(d,'Run local AI quality diagnostic',self.evaluate_local_model)
         button(d,'Benchmark local knowledge retrieval',self.benchmark_retrieval)
         button(d,'Run synthetic database stress test',self.benchmark_synthetic)
@@ -467,6 +478,21 @@ class Window(QWidget):
         if QMessageBox.question(self,'Run benchmark?','Uses temporary disk space and CPU. Run outside active gameplay. No network or live knowledge changes.')!=QMessageBox.StandardButton.Yes:return
         self.run_job(lambda:json.dumps(synthetic(rows),indent=2),self.dashboard_status.setText)
 
+    def show_wddm(self):
+        from .wddm import sample
+        self.run_job(lambda:json.dumps({'adapters':sample(),'scope':'WDDM counters; match the LUID to the intended adapter before configuring capacity. Unknown is not zero.'},indent=2),self.dashboard_status.setText)
+
+    def model_lifecycle(self,load):
+        from .model_diagnostics import lifecycle
+        model=self.model.text().strip()
+        if QMessageBox.question(self,'Confirm model operation?',('Load may consume significant RAM/VRAM. ' if load else 'Unloading may interrupt another Ollama client. ')+'Use only your intended local model; verify cloud disabled. Continue?')!=QMessageBox.StandardButton.Yes:return
+        self.run_job(lambda:json.dumps(lifecycle(model,load),indent=2),self.dashboard_status.setText)
+
+    def compare_local_models(self):
+        from .model_diagnostics import compare_models
+        if QMessageBox.question(self,'Compare local models?','Run only outside gameplay with Ollama cloud disabled and no other inference clients. Up to 16 synthetic requests; large models may be slow and consume substantial memory. No downloads. Continue?')!=QMessageBox.StandardButton.Yes:return
+        self.run_job(lambda:json.dumps(compare_models(),indent=2),self.dashboard_status.setText)
+
     def show_model_residency(self):
         from .model_diagnostics import residency
         self.run_job(lambda:json.dumps(residency(),indent=2),self.dashboard_status.setText)
@@ -667,6 +693,8 @@ class Window(QWidget):
             save(self.settings_path,dict(model=self.model.text().strip(),whisper_path=self.whisper_path.text().strip(),voice=self.voice.text().strip(),wake_phrase=self.wake_phrase.text().strip(),rate=self.rate.value(),volume=self.volume.value(),speak_replies=self.speak_replies.isChecked(),speak_alerts=self.speak_alerts.isChecked(),alerts=self.alerts.isChecked(),overlay_opacity=self.overlay_opacity.value(),piper_executable=self.piper_executable.text(),piper_model=self.piper_model.text(),**{'piper_'+name:field.text() for name,field in self.piper_personas.items()}))
             preferences(self.kb,'persona',self.persona.currentText()); preferences(self.kb,'performance',self.performance.currentText()); preferences(self.kb,'tools','on' if self.model_tools.isChecked() else 'off'); preferences(self.kb,'memory','on' if self.older_memory.isChecked() else 'off')
             preferences(self.kb,'private','on' if self.private_conversation.isChecked() else 'off')
+            preferences(self.kb,'workload',self.workload.currentText());preferences(self.kb,'gpu_adapter',self.gpu_adapter.text().strip());preferences(self.kb,'hybrid','on' if self.hybrid.isChecked() else 'off')
+            for key,field in self.resource_fields.items():preferences(self.kb,key,str(field.value()))
             for key,field in self.advanced_preferences.items():preferences(self.kb,key,'on' if field.isChecked() else 'off')
             self.voice_status.setText('Settings saved locally.')
         except Exception as exc: self.voice_status.setText('Settings not saved: '+type(exc).__name__)
@@ -1049,6 +1077,9 @@ class Window(QWidget):
         self.kb.clear_history(); clear_preferences(self.kb); self.output.clear(); self.persona.setCurrentText("balanced"); self.performance.setCurrentText("light"); self.model_tools.setChecked(False); self.older_memory.setChecked(False)
         for field in self.advanced_preferences.values():field.setChecked(False)
         self.private_conversation.setChecked(preferences(self.kb).get('private')=='on')
+        from .model_policy import DEFAULTS as policy_defaults
+        self.workload.setCurrentText('manual');self.gpu_adapter.clear();self.hybrid.setChecked(False)
+        for key,field in self.resource_fields.items():field.setValue(int(policy_defaults[key]))
         self.reminder_session+=1;self.reminder_seen.clear()
         self.disarm_conversation();self.stop_speech()
     def closeEvent(self,event):
