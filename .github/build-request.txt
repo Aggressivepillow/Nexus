@@ -1,3 +1,3 @@
-Batch: unified observation context, command deck telemetry status, sample invalidation
-Source: 990fbeeaf351e596c3d4706dd86e8c1a35923f95
-Expected regression tests: 514
+Batch: bounded local telemetry recording, review, deletion and restore guard
+Source: 1c9abc2a286eda7a6135e313650a4176d94858de
+Expected regression tests: 516
