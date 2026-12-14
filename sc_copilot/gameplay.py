@@ -144,7 +144,7 @@ HELP = '/status; /briefing; /profile; /profile-set ship|location|goal|persona|pe
 
 # The final argument of these commands is JSON; literal pipes inside its strings
 # are data, not argument separators. All non-JSON commands keep the old grammar.
-JSON_TAILS = {'/ccu-chain':0,'/joint-owned-plan':7,'/repair-material-plan':0,'/expedition-save':2,'/operation-review':0,'/crew-assignment':0,'/crew-contingencies':0,'/expedition-plan':0,'/repair-plan':0,'/weapon-compare':0,'/engineering-timeline':0,'/engineering-save':1,'/engineering-optimize':0,
+JSON_TAILS = {'/expedition-contingencies':0,'/practice-compare':0,'/cargo-risk':0,'/ccu-chain':0,'/joint-owned-plan':7,'/repair-material-plan':0,'/expedition-save':2,'/operation-review':0,'/crew-assignment':0,'/crew-contingencies':0,'/expedition-plan':0,'/repair-plan':0,'/weapon-compare':0,'/engineering-timeline':0,'/engineering-save':1,'/engineering-optimize':0,
               '/configuration-check':1,'/configuration-save':2,'/shared-capacitor':0,
               '/configuration-route':3,'/configuration-owned-budget':3,'/mission-chain':0,'/cargo-basket':0,'/equipment-budget':0}
 
@@ -169,6 +169,12 @@ def command(kb, question):
         from .operational_context import command as operational_context_command
         result=operational_context_command(kb,verb,args)
         if result is not None:return result
+        from .expedition_risk import command as expedition_risk_command
+        from .practice_compare import command as practice_compare_command
+        from .cargo_risk import command as cargo_risk_command
+        for advisor in (expedition_risk_command,practice_compare_command,cargo_risk_command):
+            result=advisor(kb,verb,args)
+            if result is not None:return result
         from .ccu_chain import command as ccu_chain_command
         result=ccu_chain_command(kb,verb,args)
         if result is not None:return result
