@@ -1337,7 +1337,7 @@ class Window(QWidget):
         if enabled:self.reminder_timer.start();self.check_local_reminders()
         else:self.reminder_timer.stop()
     def check_local_reminders(self):
-        if not self.local_reminders.isChecked() or self.worker is not None or self.reminder_worker is not None or self.recorder.stream is not None or self.wake_armed:return
+        if not self.local_reminders.isChecked() or self.worker is not None or self.reminder_worker is not None or self.recorder.stream is not None or self.wake_armed or self.voice_worker is not None:return
         from .completion import local_notices
         session=self.reminder_session
         self.reminder_worker=Worker(lambda:json.dumps(local_notices(self.kb),ensure_ascii=False))
@@ -1352,15 +1352,24 @@ class Window(QWidget):
         try: notices=json.loads(text)
         except ValueError:return
         if not isinstance(notices,dict):return
-        fresh=[message for key,message in notices.items() if key not in self.reminder_seen]
-        self.reminder_seen=set(notices)
+        from .notice_policy import fresh_notices,spoken_summary
+        fresh,self.reminder_seen,omitted=fresh_notices(notices,self.reminder_seen)
         if fresh:
             self.output.appendPlainText('Local reminders (manual records):\n'+'\n'.join(fresh))
-            if self.speak_alerts.isChecked() and self.speech.state()==QProcess.ProcessState.NotRunning and not (self.neural and self.neural.active):self.speak(fresh[0])
+            if omitted:self.output.appendPlainText(f'{omitted} additional reminders omitted; review your records.')
+            if self.can_speak_notice():self.speak(spoken_summary(fresh,omitted))
+    def can_speak_notice(self):
+        from .notice_policy import may_speak
+        return may_speak(enabled=self.speak_alerts.isChecked(),visible=self.isVisible(),
+                         busy=self.worker is not None,recording=self.recorder.stream is not None,
+                         transcribing=self.voice_worker is not None,wake=self.wake_armed,
+                         conversation=self.conversation_deadline>time.monotonic(),
+                         speech=self.speech.state()!=QProcess.ProcessState.NotRunning or bool(self.neural and self.neural.active),
+                         dialogue=bool(self.dialogue_queue))
     def show_alert(self,message):
         if self.sender() is self.watcher and self.alerts.isChecked():
             self.output.appendPlainText('Notice: '+message)
-            if self.speak_alerts.isChecked() and self.speech.state()==QProcess.ProcessState.NotRunning and not (self.neural and self.neural.active):
+            if self.can_speak_notice():
                 from .fleet_tools import callout
                 kind='disconnect' if message.startswith('Log reports disconnect') else 'build' if message.startswith('Observed game build') else None
                 self.speak((callout(kind,self.persona.currentText())+' ' if kind else '')+message)
