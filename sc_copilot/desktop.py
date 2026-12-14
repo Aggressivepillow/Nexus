@@ -276,6 +276,7 @@ class Window(QWidget):
         button(d,'Send signed crew board to LAN peer',self.send_peer)
         button(d,'Receive signed crew board (20s listener)',self.receive_peer)
         button(d,'Show signed peer boards',self.show_peers)
+        button(d,'Review integrated crew operational briefing',lambda:self.run_command('/crew-operation-briefing'))
         button(d,'Remove expired received crew data',self.purge_expired_peers)
         button(d,'Start 10-minute outbound crew sync',lambda:self.start_peer_sync('outbound'),False)
         button(d,'Start 10-minute inbound crew sync',lambda:self.start_peer_sync('inbound'),False)
