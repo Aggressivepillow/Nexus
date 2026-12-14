@@ -1,3 +1,3 @@
-Batch: dual AMD GPU managed inference and model lifecycle
-Source: eaa18d635fb01db89ac650b7ce01c8fff4c95ecb
-Expected regression tests: 322
+Batch: guided dual GPU identity and allocation diagnostic
+Source: b8f1c8b412a0ee927af62ee0127ac64cb2a9e49c
+Expected regression tests: 327
