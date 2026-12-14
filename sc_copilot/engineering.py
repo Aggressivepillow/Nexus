@@ -1,7 +1,7 @@
 """Explicit player-entered game scenario models, not verified SC physics or telemetry."""
 import json
 from itertools import product
-from math import prod
+from math import prod, isclose
 from .operations import label, number
 
 HELP = ('/engineering-save name | JSON scenario; /engineering-run name; /engineering-list; '
@@ -51,10 +51,10 @@ def simulate(obj):
         reason = 'allocated'
         if condition <= 0: reason = 'unavailable (zero condition)'
         elif any(d.casefold() not in enabled for d in dependencies): reason = 'dependency unavailable'
-        elif p > remaining_power: reason = 'insufficient power'
-        elif c > remaining_cooling: reason = 'insufficient cooling'
+        elif p > remaining_power and not isclose(p,remaining_power,rel_tol=1e-12,abs_tol=0.0): reason = 'insufficient power'
+        elif c > remaining_cooling and not isclose(c,remaining_cooling,rel_tol=1e-12,abs_tol=0.0): reason = 'insufficient cooling'
         else:
-            enabled.add(key); remaining_power -= p; remaining_cooling -= c
+            enabled.add(key); remaining_power=max(0.0,remaining_power-p); remaining_cooling=max(0.0,remaining_cooling-c)
             regen_enabled |= item['shield']
         rows.append((name,reason))
     # Heat is deliberately a user-entered rate in arbitrary, mutually consistent units.
@@ -97,6 +97,7 @@ def timeline(obj):
     baseline,stages=validate_timeline(obj)
     current=json.loads(json.dumps(baseline,allow_nan=False))
     heat_total=elapsed=0
+    availability={label(s['name']):{'allocated':0.0,'unavailable':0.0,'reasons':{}} for s in baseline['systems']}
     lines=['Manual engineering timeline; independent priority allocation each stage, not game physics or telemetry.']
     for stage in stages:
         name=label(stage['name']);seconds=stage['seconds'];current['seconds']=seconds
@@ -109,6 +110,17 @@ def timeline(obj):
         current['shield']=result['shield_final']
         lines.append(f'{name} | elapsed {elapsed:g}s | shield {current["shield"]:g} | accumulated modeled heat {heat_total:g} | spare power {result["power_remaining"]:g} | spare cooling {result["cooling_remaining"]:g}')
         lines.extend(f'  {n}: {state}' for n,state in result['systems'])
+        for n,state in result['systems']:
+            summary=availability[n]
+            if state=='allocated':summary['allocated']+=seconds
+            else:
+                summary['unavailable']+=seconds
+                summary['reasons'][state]=summary['reasons'].get(state,0.0)+seconds
+    lines.append('Modeled system availability (entered timeline only):')
+    for n,summary in availability.items():
+        reasons=', '.join(f'{reason}: {duration:g}s' for reason,duration in summary['reasons'].items())
+        lines.append(f'  {n}: allocated {summary["allocated"]:g}s/{elapsed:g}s ({summary["allocated"]/elapsed*100:.1f}%); unavailable {summary["unavailable"]:g}s'+(f' ({reasons})' if reasons else '')+'.')
+    lines.append('Condition is an explicit on/off gate at zero; positive condition values do not establish wear, derating or failure probability.')
     lines.append('Heat is cumulative positive excess only; no passive cooling, damage or physical resource topology is inferred. Changes persist until explicitly overridden.')
     return '\n'.join(lines)
 
