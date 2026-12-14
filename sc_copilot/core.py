@@ -337,7 +337,7 @@ def answer(question, knowledge, provider, context=''):
             provider=None if effective=='offline' else Ollama(provider.model,effective)
     routed = route_question(knowledge, question, profile)
     if routed is not None:
-        if 'build ID:' in context: routed += '\n'+snapshot_match(knowledge,context)
+        if 'build ID:' in context: routed += '\n'+snapshot_match(knowledge,context)+'\nDeterministic advisor may use historical or manual data; verify its individual version tags.'
         knowledge.remember(question, routed)
         return routed
     from .sprint import model_evidence, relevant_history
