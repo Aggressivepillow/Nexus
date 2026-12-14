@@ -1,3 +1,3 @@
-Batch: crew readiness and objectives native dashboard consolidation
-Source: a63e5b92f72bedfaf93ff0d79c7cdc68000b2369
-Expected regression tests: 508
+Batch: dashboard filtering, graphical paired practice and local gRPC telemetry sample
+Source: 6175f09a4db808d53d1a26ec437c2497c2de0f17
+Expected regression tests: 511
