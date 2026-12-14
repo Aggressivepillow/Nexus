@@ -351,6 +351,11 @@ def answer(question, knowledge, provider, context='', *, resource_monitor=None):
     if direct is not None: return direct
     profile = preferences(knowledge)
     if len(question)>8000:return 'Conversational request exceeds 8,000 characters. Shorten the question or use an explicit planner command.'
+    routed = route_question(knowledge, question, profile)
+    if routed is not None:
+        if 'build ID:' in context: routed += '\n'+snapshot_match(knowledge,context)+'\nDeterministic advisor may use historical or manual data; verify its individual version tags.'
+        knowledge.remember(question, routed)
+        return routed
     adaptive_notice='';managed_notice=''
     if profile.get('performance')=='offline':provider=None
     elif isinstance(provider,Ollama) and profile.get('workload') in ('gameplay','desktop'):
@@ -377,11 +382,6 @@ def answer(question, knowledge, provider, context='', *, resource_monitor=None):
         if effective!=selected:
             adaptive_notice=f'Resource guard: {selected} → {effective} for this request ({reason}).'
             provider=None if effective=='offline' else Ollama(provider.model,effective)
-    routed = route_question(knowledge, question, profile)
-    if routed is not None:
-        if 'build ID:' in context: routed += '\n'+snapshot_match(knowledge,context)+'\nDeterministic advisor may use historical or manual data; verify its individual version tags.'
-        knowledge.remember(question, routed)
-        return routed
     from .sprint import model_evidence, relevant_history
     tool_results = ''
     recent = knowledge.recent_context() if provider is not None and profile.get('private')!='on' else []
