@@ -79,7 +79,10 @@ def resolve(profile,monitor=None):
                 sample=collect();monitor.add(sample,profile);cached=monitor.latest(profile,max_age=10)
             else:
                 devices=[d for d in report()['adapters'] if not d['software'] and d['capacity_bytes']>0]
-                return choose(profile,available_memory_bytes(),devices,installed(),system_cpu())
+                from .resource_monitor import pressure
+                sample={'ram_bytes':available_memory_bytes(),'cpu_percent':system_cpu(),'adapters':devices}
+                level,reasons=pressure(sample,profile)
+                cached={'sample':sample,'level':level,'reasons':reasons}
         if cached is None:return None,'resource sample expired'
         p=dict(profile)
         if p.get('workload')=='gameplay':
