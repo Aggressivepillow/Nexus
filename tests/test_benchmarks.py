@@ -26,6 +26,13 @@ class BenchmarkTests(unittest.TestCase):
         self.assertEqual(result['exact_patch_ship']['samples'],3)
         self.assertGreater(result['db_bytes'],0)
 
+    def test_bounded_soak_report(self):
+        result=synthetic(100,2,soak_cycles=3)
+        self.assertEqual(result['soak']['queries'],12)
+        self.assertTrue(result['soak']['integrity_ok'])
+        self.assertEqual(result['soak']['cycle_latency']['samples'],3)
+        with self.assertRaises(ValueError):synthetic(100,2,soak_cycles=1001)
+
     def test_local_report_is_read_only_and_private(self):
         with tempfile.TemporaryDirectory() as temp:
             kb=Knowledge(Path(temp)/'private.sqlite')
