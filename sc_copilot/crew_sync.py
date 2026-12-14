@@ -22,14 +22,20 @@ def transmit(kb, host, private, group, sender, stop, *, seconds=600, interval=5,
         raise ValueError('Attempt limit must be 1–600.')
     attempts=0
     end=time.monotonic()+seconds; sent=failed=confirmed=unconfirmed=0
-    consecutive=recovered=0
+    consecutive=recovered=peak_failures=0
+    connect_failures=send_failures=0
     while not stop.is_set() and time.monotonic()<end:
         if max_attempts is not None and attempts>=max_attempts:break
-        attempts+=1
         token=packet(kb,private,group,sender,share_objectives=share_objectives)
-        success=False
+        # Snapshot generation is local work and can outlast the session.
+        if stop.is_set() or time.monotonic()>=end:break
+        attempts+=1
+        success=False;connected=False
         try:
             with socket.create_connection((host,port),timeout=min(2,max(.01,end-time.monotonic()))) as conn:
+                connected=True
+                if stop.is_set() or time.monotonic()>=end:break
+                conn.settimeout(min(2,max(.01,end-time.monotonic())))
                 conn.sendall(struct.pack('!I',len(token))+token)
                 sent+=1
                 if receiver_public is not None:
@@ -38,15 +44,20 @@ def transmit(kb, host, private, group, sender, stop, *, seconds=600, interval=5,
                         confirmed+=1;success=True
                     except (OSError,ValueError):unconfirmed+=1
                 else:success=True
-        except OSError:failed+=1
+        except OSError:
+            failed+=1
+            if connected:send_failures+=1
+            else:connect_failures+=1
         if success:
             if consecutive:recovered+=1
             consecutive=0
-        else:consecutive=min(consecutive+1,6)
+        else:
+            consecutive+=1;peak_failures=max(peak_failures,consecutive)
         if max_attempts is not None and attempts>=max_attempts:break
         delay=min(60,interval*(2**min(max(consecutive-1,0),4)))
         stop.wait(max(0,min(delay,end-time.monotonic())))
-    result=f'Crew outbound session finished: {sent} sent, {failed} connection failures. {recovered} recovered interruptions.'
+    reason='cancelled' if stop.is_set() else 'time limit' if time.monotonic()>=end else 'attempt limit'
+    result=f'Crew outbound session finished: {sent} sent, {failed} connection failures. {recovered} recovered interruptions. End: {reason}; {attempts} attempts; {connect_failures} connect failures, {send_failures} send failures; longest unsuccessful streak {peak_failures}; trailing unsuccessful streak {consecutive}.'
     return result+(f' {confirmed} signed acceptances verified, {unconfirmed} unconfirmed.' if receiver_public is not None else ' Receiver acceptance not confirmed.')
 
 
@@ -67,7 +78,7 @@ def listen(kb, host, group, public, stop, *, seconds=600, port=PORT, ready=None,
                     n=struct.unpack('!I',read_exact(conn,4,deadline))[0]
                     if not 0<n<=MAX_PACKET:raise ValueError('Invalid packet size.')
                     token=read_exact(conn,n,deadline)
-                    if stop.is_set():break
+                    if stop.is_set() or time.monotonic()>=end:break
                     accept(kb,token,group,public);accepted+=1
                     if receiver_private is not None:
                         try:
@@ -75,5 +86,6 @@ def listen(kb, host, group, public, stop, *, seconds=600, port=PORT, ready=None,
                             conn.sendall(receipt(token,receiver_private));receipts+=1
                         except OSError:receipt_failures+=1
                 except (ValueError,OSError,InvalidSignature,RecursionError):rejected+=1
-    result=f'Crew inbound session finished: {accepted} authenticated updates, {rejected} rejected. Remote boards remain separate.'
+    reason='cancelled' if stop.is_set() else 'time limit'
+    result=f'Crew inbound session finished: {accepted} authenticated updates, {rejected} rejected. Remote boards remain separate. End: {reason}.'
     return result+(f' {receipts} receipts transmitted, {receipt_failures} receipt delivery failures.' if receiver_private is not None else '')
