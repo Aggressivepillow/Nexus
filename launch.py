@@ -5,6 +5,9 @@ from pathlib import Path
 
 
 def launch():
+    if os.environ.get('SC_COPILOT_UPGRADE_SMOKE')=='1':
+        from sc_copilot.upgrade_fixture import window_check
+        return window_check()
     if os.environ.get('SC_COPILOT_SMOKE') == '1':
         import tempfile
         os.environ.setdefault('QT_QPA_PLATFORM','offscreen')
