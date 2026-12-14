@@ -26,21 +26,53 @@ def mission_standing(kb,term):
 
 
 def spread(rows,commodity,patch,capacity,budget,fees):
-    eligible=[r for r in rows if isinstance(r,dict) and str(r.get('commodity_name','')).casefold()==commodity.casefold() and r.get('game_version')==patch and isinstance(r.get('terminal_name'),str) and r['terminal_name']]
+    from datetime import datetime, timezone
+    if not isinstance(patch,str) or not patch.strip() or patch.casefold()=='unknown':
+        raise ValueError('An explicit known patch is required.')
+    eligible=[r for r in rows if isinstance(r,dict) and str(r.get('commodity_name','')).casefold()==commodity.casefold() and r.get('game_version')==patch and isinstance(r.get('terminal_name'),str) and r['terminal_name'].strip()]
     if len(eligible)>500: raise ValueError('Too many terminal records; narrow the query.')
+    # Names are the available terminal identity in cached and live reports.
+    groups={}
+    for r in eligible:
+        groups.setdefault(r['terminal_name'].strip().casefold(),[]).append(r)
+    unique=[]; conflicts=0
+    fields=('price_buy','price_sell','scu_buy','scu_sell')
+    def projection(r):
+        return tuple(v if numeric(v) and v>=0 else None for v in (r.get(k) for k in fields))
+    def timestamp(r):
+        t=r.get('date_modified')
+        return t if numeric(t) and 0<t<=253402300799 else None
+    for group in groups.values():
+        # Never cherry-pick the most profitable conflicting observation.
+        if len({projection(r) for r in group})!=1:
+            conflicts+=1
+            continue
+        unique.append(max(group,key=lambda r:timestamp(r) or 0))
+    now=datetime.now(timezone.utc).timestamp()
+    def age(r):
+        t=timestamp(r)
+        if t is None:return 'age unknown'
+        if t>now:return 'future timestamp; freshness unknown'
+        return f'{(now-t)/3600:.1f}h old'
     results=[]
-    for a in eligible:
+    for a in unique:
         buy=a.get('price_buy'); stock=a.get('scu_buy')
         if not numeric(buy) or buy<=0 or not numeric(stock) or stock<=0:continue
-        for b in eligible:
+        for b in unique:
             sell=b.get('price_sell'); demand=b.get('scu_sell')
-            if a['terminal_name']==b['terminal_name'] or not numeric(sell) or sell<=buy or not numeric(demand) or demand<=0:continue
+            if a is b or not numeric(sell) or sell<=buy or not numeric(demand) or demand<=0:continue
             units=math.floor(min(capacity,stock,demand,(budget-fees)/buy))
             if units<=0:continue
             net=units*(sell-buy)-fees
-            if net>0 and math.isfinite(net):results.append((net,a['terminal_name'],b['terminal_name'],units))
+            if net>0 and math.isfinite(net):results.append((net,a['terminal_name'],b['terminal_name'],units,age(a),age(b)))
     results.sort(reverse=True)
-    return '\n'.join(['UEX reported-price spread candidates, exact requested patch only. Reported stock and forecast demand are not live guarantees; no route, legality or travel-time validation.']+[f'{a} → {b}: {n} SCU, estimated net {v:,.2f} aUEC' for v,a,b,n in results[:10]]) if results else 'No profitable pair with matching patch and positive reported stock/demand.'
+    lines=['UEX reported-price spread candidates, exact requested patch only. Reported stock and forecast demand are not live guarantees; no route, legality or travel-time validation.']
+    if conflicts:lines.append(f'Excluded {conflicts} conflicting terminal name group(s); verify terminal identity and quotes manually.')
+    if not results:lines.append('No profitable pair with matching patch and positive reported stock/demand.')
+    else:
+        lines.extend(f'{a} → {b}: {n} SCU, estimated net {v:,.2f} aUEC; source quote ages: buy {buy_age}, sell {sell_age}' for v,a,b,n,buy_age,sell_age in results[:10])
+    lines.append('Source quote age is separate from cache retrieval age; verify prices and timestamps before trading.')
+    return '\n'.join(lines)
 
 
 def command(kb,verb,args):
