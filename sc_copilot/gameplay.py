@@ -139,7 +139,7 @@ HELP = '/status; /briefing; /profile; /profile-set ship|location|goal|persona|pe
 
 # The final argument of these commands is JSON; literal pipes inside its strings
 # are data, not argument separators. All non-JSON commands keep the old grammar.
-JSON_TAILS = {'/engineering-save':1,'/engineering-optimize':0,
+JSON_TAILS = {'/engineering-timeline':0,'/engineering-save':1,'/engineering-optimize':0,
               '/configuration-check':1,'/configuration-save':2,'/shared-capacitor':0,
               '/configuration-route':3,'/configuration-owned-budget':3,'/mission-chain':0,'/cargo-basket':0,'/equipment-budget':0}
 
@@ -158,6 +158,9 @@ def command(kb, question):
         from .planner_catalog import help_text
         return help_text(tail.strip())
     try:
+        from .crew_objectives import command as objective_command
+        result=objective_command(kb,verb,args)
+        if result is not None:return result
         from .exploration import command as exploration_command
         result=exploration_command(kb,verb,args)
         if result is not None:return result
