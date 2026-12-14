@@ -1,3 +1,3 @@
-Batch: crew readiness and single-member contingency assignment
-Source: 180ec7b1c5ab18ad04e5e2e113a029dfcf452859
-Expected regression tests: 351
+Batch: integrated operation review, hangar recommendations and scenario editor
+Source: 3a7558e331052093b1e19d4abc0c07466bcd5027
+Expected regression tests: 356
