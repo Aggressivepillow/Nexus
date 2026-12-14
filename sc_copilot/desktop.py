@@ -122,7 +122,7 @@ class Window(QWidget):
         button(ol,'Export session journal (JSON)',self.export_session_file)
         button(ol,'Replay historical log',self.replay_log)
         button(ol,'Review structured observation replay (JSON)',self.replay_observations)
-        button(dl,'Sample experimental local game telemetry',self.sample_live_telemetry)
+        button(ol,'Sample experimental local game telemetry',self.sample_live_telemetry)
         button(ol,'Synthetic replay demo',lambda:self.run_command('/demo'))
         button(ol,'Daily briefing',lambda:self.run_command('/daily-briefing'))
         button(ol,'Show / hide companion overlay',self.toggle_overlay,False); ol.addStretch()
