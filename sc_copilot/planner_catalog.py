@@ -115,6 +115,8 @@ ENTRIES = (
     Entry('Saved loadout outage review', '/saved-redundancy', 'Name', 'Engineering & outfitting', 'Local advisor'),
     Entry('Shield recovery scenario', '/shield-recovery', 'Gladius | 0 | 30 | 100 | 100', 'Combat & weapons', 'Local advisor'),
     Entry('Saved loadout shield recovery', '/saved-shield-recovery', 'Name | 0 | 30 | 100 | 100', 'Combat & weapons', 'Local advisor'),
+    Entry('Shield recovery after component outages', '/outage-recovery', 'Gladius | 0 | 30 | 100 | 100 | exact port name', 'Engineering & outfitting', 'Local advisor'),
+    Entry('Saved loadout recovery after outages', '/saved-outage-recovery', 'Name | 0 | 30 | 100 | 100 | exact port name', 'Engineering & outfitting', 'Local advisor'),
     Entry('Assembly template', '/assembly-ports', 'Gladius | hardpoint_missilerack_left_wing_outer | MissileLauncher | stock', 'Engineering & outfitting', 'Local advisor'),
     Entry('Parent and child compatibility', '/assembly-check', 'Ship | parent port | parent type | parent item | child port | child type | child item', 'Engineering & outfitting', 'Local advisor'),
     Entry('Weapon firing cycle', '/weapon-cycle', '10-Series Greatsword Cannon | 60 | 30 | 5 | 2 | 80', 'Combat & weapons', 'Local advisor'),
