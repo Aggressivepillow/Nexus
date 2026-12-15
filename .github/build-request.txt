@@ -1,2 +1,2 @@
-Batch: personal testing UI accessibility — five independently scrollable Settings sections, centered bounded forms, persistent Save settings footer, adjustable persisted text size, desktop and settings regressions
+Batch: responsive two-stack Settings layout, compact labels, narrow-window fallback, retained persistent Save and font control; expanded desktop regression
 Expected regression tests: 823
