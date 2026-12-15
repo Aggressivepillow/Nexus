@@ -1,2 +1,2 @@
-Batch: fix Windows coordination fixture connection cleanup; consolidated bounded knowledge quality and acquisition review, shared archive read transaction, five regressions
-Expected regression tests: 763
+Batch: multi-material mining and salvage processing alternatives, capacity and capital feasibility, unsold output accounting, crew shares and elapsed/active earnings; five regressions
+Expected regression tests: 768
