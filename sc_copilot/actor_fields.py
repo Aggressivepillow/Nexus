@@ -2,11 +2,23 @@
 Reference: https://gist.github.com/zolij/5191b9c4ca28c6b476bb679dca34e2a9
 """
 import math
+import re
 from .flight_fields import descriptor_at,compatible
 from google.protobuf.descriptor import FieldDescriptor as F
 
 GAUGES=('health','oxygen','hunger','thirst','body_temperature')
+ACTIVITY_FIELDS={
+    'actor_locomotion':('actor.state.locomotion','enum'),
+    'actor_crew_role':('actor.state.crew_role','enum'),
+    'actor_seat_name':('actor.state.seat_name','identifier'),
+    'actor_uec_balance':('actor.state.uec_balance','balance'),
+}
+ENUMS={
+    'actor_locomotion':tuple('ACTOR_LOCOMOTION_STATE_'+s for s in ('ON_FOOT','EVA','SEATED')),
+    'actor_crew_role':tuple('ACTOR_CREW_ROLE_'+s for s in ('PILOT','GUNNER','CREW')),
+}
 FIELDS={
+    **ACTIVITY_FIELDS,
     **{'actor_'+g+'_'+part:('actor.vitals.'+g+'.'+part,'raw') for g in GAUGES for part in ('current','max')},
     **{'actor_'+g+'_raw':('actor.vitals.'+g,'raw') for g in ('heart_rate','gravity','pressure')},
     'actor_intoxication_level':('actor.vitals.intoxication_level','int'),
@@ -15,25 +27,35 @@ FIELDS={
     'environment_breathable':('actor.environment.breathable_atmosphere','bool'),
 }
 
-def matches(field,kind):
+def matches(field,kind,key=None):
+    if kind=='enum':return compatible(field,kind,ENUMS[key])
+    if kind=='identifier':return field is not None and field.type==F.TYPE_STRING
+    if kind=='balance':return field is not None and field.type==F.TYPE_INT64
     if kind=='int':return field is not None and field.type==F.TYPE_INT32
     return compatible(field,kind,())
 
 def valid(key,value):
     if key not in FIELDS:return False
     kind=FIELDS[key][1]
+    if kind=='enum':return isinstance(value,str) and value in ENUMS[key]
+    if kind=='identifier':return isinstance(value,str) and re.fullmatch(r'[A-Za-z0-9_./-]{1,100}',value) is not None
+    if kind=='balance':return type(value) is int and 0<=value<2**63
     if kind=='bool':return type(value) is bool
     if kind=='int':return type(value) is int and -(2**31)<=value<2**31
     return type(value) in (int,float) and math.isfinite(value) and abs(value)<=1e12
 
 def coverage(descriptor):
-    return tuple((key,matches(descriptor_at(descriptor,path),kind)) for key,(path,kind) in FIELDS.items())
+    return tuple((key,matches(descriptor_at(descriptor,path),kind,key)) for key,(path,kind) in FIELDS.items())
 
 def project(frame,present):
     result={}
     for key,(path,kind) in FIELDS.items():
-        if not matches(descriptor_at(frame.DESCRIPTOR,path),kind):continue
+        field=descriptor_at(frame.DESCRIPTOR,path)
+        if not matches(field,kind,key):continue
         value=present(frame,path)
+        if kind=='enum':
+            member=field.enum_type.values_by_number.get(value) if type(value) is int else None
+            value=member.name if member is not None else None
         if valid(key,value):result[key]=value
     return result
 
@@ -51,5 +73,6 @@ def report(state):
     for key in FIELDS:
         if any(key=='actor_'+g+'_'+part for g in GAUGES for part in ('current','max')):continue
         lines.append(key+': '+label(read(key)))
+    lines.append('Reported activity, role and seat do not establish authority, actual location or player identity. Reported balance is not a verified ledger or spendable amount.')
     lines.append('No inferred medical state, oxygen duration, safe atmosphere or death. Units and gauge direction require verification; absent proto3 defaults are unknown.')
     return '\n'.join(lines)
