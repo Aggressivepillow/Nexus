@@ -1,3 +1,3 @@
-Batch: source-timestamped market history, deduplication and conflict isolation, terminal price trends
-Source: 059d6b79bb93a66b62b2bbedc69aff6026efe239
-Expected regression tests: 549
+Batch: local trade alerts, profit threshold, bounded route deduplication and cancellation
+Source: 7aa40d8354ba559eda2f31e28b3ad4a4f466485b
+Expected regression tests: 551
