@@ -1,3 +1,3 @@
-Batch: signed crew board v2 protocol domain and group binding, port validation, future-dated group board suppression, trust boundary tests and compatibility documentation
-Source: 1156487676efe371fe253495f94f323b43a572a2
-Expected regression tests: 695
+Batch: bounded JSON and ZIP knowledge imports, shared snapshot/delta record checks, restored memory-generation validation and stale-token invalidation
+Source: 8ae8c18940d0ac0f8d2cf33635d9b5a7a74ab43a
+Expected regression tests: 700
