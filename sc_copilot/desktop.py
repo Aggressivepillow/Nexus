@@ -142,6 +142,7 @@ class Window(QWidget):
         button(ol,'Start experimental live telemetry (one-hour session)',self.start_live_telemetry)
         button(ol,'Stop live telemetry',self.stop_live_telemetry,False)
         self.live_record=QCheckBox('Record recognized telemetry locally for this session (up to 10,000 retained observations)');ol.addWidget(self.live_record)
+        self.condition_alerts=QCheckBox('Experimental shield/hull change alerts (session only; verify in game)');ol.addWidget(self.condition_alerts)
         button(ol,'Review experimental observation history',self.review_live_history)
         button(ol,'Clear experimental observation history',self.clear_live_history)
         self.live_status=QLabel('Experimental telemetry disabled.');self.live_status.setWordWrap(True);ol.addWidget(self.live_status)
@@ -740,7 +741,8 @@ class Window(QWidget):
         path,_=QFileDialog.getOpenFileName(self,'Select trusted matching game-build descriptor','','Descriptor sets (*.desc *.protoset *.pb)')
         if not path:return
         if QMessageBox.question(self,'Start experimental read-only telemetry?','Use a trusted matching descriptor only where permitted by CIG. The application will reconnect to the local stream for up to one hour, including in the tray. Stop at any time. No raw frames are saved or game actions sent. If recording is selected, recognized fields and receipt timestamps are retained locally.',QMessageBox.StandardButton.Yes|QMessageBox.StandardButton.No,QMessageBox.StandardButton.No)!=QMessageBox.StandardButton.Yes:return
-        self.live_state=LiveState();self.live_stop=threading.Event()
+        self.live_state=LiveState(condition_alerts=self.condition_alerts.isChecked());self.live_stop=threading.Event()
+        self.condition_alerts.setEnabled(False)
         state,stop=self.live_state,self.live_stop
         from .telemetry_history import History
         history=History(self.kb) if self.live_record.isChecked() else None
@@ -754,9 +756,14 @@ class Window(QWidget):
             self.live_status.setText(self.live_state.describe());self.live_deck_status.setText(self.live_status.text())
             self.live_timer.stop();self.live_worker.deleteLater();self.live_worker=None;self.live_stop=None
             self.live_record.setChecked(False);self.live_record.setEnabled(True)
+            self.condition_alerts.setChecked(False);self.condition_alerts.setEnabled(True)
             self.refresh_observation_overlay()
             return
         self.refresh_observation_overlay()
+        if not self.live_stop.is_set():
+            events=self.live_state.drain_condition_events()
+            for event in events:self.output.appendPlainText('Condition notice: '+event.describe())
+            if events and self.can_speak_notice():self.speak(events[0].describe())
         self.live_status.setText('Stopping experimental telemetry…' if self.live_stop.is_set() else self.live_state.describe());self.live_deck_status.setText(self.live_status.text())
 
     def stop_live_telemetry(self):
@@ -768,6 +775,7 @@ class Window(QWidget):
                 self.live_status.setText('Telemetry still stopping; try again.');self.live_deck_status.setText(self.live_status.text());return False
             self.live_worker.deleteLater();self.live_worker=None;self.live_stop=None
         self.live_timer.stop();self.live_record.setChecked(False);self.live_record.setEnabled(True)
+        self.condition_alerts.setChecked(False);self.condition_alerts.setEnabled(True)
         self.refresh_observation_overlay()
         return True
 
