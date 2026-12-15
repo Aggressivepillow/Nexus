@@ -1,3 +1,3 @@
-Batch: isolated wake phrase positive/negative training trials, declared environment-specific statistics, cancellation and privacy controls
-Source: c8b880e1ff35fd5fe7f52f290898cdc443327028
-Expected regression tests: 664
+Batch: conservative recognition uncertainty diagnostics, manual review of flagged voice transcripts, training diagnostics and validation tests
+Source: 6790e8d5a4c1e71cf8f1b66612b48558d3dae784
+Expected regression tests: 667
