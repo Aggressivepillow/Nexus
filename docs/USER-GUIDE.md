@@ -360,3 +360,7 @@ Automatic detail acquisition rotates past failed batches and revisits missing ID
 
 ## Standalone compliance-oriented mode
 This supersedes older game-log, overlay and live-telemetry instructions. No external overlay is created. Public live telemetry entry points and game-log monitoring controls are blocked pending CIG authorization; offline schema and synthetic transport tests are retained. Manual context and historical replay remain available. Enable the session-only global hotkey (Ctrl+Alt+F9) and background voice questions in Settings > Voice, then Hide to tray. Unassisted, confident questions are answered locally with speech; uncertain transcripts are discarded. Configure optional single-key mappings for the five exact command phrases; these are session-only dry-run previews and never send keyboard input. Disable background voice or use Disarm microphone in the tray. No game interaction is approved by this software. Keep voice assist options disabled for unattended visual-free recognition.
+
+
+## Voice command profiles
+Settings > Commands now contains 30 exact phrases in flight/navigation, engineering/utility and cockpit/communications groups. Configure actual game bindings yourself, using a single key or modifier chord, then Save settings. The profile persists locally. Use Recognition practice or the command deck to preview commands. No input is emitted; the global recording shortcut is reserved. The profile does not authorize live telemetry or simulated game input.

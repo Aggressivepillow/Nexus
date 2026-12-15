@@ -7,11 +7,13 @@ DEFAULTS = dict(model='qwen2.5:3b', whisper_path='', voice='', wake_phrase='hey 
 
 DEFAULTS['overlay_opacity']=100
 DEFAULTS['ui_font_size']=15
+DEFAULTS['voice_command_keys']={}
 DEFAULTS.update({'piper_'+name:'' for name in ('abathur','cyberpunk','casual','engineer','veteran','netrunner')})
 
 def validate(raw):
     if not isinstance(raw,dict): raw={}
     result=DEFAULTS.copy()
+    from .game_input_policy import validate_mappings
     for key, default in DEFAULTS.items():
         val=raw.get(key)
         if type(val) is type(default):
@@ -20,7 +22,7 @@ def validate(raw):
             if key=='volume' and not 0<=val<=100: continue
             if key=='overlay_opacity' and not 30<=val<=100:continue
             if key=='ui_font_size' and not 13<=val<=22:continue
-            result[key]=val
+            result[key]=validate_mappings(val) if key=='voice_command_keys' else val
     return result
 
 MAX_SETTINGS_BYTES = 1024 * 1024

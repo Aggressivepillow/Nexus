@@ -21,7 +21,7 @@ class DesktopTests(unittest.TestCase):
             for index in (1,4,5,6):
                 self.assertIsInstance(w.tabs.widget(index),QScrollArea)
                 self.assertTrue(w.tabs.widget(index).widgetResizable())
-            self.assertEqual([w.settings_sections.tabText(i) for i in range(w.settings_sections.count())],['General','Local AI','Hardware','Voice','Advanced'])
+            self.assertEqual([w.settings_sections.tabText(i) for i in range(w.settings_sections.count())],['General','Local AI','Hardware','Voice','Advanced','Commands'])
             for i in range(w.settings_sections.count()):
                 self.assertIsInstance(w.settings_sections.widget(i),QScrollArea)
                 self.assertTrue(w.settings_sections.widget(i).widgetResizable())

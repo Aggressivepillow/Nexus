@@ -4,3 +4,5 @@ Expected regression tests: 825
 Validate knowledge detail rotation, coverage and freshness warnings.
 
 Validate standalone tray voice and game integration boundary.
+
+Validate persistent voice command mappings and preview routing.

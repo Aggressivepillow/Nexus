@@ -313,11 +313,19 @@ class Window(QWidget):
         self.tray_voice=QCheckBox('Allow background voice questions using global hotkey (session only)');form.addRow(self.tray_voice)
         self.tray_voice.toggled.connect(self.configure_tray_voice)
         self.background_capture=False;self.background_pending=None
+        command_left,command_right=section('Commands')
         self.voice_command_keys={}
-        from .game_input_policy import PHRASES
-        for phrase in PHRASES:
-            field=QLineEdit();field.setMaxLength(12);field.setPlaceholderText('Optional single key, preview only');self.voice_command_keys[phrase]=field;form.addRow(phrase,field)
-        form.addRow(WrappedNote('Voice-command registry is a dry run. No game input can be emitted. Configure keys yourself; unsupported or uncertain commands are not executed.'))
+        from .game_input_policy import GROUPS
+        for index,(group,phrases) in enumerate(GROUPS.items()):
+            target=command_left if index==0 else command_right
+            target.addRow(WrappedNote(group))
+            for phrase in phrases:
+                field=QLineEdit(settings['voice_command_keys'].get(phrase,''));field.setMaxLength(40);field.setPlaceholderText('e.g. SHIFT+N (preview only)');self.voice_command_keys[phrase]=field;target.addRow(phrase,field)
+        command_left.addRow(WrappedNote('No game input backend is installed. Configure your own keybinds and use Save settings to retain them. One key or modifier chord only, no sequences.'))
+        self.command_practice=QLineEdit();self.command_practice.setMaxLength(200);self.command_practice.setPlaceholderText('Type an exact command phrase')
+        command_left.addRow('Recognition practice',self.command_practice)
+        practice_button=QPushButton('Preview command');practice_button.clicked.connect(self.practice_voice_command);command_left.addRow(practice_button)
+        self.command_practice_result=WrappedNote('Preview only; no input is sent.');command_left.addRow(self.command_practice_result)
         form=voice_right
         self.voice=QLineEdit(settings['voice']); self.voice.setPlaceholderText('Blank = Windows default'); form.addRow('Installed Windows voice',self.voice)
         form=advanced_form
@@ -1470,7 +1478,9 @@ class Window(QWidget):
             validate_local_model(self.model.text().strip())
             from .model_policy import validate_configuration
             validate_configuration(self.gpu_adapter.text().strip(),self.gpu_bound.isChecked(),self.resource_fields['vram_total'].value(),self.resource_fields['vram_reserve'].value())
-            save(self.settings_path,dict(model=self.model.text().strip(),whisper_path=self.whisper_path.text().strip(),voice=self.voice.text().strip(),wake_phrase=self.wake_phrase.text().strip(),rate=self.rate.value(),volume=self.volume.value(),speak_replies=self.speak_replies.isChecked(),speak_alerts=self.speak_alerts.isChecked(),alerts=self.alerts.isChecked(),overlay_opacity=self.legacy_overlay_opacity,ui_font_size=self.ui_font_size.value(),piper_executable=self.piper_executable.text(),piper_model=self.piper_model.text(),**{'piper_'+name:field.text() for name,field in self.piper_personas.items()}))
+            from .game_input_policy import validate_mappings
+            command_keys=validate_mappings({phrase:field.text() for phrase,field in self.voice_command_keys.items()},strict=True)
+            save(self.settings_path,dict(voice_command_keys=command_keys,model=self.model.text().strip(),whisper_path=self.whisper_path.text().strip(),voice=self.voice.text().strip(),wake_phrase=self.wake_phrase.text().strip(),rate=self.rate.value(),volume=self.volume.value(),speak_replies=self.speak_replies.isChecked(),speak_alerts=self.speak_alerts.isChecked(),alerts=self.alerts.isChecked(),overlay_opacity=self.legacy_overlay_opacity,ui_font_size=self.ui_font_size.value(),piper_executable=self.piper_executable.text(),piper_model=self.piper_model.text(),**{'piper_'+name:field.text() for name,field in self.piper_personas.items()}))
             preferences(self.kb,'persona',self.persona.currentText()); preferences(self.kb,'performance',self.performance.currentText()); preferences(self.kb,'tools','on' if self.model_tools.isChecked() else 'off'); preferences(self.kb,'memory','on' if self.older_memory.isChecked() else 'off')
             for key,field in self.verbosity_fields.items():preferences(self.kb,key,field.currentText())
             preferences(self.kb,'private','on' if self.private_conversation.isChecked() else 'off')
@@ -2097,6 +2107,11 @@ class Window(QWidget):
         reviewed=self.review_voice_text(text,token=token)
         if reviewed and warnings:self.voice_status.setText('Recognition uncertain: '+', '.join(warnings)+'. Review before sending.')
 
+    def practice_voice_command(self):
+        from .game_input_policy import preview
+        keys={phrase:field.text() for phrase,field in self.voice_command_keys.items()}
+        self.command_practice_result.setText(preview(self.command_practice.text(),keys) or 'No exact command matched. No input sent.')
+        self.command_practice_result.fit_height()
     def submit_background_voice(self,text):
         from .game_input_policy import preview, background_allowed
         if self.closing or self.worker is not None or self.question.text().strip() or not background_allowed(text,(),assisted=False):return
@@ -2464,6 +2479,10 @@ class Window(QWidget):
             self.voice_status.setText('Another operation is active; your question is retained.');return
         q=self.question.text().strip()
         if not q: return
+        from .game_input_policy import preview
+        command_preview=preview(q,{phrase:field.text() for phrase,field in self.voice_command_keys.items()})
+        if command_preview is not None:
+            self.question.clear();self.output.appendPlainText('\nYou: '+q);self.show_reply(command_preview);return
         model=self.model.text().strip(); context=self.current_context()
         monitor=self.resource_monitor if self.resource_monitor_enabled.isChecked() else None
         def work():
