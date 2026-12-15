@@ -1,3 +1,3 @@
-Batch: explicit external API proxy isolation, existing no-redirect TLS paths, strict release/market/model inventory JSON, snapshot URL validation and network boundary tests
-Source: a58a8a6f49656f4baea26e1ef7ea5abe5dc6fe18
-Expected regression tests: 691
+Batch: signed crew board v2 protocol domain and group binding, port validation, future-dated group board suppression, trust boundary tests and compatibility documentation
+Source: 1156487676efe371fe253495f94f323b43a572a2
+Expected regression tests: 695
