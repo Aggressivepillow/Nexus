@@ -1,2 +1,2 @@
-Batch: integrated operation readiness decision review, exact-patch stock evidence, manual maintenance, fuel arithmetic, crew readiness, historical screening and five regressions
-Expected regression tests: 793
+Batch: 95-feature and 59-closure reconciliation, seven editable synthetic native Planner scenario templates and four dispatcher integration regressions
+Expected regression tests: 797
