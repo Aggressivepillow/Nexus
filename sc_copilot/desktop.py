@@ -233,6 +233,11 @@ class Window(QWidget):
         crew_brief=QPushButton('Speak recorded crew readiness briefing'); crew_brief.clicked.connect(self.start_crew_briefing); form.addRow(crew_brief)
         profile=preferences(self.kb)
         self.persona=QComboBox(); self.persona.addItems(list(PERSONAS)); self.persona.setCurrentText(profile.get('persona','balanced')); form.addRow('Personality',self.persona)
+        self.verbosity_fields={}
+        for key,title in [('verbosity','Written AI verbosity'),('speech_verbosity','Spoken reply verbosity')]:
+            field=QComboBox();field.addItems(['low','medium','high']);field.setCurrentText(profile.get(key,'medium'))
+            self.verbosity_fields[key]=field;form.addRow(title,field)
+        verbosity_note=QLabel('Written verbosity guides conversational AI within its performance budget. Spoken verbosity limits reply excerpts (400 / 1200 / 2000 characters); full reports stay in text. Alerts are unchanged.');verbosity_note.setWordWrap(True);form.addRow(verbosity_note)
         self.model_tools=QCheckBox('Allow up to 3 read-only advisors (extra inference; quality mode may refine once)'); self.model_tools.setChecked(profile.get('tools')=='on'); form.addRow(self.model_tools)
         self.older_memory=QCheckBox('Retrieve relevant older local conversations'); self.older_memory.setChecked(profile.get('memory')=='on'); form.addRow(self.older_memory)
         self.private_conversation=QCheckBox('Private conversation mode (no saved exchanges or history retrieval)');self.private_conversation.setChecked(profile.get('private')=='on');form.addRow(self.private_conversation)
@@ -1268,6 +1273,7 @@ class Window(QWidget):
             validate_local_model(self.model.text().strip())
             save(self.settings_path,dict(model=self.model.text().strip(),whisper_path=self.whisper_path.text().strip(),voice=self.voice.text().strip(),wake_phrase=self.wake_phrase.text().strip(),rate=self.rate.value(),volume=self.volume.value(),speak_replies=self.speak_replies.isChecked(),speak_alerts=self.speak_alerts.isChecked(),alerts=self.alerts.isChecked(),overlay_opacity=self.overlay_opacity.value(),piper_executable=self.piper_executable.text(),piper_model=self.piper_model.text(),**{'piper_'+name:field.text() for name,field in self.piper_personas.items()}))
             preferences(self.kb,'persona',self.persona.currentText()); preferences(self.kb,'performance',self.performance.currentText()); preferences(self.kb,'tools','on' if self.model_tools.isChecked() else 'off'); preferences(self.kb,'memory','on' if self.older_memory.isChecked() else 'off')
+            for key,field in self.verbosity_fields.items():preferences(self.kb,key,field.currentText())
             preferences(self.kb,'private','on' if self.private_conversation.isChecked() else 'off')
             preferences(self.kb,'workload',self.workload.currentText());preferences(self.kb,'gpu_adapter',self.gpu_adapter.text().strip());preferences(self.kb,'hybrid','on' if self.hybrid.isChecked() else 'off');preferences(self.kb,'gpu_bound','on' if self.gpu_bound.isChecked() else 'off')
             for key,field in self.resource_fields.items():preferences(self.kb,key,str(field.value()))
@@ -2198,6 +2204,8 @@ class Window(QWidget):
             if cleared or key in ('gpu_adapter','gpu_bound'):
                 self.gpu_adapter.setText(p.get('gpu_adapter',''))
                 self.gpu_bound.setChecked(p.get('gpu_bound')=='on')
+            for pref,field in self.verbosity_fields.items():
+                if cleared or key==pref:field.setCurrentText(p.get(pref,'medium'))
             if cleared or key=='persona':self.persona.setCurrentText(p.get('persona','balanced'))
             if cleared or key=='performance':self.performance.setCurrentText(p.get('performance','light'))
             if cleared or key=='workload':self.workload.setCurrentText(p.get('workload','manual'))
@@ -2212,7 +2220,7 @@ class Window(QWidget):
         self.output.appendPlainText(text)
         if self.speak_replies.isChecked():
             from .voice_review import reply_for_speech
-            self.speak(reply_for_speech(text))
+            self.speak(reply_for_speech(text,self.verbosity_fields['speech_verbosity'].currentText()))
     def import_kb(self):
         path,_=QFileDialog.getOpenFileName(self,'Import snapshot','','Knowledge (*.json *.zip)')
         if path and QMessageBox.question(self,'Replace knowledge?','Import this trusted local snapshot without an independently verified checksum? Existing knowledge and rollback history will be replaced; player data is retained.')==QMessageBox.StandardButton.Yes:
@@ -2306,6 +2314,7 @@ class Window(QWidget):
         except Exception as exc:
             self.voice_status.setText('Memory clear failed; database changes rolled back: '+type(exc).__name__);return
         self.output.clear(); self.persona.setCurrentText("balanced"); self.performance.setCurrentText("light"); self.model_tools.setChecked(False); self.older_memory.setChecked(False)
+        for field in self.verbosity_fields.values():field.setCurrentText('medium')
         for field in self.advanced_preferences.values():field.setChecked(False)
         self.private_conversation.setChecked(preferences(self.kb).get('private')=='on')
         from .model_policy import DEFAULTS as policy_defaults
