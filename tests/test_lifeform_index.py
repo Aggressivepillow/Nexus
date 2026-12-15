@@ -54,7 +54,7 @@ class LifeformTests(unittest.TestCase):
                    members([(1,'Example NPC')]),{'query':{'pages':[
                    {'pageid':1,'ns':0,'title':'Example NPC','description':'Example contact','lastrevid':101},
                    {'pageid':2,'ns':0,'title':'Example Other','lastrevid':102}]}}])
-        rows=fetch('npcs',opener=f,pause=0)
+        rows=fetch('npcs',opener=f,pause=0,expanded=False)
         self.assertEqual(len(rows),2)
         self.assertEqual(rows[0]['wiki_categories'],['Characters','Mission Givers'])
         self.assertEqual(rows[0]['description'],'Example contact')
@@ -101,3 +101,22 @@ class LifeformTests(unittest.TestCase):
             self.assertIn('Kopion',command(kb,'/lifeform-associations habitat | Caves'))
             self.assertIn('Constantine Hurston',command(kb,'/lifeform-associations faction | Hurston Dynamics'))
             self.assertIn('No explicit association',command(kb,'/lifeform-associations location | Hurst'))
+
+    def test_expanded_membership_and_revision_reconciliation(self):
+        from unittest.mock import patch
+        from sc_copilot.lifeform_index import EXTRA_ROOTS,entry,additive_rows
+        f=Fixture([members([(1,'Example NPC')]),members([(1,'Example NPC')]),
+                   members([(1,'Example NPC'),(2,'Historical NPC')]),{'query':{'pages':[
+                   {'pageid':1,'ns':0,'title':'Example NPC','description':'Example contact','lastrevid':101},
+                   {'pageid':2,'ns':0,'title':'Historical NPC','description':'Archive character','lastrevid':102}]}}])
+        with patch.dict(EXTRA_ROOTS,{'npcs':('Deceased Characters',)}):
+            rows=fetch('npcs',opener=f,pause=0)
+        self.assertEqual(len(rows),2)
+        current=rows[0]
+        self.assertIn('Deceased Characters',current['wiki_categories'])
+        old=entry('npcs','Example NPC',['Characters'],pageid=1,revision=101)
+        old['role']='Local curated role'
+        result=additive_rows('npcs',[old],[current])
+        self.assertIn('Deceased Characters',result[0]['wiki_categories'])
+        self.assertEqual(result[0]['role'],'Local curated role')
+        self.assertNotIn('version',result[0])

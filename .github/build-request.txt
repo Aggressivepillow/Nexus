@@ -18,3 +18,5 @@ Validate spoken HUD declarations and telemetry provider capability boundary.
 Validate local gameplay guidance and patch-reference search.
 
 Validate individual-record acquisition recovery.
+
+Validate bounded expanded NPC category acquisition and archive preservation.

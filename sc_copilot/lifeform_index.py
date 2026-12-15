@@ -13,6 +13,8 @@ from .provider_retry import RetryBudget
 BASE='https://starcitizen.tools/'
 API=BASE+'api.php'
 ROOTS={'creatures':('Fauna',),'npcs':('Characters','Mission Givers')}
+# Explicitly reviewed character subcategories, never an unrestricted recursive crawl.
+EXTRA_ROOTS={'creatures':(), 'npcs':('Human Characters','Tevarin Characters','Vanduul Characters',"Xi'an Characters",'Living Characters','Deceased Characters','Outlaw Faction Characters','UEE Faction Characters')}
 PROVIDER='Star Citizen Wiki (MediaWiki)'
 MAX_ROWS=3000
 SEED={
@@ -24,7 +26,7 @@ SEED={
 def entry(category,title,memberships,*,pageid=None,description='',revision=None):
     if category not in ROOTS or not isinstance(title,str) or not title.strip() or len(title)>200 or any(ord(c)<32 for c in title):
         raise ValueError('Invalid creature or character title.')
-    if not memberships or not set(memberships)<=set(ROOTS[category]):raise ValueError('Invalid source membership.')
+    if not memberships or not set(memberships)<=set(ROOTS[category]+EXTRA_ROOTS[category]):raise ValueError('Invalid source membership.')
     row={'name':title,'provider':PROVIDER,'web_url':BASE+quote(title.replace(' ','_'),safe=''),
          'wiki_categories':sorted(memberships),'availability':'unknown; archive listing, not confirmed in current game',
          'classification':'fauna archive' if category=='creatures' else 'character archive',
@@ -40,7 +42,7 @@ def starter(category):
     return [entry(category,name,[membership]) for name in SEED[category]]
 
 
-def fetch(category,*,opener=None,pause=.3,max_requests=60):
+def fetch(category,*,opener=None,pause=.3,max_requests=80,expanded=True):
     if category not in ROOTS:raise ValueError('Choose creatures or npcs.')
     if type(max_requests) is not int or not 1<=max_requests<=100:raise ValueError('Invalid request limit.')
     opener=opener or urllib.request.build_opener(NoRedirect(),urllib.request.ProxyHandler({}));requests=0;transferred=0
@@ -58,7 +60,8 @@ def fetch(category,*,opener=None,pause=.3,max_requests=60):
         data=strict_small_json(raw.decode('utf-8'),max_depth=32)
         if not isinstance(data,dict) or 'error' in data or 'warnings' in data:raise ValueError('Unexpected Wiki response.')
         return data
-    for root in ROOTS[category]:
+    roots=ROOTS[category]+(EXTRA_ROOTS[category] if expanded else ())
+    for root in roots:
         continuation={};seen=set();root_ids=set()
         while True:
             data=get({'list':'categorymembers','cmtitle':'Category:'+root,'cmnamespace':0,'cmtype':'page','cmlimit':100,**continuation})
@@ -81,7 +84,7 @@ def fetch(category,*,opener=None,pause=.3,max_requests=60):
             token=tuple(sorted(continuation.items()))
             if token in seen:raise ValueError('Repeated continuation.')
             seen.add(token)
-        if not root_ids:raise ValueError('Empty category; no destructive update.')
+        if not root_ids and root in ROOTS[category]:raise ValueError('Empty required category; no destructive update.')
     ids=sorted(rows)
     for i in range(0,len(ids),50):
         batch=ids[i:i+50]
@@ -145,13 +148,15 @@ def lookup(kb,category,query):
         body,source,version=exact[0]
         row=json.loads(body)
         lines=[f'{row.get("name",query)} [{version}] — {source[:300]}','Archive record; current spawn, availability and stats require in-game verification.']
-        fields=('description','species','origin','habitats','diet','behavior','locations','faction','role','activities','missions','aliases','availability','profile_scope')
+        fields=('description','wiki_categories','species','origin','habitats','diet','behavior','locations','faction','role','activities','missions','aliases','availability','profile_scope')
         for key in fields:
             value=row.get(key)
             if isinstance(value,str) and value:lines.append(f'{key.replace("_"," ").title()}: {value[:500]}')
             elif isinstance(value,list):
                 strings=[v[:200] for v in value[:20] if isinstance(v,str)]
                 if strings:lines.append(f'{key.title()}: '+', '.join(strings))
+        if archive_identity(row) is not None and type(row.get('wiki_revision')) is int:
+            lines.append('Wiki revision: '+str(row['wiki_revision'])+'; historical/category membership is not a spawn guarantee.')
         for url in row.get('reference_urls',[])[:5] if isinstance(row.get('reference_urls'),list) else []:
             if isinstance(url,str) and url.startswith(BASE):lines.append('Reference: '+url[:300])
         return '\n'.join(lines)
@@ -239,8 +244,14 @@ def additive_rows(category,existing,incoming):
         matched.add(incoming_id)
         old_rev=row.get('wiki_revision',0)
         if type(old_rev) is not int or old_rev<0:raise ValueError('Invalid existing archive revision.')
-        if new['wiki_revision']<=old_rev:
+        if new['wiki_revision']<old_rev:
             result.append(row);continue
+        if new['wiki_revision']==old_rev:
+            # Category membership can be discovered independently of page revision.
+            old_members=row.get('wiki_categories',[]);new_members=new.get('wiki_categories',[])
+            if not isinstance(old_members,list) or not isinstance(new_members,list) or not all(isinstance(v,str) for v in old_members+new_members):raise ValueError('Invalid archive memberships.')
+            combined=sorted(set(old_members+new_members))
+            result.append({**row,'wiki_categories':combined} if combined!=sorted(set(old_members)) else row);continue
         # Only provider-owned metadata can replace existing values. Curated fields survive.
         merged={**new,**row}
         for key in ('pageid','wiki_revision','name','web_url','wiki_categories','description'):

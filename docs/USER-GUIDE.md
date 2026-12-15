@@ -387,3 +387,7 @@ Use `/guide` for the topic list and `/guide mining` (or cargo, salvage, medical,
 
 ### Acquisition recovery
 If an automated detail batch fails, the next attempt for that collection probes an individual record. A failed individual probe advances the rotation one record at a time; a successful attempt restores ordinary batches. Provider rate-limit deferrals preserve the cursor and recovery state. No failed record is marked as acquired. Coverage counts continue to show missing records.
+
+
+### Expanded character archive
+The MediaWiki character index includes eight explicitly reviewed supplementary categories covering species, faction and historical status, in addition to Characters and Mission Givers. Membership is source metadata, not a guarantee of a character's current location, availability, faction allegiance or encounter status. Existing records and curated fields remain protected. The Fauna index continues to collect the primary fauna category. See https://starcitizen.tools/Category:Characters and https://starcitizen.tools/Star_Citizen_Wiki:API . No recursive web crawl or full article collection is introduced.
