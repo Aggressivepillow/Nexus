@@ -146,6 +146,7 @@ class Window(QWidget):
         self.transition_enabled=QCheckBox('Track observation transitions (session only, in memory)');ol.addWidget(self.transition_enabled)
         self.transition_enabled.toggled.connect(self.toggle_transitions)
         button(ol,'Review recent observation transitions',self.review_transitions)
+        button(ol,'Inspect trusted telemetry descriptor (offline)',self.inspect_live_schema)
         button(ol,'Sample experimental local game telemetry',self.sample_live_telemetry)
         button(ol,'Start experimental live telemetry (one-hour session)',self.start_live_telemetry)
         button(ol,'Stop live telemetry',self.stop_live_telemetry,False)
@@ -840,9 +841,15 @@ class Window(QWidget):
         state=self.game_observations()
         parts=[]
         for item in state.observations:
-            if item.field in ('process','build','ship_class','shield_pct','hull_pct'):
+            if item.field in ('process','build','ship_class','shield_pct','hull_pct','hydrogen_fuel_pct','quantum_fuel_pct','landing_gear','landed','master_mode'):
                 parts.append(f'{item.field}: {item.value} ({item.source})')
         self.overlay_text.setText('Recognized observations; verify in game.\n'+('\n'.join(parts) if parts else 'No fresh recognized observations.'))
+
+    def inspect_live_schema(self):
+        from .live_telemetry import inspect_schema
+        path,_=QFileDialog.getOpenFileName(self,'Select trusted descriptor for offline inspection','','Descriptor sets (*.desc *.protoset *.pb)')
+        if path:
+            self.tabs.setCurrentIndex(0);self.run_job(lambda:inspect_schema(path))
 
     def sample_live_telemetry(self):
         from .live_telemetry import sample
