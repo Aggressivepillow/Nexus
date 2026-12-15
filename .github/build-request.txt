@@ -1,2 +1,2 @@
-Batch: industrial alternatives and crew workload graphical editors, shared validation-only paths, three regression tests
-Expected regression tests: 805
+Batch: independent written/spoken verbosity, graphical operation decision editor, GPU draft validation, five regressions
+Expected regression tests: 810
