@@ -57,11 +57,10 @@ def fetch_detail(category, identifier, version='', *, opener=None):
         raise ValueError('Returned identifier does not match requested identifier. Use the exact index ID.')
     if not isinstance(record.get(title), str) or not record[title].strip():
         raise ValueError('Missing record title.')
-    actual = record.get('version') or record.get('game_version')
-    if versioned and record.get('version') and record.get('game_version') and record['version']!=record['game_version']:
-        raise ValueError('Conflicting provider version fields.')
-    if versioned and actual is not None and actual != version:
-        raise ValueError('Returned version differs from requested patch.')
+    tags=[record[k] for k in ('version','game_version') if k in record and record[k] is not None]
+    if versioned and any(t!=version for t in tags):
+        raise ValueError('Returned version differs from requested patch or conflicts.')
+    actual=tags[0] if tags else None
     # Wrap the raw data; never execute HTML, fetch embedded URLs or infer observed version.
     row = {key: ident, title: record[title], 'provider': 'Star Citizen Wiki API',
            'api_url': url, 'retrieved_at': int(time.time()), 'detail': record}
@@ -180,10 +179,12 @@ def detail_coverage(kb, category, version=''):
         raise ValueError('Archive records do not have a game patch.')
     index = category.removesuffix('_details') + '_index'
     def identities(db, cat):
-        found = set();confirmed=set()
+        found = set();confirmed=set();scanned=0
         for n, (body,stored_version) in enumerate(db.execute('SELECT body,version FROM records WHERE category=?', (cat,)), 1):
             if n > MAX_INDEX_ROWS:
                 raise ValueError('Coverage scan exceeds record limit.')
+            scanned+=len(body.encode('utf-8'))
+            if scanned>LIMIT:raise ValueError('Coverage scan exceeds byte limit.')
             row = strict_small_json(body,max_depth=64)
             if not isinstance(row,dict):raise ValueError('Invalid indexed row.')
             if versioned and row.get('requested_version') != version:
@@ -192,10 +193,16 @@ def detail_coverage(kb, category, version=''):
             if type(ident) not in (str, int) or not str(ident).strip() or str(ident) in found:
                 raise ValueError('Invalid or duplicate indexed identity; audit first.')
             found.add(str(ident))
-            if cat==category and versioned:
-                actual=row.get('version') or row.get('game_version')
-                if actual and (actual!=version or stored_version!=version):raise ValueError('Detail version metadata mismatch; audit first.')
-                if actual==version:confirmed.add(str(ident))
+            if cat==category:
+                detail=row.get('detail')
+                if not isinstance(detail,dict) or type(detail.get(key)) not in (int,str) or str(detail[key])!=str(ident):
+                    raise ValueError('Detail identity metadata mismatch; audit first.')
+                if versioned:
+                    tags=[detail[k] for k in ('version','game_version') if k in detail and detail[k] is not None]
+                    outer=[row[k] for k in ('version','game_version') if k in row and row[k] is not None]
+                    if any(t!=version for t in tags+outer) or bool(tags)!=bool(outer) or (tags and stored_version!=version) or (not tags and stored_version not in ('Unknown','',None)):
+                        raise ValueError('Detail version metadata mismatch; audit first.')
+                    if tags:confirmed.add(str(ident))
         return found,confirmed
     with kb.connect() as db:
         db.execute('BEGIN')
