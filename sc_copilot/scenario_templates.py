@@ -26,6 +26,18 @@ TEMPLATES.update({'/cargo-basket':{'capacity':2,'budget':20,'fees':0,'items':[{'
 
 TEMPLATES['/engineering-timeline']={'baseline':{'power':10,'cooling':8,'seconds':1,'heat':2,'shield':20,'shield_max':100,'shield_regen':5,'systems':[{'name':'Example shield','power':3,'cooling':2,'condition':100,'requires':[],'shield':True}]},'stages':[{'name':'Example recovery','seconds':10,'power':None,'cooling':None,'conditions':{}}]}
 
+# Recent deterministic advisors use editable synthetic examples; no live claims.
+HISTORY={'patch':'replace-with-exact-patch','ship':'Example ship','location':'Example location','minutes':60,'max_loss':100,'min_attempts':3,'min_completion':60,'candidates':[{'activity':'salvage','confirmed':False}]}
+TEMPLATES.update({
+    '/industry-options':{'activity':'mining','patch':'replace-with-exact-patch','crew':1,'budget':100,'raw_capacity':10,'output_capacity':10,'materials':[{'name':'Example material','raw_scu':10}],'options':[{'name':'Example method','confirmed':False,'costs':10,'work':10,'travel':5,'handling':5,'processing':0,'outputs':{'Example material':{'yield_pct':50,'price':10,'demand_scu':10}}}]},
+    '/shield-stress':{'patch':'replace-with-exact-patch','seconds':10,'initial_pct':100,'events':[{'at':0,'damage':80},{'at':5,'damage':50}],'shields':[{'shield':'replace with exact shield name','capacity_pct':100,'regen_pct':100}]},
+    '/engineering-faults':{'patch':'replace-with-exact-patch','systems':[{'name':'Example power','condition':None,'minimum':50,'observed':'unknown','requires':[],'weight':2},{'name':'Example shield','condition':100,'minimum':50,'observed':'offline','requires':['Example power'],'weight':3}]},
+    '/crew-workload':{'minutes':60,'crew':[{'name':'Example pilot','skills':{'pilot':80},'equipment':[],'available':[[0,60]],'max_minutes':30,'rest':5}],'tasks':[{'name':'Example watch','role':'pilot','start':0,'end':30,'minimum':50,'equipment':[],'required':True,'priority':10}]},
+    '/history-recommend':HISTORY,
+    '/operation-decision':{'history':HISTORY,'profession':'salvage','checks':{},'fuel':{'remaining':None,'required':None,'reserve':None},'crew_roles':[]},
+    '/profession-check':{'profession':'salvage','patch':'replace-with-exact-patch','checks':{}},
+})
+
 def example(verb):
     obj=TEMPLATES.get(verb)
     return json.dumps(deepcopy(obj),indent=2,ensure_ascii=False) if obj is not None else ''
