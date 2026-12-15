@@ -1,3 +1,3 @@
-Batch: current activity and crew-role guidance, conditional event-driven suggestions, compact live observations ahead of verbose context
-Source: 450b2fefa219c2271abfca9fa21ff225c98069e1
-Expected regression tests: 609
+Batch: correlated EVA atmosphere, hull shield and fuel guidance with fresh-only regression coverage
+Source: 859138a9c94d22381b0d3ca6883b2af64024458f
+Expected regression tests: 611
