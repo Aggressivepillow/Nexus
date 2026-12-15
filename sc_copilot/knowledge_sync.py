@@ -14,7 +14,7 @@ from .market_schedule import discover_catalog, rotate, refresh
 
 TARGETS=('ships','locations','missions','lifeforms')+tuple('group:'+g for g in ITEM_GROUPS)+(
     'commodities_index','galactapedia_index','comm_links_index',
-    'commodities_details','galactapedia_details','comm_links_details','market')
+    'commodities_details','galactapedia_details','comm_links_details','market','blueprints_index')
 ARCHIVES={'lifeforms','galactapedia_index','comm_links_index','galactapedia_details','comm_links_details'}
 
 def apply_internal(kb, category, path, gate):

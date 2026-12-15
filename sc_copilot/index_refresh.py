@@ -7,6 +7,7 @@ from .delta import fingerprint,LIMIT
 from .provider_retry import RetryBudget
 
 INDEXES={'commodities_index':('commodities',True,'uuid','name'),
+         'blueprints_index':('blueprints',True,'uuid','name'),
          'galactapedia_index':('galactapedia',False,'id','title'),
          'comm_links_index':('comm-links',False,'id','title')}
 
@@ -35,13 +36,18 @@ def fetch_index(category,version='',*,opener=None,max_pages=200,pause=.25):
         if not payload['data']:raise ValueError('Empty index page; incomplete collection.')
         for record in payload['data']:
             if not isinstance(record,dict):raise ValueError('Invalid record.')
+            if category=='blueprints_index':
+                from .blueprint_knowledge import normalize
+                record=normalize(record)
             ident=record.get(id_key); name=record.get(name_key)
             if not isinstance(ident,(int,str)) or isinstance(ident,bool) or not str(ident).strip() or str(ident) in seen or not isinstance(name,str) or not name.strip():raise ValueError('Missing or duplicate index identity.')
             tags=[record[k] for k in ('version','game_version') if k in record and record[k] is not None]
-            if versioned and any(t!=version for t in tags):raise ValueError('Returned commodity version does not match request.')
+            if versioned and any(t!=version for t in tags):raise ValueError('Returned record version does not match request.')
             actual=tags[0] if tags else None
             # Metadata only, never replace original lore bodies or claim a patch for archival data.
             row={k:record[k] for k in (id_key,name_key,'slug','key','channel','category','series','created_at','web_url','rsi_url','api_url','link','tier','kind','density_g_per_cc','instability','resistance') if k in record}
+            if category=='blueprints_index':
+                row.update({k:record[k] for k in ('output','ingredients','dismantle_returns','craft_time_seconds','missions','unlocking_missions','tiers','is_default') if k in record})
             row['provider']='Star Citizen Wiki API';row['api_url']=row.get('api_url') or url
             if versioned:
                 row['requested_version']=version
