@@ -256,6 +256,10 @@ def command(kb, question):
         if verb=='/cached-trade-fuel-plan':
             from .trade_fuel_plan import command as trade_fuel_command
             return trade_fuel_command(kb,args)
+        if verb=='/knowledge-quality':
+            from .knowledge_quality import report
+            if len(args)!=1:raise ValueError('Use /knowledge-quality exact snapshot version.')
+            return report(kb,args[0])
         if verb=='/knowledge-coverage':
             from .coverage import coverage
             if len(args)!=1:raise ValueError('Use /knowledge-coverage exact snapshot version')
