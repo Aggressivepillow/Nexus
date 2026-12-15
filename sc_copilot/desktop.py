@@ -2242,9 +2242,13 @@ class Window(QWidget):
         if self.worker is not None or self.voice_worker is not None or self.recorder.stream is not None or self.reminder_worker is not None:
             self.voice_status.setText('Finish active operations before clearing memory.');return
         if QMessageBox.question(self,"Clear memory?","Delete local conversations, player preferences, saved gameplay context presets, operational lessons, in-memory monitoring debrief and voice training results, wake test statistics, ambient baseline, selected vocabulary and saved voice profiles? Hangar, inventory and separately recorded telemetry history are retained. Existing backups are unaffected.") != QMessageBox.StandardButton.Yes:return
-        from .operational_lessons import clear as clear_lessons
-        clear_lessons(self.kb)
-        self.kb.clear_history(); clear_preferences(self.kb); self.output.clear(); self.persona.setCurrentText("balanced"); self.performance.setCurrentText("light"); self.model_tools.setChecked(False); self.older_memory.setChecked(False)
+        if self.live_worker is not None or self.worker is not None or self.voice_worker is not None or self.recorder.stream is not None or self.reminder_worker is not None:
+            self.voice_status.setText('Operation started during confirmation; memory unchanged.');return
+        from .memory_state import clear_personal
+        try:clear_personal(self.kb)
+        except Exception as exc:
+            self.voice_status.setText('Memory clear failed; database changes rolled back: '+type(exc).__name__);return
+        self.output.clear(); self.persona.setCurrentText("balanced"); self.performance.setCurrentText("light"); self.model_tools.setChecked(False); self.older_memory.setChecked(False)
         for field in self.advanced_preferences.values():field.setChecked(False)
         self.private_conversation.setChecked(preferences(self.kb).get('private')=='on')
         from .model_policy import DEFAULTS as policy_defaults
@@ -2252,8 +2256,6 @@ class Window(QWidget):
         for key,field in self.resource_fields.items():field.setValue(int(policy_defaults[key]))
         self.reminder_session+=1;self.reminder_seen.clear()
         self.transition_tracker.reset();self.transition_history.clear();self.live_state.clear_gameplay_events();self.live_state.clear_debrief()
-        from .voice_profiles import delete as delete_voice_profiles
-        delete_voice_profiles(self.kb)
         self.clear_voice_vocabulary();self.training_result.clear();self.voice_rules.clear();self.transcription_rules=()
         self.voice_corrections.setChecked(False);self.voice_learning.setChecked(False);self.transcription_learning=False;self.training_candidates=()
         self.voice_profile_status.setText('Voice profiles and session rules cleared.')
