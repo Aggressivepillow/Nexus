@@ -48,7 +48,8 @@ class GameState:
             lines.append(f'{label}: {item.value} [{item.source}; {item.scope}{age}]')
         from .flight_fields import FIELDS
         from .equipment_fields import FIELDS as EQUIPMENT_FIELDS
-        for field in ('process','build','version_identifier','last_session_marker','ship_class','shield_pct','hull_pct',*FIELDS,*EQUIPMENT_FIELDS,'declared_ship','declared_location','declared_goal'):
+        from .actor_fields import FIELDS as ACTOR_FIELDS
+        for field in ('process','build','version_identifier','last_session_marker','ship_class','shield_pct','hull_pct',*FIELDS,*EQUIPMENT_FIELDS,*ACTOR_FIELDS,'declared_ship','declared_location','declared_goal'):
             if self.get(field) is None:lines.append(field+': unknown')
         lines.append('Actual location, combat status and installed equipment are not established by these sources. Fuel units and flight fields require in-game verification.')
         return '\n'.join(lines)
@@ -100,6 +101,10 @@ def compose(log=None,telemetry=None,declared=None,*,now=None):
             for field in EQUIPMENT_FIELDS:
                 value=values.get(field)
                 if valid_equipment(field,value):add(field,value,'experimental local telemetry',age,'latest frame; reported entries only, not complete inventory')
+            from .actor_fields import FIELDS as ACTOR_FIELDS,valid as valid_actor
+            for field in ACTOR_FIELDS:
+                value=values.get(field)
+                if valid_actor(field,value):add(field,value,'experimental local telemetry',age,'in-game actor; latest frame; units unverified')
         else:telemetry_status+='; no fresh frame'
     if isinstance(declared,dict):
         for field in ('ship','location','goal'):
