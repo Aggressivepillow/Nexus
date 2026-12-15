@@ -1,0 +1,7 @@
+# Integrated operation decision review
+
+Use /operation-decision followed by JSON in the native Planner. Supply history as the same object used by /history-recommend, profession as one matching supported candidate, checks as the profession readiness map, fuel as remaining/required/reserve in consistent player-entered units (null for unknown), and crew_roles as required local role labels.
+
+HOLD takes precedence when a profession check is blocked, entered fuel is insufficient, maintenance readings are below or at declared thresholds, or a required crew role is recently reported busy/offline. REVIEW REQUIRED identifies unresolved checks, missing exact-patch ship identity, unknown or deficient recorded stock resource margins, missing maintenance data or stale/ambiguous crew declarations. ENTERED CHECKS MATCHED means no such hold or review gate was raised, not actual readiness. Historical screening is a separate read snapshot and never overrides operational gates; it can withhold economic leads independently. Active mission and expedition counts are advisory notes, not conflict detection.
+
+Manual maintenance records do not carry a verified patch or freshness guarantee. Fuel arithmetic does not validate a route, tank or unit. Stock data does not establish installed equipment. Required roles are declared, not inferred. No live telemetry, current mission eligibility, actual availability or departure authority is established. No network request, database write or game action.
