@@ -217,6 +217,10 @@ class LiveState:
     def observation(self):
         with self.lock:return self.status,dict(self.values),self.received
 
+    def lesson_candidates(self):
+        with self.lock:
+            return self.debrief.lesson_candidates()
+
     def session_debrief(self):
         with self.lock:
             return self.debrief.report()
