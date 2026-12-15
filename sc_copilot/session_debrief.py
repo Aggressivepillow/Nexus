@@ -24,6 +24,24 @@ class Debrief:
             self.metrics[field][0]+=1
             self.metrics[field][1]+=int(v<=threshold)
 
+    def lesson_candidates(self):
+        """Propose bounded historical checks, never infer cause or future outcome."""
+        candidates=[]
+        checks=(
+            ('hull_pct','engineering','Hull','Review repair options and verify hull readings before departure.'),
+            ('shield_pct','engineering','Shield','Review shield indicators and recovery conditions.'),
+            ('hydrogen_fuel_pct','navigation','Hydrogen fuel','Verify hydrogen fuel and refueling options before travel.'),
+            ('quantum_fuel_pct','navigation','Quantum fuel','Verify quantum fuel and intended route before departure.'),
+        )
+        for field,topic,label,guidance in checks:
+            present,low=self.metrics[field]
+            if present<3 or low<2:continue
+            note=(f'Prior experimental monitoring: {label} was at/below the application advisory threshold in '
+                  f'{low}/{present} usable frame receipts ({self.frames} total). {guidance} '
+                  'Historical observations only; identity, cause and current condition unknown.')
+            candidates.append((topic,note))
+        return tuple(candidates)
+
     def report(self):
         if not self.frames:return 'Monitoring debrief: no accepted frame receipts.'
         lines=[f'Monitoring debrief: {self.frames} accepted frame receipts; {self.last-self.first:.1f}s between first and last receipt.',
