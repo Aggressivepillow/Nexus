@@ -34,6 +34,7 @@ class GameState:
     log_status: str
     telemetry_status: str
     generation: int|None
+    telemetry_received: float|None=None
 
     def get(self,field):
         return next((item for item in self.observations if item.field==field),None)
@@ -59,7 +60,7 @@ def elapsed(stamp,now,ttl):
 def compose(log=None,telemetry=None,declared=None,*,now=None):
     now=time.monotonic() if now is None else now
     if type(now) not in (int,float) or not math.isfinite(now):raise ValueError('Invalid monotonic time.')
-    observations=[];generation=None;log_status='disabled or stale';telemetry_status='disabled'
+    observations=[];generation=None;telemetry_received=None;log_status='disabled or stale';telemetry_status='disabled'
     def add(field,value,source,age,scope):
         observations.append(Observation(field,value,source,age,scope))
     if isinstance(log,LogState):
@@ -82,6 +83,7 @@ def compose(log=None,telemetry=None,declared=None,*,now=None):
         telemetry_status,values,received=telemetry
         age=elapsed(received,now,TELEMETRY_TTL)
         if age is not None:
+            telemetry_received=received
             ship=values.get('ship_class')
             if isinstance(ship,str) and re.fullmatch(r'[A-Za-z0-9_./-]{1,100}',ship):
                 add('ship_class',ship,'experimental local telemetry',age,'latest frame; compatibility unverified')
@@ -99,4 +101,4 @@ def compose(log=None,telemetry=None,declared=None,*,now=None):
             value=declared.get(field)
             if isinstance(value,str) and value.strip() and len(value)<=200 and not any(ord(c)<32 for c in value):
                 add('declared_'+field,value.strip(),'player declaration',None,'not live verified')
-    return GameState(tuple(observations),log_status,telemetry_status,generation)
+    return GameState(tuple(observations),log_status,telemetry_status,generation,telemetry_received)
