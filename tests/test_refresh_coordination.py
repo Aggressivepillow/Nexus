@@ -1,5 +1,6 @@
 import io
 import sqlite3
+from contextlib import closing
 import tempfile
 import unittest
 from pathlib import Path
@@ -38,7 +39,7 @@ class RefreshCoordinationTests(unittest.TestCase):
         self.assertEqual(coordinated(self.kb,lambda:self.read(self.wiki)),b'ok')
     def test_invalid_header_uses_conservative_cooldown(self):
         self.limited('invalid')
-        with sqlite3.connect(path_for(self.kb)) as db:
+        with closing(sqlite3.connect(path_for(self.kb))) as db:
             self.assertEqual(remaining(db,'wiki-api',1000),900)
     def test_conflicting_worker_does_not_run(self):
         coordinated(self.kb,lambda:'setup')
@@ -64,5 +65,5 @@ class RefreshCoordinationTests(unittest.TestCase):
             try:self.read(self.uex)
             except RateLimited:return 'cache retained'
         self.assertEqual(coordinated(self.kb,caught),'cache retained')
-        with sqlite3.connect(path_for(self.kb)) as db:
+        with closing(sqlite3.connect(path_for(self.kb))) as db:
             self.assertEqual(remaining(db,'uex',1000),120)
