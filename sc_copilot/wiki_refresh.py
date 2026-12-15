@@ -15,7 +15,7 @@ def matches_version(row,version):
 
 def fetch_vehicles(version,*,opener=None,max_pages=100,pause=0.25):
     if not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9.\-]{0,79}',version):raise ValueError('Enter an exact Wiki game-version code.')
-    opener=opener or urllib.request.build_opener(NoRedirect())
+    opener=opener or urllib.request.build_opener(NoRedirect(),urllib.request.ProxyHandler({}))
     seen=set(); rows=[]; total_bytes=0; last=None; total=None
     for page in range(1,max_pages+1):
         params={'version':version,'page[number]':page,'page[size]':50,'include':'ports,hardpoints','sort':'name'}
@@ -67,7 +67,7 @@ def fetch_category(category,version,*,opener=None,max_pages=200,pause=0.25):
     elif re.fullmatch(r'items_[A-Za-z0-9_]{1,80}',category):
         endpoint='items';kind=category[6:];params['filter[type]']=kind
     else:raise ValueError('Supported: ships, locations, missions or exact items_TYPE category.')
-    opener=opener or urllib.request.build_opener(NoRedirect());rows=[];seen=set();last=total=None;size=0
+    opener=opener or urllib.request.build_opener(NoRedirect(),urllib.request.ProxyHandler({}));rows=[];seen=set();last=total=None;size=0
     for page in range(1,max_pages+1):
         params['page[number]']=page
         req=urllib.request.Request('https://api.star-citizen.wiki/api/'+endpoint+'?'+urlencode(params),headers={'Accept':'application/json','User-Agent':'SC-CoPilot/preview'})
@@ -116,7 +116,7 @@ def export_categories_delta(kb,categories,version,destination,*,opener=None):
 
 def discover_default_version(*,opener=None):
     """Provider default, not necessarily the player's live game build."""
-    opener=opener or urllib.request.build_opener(NoRedirect())
+    opener=opener or urllib.request.build_opener(NoRedirect(),urllib.request.ProxyHandler({}))
     req=urllib.request.Request('https://api.star-citizen.wiki/api/game-versions?'+urlencode({'filter[is_default]':1,'page[size]':10}),headers={'Accept':'application/json','User-Agent':'SC-CoPilot/preview'})
     with opener.open(req,timeout=15) as response:raw=response.read(1024*1024+1)
     if len(raw)>1024*1024:raise ValueError('Version response exceeds limit.')
