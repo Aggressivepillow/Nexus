@@ -1,0 +1,35 @@
+import unittest
+from sc_copilot.game_state import compose,LogState
+from sc_copilot.gameplay_events import Event
+from sc_copilot.activity_advisor import activity,event_advice,compact_context
+
+class ActivityTests(unittest.TestCase):
+    def test_current_activity_and_role(self):
+        state=compose(telemetry=('Receiving frames',{'actor_locomotion':'ACTOR_LOCOMOTION_STATE_SEATED','actor_crew_role':'ACTOR_CREW_ROLE_PILOT'},100),now=101)
+        self.assertIn('Pilot role:',activity(state))
+        self.assertIn('Seated:',activity(state))
+        eva=compose(telemetry=('Receiving frames',{'actor_locomotion':'ACTOR_LOCOMOTION_STATE_EVA','actor_crew_role':'ACTOR_CREW_ROLE_PILOT','environment_breathable':False},100),now=101)
+        self.assertIn('EVA:',activity(eva))
+        self.assertIn('current station not established',activity(eva))
+        self.assertIn('Atmosphere flag false',activity(eva))
+        self.assertNotIn('Pilot role:',activity(eva))
+        self.assertIn('Activity unknown',activity(compose(now=105)))
+
+    def test_conditional_receipt_advice(self):
+        down=Event('GAME_EVENT_TYPE_ACTOR_DOWNED',100)
+        dead=Event('GAME_EVENT_TYPE_ACTOR_DEAD',97)
+        future=Event('GAME_EVENT_TYPE_ACTOR_SPAWN',105)
+        result=event_advice((down,down,dead,future),101)
+        self.assertEqual(len(result),1)
+        self.assertIn('identity/current state unknown',result[0])
+        self.assertIn('If this concerned your character',result[0])
+
+    def test_compact_context_prioritizes_build_and_activity(self):
+        log=LogState(100,'StarCitizen.exe observed',100,'readable',1,'12345678',None,None,None)
+        state=compose(log,('Receiving frames',{'ship_class':'Example','shield_pct':75,'actor_locomotion':'ACTOR_LOCOMOTION_STATE_EVA'},100),now=101)
+        result=compact_context(state)
+        self.assertIn('build ID: 12345678',result)
+        self.assertIn('shield_pct: 75',result)
+        self.assertIn('EVA:',result)
+        self.assertLess(len(result),700)
+        self.assertNotIn('EVA:',compact_context(compose(now=105)))
