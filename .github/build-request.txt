@@ -1,2 +1,3 @@
-Batch: mission-only versus cached commodity round-trip planner; shared capital, recorded fuel reserve, handling and deadline constraints; native catalog; five regressions
-Expected regression tests: 729
+Batch: 17 structured profession workflows, explicit player-confirmed readiness assessment, expanded ship operational plans and activity ledger, five regressions
+Source: 3c96818ca9bb6a527f2f47079b904d3598718306
+Expected regression tests: 734
