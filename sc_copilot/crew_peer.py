@@ -12,6 +12,11 @@ from .operations import label,tables as plan_tables
 from .fleet_tools import tables
 
 PORT=29423
+BOARD_DOMAIN=b'SC-COPILOT-CREW-BOARD-V2\x00'
+
+def signed_body(body,group):
+    # Bind the signature to its protocol and group, not just to the JSON bytes.
+    return BOARD_DOMAIN+hashlib.sha256(dec(group)).digest()+body
 
 def enc(b):return base64.urlsafe_b64encode(b).decode('ascii')
 def dec(s):return decode_key(s)
@@ -35,7 +40,7 @@ def packet(kb,private,group,sender,*,share_objectives=False):
         if len(objectives)>50:raise ValueError('Shared objective limit reached')
         payload['objectives']=objectives
     body=json.dumps(payload,ensure_ascii=False,allow_nan=False).encode()
-    token=cipher(group).encrypt(key.sign(body)+body)
+    token=cipher(group).encrypt(key.sign(signed_body(body,group))+body)
     if len(token)>MAX_PACKET:raise ValueError('Packet too large')
     return token
 
@@ -44,7 +49,7 @@ def accept(kb,token,group,public):
     rawkey=dec(public)
     try:
         raw=cipher(group).decrypt(token,ttl=TTL)
-        Ed25519PublicKey.from_public_bytes(rawkey).verify(raw[:64],raw[64:])
+        Ed25519PublicKey.from_public_bytes(rawkey).verify(raw[:64],signed_body(raw[64:],group))
         body=strict_small_json(raw[64:].decode("utf-8"))
     except (InvalidSignature,InvalidToken,ValueError,UnicodeError,RecursionError) as exc:raise ValueError('Invalid signature, key, or expired packet') from exc
     if not isinstance(body,dict) or set(body) not in ({'sender','created','crew'},{'sender','created','crew','objectives'}):raise ValueError('Invalid packet')
@@ -153,7 +158,12 @@ def purge_expired(kb):
 def address(host):
     ip=ipaddress.IPv4Address(host)
     if not (ip.is_loopback or any(ip in ipaddress.IPv4Network(n) for n in ('10.0.0.0/8','172.16.0.0/12','192.168.0.0/16'))):raise ValueError('Use a specific private IPv4 or loopback address')
+    if ip.is_unspecified or ip==ipaddress.IPv4Address('255.255.255.255'):raise ValueError('Use a specific host address')
     return str(ip)
+
+def validate_port(port):
+    if type(port) is not int or not 1<=port<=65535:raise ValueError('Port must be 1–65535.')
+    return port
 
 def read_exact(sock,n,deadline):
     out=bytearray()
@@ -178,7 +188,8 @@ def verify_receipt(token,signature,public):
 
 
 def send(host,token,port=PORT,*,receiver_public=None):
-    if not 0<len(token)<=MAX_PACKET:raise ValueError('Invalid packet size')
+    if not isinstance(token,bytes) or not 0<len(token)<=MAX_PACKET:raise ValueError('Invalid packet size')
+    validate_port(port)
     if receiver_public is not None:dec(receiver_public)
     with socket.create_connection((address(host),port),timeout=10) as s:
         s.sendall(struct.pack('!I',len(token))+token)
@@ -190,7 +201,8 @@ def send(host,token,port=PORT,*,receiver_public=None):
 
 def receive(kb,host,group,public,port=PORT,timeout=20,*,receiver_private=None):
     # Validate key inputs before opening the listener.
-    cipher(group);dec(public)
+    cipher(group);dec(public);validate_port(port)
+    if type(timeout) not in (int,float) or not 0<timeout<=600:raise ValueError('Listener timeout must be within 600 seconds.')
     if receiver_private is not None:dec(receiver_private)
     with socket.socket(socket.AF_INET,socket.SOCK_STREAM) as listener:
         listener.settimeout(timeout);listener.bind((address(host),port));listener.listen(1)
