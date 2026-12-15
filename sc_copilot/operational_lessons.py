@@ -22,8 +22,10 @@ def relevant(kb,question,profile):
         return []
     tokens={w for w in words(question+' '+profile.get('goal','')) if len(w)>=3}
     if not tokens:return []
+    from .memory_state import private
     with kb.connect() as db:
-        if not exists(db):return []
+        db.execute('BEGIN')
+        if private(db) or not exists(db):return []
         rows=db.execute('SELECT id,topic,note FROM operational_lessons ORDER BY id DESC LIMIT ?', (LIMIT,)).fetchall()
     ranked=[]
     for ident,topic,note in rows:
