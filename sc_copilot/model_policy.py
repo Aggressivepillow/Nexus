@@ -1,5 +1,6 @@
 """Estimated resource policy; no claim of reserved memory or guaranteed GPU placement."""
 import re
+import math
 from .core import NoRedirect,strict_small_json
 import urllib.request
 
@@ -28,6 +29,7 @@ def choose(profile,available,devices,models,cpu=None):
     if workload not in ('gameplay','desktop') or maximum not in MODES:raise ValueError('Invalid managed workload')
     cap=min(MODES.index(maximum),2 if workload=='gameplay' else 4)
     if cpu is not None:
+        if type(cpu) not in (int,float) or not math.isfinite(cpu) or not 0<=cpu<=100:return None,'invalid CPU sample'
         if cpu>=95:cap=min(cap,1)
         elif cpu>=85:cap=min(cap,2)
     reserve=int(p['ram_reserve'])*GIB
@@ -40,18 +42,28 @@ def choose(profile,available,devices,models,cpu=None):
     device=matches[0] if len(matches)==1 else None
     # Prefer measured DXGI capacity; configured capacity is only an upper bound.
     actual=device.get('capacity_bytes') if device else None
-    if actual is not None:vram=min(vram,actual)
-    gpu_free=max(0,vram-device['dedicated_used_bytes']-vreserve) if device and device['dedicated_used_bytes'] is not None else None
-    if device and device['busiest_engine_percent'] is not None and device['busiest_engine_percent']>=90:
+    if actual is not None:
+        if type(actual) is not int or actual<=0:return None,'invalid adapter capacity'
+        vram=min(vram,actual)
+    used=device.get('dedicated_used_bytes') if device else None
+    util=device.get('busiest_engine_percent') if device else None
+    if device and (device.get('software') is True or (used is not None and (type(used) is not int or not 0<=used<=(actual if actual is not None else vram)))):
+        return None,'invalid or non-hardware adapter sample'
+    if util is not None and (type(util) not in (int,float) or not math.isfinite(util) or not 0<=util<=100):
+        return None,'invalid adapter engine sample'
+    gpu_free=max(0,vram-used-vreserve) if device and used is not None else None
+    if device and util is not None and util>=90:
         cap=min(cap,1)
-    if available is None or available<=reserve:return None,'RAM headroom unavailable or below reservation'
+    if workload=='gameplay' and device and util is None:
+        return None,'AI GPU engine pressure unavailable'
+    if type(available) is not int or available<=reserve:return None,'RAM headroom unavailable or below reservation'
     ram_free=available-reserve
     hybrid=workload=='desktop' and p['hybrid']=='on'
     layers=int(p['gpu_layers']);threads=int(p['cpu_threads'])
     if vreserve>=vram:return None,'GPU reservation must be below configured capacity'
     for mode in reversed(MODES[1:cap+1]):
         name,estimate=MODELS[mode]
-        if name not in models:continue
+        if name not in models or type(models[name]) is not int or not 0<models[name]<=2**44:continue
         need=max(estimate*GIB,models[name]+2*GIB)
         if need>ram_free:continue
         if gpu_free is not None and need<=gpu_free and layers!=0:
