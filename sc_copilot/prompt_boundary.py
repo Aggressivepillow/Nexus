@@ -4,11 +4,17 @@ import unicodedata
 
 def untrusted(value):
     """Serialize data with visible escapes for chat-template delimiters and controls."""
-    raw=json.dumps(value,ensure_ascii=False,separators=(',',':'))
-    return ''.join(
-        '\\u%04x'%ord(c) if c in '<>[]' or unicodedata.category(c) in ('Cc','Cf','Zl','Zp') else c
-        for c in raw
-    )
+    if isinstance(value,str):
+        raw=json.dumps(value,ensure_ascii=False)
+        return ''.join(
+            '\\u%04x'%ord(c) if c in '<>[]' or unicodedata.category(c) in ('Cc','Cf','Zl','Zp') else c
+            for c in raw
+        )
+    if isinstance(value,dict):
+        return '{'+','.join(untrusted(k)+':'+untrusted(v) for k,v in value.items())+'}'
+    if isinstance(value,(tuple,list)):
+        return '['+','.join(untrusted(v) for v in value)+']'
+    return json.dumps(value,allow_nan=False)
 
 def valid_argument(value):
     return (isinstance(value,str) and 1<=len(value)<=100 and bool(value.strip())
