@@ -1248,14 +1248,20 @@ class Window(QWidget):
         if self.worker is not None or self.recorder.stream is not None or (self.voice_worker and self.voice_worker.isRunning()) or self.wake_armed:return
         from .configuration_qt import ConfigurationEditor
         ConfigurationEditor(self.kb,self).exec()
+    def full_import_blocked(self):
+        if self.pending_delta is not None or self.pending_acquisition is not None:
+            self.diagnostics.setPlainText('Cancel queued knowledge updates before full replacement.');return True
+        return False
+
     def download_knowledge(self):
         from .acquisition import download_snapshot
         url,ok=QInputDialog.getText(self,'Snapshot source','Trusted HTTPS .zip or .json URL (no credentials):')
         if not ok:return
         digest,ok=QInputDialog.getText(self,'Verify source','Independently trusted SHA-256:')
         if not ok:return
-        if QMessageBox.question(self,'Download and replace knowledge?','This makes an internet request and replaces knowledge records only after checksum verification. Continue?')!=QMessageBox.StandardButton.Yes:return
-        self.run_job(lambda:f'Verified snapshot imported: {download_snapshot(self.kb,url.strip(),digest.strip())} records.',self.diagnostics.setPlainText)
+        if QMessageBox.question(self,'Download and replace knowledge?','This makes an internet request, verifies the snapshot and creates a complete private recovery backup before replacing knowledge and rollback history. Continue?',QMessageBox.StandardButton.Yes|QMessageBox.StandardButton.No,QMessageBox.StandardButton.No)!=QMessageBox.StandardButton.Yes:return
+        if self.full_import_blocked():return
+        self.run_job(lambda:download_snapshot(self.kb,url.strip(),digest.strip(),recoverable=True),self.diagnostics.setPlainText)
     def check_model(self):
         from .acquisition import model_readiness
         model=self.model.text().strip()
@@ -2184,8 +2190,7 @@ class Window(QWidget):
         digest,ok=QInputDialog.getText(self,'Verify snapshot','Same independently trusted SHA-256 used for preview:')
         if not ok:return
         if QMessageBox.question(self,'Replace knowledge?','Replace all current knowledge and category rollback history? A complete private database recovery copy will be created first. Import retains player records; full recovery restores them to backup time. Preview the snapshot first if not already reviewed.',QMessageBox.StandardButton.Yes|QMessageBox.StandardButton.No,QMessageBox.StandardButton.No)!=QMessageBox.StandardButton.Yes:return
-        if self.pending_delta is not None or self.pending_acquisition is not None:
-            self.diagnostics.setPlainText('Cancel queued knowledge updates before full replacement.');return
+        if self.full_import_blocked():return
         def work():
             try:return replace(self.kb,path,digest.strip())
             except (ValueError,OSError) as exc:return 'Snapshot import failed: '+str(exc)[:500]
@@ -2259,9 +2264,10 @@ class Window(QWidget):
             from .voice_review import reply_for_speech
             self.speak(reply_for_speech(text,self.verbosity_fields['speech_verbosity'].currentText()))
     def import_kb(self):
-        path,_=QFileDialog.getOpenFileName(self,'Import snapshot','','Knowledge (*.json *.zip)')
-        if path and QMessageBox.question(self,'Replace knowledge?','Import this trusted local snapshot without an independently verified checksum? Existing knowledge and rollback history will be replaced; player data is retained.')==QMessageBox.StandardButton.Yes:
-            self.run_job(lambda: f'Imported {self.kb.ingest(path)} records.')
+        # Retire the legacy unverified desktop replacement route; preserve one reviewed path.
+        self.tabs.setCurrentIndex(3)
+        self.verified_import()
+
     def find_log(self):
         paths=discover_logs()
         if not paths:
