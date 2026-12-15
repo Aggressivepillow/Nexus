@@ -85,6 +85,7 @@ def remote_boards(kb):
     for sender,created,body in rows:
         lines.append(f'{sender}: {stamp(created)}')
         if now-created>TTL:lines.append('Expired; readiness unknown.');continue
+        if created>now:lines.append('Future timestamp; review clock before trusting board.');continue
         for r in json.loads(body):
             observed=r.get("observed")
             state=r["state"] if observed is not None and 0<=now-observed<=TTL else None
