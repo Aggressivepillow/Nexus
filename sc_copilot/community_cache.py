@@ -36,10 +36,20 @@ def save_quotes(kb,commodity,rows,now=None):
         existing=db.execute('SELECT fetched FROM market_cache WHERE commodity=?',(commodity,)).fetchone()
         if existing and existing[0]>now:raise ValueError('Newer cache already exists; prior cache retained.')
         db.execute('INSERT OR REPLACE INTO market_cache VALUES (?,?,?)',(commodity,now,json.dumps(normalized,allow_nan=False)))
+        from .market_history import record
+        record(db,commodity,normalized,now)
     return f'Saved {len(normalized)} UEX reported quotes locally. Cache expires for estimates in 60 minutes; report timestamps may be older.'
 
 
 def command(kb,verb,args):
+    if verb=='/market-history':
+        if len(args)!=5:raise ValueError('Use /market-history commodity | exact patch | terminal | buy/sell | days.')
+        from .market_history import trend
+        return trend(kb,*args[:4],number(args[4],1,90))
+    if verb=='/market-history-clear':
+        if args:raise ValueError('Use /market-history-clear without arguments.')
+        from .market_history import clear
+        return clear(kb)
     if verb=='/cached-trade-shortlist':
         if len(args)!=5:raise ValueError('Use /cached-trade-shortlist exact patch | capacity | budget | fees | maximum source age minutes.')
         from .trade_shortlist import shortlist
