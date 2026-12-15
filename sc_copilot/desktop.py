@@ -94,6 +94,7 @@ class Window(QWidget):
         self.noise_capture=False;self.noise_reference=None;self.noise_device=None;self.recording_device=None
         self.voice_terms=[];self.transcription_hints=False
         self.voice_rules=[];self.transcription_rules=()
+        self.training_candidates=();self.transcription_learning=False
         self.speech = QProcess(self); self.speech.started.connect(self.send_speech)
         self.speech.errorOccurred.connect(lambda _: self.voice_status.setText('Speech engine failed.'))
         self.speech.finished.connect(self.speech_finished)
@@ -406,6 +407,8 @@ class Window(QWidget):
         self.voice_corrections=QCheckBox('Suggest reviewed text corrections (never auto-submit)');tl.addWidget(self.voice_corrections)
         button(tl,'Add transcription correction',self.add_voice_correction)
         button(tl,'Review / remove correction',self.remove_voice_correction)
+        self.voice_learning=QCheckBox('Offer learning from manually edited voice transcripts (never auto-submit)');tl.addWidget(self.voice_learning)
+        button(tl,'Review latest training correction candidate',self.review_training_candidate)
         self.voice_profile_status=QLabel('Unsaved session profile. No correction rules.');self.voice_profile_status.setWordWrap(True);tl.addWidget(self.voice_profile_status)
         profile_row=QHBoxLayout();tl.addLayout(profile_row)
         button(profile_row,'Save voice profile',self.save_voice_profile)
@@ -1562,12 +1565,23 @@ class Window(QWidget):
         if not ok:return
         replacement,ok=QInputDialog.getText(self,'Replacement phrase','Enter the intended Star Citizen phrase:')
         if not ok:return
+        self.approve_voice_rule(source.strip(),replacement.strip())
+
+    def approve_voice_rule(self,source,replacement):
         from .voice_profiles import validate
         try:_,rules=validate(self.voice_terms,[*self.voice_rules,(source.strip(),replacement.strip())])
         except ValueError as exc:self.voice_profile_status.setText(str(exc));return
         if QMessageBox.question(self,'Approve correction?',source.strip()+' → '+replacement.strip()+'\\nApply only as a reviewable suggestion?',QMessageBox.StandardButton.Yes|QMessageBox.StandardButton.No,QMessageBox.StandardButton.No)!=QMessageBox.StandardButton.Yes:return
         self.voice_rules=list(rules)
         self.voice_profile_status.setText(f'Unsaved session profile: {len(self.voice_rules)} correction rules.')
+
+    def review_training_candidate(self):
+        if not self.voice_profile_idle():return
+        if not self.training_candidates:
+            self.voice_profile_status.setText('No eligible correction candidate from the latest training trial.');return
+        source,replacement=self.training_candidates[0]
+        self.approve_voice_rule(source,replacement)
+        self.training_candidates=()
 
     def remove_voice_correction(self):
         if not self.voice_profile_idle() or not self.voice_rules:return
@@ -1647,6 +1661,7 @@ class Window(QWidget):
         self.disarm_conversation()
         self.begin_recording()
         if self.recorder.stream is not None:
+            self.training_candidates=()
             self.training_reference=self.training_phrase.currentText()
             self.training_result.setPlainText('Recording training phrase; stop to score (30 seconds maximum).')
         else:self.training_result.setPlainText(self.voice_status.text())
@@ -1694,11 +1709,12 @@ class Window(QWidget):
         terms=tuple(self.voice_terms)+BASE if self.voice_hints.isChecked() else ()
         self.transcription_hints=bool(terms)
         self.transcription_rules=tuple(self.voice_rules) if self.voice_corrections.isChecked() else ()
+        self.transcription_learning=self.voice_learning.isChecked() and not self.private_conversation.isChecked() and preferences(self.kb).get('private')!='on'
         if reference is not None:
-            from .voice_training import evaluate
+            from .voice_training import evaluate_trial
             self.training_result.setPlainText('Scoring locally…')
             baseline=self.noise_reference if self.recording_device==self.noise_device else None
-            self.voice_worker=Worker(lambda:evaluate(self.transcriber,pcm,path,reference,cpu_threads=threads,vocabulary=terms,baseline=baseline))
+            self.voice_worker=Worker(lambda:json.dumps(evaluate_trial(self.transcriber,pcm,path,reference,cpu_threads=threads,vocabulary=terms,baseline=baseline),ensure_ascii=False))
             self.voice_worker.done.connect(self.show_training_result)
         else:
             self.voice_worker=Worker(lambda:self.transcriber.transcribe_review(pcm,path,cpu_threads=threads,vocabulary=terms))
@@ -1707,8 +1723,19 @@ class Window(QWidget):
 
     def show_training_result(self,text):
         if self.transcript_gate.current(self.transcription_generation) and self.isVisible():
-            self.training_result.setPlainText(text)
-            self.voice_status.setText('Voice training trial finished. No question submitted.')
+            self.training_candidates=()
+            try:
+                from .voice_profiles import validate
+                trial=json.loads(text)
+                if not isinstance(trial,dict) or set(trial)!={'report','candidates'} or not isinstance(trial['report'],str) or len(trial['report'])>10000 or not isinstance(trial['candidates'],list) or len(trial['candidates'])>1:raise ValueError('Invalid training result.')
+                _,self.training_candidates=validate((),trial['candidates'])
+                report=trial['report']
+                if self.training_candidates:report+='\nCorrection candidate available: use Review latest training correction candidate.'
+                self.training_result.setPlainText(report)
+                self.voice_status.setText('Voice training trial finished. No question submitted.')
+            except (ValueError,TypeError):
+                self.training_result.setPlainText('Training trial failed or returned an invalid result.')
+                self.voice_status.setText('Training trial ended. No question submitted.')
     def release_voice_worker(self):
         worker=self.voice_worker; self.voice_worker=None
         current=self.transcript_gate.current(self.transcription_generation);self.transcription_generation=None
@@ -1722,7 +1749,7 @@ class Window(QWidget):
             elif self.isVisible():self.review_voice_text(text)
     def transcript(self,text):
         if not self.transcript_gate.current(self.transcription_generation):return
-        auto=self.wake_capture and self.conversation_deadline>time.monotonic() and not self.transcription_hints and not self.transcription_rules;self.wake_capture=False
+        auto=self.wake_capture and self.conversation_deadline>time.monotonic() and not self.transcription_hints and not self.transcription_rules and not self.transcription_learning;self.wake_capture=False
         if text.startswith('Operation failed:'):self.disarm_conversation();self.voice_status.setText(text); return
         from .voice_review import auto_allowed,decode_review
         try:text,warnings=decode_review(text)
@@ -1733,6 +1760,7 @@ class Window(QWidget):
         if not self.isVisible():return
         if auto_allowed(text,self.question.text(),armed=auto,visible=True,busy=self.worker is not None):
             self.pending_voice=text;self.voice_status.setText('Hands-free question recognized; submitting locally.');return
+        original=text
         if self.transcription_rules:
             from .voice_profiles import corrected
             suggested=corrected(text,self.transcription_rules)
@@ -1740,6 +1768,15 @@ class Window(QWidget):
                 edited,ok=QInputDialog.getMultiLineText(self,'Review correction suggestion','Original: '+text+'\\nReview or edit the suggested transcription. Cancel to discard.',suggested)
                 if not ok:return
                 text=edited
+        if self.transcription_learning and self.voice_learning.isChecked() and not self.private_conversation.isChecked() and preferences(self.kb).get('private')!='on':
+            edited,ok=QInputDialog.getMultiLineText(self,'Review voice transcript for learning','Correct only recognition errors. Approved suggestions are session-only until you explicitly save a voice profile.',text)
+            if not ok or not self.transcript_gate.current(self.transcription_generation):return
+            if not isinstance(edited,str) or len(edited)>4000:return
+            from .voice_learning import propose
+            for source,replacement in propose(original,edited):
+                self.approve_voice_rule(source,replacement)
+            if not self.transcript_gate.current(self.transcription_generation):return
+            text=edited
         self.review_voice_text(text)
         if warnings:self.voice_status.setText('Recognition uncertain: '+', '.join(warnings)+'. Review before sending.')
 
@@ -2190,7 +2227,8 @@ class Window(QWidget):
         from .voice_profiles import delete as delete_voice_profiles
         delete_voice_profiles(self.kb)
         self.clear_voice_vocabulary();self.training_result.clear();self.voice_rules.clear();self.transcription_rules=()
-        self.voice_corrections.setChecked(False);self.voice_profile_status.setText('Voice profiles and session rules cleared.')
+        self.voice_corrections.setChecked(False);self.voice_learning.setChecked(False);self.transcription_learning=False;self.training_candidates=()
+        self.voice_profile_status.setText('Voice profiles and session rules cleared.')
         self.clear_noise_calibration();self.reset_wake_trials()
         self.disarm_conversation();self.stop_speech()
     def closeEvent(self,event):
