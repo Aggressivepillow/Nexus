@@ -163,6 +163,9 @@ def command(kb, question):
         from .planner_catalog import help_text
         return help_text(tail.strip())
     try:
+        from .operational_lessons import command as lesson_command
+        result=lesson_command(kb,verb,args)
+        if result is not None:return result
         from .crew_objectives import command as objective_command
         result=objective_command(kb,verb,args)
         if result is not None:return result
