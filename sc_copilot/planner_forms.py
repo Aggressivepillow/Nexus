@@ -13,7 +13,7 @@ from .crew_qt import CrewEditor
 from .practice_compare import validate as validate_practice, METRICS
 
 TIMELINE_FIELDS=('power','cooling','seconds','heat','shield','shield_max','shield_regen')
-SUPPORTED=('/cargo-basket','/repair-plan','/repair-material-plan','/ccu-chain','/cargo-risk','/engineering-timeline','/practice-compare','/shield-stress','/engineering-faults','/history-recommend')
+SUPPORTED=('/cargo-basket','/repair-plan','/repair-material-plan','/ccu-chain','/cargo-risk','/engineering-timeline','/practice-compare','/shield-stress','/engineering-faults','/history-recommend','/industry-options','/crew-workload')
 
 REPAIR_NUMBERS=('condition','minimum','wear_per_hour','hours','repair_to','repair_minutes','materials','weight')
 CARGO_FIELDS=('name','buy','sell','stock','demand')
@@ -38,8 +38,16 @@ class PlannerForm(QDialog):
         if verb in ('/shield-stress','/engineering-faults','/history-recommend'):
             from .recent_forms import validate
             validate(verb,scenario)
+        if verb=='/industry-options':
+            from .industry_options import compare
+            compare(scenario,validate_only=True)
+        if verb=='/crew-workload':
+            from .crew_workload import plan
+            plan(scenario,validate_only=True)
+            if any(';' in v or v!=v.strip() for r in scenario['crew']+scenario['tasks'] for v in r['equipment']):
+                raise ValueError('Equipment labels containing semicolons or outer whitespace require the JSON editor.')
         self.verb=verb;self.result_draft=None;self.fields={};self.tables={}
-        self.setWindowTitle({'/cargo-basket':'Cargo basket editor','/cargo-risk':'Market risk editor','/ccu-chain':'CCU chain editor','/engineering-timeline':'Engineering timeline editor','/practice-compare':'Paired practice measurement editor','/shield-stress':'Shield stress editor','/engineering-faults':'Engineering fault review editor','/history-recommend':'Historical activity screening editor'}.get(verb,'Engineering repair editor'))
+        self.setWindowTitle({'/cargo-basket':'Cargo basket editor','/cargo-risk':'Market risk editor','/ccu-chain':'CCU chain editor','/engineering-timeline':'Engineering timeline editor','/practice-compare':'Paired practice measurement editor','/shield-stress':'Shield stress editor','/engineering-faults':'Engineering fault review editor','/history-recommend':'Historical activity screening editor','/industry-options':'Industrial alternatives editor','/crew-workload':'Crew workload editor'}.get(verb,'Engineering repair editor'))
         self.resize(960,600)
         layout=QVBoxLayout(self);form=QFormLayout();layout.addLayout(form)
         self.tabs=QTabWidget();layout.addWidget(self.tabs)
@@ -66,6 +74,17 @@ class PlannerForm(QDialog):
             self.make_table('pairs','Paired measurements',['Trial number (1–30)','Metric key','Baseline value','Variant value'],180,
                 [[i,k,pair['baseline'][k],pair['variant'][k]] for i,pair in enumerate(scenario['pairs'],1) for k in scenario['metrics']])
             hint=QLabel('Metric keys: '+', '.join(METRICS));hint.setWordWrap(True);layout.addWidget(hint)
+        elif verb=='/industry-options':
+            self.inputs(form,scenario,[('activity','Mining or salvage'),('patch','Exact patch'),('crew','Crew count'),('budget','Budget (aUEC)'),('raw_capacity','Raw capacity (SCU)'),('output_capacity','Output capacity (SCU)')])
+            self.make_table('materials','Input materials',['Material','Raw SCU'],16,[[r['name'],r['raw_scu']] for r in scenario['materials']])
+            self.make_table('options','Processing alternatives',['Method','Confirmed (yes/no)','Costs (aUEC)','Work min','Travel min','Handling min','Processing min'],12,[[r['name'],'yes' if r['confirmed'] else 'no',*[r[k] for k in ('costs','work','travel','handling','processing')]] for r in scenario['options']])
+            self.make_table('outputs','Outputs per method',['Method (exact name)','Material (exact name)','Yield %','Price / SCU','Demand SCU'],192,[[r['name'],n,o['yield_pct'],o['price'],o['demand_scu']] for r in scenario['options'] for n,o in r['outputs'].items()])
+        elif verb=='/crew-workload':
+            self.inputs(form,scenario,[('minutes','Operation horizon (minutes)')])
+            self.make_table('people','Crew members',['Name','Max workload min','Rest min','Personal equipment (; separated)'],8,[[r['name'],r['max_minutes'],r['rest'],'; '.join(r['equipment'])] for r in scenario['crew']])
+            self.make_table('skills','Crew skills',['Crew (exact name)','Role','Skill score'],256,[[r['name'],k,v] for r in scenario['crew'] for k,v in r['skills'].items()])
+            self.make_table('availability','Availability windows',['Crew (exact name)','Start min','End min'],96,[[r['name'],a,b] for r in scenario['crew'] for a,b in r['available']])
+            self.make_table('tasks','Operational tasks',['Task','Role','Start min','End min','Minimum skill','Equipment (; separated)','Required (yes/no)','Priority'],12,[[r['name'],r['role'],r['start'],r['end'],r['minimum'],'; '.join(r['equipment']),'yes' if r['required'] else 'no',r['priority']] for r in scenario['tasks']])
         elif verb=='/shield-stress':
             self.inputs(form,scenario,[('patch','Exact game patch'),('seconds','Scenario seconds'),('initial_pct','Initial shield %')])
             self.make_table('events','Damage events',['Time (seconds)','Damage'],128,[[r['at'],r['damage']] for r in scenario['events']])
@@ -162,6 +181,35 @@ class PlannerForm(QDialog):
             if sorted(pairs)!=list(range(1,len(pairs)+1)):raise ValueError('Trial numbers must be consecutive from 1.')
             obj.update(metrics=metrics,pairs=[pairs[i] for i in sorted(pairs)])
             validate_practice(obj);return obj
+        if self.verb=='/industry-options':
+            from .industry_options import compare
+            obj={k:w.text().strip() for k,w in self.fields.items()}
+            obj['crew']=whole(obj['crew'])
+            for k in ('budget','raw_capacity','output_capacity'):obj[k]=decimal(obj[k])
+            obj['materials']=[{'name':n,'raw_scu':decimal(q)} for n,q in ExpeditionEditor.cells(self.tables['materials'])]
+            options={}
+            for n,y,*v in ExpeditionEditor.cells(self.tables['options']):
+                if n in options:raise ValueError('Duplicate processing method.')
+                options[n]={'name':n,'confirmed':CrewEditor.boolean(y),**dict(zip(('costs','work','travel','handling','processing'),map(decimal,v))),'outputs':{}}
+            for n,m,y,p,d in ExpeditionEditor.cells(self.tables['outputs']):
+                if n not in options or m in options[n]['outputs']:raise ValueError('Unknown method or duplicate output.')
+                options[n]['outputs'][m]={'yield_pct':decimal(y),'price':decimal(p),'demand_scu':decimal(d)}
+            obj['options']=list(options.values());compare(obj,validate_only=True);return obj
+        if self.verb=='/crew-workload':
+            from .crew_workload import plan
+            def gear(v):return [s.strip() for s in v.split(';') if s.strip()]
+            people={}
+            for n,m,r,g in ExpeditionEditor.cells(self.tables['people']):
+                if n in people:raise ValueError('Duplicate crew member.')
+                people[n]={'name':n,'max_minutes':whole(m),'rest':whole(r),'equipment':gear(g),'skills':{},'available':[]}
+            for n,k,v in ExpeditionEditor.cells(self.tables['skills']):
+                if n not in people or k in people[n]['skills']:raise ValueError('Unknown crew member or duplicate skill.')
+                people[n]['skills'][k]=whole(v)
+            for n,a,b in ExpeditionEditor.cells(self.tables['availability']):
+                if n not in people:raise ValueError('Unknown crew member for availability.')
+                people[n]['available'].append([whole(a),whole(b)])
+            obj={'minutes':whole(self.fields['minutes'].text().strip()),'crew':list(people.values()),'tasks':[{'name':n,'role':r,'start':whole(a),'end':whole(b),'minimum':whole(m),'equipment':gear(g),'required':CrewEditor.boolean(y),'priority':whole(p)} for n,r,a,b,m,g,y,p in ExpeditionEditor.cells(self.tables['tasks'])]}
+            plan(obj,validate_only=True);return obj
         if self.verb in ('/shield-stress','/engineering-faults','/history-recommend'):
             from .recent_forms import validate
             obj={k:w.text().strip() for k,w in self.fields.items()}
