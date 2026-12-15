@@ -48,10 +48,11 @@ class TranscriptGate:
         return token is not None and token==self.generation
 
 
-def reply_for_speech(text):
+def reply_for_speech(text,verbosity='medium'):
     """Bound automatic reply audio, preserving the full response in the text UI."""
     import re
-    limit=1200
+    if verbosity not in ('low','medium','high'):raise ValueError('Choose low, medium or high speech verbosity.')
+    limit={'low':400,'medium':1200,'high':2000}[verbosity]
     text=str(text).strip()
     if len(text)<=limit:return text
     suffix=' Full response is available in the text output.'
