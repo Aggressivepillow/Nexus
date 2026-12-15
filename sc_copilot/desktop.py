@@ -3,7 +3,7 @@ import time
 import threading
 from PySide6.QtCore import QThread, Signal, QTimer, QProcess, Qt
 from PySide6.QtGui import QShortcut, QKeySequence, QTextCursor
-from PySide6.QtWidgets import (QApplication,QWidget,QVBoxLayout,QHBoxLayout,QBoxLayout,QPlainTextEdit,QLineEdit,QPushButton,QLabel,QFileDialog,QInputDialog,QCheckBox,QTabWidget,QComboBox,QSpinBox,QFormLayout,QSystemTrayIcon,QMenu,QStyle,QMessageBox,QScrollArea,QTableWidget,QTableWidgetItem,QHeaderView)
+from PySide6.QtWidgets import (QApplication,QWidget,QVBoxLayout,QHBoxLayout,QBoxLayout,QPlainTextEdit,QLineEdit,QPushButton,QLabel,QFileDialog,QInputDialog,QCheckBox,QTabWidget,QComboBox,QSpinBox,QFormLayout,QSystemTrayIcon,QMenu,QStyle,QMessageBox,QScrollArea,QTableWidget,QTableWidgetItem,QHeaderView,QSplitter,QSizePolicy)
 from .core import DATA, Knowledge, Ollama, answer, NoRedirect
 from .intelligence import preferences, clear_preferences, PERSONAS
 from .awareness import LogMonitor, discover_logs, NoticeGate, process_status
@@ -35,6 +35,26 @@ class BoundedOutput(QPlainTextEdit):
     def setPlainText(self,text):
         from .resource_limits import display_excerpt
         super().setPlainText(display_excerpt(text))
+
+class WrappedNote(QLabel):
+    """Keep all wrapped lines visible even in a height-constrained form."""
+    def __init__(self,text,parent=None):
+        super().__init__(text,parent)
+        self.setWordWrap(True)
+        self.setAlignment(Qt.AlignmentFlag.AlignLeft|Qt.AlignmentFlag.AlignTop)
+        self.setSizePolicy(QSizePolicy.Policy.Preferred,QSizePolicy.Policy.Minimum)
+        self.setContentsMargins(0,4,0,4)
+        self.fit_height()
+    def fit_height(self):
+        width=max(1,self.width())
+        height=max(self.fontMetrics().lineSpacing()*2+8,self.heightForWidth(width))
+        if self.minimumHeight()!=height:self.setMinimumHeight(height)
+    def resizeEvent(self,event):
+        super().resizeEvent(event)
+        self.fit_height()
+    def changeEvent(self,event):
+        super().changeEvent(event)
+        self.fit_height()
 
 class SettingsColumns(QScrollArea):
     """Two logical stacks on wide screens, one vertical stack on narrow screens."""
@@ -278,7 +298,7 @@ class Window(QWidget):
         for key,title in [('verbosity','Written AI verbosity'),('speech_verbosity','Spoken reply verbosity')]:
             field=QComboBox();field.addItems(['low','medium','high']);field.setCurrentText(profile.get(key,'medium'))
             self.verbosity_fields[key]=field;form.addRow(title,field)
-        verbosity_note=QLabel('Written verbosity guides conversational AI within its performance budget. Spoken verbosity limits reply excerpts (400 / 1200 / 2000 characters); full reports stay in text. Alerts are unchanged.');verbosity_note.setWordWrap(True);form.addRow(verbosity_note)
+        self.verbosity_note=WrappedNote('Written verbosity guides conversational AI within its performance budget.\nSpoken replies: Low 400, Medium 1200, High 2000 characters. Full reports stay in text. Alerts are unchanged.');form.addRow(self.verbosity_note)
         form=ai_right
         self.model_tools=QCheckBox('Allow up to 3 read-only advisors'); self.model_tools.setChecked(profile.get('tools')=='on'); form.addRow(self.model_tools)
         self.older_memory=QCheckBox('Retrieve relevant older local conversations'); self.older_memory.setChecked(profile.get('memory')=='on'); form.addRow(self.older_memory)
@@ -307,12 +327,20 @@ class Window(QWidget):
         self.ui_font_size.valueChanged.connect(self.apply_ui_font)
         self.apply_ui_font(self.ui_font_size.value())
         form=voice_right
-        settings_note=QLabel('Windows speech uses the default device; optional neural speech supports selected output. Ctrl+Enter toggles recording within this app.');settings_note.setWordWrap(True);form.addRow(settings_note)
+        settings_note=WrappedNote('Windows speech uses the default device; optional neural speech supports selected output. Ctrl+Enter toggles recording within this app.');form.addRow(settings_note)
         settings_footer=QHBoxLayout();settings_layout.addLayout(settings_footer)
         footer_note=QLabel('Save applies all sections.');footer_note.setWordWrap(True);settings_footer.addWidget(footer_note,1)
         self.save_settings_button=QPushButton('Save settings');self.save_settings_button.clicked.connect(self.save_settings);settings_footer.addWidget(self.save_settings_button)
-        diag=QWidget();diag_scroll=QScrollArea();diag_scroll.setWidgetResizable(True);diag_scroll.setWidget(diag);tabs.addTab(diag_scroll,'Diagnostics'); dl=QVBoxLayout(diag)
-        self.diagnostics=BoundedOutput(); self.diagnostics.setReadOnly(True); dl.addWidget(self.diagnostics)
+        diagnostics_page=QWidget();tabs.addTab(diagnostics_page,'Diagnostics')
+        diagnostics_layout=QVBoxLayout(diagnostics_page)
+        self.diagnostics_splitter=QSplitter(Qt.Orientation.Vertical);self.diagnostics_splitter.setChildrenCollapsible(False);self.diagnostics_splitter.setHandleWidth(10)
+        diagnostics_layout.addWidget(self.diagnostics_splitter,1)
+        self.diagnostics=BoundedOutput();self.diagnostics.setReadOnly(True);self.diagnostics.setMinimumHeight(260)
+        self.diagnostics_splitter.addWidget(self.diagnostics)
+        diag=QWidget();self.diagnostics_actions=QScrollArea();self.diagnostics_actions.setWidgetResizable(True);self.diagnostics_actions.setWidget(diag)
+        self.diagnostics_actions.setMinimumHeight(90);self.diagnostics_splitter.addWidget(self.diagnostics_actions);dl=QVBoxLayout(diag)
+        self.diagnostics_splitter.setStretchFactor(0,3);self.diagnostics_splitter.setStretchFactor(1,2)
+        self.diagnostics_splitter.setSizes([360,240])
         button(dl,'Guided setup / readiness checklist',self.show_setup)
         button(dl,'Refresh diagnostics',self.check_health)
         button(dl,'Export privacy-minimal diagnostics',self.export_diagnostics)
