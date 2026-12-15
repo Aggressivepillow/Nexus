@@ -172,10 +172,11 @@ class Window(QWidget):
         self.wake=QProcess(self); self.wake.started.connect(self.send_wake); self.wake.finished.connect(self.wake_finished); self.wake.errorOccurred.connect(self.wake_error); self.wake_payload=b''; self.wake_armed=False
         self.timer = QTimer(self); self.timer.setSingleShot(True); self.timer.timeout.connect(self.finish_recording)
         self.hold_timer=QTimer(self); self.hold_timer.setInterval(40); self.hold_timer.timeout.connect(self.check_global_hold)
-        self.base_style=('QWidget { background: #111b25; color: #dce9f4; font-size: 13px; } QLineEdit,QPlainTextEdit,QComboBox,QSpinBox {background:#182837; border:1px solid #38536a; padding:6px;} QPushButton {background:#20384b; border:1px solid #46657a; padding:7px;} QPushButton:disabled {color:#778b99;} QPushButton:hover {background:#2e536a;} QTabBar::tab {padding:10px; background:#20384b;} QTabBar::tab:selected {background:#31576d;}')
+        from .theme import stylesheet
+        self.base_style=stylesheet(13)
         self.setStyleSheet(self.base_style)
         layout = QVBoxLayout(self)
-        header=QLabel('SC  /  CO-PILOT AI     ·     LOCAL OPERATIONS'); header.setStyleSheet('font-size:22px; font-weight:bold; color:#79d4ea;'); layout.addWidget(header)
+        header=QLabel('SC  /  CO-PILOT AI     ·     LOCAL OPERATIONS'); header.setStyleSheet('font-size:22px; font-weight:bold; color:#c6b1e4;'); layout.addWidget(header)
         layout.addWidget(QLabel('Unofficial fan project • Read-only game integration • Local AI'))
         self.status = QLabel(self.context); self.status.setWordWrap(True); layout.addWidget(self.status)
         self.live_deck_status=QLabel('Experimental telemetry disabled.');self.live_deck_status.setWordWrap(True);layout.addWidget(self.live_deck_status)
