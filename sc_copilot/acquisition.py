@@ -12,7 +12,7 @@ from .release import import_verified_snapshot
 LIMIT=512*1024*1024
 
 
-def download_snapshot(kb,url,expected,*,opener=None,limit=LIMIT):
+def download_snapshot(kb,url,expected,*,opener=None,limit=LIMIT,recoverable=False):
     # A trusted hash authenticates bytes only when obtained independently.
     if not isinstance(url,str) or not 1<=len(url)<=4096 or any(c.isspace() or ord(c)<32 or ord(c)==127 for c in url) or '\\' in url:
         raise ValueError('Invalid snapshot URL.')
@@ -36,6 +36,9 @@ def download_snapshot(kb,url,expected,*,opener=None,limit=LIMIT):
                 if total>limit: raise ValueError('Download exceeds snapshot limit.')
                 digest.update(block); target.write(block)
         if digest.hexdigest()!=expected.lower(): raise ValueError('Downloaded snapshot checksum mismatch; no import performed.')
+        if recoverable:
+            from .snapshot_review import replace
+            return replace(kb,path,expected)
         return import_verified_snapshot(kb,path,expected)
 
 
