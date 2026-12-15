@@ -69,6 +69,8 @@ class Window(QWidget):
         self.pending_acquisition=None;self.acquisition_repeat=0
         self.market_schedule=None;self.market_cursor=0
         self.trade_alert_config=None;self.trade_alert_seen={};self.trade_alert_session=0;self.trade_alert_due=0
+        self.price_alert_config=None;self.price_alert_seen=set();self.price_alert_session=0;self.price_alert_due=0
+        self.price_alert_timer=QTimer(self);self.price_alert_timer.setInterval(60000);self.price_alert_timer.timeout.connect(self.scan_price_alerts)
         self.trade_alert_timer=QTimer(self);self.trade_alert_timer.setInterval(60000);self.trade_alert_timer.timeout.connect(self.scan_trade_alerts)
         self.market_timer=QTimer(self);self.market_timer.setInterval(60000);self.market_timer.timeout.connect(self.refresh_market_when_idle)
         self.acquisition_timer=QTimer(self);self.acquisition_timer.setInterval(60000);self.acquisition_timer.timeout.connect(self.acquire_when_idle)
@@ -229,6 +231,8 @@ class Window(QWidget):
         button(dl,'Cancel scheduled UEX refresh',self.cancel_market)
         button(dl,'Enable local trade opportunity alerts',self.configure_trade_alerts)
         button(dl,'Disable trade opportunity alerts',self.stop_trade_alerts,False)
+        button(dl,'Enable local price change alerts',self.configure_price_alerts)
+        button(dl,'Disable price change alerts',self.stop_price_alerts,False)
         button(dl,'Save recurring synchronization presets',self.save_sync_presets)
         button(dl,'Resume saved synchronization presets',self.resume_sync_presets)
         button(dl,'Forget saved synchronization presets',self.forget_sync_presets)
@@ -491,7 +495,7 @@ class Window(QWidget):
         digest,ok=QInputDialog.getText(self,'Verify trusted backup','Expected SHA-256 from trusted backup record')
         if not ok:return
         if QMessageBox.question(self,'Restore database?','Replaces knowledge, player data and conversation history. A pre-restore backup is created. Continue?')!=QMessageBox.StandardButton.Yes:return
-        if self.watcher or self.local_reminders.isChecked() or self.patch_schedule.isChecked() or self.integrity_schedule.isChecked() or self.resource_monitor_enabled.isChecked() or self.resource_worker is not None or self.reminder_worker is not None or self.pending_delta is not None or self.pending_acquisition is not None or self.market_schedule is not None or self.trade_alert_config is not None:
+        if self.watcher or self.local_reminders.isChecked() or self.patch_schedule.isChecked() or self.integrity_schedule.isChecked() or self.resource_monitor_enabled.isChecked() or self.resource_worker is not None or self.reminder_worker is not None or self.pending_delta is not None or self.pending_acquisition is not None or self.market_schedule is not None or self.trade_alert_config is not None or self.price_alert_config is not None:
             self.dashboard_status.setText('Stop game/resource monitoring, reminders and scheduled patch checks before restore.');return
         self.disarm_conversation();self.run_job(lambda:restore(self.kb,path,digest.strip()),self.dashboard_status.setText)
     def generate_peer_identity(self):
@@ -1505,6 +1509,37 @@ class Window(QWidget):
         if not isinstance(rows,list):return
         messages,self.trade_alert_seen=admit(rows,self.trade_alert_seen,time.monotonic())
         if messages:self.output.appendPlainText('Cached trade opportunities (verify actual prices and routes):\n'+'\n'.join(messages))
+    def configure_price_alerts(self):
+        from .price_alerts import validate
+        from .operations import number
+        values=[]
+        for prompt,default in [('Exact game patch',''),('Minimum absolute price change (%)','10'),('Maximum source age for both observations (minutes)','120')]:
+            value,ok=QInputDialog.getText(self,'Local price change alerts',prompt,text=default)
+            if not ok:return
+            values.append(value.strip())
+        try:config=validate(values[0],number(values[1],.1,1000),number(values[2],1,1440))
+        except ValueError as exc:self.diagnostics.setPlainText(str(exc));return
+        if QMessageBox.question(self,'Enable price change alerts?','Compare the two latest recent observations per commodity, terminal and side every five minutes while idle. Exclude conflicts; suppress repeat observations. Local history only, no internet or game actions. Session only.',QMessageBox.StandardButton.Yes|QMessageBox.StandardButton.No,QMessageBox.StandardButton.No)!=QMessageBox.StandardButton.Yes:return
+        self.price_alert_session+=1;self.price_alert_seen=set();self.price_alert_config=config;self.price_alert_due=time.monotonic()
+        self.price_alert_timer.start();self.diagnostics.setPlainText('Local price change alerts enabled for this session.')
+    def stop_price_alerts(self):
+        self.price_alert_timer.stop();self.price_alert_session+=1;self.price_alert_config=None;self.price_alert_seen=set()
+        self.diagnostics.setPlainText('Price change alerts disabled.')
+    def scan_price_alerts(self):
+        if self.price_alert_config is None or time.monotonic()<self.price_alert_due or not self.idle_for_maintenance() or self.pending_delta is not None:return
+        from .price_alerts import scan
+        config=self.price_alert_config;session=self.price_alert_session
+        if self.run_job(lambda:json.dumps(scan(self.kb,config),ensure_ascii=False),lambda text:self.deliver_price_alerts(text,session)):
+            self.price_alert_due=time.monotonic()+300
+    def deliver_price_alerts(self,text,session):
+        if session!=self.price_alert_session or self.price_alert_config is None:return
+        from .price_alerts import admit
+        try:rows=json.loads(text)
+        except ValueError:
+            self.diagnostics.setPlainText('Price alert scan failed; no recommendation issued.');return
+        if not isinstance(rows,list):return
+        messages,self.price_alert_seen=admit(rows,self.price_alert_seen,time.time(),self.price_alert_config[2])
+        if messages:self.output.appendPlainText('Historical price changes (not live quotes):\n'+'\n'.join(messages))
     def save_sync_presets(self):
         from .sync_settings import capture,save
         try:
@@ -1727,6 +1762,7 @@ class Window(QWidget):
         self.acquisition_timer.stop();self.pending_acquisition=None;self.acquisition_repeat=0
         self.market_timer.stop();self.market_schedule=None;self.market_cursor=0
         self.trade_alert_timer.stop();self.trade_alert_session+=1;self.trade_alert_config=None;self.trade_alert_seen={}
+        self.price_alert_timer.stop();self.price_alert_session+=1;self.price_alert_config=None;self.price_alert_seen=set()
         self.stop_peer_sync()
         if self.peer_workers:
             self.dashboard_status.setText("Stopping crew sessions; close again after they finish.");event.ignore();return
