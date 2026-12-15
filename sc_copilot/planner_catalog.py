@@ -33,6 +33,7 @@ ENTRIES = (
     Entry('Save directed route leg', '/leg-set', 'Aberdeen | Hurston | 5', 'Navigation & fuel', 'Changes local records'),
     Entry('Remove directed route leg', '/leg-remove', 'Aberdeen | Hurston', 'Navigation & fuel', 'Changes local records'),
     Entry('List saved legs', '/legs', '', 'Navigation & fuel', 'Local advisor'),
+    Entry('Mission and cached trade round-trip comparison', '/mission-trade-plan', 'JSON scenario', 'Trading & procurement', 'Local advisor'),
     Entry('Fuel-constrained cached trade shortlist', '/cached-trade-fuel-plan', 'exact patch | 100 | 100000 | 500 | 60 | 100 | 100 | 20 | 5', 'Trading & procurement', 'Local advisor'),
     Entry('Plan route', '/navigate', 'Aberdeen | Hurston', 'Navigation & fuel', 'Local advisor'),
     Entry('Save manual mission task', '/task-set', 'Salvage | 20 | 10000', 'Missions & professions', 'Changes local records'),
