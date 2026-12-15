@@ -8,7 +8,7 @@ from sc_copilot.fuel_routes import solve
 from sc_copilot.voice import Recorder, Transcriber, RATE
 from sc_copilot.telemetry_provider import replay_json
 from sc_copilot.crew_secure import cipher, generate_key, receive_board
-from sc_copilot.crew_peer import identity, accept, dec
+from sc_copilot.crew_peer import identity, accept, dec, signed_body
 from sc_copilot.mission_economy import chain
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
@@ -55,7 +55,7 @@ class FeatureClosureTests(unittest.TestCase):
     def test_signed_and_group_packet_duplicate_fields(self):
         key=generate_key();private,public=identity();sign=Ed25519PrivateKey.from_private_bytes(dec(private))
         payload=('{"sender":"A","sender":"B","created":'+str(time.time())+',"crew":[]}').encode()
-        with self.assertRaises(ValueError):accept(self.kb,cipher(key).encrypt(sign.sign(payload)+payload),key,public)
+        with self.assertRaises(ValueError):accept(self.kb,cipher(key).encrypt(sign.sign(signed_body(payload,key))+payload),key,public)
         p=self.root/'crew';p.write_bytes(cipher(key).encrypt(b'{"format":"sc-copilot-encrypted-crew-v1","sender":"A","sender":"B","crew":[]}'))
         with self.assertRaises(ValueError):receive_board(self.kb,p,key)
     def test_audio_cleanup_on_failure(self):
