@@ -137,6 +137,7 @@ class Window(QWidget):
         button(ol,'Export session journal (JSON)',self.export_session_file)
         button(ol,'Replay historical log',self.replay_log)
         button(ol,'Review structured observation replay (JSON)',self.replay_observations)
+        button(ol,'Review unified game observations',self.review_game_state)
         button(ol,'Sample experimental local game telemetry',self.sample_live_telemetry)
         button(ol,'Start experimental live telemetry (one-hour session)',self.start_live_telemetry)
         button(ol,'Stop live telemetry',self.stop_live_telemetry,False)
@@ -753,7 +754,9 @@ class Window(QWidget):
             self.live_status.setText(self.live_state.describe());self.live_deck_status.setText(self.live_status.text())
             self.live_timer.stop();self.live_worker.deleteLater();self.live_worker=None;self.live_stop=None
             self.live_record.setChecked(False);self.live_record.setEnabled(True)
+            self.refresh_observation_overlay()
             return
+        self.refresh_observation_overlay()
         self.live_status.setText('Stopping experimental telemetry…' if self.live_stop.is_set() else self.live_state.describe());self.live_deck_status.setText(self.live_status.text())
 
     def stop_live_telemetry(self):
@@ -765,6 +768,7 @@ class Window(QWidget):
                 self.live_status.setText('Telemetry still stopping; try again.');self.live_deck_status.setText(self.live_status.text());return False
             self.live_worker.deleteLater();self.live_worker=None;self.live_stop=None
         self.live_timer.stop();self.live_record.setChecked(False);self.live_record.setEnabled(True)
+        self.refresh_observation_overlay()
         return True
 
     def review_live_history(self):
@@ -778,9 +782,28 @@ class Window(QWidget):
         if QMessageBox.question(self,'Clear recorded telemetry?','Delete all local experimental observations? Existing backups are unaffected.',QMessageBox.StandardButton.Yes|QMessageBox.StandardButton.No,QMessageBox.StandardButton.No)!=QMessageBox.StandardButton.Yes:return
         self.tabs.setCurrentIndex(0);self.run_job(History(self.kb).clear)
 
+    def game_observations(self,declared=None):
+        from .game_state import compose
+        telemetry=self.live_state.observation() if self.live_worker is not None and self.live_stop is not None and not self.live_stop.is_set() else None
+        return compose(self.log_observation if self.watcher is not None else None,telemetry,declared)
+
     def current_context(self):
-        if self.live_worker is None or self.live_stop.is_set():return self.context
-        return self.live_state.describe()+'\nGame.log/process markers (not confirmed current state): '+self.context
+        return self.game_observations().describe()
+
+    def review_game_state(self):
+        from .game_state import compose
+        log=self.log_observation if self.watcher is not None else None
+        telemetry=self.live_state.observation() if self.live_worker is not None and self.live_stop is not None and not self.live_stop.is_set() else None
+        self.tabs.setCurrentIndex(0)
+        self.run_job(lambda:compose(log,telemetry,preferences(self.kb)).describe())
+
+    def refresh_observation_overlay(self):
+        state=self.game_observations()
+        parts=[]
+        for item in state.observations:
+            if item.field in ('process','build','ship_class','shield_pct','hull_pct'):
+                parts.append(f'{item.field}: {item.value} ({item.source})')
+        self.overlay_text.setText('Recognized observations; verify in game.\n'+('\n'.join(parts) if parts else 'No fresh recognized observations.'))
 
     def sample_live_telemetry(self):
         from .live_telemetry import sample
@@ -1688,10 +1711,11 @@ class Window(QWidget):
         self.watcher=Watcher(path); self.watcher.state.connect(self.update_context); self.watcher.structured.connect(self.update_log_observation); self.watcher.alert.connect(self.show_alert); self.watcher.observed.connect(self.record_event); self.watcher.start()
         self.output.appendPlainText('Read-only monitor started. Initial history does not produce notifications.')
     def update_log_observation(self,state):
-        if self.sender() is self.watcher:self.log_observation=state
+        if self.sender() is self.watcher:
+            self.log_observation=state;self.refresh_observation_overlay()
     def update_context(self,state):
         if self.sender() is self.watcher:
-            self.context=state; self.status.setText(state[:500]); self.overlay_text.setText(state[:500])
+            self.context=state; self.status.setText(state[:500])
     def record_event(self,kind,value):
         if self.sender() is self.watcher and self.journal_enabled.isChecked():
             try:journal_event(self.kb,kind,value)
@@ -1742,7 +1766,7 @@ class Window(QWidget):
             if not self.watcher.wait(6500):
                 self.output.appendPlainText('Monitor is still stopping; try again.'); return False
             self.watcher=None
-        self.log_observation=None;self.context='Monitoring disabled.'; self.status.setText(self.context); self.overlay_text.setText(self.context)
+        self.log_observation=None;self.context='Monitoring disabled.'; self.status.setText(self.context); self.refresh_observation_overlay()
         return True
     def clear(self):
         if self.worker is not None or self.voice_worker is not None or self.recorder.stream is not None or self.reminder_worker is not None:
