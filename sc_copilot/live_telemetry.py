@@ -93,19 +93,43 @@ def sample(path,*,seconds=5):
 
 class LiveState:
     """Thread-safe session-only latest frame, never combines distinct observations."""
-    def __init__(self):
+    def __init__(self,*,condition_alerts=False):
         import threading
+        from .condition_events import Detector
         self.lock=threading.Lock()
+        self.detector=Detector() if condition_alerts else None
+        self.condition_pending={};self.condition_last={}
         self.values={};self.received=None;self.status='Not connected'
 
     def update(self,values,now=None):
         with self.lock:
             self.values=dict(values);self.received=time.monotonic() if now is None else now
             self.status='Receiving frames'
+            if self.detector is not None:
+                # A discontinuity invalidates queued comparisons even between identical classes.
+                previous_ship,previous_stamp=self.detector.ship,self.detector.received
+                for event in self.detector.update(values,self.received):
+                    self.condition_pending[event.field]=event
+                if previous_ship!=self.detector.ship or previous_stamp is None or self.detector.received is None or not 0<self.detector.received-previous_stamp<=3:
+                    self.condition_pending.clear()
+                for field in tuple(self.condition_pending):
+                    if field not in self.detector.previous:self.condition_pending.pop(field,None)
+
+    def drain_condition_events(self,now=None):
+        now=time.monotonic() if now is None else now
+        with self.lock:
+            events=[]
+            for field,event in self.condition_pending.items():
+                if 0<=now-event.received<=3 and now-self.condition_last.get(field,-math.inf)>=15:
+                    events.append(event);self.condition_last[field]=now
+            self.condition_pending.clear()
+            return tuple(events)
 
     def clear(self,status):
         with self.lock:
             self.values={};self.received=None;self.status=status
+            self.condition_pending.clear()
+            if self.detector is not None:self.detector.reset()
 
     def snapshot(self,now=None):
         now=time.monotonic() if now is None else now
