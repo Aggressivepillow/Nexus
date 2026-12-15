@@ -90,6 +90,7 @@ class Window(QWidget):
         self.recorder = Recorder(); self.transcriber = Transcriber(); self.voice_worker = None
         self.training_reference=None
         self.voice_terms=[];self.transcription_hints=False
+        self.voice_rules=[];self.transcription_rules=()
         self.speech = QProcess(self); self.speech.started.connect(self.send_speech)
         self.speech.errorOccurred.connect(lambda _: self.voice_status.setText('Speech engine failed.'))
         self.speech.finished.connect(self.speech_finished)
@@ -392,13 +393,21 @@ class Window(QWidget):
         button(d,'Build or refresh next 120 vectors',self.build_vectors)
         button(d,'Clear derived vector index',self.clear_vectors)
         from .voice_training import PHRASES
-        training=QWidget(); tabs.addTab(training,'Voice Training'); tl=QVBoxLayout(training)
+        training=QWidget(); training_scroll=QScrollArea();training_scroll.setWidgetResizable(True);training_scroll.setWidget(training);tabs.addTab(training_scroll,'Voice Training'); tl=QVBoxLayout(training)
         training_help=QLabel('Local voice practice. Select your microphone and complete local Whisper model in Settings. Compare results in quiet conditions and with normal game audio. Training recordings are never submitted as questions or saved.');training_help.setWordWrap(True);tl.addWidget(training_help)
         self.training_phrase=QComboBox();self.training_phrase.addItems(PHRASES);tl.addWidget(self.training_phrase)
         self.voice_hints=QCheckBox('Use reviewed game vocabulary hints (session only; review voice questions before sending)');tl.addWidget(self.voice_hints)
         button(tl,'Add vocabulary from local knowledge',self.add_voice_vocabulary)
         button(tl,'Clear selected vocabulary',self.clear_voice_vocabulary)
         self.vocabulary_status=QLabel('Optional built-in game terms; no additional selected terms.');self.vocabulary_status.setWordWrap(True);tl.addWidget(self.vocabulary_status)
+        self.voice_corrections=QCheckBox('Suggest reviewed text corrections (never auto-submit)');tl.addWidget(self.voice_corrections)
+        button(tl,'Add transcription correction',self.add_voice_correction)
+        button(tl,'Review / remove correction',self.remove_voice_correction)
+        self.voice_profile_status=QLabel('Unsaved session profile. No correction rules.');self.voice_profile_status.setWordWrap(True);tl.addWidget(self.voice_profile_status)
+        profile_row=QHBoxLayout();tl.addLayout(profile_row)
+        button(profile_row,'Save voice profile',self.save_voice_profile)
+        button(profile_row,'Load voice profile',self.load_voice_profile)
+        button(profile_row,'Delete voice profile',self.delete_voice_profile)
         button(tl,'Start training recording',self.start_voice_training)
         button(tl,'Stop and score recording',self.finish_voice_training,False)
         button(tl,'Cancel training recording',self.cancel_voice_training,False)
@@ -1495,6 +1504,74 @@ class Window(QWidget):
         self.voice_terms.clear();self.voice_hints.setChecked(False)
         self.vocabulary_status.setText('Additional terms cleared; hints disabled.')
 
+    def voice_profile_idle(self):
+        return self.worker is None and self.voice_worker is None and self.recorder.stream is None
+
+    def add_voice_correction(self):
+        if not self.voice_profile_idle():return
+        source,ok=QInputDialog.getText(self,'Recognized phrase','Enter the incorrectly recognized phrase:')
+        if not ok:return
+        replacement,ok=QInputDialog.getText(self,'Replacement phrase','Enter the intended Star Citizen phrase:')
+        if not ok:return
+        from .voice_profiles import validate
+        try:_,rules=validate(self.voice_terms,[*self.voice_rules,(source.strip(),replacement.strip())])
+        except ValueError as exc:self.voice_profile_status.setText(str(exc));return
+        if QMessageBox.question(self,'Approve correction?',source.strip()+' → '+replacement.strip()+'\\nApply only as a reviewable suggestion?',QMessageBox.StandardButton.Yes|QMessageBox.StandardButton.No,QMessageBox.StandardButton.No)!=QMessageBox.StandardButton.Yes:return
+        self.voice_rules=list(rules)
+        self.voice_profile_status.setText(f'Unsaved session profile: {len(self.voice_rules)} correction rules.')
+
+    def remove_voice_correction(self):
+        if not self.voice_profile_idle() or not self.voice_rules:return
+        choices=[f'{a} → {b}' for a,b in self.voice_rules]
+        choice,ok=QInputDialog.getItem(self,'Remove correction','Choose a correction to remove from the session:',choices,0,False)
+        if ok and choice in choices:
+            self.voice_rules.pop(choices.index(choice))
+            self.voice_profile_status.setText(f'Unsaved session profile: {len(self.voice_rules)} correction rules.')
+
+    def save_voice_profile(self):
+        if not self.voice_profile_idle():return
+        from .voice_profiles import names,name_key,save
+        name,ok=QInputDialog.getText(self,'Save local voice profile','Profile name (vocabulary and correction text only):')
+        if not ok:return
+        name=name.strip()
+        try:
+            key=name_key(name)
+            existing=any(name_key(n)==key for n in names(self.kb))
+            if existing and QMessageBox.question(self,'Replace profile?','Replace this saved voice profile?',QMessageBox.StandardButton.Yes|QMessageBox.StandardButton.No,QMessageBox.StandardButton.No)!=QMessageBox.StandardButton.Yes:return
+            save(self.kb,name,self.voice_terms,self.voice_rules)
+            self.voice_profile_status.setText('Saved local voice profile: '+name)
+        except (ValueError,OSError) as exc:self.voice_profile_status.setText(str(exc))
+        except Exception as exc:self.voice_profile_status.setText('Profile save failed: '+type(exc).__name__)
+
+    def load_voice_profile(self):
+        if not self.voice_profile_idle():return
+        from .voice_profiles import names,load
+        try:
+            choices=names(self.kb)
+            if not choices:self.voice_profile_status.setText('No saved voice profiles.');return
+            name,ok=QInputDialog.getItem(self,'Load voice profile','Replace current session vocabulary and corrections:',list(choices),0,False)
+            if not ok or name not in choices:return
+            terms,rules=load(self.kb,name)
+            self.voice_terms=list(terms);self.voice_rules=list(rules)
+            self.voice_hints.setChecked(False);self.voice_corrections.setChecked(False)
+            self.vocabulary_status.setText('Selected terms: '+(', '.join(terms) or 'none'))
+            self.voice_profile_status.setText(f'Loaded {name}: {len(rules)} correction rules. Assistance remains off until enabled.')
+        except Exception as exc:self.voice_profile_status.setText('Profile load failed: '+type(exc).__name__)
+
+    def delete_voice_profile(self):
+        if not self.voice_profile_idle():return
+        from .voice_profiles import names,delete
+        try:
+            choices=names(self.kb)
+            if not choices:self.voice_profile_status.setText('No saved voice profiles.');return
+            name,ok=QInputDialog.getItem(self,'Delete saved voice profile','Choose profile to delete:',list(choices),0,False)
+            if not ok or name not in choices:return
+            if QMessageBox.question(self,'Delete profile?','Delete this stored profile? Existing backups are unaffected.',QMessageBox.StandardButton.Yes|QMessageBox.StandardButton.No,QMessageBox.StandardButton.No)!=QMessageBox.StandardButton.Yes:return
+            delete(self.kb,name)
+            self.clear_voice_vocabulary();self.voice_rules.clear();self.voice_corrections.setChecked(False)
+            self.voice_profile_status.setText('Profile deleted; session assistance cleared.')
+        except Exception as exc:self.voice_profile_status.setText('Profile deletion failed: '+type(exc).__name__)
+
     def start_voice_training(self):
         if self.recorder.stream is not None or self.worker is not None or self.voice_worker is not None:
             self.training_result.setPlainText('Finish the active operation first.');return
@@ -1540,6 +1617,7 @@ class Window(QWidget):
         from .voice_vocabulary import BASE
         terms=tuple(self.voice_terms)+BASE if self.voice_hints.isChecked() else ()
         self.transcription_hints=bool(terms)
+        self.transcription_rules=tuple(self.voice_rules) if self.voice_corrections.isChecked() else ()
         if reference is not None:
             from .voice_training import evaluate
             self.training_result.setPlainText('Scoring locally…')
@@ -1567,13 +1645,20 @@ class Window(QWidget):
             elif self.isVisible():self.review_voice_text(text)
     def transcript(self,text):
         if not self.transcript_gate.current(self.transcription_generation):return
-        auto=self.wake_capture and self.conversation_deadline>time.monotonic() and not self.transcription_hints;self.wake_capture=False
+        auto=self.wake_capture and self.conversation_deadline>time.monotonic() and not self.transcription_hints and not self.transcription_rules;self.wake_capture=False
         if text.startswith('Operation failed:'):self.disarm_conversation();self.voice_status.setText(text); return
         if not text:self.voice_status.setText('No speech detected.'); return
         from .voice_review import auto_allowed
         if not self.isVisible():return
         if auto_allowed(text,self.question.text(),armed=auto,visible=True,busy=self.worker is not None):
             self.pending_voice=text;self.voice_status.setText('Hands-free question recognized; submitting locally.');return
+        if self.transcription_rules:
+            from .voice_profiles import corrected
+            suggested=corrected(text,self.transcription_rules)
+            if suggested!=text:
+                edited,ok=QInputDialog.getMultiLineText(self,'Review correction suggestion','Original: '+text+'\\nReview or edit the suggested transcription. Cancel to discard.',suggested)
+                if not ok:return
+                text=edited
         self.review_voice_text(text)
 
     def review_voice_text(self,text):
@@ -2009,7 +2094,7 @@ class Window(QWidget):
             self.voice_status.setText('Stop telemetry monitoring before clearing memory.');return
         if self.worker is not None or self.voice_worker is not None or self.recorder.stream is not None or self.reminder_worker is not None:
             self.voice_status.setText('Finish active operations before clearing memory.');return
-        if QMessageBox.question(self,"Clear memory?","Delete local conversations, player preferences, saved gameplay context presets, operational lessons, in-memory monitoring debrief and voice training results/selected vocabulary? Hangar, inventory and separately recorded telemetry history are retained. Existing backups are unaffected.") != QMessageBox.StandardButton.Yes:return
+        if QMessageBox.question(self,"Clear memory?","Delete local conversations, player preferences, saved gameplay context presets, operational lessons, in-memory monitoring debrief and voice training results, selected vocabulary and saved voice profiles? Hangar, inventory and separately recorded telemetry history are retained. Existing backups are unaffected.") != QMessageBox.StandardButton.Yes:return
         from .operational_lessons import clear as clear_lessons
         clear_lessons(self.kb)
         self.kb.clear_history(); clear_preferences(self.kb); self.output.clear(); self.persona.setCurrentText("balanced"); self.performance.setCurrentText("light"); self.model_tools.setChecked(False); self.older_memory.setChecked(False)
@@ -2020,7 +2105,10 @@ class Window(QWidget):
         for key,field in self.resource_fields.items():field.setValue(int(policy_defaults[key]))
         self.reminder_session+=1;self.reminder_seen.clear()
         self.transition_tracker.reset();self.transition_history.clear();self.live_state.clear_gameplay_events();self.live_state.clear_debrief()
-        self.clear_voice_vocabulary();self.training_result.clear()
+        from .voice_profiles import delete as delete_voice_profiles
+        delete_voice_profiles(self.kb)
+        self.clear_voice_vocabulary();self.training_result.clear();self.voice_rules.clear();self.transcription_rules=()
+        self.voice_corrections.setChecked(False);self.voice_profile_status.setText('Voice profiles and session rules cleared.')
         self.disarm_conversation();self.stop_speech()
     def closeEvent(self,event):
         if not self.stop_live_telemetry():event.ignore();return
