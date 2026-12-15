@@ -68,6 +68,8 @@ class Window(QWidget):
         self.pending_delta=None
         self.pending_acquisition=None;self.acquisition_repeat=0
         self.market_schedule=None;self.market_cursor=0
+        self.trade_alert_config=None;self.trade_alert_seen={};self.trade_alert_session=0;self.trade_alert_due=0
+        self.trade_alert_timer=QTimer(self);self.trade_alert_timer.setInterval(60000);self.trade_alert_timer.timeout.connect(self.scan_trade_alerts)
         self.market_timer=QTimer(self);self.market_timer.setInterval(60000);self.market_timer.timeout.connect(self.refresh_market_when_idle)
         self.acquisition_timer=QTimer(self);self.acquisition_timer.setInterval(60000);self.acquisition_timer.timeout.connect(self.acquire_when_idle)
         self.delta_timer=QTimer(self);self.delta_timer.setInterval(2000);self.delta_timer.timeout.connect(self.apply_queued_delta)
@@ -225,6 +227,8 @@ class Window(QWidget):
         button(dl,'Schedule recurring UEX cache refresh (internet)',self.schedule_market)
         button(dl,'Schedule catalog-wide rotating UEX refresh (internet)',lambda:self.schedule_market(catalog=True))
         button(dl,'Cancel scheduled UEX refresh',self.cancel_market)
+        button(dl,'Enable local trade opportunity alerts',self.configure_trade_alerts)
+        button(dl,'Disable trade opportunity alerts',self.stop_trade_alerts,False)
         button(dl,'Save recurring synchronization presets',self.save_sync_presets)
         button(dl,'Resume saved synchronization presets',self.resume_sync_presets)
         button(dl,'Forget saved synchronization presets',self.forget_sync_presets)
@@ -487,7 +491,7 @@ class Window(QWidget):
         digest,ok=QInputDialog.getText(self,'Verify trusted backup','Expected SHA-256 from trusted backup record')
         if not ok:return
         if QMessageBox.question(self,'Restore database?','Replaces knowledge, player data and conversation history. A pre-restore backup is created. Continue?')!=QMessageBox.StandardButton.Yes:return
-        if self.watcher or self.local_reminders.isChecked() or self.patch_schedule.isChecked() or self.integrity_schedule.isChecked() or self.resource_monitor_enabled.isChecked() or self.resource_worker is not None or self.reminder_worker is not None or self.pending_delta is not None or self.pending_acquisition is not None or self.market_schedule is not None:
+        if self.watcher or self.local_reminders.isChecked() or self.patch_schedule.isChecked() or self.integrity_schedule.isChecked() or self.resource_monitor_enabled.isChecked() or self.resource_worker is not None or self.reminder_worker is not None or self.pending_delta is not None or self.pending_acquisition is not None or self.market_schedule is not None or self.trade_alert_config is not None:
             self.dashboard_status.setText('Stop game/resource monitoring, reminders and scheduled patch checks before restore.');return
         self.disarm_conversation();self.run_job(lambda:restore(self.kb,path,digest.strip()),self.dashboard_status.setText)
     def generate_peer_identity(self):
@@ -1470,6 +1474,37 @@ class Window(QWidget):
         batch,next_cursor=rotate(names,self.market_cursor) if isinstance(names,tuple) else (names,0)
         if self.run_job(lambda:refresh(self.kb,batch),self.diagnostics.setPlainText):
             self.market_cursor=next_cursor;self.market_schedule=(names,minutes,time.monotonic()+minutes*60)
+    def configure_trade_alerts(self):
+        from .trade_alerts import validate
+        from .operations import number
+        fields=[]
+        for prompt,default in [('Exact game patch',''),('Cargo capacity (SCU)','100'),('Budget (aUEC)','100000'),('Transaction expenses (aUEC)','500'),('Maximum source observation age (minutes)','60'),('Minimum estimated profit (aUEC)','10000')]:
+            value,ok=QInputDialog.getText(self,'Local trade opportunity alerts',prompt,text=default)
+            if not ok:return
+            fields.append(value.strip())
+        try:config=validate(fields[0],*[number(v,0,1e12) for v in fields[1:]])
+        except ValueError as exc:self.diagnostics.setPlainText(str(exc));return
+        if QMessageBox.question(self,'Enable local trade alerts?','Evaluate cached community reports every five minutes while idle. Show at most three new estimates per scan; repeat routes suppressed for 30 minutes. No internet requests, game actions or guaranteed profit. Session only.',QMessageBox.StandardButton.Yes|QMessageBox.StandardButton.No,QMessageBox.StandardButton.No)!=QMessageBox.StandardButton.Yes:return
+        self.trade_alert_session+=1;self.trade_alert_seen={};self.trade_alert_config=config;self.trade_alert_due=time.monotonic()
+        self.trade_alert_timer.start();self.diagnostics.setPlainText('Trade alerts enabled for this session. No network access authorized.')
+    def stop_trade_alerts(self):
+        self.trade_alert_timer.stop();self.trade_alert_session+=1;self.trade_alert_config=None;self.trade_alert_seen={}
+        self.diagnostics.setPlainText('Trade opportunity alerts disabled.')
+    def scan_trade_alerts(self):
+        if self.trade_alert_config is None or time.monotonic()<self.trade_alert_due or not self.idle_for_maintenance() or self.pending_delta is not None:return
+        from .trade_alerts import scan
+        config=self.trade_alert_config;session=self.trade_alert_session
+        if self.run_job(lambda:json.dumps(scan(self.kb,config),ensure_ascii=False),lambda text:self.deliver_trade_alerts(text,session)):
+            self.trade_alert_due=time.monotonic()+300
+    def deliver_trade_alerts(self,text,session):
+        if session!=self.trade_alert_session or self.trade_alert_config is None:return
+        from .trade_alerts import admit
+        try:rows=json.loads(text)
+        except ValueError:
+            self.diagnostics.setPlainText('Local trade alert scan failed; no recommendation issued.');return
+        if not isinstance(rows,list):return
+        messages,self.trade_alert_seen=admit(rows,self.trade_alert_seen,time.monotonic())
+        if messages:self.output.appendPlainText('Cached trade opportunities (verify actual prices and routes):\n'+'\n'.join(messages))
     def save_sync_presets(self):
         from .sync_settings import capture,save
         try:
@@ -1691,6 +1726,7 @@ class Window(QWidget):
         self.delta_timer.stop();self.pending_delta=None
         self.acquisition_timer.stop();self.pending_acquisition=None;self.acquisition_repeat=0
         self.market_timer.stop();self.market_schedule=None;self.market_cursor=0
+        self.trade_alert_timer.stop();self.trade_alert_session+=1;self.trade_alert_config=None;self.trade_alert_seen={}
         self.stop_peer_sync()
         if self.peer_workers:
             self.dashboard_status.setText("Stopping crew sessions; close again after they finish.");event.ignore();return
