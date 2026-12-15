@@ -36,3 +36,26 @@ class VoiceTrainingTests(unittest.TestCase):
         self.assertIn('word error rate 0.0%',result)
         self.assertIn('no audio saved',result)
         self.assertIn('No model weights changed',result)
+
+    def test_ambient_baseline_duration_and_clipping(self):
+        from sc_copilot.voice_training import noise_baseline,calibration_report
+        ambient=noise_baseline(struct.pack('<h',100)*RATE*3)
+        self.assertEqual(ambient['seconds'],3)
+        self.assertIn('No audio retained',calibration_report(ambient))
+        for pcm in (struct.pack('<h',100)*RATE*2,struct.pack('<h',32767)*RATE*3):
+            with self.assertRaises(ValueError):noise_baseline(pcm)
+
+    def test_relative_level_not_snr(self):
+        from sc_copilot.voice_training import noise_baseline,level_comparison
+        ambient=noise_baseline(struct.pack('<h',100)*RATE*3)
+        speech=audio_metrics(struct.pack('<h',1000)*RATE)
+        result=level_comparison(speech,ambient)
+        self.assertIn('+20.0 dB',result)
+        self.assertIn('not measured speech SNR',result)
+        self.assertIn('No matching',level_comparison(speech,None))
+
+    def test_digital_silence_comparison(self):
+        from sc_copilot.voice_training import noise_baseline,level_comparison
+        ambient=noise_baseline(b'\x00\x00'*RATE*3)
+        speech=audio_metrics(struct.pack('<h',1000)*RATE)
+        self.assertIn('digital silence',level_comparison(speech,ambient))
