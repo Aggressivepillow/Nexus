@@ -89,6 +89,8 @@ class Window(QWidget):
         settings = load(self.settings_path)
         self.recorder = Recorder(); self.transcriber = Transcriber(); self.voice_worker = None
         self.training_reference=None
+        from .wake_training import Trials
+        self.wake_trials=Trials();self.wake_trial=None
         self.noise_capture=False;self.noise_reference=None;self.noise_device=None;self.recording_device=None
         self.voice_terms=[];self.transcription_hints=False
         self.voice_rules=[];self.transcription_rules=()
@@ -412,6 +414,12 @@ class Window(QWidget):
         button(tl,'Measure ambient noise (5 seconds)',self.start_noise_calibration)
         button(tl,'Clear ambient baseline',self.clear_noise_calibration)
         self.noise_status=QLabel('No ambient baseline. Remain silent during calibration.');self.noise_status.setWordWrap(True);tl.addWidget(self.noise_status)
+        self.wake_environment=QComboBox();self.wake_environment.addItems(['quiet','gameplay']);tl.addWidget(self.wake_environment)
+        button(tl,'Test wake phrase (say it once, up to 60s)',lambda:self.start_wake_trial(True))
+        button(tl,'Test false activation (do not say phrase, 60s)',lambda:self.start_wake_trial(False))
+        button(tl,'Cancel wake test',self.cancel_wake_trial,False)
+        button(tl,'Reset wake test statistics',self.reset_wake_trials)
+        self.wake_training_status=QLabel('No completed wake trials. Uses Windows default microphone and current wake phrase.');self.wake_training_status.setWordWrap(True);tl.addWidget(self.wake_training_status)
         button(tl,'Start training recording',self.start_voice_training)
         button(tl,'Stop and score recording',self.finish_voice_training,False)
         button(tl,'Cancel training recording',self.cancel_voice_training,False)
@@ -1456,6 +1464,7 @@ class Window(QWidget):
         if self.wake_armed:return
         self.wake_deadline=time.monotonic()+600; self.arm_wake()
     def arm_wake(self):
+        if self.wake_trial is not None:return
         if self.wake_armed or self.recorder.stream is not None or self.worker is not None or self.voice_worker is not None:return
         if not self.whisper_path.text().strip():self.voice_status.setText('Select a local Whisper model first.'); return
         self.stop_speech()
@@ -1465,10 +1474,14 @@ class Window(QWidget):
         except Exception as exc:
             self.conversation_deadline=0;self.conversation_timer.stop();self.wake_armed=False;self.voice_status.setText(str(exc))
     def wake_error(self,error):
+        if self.wake_trial is not None:
+            self.wake_trial=None;self.wake_training_status.setText('Wake test unavailable; trial excluded. '+self.wake_trials.report())
         self.wake_armed=False; self.conversation_deadline=0; self.conversation_timer.stop(); self.voice_status.setText("Wake listener unavailable; microphone off.")
     def send_wake(self):
         self.wake.write(self.wake_payload); self.wake.closeWriteChannel(); self.wake_payload=b''
     def stop_wake(self):
+        if self.wake_trial is not None:
+            self.wake_trial=None;self.wake_training_status.setText('Wake test cancelled; trial excluded. '+self.wake_trials.report())
         self.wake_deadline=0
         self.wake_armed=False
         if self.wake.state()!=QProcess.ProcessState.NotRunning:
@@ -1476,7 +1489,14 @@ class Window(QWidget):
         self.voice_status.setText('Wake listener disarmed.')
     def wake_finished(self,code,status):
         armed=self.wake_armed; self.wake_armed=False
-        hit=bytes(self.wake.readAllStandardOutput()).strip()==b'WAKE'
+        raw=bytes(self.wake.readAllStandardOutput()).strip();hit=raw==b'WAKE'
+        if self.wake_trial is not None:
+            phrase,environment,expected=self.wake_trial;self.wake_trial=None
+            if armed and code==0 and status==QProcess.ExitStatus.NormalExit and raw in (b'',b'WAKE'):
+                self.wake_trials.record(phrase,environment,expected,hit)
+                self.wake_training_status.setText(('Detected. ' if hit else 'No detection. ')+self.wake_trials.report())
+            else:self.wake_training_status.setText('Wake test failed; trial excluded. '+self.wake_trials.report())
+            self.voice_status.setText('Wake test ended; microphone off. No question submitted.');return
         if armed and code==0 and hit:
             self.begin_recording(); self.wake_capture=self.recorder.stream is not None and time.monotonic()<self.conversation_deadline; self.voice_status.setText('Wake phrase detected. Speak now; recording ends in 8 seconds.') if self.recorder.stream is not None else None
             if self.recorder.stream is not None:self.timer.start(8000)
@@ -1485,6 +1505,29 @@ class Window(QWidget):
         elif armed:
             if code or status!=QProcess.ExitStatus.NormalExit:self.conversation_deadline=0;self.conversation_timer.stop()
             self.wake_deadline=0; self.voice_status.setText('Wake listener expired or unavailable; microphone off.')
+    def start_wake_trial(self,expected):
+        if not self.voice_profile_idle() or self.wake_trial is not None:return
+        self.disarm_conversation();self.stop_speech()
+        if self.wake.state()!=QProcess.ProcessState.NotRunning:
+            self.wake_training_status.setText('Previous wake process still stopping.');return
+        try:
+            phrase=self.wake_phrase.text().strip()
+            exe,args=wake_command();self.wake_payload=wake_request(phrase)
+            self.wake_trial=(phrase,self.wake_environment.currentText(),expected)
+            self.wake_armed=True;self.wake.start(exe,args)
+            self.wake_training_status.setText(('Say the configured phrase once after the listener starts.' if expected else 'Do not say the configured phrase; leave typical background audio running.')+' Trial ends on detection or after up to 60 seconds. No conversation starts.')
+            self.voice_status.setText('Wake test listener active on Windows default microphone.')
+        except Exception as exc:
+            self.wake_trial=None;self.wake_armed=False
+            self.wake_training_status.setText('Wake trial unavailable: '+type(exc).__name__)
+
+    def cancel_wake_trial(self):
+        if self.wake_trial is not None:self.stop_wake()
+
+    def reset_wake_trials(self):
+        self.cancel_wake_trial();self.wake_trials.reset()
+        self.wake_training_status.setText(self.wake_trials.report())
+
     def toggle_recording(self):
         if self.recorder.stream is not None:self.finish_recording()
         else:self.begin_recording()
@@ -2128,7 +2171,7 @@ class Window(QWidget):
             self.voice_status.setText('Stop telemetry monitoring before clearing memory.');return
         if self.worker is not None or self.voice_worker is not None or self.recorder.stream is not None or self.reminder_worker is not None:
             self.voice_status.setText('Finish active operations before clearing memory.');return
-        if QMessageBox.question(self,"Clear memory?","Delete local conversations, player preferences, saved gameplay context presets, operational lessons, in-memory monitoring debrief and voice training results, ambient baseline, selected vocabulary and saved voice profiles? Hangar, inventory and separately recorded telemetry history are retained. Existing backups are unaffected.") != QMessageBox.StandardButton.Yes:return
+        if QMessageBox.question(self,"Clear memory?","Delete local conversations, player preferences, saved gameplay context presets, operational lessons, in-memory monitoring debrief and voice training results, wake test statistics, ambient baseline, selected vocabulary and saved voice profiles? Hangar, inventory and separately recorded telemetry history are retained. Existing backups are unaffected.") != QMessageBox.StandardButton.Yes:return
         from .operational_lessons import clear as clear_lessons
         clear_lessons(self.kb)
         self.kb.clear_history(); clear_preferences(self.kb); self.output.clear(); self.persona.setCurrentText("balanced"); self.performance.setCurrentText("light"); self.model_tools.setChecked(False); self.older_memory.setChecked(False)
@@ -2143,7 +2186,7 @@ class Window(QWidget):
         delete_voice_profiles(self.kb)
         self.clear_voice_vocabulary();self.training_result.clear();self.voice_rules.clear();self.transcription_rules=()
         self.voice_corrections.setChecked(False);self.voice_profile_status.setText('Voice profiles and session rules cleared.')
-        self.clear_noise_calibration()
+        self.clear_noise_calibration();self.reset_wake_trials()
         self.disarm_conversation();self.stop_speech()
     def closeEvent(self,event):
         if not self.stop_live_telemetry():event.ignore();return
