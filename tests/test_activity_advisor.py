@@ -46,3 +46,26 @@ class ActivityTests(unittest.TestCase):
         from sc_copilot.activity_advisor import correlated_guidance
         state=compose(telemetry=('Receiving frames',{'hull_pct':1,'actor_locomotion':'ACTOR_LOCOMOTION_STATE_EVA'},100),now=101)
         self.assertEqual(correlated_guidance(state),())
+
+    def test_role_guidance_pilot_fuel_and_missing_hull(self):
+        from sc_copilot.activity_advisor import role_guidance
+        values={'actor_locomotion':'ACTOR_LOCOMOTION_STATE_SEATED','actor_crew_role':'ACTOR_CREW_ROLE_PILOT','hydrogen_fuel_pct':5}
+        state=compose(telemetry=('Receiving frames',values,100),now=101)
+        self.assertEqual(len(role_guidance(state)),2)
+        self.assertIn('verify fuel',role_guidance(state)[0])
+        self.assertIn('Pilot checklist',compact_context(state))
+
+    def test_role_guidance_gunner_and_crew(self):
+        from sc_copilot.activity_advisor import role_guidance
+        for role,label in (('GUNNER','Gunner'),('CREW','Crew')):
+            values={'actor_locomotion':'ACTOR_LOCOMOTION_STATE_SEATED','actor_crew_role':'ACTOR_CREW_ROLE_'+role,'actor_seat_name':'Station_1'}
+            state=compose(telemetry=('Receiving frames',values,100),now=101)
+            self.assertIn(label+' checklist',role_guidance(state)[0])
+            self.assertIn('Station_1',role_guidance(state)[1])
+
+    def test_role_guidance_stale_or_not_seated(self):
+        from sc_copilot.activity_advisor import role_guidance
+        values={'actor_locomotion':'ACTOR_LOCOMOTION_STATE_EVA','actor_crew_role':'ACTOR_CREW_ROLE_PILOT','hydrogen_fuel_pct':5}
+        self.assertEqual(role_guidance(compose(telemetry=('Receiving frames',values,100),now=101)),())
+        values['actor_locomotion']='ACTOR_LOCOMOTION_STATE_SEATED'
+        self.assertEqual(role_guidance(compose(telemetry=('Receiving frames',values,100),now=104)),())
