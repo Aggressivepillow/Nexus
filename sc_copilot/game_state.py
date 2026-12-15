@@ -43,7 +43,8 @@ class GameState:
                'Log: '+self.log_status+'; telemetry: '+self.telemetry_status+'.']
         for item in self.observations:
             age='' if item.age is None else f'; receipt age {item.age:.1f}s'
-            lines.append(f'{item.field}: {item.value} [{item.source}; {item.scope}{age}]')
+            label='build ID' if item.field=='build' else item.field
+            lines.append(f'{label}: {item.value} [{item.source}; {item.scope}{age}]')
         for field in ('process','build','version_identifier','last_session_marker','ship_class','shield_pct','hull_pct','declared_ship','declared_location','declared_goal'):
             if self.get(field) is None:lines.append(field+': unknown')
         lines.append('Actual location, fuel, combat status and installed equipment are not established by these sources.')
