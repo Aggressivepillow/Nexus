@@ -22,3 +22,5 @@ Validate individual-record acquisition recovery.
 Validate bounded expanded NPC category acquisition and archive preservation.
 
 Validate versioned location and amenity lookup.
+
+Validate exact-patch item shop relationship lookup.

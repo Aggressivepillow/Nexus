@@ -395,3 +395,7 @@ The MediaWiki character index includes eight explicitly reviewed supplementary c
 
 ### Location and facility intelligence
 Use `/location-info exact-version | location` or `/find-facility exact-version | exact amenity | optional system`. Both commands read already acquired locations and require matching explicit version tags. Use the recorded amenity label (e.g. Commodity Trading); unmatched searches list available labels. Results do not establish distance, real-time access, inventory or safe routes. Source schema: https://skmtc.dev/starcitizenwiki/apis/star-citizen-wiki-api/docs/api/locations/get .
+
+
+### Item shop relationships
+Use `/item-shops exact-version | item name` for named shop relationships in an acquired item snapshot. This is separate from equipment quote and route advisors. No purchase price, stock, availability or sale direction is inferred from a shop association. The provider documents optional shops relationships at https://skmtc.dev/starcitizenwiki/apis/star-citizen-wiki-api/docs/api/items/%3Aidentifier/get . Actual response compatibility requires a live provider test.
