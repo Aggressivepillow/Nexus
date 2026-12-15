@@ -47,7 +47,8 @@ class GameState:
             label='build ID' if item.field=='build' else item.field
             lines.append(f'{label}: {item.value} [{item.source}; {item.scope}{age}]')
         from .flight_fields import FIELDS
-        for field in ('process','build','version_identifier','last_session_marker','ship_class','shield_pct','hull_pct',*FIELDS,'declared_ship','declared_location','declared_goal'):
+        from .equipment_fields import FIELDS as EQUIPMENT_FIELDS
+        for field in ('process','build','version_identifier','last_session_marker','ship_class','shield_pct','hull_pct',*FIELDS,*EQUIPMENT_FIELDS,'declared_ship','declared_location','declared_goal'):
             if self.get(field) is None:lines.append(field+': unknown')
         lines.append('Actual location, combat status and installed equipment are not established by these sources. Fuel units and flight fields require in-game verification.')
         return '\n'.join(lines)
@@ -95,6 +96,10 @@ def compose(log=None,telemetry=None,declared=None,*,now=None):
             for field in FIELDS:
                 value=values.get(field)
                 if valid(field,value):add(field,value,'experimental local telemetry',age,'latest frame; compatibility and units unverified')
+            from .equipment_fields import FIELDS as EQUIPMENT_FIELDS,valid as valid_equipment
+            for field in EQUIPMENT_FIELDS:
+                value=values.get(field)
+                if valid_equipment(field,value):add(field,value,'experimental local telemetry',age,'latest frame; reported entries only, not complete inventory')
         else:telemetry_status+='; no fresh frame'
     if isinstance(declared,dict):
         for field in ('ship','location','goal'):
