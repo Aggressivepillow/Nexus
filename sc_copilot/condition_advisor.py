@@ -49,3 +49,36 @@ def report(state,*,compact=False):
         lines.append('Not assessed: fuel, power, cooling, ammunition, individual component damage, location and combat status.')
     lines.append('Advisory thresholds are application-defined; cause and unique vehicle identity are unknown. No automatic game controls.')
     return '\n'.join(lines)
+
+
+def event_report(events,telemetry,now):
+    """Assess only recent adverse observations still supported by the latest frame.
+
+    All inputs come from one locked snapshot; never infer combat or damage cause.
+    """
+    from .game_state import compose
+    from .condition_events import ConditionEvent
+    state=compose(telemetry=telemetry,now=now)
+    ship=state.get('ship_class')
+    if ship is None:return ''
+    _,_,received=telemetry
+    selected={}
+    for event in events:
+        if not isinstance(event,ConditionEvent) or event.kind not in ('decrease','low crossing'):continue
+        if event.ship_class!=ship.value or event.field not in THRESHOLDS:continue
+        if not 0<=now-event.received<=TELEMETRY_TTL or received<event.received:continue
+        current=value(state,event.field)
+        if current is None or current>=event.previous:continue
+        # A recovered threshold crossing is no longer evidence of a low condition.
+        if event.kind=='low crossing' and current>THRESHOLDS[event.field]:continue
+        selected[event.field]=current
+    if not selected:return ''
+    lines=['Automatic assessment of latest experimental observations (verify in game):']
+    findings=assess(state)
+    for a in findings:
+        if a.priority<2 or a.field in selected:
+            lines.append(a.condition+' '+a.guidance)
+    if any(a.priority==3 for a in findings):
+        lines.append('Unavailable: '+', '.join(a.field for a in findings if a.priority==3)+'.')
+    lines.append('Cause, unique vehicle identity and combat status remain unknown. No automatic game controls.')
+    return '\n'.join(lines)
