@@ -375,3 +375,7 @@ During an explicitly armed ten-minute tray wake session, enable the separate fol
 
 ### Manual situational awareness and background alerts
 Operations > Enter current HUD reading manually accepts shields, hull, hydrogen fuel, quantum fuel and atmosphere flag. Values expire after 120 seconds and are never represented as verified live game state. Review manual observations and priorities to see ranked guidance. Enable condition warnings and spoken advisory alerts to hear newly entered warning conditions. Enable local reminders and the separate tray alerts option for spoken reminders while hidden; the shared audio gate avoids interrupting voice sessions. No game data access or game input occurs through this feature.
+
+
+### Spoken HUD reports and command interpretation
+Use exact statements such as “report shields 20 percent,” “report quantum fuel 8 percent,” “report atmosphere non breathable,” or “report ship status.” The readings are player declarations, not detected telemetry, and expire after 120 seconds. A few exact aliases are supported; directional requests such as lower landing gear are never treated as blind toggles. The game integration policy displays available offline providers and blocked live integration. No game inputs are sent.

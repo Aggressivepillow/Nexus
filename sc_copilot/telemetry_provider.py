@@ -67,3 +67,26 @@ def replay_json(path):
             if field in first.values and field in latest.values:lines.append(f'  Recorded endpoint change: {latest.values[field]-first.values[field]:+g}.')
         else:lines.append(f'{field}: not recorded.')
     return '\n'.join(lines)
+
+@dataclass(frozen=True)
+class ProviderStatus:
+    name:str
+    mode:str
+    available:bool
+    reason:str
+
+def provider_status():
+    """Build capability manifest, not a claim of CIG approval."""
+    return (
+        ProviderStatus('historical replay','replay',True,'User-selected historical observations; no live alerts.'),
+        ProviderStatus('manual HUD reports','manual',True,'Player declarations with expiration; never verified game state.'),
+        ProviderStatus('live game telemetry','live',False,'No authorized live adapter installed in this build.'),
+    )
+
+def open_provider(mode,frames=()):
+    """Only the offline replay adapter can be instantiated here."""
+    if mode!='replay':raise PermissionError('Requested telemetry adapter is unavailable in this build.')
+    return ReplayProvider(frames)
+
+def capability_report():
+    return '\n'.join(['Telemetry provider availability — no live authorization asserted.']+[f'{p.name}: {"available" if p.available else "blocked"}; {p.reason}' for p in provider_status()])

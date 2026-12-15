@@ -2612,7 +2612,8 @@ class Window(QWidget):
 
     def integration_policy(self):
         from .game_input_policy import policy
-        self.output.appendPlainText(policy())
+        from .telemetry_provider import capability_report
+        self.output.appendPlainText(policy()+'\n'+capability_report())
         self.voice_status.setText('Unapproved game integrations are blocked.')
     def find_log(self):
         self.integration_policy()
