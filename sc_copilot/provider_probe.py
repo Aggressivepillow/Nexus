@@ -33,7 +33,8 @@ def probe(category,version,*,opener=None):
     r=rows[0]
     if not isinstance(r,dict) or not isinstance(r.get('uuid'),str) or not r['uuid'].strip() or not isinstance(r.get('name') or r.get('title'),str) or not (r.get('name') or r.get('title')).strip():
         raise ValueError('Sample missing expected identity.')
-    if (r.get('version') or r.get('game_version'))!=version:raise ValueError('Sample version mismatch.')
+    from .wiki_refresh import matches_version
+    if not matches_version(r,version):raise ValueError('Sample version mismatch.')
     if category=='ships' and not isinstance(r.get('ports'),list):raise ValueError('Sample missing required ports.')
     if category.startswith('items_') and r.get('type')!=category[6:]:raise ValueError('Sample type mismatch.')
     return {'category':category,'version':version,'status':'one sampled record matched expected schema',
