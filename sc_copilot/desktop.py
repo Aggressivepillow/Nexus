@@ -1878,7 +1878,7 @@ class Window(QWidget):
         self.workload.setCurrentText('manual');self.gpu_adapter.clear();self.hybrid.setChecked(False);self.gpu_bound.setChecked(False)
         for key,field in self.resource_fields.items():field.setValue(int(policy_defaults[key]))
         self.reminder_session+=1;self.reminder_seen.clear()
-        self.transition_tracker.reset();self.transition_history.clear()
+        self.transition_tracker.reset();self.transition_history.clear();self.live_state.clear_gameplay_events()
         self.disarm_conversation();self.stop_speech()
     def closeEvent(self,event):
         if not self.stop_live_telemetry():event.ignore();return
