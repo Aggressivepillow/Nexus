@@ -4,12 +4,15 @@ import math
 
 from .flight_fields import FIELDS as FLIGHT_FIELDS,ENGINEERING_FIELDS,ACCESS_FIELDS,valid
 from .fuel_advisor import band
+from .actor_fields import FIELDS as ACTOR_FIELDS,valid as valid_actor
+from .equipment_fields import FIELDS as EQUIPMENT_FIELDS
+ACTOR_TRANSITIONS=('actor_locomotion','actor_crew_role','actor_seat_name','environment_breathable')
 
 FLIGHT_TRANSITIONS=('hydrogen_fuel_pct','quantum_fuel_pct','landing_gear','landed','master_mode','vtol','transformation','quantum_spooled','boost_engaged','boost_critical',*ENGINEERING_FIELDS,*ACCESS_FIELDS)
 VEHICLE_FIELDS=('shield_pct','hull_pct',*FLIGHT_TRANSITIONS)
-FIELDS=('process','build','ship_class',*VEHICLE_FIELDS)
+FIELDS=('process','build','ship_class',*VEHICLE_FIELDS,*ACTOR_TRANSITIONS)
 THRESHOLDS={'shield_pct':25,'hull_pct':50}
-TELEMETRY_FIELDS=('ship_class',*VEHICLE_FIELDS)
+TELEMETRY_FIELDS=('ship_class',*VEHICLE_FIELDS,*ACTOR_TRANSITIONS)
 
 @dataclass(frozen=True)
 class Transition:
@@ -32,8 +35,9 @@ def project(state):
             if not valid(field,item.value):values[field]='unknown'
             elif field.endswith('_fuel_pct'):values[field]=band(item.value)
             else:values[field]=str(item.value)
+        elif field in ACTOR_TRANSITIONS:values[field]=str(item.value) if valid_actor(field,item.value) else 'unknown'
         else:values[field]=str(item.value)
-    values['telemetry availability']='recognized fields' if any(state.get(f) is not None for f in ('ship_class','shield_pct','hull_pct',*FLIGHT_FIELDS)) else 'no recognized fields'
+    values['telemetry availability']='recognized fields' if any(state.get(f) is not None for f in ('ship_class','shield_pct','hull_pct',*FLIGHT_FIELDS,*ACTOR_FIELDS,*EQUIPMENT_FIELDS)) else 'no recognized fields'
     values['log availability']='readable' if state.log_status=='readable' else 'unavailable or stale'
     return values
 
