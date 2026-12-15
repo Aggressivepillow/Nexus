@@ -105,6 +105,6 @@ class ConsolidationTests(unittest.TestCase):
         rows=[line.split('|') for line in (root/'FEATURE-ACCEPTANCE.md').read_text(encoding='utf-8').splitlines() if line.startswith('| F') and line[3:6].isdigit()]
         self.assertEqual([r[1].strip() for r in rows],[f'F{i:03d}' for i in range(1,96)])
         statuses={r[1].strip():r[3].strip() for r in rows}
-        self.assertEqual(Counter(statuses.values()),{'Implemented':27,'Partial':51,'Desktop equivalent':9,'Gated / deferred':8})
+        self.assertEqual(Counter(statuses.values()),{'Implemented':27,'Partial':53,'Desktop equivalent':9,'Gated / deferred':6})
         closure=[line.split('|')[1].strip() for line in (root/'FEATURE-CLOSURE.md').read_text(encoding='utf-8').splitlines() if line.startswith('| F') and line[3:6].isdigit()]
         self.assertCountEqual(closure,[i for i,s in statuses.items() if s in ('Partial','Gated / deferred')])
