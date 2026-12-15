@@ -1,3 +1,3 @@
-Batch: voice integration hardening; verified process stop before microphone handoffs, cancellation-safe transcript and correction review, shutdown guards
-Source: ddf71f62df4d930bd9b9e1b6a1e50c08ba79034e
-Expected regression tests: 678
+Batch: atomic personal-memory reset, generation-bound answer retention, privacy-aware retrieval transactions and rollback tests
+Source: cb3f1ca18ad70729131d78051e25b161a0251e2d
+Expected regression tests: 683
