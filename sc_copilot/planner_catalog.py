@@ -133,6 +133,7 @@ ENTRIES = (
     Entry('Single-component outage review', '/redundancy', 'Gladius', 'Engineering & outfitting', 'Local advisor'),
     Entry('Selected component outages', '/outage', 'Gladius | exact port name', 'Engineering & outfitting', 'Local advisor'),
     Entry('Saved loadout outage review', '/saved-redundancy', 'Name', 'Engineering & outfitting', 'Local advisor'),
+    Entry('Compare exact-patch shield stress and recovery', '/shield-stress', 'JSON scenario', 'Combat & weapons', 'Local advisor'),
     Entry('Shield recovery scenario', '/shield-recovery', 'Gladius | 0 | 30 | 100 | 100', 'Combat & weapons', 'Local advisor'),
     Entry('Saved loadout shield recovery', '/saved-shield-recovery', 'Name | 0 | 30 | 100 | 100', 'Combat & weapons', 'Local advisor'),
     Entry('Shield recovery after component outages', '/outage-recovery', 'Gladius | 0 | 30 | 100 | 100 | exact port name', 'Engineering & outfitting', 'Local advisor'),
