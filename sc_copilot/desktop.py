@@ -158,6 +158,7 @@ class Window(QWidget):
         self.condition_alerts=QCheckBox('Experimental shield/hull change alerts and assessments (session only)');ol.addWidget(self.condition_alerts)
         self.fuel_alerts=QCheckBox('Experimental low-fuel alerts (session only)');ol.addWidget(self.fuel_alerts)
         self.engineering_alerts=QCheckBox('Experimental engineering warning alerts (session only)');ol.addWidget(self.engineering_alerts)
+        self.survival_alerts=QCheckBox('Experimental atmosphere warning alerts (session only)');ol.addWidget(self.survival_alerts)
         button(ol,'Review experimental observation history',self.review_live_history)
         button(ol,'Clear experimental observation history',self.clear_live_history)
         self.live_status=QLabel('Experimental telemetry disabled.');self.live_status.setWordWrap(True);ol.addWidget(self.live_status)
@@ -757,8 +758,8 @@ class Window(QWidget):
         if not path:return
         if QMessageBox.question(self,'Start experimental read-only telemetry?','Use a trusted matching descriptor only where permitted by CIG. The application will reconnect to the local stream for up to one hour, including in the tray. Stop at any time. No raw frames are saved or game actions sent. If recording is selected, recognized fields and receipt timestamps are retained locally.',QMessageBox.StandardButton.Yes|QMessageBox.StandardButton.No,QMessageBox.StandardButton.No)!=QMessageBox.StandardButton.Yes:return
         self.transition_tracker.reset()
-        self.live_state=LiveState(condition_alerts=self.condition_alerts.isChecked(),fuel_alerts=self.fuel_alerts.isChecked(),engineering_alerts=self.engineering_alerts.isChecked());self.live_stop=threading.Event()
-        self.condition_alerts.setEnabled(False);self.fuel_alerts.setEnabled(False);self.engineering_alerts.setEnabled(False)
+        self.live_state=LiveState(condition_alerts=self.condition_alerts.isChecked(),fuel_alerts=self.fuel_alerts.isChecked(),engineering_alerts=self.engineering_alerts.isChecked(),survival_alerts=self.survival_alerts.isChecked());self.live_stop=threading.Event()
+        self.condition_alerts.setEnabled(False);self.fuel_alerts.setEnabled(False);self.engineering_alerts.setEnabled(False);self.survival_alerts.setEnabled(False)
         state,stop=self.live_state,self.live_stop
         from .telemetry_history import History
         history=History(self.kb) if self.live_record.isChecked() else None
@@ -772,7 +773,7 @@ class Window(QWidget):
             self.live_status.setText(self.live_state.describe());self.live_deck_status.setText(self.live_status.text())
             self.live_timer.stop();self.live_worker.deleteLater();self.live_worker=None;self.live_stop=None
             self.live_record.setChecked(False);self.live_record.setEnabled(True)
-            self.condition_alerts.setChecked(False);self.condition_alerts.setEnabled(True);self.fuel_alerts.setChecked(False);self.fuel_alerts.setEnabled(True);self.engineering_alerts.setChecked(False);self.engineering_alerts.setEnabled(True)
+            self.condition_alerts.setChecked(False);self.condition_alerts.setEnabled(True);self.fuel_alerts.setChecked(False);self.fuel_alerts.setEnabled(True);self.engineering_alerts.setChecked(False);self.engineering_alerts.setEnabled(True);self.survival_alerts.setChecked(False);self.survival_alerts.setEnabled(True)
             self.refresh_observation_overlay()
             return
         self.refresh_observation_overlay()
@@ -786,9 +787,11 @@ class Window(QWidget):
             for message in fuel_notices:self.output.appendPlainText('Fuel notice: '+message)
             engineering_notices=self.live_state.drain_engineering_notices()
             for _,message in engineering_notices:self.output.appendPlainText('Engineering notice: '+message)
-            if (events or fuel_notices or engineering_notices) and self.can_speak_notice():
+            survival_notices=self.live_state.drain_survival_notices()
+            for message in survival_notices:self.output.appendPlainText('Survival notice: '+message)
+            if (events or fuel_notices or engineering_notices or survival_notices) and self.can_speak_notice():
                 major=next((message for severity,message in engineering_notices if severity==2),None)
-                self.speak(major or assessment or (events[0].describe() if events else fuel_notices[0] if fuel_notices else engineering_notices[0][1]))
+                self.speak((survival_notices[0] if survival_notices else None) or major or assessment or (events[0].describe() if events else fuel_notices[0] if fuel_notices else engineering_notices[0][1]))
         self.live_status.setText('Stopping experimental telemetry…' if self.live_stop.is_set() else self.live_state.describe());self.live_deck_status.setText(self.live_status.text())
 
     def stop_live_telemetry(self):
@@ -800,7 +803,7 @@ class Window(QWidget):
                 self.live_status.setText('Telemetry still stopping; try again.');self.live_deck_status.setText(self.live_status.text());return False
             self.live_worker.deleteLater();self.live_worker=None;self.live_stop=None
         self.live_timer.stop();self.live_record.setChecked(False);self.live_record.setEnabled(True)
-        self.condition_alerts.setChecked(False);self.condition_alerts.setEnabled(True);self.fuel_alerts.setChecked(False);self.fuel_alerts.setEnabled(True);self.engineering_alerts.setChecked(False);self.engineering_alerts.setEnabled(True)
+        self.condition_alerts.setChecked(False);self.condition_alerts.setEnabled(True);self.fuel_alerts.setChecked(False);self.fuel_alerts.setEnabled(True);self.engineering_alerts.setChecked(False);self.engineering_alerts.setEnabled(True);self.survival_alerts.setChecked(False);self.survival_alerts.setEnabled(True)
         self.refresh_observation_overlay()
         return True
 
@@ -825,12 +828,15 @@ class Window(QWidget):
         state=self.game_observations()
         from .fuel_advisor import report as fuel_report
         from .engineering_observations import report as engineering_report
-        return state.describe()+'\n'+report(state,compact=True)+'\n'+fuel_report(state)+'\n'+engineering_report(state,compact=True)
+        from .survival_advisor import report as survival_report
+        return state.describe()+'\n'+report(state,compact=True)+'\n'+fuel_report(state)+'\n'+engineering_report(state,compact=True)+'\n'+survival_report(state)
 
     def review_actor_observations(self):
         from .actor_fields import report
+        from .survival_advisor import report as survival_report
         self.tabs.setCurrentIndex(0)
-        self.output.appendPlainText(report(self.game_observations()))
+        state=self.game_observations()
+        self.output.appendPlainText(report(state)+'\n'+survival_report(state))
 
     def review_equipment_observations(self):
         from .equipment_fields import report
