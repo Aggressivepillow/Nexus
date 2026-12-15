@@ -217,6 +217,17 @@ class LiveState:
     def observation(self):
         with self.lock:return self.status,dict(self.values),self.received
 
+    def context_snapshot(self,now=None):
+        """One locked receipt snapshot and its contemporaneous trend assessment."""
+        with self.lock:
+            stamp=time.monotonic() if now is None else now
+            return (self.status,dict(self.values),self.received),self.trend_tracker.report(stamp),stamp
+
+    def clear_debrief(self):
+        with self.lock:
+            from .session_debrief import Debrief
+            self.debrief=Debrief()
+
     def lesson_candidates(self):
         with self.lock:
             return self.debrief.lesson_candidates()
