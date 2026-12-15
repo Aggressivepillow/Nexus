@@ -4,7 +4,7 @@ Outbound and inbound sessions can run on separate peers. Optional signed accepta
 import socket
 import struct
 import time
-from .crew_peer import address, dec, packet, accept, read_exact, PORT, receipt, verify_receipt
+from .crew_peer import address, dec, packet, accept, read_exact, PORT, receipt, verify_receipt, validate_port
 from .crew_secure import cipher, MAX_PACKET
 from .operations import label
 from cryptography.exceptions import InvalidSignature
@@ -16,7 +16,7 @@ def duration(seconds, interval=5):
 
 
 def transmit(kb, host, private, group, sender, stop, *, seconds=600, interval=5, port=PORT, receiver_public=None, share_objectives=False, max_attempts=None):
-    duration(seconds,interval); host=address(host); dec(private); cipher(group); label(sender)
+    duration(seconds,interval); validate_port(port); host=address(host); dec(private); cipher(group); label(sender)
     if receiver_public is not None:dec(receiver_public)
     if max_attempts is not None and (type(max_attempts) is not int or not 1<=max_attempts<=600):
         raise ValueError('Attempt limit must be 1–600.')
@@ -62,7 +62,7 @@ def transmit(kb, host, private, group, sender, stop, *, seconds=600, interval=5,
 
 
 def listen(kb, host, group, public, stop, *, seconds=600, port=PORT, ready=None, receiver_private=None):
-    duration(seconds); host=address(host); dec(public); cipher(group)
+    duration(seconds); validate_port(port); host=address(host); dec(public); cipher(group)
     if receiver_private is not None:dec(receiver_private)
     end=time.monotonic()+seconds; accepted=rejected=receipts=receipt_failures=0
     with socket.socket(socket.AF_INET,socket.SOCK_STREAM) as listener:
