@@ -40,6 +40,8 @@ try {
     Write-Host 'Installing successor over historical build.'
     Invoke-Checked -File $current[0].FullName -Arguments $argsInstall
     if ((Get-FileHash $exe).Hash -eq $oldHash) {throw 'Executable was not replaced.'}
+    python -m scripts.installed_payload 'dist/SC-CoPilot' $target
+    if ($LASTEXITCODE -ne 0) { throw 'Upgraded payload verification failed.' }
     $env:SC_COPILOT_UPGRADE_SMOKE='1'
     Write-Host 'Checking successor against isolated synthetic fixture.'
     Invoke-Checked -File $exe -Timeout 60000
