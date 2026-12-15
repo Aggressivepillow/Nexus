@@ -14,8 +14,12 @@ LIMIT=512*1024*1024
 
 def download_snapshot(kb,url,expected,*,opener=None,limit=LIMIT):
     # A trusted hash authenticates bytes only when obtained independently.
+    if not isinstance(url,str) or not 1<=len(url)<=4096 or any(c.isspace() or ord(c)<32 or ord(c)==127 for c in url) or '\\' in url:
+        raise ValueError('Invalid snapshot URL.')
     parsed=urlsplit(url)
-    if parsed.scheme!='https' or not parsed.hostname or parsed.username or parsed.password or parsed.fragment:
+    if parsed.scheme!='https' or not parsed.hostname or parsed.username is not None or parsed.password is not None or parsed.fragment:
+        raise ValueError('Enter an HTTPS snapshot URL without credentials or fragment.')
+    if parsed.port is not None and not 1<=parsed.port<=65535:
         raise ValueError('Enter an HTTPS snapshot URL without credentials or fragment.')
     suffix=Path(parsed.path).suffix.lower()
     if suffix not in ('.zip','.json'): raise ValueError('URL must point to a .zip or .json snapshot.')
