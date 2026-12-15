@@ -1,2 +1,2 @@
-Batch: additive commodity and lore index refresh, manual creature and NPC revision preservation, strict detail identity and version coverage, five regressions
-Expected regression tests: 748
+Batch: bounded transient provider retry budgets, Retry-After handling, rate-limit market deferral and five regression tests
+Expected regression tests: 753
