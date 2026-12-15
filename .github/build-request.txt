@@ -1,2 +1,2 @@
-Batch: bounded transient provider retry budgets, Retry-After handling, rate-limit market deferral and five regression tests
-Expected regression tests: 753
+Batch: scheduled refresh cross-instance coordination, provider-specific persistent cooldowns, failure cleanup and five regressions
+Expected regression tests: 758
