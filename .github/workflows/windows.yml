@@ -19,8 +19,8 @@ jobs:
     env:
       QT_QPA_PLATFORM: offscreen
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
       - run: pip install -r requirements-voice.txt 'pyinstaller>=6,<7' pip-audit
@@ -61,7 +61,7 @@ jobs:
         shell: pwsh
         run: ./scripts/verify-install.ps1
       - name: Download pinned historical preview artifact
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v7
         with:
           name: SC-CoPilot-Windows-preview
           run-id: 49207924014
@@ -93,7 +93,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python scripts/artifact_manifest.py verify dist
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: SC-CoPilot-Windows-preview
           path: |
