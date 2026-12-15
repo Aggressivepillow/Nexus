@@ -144,6 +144,7 @@ class Window(QWidget):
         button(ol,'Review unified game observations',self.review_game_state)
         button(ol,'Assess current ship condition',self.review_ship_condition)
         button(ol,'Review current engineering observations',self.review_engineering_observations)
+        button(ol,'Review vehicle access indicators',self.review_vehicle_access)
         self.transition_enabled=QCheckBox('Track observation transitions (session only, in memory)');ol.addWidget(self.transition_enabled)
         self.transition_enabled.toggled.connect(self.toggle_transitions)
         button(ol,'Review recent observation transitions',self.review_transitions)
@@ -823,6 +824,11 @@ class Window(QWidget):
         from .fuel_advisor import report as fuel_report
         from .engineering_observations import report as engineering_report
         return state.describe()+'\n'+report(state,compact=True)+'\n'+fuel_report(state)+'\n'+engineering_report(state,compact=True)
+
+    def review_vehicle_access(self):
+        from .access_observations import report
+        self.tabs.setCurrentIndex(0)
+        self.output.appendPlainText(report(self.game_observations()))
 
     def review_engineering_observations(self):
         from .engineering_observations import report
