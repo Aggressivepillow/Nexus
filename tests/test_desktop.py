@@ -345,3 +345,23 @@ class DesktopTests(unittest.TestCase):
             self.assertIsNone(worker.operation)
             worker.deleteLater()
         app.processEvents()
+
+    def test_bounded_display_retains_recent_output(self):
+        os.environ.setdefault('QT_QPA_PLATFORM','offscreen')
+        from PySide6.QtWidgets import QApplication
+        from sc_copilot.desktop import BoundedOutput
+        from sc_copilot.resource_limits import MAX_DISPLAY_CHARS,MAX_DISPLAY_BLOCKS
+        app=QApplication.instance() or QApplication([])
+        view=BoundedOutput()
+        for i in range(10):view.appendPlainText(str(i)+'x'*65000)
+        self.assertLessEqual(view.document().characterCount()-1,MAX_DISPLAY_CHARS)
+        self.assertTrue(view.toPlainText().endswith('x'*100))
+        self.assertFalse(view.toPlainText().startswith('0'))
+        view.setPlainText('x'*100000)
+        self.assertIn('Display truncated',view.toPlainText())
+        view.clear()
+        view.appendPlainText('line\n'*(MAX_DISPLAY_BLOCKS+100)+'latest')
+        self.assertLessEqual(view.document().blockCount(),MAX_DISPLAY_BLOCKS)
+        self.assertTrue(view.toPlainText().endswith('latest'))
+        view.close()
+        app.processEvents()
