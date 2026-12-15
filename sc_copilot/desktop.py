@@ -250,19 +250,17 @@ class Window(QWidget):
         self.shortcut=QShortcut(QKeySequence('Ctrl+Return'),self); self.shortcut.activated.connect(self.toggle_recording)
         self.question.returnPressed.connect(self.ask)
         ops=QWidget(); ops_scroll=QScrollArea();ops_scroll.setWidgetResizable(True);ops_scroll.setWidget(ops);tabs.addTab(ops_scroll,'Operations'); ol=action_panel(ops)
-        for label,fn in [('Find game log',self.find_log),('Select log',self.select_log),('Stop monitoring',self.stop_watch),('Import knowledge',self.import_kb),('Show hangar',lambda:self.run_command('/hangar')),('Show inventory',lambda:self.run_command('/inventory')),('Show profile',lambda:self.run_command('/profile')),('Clear memory',self.clear)]: button(ol,label,fn)
-        self.alerts=QCheckBox('Display new disconnect/build notifications'); self.alerts.setChecked(settings['alerts']); ol.addWidget(self.alerts)
+        for label,fn in [('Game integration policy',self.integration_policy),('Import knowledge',self.import_kb),('Show hangar',lambda:self.run_command('/hangar')),('Show inventory',lambda:self.run_command('/inventory')),('Show profile',lambda:self.run_command('/profile')),('Clear memory',self.clear)]: button(ol,label,fn)
+        self.alerts=QCheckBox('Display new disconnect/build notifications'); self.alerts.setChecked(settings['alerts']); self.alerts.setChecked(False);self.alerts.setEnabled(False);ol.addWidget(self.alerts)
         self.local_reminders=QCheckBox('Local manual-record reminders (session only)'); ol.addWidget(self.local_reminders)
         self.reminder_timer=QTimer(self); self.reminder_timer.setInterval(60000); self.reminder_timer.timeout.connect(self.check_local_reminders)
         self.reminder_worker=None; self.reminder_seen=set(); self.reminder_session=0
         from .notice_policy import NoticeSpeechGate
         self.notice_speech_gate=NoticeSpeechGate()
         self.local_reminders.toggled.connect(self.toggle_local_reminders)
-        self.journal_enabled=QCheckBox('Record new recognized game events in local journal (session only)'); ol.addWidget(self.journal_enabled)
+        self.journal_enabled=QCheckBox('Record new recognized game events in local journal (session only)'); self.journal_enabled.setChecked(False);self.journal_enabled.setEnabled(False);ol.addWidget(self.journal_enabled)
         button(ol,'Show session journal',lambda:self.run_command('/journal'))
-        self.overlay=QWidget(None,Qt.WindowType.Tool | Qt.WindowType.WindowStaysOnTopHint | Qt.WindowType.WindowDoesNotAcceptFocus)
-        self.overlay.setWindowOpacity(settings['overlay_opacity']/100); self.overlay.setWindowTitle('Krypt_Stalker status'); self.overlay.resize(420,120); self.overlay.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating)
-        overlay_layout=QVBoxLayout(self.overlay); self.overlay_text=QLabel(self.context); self.overlay_text.setWordWrap(True); overlay_layout.addWidget(self.overlay_text)
+        self.legacy_overlay_opacity=settings['overlay_opacity']  # preserve old setting without creating a window
         button(ol,'Import normalized hangar JSON',self.import_hangar_file)
         button(ol,'Export session journal (JSON)',self.export_session_file)
         button(ol,'Replay historical log',self.replay_log)
@@ -275,19 +273,17 @@ class Window(QWidget):
         button(ol,'Review current character vitals and environment',self.review_actor_observations)
         button(ol,'Review activity-specific recommendations',self.review_activity_advice)
         button(ol,'Review unified decision support',self.review_decision_support)
-        self.transition_enabled=QCheckBox('Track observation transitions (session only, in memory)');ol.addWidget(self.transition_enabled)
+        self.transition_enabled=QCheckBox('Track observation transitions (session only, in memory)');self.transition_enabled.setChecked(False);self.transition_enabled.setEnabled(False);ol.addWidget(self.transition_enabled)
         self.transition_enabled.toggled.connect(self.toggle_transitions)
         button(ol,'Review recent observation transitions',self.review_transitions)
         button(ol,'Inspect trusted telemetry descriptor (offline)',self.inspect_live_schema)
-        button(ol,'Sample experimental local game telemetry',self.sample_live_telemetry)
-        button(ol,'Start experimental live telemetry (one-hour session)',self.start_live_telemetry)
-        button(ol,'Stop live telemetry',self.stop_live_telemetry,False)
-        self.live_record=QCheckBox('Record recognized telemetry locally for this session (up to 10,000 retained observations)');ol.addWidget(self.live_record)
-        self.condition_alerts=QCheckBox('Experimental shield/hull change alerts and assessments (session only)');ol.addWidget(self.condition_alerts)
-        self.fuel_alerts=QCheckBox('Experimental low-fuel alerts (session only)');ol.addWidget(self.fuel_alerts)
-        self.engineering_alerts=QCheckBox('Experimental engineering warning alerts (session only)');ol.addWidget(self.engineering_alerts)
-        self.survival_alerts=QCheckBox('Experimental atmosphere warning alerts (session only)');ol.addWidget(self.survival_alerts)
-        self.gameplay_events=QCheckBox('Track experimental gameplay event receipts (session only)');ol.addWidget(self.gameplay_events)
+        ol.addWidget(WrappedNote('Live game telemetry and automatic Game.log collection are held pending authorization. Manual context, historical replay and offline advice remain available.'))
+        self.live_record=QCheckBox('Record recognized telemetry locally for this session (up to 10,000 retained observations)');self.live_record.setChecked(False);self.live_record.setEnabled(False);ol.addWidget(self.live_record)
+        self.condition_alerts=QCheckBox('Experimental shield/hull change alerts and assessments (session only)');self.condition_alerts.setChecked(False);self.condition_alerts.setEnabled(False);ol.addWidget(self.condition_alerts)
+        self.fuel_alerts=QCheckBox('Experimental low-fuel alerts (session only)');self.fuel_alerts.setChecked(False);self.fuel_alerts.setEnabled(False);ol.addWidget(self.fuel_alerts)
+        self.engineering_alerts=QCheckBox('Experimental engineering warning alerts (session only)');self.engineering_alerts.setChecked(False);self.engineering_alerts.setEnabled(False);ol.addWidget(self.engineering_alerts)
+        self.survival_alerts=QCheckBox('Experimental atmosphere warning alerts (session only)');self.survival_alerts.setChecked(False);self.survival_alerts.setEnabled(False);ol.addWidget(self.survival_alerts)
+        self.gameplay_events=QCheckBox('Track experimental gameplay event receipts (session only)');self.gameplay_events.setChecked(False);self.gameplay_events.setEnabled(False);ol.addWidget(self.gameplay_events)
         button(ol,'Review gameplay event receipts',self.review_gameplay_events)
         button(ol,'Clear gameplay event receipts',self.clear_gameplay_events)
         button(ol,'Review proposed session lessons',self.review_session_lessons)
@@ -296,7 +292,7 @@ class Window(QWidget):
         self.live_status=QLabel('Experimental telemetry disabled.');self.live_status.setWordWrap(True);ol.addWidget(self.live_status)
         button(ol,'Synthetic replay demo',lambda:self.run_command('/demo'))
         button(ol,'Daily briefing',lambda:self.run_command('/daily-briefing'))
-        button(ol,'Show / hide companion overlay',self.toggle_overlay,False); ol.addStretch()
+        ol.addStretch()
         settings_tab=QWidget();tabs.addTab(settings_tab,'Settings');settings_layout=QVBoxLayout(settings_tab)
         self.settings_sections=QTabWidget();settings_layout.addWidget(self.settings_sections,1)
         def section(title):
@@ -314,6 +310,14 @@ class Window(QWidget):
         self.wake_phrase=QLineEdit(settings['wake_phrase']); form.addRow('Wake phrase',self.wake_phrase)
         self.hotkey_enabled=QCheckBox('Global recording hotkey (session only)'); self.hotkey_enabled.toggled.connect(self.set_global_hotkey); form.addRow(self.hotkey_enabled)
         self.global_hold=QCheckBox('Hold F9 instead of toggling'); form.addRow(self.global_hold)
+        self.tray_voice=QCheckBox('Allow background voice questions using global hotkey (session only)');form.addRow(self.tray_voice)
+        self.tray_voice.toggled.connect(self.configure_tray_voice)
+        self.background_capture=False;self.background_pending=None
+        self.voice_command_keys={}
+        from .game_input_policy import PHRASES
+        for phrase in PHRASES:
+            field=QLineEdit();field.setMaxLength(12);field.setPlaceholderText('Optional single key, preview only');self.voice_command_keys[phrase]=field;form.addRow(phrase,field)
+        form.addRow(WrappedNote('Voice-command registry is a dry run. No game input can be emitted. Configure keys yourself; unsupported or uncertain commands are not executed.'))
         form=voice_right
         self.voice=QLineEdit(settings['voice']); self.voice.setPlaceholderText('Blank = Windows default'); form.addRow('Installed Windows voice',self.voice)
         form=advanced_form
@@ -370,7 +374,7 @@ class Window(QWidget):
         self.gpu_bound=QCheckBox('Ollama adapter independently verified');self.gpu_bound.setChecked(profile.get('gpu_bound')=='on');self.gpu_bound.setToolTip('Confirm only after independently verifying server-side Ollama device selection.');form.addRow(self.gpu_bound)
         self.gpu_adapter.textChanged.connect(lambda _:self.gpu_bound.setChecked(False))
         form=general_right
-        self.overlay_opacity=QSpinBox();self.overlay_opacity.setRange(30,100);self.overlay_opacity.setSuffix('%');self.overlay_opacity.setValue(settings['overlay_opacity']);form.addRow('Overlay opacity',self.overlay_opacity);self.overlay_opacity.valueChanged.connect(lambda v:self.overlay.setWindowOpacity(v/100))
+        form.addRow(WrappedNote('Standalone companion: no in-game overlay or injected game inputs.'))
         self.ui_font_size=QSpinBox();self.ui_font_size.setRange(13,22);self.ui_font_size.setValue(settings.get('ui_font_size',15));form.addRow('Interface text size (px)',self.ui_font_size)
         self.ui_font_size.valueChanged.connect(self.apply_ui_font)
         self.apply_ui_font(self.ui_font_size.value())
@@ -601,6 +605,7 @@ class Window(QWidget):
             self.tray=QSystemTrayIcon(self.style().standardIcon(QStyle.StandardPixmap.SP_ComputerIcon),self)
             menu=QMenu(self); self.tray_menu=menu; show=menu.addAction('Show co-pilot'); show.triggered.connect(self.showNormal)
             hide=menu.addAction('Hide to tray'); hide.triggered.connect(self.hide_to_tray)
+            stop_voice=menu.addAction('Disarm microphone');stop_voice.triggered.connect(self.disarm_conversation)
             quit_action=menu.addAction('Exit'); quit_action.triggered.connect(self.close)
             self.tray.setContextMenu(menu); self.tray.activated.connect(lambda reason:self.showNormal() if reason==QSystemTrayIcon.ActivationReason.Trigger else None); self.tray.show()
         if self.knowledge_sync_settings.value('enabled','no')=='yes':self.knowledge_sync_timer.start()
@@ -1039,23 +1044,7 @@ class Window(QWidget):
         if path:
             self.tabs.setCurrentIndex(0); self.run_job(lambda:replay_file(path))
     def start_live_telemetry(self):
-        if self.closing:return
-        from .live_telemetry import monitor,LiveState
-        if self.live_worker is not None:
-            self.live_status.setText('A telemetry session is already active or stopping.');return
-        path,_=QFileDialog.getOpenFileName(self,'Select trusted matching game-build descriptor','','Descriptor sets (*.desc *.protoset *.pb)')
-        if not path:return
-        if QMessageBox.question(self,'Start experimental read-only telemetry?','Use a trusted matching descriptor only where permitted by CIG. The application will reconnect to the local stream for up to one hour, including in the tray. Stop at any time. No raw frames are saved or game actions sent. If recording is selected, recognized fields and receipt timestamps are retained locally.',QMessageBox.StandardButton.Yes|QMessageBox.StandardButton.No,QMessageBox.StandardButton.No)!=QMessageBox.StandardButton.Yes:return
-        if self.closing or self.live_worker is not None:return
-        self.transition_tracker.reset()
-        self.live_state=LiveState(condition_alerts=self.condition_alerts.isChecked(),fuel_alerts=self.fuel_alerts.isChecked(),engineering_alerts=self.engineering_alerts.isChecked(),survival_alerts=self.survival_alerts.isChecked(),gameplay_events=self.gameplay_events.isChecked());self.live_stop=threading.Event()
-        self.condition_alerts.setEnabled(False);self.fuel_alerts.setEnabled(False);self.engineering_alerts.setEnabled(False);self.survival_alerts.setEnabled(False);self.gameplay_events.setEnabled(False)
-        state,stop=self.live_state,self.live_stop
-        from .telemetry_history import History
-        history=History(self.kb) if self.live_record.isChecked() else None
-        self.live_record.setEnabled(False)
-        self.live_worker=Worker(lambda:monitor(path,stop,state,history=history))
-        self.live_worker.start();self.live_timer.start();self.refresh_live_status()
+        self.integration_policy()
 
     def refresh_live_status(self):
         if self.live_worker is None:return
@@ -1233,12 +1222,8 @@ class Window(QWidget):
         self.tabs.setCurrentIndex(0)
         self.output.appendPlainText('Recent observation transitions (session only; not confirmed gameplay events):\n'+('\n'.join(e.describe() for e in self.transition_history) or 'No transitions recorded.'))
     def refresh_observation_overlay(self):
-        state=self.game_observations()
-        parts=[]
-        for item in state.observations:
-            if item.field in ('process','build','ship_class','shield_pct','hull_pct','hydrogen_fuel_pct','quantum_fuel_pct','landing_gear','landed','master_mode','speed_raw','altitude_raw','heading_raw','quantum_spooled','boost_critical','actor_locomotion','actor_crew_role'):
-                parts.append(f'{item.field}: {item.value} ({item.source})')
-        self.overlay_text.setText('Recognized observations; verify in game.\n'+('\n'.join(parts) if parts else 'No fresh recognized observations.'))
+        # Retain awareness update call sites; never create an external window.
+        pass
 
     def inspect_live_schema(self):
         from .live_telemetry import inspect_schema
@@ -1247,11 +1232,7 @@ class Window(QWidget):
             self.tabs.setCurrentIndex(0);self.run_job(lambda:inspect_schema(path))
 
     def sample_live_telemetry(self):
-        from .live_telemetry import sample
-        path,_=QFileDialog.getOpenFileName(self,'Select trusted, matching game-build protobuf descriptor','','Descriptor sets (*.desc *.protoset *.pb)')
-        if not path:return
-        if QMessageBox.question(self,'Experimental read-only telemetry','Use only a trusted descriptor for your running build and only where permitted by CIG. Connect to the local game stream for up to five seconds? No game settings or actions are changed.',QMessageBox.StandardButton.Yes|QMessageBox.StandardButton.No,QMessageBox.StandardButton.No)!=QMessageBox.StandardButton.Yes:return
-        self.tabs.setCurrentIndex(0);self.run_job(lambda:sample(path))
+        self.integration_policy()
 
     def replay_observations(self):
         from .telemetry_provider import replay_json
@@ -1489,7 +1470,7 @@ class Window(QWidget):
             validate_local_model(self.model.text().strip())
             from .model_policy import validate_configuration
             validate_configuration(self.gpu_adapter.text().strip(),self.gpu_bound.isChecked(),self.resource_fields['vram_total'].value(),self.resource_fields['vram_reserve'].value())
-            save(self.settings_path,dict(model=self.model.text().strip(),whisper_path=self.whisper_path.text().strip(),voice=self.voice.text().strip(),wake_phrase=self.wake_phrase.text().strip(),rate=self.rate.value(),volume=self.volume.value(),speak_replies=self.speak_replies.isChecked(),speak_alerts=self.speak_alerts.isChecked(),alerts=self.alerts.isChecked(),overlay_opacity=self.overlay_opacity.value(),ui_font_size=self.ui_font_size.value(),piper_executable=self.piper_executable.text(),piper_model=self.piper_model.text(),**{'piper_'+name:field.text() for name,field in self.piper_personas.items()}))
+            save(self.settings_path,dict(model=self.model.text().strip(),whisper_path=self.whisper_path.text().strip(),voice=self.voice.text().strip(),wake_phrase=self.wake_phrase.text().strip(),rate=self.rate.value(),volume=self.volume.value(),speak_replies=self.speak_replies.isChecked(),speak_alerts=self.speak_alerts.isChecked(),alerts=self.alerts.isChecked(),overlay_opacity=self.legacy_overlay_opacity,ui_font_size=self.ui_font_size.value(),piper_executable=self.piper_executable.text(),piper_model=self.piper_model.text(),**{'piper_'+name:field.text() for name,field in self.piper_personas.items()}))
             preferences(self.kb,'persona',self.persona.currentText()); preferences(self.kb,'performance',self.performance.currentText()); preferences(self.kb,'tools','on' if self.model_tools.isChecked() else 'off'); preferences(self.kb,'memory','on' if self.older_memory.isChecked() else 'off')
             for key,field in self.verbosity_fields.items():preferences(self.kb,key,field.currentText())
             preferences(self.kb,'private','on' if self.private_conversation.isChecked() else 'off')
@@ -1698,13 +1679,26 @@ class Window(QWidget):
             if self.global_voice.matches(msg.message,msg.wParam):
                 QTimer.singleShot(0,self.global_recording); return True,0
         return super().nativeEvent(eventType,message)
+    def configure_tray_voice(self,enabled):
+        if enabled and QMessageBox.question(self,'Background voice questions?',
+                'With the global hotkey enabled, explicitly recorded questions may be submitted locally without visual review only when recognition diagnostics pass. Uncertain speech is discarded. No game input, wake microphone or overlay is enabled.',
+                QMessageBox.StandardButton.Yes|QMessageBox.StandardButton.No,QMessageBox.StandardButton.No)!=QMessageBox.StandardButton.Yes:
+            self.tray_voice.blockSignals(True);self.tray_voice.setChecked(False);self.tray_voice.blockSignals(False)
+        elif not enabled:
+            self.background_capture=False;self.background_pending=None;self.transcript_gate.cancel()
     def global_recording(self):
         if self.closing:return
         if not self.hotkey_enabled.isChecked() or self.global_voice.hwnd is None:return
-        if not self.global_hold.isChecked():self.toggle_recording();return
-        if self.recorder.stream is not None or not hold_key_down():return
+        hidden=not self.isVisible()
+        if hidden and not self.tray_voice.isChecked():return
+        if self.recorder.stream is not None:
+            if not self.global_hold.isChecked():self.finish_recording()
+            return
+        if self.global_hold.isChecked() and not hold_key_down():return
         self.begin_recording()
-        if self.recorder.stream is not None:self.hold_timer.start()
+        if self.recorder.stream is not None:
+            self.background_capture=hidden
+            if self.global_hold.isChecked():self.hold_timer.start()
     def check_global_hold(self):
         if not hold_key_down():self.finish_recording()
     def start_conversation(self):
@@ -1715,7 +1709,7 @@ class Window(QWidget):
         if self.closing:return
         self.conversation_deadline=time.monotonic()+600;self.conversation_timer.start();self.conversation_tick()
     def disarm_conversation(self):
-        self.transcript_gate.cancel();self.hold_timer.stop()
+        self.transcript_gate.cancel();self.hold_timer.stop();self.background_capture=False;self.background_pending=None
         if self.noise_capture:
             self.noise_capture=False;self.noise_status.setText('Ambient recording discarded; previous baseline unchanged.')
         if self.training_reference is not None:
@@ -1975,7 +1969,7 @@ class Window(QWidget):
         if self.recorder.stream is not None or self.worker is not None or self.voice_worker is not None:return
         if not self.whisper_path.text().strip():
             self.voice_status.setText('Select a local Whisper model folder in Settings first.'); return
-        self.wake_capture=False
+        self.wake_capture=False;self.background_capture=False
         if not self.stop_wake() or not self.stop_speech():
             self.voice_status.setText('Previous audio process still stopping; recording not started.');return
         self.transcript_gate.cancel()
@@ -2048,8 +2042,13 @@ class Window(QWidget):
         worker=self.voice_worker; self.voice_worker=None
         token=self.transcription_generation
         current=self.transcript_gate.current(token);self.transcription_generation=None
-        if not current:self.pending_voice=None
+        if not current:self.pending_voice=None;self.background_pending=None
         if worker:worker.operation=None; worker.deleteLater()
+        if self.background_pending is not None:
+            text=self.background_pending;self.background_pending=None
+            if current and self.tray_voice.isChecked() and self.hotkey_enabled.isChecked() and not self.closing:
+                self.submit_background_voice(text)
+            return
         if self.pending_voice is not None:
             text=self.pending_voice;self.pending_voice=None
             from .voice_review import auto_allowed
@@ -2067,6 +2066,14 @@ class Window(QWidget):
             self.disarm_conversation();self.voice_status.setText('Invalid recognition result; please retry.');return
         if not text:self.voice_status.setText('No speech detected.'); return
         auto=auto and not warnings
+        background=self.background_capture;self.background_capture=False
+        if background:
+            from .game_input_policy import background_allowed
+            assisted=self.transcription_hints or self.transcription_rules or self.transcription_learning or self.transcription_adaptive
+            if self.tray_voice.isChecked() and self.hotkey_enabled.isChecked() and background_allowed(text,warnings,assisted=assisted):
+                self.background_pending=text.strip();self.voice_status.setText('Background voice recognized; submitting after transcription.')
+            else:self.voice_status.setText('Background voice discarded: uncertain, assisted or unsupported recognition.')
+            return
         if not self.isVisible():return
         if auto_allowed(text,self.question.text(),armed=auto,visible=True,busy=self.worker is not None):
             self.pending_voice=text;self.voice_status.setText('Hands-free question recognized; submitting locally.');return
@@ -2090,6 +2097,25 @@ class Window(QWidget):
         reviewed=self.review_voice_text(text,token=token)
         if reviewed and warnings:self.voice_status.setText('Recognition uncertain: '+', '.join(warnings)+'. Review before sending.')
 
+    def submit_background_voice(self,text):
+        from .game_input_policy import preview, background_allowed
+        if self.closing or self.worker is not None or self.question.text().strip() or not background_allowed(text,(),assisted=False):return
+        keys={phrase:field.text() for phrase,field in self.voice_command_keys.items()}
+        result=preview(text,keys)
+        if result is not None:
+            self.output.appendPlainText('Voice command: '+text+'\n'+result)
+            self.speak(result);return
+        # No slash command or game control adapter is exposed to this path.
+        model=self.model.text().strip();context=self.current_context()
+        monitor=self.resource_monitor if self.resource_monitor_enabled.isChecked() else None
+        def work():
+            profile=preferences(self.kb)
+            return answer(text,self.kb,Ollama(model,profile.get('performance','light')),context,resource_monitor=monitor)
+        def reply(value):
+            from .voice_review import reply_for_speech
+            self.output.appendPlainText(value)
+            self.speak(reply_for_speech(value,self.verbosity_fields['speech_verbosity'].currentText()))
+        if self.run_job(work,reply):self.output.appendPlainText('Background question: '+text)
     def review_voice_text(self,text,*,token=None):
         token=self.transcript_gate.generation if token is None else token
         if not self.transcript_gate.current(token) or not self.isVisible():return False
@@ -2123,8 +2149,8 @@ class Window(QWidget):
             self.speech.kill(); self.speech.waitForFinished(1500)
         return self.speech.state()==QProcess.ProcessState.NotRunning and (self.neural is None or self.neural.process.state()==QProcess.ProcessState.NotRunning)
     def toggle_overlay(self):
-        if self.overlay.isVisible():self.overlay.hide()
-        else:self.overlay.show()
+        self.voice_status.setText('Overlay removed from standalone companion.')
+
     def hide_to_tray(self):
         self.disarm_conversation()
         if self.wake_armed:self.stop_wake()
@@ -2133,7 +2159,7 @@ class Window(QWidget):
             try:self.recorder.stop()
             except Exception:pass
             self.voice_status.setText("Recording discarded; microphone off.")
-        self.hide()
+        if self.tray is not None:self.hide()
     def export_diagnostics(self):
         path,_=QFileDialog.getSaveFileName(self,'Save diagnostic report','SC-CoPilot-diagnostics.json','JSON (*.json)')
         if not path:return
@@ -2476,22 +2502,19 @@ class Window(QWidget):
         self.tabs.setCurrentIndex(3)
         self.verified_import()
 
+    def integration_policy(self):
+        from .game_input_policy import policy
+        self.output.appendPlainText(policy())
+        self.voice_status.setText('Unapproved game integrations are blocked.')
     def find_log(self):
-        paths=discover_logs()
-        if not paths:
-            self.output.appendPlainText('No conventional installation log found. Select your custom installation Game.log manually.'); return
-        path,ok=QInputDialog.getItem(self,'Choose a game channel','Game.log',list(map(str,paths)),0,False)
-        if ok: self.start_watch(path)
+        self.integration_policy()
+
     def select_log(self):
-        path,_=QFileDialog.getOpenFileName(self,'Select game log','','Logs (*.log);;All files (*)')
-        if path: self.start_watch(path)
+        self.integration_policy()
+
     def start_watch(self,path):
-        if self.closing:return
-        if self.worker is not None:return
-        if not self.stop_watch(): return
-        self.transition_tracker.reset()
-        self.watcher=Watcher(path); self.watcher.state.connect(self.update_context); self.watcher.structured.connect(self.update_log_observation); self.watcher.alert.connect(self.show_alert); self.watcher.observed.connect(self.record_event); self.watcher.start()
-        self.output.appendPlainText('Read-only monitor started. Initial history does not produce notifications.')
+        self.integration_policy()
+
     def update_log_observation(self,state):
         if not self.closing and self.sender() is self.watcher:
             self.log_observation=state;self.refresh_observation_overlay()
@@ -2607,7 +2630,6 @@ class Window(QWidget):
             self.voice_status.setText('Closing safely; waiting for active operations.')
             self.shutdown_timer.start(250);event.ignore();return
         self.shutdown_timer.stop()
-        self.overlay.close()
         if self.tray:self.tray.hide()
         event.accept()
 

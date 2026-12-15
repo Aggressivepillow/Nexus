@@ -21,7 +21,7 @@ def readiness(kb, model, performance, whisper_path, monitor_active):
             ('Saved model policy',policy),
             ('Local inference verification','No model loaded by this checklist. Confirm Ollama cloud is disabled, then run local diagnostics outside gameplay.'),
             ('Whisper (optional)', whisper_status),
-            ('Game monitoring (optional)', 'Monitor enabled; observed log markers only.' if monitor_active else 'Disabled; use Find game log or Select log only if desired.'),
+            ('Game monitoring (optional)', 'Monitor enabled; observed log markers only.' if monitor_active else 'Disabled pending authorization; manual context and offline replay available.'),
             ('Privacy', 'No automatic downloads, audio capture, game controls or cloud AI during setup.')]
 
 
@@ -45,6 +45,6 @@ def setup_steps(kb,model,performance,whisper_path,monitor_active):
            ('3. Local AI','Offline mode needs no Ollama. Otherwise install Ollama separately, disable cloud features, save Settings, check installed model and run a local inference diagnostic outside gameplay.'),
            ('4. Dual GPU (optional)','For the intended RX 9070 XT game / RX 6700 XT AI configuration, prepare GPU settings using sampled adapter identity. Independently confirm Ollama placement, then save. Start Light or Balanced with 16 GiB RAM and 2 GiB VRAM reserve; these are starting assumptions, not FPS guarantees.'),
            ('5. Voice (optional)','Select complete local Whisper files, refresh microphones, select input and save. Test push-to-talk with review, then Test voice; verify playback separately before enabling wake or alerts.'),
-           ('6. Game and crew (optional)','Choose an actual game log only if desired. Test supported observations and signed crew connections independently; no automatic controls.'),
+           ('6. Game and crew (optional)','Live game integration is blocked pending authorization. Use manual context, offline replay and independent signed crew connections.'),
            ('7. Personal acceptance','Use the build-bound worksheet. Record actual observations, failures and blockers; CI success is not physical acceptance.')]
     return rows+steps

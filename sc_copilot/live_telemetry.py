@@ -82,6 +82,10 @@ def inspect_schema(path):
 
 
 def sample(path,*,seconds=5):
+    raise PermissionError('Live game telemetry is not authorized in this build.')
+
+
+def _sample_transport(path,*,seconds=5):
     """Explicit bounded diagnostic. Samples one stream, retains no raw frames."""
     import grpc
     if type(seconds) is not int or not 1<=seconds<=10:raise ValueError('Sample duration 1–10 seconds.')
@@ -250,6 +254,10 @@ class LiveState:
 
 
 def monitor(path,stop,state,*,max_seconds=3600,history=None):
+    raise PermissionError('Live game telemetry is not authorized in this build.')
+
+
+def _monitor_transport(path,stop,state,*,max_seconds=3600,history=None):
     """Explicit session, bounded RPCs and reconnect backoff; no game actions."""
     import grpc
     if type(max_seconds) is not int or not 1<=max_seconds<=3600:raise ValueError('Session must be 1–3600 seconds.')

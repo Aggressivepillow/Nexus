@@ -65,7 +65,7 @@ class LiveTelemetryTests(unittest.TestCase):
             server.start()
             try:
                 with patch.object(live,'ENDPOINT',f'127.0.0.1:{port}'):
-                    result=live.sample(path,seconds=3)
+                    result=live._sample_transport(path,seconds=3)
                 self.assertIn('Stream frames received: 1',result)
                 self.assertIn('ship_class: Example',result)
                 self.assertIn('hull_pct: 50.0',result)
@@ -86,7 +86,7 @@ class LiveTelemetryTests(unittest.TestCase):
             server.start()
             try:
                 with patch.object(live,'ENDPOINT',f'127.0.0.1:{port}'):
-                    result=live.sample(path,seconds=3)
+                    result=live._sample_transport(path,seconds=3)
                 self.assertIn('Stream frames received: 2',result)
                 self.assertIn('No fresh recognized observation',result)
                 self.assertNotIn('hull_pct: 50',result)
@@ -129,9 +129,15 @@ class LiveTelemetryTests(unittest.TestCase):
             from unittest.mock import Mock
             history=Mock()
             with patch('sc_copilot.live_telemetry.time.monotonic',side_effect=lambda:clock.now),patch('grpc.insecure_channel',return_value=Channel()) as connect:
-                live.monitor(path,clock,state,max_seconds=30,history=history)
+                live._monitor_transport(path,clock,state,max_seconds=30,history=history)
             history.record.assert_called_once_with(live.schema(path)[1],{'hull_pct':50.0})
             self.assertEqual(clock.waits,[1,2,1,1])
             self.assertEqual(connect.call_count,4)
             self.assertTrue(all(s.cancelled for s in all_streams))
             self.assertEqual(state.snapshot(),('Monitoring stopped',{},False))
+
+    def test_public_transport_blocked_before_connection(self):
+        with patch('grpc.insecure_channel') as connect:
+            with self.assertRaises(PermissionError):live.sample(None)
+            with self.assertRaises(PermissionError):live.monitor(None,None,None)
+            connect.assert_not_called()

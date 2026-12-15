@@ -130,9 +130,10 @@ class DesktopTests(unittest.TestCase):
             with patch.object(w,'show_reply'):
                 w.show_command_reply('/profile-set private|off','fixture')
             self.assertFalse(w.private_conversation.isChecked())
-            self.assertFalse(w.overlay.isVisible())
-            self.assertEqual(w.overlay_opacity.value(),100)
-            w.overlay_opacity.setValue(70);self.assertEqual(w.overlay_opacity.value(),70)
+            self.assertFalse(hasattr(w,'overlay'))
+            self.assertEqual(w.legacy_overlay_opacity,100)
+            self.assertFalse(w.tray_voice.isChecked())
+            self.assertFalse(w.live_record.isEnabled())
             self.assertIsNone(w.pending_delta)
             w.pending_delta=('not-used.json','0'*64)
             with patch.object(w,'run_job') as queue_run:

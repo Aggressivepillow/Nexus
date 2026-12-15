@@ -2,3 +2,5 @@ Batch: charcoal/lilac theme with visible focus, selection, scrollbars and splitt
 Expected regression tests: 825
 
 Validate knowledge detail rotation, coverage and freshness warnings.
+
+Validate standalone tray voice and game integration boundary.
