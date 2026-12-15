@@ -379,3 +379,7 @@ Operations > Enter current HUD reading manually accepts shields, hull, hydrogen 
 
 ### Spoken HUD reports and command interpretation
 Use exact statements such as “report shields 20 percent,” “report quantum fuel 8 percent,” “report atmosphere non breathable,” or “report ship status.” The readings are player declarations, not detected telemetry, and expire after 120 seconds. A few exact aliases are supported; directional requests such as lower landing gear are never treated as blind toggles. The game integration policy displays available offline providers and blocked live integration. No game inputs are sent.
+
+
+### Gameplay orientation and patch references
+Use `/guide` for the topic list and `/guide mining` (or cargo, salvage, medical, flight, missions, exploration, engineering, getting started, PTU) for original version-neutral guidance with an official RSI reference link. Use `/patch-notes 4.10.3 PTU` to filter local Comm-Link metadata by exact title patch and channel. Omit arguments for all local matches. Only safe RSI reference URLs are displayed; no official pages are scraped. Title matches are not verified release announcements or interpreted changes. The local archive is incomplete.
