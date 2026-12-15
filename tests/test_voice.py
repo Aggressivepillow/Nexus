@@ -75,3 +75,35 @@ class VoiceTests(unittest.TestCase):
             p=Path(d)/'settings.json'; self.assertFalse(load(p)['speak_replies']); save(p,{'model':'foo','volume':101,'speak_replies':True,'api_key':'secret'}); data=load(p)
             self.assertEqual(data['model'],'foo'); self.assertEqual(data['volume'],80); self.assertTrue(data['speak_replies']); self.assertNotIn('api_key',data)
             p.write_text('{bad'); self.assertFalse(load(p)['speak_replies'])
+
+    def test_recognition_segment_warnings(self):
+        from types import SimpleNamespace
+        from sc_copilot.voice_review import segment_warnings
+        clean=SimpleNamespace(avg_logprob=-0.2,no_speech_prob=0.1,compression_ratio=1.2)
+        self.assertEqual(segment_warnings(clean),())
+        bad=SimpleNamespace(avg_logprob=-1.2,no_speech_prob=0.8,compression_ratio=3.0)
+        self.assertEqual(len(segment_warnings(bad)),3)
+        self.assertIn('missing or invalid recognition diagnostics',segment_warnings(SimpleNamespace()))
+        clean.avg_logprob=float('nan')
+        self.assertIn('missing or invalid recognition diagnostics',segment_warnings(clean))
+
+    def test_review_result_validation(self):
+        from sc_copilot.voice_review import decode_review
+        self.assertEqual(decode_review('{"text":"Gladius","warnings":[]}'),('Gladius',()))
+        for raw in ('Gladius','{}','{"text":"Gladius","warnings":null}','{"text":1,"warnings":[]}'):
+            with self.assertRaises(ValueError):decode_review(raw)
+
+    def test_transcriber_review_aggregates_and_resets(self):
+        from sc_copilot.voice_review import decode_review
+        with tempfile.TemporaryDirectory() as d:
+            for n in ('model.bin','config.json','tokenizer.json','preprocessor_config.json'):(Path(d)/n).touch()
+            lib=Mock();model=lib.WhisperModel.return_value
+            model.transcribe.return_value=([Mock(text='hello',avg_logprob=-0.2,no_speech_prob=0.1,compression_ratio=1.2),Mock(text='pilot',avg_logprob=-1.5,no_speech_prob=0.1,compression_ratio=1.2)],None)
+            with patch.dict('sys.modules',{'faster_whisper':lib}):
+                t=Transcriber()
+                text,warnings=decode_review(t.transcribe_review(b'\0'*RATE,d))
+                self.assertEqual(text,'hello pilot')
+                self.assertIn('low token likelihood',warnings)
+                model.transcribe.return_value=([Mock(text='hello',avg_logprob=-0.2,no_speech_prob=0.1,compression_ratio=1.2)],None)
+                self.assertEqual(decode_review(t.transcribe_review(b'\0'*RATE,d)),('hello',()))
+                self.assertTrue(decode_review(t.transcribe_review(b'\0'*20,d))[1])
