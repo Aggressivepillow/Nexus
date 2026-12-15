@@ -1,3 +1,3 @@
-Batch: atomic personal-memory reset, generation-bound answer retention, privacy-aware retrieval transactions and rollback tests
-Source: cb3f1ca18ad70729131d78051e25b161a0251e2d
-Expected regression tests: 683
+Batch: prompt evidence serialization, model advisor argument hardening and query-only SQLite execution boundary; regression tests
+Source: e438a209c9d9cf48d5189d92d0e9f0d4d0c5d2f0
+Expected regression tests: 687
