@@ -46,7 +46,7 @@ def report(state,*,compact=False):
         if unknown:lines.append('Unavailable: '+', '.join(unknown)+'.')
     else:
         lines.extend(a.condition+' '+a.guidance for a in findings)
-        lines.append('Not assessed: fuel, power, cooling, ammunition, individual component damage, location and combat status.')
+        lines.append('Not assessed by this shield/hull assessment: fuel, power, cooling, ammunition, individual component damage, location and combat status.')
     lines.append('Advisory thresholds are application-defined; cause and unique vehicle identity are unknown. No automatic game controls.')
     return '\n'.join(lines)
 
