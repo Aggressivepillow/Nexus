@@ -243,6 +243,9 @@ def command(kb, question):
             from .provider_details import coverage_text
             if len(args) not in (1,2):raise ValueError('Use /detail-coverage category | exact requested patch (omit patch for archive categories).')
             return coverage_text(kb,*args)
+        if verb=='/cached-trade-fuel-plan':
+            from .trade_fuel_plan import command as trade_fuel_command
+            return trade_fuel_command(kb,args)
         if verb=='/knowledge-coverage':
             from .coverage import coverage
             if len(args)!=1:raise ValueError('Use /knowledge-coverage exact snapshot version')
