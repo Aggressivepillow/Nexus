@@ -1,2 +1,2 @@
-Batch: exact-patch shield damage-event stress and recovery comparison, component provenance and unit checks; five regressions
-Expected regression tests: 773
+Batch: dependency-aware engineering fault hypotheses, measured condition thresholds, observation consistency, conditional restoration priority and five regression tests
+Expected regression tests: 778
