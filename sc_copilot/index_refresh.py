@@ -27,15 +27,17 @@ def fetch_index(category,version='',*,opener=None,max_pages=200,pause=.25):
         payload=strict_small_json(raw.decode("utf-8"), max_depth=64)
         if not isinstance(payload,dict) or not isinstance(payload.get('data'),list) or not isinstance(payload.get('meta'),dict):raise ValueError('Unexpected index schema.')
         m=payload['meta']; last,total=m.get('last_page'),m.get('total')
-        if type(last) is not int or not 1<=last<=max_pages or type(total) is not int or total<=0 or m.get('current_page')!=page:raise ValueError('Invalid pagination; no index produced.')
+        if type(last) is not int or not 1<=last<=max_pages or type(total) is not int or total<=0 or type(m.get('current_page')) is not int or m.get('current_page')!=page:raise ValueError('Invalid pagination; no index produced.')
         if expected is not None and expected!=(last,total):raise ValueError('Pagination changed during acquisition.')
         expected=(last,total)
+        if not payload['data']:raise ValueError('Empty index page; incomplete collection.')
         for record in payload['data']:
             if not isinstance(record,dict):raise ValueError('Invalid record.')
             ident=record.get(id_key); name=record.get(name_key)
             if not isinstance(ident,(int,str)) or isinstance(ident,bool) or not str(ident).strip() or str(ident) in seen or not isinstance(name,str) or not name.strip():raise ValueError('Missing or duplicate index identity.')
-            actual=record.get('version') or record.get('game_version')
-            if versioned and actual is not None and actual!=version:raise ValueError('Returned commodity version does not match request.')
+            tags=[record[k] for k in ('version','game_version') if k in record and record[k] is not None]
+            if versioned and any(t!=version for t in tags):raise ValueError('Returned commodity version does not match request.')
+            actual=tags[0] if tags else None
             # Metadata only, never replace original lore bodies or claim a patch for archival data.
             row={k:record[k] for k in (id_key,name_key,'slug','key','channel','category','series','created_at','web_url','rsi_url','api_url','link','tier','kind','density_g_per_cc','instability','resistance') if k in record}
             row['provider']='Star Citizen Wiki API';row['api_url']=row.get('api_url') or url
@@ -43,6 +45,7 @@ def fetch_index(category,version='',*,opener=None,max_pages=200,pause=.25):
                 row['requested_version']=version
                 if actual:row['version']=actual
             rows.append(row);seen.add(str(ident))
+        if len(rows)>total:raise ValueError('Index count mismatch.')
         if page==last:
             if len(rows)!=total:raise ValueError('Index count mismatch.')
             return rows
@@ -50,24 +53,52 @@ def fetch_index(category,version='',*,opener=None,max_pages=200,pause=.25):
     raise ValueError('Index pagination limit reached.')
 
 
+def merge_index(category,existing,incoming,version):
+    if category not in INDEXES:raise ValueError('Choose a supported index category.')
+    _,versioned,key,_=INDEXES[category]
+    def identity(row):
+        if not isinstance(row,dict):raise ValueError('Invalid index record.')
+        ident=row.get(key);scope=row.get('requested_version','') if versioned else ''
+        if type(ident) not in (int,str) or not str(ident).strip() or not isinstance(scope,str):raise ValueError('Invalid index identity.')
+        return str(ident),scope
+    merged={};seen=set()
+    for row in existing:
+        k=identity(row)
+        if k in merged:raise ValueError('Conflicting local index identities; audit first.')
+        merged[k]=row
+    retained=0
+    for row in incoming:
+        k=identity(row)
+        if k in seen:raise ValueError('Duplicate provider index identity.')
+        seen.add(k)
+        old=merged.get(k,{})
+        updated={**old,**row}
+        # Preserve historical version evidence, never call an untagged new observation confirmed.
+        if versioned and 'version' not in row:
+            updated.pop('version',None)
+            updated.pop('game_version',None)
+        merged[k]=updated
+    retained=sum(k not in seen for k in merged)
+    return list(merged.values()),retained
+
 def export_index(kb,category,version,destination,*,opener=None):
+    if category not in INDEXES:raise ValueError('Choose a supported index category.')
     path=Path(destination)
     if path.exists():raise FileExistsError('Choose a new output filename.')
     with kb.connect() as db:
         db.execute('BEGIN')
         base=fingerprint(db,category)
-        retained=[]; retained_size=0
-        if category=='commodities_index':
-            for body, in db.execute('SELECT body FROM records WHERE category=?',(category,)):
-                row=json.loads(body)
-                if row.get('requested_version')!=version:
-                    retained_size+=len(body.encode('utf-8'))
-                    if retained_size>LIMIT:raise ValueError('Retained index history exceeds size limit.')
-                    retained.append(row)
+        existing=[];size=0
+        for body, in db.execute('SELECT body FROM records WHERE category=? ORDER BY rowid',(category,)):
+            size+=len(body.encode('utf-8'))
+            if size>LIMIT:raise ValueError('Retained index exceeds size limit.')
+            existing.append(json.loads(body))
     rows=fetch_index(category,version,opener=opener)
-    raw=json.dumps({'format':'sc-copilot-category-delta-v1','categories':{category:{'base_sha256':base,'records':retained+rows}}},ensure_ascii=False).encode('utf-8')
+    merged,retained=merge_index(category,existing,rows,version)
+    if merged==existing:return 'No index differences; no proposal written. Original rich data retained.'
+    raw=json.dumps({'format':'sc-copilot-category-delta-v1','categories':{category:{'base_sha256':base,'records':merged}}},ensure_ascii=False,allow_nan=False).encode('utf-8')
     if len(raw)>LIMIT:raise ValueError('Index update too large.')
     with path.open('xb') as out:
         try:out.write(raw)
         except OSError:out.close();path.unlink(missing_ok=True);raise
-    return f'{len(rows)} metadata entries in {category} ({len(retained)} retained from other requested versions); SHA-256 {hashlib.sha256(raw).hexdigest()}. Original rich data retained; no changes applied. Requested version is not an observed version when the provider omits it.'
+    return f'{len(rows)} metadata entries in {category} ({retained} absent or other-scope entries retained); SHA-256 {hashlib.sha256(raw).hexdigest()}. Original rich data retained; no changes applied. Requested version is not an observed version when the provider omits it.'
