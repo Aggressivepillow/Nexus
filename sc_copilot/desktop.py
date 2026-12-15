@@ -1978,7 +1978,8 @@ class Window(QWidget):
         else:
             from .scheduled_refresh import export_batch
             operation=lambda:export_batch(self.kb,category,version,path)
-        if self.run_job(operation,self.diagnostics.setPlainText):
+        from .refresh_coordination import coordinated
+        if self.run_job(lambda:coordinated(self.kb,operation),self.diagnostics.setPlainText):
             if self.acquisition_repeat:
                 self.pending_acquisition=(category,version,path,time.monotonic()+self.acquisition_repeat*60)
             else:
@@ -2009,7 +2010,8 @@ class Window(QWidget):
         if time.monotonic()<due or not self.idle_for_maintenance() or self.pending_delta is not None:return
         from .market_schedule import refresh,rotate
         batch,next_cursor=rotate(names,self.market_cursor) if isinstance(names,tuple) else (names,0)
-        if self.run_job(lambda:refresh(self.kb,batch),self.diagnostics.setPlainText):
+        from .refresh_coordination import coordinated
+        if self.run_job(lambda:coordinated(self.kb,lambda:refresh(self.kb,batch)),self.diagnostics.setPlainText):
             self.market_cursor=next_cursor;self.market_schedule=(names,minutes,time.monotonic()+minutes*60)
     def configure_trade_alerts(self):
         from .trade_alerts import validate
