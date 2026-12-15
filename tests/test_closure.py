@@ -15,7 +15,7 @@ class ClosureTests(unittest.TestCase):
         self.assertIn('Import',rows['Knowledge']);self.assertIn('Offline',rows['AI mode']);self.assertIn('Disabled',rows['Game monitoring (optional)'])
     def test_setup_local_files(self):
         self.assertIn('Invalid',dict(readiness(self.kb,'bad model','light','',False))['AI mode'])
-        for name in ('model.bin','config.json','tokenizer.json','preprocessor_config.json'):(self.root/name).touch()
+        for name in ('model.bin','config.json','tokenizer.json','preprocessor_config.json'):(self.root/name).write_bytes(b'fixture')
         self.assertIn('not tested',dict(readiness(self.kb,'test','light',str(self.root),False))['Whisper (optional)'])
     def test_mission_transitions(self):
         self.assertEqual(mission_transitions('planned'),('active','cancelled'));self.assertEqual(mission_transitions('completed'),())
