@@ -17,6 +17,20 @@ def unique(value,seen):
     return key
 
 def validate(verb,obj):
+    if verb=='/operation-decision':
+        from .profession_workflow import workflow,requirements
+        from .crew_assignment import labels
+        fields(obj,'history profession checks fuel crew_roles')
+        validate('/history-recommend',obj['history'])
+        job,_=workflow(obj['profession'])
+        if job not in {c['activity'].strip().casefold() for c in obj['history']['candidates']}:raise ValueError('Selected profession must be a historical candidate.')
+        checks=obj['checks']
+        if not isinstance(checks,dict) or set(checks)-set(requirements(job)) or any(v not in ('confirmed','blocked','unknown') for v in checks.values()):raise ValueError('Invalid profession readiness checks.')
+        fields(obj['fuel'],'remaining required reserve')
+        for v in obj['fuel'].values():
+            if v is not None:number(v,0,1e9)
+        labels(obj['crew_roles'],12)
+        return obj
     keys={'/shield-stress':'patch seconds initial_pct events shields','/engineering-faults':'patch systems','/history-recommend':'patch ship location minutes max_loss min_attempts min_completion candidates'}
     if verb not in keys:raise ValueError('Unsupported recent form.')
     fields(obj,keys[verb])
