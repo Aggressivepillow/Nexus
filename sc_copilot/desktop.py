@@ -775,6 +775,7 @@ class Window(QWidget):
         if self.live_worker is None:return
         if not self.live_worker.isRunning():
             self.live_status.setText(self.live_state.describe());self.live_deck_status.setText(self.live_status.text())
+            self.output.appendPlainText(self.live_state.session_debrief())
             self.live_timer.stop();self.live_worker.deleteLater();self.live_worker=None;self.live_stop=None
             self.live_record.setChecked(False);self.live_record.setEnabled(True)
             self.condition_alerts.setChecked(False);self.condition_alerts.setEnabled(True);self.fuel_alerts.setChecked(False);self.fuel_alerts.setEnabled(True);self.engineering_alerts.setChecked(False);self.engineering_alerts.setEnabled(True);self.survival_alerts.setChecked(False);self.survival_alerts.setEnabled(True);self.gameplay_events.setChecked(False);self.gameplay_events.setEnabled(True)
@@ -810,6 +811,7 @@ class Window(QWidget):
         if self.live_worker is not None:
             if not self.live_worker.wait(6000):
                 self.live_status.setText('Telemetry still stopping; try again.');self.live_deck_status.setText(self.live_status.text());return False
+            self.output.appendPlainText(self.live_state.session_debrief())
             self.live_worker.deleteLater();self.live_worker=None;self.live_stop=None
         self.live_timer.stop();self.live_record.setChecked(False);self.live_record.setEnabled(True)
         self.condition_alerts.setChecked(False);self.condition_alerts.setEnabled(True);self.fuel_alerts.setChecked(False);self.fuel_alerts.setEnabled(True);self.engineering_alerts.setChecked(False);self.engineering_alerts.setEnabled(True);self.survival_alerts.setChecked(False);self.survival_alerts.setEnabled(True);self.gameplay_events.setChecked(False);self.gameplay_events.setEnabled(True)
