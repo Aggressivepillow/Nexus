@@ -6,7 +6,7 @@ from .crew_assignment import labels
 
 MAX_STATES=100000
 
-def plan(obj):
+def plan(obj,*,validate_only=False):
     if not isinstance(obj,dict) or set(obj)!={'minutes','crew','tasks'}:raise ValueError('Expected minutes, crew and tasks.')
     horizon=integer(obj['minutes'],1,10080)
     crew=obj['crew'];tasks=obj['tasks']
@@ -46,6 +46,7 @@ def plan(obj):
         if a>=b:raise ValueError('Invalid task window.')
         jobs.append((n,name(t['role']).casefold(),a,b,integer(t['minimum'],1,100),labels(t['equipment'],50),t['required'],integer(t['priority'],1,100)))
     jobs.sort(key=lambda t:(t[2],t[3],t[0].casefold()))
+    if validate_only:return obj
     eligible=[[i for i,p in enumerate(people) if p[1].get(t[1],0)>=t[4] and t[5]<=p[2] and any(a<=t[2] and t[3]<=b for a,b in p[3]) and t[3]-t[2]<=p[4]] for t in jobs]
     empty=len(people);best=None;states=0
     def visit(j,ends,loads,chosen,required,priority,skill):
