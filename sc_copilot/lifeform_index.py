@@ -102,6 +102,8 @@ def fetch(category,*,opener=None,pause=.3,max_requests=60):
 
 
 def export(kb,destination,*,offline=False,opener=None,pause=.3):
+    if not offline:
+        return export_additive(kb,destination,fetcher=lambda category:fetch(category,opener=opener,pause=pause))
     path=Path(destination).resolve()
     if path==kb.path.resolve() or path.exists():raise ValueError('Choose a new delta filename.')
     changes={};counts={}
