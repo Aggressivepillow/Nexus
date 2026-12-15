@@ -53,6 +53,8 @@ Verified baseline: Windows Build #7, source `4a6cbe4baa764e87773718f672b635732c9
 | F043 | Compare actual faction standing and contract requirements with accurate scale, eligibility and missing bounds | Player-provided standing and contract examples |
 | F044 | Combine mission and commodity execution costs, cargo, demand, time and verified legs | Measured joint scenario and current quotes |
 | F046 | Parse each requested real log marker accurately with rotation, stale-state and replay protection | Sanitized real Game.log samples per supported event; never fabricate |
+| F047 | Validate recognized live fields, units and freshness against permitted actual game observations; unsupported fields remain unknown | Matching trusted descriptor and sanitized game fixtures; negative and reconnect tests |
+| F050 | Confirm permitted read-only local gRPC protocol, actual availability and schema compatibility | Supported protocol documentation, real loopback session and interruption tests |
 | F051 | Proactive voice alerts are opt-in, deduplicated, accurate and stop cleanly | Windows audio plus event/reminder fixtures |
 | F060 | Import supported actual Open Hangar/Hangar Sync format without credentials; preserve duplicates and validate identities | Sanitized authorized export examples and schema docs |
 | F061 | Distinguish owned, available, unavailable and unknown using actual player-confirmed state | Player-confirmed hangar availability examples |
@@ -79,8 +81,6 @@ Verified baseline: Windows Build #7, source `4a6cbe4baa764e87773718f672b635732c9
 |---|---|
 | F036 | Manual ship lights reference only; no automatic input without explicit permission and project scope approval. |
 | F037 | Manual self-destruct confirmation/cancel information only; no automated initiation. |
-| F047 | Structured replay only. Need stable permitted live telemetry schema and real fixtures; unavailable fields must remain unknown. |
-| F050 | No live gRPC integration until supported protocol, access and permission established; loopback diagnostic is not telemetry. |
 | F053 | Advisor commands only; no game control unless separately approved and permitted. |
 | F054 | No keypress injection in supported runtime. |
 | F057 | Voice advisor review only; no automatic game-action macros. |
@@ -96,3 +96,7 @@ Verified baseline: Windows Build #7, source `4a6cbe4baa764e87773718f672b635732c9
 ## Build #33 matrix re-audit
 
 All 95 original IDs are present; 27 implemented, 9 desktop equivalents, 51 partial and 8 gated. All 59 open IDs have explicit closure criteria above. Build #33 verified 376 tests and packaging, including installed startup, same-version reinstall/uninstall, preservation and 459-file integrity. The source now includes expiring manual hangar availability and filtered stock comparison (F061), but actual in-game availability is not accepted. Updated evidence in FEATURE-ACCEPTANCE.md reflects intervening crew, expedition, local AI and knowledge acquisition improvements. Prioritize local deterministic gaps first, then authorized provider responses and real Windows/model/audio/game evidence. No status promotions. This is a matrix and targeted source audit, not independent security assessment or exhaustive behavioral acceptance.
+
+## Build #135 re-audit
+
+F047 and F050 are now partial (experimental read-only implementation exists), not personally accepted. Current totals: 27 implemented, 9 desktop equivalents, 53 partial and 6 gated. All 59 open IDs retain closure criteria. No automated game controls are enabled. Actual game compatibility, authorization, units and supported live fields remain outstanding.
