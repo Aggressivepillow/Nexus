@@ -32,3 +32,30 @@ class SessionDebriefTests(unittest.TestCase):
         s.update({'hull_pct':90},5)
         self.assertIn('2 accepted frame receipts',s.session_debrief())
         self.assertIn('no accepted frame',LiveState().session_debrief())
+
+    def test_lesson_candidates_require_repeated_usable_observations(self):
+        d=Debrief()
+        d.update({'hull_pct':20},1)
+        d.update({'hull_pct':30},2)
+        self.assertEqual(d.lesson_candidates(),())
+        d.update({'hull_pct':80},3)
+        candidates=d.lesson_candidates()
+        self.assertEqual(len(candidates),1)
+        topic,note=candidates[0]
+        self.assertEqual(topic,'engineering')
+        self.assertIn('2/3 usable frame receipts',note)
+        self.assertIn('identity, cause and current condition unknown',note)
+        self.assertLessEqual(len(note),500)
+
+    def test_lesson_candidates_multiple_categories_and_reset(self):
+        s=LiveState()
+        for stamp in (1,2,3):
+            s.update({'quantum_fuel_pct':10,'shield_pct':10},stamp)
+        self.assertEqual([topic for topic,_ in s.lesson_candidates()],['engineering','navigation'])
+        self.assertEqual(LiveState().lesson_candidates(),())
+
+    def test_no_candidates_for_healthy_or_missing_metrics(self):
+        d=Debrief()
+        for stamp in (1,2,3):
+            d.update({'hull_pct':90,'shield_pct':True},stamp)
+        self.assertEqual(d.lesson_candidates(),())
