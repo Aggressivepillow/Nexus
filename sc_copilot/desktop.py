@@ -395,7 +395,7 @@ class Window(QWidget):
         training_help=QLabel('Local voice practice. Select your microphone and complete local Whisper model in Settings. Compare results in quiet conditions and with normal game audio. Training recordings are never submitted as questions or saved.');training_help.setWordWrap(True);tl.addWidget(training_help)
         self.training_phrase=QComboBox();self.training_phrase.addItems(PHRASES);tl.addWidget(self.training_phrase)
         button(tl,'Start training recording',self.start_voice_training)
-        button(tl,'Stop and score recording',self.finish_recording,False)
+        button(tl,'Stop and score recording',self.finish_voice_training,False)
         button(tl,'Cancel training recording',self.cancel_voice_training,False)
         self.training_result=QPlainTextEdit();self.training_result.setReadOnly(True);tl.addWidget(self.training_result)
         self.tabs=tabs
@@ -1479,6 +1479,9 @@ class Window(QWidget):
             self.training_reference=self.training_phrase.currentText()
             self.training_result.setPlainText('Recording training phrase; stop to score (30 seconds maximum).')
         else:self.training_result.setPlainText(self.voice_status.text())
+
+    def finish_voice_training(self):
+        if self.training_reference is not None:self.finish_recording()
 
     def cancel_voice_training(self):
         if self.training_reference is not None:
