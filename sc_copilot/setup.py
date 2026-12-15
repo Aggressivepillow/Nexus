@@ -16,7 +16,7 @@ def readiness(kb, model, performance, whisper_path, monitor_active):
                 'GPU-binding declaration: '+('present (not independently verified)' if p.get('gpu_bound')=='on' else 'not confirmed')+'.')
     else:policy='Manual selection; configured model must be installed for inference.'
     whisper_status=voice_files(whisper_path)
-    return [('Knowledge', f'{count:,} local records' if count else 'Import a trusted snapshot in Diagnostics; offline answers are limited until imported.'),
+    return [('Knowledge', f'{count:,} local records' if count else 'Use Diagnostics > Acquire initial knowledge / refresh (internet), or import a trusted snapshot. Offline answers are limited until populated.'),
             ('AI mode', 'Offline advisors selected' if performance=='offline' else ('Model identifier valid; use Check selected local model to verify installation.' if valid_model else 'Invalid model identifier; correct Settings.')),
             ('Saved model policy',policy),
             ('Local inference verification','No model loaded by this checklist. Confirm Ollama cloud is disabled, then run local diagnostics outside gameplay.'),
@@ -41,7 +41,7 @@ def voice_files(path):
 def setup_steps(kb,model,performance,whisper_path,monitor_active):
     rows=readiness(kb,model,performance,whisper_path,monitor_active)
     steps=[('1. Installation and trust','Use the newest successful Windows artifact; verify SHA-256 against the trusted run. Preview is unsigned; keep Windows protections enabled.'),
-           ('2. Knowledge and recovery','Back up existing data before full import. Use Diagnostics > Import verified knowledge update with trusted SHA-256. Review exact patch coverage, then run database integrity diagnostics. Full imports invalidate category rollback history.'),
+           ('2. Knowledge and recovery','Use Diagnostics > Acquire initial knowledge / refresh for additive acquisition. Or back up existing data before full import and use Import verified knowledge update with trusted SHA-256. Review exact patch coverage, then run database integrity diagnostics. Full imports invalidate category rollback history.'),
            ('3. Local AI','Offline mode needs no Ollama. Otherwise install Ollama separately, disable cloud features, save Settings, check installed model and run a local inference diagnostic outside gameplay.'),
            ('4. Dual GPU (optional)','For the intended RX 9070 XT game / RX 6700 XT AI configuration, prepare GPU settings using sampled adapter identity. Independently confirm Ollama placement, then save. Start Light or Balanced with 16 GiB RAM and 2 GiB VRAM reserve; these are starting assumptions, not FPS guarantees.'),
            ('5. Voice (optional)','Select complete local Whisper files, refresh microphones, select input and save. Test push-to-talk with review, then Test voice; verify playback separately before enabling wake or alerts.'),

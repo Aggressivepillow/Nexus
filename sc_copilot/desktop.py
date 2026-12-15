@@ -3,7 +3,7 @@ import time
 import threading
 from PySide6.QtCore import QThread, Signal, QTimer, QProcess, Qt
 from PySide6.QtGui import QShortcut, QKeySequence, QTextCursor
-from PySide6.QtWidgets import (QApplication,QWidget,QVBoxLayout,QHBoxLayout,QBoxLayout,QPlainTextEdit,QLineEdit,QPushButton,QLabel,QFileDialog,QInputDialog,QCheckBox,QTabWidget,QComboBox,QSpinBox,QFormLayout,QSystemTrayIcon,QMenu,QStyle,QMessageBox,QScrollArea,QTableWidget,QTableWidgetItem,QHeaderView,QSplitter,QSizePolicy)
+from PySide6.QtWidgets import (QApplication,QWidget,QVBoxLayout,QHBoxLayout,QBoxLayout,QGridLayout,QPlainTextEdit,QLineEdit,QPushButton,QLabel,QFileDialog,QInputDialog,QCheckBox,QTabWidget,QComboBox,QSpinBox,QFormLayout,QSystemTrayIcon,QMenu,QStyle,QMessageBox,QScrollArea,QTableWidget,QTableWidgetItem,QHeaderView,QSplitter,QSizePolicy)
 from .core import DATA, Knowledge, Ollama, answer, NoRedirect
 from .intelligence import preferences, clear_preferences, PERSONAS
 from .awareness import LogMonitor, discover_logs, NoticeGate, process_status
@@ -82,6 +82,51 @@ class SettingsColumns(QScrollArea):
         super().resizeEvent(event)
         self.update_columns(self.viewport().width())
 
+class ResponsiveActions(QWidget):
+    """Pair adjacent action buttons on wide pages; keep other controls full width."""
+    def __init__(self):
+        super().__init__()
+        self.grid=QGridLayout(self)
+        self.grid.setContentsMargins(0,0,0,0)
+        self.widgets=[]
+        self.wide=False
+        self.grid.setColumnStretch(0,1)
+        self.grid.setColumnStretch(1,1)
+        self.setSizePolicy(QSizePolicy.Policy.Expanding,QSizePolicy.Policy.Preferred)
+    def addWidget(self,widget):
+        self.widgets.append(widget)
+        self.reflow()
+    def addStretch(self):
+        pass
+    def reflow(self):
+        while self.grid.count(): self.grid.takeAt(0)
+        row=col=0
+        for widget in self.widgets:
+            if self.wide and isinstance(widget,QPushButton):
+                self.grid.addWidget(widget,row,col)
+                col+=1
+                if col==2: row+=1;col=0
+            else:
+                if col:row+=1;col=0
+                self.grid.addWidget(widget,row,0,1,2)
+                row+=1
+        self.grid.invalidate()
+    def resizeEvent(self,event):
+        super().resizeEvent(event)
+        longest=max((w.minimumSizeHint().width() for w in self.widgets
+                     if isinstance(w,QPushButton)),default=0)
+        wide=self.width()>=max(860,2*longest+self.grid.spacing()+12)
+        if wide!=self.wide:
+            self.wide=wide
+            self.reflow()
+
+def action_panel(page):
+    outer=QVBoxLayout(page)
+    actions=ResponsiveActions()
+    outer.addWidget(actions)
+    outer.addStretch()
+    return actions
+
 class Worker(QThread):
     done = Signal(str)
     def __init__(self, operation):
@@ -119,7 +164,7 @@ class Window(QWidget):
         self.closing=False
         self.shutdown_timer=QTimer(self);self.shutdown_timer.setSingleShot(True);self.shutdown_timer.timeout.connect(self.close)
         self.foreground_callback=None
-        self.setWindowTitle('Star Citizen Co-Pilot | '+VERSION+' preview')
+        self.setWindowTitle('Krypt_Stalker | '+VERSION+' preview')
         self.resize(980,720)
         self.kb = Knowledge(DATA/'knowledge.sqlite')
         self.watcher = None
@@ -176,7 +221,7 @@ class Window(QWidget):
         self.base_style=stylesheet(13)
         self.setStyleSheet(self.base_style)
         layout = QVBoxLayout(self)
-        header=QLabel('SC  /  CO-PILOT AI     ·     LOCAL OPERATIONS'); header.setStyleSheet('font-size:22px; font-weight:bold; color:#c6b1e4;'); layout.addWidget(header)
+        header=QLabel('KRYPT_STALKER     ·     LOCAL OPERATIONS'); header.setStyleSheet('font-size:22px; font-weight:bold; color:#c6b1e4;'); layout.addWidget(header)
         layout.addWidget(QLabel('Unofficial fan project • Read-only game integration • Local AI'))
         self.status = QLabel(self.context); self.status.setWordWrap(True); layout.addWidget(self.status)
         self.live_deck_status=QLabel('Experimental telemetry disabled.');self.live_deck_status.setWordWrap(True);layout.addWidget(self.live_deck_status)
@@ -202,7 +247,7 @@ class Window(QWidget):
         self.voice_status=QLabel('Microphone off. Voice transcription is reviewed before sending.'); self.voice_status.setWordWrap(True); layout.addWidget(self.voice_status)
         self.shortcut=QShortcut(QKeySequence('Ctrl+Return'),self); self.shortcut.activated.connect(self.toggle_recording)
         self.question.returnPressed.connect(self.ask)
-        ops=QWidget(); ops_scroll=QScrollArea();ops_scroll.setWidgetResizable(True);ops_scroll.setWidget(ops);tabs.addTab(ops_scroll,'Operations'); ol=QVBoxLayout(ops)
+        ops=QWidget(); ops_scroll=QScrollArea();ops_scroll.setWidgetResizable(True);ops_scroll.setWidget(ops);tabs.addTab(ops_scroll,'Operations'); ol=action_panel(ops)
         for label,fn in [('Find game log',self.find_log),('Select log',self.select_log),('Stop monitoring',self.stop_watch),('Import knowledge',self.import_kb),('Show hangar',lambda:self.run_command('/hangar')),('Show inventory',lambda:self.run_command('/inventory')),('Show profile',lambda:self.run_command('/profile')),('Clear memory',self.clear)]: button(ol,label,fn)
         self.alerts=QCheckBox('Display new disconnect/build notifications'); self.alerts.setChecked(settings['alerts']); ol.addWidget(self.alerts)
         self.local_reminders=QCheckBox('Local manual-record reminders (session only)'); ol.addWidget(self.local_reminders)
@@ -214,7 +259,7 @@ class Window(QWidget):
         self.journal_enabled=QCheckBox('Record new recognized game events in local journal (session only)'); ol.addWidget(self.journal_enabled)
         button(ol,'Show session journal',lambda:self.run_command('/journal'))
         self.overlay=QWidget(None,Qt.WindowType.Tool | Qt.WindowType.WindowStaysOnTopHint | Qt.WindowType.WindowDoesNotAcceptFocus)
-        self.overlay.setWindowOpacity(settings['overlay_opacity']/100); self.overlay.setWindowTitle('SC Co-Pilot status'); self.overlay.resize(420,120); self.overlay.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating)
+        self.overlay.setWindowOpacity(settings['overlay_opacity']/100); self.overlay.setWindowTitle('Krypt_Stalker status'); self.overlay.resize(420,120); self.overlay.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating)
         overlay_layout=QVBoxLayout(self.overlay); self.overlay_text=QLabel(self.context); self.overlay_text.setWordWrap(True); overlay_layout.addWidget(self.overlay_text)
         button(ol,'Import normalized hangar JSON',self.import_hangar_file)
         button(ol,'Export session journal (JSON)',self.export_session_file)
@@ -336,13 +381,14 @@ class Window(QWidget):
         diagnostics_layout=QVBoxLayout(diagnostics_page)
         self.diagnostics_splitter=QSplitter(Qt.Orientation.Vertical);self.diagnostics_splitter.setChildrenCollapsible(False);self.diagnostics_splitter.setHandleWidth(10)
         diagnostics_layout.addWidget(self.diagnostics_splitter,1)
-        self.diagnostics=BoundedOutput();self.diagnostics.setReadOnly(True);self.diagnostics.setMinimumHeight(260)
+        self.diagnostics=BoundedOutput();self.diagnostics.setReadOnly(True);self.diagnostics.setMinimumHeight(300)
         self.diagnostics_splitter.addWidget(self.diagnostics)
         diag=QWidget();self.diagnostics_actions=QScrollArea();self.diagnostics_actions.setWidgetResizable(True);self.diagnostics_actions.setWidget(diag)
-        self.diagnostics_actions.setMinimumHeight(90);self.diagnostics_splitter.addWidget(self.diagnostics_actions);dl=QVBoxLayout(diag)
+        self.diagnostics_actions.setMinimumHeight(90);self.diagnostics_splitter.addWidget(self.diagnostics_actions);dl=action_panel(diag)
         self.diagnostics_splitter.setStretchFactor(0,3);self.diagnostics_splitter.setStretchFactor(1,2)
-        self.diagnostics_splitter.setSizes([360,240])
+        self.diagnostics_splitter.setSizes([420,240])
         button(dl,'Guided setup / readiness checklist',self.show_setup)
+        button(dl,'Acquire initial knowledge / refresh (internet)',self.bootstrap_knowledge)
         button(dl,'Refresh diagnostics',self.check_health)
         button(dl,'Export privacy-minimal diagnostics',self.export_diagnostics)
         button(dl,'Check for stable app release (internet)',lambda:self.run_job(check_release,self.diagnostics.setPlainText))
@@ -443,15 +489,16 @@ class Window(QWidget):
         self.plan_search.textChanged.connect(filter_planner); self.plan_category.currentIndexChanged.connect(filter_planner); self.plan_filter_effect.currentIndexChanged.connect(filter_planner); filter_planner()
         clear_draft_button=QPushButton('Clear all session planner drafts');clear_draft_button.clicked.connect(clear_drafts);pl.addRow(clear_draft_button);self.clear_plan_drafts_button=clear_draft_button
         planner_note=QLabel('Drafts remain in memory until cleared or the application closes. Use exact snapshot names. Enter your own measured travel times, task estimates and crew assignments; examples are format hints only. No live navigation or game actions.'); planner_note.setWordWrap(True); pl.addRow(planner_note)
-        guided_button=QPushButton('Create simple expedition with guided fields');guided_button.clicked.connect(self.guided_expedition);pl.addRow(guided_button);self.buttons.append(guided_button)
-        multi_button=QPushButton('Open multi-leg expedition editor');multi_button.clicked.connect(self.edit_expedition_graph);pl.addRow(multi_button);self.buttons.append(multi_button)
-        draft_button=QPushButton('Draft expedition from description (local AI)');draft_button.clicked.connect(self.draft_expedition);pl.addRow(draft_button);self.buttons.append(draft_button)
-        crew_button=QPushButton('Open crew skills and role editor');crew_button.clicked.connect(self.edit_crew_graph);pl.addRow(crew_button);self.buttons.append(crew_button)
-        form_button=QPushButton('Open graphical planner form');form_button.clicked.connect(self.edit_native_planner_form);pl.addRow(form_button);self.buttons.append(form_button)
-        scenario_button=QPushButton('Edit structured scenario / example');scenario_button.clicked.connect(self.edit_planner_scenario);pl.addRow(scenario_button);self.buttons.append(scenario_button)
-        plan_button=QPushButton('Run planner command'); plan_button.clicked.connect(self.run_selected_plan); pl.addRow(plan_button); self.buttons.append(plan_button)
-        editor_button=QPushButton('Open graphical loadout editor'); editor_button.clicked.connect(self.open_loadout_editor); pl.addRow(editor_button); self.buttons.append(editor_button)
-        recursive_button=QPushButton('Open recursive equipment editor'); recursive_button.clicked.connect(self.open_recursive_editor); pl.addRow(recursive_button); self.buttons.append(recursive_button)
+        planner_actions=ResponsiveActions();pl.addRow(planner_actions)
+        guided_button=QPushButton('Create simple expedition with guided fields');guided_button.clicked.connect(self.guided_expedition);planner_actions.addWidget(guided_button);self.buttons.append(guided_button)
+        multi_button=QPushButton('Open multi-leg expedition editor');multi_button.clicked.connect(self.edit_expedition_graph);planner_actions.addWidget(multi_button);self.buttons.append(multi_button)
+        draft_button=QPushButton('Draft expedition from description (local AI)');draft_button.clicked.connect(self.draft_expedition);planner_actions.addWidget(draft_button);self.buttons.append(draft_button)
+        crew_button=QPushButton('Open crew skills and role editor');crew_button.clicked.connect(self.edit_crew_graph);planner_actions.addWidget(crew_button);self.buttons.append(crew_button)
+        form_button=QPushButton('Open graphical planner form');form_button.clicked.connect(self.edit_native_planner_form);planner_actions.addWidget(form_button);self.buttons.append(form_button)
+        scenario_button=QPushButton('Edit structured scenario / example');scenario_button.clicked.connect(self.edit_planner_scenario);planner_actions.addWidget(scenario_button);self.buttons.append(scenario_button)
+        plan_button=QPushButton('Run planner command'); plan_button.clicked.connect(self.run_selected_plan); planner_actions.addWidget(plan_button); self.buttons.append(plan_button)
+        editor_button=QPushButton('Open graphical loadout editor'); editor_button.clicked.connect(self.open_loadout_editor); planner_actions.addWidget(editor_button); self.buttons.append(editor_button)
+        recursive_button=QPushButton('Open recursive equipment editor'); recursive_button.clicked.connect(self.open_recursive_editor); planner_actions.addWidget(recursive_button); self.buttons.append(recursive_button)
         dash=QWidget();dash_scroll=QScrollArea();dash_scroll.setWidgetResizable(True);dash_scroll.setWidget(dash);tabs.addTab(dash_scroll,'Dashboards');d=QVBoxLayout(dash)
         self.dashboard_kind=QComboBox(); self.dashboard_kind.addItems(['Missions','Engineering','Pledges','Fleet','Knowledge','Loadout comparisons','Custom configurations','Crew readiness','Crew objectives','Knowledge freshness','Market freshness']); d.addWidget(self.dashboard_kind)
         self.dashboard_table=QTableWidget(0,0); self.dashboard_table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers); self.dashboard_table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Interactive); d.addWidget(self.dashboard_table)
@@ -461,6 +508,8 @@ class Window(QWidget):
         self.dashboard_search.textChanged.connect(self.filter_dashboard)
         self.dashboard_status=QLabel('Local records only. Refresh after changes; use Planner for other record edits.');self.dashboard_status.setWordWrap(True);d.addWidget(self.dashboard_status)
         self.dashboard_kind.currentTextChanged.connect(self.clear_dashboard)
+        self.dashboard_table.setMinimumHeight(240)
+        dash_actions=ResponsiveActions();d.addWidget(dash_actions);d=dash_actions
         button(d,'Refresh selected dashboard',self.refresh_dashboard)
         button(d,'Add manual mission',self.add_dashboard_mission)
         button(d,'Compare recorded activity earnings',self.compare_activity_earnings)
@@ -548,11 +597,18 @@ class Window(QWidget):
             hide=menu.addAction('Hide to tray'); hide.triggered.connect(self.hide_to_tray)
             quit_action=menu.addAction('Exit'); quit_action.triggered.connect(self.close)
             self.tray.setContextMenu(menu); self.tray.activated.connect(lambda reason:self.showNormal() if reason==QSystemTrayIcon.ActivationReason.Trigger else None); self.tray.show()
-        self.output.appendPlainText('Import a knowledge snapshot under Operations. Use Ollama or offline advisors. Voice is opt-in; select a local Whisper model folder under Settings. No audio is saved. /help lists commands.')
+        self.output.appendPlainText('Acquire initial knowledge in Diagnostics or import a trusted snapshot. Use Ollama or offline advisors. Voice is opt-in; select a local Whisper model folder under Settings. No audio is saved. /help lists commands.')
 
     def apply_ui_font(self,size):
         self.setStyleSheet(self.base_style.replace('font-size: 13px;',f'font-size: {size}px;'))
 
+    def bootstrap_knowledge(self):
+        from .bootstrap_knowledge import acquire
+        from .refresh_coordination import coordinated
+        if QMessageBox.question(self,'Acquire knowledge?',
+                'Contact the public Star Citizen Wiki to collect ships, locations, missions, six equipment categories and creature/NPC indexes. Validated categories are applied individually with rollback history. Existing records are retained. No model or game access. This can take time; run again to retry failed categories.',
+                QMessageBox.StandardButton.Yes|QMessageBox.StandardButton.No,QMessageBox.StandardButton.No)!=QMessageBox.StandardButton.Yes:return
+        self.run_job(lambda:coordinated(self.kb,lambda:acquire(self.kb)),self.diagnostics.setPlainText)
     def show_setup(self):
         from .setup import setup_steps
         from .release import VERSION
@@ -2493,7 +2549,7 @@ def main():
     marker=DATA/'setup-seen'
     if not marker.exists():
         QMessageBox.information(window,'Welcome — first-run checklist',
-            '1. Operations: import your knowledge snapshot.\n2. Install Ollama separately and pull qwen2.5:3b, or select Offline in Settings.\n3. Optional voice: select a complete local Whisper model folder.\n4. Optional monitoring: select Game.log.\nNo microphone, monitoring, downloads or cloud AI start automatically.')
+            '1. Diagnostics: Acquire initial knowledge / refresh, or import a trusted snapshot.\n2. Install Ollama separately and pull qwen2.5:3b, or select Offline in Settings.\n3. Optional voice: select a complete local Whisper model folder.\n4. Optional monitoring: select Game.log.\nNo microphone, monitoring, downloads or cloud AI start automatically.')
         window.show_setup()
         try:marker.write_text(VERSION,encoding='utf-8')
         except OSError:pass
