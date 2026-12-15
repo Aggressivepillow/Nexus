@@ -12,7 +12,7 @@ VERSION=r'[A-Za-z0-9][A-Za-z0-9.\-]{0,79}'
 def validate_scope(category,version):
     if not isinstance(category,str) or not re.fullmatch(CATEGORY,category):
         raise ValueError('Unsupported reconciliation category.')
-    if not isinstance(version,str) or not re.fullmatch(VERSION,version) or version.lower()=='unknown':
+    if not isinstance(version,str) or not re.fullmatch(VERSION,version) or version.lower() in ('unknown','any','unversioned'):
         raise ValueError('Exact known version required.')
 
 
@@ -24,20 +24,24 @@ def identity(row):
 def reconcile(existing,incoming,category,version):
     """Replace only matched UUIDs at this patch; preserve other rows and missing entities."""
     validate_scope(category,version)
-    proposed={}
+    from .wiki_refresh import matches_version
+    proposed={};folded=set()
     for row in incoming:
         if not isinstance(row,dict):raise ValueError('Invalid provider row.')
         uid=identity(row)
-        if not uid or uid in proposed or (row.get('version') or row.get('game_version'))!=version:
+        if not uid or uid.casefold() in folded or not matches_version(row,version):
             raise ValueError('Missing, duplicate or wrong-version provider identity.')
         if category.startswith('items_') and row.get('type')!=category[6:]:
             raise ValueError('Wrong provider item type.')
-        proposed[uid]=row
+        proposed[uid]=row;folded.add(uid.casefold())
     if not proposed:raise ValueError('Empty provider result.')
     result=[];matched={};changed=unchanged=retained=missing=duplicates=0
     for row in existing:
         if not isinstance(row,dict):raise ValueError('Invalid local row.')
         uid=identity(row)
+        if (row.get('version') or row.get('game_version'))==version:
+            if not matches_version(row,version):raise ValueError('Conflicting local version tags; review before reconciliation.')
+            if uid and uid.casefold() in folded and uid not in proposed:raise ValueError('Local UUID case differs from provider; review before reconciliation.')
         if (row.get('version') or row.get('game_version'))!=version or uid not in proposed:
             result.append(row);retained+=1
             if (row.get('version') or row.get('game_version'))==version and uid not in proposed:missing+=1
