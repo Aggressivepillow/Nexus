@@ -124,7 +124,8 @@ class Ollama:
             payload=strict_small_json(raw.decode("utf-8"))
             if not isinstance(payload,dict) or not isinstance(payload.get('message'),dict): raise ValueError('Malformed model response')
             content=payload['message'].get('content')
-            if not isinstance(content,str) or not content.strip(): raise ValueError('Invalid model response content')
+            from .resource_limits import MAX_MODEL_CHARS
+            if not isinstance(content,str) or len(content)>MAX_MODEL_CHARS or not content.strip(): raise ValueError('Invalid model response content')
             from .inference_metrics import parse_metrics
             self.last_metrics=parse_metrics(payload)
             return content
