@@ -1,2 +1,2 @@
-Batch: correct legacy Whisper setup fixture to use nonempty synthetic files; preserve strengthened validation and all usability improvements
-Expected regression tests: 802
+Batch: industrial alternatives and crew workload graphical editors, shared validation-only paths, three regression tests
+Expected regression tests: 805
