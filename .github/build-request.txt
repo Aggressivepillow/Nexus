@@ -1,2 +1,2 @@
-Batch: independent written/spoken verbosity, graphical operation decision editor, GPU draft validation, five regressions
-Expected regression tests: 810
+Batch: bounded verified snapshot preview, backup-first local verified replacement, recovery guidance, five regression tests
+Expected regression tests: 815
