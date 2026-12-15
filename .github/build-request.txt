@@ -1,3 +1,3 @@
-Batch: unified game state and deterministic bounded authenticated crew loopback
-Source: 3fc78202497e7c272e2807c547d1e2a4b1b7cd5a
-Expected regression tests: 557
+Batch: continuous-frame condition change detection, low threshold crossings, bounded notices and stream-reset invalidation
+Source: 627564d7ffbd168e2af7680d3d3d5c395ff347d5
+Expected regression tests: 561
