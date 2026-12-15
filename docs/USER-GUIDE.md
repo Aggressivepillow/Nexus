@@ -364,3 +364,7 @@ This supersedes older game-log, overlay and live-telemetry instructions. No exte
 
 ## Voice command profiles
 Settings > Commands now contains 30 exact phrases in flight/navigation, engineering/utility and cockpit/communications groups. Configure actual game bindings yourself, using a single key or modifier chord, then Save settings. The profile persists locally. Use Recognition practice or the command deck to preview commands. No input is emitted; the global recording shortcut is reserved. The profile does not authorize live telemetry or simulated game input.
+
+
+### Background wake-word session
+Enable the separate tray wake consent in Settings > Voice. Use the tray action Arm background wake conversation (10 min). This works without the global hotkey. The microphone is rearmed between responses only during the bounded session, and disarming cancels pending transcripts. This is repeated wake-word interaction, not an open-microphone continuous conversation. Physical microphone and speech validation remains required.

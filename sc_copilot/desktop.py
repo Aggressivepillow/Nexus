@@ -312,7 +312,9 @@ class Window(QWidget):
         self.global_hold=QCheckBox('Hold F9 instead of toggling'); form.addRow(self.global_hold)
         self.tray_voice=QCheckBox('Allow background voice questions using global hotkey (session only)');form.addRow(self.tray_voice)
         self.tray_voice.toggled.connect(self.configure_tray_voice)
-        self.background_capture=False;self.background_pending=None
+        self.tray_wake=QCheckBox('Allow wake-word conversation in tray (session only)');form.addRow(self.tray_wake)
+        self.tray_wake.toggled.connect(self.configure_tray_wake)
+        self.background_capture=False;self.background_pending=None;self.background_wake_deadline=0;self.background_origin=None
         command_left,command_right=section('Commands')
         self.voice_command_keys={}
         from .game_input_policy import GROUPS
@@ -613,6 +615,7 @@ class Window(QWidget):
             self.tray=QSystemTrayIcon(self.style().standardIcon(QStyle.StandardPixmap.SP_ComputerIcon),self)
             menu=QMenu(self); self.tray_menu=menu; show=menu.addAction('Show co-pilot'); show.triggered.connect(self.showNormal)
             hide=menu.addAction('Hide to tray'); hide.triggered.connect(self.hide_to_tray)
+            wake_voice=menu.addAction('Arm background wake conversation (10 min)');wake_voice.triggered.connect(self.start_background_conversation)
             stop_voice=menu.addAction('Disarm microphone');stop_voice.triggered.connect(self.disarm_conversation)
             quit_action=menu.addAction('Exit'); quit_action.triggered.connect(self.close)
             self.tray.setContextMenu(menu); self.tray.activated.connect(lambda reason:self.showNormal() if reason==QSystemTrayIcon.ActivationReason.Trigger else None); self.tray.show()
@@ -1060,8 +1063,8 @@ class Window(QWidget):
             self.live_status.setText(self.live_state.describe());self.live_deck_status.setText(self.live_status.text())
             self.output.appendPlainText(self.live_state.session_debrief())
             self.live_timer.stop();self.live_worker.deleteLater();self.live_worker=None;self.live_stop=None
-            self.live_record.setChecked(False);self.live_record.setEnabled(True)
-            self.condition_alerts.setChecked(False);self.condition_alerts.setEnabled(True);self.fuel_alerts.setChecked(False);self.fuel_alerts.setEnabled(True);self.engineering_alerts.setChecked(False);self.engineering_alerts.setEnabled(True);self.survival_alerts.setChecked(False);self.survival_alerts.setEnabled(True);self.gameplay_events.setChecked(False);self.gameplay_events.setEnabled(True)
+            self.live_record.setChecked(False);self.live_record.setEnabled(False)
+            self.condition_alerts.setChecked(False);self.condition_alerts.setEnabled(False);self.fuel_alerts.setChecked(False);self.fuel_alerts.setEnabled(False);self.engineering_alerts.setChecked(False);self.engineering_alerts.setEnabled(False);self.survival_alerts.setChecked(False);self.survival_alerts.setEnabled(False);self.gameplay_events.setChecked(False);self.gameplay_events.setEnabled(False)
             self.refresh_observation_overlay()
             return
         self.refresh_observation_overlay()
@@ -1096,8 +1099,8 @@ class Window(QWidget):
                 self.live_status.setText('Telemetry still stopping; try again.');self.live_deck_status.setText(self.live_status.text());return False
             self.output.appendPlainText(self.live_state.session_debrief())
             self.live_worker.deleteLater();self.live_worker=None;self.live_stop=None
-        self.live_timer.stop();self.live_record.setChecked(False);self.live_record.setEnabled(True)
-        self.condition_alerts.setChecked(False);self.condition_alerts.setEnabled(True);self.fuel_alerts.setChecked(False);self.fuel_alerts.setEnabled(True);self.engineering_alerts.setChecked(False);self.engineering_alerts.setEnabled(True);self.survival_alerts.setChecked(False);self.survival_alerts.setEnabled(True);self.gameplay_events.setChecked(False);self.gameplay_events.setEnabled(True)
+        self.live_timer.stop();self.live_record.setChecked(False);self.live_record.setEnabled(False)
+        self.condition_alerts.setChecked(False);self.condition_alerts.setEnabled(False);self.fuel_alerts.setChecked(False);self.fuel_alerts.setEnabled(False);self.engineering_alerts.setChecked(False);self.engineering_alerts.setEnabled(False);self.survival_alerts.setChecked(False);self.survival_alerts.setEnabled(False);self.gameplay_events.setChecked(False);self.gameplay_events.setEnabled(False)
         self.refresh_observation_overlay()
         return True
 
@@ -1696,6 +1699,21 @@ class Window(QWidget):
             self.tray_voice.blockSignals(True);self.tray_voice.setChecked(False);self.tray_voice.blockSignals(False)
         elif not enabled:
             self.background_capture=False;self.background_pending=None;self.transcript_gate.cancel()
+    def configure_tray_wake(self,enabled):
+        if enabled and QMessageBox.question(self,'Allow background wake listener?',
+                'An explicitly armed session listens locally for your wake phrase for up to ten minutes, even while hidden. Only recognized, unassisted questions and exact preview commands are submitted. Disarm from the tray at any time. No game inputs are sent.',
+                QMessageBox.StandardButton.Yes|QMessageBox.StandardButton.No,QMessageBox.StandardButton.No)!=QMessageBox.StandardButton.Yes:
+            self.tray_wake.blockSignals(True);self.tray_wake.setChecked(False);self.tray_wake.blockSignals(False)
+        elif not enabled:self.disarm_conversation()
+    def background_wake_active(self):
+        return self.tray_wake.isChecked() and not self.closing and time.monotonic()<self.background_wake_deadline
+    def start_background_conversation(self):
+        if self.closing or self.tray is None or not self.tray_wake.isChecked():return
+        if self.worker is not None or self.voice_worker is not None or self.recorder.stream is not None or self.question.text().strip():return
+        if not self.whisper_path.text().strip():self.voice_status.setText('Select a local Whisper model first.');return
+        self.disarm_conversation()
+        self.background_wake_deadline=time.monotonic()+600
+        self.conversation_deadline=self.background_wake_deadline;self.conversation_timer.start();self.conversation_tick()
     def global_recording(self):
         if self.closing:return
         if not self.hotkey_enabled.isChecked() or self.global_voice.hwnd is None:return
@@ -1707,7 +1725,7 @@ class Window(QWidget):
         if self.global_hold.isChecked() and not hold_key_down():return
         self.begin_recording()
         if self.recorder.stream is not None:
-            self.background_capture=hidden
+            self.background_capture=hidden;self.background_origin='hotkey' if hidden else None
             if self.global_hold.isChecked():self.hold_timer.start()
     def check_global_hold(self):
         if not hold_key_down():self.finish_recording()
@@ -1719,7 +1737,7 @@ class Window(QWidget):
         if self.closing:return
         self.conversation_deadline=time.monotonic()+600;self.conversation_timer.start();self.conversation_tick()
     def disarm_conversation(self):
-        self.transcript_gate.cancel();self.hold_timer.stop();self.background_capture=False;self.background_pending=None
+        self.transcript_gate.cancel();self.hold_timer.stop();self.background_capture=False;self.background_pending=None;self.background_origin=None;self.background_wake_deadline=0
         if self.noise_capture:
             self.noise_capture=False;self.noise_status.setText('Ambient recording discarded; previous baseline unchanged.')
         if self.training_reference is not None:
@@ -1731,7 +1749,7 @@ class Window(QWidget):
             try:self.recorder.stop()
             except Exception:pass
     def conversation_tick(self):
-        if not self.isVisible() or time.monotonic()+60>self.conversation_deadline:
+        if (not self.isVisible() and not self.background_wake_active()) or time.monotonic()+60>self.conversation_deadline:
             self.disarm_conversation();return
         if self.wake_armed or self.recorder.stream is not None or self.voice_worker is not None or self.worker is not None or self.question.text().strip() or self.speech.state()!=QProcess.ProcessState.NotRunning or (self.neural and self.neural.active) or self.dialogue_queue:return
         self.arm_wake()
@@ -1794,10 +1812,12 @@ class Window(QWidget):
                 self.wake_training_status.setText(('Detected. ' if hit else 'No detection. ')+self.wake_trials.report())
             else:self.wake_training_status.setText('Wake test failed; trial excluded. '+self.wake_trials.report())
             self.voice_status.setText('Wake test ended; microphone off. No question submitted.');return
-        if armed and code==0 and status==QProcess.ExitStatus.NormalExit and hit and self.isVisible():
+        if armed and code==0 and status==QProcess.ExitStatus.NormalExit and hit and (self.isVisible() or self.background_wake_active()):
             self.begin_recording(); self.wake_capture=self.recorder.stream is not None and time.monotonic()<self.conversation_deadline; self.voice_status.setText('Wake phrase detected. Speak now; recording ends in 8 seconds.') if self.recorder.stream is not None else None
-            if self.recorder.stream is not None:self.timer.start(8000)
-        elif armed and code==0 and status==QProcess.ExitStatus.NormalExit and time.monotonic()+60<=self.wake_deadline and self.isVisible():
+            if self.recorder.stream is not None:
+                if self.background_wake_active():self.background_capture=True;self.background_origin='wake'
+                self.timer.start(8000)
+        elif armed and code==0 and status==QProcess.ExitStatus.NormalExit and time.monotonic()+60<=self.wake_deadline and (self.isVisible() or self.background_wake_active()):
             self.arm_wake()
         elif armed:
             if code or status!=QProcess.ExitStatus.NormalExit:self.conversation_deadline=0;self.conversation_timer.stop()
@@ -1979,7 +1999,7 @@ class Window(QWidget):
         if self.recorder.stream is not None or self.worker is not None or self.voice_worker is not None:return
         if not self.whisper_path.text().strip():
             self.voice_status.setText('Select a local Whisper model folder in Settings first.'); return
-        self.wake_capture=False;self.background_capture=False
+        self.wake_capture=False;self.background_capture=False;self.background_origin=None
         if not self.stop_wake() or not self.stop_speech():
             self.voice_status.setText('Previous audio process still stopping; recording not started.');return
         self.transcript_gate.cancel()
@@ -2055,8 +2075,8 @@ class Window(QWidget):
         if not current:self.pending_voice=None;self.background_pending=None
         if worker:worker.operation=None; worker.deleteLater()
         if self.background_pending is not None:
-            text=self.background_pending;self.background_pending=None
-            if current and self.tray_voice.isChecked() and self.hotkey_enabled.isChecked() and not self.closing:
+            text,origin=self.background_pending;self.background_pending=None
+            if current and self.background_authorized(origin) and not self.closing:
                 self.submit_background_voice(text)
             return
         if self.pending_voice is not None:
@@ -2076,12 +2096,12 @@ class Window(QWidget):
             self.disarm_conversation();self.voice_status.setText('Invalid recognition result; please retry.');return
         if not text:self.voice_status.setText('No speech detected.'); return
         auto=auto and not warnings
-        background=self.background_capture;self.background_capture=False
+        background=self.background_capture;origin=self.background_origin;self.background_capture=False;self.background_origin=None
         if background:
             from .game_input_policy import background_allowed
             assisted=self.transcription_hints or self.transcription_rules or self.transcription_learning or self.transcription_adaptive
-            if self.tray_voice.isChecked() and self.hotkey_enabled.isChecked() and background_allowed(text,warnings,assisted=assisted):
-                self.background_pending=text.strip();self.voice_status.setText('Background voice recognized; submitting after transcription.')
+            if self.background_authorized(origin) and background_allowed(text,warnings,assisted=assisted):
+                self.background_pending=(text.strip(),origin);self.voice_status.setText('Background voice recognized; submitting after transcription.')
             else:self.voice_status.setText('Background voice discarded: uncertain, assisted or unsupported recognition.')
             return
         if not self.isVisible():return
@@ -2112,6 +2132,10 @@ class Window(QWidget):
         keys={phrase:field.text() for phrase,field in self.voice_command_keys.items()}
         self.command_practice_result.setText(preview(self.command_practice.text(),keys) or 'No exact command matched. No input sent.')
         self.command_practice_result.fit_height()
+    def background_authorized(self,origin):
+        if origin=='hotkey':return self.tray_voice.isChecked() and self.hotkey_enabled.isChecked()
+        if origin=='wake':return self.background_wake_active()
+        return False
     def submit_background_voice(self,text):
         from .game_input_policy import preview, background_allowed
         if self.closing or self.worker is not None or self.question.text().strip() or not background_allowed(text,(),assisted=False):return
@@ -2167,6 +2191,8 @@ class Window(QWidget):
         self.voice_status.setText('Overlay removed from standalone companion.')
 
     def hide_to_tray(self):
+        if self.tray is not None and self.background_wake_active():
+            self.hide();return
         self.disarm_conversation()
         if self.wake_armed:self.stop_wake()
         if self.recorder.stream is not None:
