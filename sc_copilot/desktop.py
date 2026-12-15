@@ -1422,7 +1422,7 @@ class Window(QWidget):
         if not hold_key_down():self.finish_recording()
     def start_conversation(self):
         if self.recorder.stream is not None or self.voice_worker is not None:return
-        if QMessageBox.question(self,'Hands-free conversation?','For up to 10 minutes while visible, Windows listens for your wake phrase; a short local Whisper recording is automatically submitted as a question. Speech and microphone never overlap. Say no private information. Disarm to stop.')!=QMessageBox.StandardButton.Yes:return
+        if QMessageBox.question(self,'Hands-free conversation?','For up to 10 minutes while visible, Windows listens for your wake phrase; a short local Whisper recording may be submitted as a question only when recognition diagnostics pass; uncertain or assisted speech requires review. Speech and microphone never overlap. Say no private information. Disarm to stop.')!=QMessageBox.StandardButton.Yes:return
         if not self.whisper_path.text().strip():self.voice_status.setText('Select a local Whisper model first.');return
         self.conversation_deadline=time.monotonic()+600;self.conversation_timer.start();self.conversation_tick()
     def disarm_conversation(self):
@@ -1701,7 +1701,7 @@ class Window(QWidget):
             self.voice_worker=Worker(lambda:evaluate(self.transcriber,pcm,path,reference,cpu_threads=threads,vocabulary=terms,baseline=baseline))
             self.voice_worker.done.connect(self.show_training_result)
         else:
-            self.voice_worker=Worker(lambda:self.transcriber.transcribe(pcm,path,cpu_threads=threads,**({'vocabulary':terms} if terms else {})))
+            self.voice_worker=Worker(lambda:self.transcriber.transcribe_review(pcm,path,cpu_threads=threads,vocabulary=terms))
             self.voice_worker.done.connect(self.transcript)
         self.voice_worker.finished.connect(self.release_voice_worker); self.voice_worker.start()
 
@@ -1724,8 +1724,12 @@ class Window(QWidget):
         if not self.transcript_gate.current(self.transcription_generation):return
         auto=self.wake_capture and self.conversation_deadline>time.monotonic() and not self.transcription_hints and not self.transcription_rules;self.wake_capture=False
         if text.startswith('Operation failed:'):self.disarm_conversation();self.voice_status.setText(text); return
+        from .voice_review import auto_allowed,decode_review
+        try:text,warnings=decode_review(text)
+        except (ValueError,TypeError):
+            self.disarm_conversation();self.voice_status.setText('Invalid recognition result; please retry.');return
         if not text:self.voice_status.setText('No speech detected.'); return
-        from .voice_review import auto_allowed
+        auto=auto and not warnings
         if not self.isVisible():return
         if auto_allowed(text,self.question.text(),armed=auto,visible=True,busy=self.worker is not None):
             self.pending_voice=text;self.voice_status.setText('Hands-free question recognized; submitting locally.');return
@@ -1737,6 +1741,7 @@ class Window(QWidget):
                 if not ok:return
                 text=edited
         self.review_voice_text(text)
+        if warnings:self.voice_status.setText('Recognition uncertain: '+', '.join(warnings)+'. Review before sending.')
 
     def review_voice_text(self,text):
         if self.question.text().strip():
