@@ -1,2 +1,2 @@
-Batch: correct planner effect count from build #160; exact-version item ranking identity, field coverage, source provenance and explicit unit consistency; four regression tests
-Expected regression tests: 724
+Batch: mission-only versus cached commodity round-trip planner; shared capital, recorded fuel reserve, handling and deadline constraints; native catalog; five regressions
+Expected regression tests: 729
