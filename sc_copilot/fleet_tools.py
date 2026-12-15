@@ -36,17 +36,8 @@ def fields(row, prefix='', depth=0):
 
 
 def item_find(kb, category, field, direction, size, patch):
-    cat=category_for(kb,category)
-    if not re.fullmatch(r'[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*){0,4}',field) or direction not in ('asc','desc'):
-        raise ValueError('Use a numeric dot-separated field and asc or desc.')
-    s=None if size=='any' else amount(size)
-    if not patch.strip() or patch=='any':raise ValueError('Specify the exact snapshot version to avoid mixing patches.')
-    result=[]
-    for r in records(kb,cat):
-        value=at(r,*field.split('.'))
-        if r.get('version')==patch and (s is None or r.get('size')==s) and numeric(value):result.append((value,r))
-    result.sort(key=lambda x:((-x[0] if direction=='desc' else x[0]),str(x[1].get('name',''))))
-    return '\n'.join([f'{cat}: {field} {direction}, patch {patch}; {len(result)} comparable records. Raw snapshot field values only; confirm units and meaning.']+[f"{r.get('name')}: {v:g}{provenance(r)}" for v,r in result[:20]])
+    from .item_ranking import ranking
+    return ranking(kb,category_for(kb,category),field,direction,None if size=='any' else amount(size),patch)
 
 
 def tables(db):
@@ -128,9 +119,14 @@ def command(kb,verb,args):
     if verb=='/item-compare' and len(args)==4:
         cat=category_for(kb,args[0]);a,b=(named(kb,cat,n) for n in args[1:3]);field=args[3]
         if not a.get('version') or a['version']!=b.get('version'):raise ValueError('Comparison requires matching known snapshot versions.')
-        vals=[at(r,*field.split('.')) for r in (a,b)]
+        from .item_ranking import field_parts,unit
+        parts=field_parts(field)
+        units=[unit(r,field) for r in (a,b)]
+        if units[0]!=units[1]:raise ValueError('Comparison withheld: mixed declared units or missing unit metadata.')
+        vals=[at(r,*parts) for r in (a,b)]
         if not all(numeric(v) for v in vals):raise ValueError('Field missing or not numeric.')
-        return f'{field}: {a["name"]} {vals[0]:g}; {b["name"]} {vals[1]:g}. Difference (second minus first): {vals[1]-vals[0]:g}. Raw snapshot values, not fit proof.{provenance(a)}'
+        unit_label='declared '+units[0] if units[0] else 'unverified'
+        return f'{field}: {a["name"]} {vals[0]:g}; {b["name"]} {vals[1]:g}. Difference (second minus first): {vals[1]-vals[0]:g}. Raw snapshot values, not fit proof; units {unit_label}.{provenance(a)}{provenance(b)}'
     if verb=='/ccu-estimate' and len(args)==3:
         current,target,credit=map(money,args)
         if target<=current:raise ValueError('Target value must exceed current value.')
