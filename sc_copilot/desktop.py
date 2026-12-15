@@ -159,6 +159,9 @@ class Window(QWidget):
         self.fuel_alerts=QCheckBox('Experimental low-fuel alerts (session only)');ol.addWidget(self.fuel_alerts)
         self.engineering_alerts=QCheckBox('Experimental engineering warning alerts (session only)');ol.addWidget(self.engineering_alerts)
         self.survival_alerts=QCheckBox('Experimental atmosphere warning alerts (session only)');ol.addWidget(self.survival_alerts)
+        self.gameplay_events=QCheckBox('Track experimental gameplay event receipts (session only)');ol.addWidget(self.gameplay_events)
+        button(ol,'Review gameplay event receipts',self.review_gameplay_events)
+        button(ol,'Clear gameplay event receipts',self.clear_gameplay_events)
         button(ol,'Review experimental observation history',self.review_live_history)
         button(ol,'Clear experimental observation history',self.clear_live_history)
         self.live_status=QLabel('Experimental telemetry disabled.');self.live_status.setWordWrap(True);ol.addWidget(self.live_status)
@@ -758,8 +761,8 @@ class Window(QWidget):
         if not path:return
         if QMessageBox.question(self,'Start experimental read-only telemetry?','Use a trusted matching descriptor only where permitted by CIG. The application will reconnect to the local stream for up to one hour, including in the tray. Stop at any time. No raw frames are saved or game actions sent. If recording is selected, recognized fields and receipt timestamps are retained locally.',QMessageBox.StandardButton.Yes|QMessageBox.StandardButton.No,QMessageBox.StandardButton.No)!=QMessageBox.StandardButton.Yes:return
         self.transition_tracker.reset()
-        self.live_state=LiveState(condition_alerts=self.condition_alerts.isChecked(),fuel_alerts=self.fuel_alerts.isChecked(),engineering_alerts=self.engineering_alerts.isChecked(),survival_alerts=self.survival_alerts.isChecked());self.live_stop=threading.Event()
-        self.condition_alerts.setEnabled(False);self.fuel_alerts.setEnabled(False);self.engineering_alerts.setEnabled(False);self.survival_alerts.setEnabled(False)
+        self.live_state=LiveState(condition_alerts=self.condition_alerts.isChecked(),fuel_alerts=self.fuel_alerts.isChecked(),engineering_alerts=self.engineering_alerts.isChecked(),survival_alerts=self.survival_alerts.isChecked(),gameplay_events=self.gameplay_events.isChecked());self.live_stop=threading.Event()
+        self.condition_alerts.setEnabled(False);self.fuel_alerts.setEnabled(False);self.engineering_alerts.setEnabled(False);self.survival_alerts.setEnabled(False);self.gameplay_events.setEnabled(False)
         state,stop=self.live_state,self.live_stop
         from .telemetry_history import History
         history=History(self.kb) if self.live_record.isChecked() else None
@@ -773,11 +776,12 @@ class Window(QWidget):
             self.live_status.setText(self.live_state.describe());self.live_deck_status.setText(self.live_status.text())
             self.live_timer.stop();self.live_worker.deleteLater();self.live_worker=None;self.live_stop=None
             self.live_record.setChecked(False);self.live_record.setEnabled(True)
-            self.condition_alerts.setChecked(False);self.condition_alerts.setEnabled(True);self.fuel_alerts.setChecked(False);self.fuel_alerts.setEnabled(True);self.engineering_alerts.setChecked(False);self.engineering_alerts.setEnabled(True);self.survival_alerts.setChecked(False);self.survival_alerts.setEnabled(True)
+            self.condition_alerts.setChecked(False);self.condition_alerts.setEnabled(True);self.fuel_alerts.setChecked(False);self.fuel_alerts.setEnabled(True);self.engineering_alerts.setChecked(False);self.engineering_alerts.setEnabled(True);self.survival_alerts.setChecked(False);self.survival_alerts.setEnabled(True);self.gameplay_events.setChecked(False);self.gameplay_events.setEnabled(True)
             self.refresh_observation_overlay()
             return
         self.refresh_observation_overlay()
         if not self.live_stop.is_set():
+            for receipt in self.live_state.drain_gameplay_events():self.output.appendPlainText('Gameplay receipt: '+receipt.describe())
             from .condition_advisor import event_report
             events,telemetry,now=self.live_state.condition_batch()
             for event in events:self.output.appendPlainText('Condition notice: '+event.describe())
@@ -803,9 +807,15 @@ class Window(QWidget):
                 self.live_status.setText('Telemetry still stopping; try again.');self.live_deck_status.setText(self.live_status.text());return False
             self.live_worker.deleteLater();self.live_worker=None;self.live_stop=None
         self.live_timer.stop();self.live_record.setChecked(False);self.live_record.setEnabled(True)
-        self.condition_alerts.setChecked(False);self.condition_alerts.setEnabled(True);self.fuel_alerts.setChecked(False);self.fuel_alerts.setEnabled(True);self.engineering_alerts.setChecked(False);self.engineering_alerts.setEnabled(True);self.survival_alerts.setChecked(False);self.survival_alerts.setEnabled(True)
+        self.condition_alerts.setChecked(False);self.condition_alerts.setEnabled(True);self.fuel_alerts.setChecked(False);self.fuel_alerts.setEnabled(True);self.engineering_alerts.setChecked(False);self.engineering_alerts.setEnabled(True);self.survival_alerts.setChecked(False);self.survival_alerts.setEnabled(True);self.gameplay_events.setChecked(False);self.gameplay_events.setEnabled(True)
         self.refresh_observation_overlay()
         return True
+
+    def review_gameplay_events(self):
+        self.tabs.setCurrentIndex(0);self.output.appendPlainText(self.live_state.review_gameplay_events())
+
+    def clear_gameplay_events(self):
+        self.live_state.clear_gameplay_events();self.output.appendPlainText('Cleared retained gameplay event receipts; prior displayed messages are unchanged.')
 
     def review_live_history(self):
         from .telemetry_history import History
