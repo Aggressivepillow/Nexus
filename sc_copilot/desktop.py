@@ -844,7 +844,10 @@ class Window(QWidget):
         from .engineering_observations import report as engineering_report
         from .survival_advisor import report as survival_report
         from .activity_advisor import compact_context
-        return compact_context(state)+'\n'+state.describe()+'\n'+report(state,compact=True)+'\n'+fuel_report(state)+'\n'+engineering_report(state,compact=True)+'\n'+survival_report(state)
+        trends=self.live_state.trend_report() if state.telemetry_received is not None else ()
+        leading=compact_context(state)
+        if trends:leading+='\n'+'\n'.join(trends)
+        return leading+'\n'+state.describe()+'\n'+report(state,compact=True)+'\n'+fuel_report(state)+'\n'+engineering_report(state,compact=True)+'\n'+survival_report(state)
 
     def review_activity_advice(self):
         from .activity_advisor import activity
