@@ -1,3 +1,3 @@
-Batch: bounded model response, conversation retention admission limits, Qt output buffers and scheduled maintenance overlap prevention
-Source: 2546234b04032d7b4d939f28a84f60cea87d92d7
-Expected regression tests: 711
+Batch: correct model output regression mock; dual-AMD admission validation, capacity-sensitive resource cache, hardware acceptance procedure
+Source: 5571893aff5292fd1c045961d48a70e7c9e2f959
+Expected regression tests: 715
