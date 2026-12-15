@@ -4,6 +4,7 @@ from pathlib import Path
 from urllib.parse import urlencode
 from .core import NoRedirect, strict_small_json
 from .delta import fingerprint,LIMIT
+from .provider_retry import RetryBudget
 
 INDEXES={'commodities_index':('commodities',True,'uuid','name'),
          'galactapedia_index':('galactapedia',False,'id','title'),
@@ -16,12 +17,13 @@ def fetch_index(category,version='',*,opener=None,max_pages=200,pause=.25):
     if versioned and not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9.\-]{0,79}',version):raise ValueError('Exact requested game version required.')
     if not versioned and version:raise ValueError('Archive indexes are not game-versioned; leave version blank.')
     opener=opener or urllib.request.build_opener(NoRedirect(),urllib.request.ProxyHandler({})); rows=[]; seen=set(); expected=None; transferred=0
+    retry=RetryBudget()
     for page in range(1,max_pages+1):
         params={'page[number]':page,'page[size]':100}
         if versioned:params['version']=version
         url='https://api.star-citizen.wiki/api/'+endpoint
         req=urllib.request.Request(url+'?'+urlencode(params),headers={'Accept':'application/json','User-Agent':'SC-CoPilot/preview'})
-        with opener.open(req,timeout=30) as response:raw=response.read(16*1024*1024+1)
+        raw=retry.read(opener,req,timeout=30,limit=16*1024*1024)
         transferred+=len(raw)
         if len(raw)>16*1024*1024 or transferred>LIMIT:raise ValueError('Index collection size limit exceeded.')
         payload=strict_small_json(raw.decode("utf-8"), max_depth=64)
