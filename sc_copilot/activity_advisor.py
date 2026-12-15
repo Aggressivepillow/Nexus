@@ -66,6 +66,27 @@ def correlated_guidance(state):
         findings.append('Low hull and shield readings co-reported: verify vehicle condition and consider disengaging if appropriate.')
     return tuple(findings)
 
+
+def role_guidance(state):
+    """Role-specific checks only when fresh seated observations establish a role flag."""
+    if read(state,'actor_locomotion')!='ACTOR_LOCOMOTION_STATE_SEATED':
+        return ()
+    role=read(state,'actor_crew_role')
+    seat=read(state,'actor_seat_name')
+    result=[]
+    if role=='ACTOR_CREW_ROLE_PILOT':
+        if any(band(value(state,f)) in ('low','critical') for f in ('hydrogen_fuel_pct','quantum_fuel_pct')):
+            result.append('Pilot checklist: verify fuel and route before departure or further travel.')
+        if value(state,'hull_pct') is None:
+            result.append('Pilot checklist: vehicle hull reading unavailable; check the vehicle display.')
+    elif role=='ACTOR_CREW_ROLE_GUNNER':
+        result.append('Gunner checklist: confirm station readiness, ammunition and crew communications in game.')
+    elif role=='ACTOR_CREW_ROLE_CREW':
+        result.append('Crew checklist: confirm assigned station, engineering responsibilities and communication with the pilot.')
+    if seat is not None and role in ROLES:
+        result.append('Reported seat: '+seat+'; verify actual station assignment.')
+    return tuple(result)
+
 def compact_context(state):
     """Bound the leading context so live observations survive prompt clipping."""
     parts=['Unified game observations (experimental; verify in game).']
@@ -77,4 +98,5 @@ def compact_context(state):
         if item is not None and item.source=='experimental local telemetry':parts.append(field+': '+str(item.value))
     parts.append(activity(state))
     parts.extend(correlated_guidance(state))
+    parts.extend(role_guidance(state))
     return '\n'.join(parts)
