@@ -38,9 +38,9 @@ def index_update(kb,target,version):
         export_index(kb,target,version,path)
         return apply_internal(kb,target,path,gate)
 
-def detail_update(kb,target,version,*,offset=0):
+def detail_update(kb,target,version,*,offset=0,probe=False):
     coverage=detail_coverage(kb,target,version,offset=offset)
-    ids=coverage['next_ids'][:8]
+    ids=coverage['next_ids'][:1 if probe else 8]
     _,key,_,versioned=DETAILS[target]
     def identity(row):return (str(row[key]),row.get('requested_version','') if versioned else '')
     if not ids:
@@ -53,7 +53,10 @@ def detail_update(kb,target,version,*,offset=0):
                 row=json.loads(body); ident=identity(row)
                 if ident in indexed and ident[1]==(version if versioned else ''):
                     candidates.append((row.get('retrieved_at',0),ident[0]))
-        ids=[ident for _,ident in sorted(candidates)[:8]]
+        ordered=[ident for _,ident in sorted(candidates)]
+        if ordered:
+            start=offset%len(ordered);ordered=ordered[start:]+ordered[:start]
+        ids=ordered[:1 if probe else 8]
     if not ids:return 'No indexed details available; index coverage incomplete.'
     selected={(i,version if versioned else '') for i in ids}
     def gate(old,rows):
@@ -85,7 +88,13 @@ def group_update(kb,group,version,*,fetcher=fetch_category,updater=run):
         reports.append(category+': '+updater(kb,category,version,exporter=exporter))
     return '\n'.join(reports)
 
-def step(kb,target,market_cursor=0,*,detail_offset=0):
+def detail_recovery(offset,probe,failed):
+    """Switch to individual records after a failed batch, then rotate on individual failure."""
+    if not failed:return 0,False
+    if not probe:return offset,True
+    return offset+1,True
+
+def step(kb,target,market_cursor=0,*,detail_offset=0,detail_probe=False):
     if target not in TARGETS:raise ValueError('Unknown sync target.')
     if target=='market':
         names=discover_catalog(kb)
@@ -94,7 +103,7 @@ def step(kb,target,market_cursor=0,*,detail_offset=0):
     version='' if target in ARCHIVES else discover_default_version()
     if target.startswith('group:'):report=group_update(kb,target[6:],version)
     elif target in INDEXES:report=index_update(kb,target,version)
-    elif target in DETAILS:report=detail_update(kb,target,version,offset=detail_offset)
+    elif target in DETAILS:report=detail_update(kb,target,version,offset=detail_offset,probe=detail_probe)
     else:report=run(kb,target,version)
     return f'{target} [{version or "archive"}]: {report}',market_cursor
 

@@ -16,3 +16,5 @@ Validate manual awareness and prioritized background advisory notices.
 Validate spoken HUD declarations and telemetry provider capability boundary.
 
 Validate local gameplay guidance and patch-reference search.
+
+Validate individual-record acquisition recovery.

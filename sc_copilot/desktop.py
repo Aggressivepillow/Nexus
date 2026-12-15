@@ -669,17 +669,18 @@ class Window(QWidget):
     def knowledge_sync_tick(self):
         if not self.idle_for_maintenance() or self.pending_delta is not None:return
         if self.knowledge_sync_settings.value('enabled','no')!='yes' or time.time()<self.sync_number('due'):return
-        from .knowledge_sync import TARGETS,step,DETAILS
+        from .knowledge_sync import TARGETS,step,DETAILS,detail_recovery
         from .refresh_coordination import coordinated
         cursor=self.sync_number('cursor')%len(TARGETS)
         market_cursor=self.sync_number('market_cursor')
         target=TARGETS[cursor]
         result_cursor=[market_cursor]
         detail_offset=self.sync_number('detail_offset/'+target)
+        detail_probe=self.knowledge_sync_settings.value('detail_probe/'+target,'no')=='yes'
         self.diagnostics.setPlainText(f'Automatic knowledge sync: acquiring {target} ({cursor+1}/{len(TARGETS)}). Existing data remains available after validation.');
         def work():
             def perform():
-                report,result_cursor[0]=step(self.kb,target,market_cursor,detail_offset=detail_offset)
+                report,result_cursor[0]=step(self.kb,target,market_cursor,detail_offset=detail_offset,detail_probe=detail_probe)
                 return report
             return coordinated(self.kb,perform)
         def finished(report):
@@ -690,8 +691,9 @@ class Window(QWidget):
             self.knowledge_sync_settings.setValue('cursor',next_cursor)
             self.knowledge_sync_settings.setValue('market_cursor',result_cursor[0])
             if target in DETAILS and not deferred:
-                # Skip repeatedly failing missing IDs on the next pass; rotation eventually revisits them.
-                self.knowledge_sync_settings.setValue('detail_offset/'+target,detail_offset+8 if report.startswith('Operation failed:') else 0)
+                offset,probe=detail_recovery(detail_offset,detail_probe,report.startswith('Operation failed:'))
+                self.knowledge_sync_settings.setValue('detail_offset/'+target,offset)
+                self.knowledge_sync_settings.setValue('detail_probe/'+target,'yes' if probe else 'no')
             self.knowledge_sync_settings.setValue('due',int(time.time())+(900 if deferred else 3600 if next_cursor==0 else 300))
             self.knowledge_sync_settings.sync()
             self.diagnostics.setPlainText(f'Automatic sync target {target}:\n'+report)

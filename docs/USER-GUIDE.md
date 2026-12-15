@@ -383,3 +383,7 @@ Use exact statements such as “report shields 20 percent,” “report quantum 
 
 ### Gameplay orientation and patch references
 Use `/guide` for the topic list and `/guide mining` (or cargo, salvage, medical, flight, missions, exploration, engineering, getting started, PTU) for original version-neutral guidance with an official RSI reference link. Use `/patch-notes 4.10.3 PTU` to filter local Comm-Link metadata by exact title patch and channel. Omit arguments for all local matches. Only safe RSI reference URLs are displayed; no official pages are scraped. Title matches are not verified release announcements or interpreted changes. The local archive is incomplete.
+
+
+### Acquisition recovery
+If an automated detail batch fails, the next attempt for that collection probes an individual record. A failed individual probe advances the rotation one record at a time; a successful attempt restores ordinary batches. Provider rate-limit deferrals preserve the cursor and recovery state. No failed record is marked as acquired. Coverage counts continue to show missing records.
