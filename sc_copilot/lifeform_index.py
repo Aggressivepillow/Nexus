@@ -42,7 +42,7 @@ def starter(category):
 def fetch(category,*,opener=None,pause=.3,max_requests=60):
     if category not in ROOTS:raise ValueError('Choose creatures or npcs.')
     if type(max_requests) is not int or not 1<=max_requests<=100:raise ValueError('Invalid request limit.')
-    opener=opener or urllib.request.build_opener(NoRedirect());requests=0;transferred=0
+    opener=opener or urllib.request.build_opener(NoRedirect(),urllib.request.ProxyHandler({}));requests=0;transferred=0
     rows={}
     def get(params):
         nonlocal requests,transferred
