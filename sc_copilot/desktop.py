@@ -147,6 +147,7 @@ class Window(QWidget):
         button(ol,'Review vehicle access indicators',self.review_vehicle_access)
         button(ol,'Review current equipment observations',self.review_equipment_observations)
         button(ol,'Review current character vitals and environment',self.review_actor_observations)
+        button(ol,'Review activity-specific recommendations',self.review_activity_advice)
         self.transition_enabled=QCheckBox('Track observation transitions (session only, in memory)');ol.addWidget(self.transition_enabled)
         self.transition_enabled.toggled.connect(self.toggle_transitions)
         button(ol,'Review recent observation transitions',self.review_transitions)
@@ -781,7 +782,10 @@ class Window(QWidget):
             return
         self.refresh_observation_overlay()
         if not self.live_stop.is_set():
-            for receipt in self.live_state.drain_gameplay_events():self.output.appendPlainText('Gameplay receipt: '+receipt.describe())
+            from .activity_advisor import event_advice
+            receipts=self.live_state.drain_gameplay_events()
+            for receipt in receipts:self.output.appendPlainText('Gameplay receipt: '+receipt.describe())
+            for message in event_advice(receipts,time.monotonic()):self.output.appendPlainText('Contextual suggestion: '+message)
             from .condition_advisor import event_report
             events,telemetry,now=self.live_state.condition_batch()
             for event in events:self.output.appendPlainText('Condition notice: '+event.describe())
@@ -839,7 +843,13 @@ class Window(QWidget):
         from .fuel_advisor import report as fuel_report
         from .engineering_observations import report as engineering_report
         from .survival_advisor import report as survival_report
-        return state.describe()+'\n'+report(state,compact=True)+'\n'+fuel_report(state)+'\n'+engineering_report(state,compact=True)+'\n'+survival_report(state)
+        from .activity_advisor import compact_context
+        return compact_context(state)+'\n'+state.describe()+'\n'+report(state,compact=True)+'\n'+fuel_report(state)+'\n'+engineering_report(state,compact=True)+'\n'+survival_report(state)
+
+    def review_activity_advice(self):
+        from .activity_advisor import activity
+        self.tabs.setCurrentIndex(0)
+        self.output.appendPlainText(activity(self.game_observations()))
 
     def review_actor_observations(self):
         from .actor_fields import report
