@@ -1,0 +1,57 @@
+"""Retry only transient failures of existing public GET requests."""
+import errno
+import time
+from datetime import timezone
+from email.utils import parsedate_to_datetime
+from urllib.error import HTTPError,URLError
+
+class RateLimited(OSError):
+    """Provider requires a later attempt; do not continue this batch."""
+
+TRANSIENT={errno.ECONNRESET,errno.ECONNABORTED,errno.ETIMEDOUT,errno.ECONNREFUSED}
+
+def delay(header,default,now):
+    if header is None:return default
+    if not isinstance(header,str) or len(header)>128:return None
+    value=header.strip()
+    if value.isascii() and value.isdigit():
+        if len(value)>8:return None
+        return max(default,int(value))
+    try:
+        stamp=parsedate_to_datetime(value)
+        if stamp.tzinfo is None:stamp=stamp.replace(tzinfo=timezone.utc)
+        return max(default,stamp.timestamp()-now)
+    except (TypeError,ValueError,OverflowError,OSError):return None
+
+class RetryBudget:
+    def __init__(self,*,sleep=None,clock=None):
+        self.remaining=3
+        self.sleep=sleep or time.sleep
+        self.clock=clock or time.time
+    def read(self,opener,request,*,timeout,limit):
+        retries=0
+        while True:
+            try:
+                with opener.open(request,timeout=timeout) as response:
+                    raw=response.read(limit+1)
+                if len(raw)>limit:raise ValueError('Provider response exceeds size limit.')
+                return raw
+            except HTTPError as exc:
+                code=exc.code
+                if code not in (429,502,503,504):raise
+                header=exc.headers.get('Retry-After') if exc.headers else None
+                exc.close()
+                wait=delay(header,2**retries,self.clock())
+                if wait is None or wait>15 or retries>=2 or not self.remaining:
+                    if code==429 or header is not None:
+                        raise RateLimited('Provider rate limit or retry window; defer acquisition.') from exc
+                    raise
+            except (URLError,TimeoutError,ConnectionError) as exc:
+                reason=exc.reason if isinstance(exc,URLError) else exc
+                if not isinstance(reason,TimeoutError) and not (isinstance(reason,OSError) and reason.errno in TRANSIENT):
+                    raise
+                if retries>=2 or not self.remaining:raise
+                wait=2**retries
+            self.remaining-=1
+            retries+=1
+            self.sleep(wait)
