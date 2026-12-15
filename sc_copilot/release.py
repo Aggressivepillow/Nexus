@@ -36,12 +36,12 @@ def release_status(payload):
 def check_release():
     req = urllib.request.Request(RELEASE_URL, headers={'Accept':'application/vnd.github+json','User-Agent':'SC-CoPilot/'+VERSION})
     try:
-        from .core import NoRedirect
-        with urllib.request.build_opener(NoRedirect()).open(req, timeout=10) as response:
+        from .core import NoRedirect,strict_small_json
+        with urllib.request.build_opener(NoRedirect(),urllib.request.ProxyHandler({})).open(req, timeout=10) as response:
             data = response.read(1024*1024+1)
         if len(data)>1024*1024:
             raise ValueError('Oversized release response.')
-        return release_status(json.loads(data))
+        return release_status(strict_small_json(data.decode('utf-8')))
     except urllib.error.HTTPError as exc:
         if exc.code==404:
             return 'No published stable release found (or repository is unavailable).'
