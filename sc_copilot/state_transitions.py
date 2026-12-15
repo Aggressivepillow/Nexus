@@ -2,10 +2,10 @@
 from dataclasses import dataclass
 import math
 
-from .flight_fields import FIELDS as FLIGHT_FIELDS,valid
+from .flight_fields import FIELDS as FLIGHT_FIELDS,ENGINEERING_FIELDS,valid
 from .fuel_advisor import band
 
-FLIGHT_TRANSITIONS=('hydrogen_fuel_pct','quantum_fuel_pct','landing_gear','landed','master_mode','vtol','transformation','quantum_spooled','boost_engaged','boost_critical')
+FLIGHT_TRANSITIONS=('hydrogen_fuel_pct','quantum_fuel_pct','landing_gear','landed','master_mode','vtol','transformation','quantum_spooled','boost_engaged','boost_critical',*ENGINEERING_FIELDS)
 VEHICLE_FIELDS=('shield_pct','hull_pct',*FLIGHT_TRANSITIONS)
 FIELDS=('process','build','ship_class',*VEHICLE_FIELDS)
 THRESHOLDS={'shield_pct':25,'hull_pct':50}
