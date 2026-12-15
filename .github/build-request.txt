@@ -1,3 +1,3 @@
-Batch: correct model output regression mock; dual-AMD admission validation, capacity-sensitive resource cache, hardware acceptance procedure
-Source: 5571893aff5292fd1c045961d48a70e7c9e2f959
-Expected regression tests: 715
+Batch: reconcile all 95 feature IDs and 59 closure criteria; add 11 independent build-bound system acceptance gates, test and integration audit
+Source: 49b0bba89568c60f7c5de3f530fb325c44031516
+Expected regression tests: 716
