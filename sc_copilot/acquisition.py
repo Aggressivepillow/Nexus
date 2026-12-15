@@ -6,7 +6,7 @@ import tempfile
 import urllib.request
 from pathlib import Path
 from urllib.parse import urlsplit
-from .core import NoRedirect,validate_local_model
+from .core import NoRedirect,validate_local_model,strict_small_json
 from .release import import_verified_snapshot
 
 LIMIT=512*1024*1024
@@ -20,7 +20,7 @@ def download_snapshot(kb,url,expected,*,opener=None,limit=LIMIT):
     suffix=Path(parsed.path).suffix.lower()
     if suffix not in ('.zip','.json'): raise ValueError('URL must point to a .zip or .json snapshot.')
     if not re.fullmatch(r'[0-9a-fA-F]{64}',expected or ''): raise ValueError('Trusted SHA-256 required.')
-    opener=opener or urllib.request.build_opener(NoRedirect())
+    opener=opener or urllib.request.build_opener(NoRedirect(),urllib.request.ProxyHandler({}))
     request=urllib.request.Request(url,headers={'User-Agent':'SC-CoPilot/preview','Accept-Encoding':'identity'})
     with tempfile.TemporaryDirectory() as temp:
         path=Path(temp)/('snapshot'+suffix); digest=hashlib.sha256(); total=0
@@ -42,8 +42,8 @@ def model_readiness(model,*,opener=None):
         with opener.open('http://127.0.0.1:11434/api/tags',timeout=5) as response:
             raw=response.read(1024*1024+1)
         if len(raw)>1024*1024: raise ValueError('Oversized model list.')
-        data=json.loads(raw)
-        if not isinstance(data,dict) or not isinstance(data.get('models'),list): raise ValueError('Invalid model list.')
+        data=strict_small_json(raw.decode('utf-8'))
+        if not isinstance(data,dict) or not isinstance(data.get('models'),list) or len(data['models'])>512: raise ValueError('Invalid model list.')
         installed={m.get('name') for m in data['models'] if isinstance(m,dict) and isinstance(m.get('name'),str)}
     except (OSError,ValueError,TypeError):
         return 'Ollama unavailable or model list invalid. Install/start Ollama from its official site; offline advisors remain available.'
