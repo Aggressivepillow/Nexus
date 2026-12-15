@@ -25,14 +25,14 @@ def format_prices(rows, commodity):
     return '\n'.join(lines+['Check stock, demand, legality, route feasibility and patch before trading. Source: https://uexcorp.space/'])
 
 
-def fetch_prices(commodity):
+def fetch_prices(commodity,*,retry=None):
     if not commodity.strip() or len(commodity)>100:
         raise ValueError('Enter a commodity name of 1–100 characters.')
     request=urllib.request.Request(URL+'?'+urlencode({'commodity_name':commodity}),headers={'Accept':'application/json','User-Agent':'SC-CoPilot/0.2'})
     from .core import NoRedirect,strict_small_json
     opener=urllib.request.build_opener(NoRedirect(),urllib.request.ProxyHandler({}))
-    with opener.open(request,timeout=15) as response:
-        raw=response.read(8*1024*1024+1)
+    from .provider_retry import RetryBudget
+    raw=(retry or RetryBudget()).read(opener,request,timeout=15,limit=8*1024*1024)
     if len(raw)>8*1024*1024: raise ValueError('Market response too large.')
     payload=strict_small_json(raw.decode('utf-8'),max_depth=32)
     if not isinstance(payload,dict) or payload.get('status') not in ('ok','success',1) or not isinstance(payload.get('data'),list):
