@@ -126,7 +126,8 @@ class Window(QWidget):
         self.wake=QProcess(self); self.wake.started.connect(self.send_wake); self.wake.finished.connect(self.wake_finished); self.wake.errorOccurred.connect(self.wake_error); self.wake_payload=b''; self.wake_armed=False
         self.timer = QTimer(self); self.timer.setSingleShot(True); self.timer.timeout.connect(self.finish_recording)
         self.hold_timer=QTimer(self); self.hold_timer.setInterval(40); self.hold_timer.timeout.connect(self.check_global_hold)
-        self.setStyleSheet('QWidget { background: #111b25; color: #dce9f4; font-size: 13px; } QLineEdit,QPlainTextEdit,QComboBox,QSpinBox {background:#182837; border:1px solid #38536a; padding:6px;} QPushButton {background:#20384b; border:1px solid #46657a; padding:7px;} QPushButton:disabled {color:#778b99;} QPushButton:hover {background:#2e536a;} QTabBar::tab {padding:10px; background:#20384b;} QTabBar::tab:selected {background:#31576d;}')
+        self.base_style=('QWidget { background: #111b25; color: #dce9f4; font-size: 13px; } QLineEdit,QPlainTextEdit,QComboBox,QSpinBox {background:#182837; border:1px solid #38536a; padding:6px;} QPushButton {background:#20384b; border:1px solid #46657a; padding:7px;} QPushButton:disabled {color:#778b99;} QPushButton:hover {background:#2e536a;} QTabBar::tab {padding:10px; background:#20384b;} QTabBar::tab:selected {background:#31576d;}')
+        self.setStyleSheet(self.base_style)
         layout = QVBoxLayout(self)
         header=QLabel('SC  /  CO-PILOT AI     ·     LOCAL OPERATIONS'); header.setStyleSheet('font-size:22px; font-weight:bold; color:#79d4ea;'); layout.addWidget(header)
         layout.addWidget(QLabel('Unofficial fan project • Read-only game integration • Local AI'))
@@ -202,9 +203,22 @@ class Window(QWidget):
         button(ol,'Synthetic replay demo',lambda:self.run_command('/demo'))
         button(ol,'Daily briefing',lambda:self.run_command('/daily-briefing'))
         button(ol,'Show / hide companion overlay',self.toggle_overlay,False); ol.addStretch()
-        settings_tab=QWidget(); scroll=QScrollArea(); scroll.setWidgetResizable(True); scroll.setWidget(settings_tab); tabs.addTab(scroll,'Settings'); form=QFormLayout(settings_tab);form.setRowWrapPolicy(QFormLayout.RowWrapPolicy.WrapLongRows)
+        settings_tab=QWidget();tabs.addTab(settings_tab,'Settings');settings_layout=QVBoxLayout(settings_tab)
+        self.settings_sections=QTabWidget();settings_layout.addWidget(self.settings_sections,1)
+        def section(title):
+            area=QScrollArea();area.setWidgetResizable(True)
+            page=QWidget();outer=QVBoxLayout(page)
+            panel=QWidget();panel.setMaximumWidth(1100);form=QFormLayout(panel)
+            form.setRowWrapPolicy(QFormLayout.RowWrapPolicy.WrapLongRows)
+            form.setFieldGrowthPolicy(QFormLayout.FieldGrowthPolicy.AllNonFixedFieldsGrow)
+            outer.addWidget(panel,0,Qt.AlignmentFlag.AlignHCenter);outer.addStretch()
+            area.setWidget(page);self.settings_sections.addTab(area,title)
+            return form
+        general_form=section('General');ai_form=section('Local AI');hardware_form=section('Hardware');voice_form=section('Voice');advanced_form=section('Advanced')
+        form=ai_form
         self.model=QLineEdit(settings['model']); form.addRow('Ollama model',self.model)
         model_help=QPushButton('Copy model setup command'); model_help.clicked.connect(lambda:self.copy_model_setup()); form.addRow(model_help)
+        form=voice_form
         self.whisper_path=QLineEdit(settings['whisper_path']); form.addRow('Local Whisper folder',self.whisper_path)
         pick=QPushButton('Browse model folder'); pick.clicked.connect(self.select_model); form.addRow(pick)
         self.mic=QComboBox(); self.mic.addItem('System default',None); form.addRow('Microphone',self.mic)
@@ -213,6 +227,7 @@ class Window(QWidget):
         self.hotkey_enabled=QCheckBox('Enable global Ctrl+Alt+F9 recording toggle (session only)'); self.hotkey_enabled.toggled.connect(self.set_global_hotkey); form.addRow(self.hotkey_enabled)
         self.global_hold=QCheckBox('Hold F9 after pressing global shortcut (instead of toggling)'); form.addRow(self.global_hold)
         self.voice=QLineEdit(settings['voice']); self.voice.setPlaceholderText('Blank = Windows default'); form.addRow('Installed Windows voice',self.voice)
+        form=advanced_form
         self.neural_enabled=QCheckBox('Enable trusted local Piper executable (session only)'); form.addRow(self.neural_enabled)
         self.neural_enabled.toggled.connect(lambda _:self.stop_speech())
         self.piper_executable=QLineEdit(settings['piper_executable']); self.piper_executable.setReadOnly(True); form.addRow('Piper executable',self.piper_executable)
@@ -223,6 +238,7 @@ class Window(QWidget):
             field=QLineEdit(settings['piper_'+name]); field.setPlaceholderText('Optional local .onnx path'); self.piper_personas[name]=field; form.addRow(name.title()+' neural voice',field)
         self.audio_output=QComboBox(); self.audio_output.addItem('System default',None); form.addRow('Neural audio output',self.audio_output)
         refresh_audio=QPushButton('Refresh output devices'); refresh_audio.clicked.connect(self.refresh_outputs); form.addRow(refresh_audio)
+        form=voice_form
         self.rate=QSpinBox(); self.rate.setRange(-10,10); self.rate.setValue(settings['rate']); form.addRow('Speech speed',self.rate)
         self.volume=QSpinBox(); self.volume.setRange(0,100); self.volume.setValue(settings['volume']); form.addRow('Volume',self.volume)
         self.speak_replies=QCheckBox('Speak AI/advisor replies'); self.speak_replies.setChecked(settings['speak_replies']); form.addRow(self.speak_replies)
@@ -233,6 +249,7 @@ class Window(QWidget):
         gunner_sample=QPushButton('Crew demo — gunner (military voice)'); gunner_sample.clicked.connect(lambda:self.speak('Gunner: Station check complete in this demo.',persona='military')); form.addRow(gunner_sample)
         dialogue=QPushButton('Play sequential pilot / gunner demo'); dialogue.clicked.connect(self.start_dialogue); form.addRow(dialogue)
         crew_brief=QPushButton('Speak recorded crew readiness briefing'); crew_brief.clicked.connect(self.start_crew_briefing); form.addRow(crew_brief)
+        form=general_form
         profile=preferences(self.kb)
         self.persona=QComboBox(); self.persona.addItems(list(PERSONAS)); self.persona.setCurrentText(profile.get('persona','balanced')); form.addRow('Personality',self.persona)
         self.verbosity_fields={}
@@ -240,13 +257,18 @@ class Window(QWidget):
             field=QComboBox();field.addItems(['low','medium','high']);field.setCurrentText(profile.get(key,'medium'))
             self.verbosity_fields[key]=field;form.addRow(title,field)
         verbosity_note=QLabel('Written verbosity guides conversational AI within its performance budget. Spoken verbosity limits reply excerpts (400 / 1200 / 2000 characters); full reports stay in text. Alerts are unchanged.');verbosity_note.setWordWrap(True);form.addRow(verbosity_note)
+        form=ai_form
         self.model_tools=QCheckBox('Allow up to 3 read-only advisors (extra inference; quality mode may refine once)'); self.model_tools.setChecked(profile.get('tools')=='on'); form.addRow(self.model_tools)
         self.older_memory=QCheckBox('Retrieve relevant older local conversations'); self.older_memory.setChecked(profile.get('memory')=='on'); form.addRow(self.older_memory)
+        form=general_form
         self.private_conversation=QCheckBox('Private conversation mode (no saved exchanges or history retrieval)');self.private_conversation.setChecked(profile.get('private')=='on');form.addRow(self.private_conversation)
+        form=advanced_form
         self.advanced_preferences={}
         for key,caption in [('semantic','Local semantic reranking (Balanced/Quality)'),('vector','Persistent vector search (Quality)'),('adaptive','Adaptive RAM and CPU protection'),('gpu_guard','Also sample NVIDIA GPU pressure (requires adaptive protection)')]:
             field=QCheckBox(caption);field.setChecked(profile.get(key)=='on');form.addRow(field);self.advanced_preferences[key]=field
+        form=ai_form
         self.performance=QComboBox(); self.performance.addItems(['light','balanced','quality','deep','offline']); self.performance.setCurrentText(profile.get('performance','light')); form.addRow('Performance ceiling / manual mode',self.performance)
+        form=hardware_form
         from .model_policy import DEFAULTS as policy_defaults
         self.workload=QComboBox();self.workload.addItems(['manual','gameplay','desktop']);self.workload.setCurrentText(profile.get('workload','manual'));form.addRow('Model selection policy',self.workload)
         self.resource_fields={}
@@ -256,9 +278,16 @@ class Window(QWidget):
         self.hybrid=QCheckBox('Allow explicit CPU/hybrid allocation in desktop mode');self.hybrid.setChecked(profile.get('hybrid')=='on');form.addRow(self.hybrid)
         self.gpu_bound=QCheckBox('I verified Ollama uses the selected adapter (server-side device selection)');self.gpu_bound.setChecked(profile.get('gpu_bound')=='on');form.addRow(self.gpu_bound)
         self.gpu_adapter.textChanged.connect(lambda _:self.gpu_bound.setChecked(False))
+        form=general_form
         self.overlay_opacity=QSpinBox();self.overlay_opacity.setRange(30,100);self.overlay_opacity.setSuffix('%');self.overlay_opacity.setValue(settings['overlay_opacity']);form.addRow('Overlay opacity',self.overlay_opacity);self.overlay_opacity.valueChanged.connect(lambda v:self.overlay.setWindowOpacity(v/100))
-        apply=QPushButton('Save settings'); apply.clicked.connect(self.save_settings); form.addRow(apply)
+        self.ui_font_size=QSpinBox();self.ui_font_size.setRange(13,22);self.ui_font_size.setValue(settings.get('ui_font_size',15));form.addRow('Interface text size (px)',self.ui_font_size)
+        self.ui_font_size.valueChanged.connect(self.apply_ui_font)
+        self.apply_ui_font(self.ui_font_size.value())
+        form=voice_form
         settings_note=QLabel('Windows speech uses the default device; optional neural speech supports selected output. Ctrl+Enter toggles recording within this app.');settings_note.setWordWrap(True);form.addRow(settings_note)
+        settings_footer=QHBoxLayout();settings_layout.addLayout(settings_footer)
+        footer_note=QLabel('Save applies all sections.');footer_note.setWordWrap(True);settings_footer.addWidget(footer_note,1)
+        self.save_settings_button=QPushButton('Save settings');self.save_settings_button.clicked.connect(self.save_settings);settings_footer.addWidget(self.save_settings_button)
         diag=QWidget();diag_scroll=QScrollArea();diag_scroll.setWidgetResizable(True);diag_scroll.setWidget(diag);tabs.addTab(diag_scroll,'Diagnostics'); dl=QVBoxLayout(diag)
         self.diagnostics=BoundedOutput(); self.diagnostics.setReadOnly(True); dl.addWidget(self.diagnostics)
         button(dl,'Guided setup / readiness checklist',self.show_setup)
@@ -468,6 +497,9 @@ class Window(QWidget):
             quit_action=menu.addAction('Exit'); quit_action.triggered.connect(self.close)
             self.tray.setContextMenu(menu); self.tray.activated.connect(lambda reason:self.showNormal() if reason==QSystemTrayIcon.ActivationReason.Trigger else None); self.tray.show()
         self.output.appendPlainText('Import a knowledge snapshot under Operations. Use Ollama or offline advisors. Voice is opt-in; select a local Whisper model folder under Settings. No audio is saved. /help lists commands.')
+
+    def apply_ui_font(self,size):
+        self.setStyleSheet(self.base_style.replace('font-size: 13px;',f'font-size: {size}px;'))
 
     def show_setup(self):
         from .setup import setup_steps
@@ -1282,7 +1314,7 @@ class Window(QWidget):
             validate_local_model(self.model.text().strip())
             from .model_policy import validate_configuration
             validate_configuration(self.gpu_adapter.text().strip(),self.gpu_bound.isChecked(),self.resource_fields['vram_total'].value(),self.resource_fields['vram_reserve'].value())
-            save(self.settings_path,dict(model=self.model.text().strip(),whisper_path=self.whisper_path.text().strip(),voice=self.voice.text().strip(),wake_phrase=self.wake_phrase.text().strip(),rate=self.rate.value(),volume=self.volume.value(),speak_replies=self.speak_replies.isChecked(),speak_alerts=self.speak_alerts.isChecked(),alerts=self.alerts.isChecked(),overlay_opacity=self.overlay_opacity.value(),piper_executable=self.piper_executable.text(),piper_model=self.piper_model.text(),**{'piper_'+name:field.text() for name,field in self.piper_personas.items()}))
+            save(self.settings_path,dict(model=self.model.text().strip(),whisper_path=self.whisper_path.text().strip(),voice=self.voice.text().strip(),wake_phrase=self.wake_phrase.text().strip(),rate=self.rate.value(),volume=self.volume.value(),speak_replies=self.speak_replies.isChecked(),speak_alerts=self.speak_alerts.isChecked(),alerts=self.alerts.isChecked(),overlay_opacity=self.overlay_opacity.value(),ui_font_size=self.ui_font_size.value(),piper_executable=self.piper_executable.text(),piper_model=self.piper_model.text(),**{'piper_'+name:field.text() for name,field in self.piper_personas.items()}))
             preferences(self.kb,'persona',self.persona.currentText()); preferences(self.kb,'performance',self.performance.currentText()); preferences(self.kb,'tools','on' if self.model_tools.isChecked() else 'off'); preferences(self.kb,'memory','on' if self.older_memory.isChecked() else 'off')
             for key,field in self.verbosity_fields.items():preferences(self.kb,key,field.currentText())
             preferences(self.kb,'private','on' if self.private_conversation.isChecked() else 'off')
