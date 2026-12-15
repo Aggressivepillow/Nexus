@@ -1,2 +1,2 @@
-Batch: cross-patch UUID coverage comparison, renamed and unmatched identities, ambiguous record exclusion, bounded scan, native planner and five regressions
-Expected regression tests: 743
+Batch: additive commodity and lore index refresh, manual creature and NPC revision preservation, strict detail identity and version coverage, five regressions
+Expected regression tests: 748
