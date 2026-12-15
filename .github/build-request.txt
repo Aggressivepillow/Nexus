@@ -1,3 +1,3 @@
-Batch: role-specific operational checklists, pilot fuel and hull awareness, gunner and crew coordination, reported seat verification
-Source: 5ee86fc3934a8bc099a2520f1662b71cae253de0
-Expected regression tests: 622
+Batch: privacy-preserving manual crew objective readiness summary in local AI context; freshness and peer isolation tests
+Source: 33935cc4c5d77effc2784be0800c98f2c3de8173
+Expected regression tests: 624
