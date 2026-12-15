@@ -1,3 +1,3 @@
-Batch: six experimental gameplay event types, bounded session history, conservative duplicate suppression and desktop review
-Source: e2b179f49085bef1db6be72725ee358d0fda7280
-Expected regression tests: 606
+Batch: current activity and crew-role guidance, conditional event-driven suggestions, compact live observations ahead of verbose context
+Source: 450b2fefa219c2271abfca9fa21ff225c98069e1
+Expected regression tests: 609
