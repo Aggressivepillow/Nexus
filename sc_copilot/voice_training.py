@@ -44,7 +44,25 @@ def audio_metrics(pcm):
     return {'seconds':n/RATE,'peak_dbfs':20*math.log10(peak/32768) if peak else None,
             'rms_dbfs':20*math.log10(rms/32768) if rms else None,'clipped_pct':100*clipped/n}
 
-def evaluate(transcriber,pcm,path,reference,*,cpu_threads=2,vocabulary=()):
+def noise_baseline(pcm):
+    metrics=audio_metrics(pcm)
+    if not 3<=metrics['seconds']<=10:raise ValueError('Record at least 3 seconds and at most 10 seconds of ambient audio.')
+    if metrics['clipped_pct']>0:raise ValueError('Ambient recording clipped; reduce input gain and retry.')
+    return metrics
+
+def level_comparison(metrics,baseline):
+    if baseline is None:return 'No matching microphone baseline; measure ambient noise first.'
+    speech=metrics['rms_dbfs'];ambient=baseline['rms_dbfs']
+    if speech is None or ambient is None:return 'Level comparison unavailable: digital silence in one recording. Check microphone routing or noise gate.'
+    delta=speech-ambient
+    return f'Spoken recording RMS minus ambient RMS: {delta:+.1f} dB. Relative whole-recording level only, not measured speech SNR.'
+
+def calibration_report(metrics):
+    level=metrics['rms_dbfs']
+    return (f'Ambient baseline: {metrics["seconds"]:.2f}s; RMS '+('digital silence' if level is None else f'{level:.1f} dBFS')+
+            '. No audio retained. Keep microphone, gain and environment unchanged for comparison. Repeat after changing settings.')
+
+def evaluate(transcriber,pcm,path,reference,*,cpu_threads=2,vocabulary=(),baseline=None):
     metrics=audio_metrics(pcm)
     started=time.monotonic()
     actual=transcriber.transcribe(pcm,path,cpu_threads=cpu_threads,**({'vocabulary':vocabulary} if vocabulary else {}))
@@ -58,5 +76,6 @@ def evaluate(transcriber,pcm,path,reference,*,cpu_threads=2,vocabulary=()):
         f'Recording: {metrics["seconds"]:.2f}s; peak {db(metrics["peak_dbfs"])}; RMS {db(metrics["rms_dbfs"])}; clipped samples {metrics["clipped_pct"]:.2f}%.',
         f'Transcription elapsed: {elapsed:.2f}s (may include model loading).',
         'Vocabulary assistance: '+('enabled' if vocabulary else 'disabled')+'.',
+        level_comparison(metrics,baseline),
         'Compare quiet and normal gameplay audio trials. These metrics do not measure wake-word reliability or speaker identity. No model weights changed.',
     ])
