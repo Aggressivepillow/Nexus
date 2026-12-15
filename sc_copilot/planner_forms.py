@@ -35,6 +35,9 @@ class PlannerForm(QDialog):
     def __init__(self,parent=None,*,verb,scenario):
         super().__init__(parent)
         if verb not in SUPPORTED:raise ValueError('Unsupported graphical planner.')
+        if verb in ('/shield-stress','/engineering-faults','/history-recommend'):
+            from .recent_forms import validate
+            validate(verb,scenario)
         self.verb=verb;self.result_draft=None;self.fields={};self.tables={}
         self.setWindowTitle({'/cargo-basket':'Cargo basket editor','/cargo-risk':'Market risk editor','/ccu-chain':'CCU chain editor','/engineering-timeline':'Engineering timeline editor','/practice-compare':'Paired practice measurement editor','/shield-stress':'Shield stress editor','/engineering-faults':'Engineering fault review editor','/history-recommend':'Historical activity screening editor'}.get(verb,'Engineering repair editor'))
         self.resize(960,600)
