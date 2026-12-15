@@ -59,3 +59,25 @@ class SessionDebriefTests(unittest.TestCase):
         for stamp in (1,2,3):
             d.update({'hull_pct':90,'shield_pct':True},stamp)
         self.assertEqual(d.lesson_candidates(),())
+
+    def test_context_snapshot_matches_frame_and_trend(self):
+        s=LiveState()
+        for stamp,hull in ((1,90),(2,80),(3,70)):
+            s.update({'ship_class':'Example','hull_pct':hull},stamp)
+        frame,trends,stamp=s.context_snapshot(now=3)
+        self.assertEqual(frame[1]['hull_pct'],70)
+        self.assertEqual(frame[2],stamp)
+        self.assertTrue(any('hull_pct' in line for line in trends))
+        s.update({'ship_class':'Example','hull_pct':100},4)
+        self.assertEqual(frame[1]['hull_pct'],70)
+        self.assertEqual(s.context_snapshot(now=4)[1],())
+        self.assertEqual(s.context_snapshot(now=8)[1],())
+
+    def test_clear_debrief_discards_candidates(self):
+        s=LiveState()
+        for stamp in (1,2,3):
+            s.update({'hull_pct':10},stamp)
+        self.assertTrue(s.lesson_candidates())
+        s.clear_debrief()
+        self.assertEqual(s.lesson_candidates(),())
+        self.assertIn('no accepted frame',s.session_debrief())
