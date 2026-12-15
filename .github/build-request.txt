@@ -1,2 +1,2 @@
-Batch: historical activity recommendation with exact patch, ship/location context, completion/sample thresholds, observed loss and duration screening; five regressions
-Expected regression tests: 788
+Batch: integrated operation readiness decision review, exact-patch stock evidence, manual maintenance, fuel arithmetic, crew readiness, historical screening and five regressions
+Expected regression tests: 793
