@@ -3,7 +3,7 @@ import re
 import time
 from collections import defaultdict
 
-ACTIVITIES=('mining','salvage','hauling','trade','bounty','combat','medical','exploration','racing','towing','hacking','data running','other')
+ACTIVITIES=('mining','salvage','hauling','trade','bounty','combat','medical','exploration','racing','towing','hacking','data running','engineering','boarding','base building','insurance','org operations','seasonal events','other')
 LIMIT=10000
 OUTCOMES=('completed','failed','abandoned')
 
