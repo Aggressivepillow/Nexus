@@ -1,2 +1,4 @@
 Batch: charcoal/lilac theme with visible focus, selection, scrollbars and splitters, two contrast/font regressions; includes preceding readability fixes
 Expected regression tests: 825
+
+Validate knowledge detail rotation, coverage and freshness warnings.

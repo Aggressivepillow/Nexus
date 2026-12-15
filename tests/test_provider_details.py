@@ -79,3 +79,9 @@ class ProviderDetailsTests(unittest.TestCase):
         self.assertIn('0/2',route_question(self.kb,'Show lore coverage',{}))
         self.assertIn('Faction: Member',route_question(self.kb,'Show my reputation',{}))
         self.assertIn('/hangar-availability',route_question(self.kb,'Show my available ships',{}))
+
+    def test_missing_detail_rotation_wraps_and_preserves_default(self):
+        self.assertEqual(detail_coverage(self.kb,'galactapedia_details')['next_ids'],['1','2'])
+        self.assertEqual(detail_coverage(self.kb,'galactapedia_details',offset=1)['next_ids'],['2','1'])
+        self.assertEqual(detail_coverage(self.kb,'galactapedia_details',offset=3)['next_ids'],['2','1'])
+        with self.assertRaises(ValueError):detail_coverage(self.kb,'galactapedia_details',offset=-1)

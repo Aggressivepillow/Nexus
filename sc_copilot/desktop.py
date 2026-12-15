@@ -621,7 +621,7 @@ class Window(QWidget):
             stamp=self.sync_number('last/'+target)
             state=self.knowledge_sync_settings.value('result/'+target,'Not attempted')
             history.append(f'{target}: {state}'+(f' at {time.strftime("%Y-%m-%d %H:%M UTC",time.gmtime(stamp))}' if 0<stamp<=time.time() else ''))
-        self.run_job(lambda:f'Automatic sync: {"enabled" if enabled else "disabled"}; next target: {TARGETS[cursor]}.\\n'+status(self.kb)+'\n\nRecent target outcomes:\n'+'\n'.join(history),self.diagnostics.setPlainText)
+        self.run_job(lambda:f'Automatic sync: {"enabled" if enabled else "disabled"}; next target: {TARGETS[cursor]}.\n'+status(self.kb)+'\n\nRecent target outcomes:\n'+'\n'.join(history),self.diagnostics.setPlainText)
     def sync_number(self,key):
         try:return max(0,int(self.knowledge_sync_settings.value(key,0)))
         except (TypeError,ValueError):return 0
@@ -642,15 +642,17 @@ class Window(QWidget):
     def knowledge_sync_tick(self):
         if not self.idle_for_maintenance() or self.pending_delta is not None:return
         if self.knowledge_sync_settings.value('enabled','no')!='yes' or time.time()<self.sync_number('due'):return
-        from .knowledge_sync import TARGETS,step
+        from .knowledge_sync import TARGETS,step,DETAILS
         from .refresh_coordination import coordinated
         cursor=self.sync_number('cursor')%len(TARGETS)
         market_cursor=self.sync_number('market_cursor')
         target=TARGETS[cursor]
         result_cursor=[market_cursor]
+        detail_offset=self.sync_number('detail_offset/'+target)
+        self.diagnostics.setPlainText(f'Automatic knowledge sync: acquiring {target} ({cursor+1}/{len(TARGETS)}). Existing data remains available after validation.');
         def work():
             def perform():
-                report,result_cursor[0]=step(self.kb,target,market_cursor)
+                report,result_cursor[0]=step(self.kb,target,market_cursor,detail_offset=detail_offset)
                 return report
             return coordinated(self.kb,perform)
         def finished(report):
@@ -660,9 +662,12 @@ class Window(QWidget):
             self.knowledge_sync_settings.setValue('result/'+target,report[:600])
             self.knowledge_sync_settings.setValue('cursor',next_cursor)
             self.knowledge_sync_settings.setValue('market_cursor',result_cursor[0])
+            if target in DETAILS and not deferred:
+                # Skip repeatedly failing missing IDs on the next pass; rotation eventually revisits them.
+                self.knowledge_sync_settings.setValue('detail_offset/'+target,detail_offset+8 if report.startswith('Operation failed:') else 0)
             self.knowledge_sync_settings.setValue('due',int(time.time())+(900 if deferred else 3600 if next_cursor==0 else 300))
             self.knowledge_sync_settings.sync()
-            self.diagnostics.setPlainText(f'Automatic sync target {target}:\\n'+report)
+            self.diagnostics.setPlainText(f'Automatic sync target {target}:\n'+report)
         self.run_job(work,finished)
     def bootstrap_knowledge(self):
         from .bootstrap_knowledge import acquire

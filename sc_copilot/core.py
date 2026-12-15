@@ -521,11 +521,13 @@ def answer(question, knowledge, provider, context='', *, resource_monitor=None):
         elif isinstance(exc,ValueError) and str(exc)=='Cloud-labelled models are disabled in this local-first preview.':status=str(exc)
         elif isinstance(exc,ValueError) and str(exc)=='Prompt exceeds conservative input budget':status='Local prompt exceeds the selected context budget; shorten the question or select a larger performance profile.'
         else:status=f'Local model unavailable ({type(exc).__name__}).'
-        result = f'{status} Offline search results only:\n{evidence or "No matching records. Import the knowledge snapshot."}'
+        result = f'{status} Offline search results only:\n{evidence or "No matching records. Acquire knowledge in Diagnostics or import a trusted snapshot."}'
     if patch_unresolved:result='Observed build has no unique matching snapshot version; historical retrieval withheld. Import a matching snapshot or use an explicit historical advisor.\n'+result
     if adaptive_notice:result=adaptive_notice+'\n'+result
     if managed_notice:result=managed_notice+'\n'+result
     if tool_results: result += '\n\nAdvisor results (bounded excerpts):\n'+tool_results
+    if hits and version is None:
+        result += '\n\nKnowledge freshness: no exact observed game-build match was selected. Retrieved records may be historical or unversioned; verify current values in game.'
     if sources:
         result += '\n\nRetrieved sources:\n'+sources
     if knowledge.remember(question,result,stamp=stamp) is False:result+='\n\nConversation retention limit reached; this exchange was not saved. Existing history retained.'

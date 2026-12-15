@@ -38,8 +38,8 @@ def index_update(kb,target,version):
         export_index(kb,target,version,path)
         return apply_internal(kb,target,path,gate)
 
-def detail_update(kb,target,version):
-    coverage=detail_coverage(kb,target,version)
+def detail_update(kb,target,version,*,offset=0):
+    coverage=detail_coverage(kb,target,version,offset=offset)
     ids=coverage['next_ids'][:8]
     _,key,_,versioned=DETAILS[target]
     def identity(row):return (str(row[key]),row.get('requested_version','') if versioned else '')
@@ -85,7 +85,7 @@ def group_update(kb,group,version,*,fetcher=fetch_category,updater=run):
         reports.append(category+': '+updater(kb,category,version,exporter=exporter))
     return '\n'.join(reports)
 
-def step(kb,target,market_cursor=0):
+def step(kb,target,market_cursor=0,*,detail_offset=0):
     if target not in TARGETS:raise ValueError('Unknown sync target.')
     if target=='market':
         names=discover_catalog(kb)
@@ -94,7 +94,7 @@ def step(kb,target,market_cursor=0):
     version='' if target in ARCHIVES else discover_default_version()
     if target.startswith('group:'):report=group_update(kb,target[6:],version)
     elif target in INDEXES:report=index_update(kb,target,version)
-    elif target in DETAILS:report=detail_update(kb,target,version)
+    elif target in DETAILS:report=detail_update(kb,target,version,offset=detail_offset)
     else:report=run(kb,target,version)
     return f'{target} [{version or "archive"}]: {report}',market_cursor
 
@@ -106,5 +106,10 @@ def status(kb):
         lines.append(f'{category}: {counts.get(category,0)} rows')
     lines.append(f'Item types populated: {sum(c.startswith("items_") and n>0 for c,n in counts.items())}')
     lines.extend(f'{c}: {n}' for c,n in sorted(counts.items()) if c.startswith('items_'))
+    for detail in ('galactapedia_details','comm_links_details'):
+        try:
+            c=detail_coverage(kb,detail)
+            lines.append(f'{detail}: {c["covered"]}/{c["indexed"]} indexed IDs have details; {c["missing"]} missing.')
+        except ValueError:lines.append(detail+': coverage validation failed; audit local records.')
     lines.append('Market quotes are community reports. Lore indexes and detail batches do not establish full patch-note or gameplay-guide coverage.')
     return '\n'.join(lines)

@@ -169,7 +169,7 @@ def probe_providers(commodity, *, wiki=None, market=None):
     return '\n'.join(lines)
 
 
-def detail_coverage(kb, category, version='', *, db=None):
+def detail_coverage(kb, category, version='', *, db=None, offset=0):
     """Compare exact index identities with reviewed detail records, without network or writes."""
     if category not in DETAILS:
         raise ValueError('Unsupported detail category.')
@@ -214,8 +214,13 @@ def detail_coverage(kb, category, version='', *, db=None):
         indexed,_=identities(db,index)
         acquired,confirmed=identities(db,category)
     missing = sorted(indexed - acquired)
+    if type(offset) is not int or offset<0:raise ValueError('Invalid detail rotation offset.')
+    if missing:
+        start=offset%len(missing)
+        rotated=missing[start:]+missing[:start]
+    else:rotated=[]
     return {'indexed': len(indexed), 'covered': len(indexed & acquired), 'outside_index': len(acquired - indexed),
-            'missing': len(missing), 'next_ids': missing[:MAX_BATCH],
+            'missing': len(missing), 'next_ids': rotated[:MAX_BATCH],
             'confirmed':len(indexed & confirmed) if versioned else None,
             'requested_only':len((indexed & acquired)-confirmed) if versioned else None}
 
