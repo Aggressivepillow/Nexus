@@ -1,2 +1,2 @@
-Batch: non-recording voice configuration diagnostic, exact audio selection preservation, idle audio probe guard, five regression tests
-Expected regression tests: 820
+Batch: final targeted pre-testing review, recovery-backed HTTPS and verified-only desktop imports, two regression tests, staged personal acceptance sequence
+Expected regression tests: 822
