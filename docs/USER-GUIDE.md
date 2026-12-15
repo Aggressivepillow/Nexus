@@ -391,3 +391,7 @@ If an automated detail batch fails, the next attempt for that collection probes 
 
 ### Expanded character archive
 The MediaWiki character index includes eight explicitly reviewed supplementary categories covering species, faction and historical status, in addition to Characters and Mission Givers. Membership is source metadata, not a guarantee of a character's current location, availability, faction allegiance or encounter status. Existing records and curated fields remain protected. The Fauna index continues to collect the primary fauna category. See https://starcitizen.tools/Category:Characters and https://starcitizen.tools/Star_Citizen_Wiki:API . No recursive web crawl or full article collection is introduced.
+
+
+### Location and facility intelligence
+Use `/location-info exact-version | location` or `/find-facility exact-version | exact amenity | optional system`. Both commands read already acquired locations and require matching explicit version tags. Use the recorded amenity label (e.g. Commodity Trading); unmatched searches list available labels. Results do not establish distance, real-time access, inventory or safe routes. Source schema: https://skmtc.dev/starcitizenwiki/apis/star-citizen-wiki-api/docs/api/locations/get .
