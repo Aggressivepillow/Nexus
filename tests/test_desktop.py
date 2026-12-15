@@ -17,7 +17,7 @@ class DesktopTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d, patch.object(desktop,'DATA',Path(d)):
             w=desktop.Window()
             self.assertEqual(w.tabs.count(),7)
-            from PySide6.QtWidgets import QScrollArea
+            from PySide6.QtWidgets import QScrollArea,QBoxLayout
             for index in (1,3,4,5,6):
                 self.assertIsInstance(w.tabs.widget(index),QScrollArea)
                 self.assertTrue(w.tabs.widget(index).widgetResizable())
@@ -25,6 +25,15 @@ class DesktopTests(unittest.TestCase):
             for i in range(w.settings_sections.count()):
                 self.assertIsInstance(w.settings_sections.widget(i),QScrollArea)
                 self.assertTrue(w.settings_sections.widget(i).widgetResizable())
+            for i in range(w.settings_sections.count()):
+                area=w.settings_sections.widget(i)
+                self.assertIsInstance(area,desktop.SettingsColumns)
+                self.assertEqual(len(area.forms),2)
+                self.assertTrue(all(form.rowCount()>0 for form in area.forms))
+                area.update_columns(2400)
+                self.assertEqual(area.columns.direction(),QBoxLayout.Direction.LeftToRight)
+                area.update_columns(600)
+                self.assertEqual(area.columns.direction(),QBoxLayout.Direction.TopToBottom)
             self.assertIs(w.save_settings_button.parentWidget(),w.tabs.widget(2))
             w.ui_font_size.setValue(19);self.assertIn('font-size: 19px;',w.styleSheet())
             w.ui_font_size.setValue(15)
