@@ -134,6 +134,12 @@ class DesktopTests(unittest.TestCase):
             self.assertEqual(w.legacy_overlay_opacity,100)
             self.assertFalse(w.tray_voice.isChecked())
             self.assertFalse(w.tray_wake.isChecked())
+            self.assertFalse(w.followup_voice.isChecked())
+            self.assertFalse(w.background_authorized('followup'))
+            w.followup_pending=True;w.followup_expires=100
+            w.disarm_conversation()
+            self.assertFalse(w.followup_pending)
+            self.assertEqual(w.followup_expires,0)
             self.assertFalse(w.background_authorized('wake'))
             self.assertFalse(w.background_authorized('hotkey'))
             self.assertFalse(w.background_authorized('unknown'))

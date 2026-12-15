@@ -8,3 +8,5 @@ Validate standalone tray voice and game integration boundary.
 Validate persistent voice command mappings and preview routing.
 
 Validate background wake consent and keep live telemetry UI disabled after stop.
+
+Validate bounded voice follow-up and speech interruption controls.

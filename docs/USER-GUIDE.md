@@ -368,3 +368,6 @@ Settings > Commands now contains 30 exact phrases in flight/navigation, engineer
 
 ### Background wake-word session
 Enable the separate tray wake consent in Settings > Voice. Use the tray action Arm background wake conversation (10 min). This works without the global hotkey. The microphone is rearmed between responses only during the bounded session, and disarming cancels pending transcripts. This is repeated wake-word interaction, not an open-microphone continuous conversation. Physical microphone and speech validation remains required.
+
+### Optional natural follow-up
+During an explicitly armed ten-minute tray wake session, enable the separate follow-up checkbox to allow one eight-second recording after the answer to a wake-origin question. No new wake phrase is required for that single follow-up. The microphone waits until speech playback finishes, and returns to wake-word mode afterward. Use Interrupt AI speech or Disarm microphone in the tray. No open-ended continuous microphone chain or live game controls are enabled.

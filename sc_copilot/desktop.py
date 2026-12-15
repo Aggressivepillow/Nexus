@@ -314,6 +314,9 @@ class Window(QWidget):
         self.tray_voice.toggled.connect(self.configure_tray_voice)
         self.tray_wake=QCheckBox('Allow wake-word conversation in tray (session only)');form.addRow(self.tray_wake)
         self.tray_wake.toggled.connect(self.configure_tray_wake)
+        self.followup_voice=QCheckBox('Listen for one follow-up after a spoken answer (session only)');form.addRow(self.followup_voice)
+        self.followup_voice.toggled.connect(self.configure_followup_voice)
+        self.followup_pending=False;self.followup_expires=0;self.followup_generation=0
         self.background_capture=False;self.background_pending=None;self.background_wake_deadline=0;self.background_origin=None
         command_left,command_right=section('Commands')
         self.voice_command_keys={}
@@ -617,6 +620,7 @@ class Window(QWidget):
             hide=menu.addAction('Hide to tray'); hide.triggered.connect(self.hide_to_tray)
             wake_voice=menu.addAction('Arm background wake conversation (10 min)');wake_voice.triggered.connect(self.start_background_conversation)
             stop_voice=menu.addAction('Disarm microphone');stop_voice.triggered.connect(self.disarm_conversation)
+            stop_audio=menu.addAction('Interrupt AI speech');stop_audio.triggered.connect(self.interrupt_voice_reply)
             quit_action=menu.addAction('Exit'); quit_action.triggered.connect(self.close)
             self.tray.setContextMenu(menu); self.tray.activated.connect(lambda reason:self.showNormal() if reason==QSystemTrayIcon.ActivationReason.Trigger else None); self.tray.show()
         if self.knowledge_sync_settings.value('enabled','no')=='yes':self.knowledge_sync_timer.start()
@@ -1705,6 +1709,14 @@ class Window(QWidget):
                 QMessageBox.StandardButton.Yes|QMessageBox.StandardButton.No,QMessageBox.StandardButton.No)!=QMessageBox.StandardButton.Yes:
             self.tray_wake.blockSignals(True);self.tray_wake.setChecked(False);self.tray_wake.blockSignals(False)
         elif not enabled:self.disarm_conversation()
+    def configure_followup_voice(self,enabled):
+        if enabled and QMessageBox.question(self,'Allow bounded follow-up listening?',
+                'During an explicitly armed background wake session, after a spoken answer the microphone can open once for eight seconds without a new wake phrase. Uncertain speech is discarded. You can disarm from the tray. No game input is sent.',
+                QMessageBox.StandardButton.Yes|QMessageBox.StandardButton.No,QMessageBox.StandardButton.No)!=QMessageBox.StandardButton.Yes:
+            self.followup_voice.blockSignals(True);self.followup_voice.setChecked(False);self.followup_voice.blockSignals(False)
+        elif not enabled:
+            self.followup_pending=False;self.followup_expires=0
+            if self.background_origin=='followup':self.disarm_conversation()
     def background_wake_active(self):
         return self.tray_wake.isChecked() and not self.closing and time.monotonic()<self.background_wake_deadline
     def start_background_conversation(self):
@@ -1737,6 +1749,7 @@ class Window(QWidget):
         if self.closing:return
         self.conversation_deadline=time.monotonic()+600;self.conversation_timer.start();self.conversation_tick()
     def disarm_conversation(self):
+        self.followup_pending=False;self.followup_expires=0;self.followup_generation+=1
         self.transcript_gate.cancel();self.hold_timer.stop();self.background_capture=False;self.background_pending=None;self.background_origin=None;self.background_wake_deadline=0
         if self.noise_capture:
             self.noise_capture=False;self.noise_status.setText('Ambient recording discarded; previous baseline unchanged.')
@@ -1752,6 +1765,13 @@ class Window(QWidget):
         if (not self.isVisible() and not self.background_wake_active()) or time.monotonic()+60>self.conversation_deadline:
             self.disarm_conversation();return
         if self.wake_armed or self.recorder.stream is not None or self.voice_worker is not None or self.worker is not None or self.question.text().strip() or self.speech.state()!=QProcess.ProcessState.NotRunning or (self.neural and self.neural.active) or self.dialogue_queue:return
+        if self.followup_pending:
+            self.followup_pending=False
+            if self.followup_voice.isChecked() and self.background_wake_active() and time.monotonic()<self.followup_expires:
+                self.begin_recording()
+                if self.recorder.stream is not None:
+                    self.background_capture=True;self.background_origin='followup';self.timer.start(8000)
+                    self.voice_status.setText('Follow-up microphone open for eight seconds.');return
         self.arm_wake()
     def start_dialogue(self):
         if self.wake_armed or self.recorder.stream is not None or self.voice_worker is not None:return
@@ -2077,7 +2097,7 @@ class Window(QWidget):
         if self.background_pending is not None:
             text,origin=self.background_pending;self.background_pending=None
             if current and self.background_authorized(origin) and not self.closing:
-                self.submit_background_voice(text)
+                self.submit_background_voice(text,origin=origin)
             return
         if self.pending_voice is not None:
             text=self.pending_voice;self.pending_voice=None
@@ -2135,8 +2155,9 @@ class Window(QWidget):
     def background_authorized(self,origin):
         if origin=='hotkey':return self.tray_voice.isChecked() and self.hotkey_enabled.isChecked()
         if origin=='wake':return self.background_wake_active()
+        if origin=='followup':return self.followup_voice.isChecked() and self.background_wake_active()
         return False
-    def submit_background_voice(self,text):
+    def submit_background_voice(self,text,*,origin=None):
         from .game_input_policy import preview, background_allowed
         if self.closing or self.worker is not None or self.question.text().strip() or not background_allowed(text,(),assisted=False):return
         keys={phrase:field.text() for phrase,field in self.voice_command_keys.items()}
@@ -2150,10 +2171,15 @@ class Window(QWidget):
         def work():
             profile=preferences(self.kb)
             return answer(text,self.kb,Ollama(model,profile.get('performance','light')),context,resource_monitor=monitor)
+        generation=self.followup_generation
         def reply(value):
             from .voice_review import reply_for_speech
             self.output.appendPlainText(value)
+            if generation!=self.followup_generation or not self.background_authorized(origin):return
             self.speak(reply_for_speech(value,self.verbosity_fields['speech_verbosity'].currentText()))
+            # Only a wake-origin answer earns a follow-up; no indefinite open-mic chain.
+            if origin=='wake' and self.followup_voice.isChecked() and self.background_wake_active():
+                self.followup_pending=True;self.followup_expires=time.monotonic()+90
         if self.run_job(work,reply):self.output.appendPlainText('Background question: '+text)
     def review_voice_text(self,text,*,token=None):
         token=self.transcript_gate.generation if token is None else token
@@ -2181,6 +2207,9 @@ class Window(QWidget):
         self.speech.write(self.speech_payload); self.speech.closeWriteChannel(); self.speech_payload=b''
     def speech_finished(self,code,status):
         if code and status==QProcess.ExitStatus.NormalExit:self.voice_status.setText('Speech failed; verify installed voice and audio device.')
+    def interrupt_voice_reply(self):
+        self.followup_pending=False;self.followup_expires=0;self.followup_generation+=1
+        self.stop_speech()
     def stop_speech(self,preserve_queue=False):
         if not preserve_queue:self.dialogue_queue.clear();self.dialogue_timer.stop()
         if self.neural: self.neural.stop()
@@ -2683,7 +2712,7 @@ def main():
     marker=DATA/'setup-seen'
     if not marker.exists():
         QMessageBox.information(window,'Welcome — first-run checklist',
-            '1. Diagnostics: Acquire initial knowledge / refresh, or import a trusted snapshot.\n2. Install Ollama separately and pull qwen2.5:3b, or select Offline in Settings.\n3. Optional voice: select a complete local Whisper model folder.\n4. Optional monitoring: select Game.log.\nNo microphone, monitoring, downloads or cloud AI start automatically.')
+            '1. Diagnostics: Acquire initial knowledge / refresh, or import a trusted snapshot.\n2. Install Ollama separately and pull qwen2.5:3b, or select Offline in Settings.\n3. Optional voice: select a complete local Whisper model folder.\n4. Optional background voice: review Settings > Voice. Live game integrations are blocked.\nNo microphone, monitoring, downloads or cloud AI start automatically.')
         window.show_setup()
         try:marker.write_text(VERSION,encoding='utf-8')
         except OSError:pass
