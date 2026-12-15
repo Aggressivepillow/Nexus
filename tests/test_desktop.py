@@ -16,7 +16,7 @@ class DesktopTests(unittest.TestCase):
         app=QApplication.instance() or QApplication([])
         with tempfile.TemporaryDirectory() as d, patch.object(desktop,'DATA',Path(d)):
             w=desktop.Window()
-            self.assertEqual(w.tabs.count(),6)
+            self.assertEqual(w.tabs.count(),7)
             self.assertFalse(w.speak_replies.isChecked())
             self.assertFalse(w.speak_alerts.isChecked())
             self.assertIsNone(w.recorder.stream)
@@ -221,7 +221,7 @@ class DesktopTests(unittest.TestCase):
 
             self.assertFalse(w.neural_enabled.isChecked())
             self.assertEqual(w.plan_args.text(),'')
-            self.assertEqual([w.tabs.tabText(i) for i in range(w.tabs.count())],['Command deck','Operations','Settings','Diagnostics','Planner','Dashboards'])
+            self.assertEqual([w.tabs.tabText(i) for i in range(w.tabs.count())],['Command deck','Operations','Settings','Diagnostics','Planner','Dashboards','Voice Training'])
             from sc_copilot.configuration_qt import ConfigurationEditor
             ed=ConfigurationEditor(w.kb,w);ed.port.setText('root');ed.add(False);ed.port.setText('child');ed.add(True)
             self.assertEqual(ed.manifest()[0]['children'][0]['port'],'child');ed.remove();self.assertEqual(ed.manifest()[0]['children'],[]);ed.close()
