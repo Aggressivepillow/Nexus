@@ -50,14 +50,17 @@ def preview(kb,path,expected):
     return '\n'.join(lines)
 
 def replace(kb,path,expected):
-    from .desktop_tools import backup
     with staged(path,expected) as copy:
-        summarize(read_snapshot(copy))
-        recovery=kb.path.with_name('pre-import-'+str(time.time_ns())+'.sqlite')
-        report=backup(kb,recovery)
-        try:
-            count=kb.ingest(copy)
-        except Exception as exc:
-            # The ingest transaction is atomic. Keep the backup and its digest visible even on failure.
-            return f'Import failed ({type(exc).__name__}); recovery copy retained as {recovery.name}. {report}'
+        return replace_staged(kb,copy)
+
+def replace_staged(kb,copy):
+    """Caller owns a private staged copy with any required checksum already verified."""
+    from .desktop_tools import backup
+    summarize(read_snapshot(copy))
+    recovery=kb.path.with_name('pre-import-'+str(time.time_ns())+'.sqlite')
+    report=backup(kb,recovery)
+    try:
+        count=kb.ingest(copy)
+    except Exception as exc:
+        return f'Import failed ({type(exc).__name__}); recovery copy retained as {recovery.name}. {report}'
     return f'Verified snapshot imported: {count:,} records. Previous database saved as {recovery.name}. {report} Full restore also restores player data to backup time; prefer category delta for routine updates.'
