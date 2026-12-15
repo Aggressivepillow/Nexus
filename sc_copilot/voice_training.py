@@ -44,10 +44,10 @@ def audio_metrics(pcm):
     return {'seconds':n/RATE,'peak_dbfs':20*math.log10(peak/32768) if peak else None,
             'rms_dbfs':20*math.log10(rms/32768) if rms else None,'clipped_pct':100*clipped/n}
 
-def evaluate(transcriber,pcm,path,reference,*,cpu_threads=2):
+def evaluate(transcriber,pcm,path,reference,*,cpu_threads=2,vocabulary=()):
     metrics=audio_metrics(pcm)
     started=time.monotonic()
-    actual=transcriber.transcribe(pcm,path,cpu_threads=cpu_threads)
+    actual=transcriber.transcribe(pcm,path,cpu_threads=cpu_threads,**({'vocabulary':vocabulary} if vocabulary else {}))
     elapsed=time.monotonic()-started
     errors,total=word_errors(reference,actual)
     def db(v):return 'silence' if v is None else f'{v:.1f} dBFS'
@@ -57,5 +57,6 @@ def evaluate(transcriber,pcm,path,reference,*,cpu_threads=2):
         f'Word errors: {errors}/{total}; word error rate {100*errors/total:.1f}%.',
         f'Recording: {metrics["seconds"]:.2f}s; peak {db(metrics["peak_dbfs"])}; RMS {db(metrics["rms_dbfs"])}; clipped samples {metrics["clipped_pct"]:.2f}%.',
         f'Transcription elapsed: {elapsed:.2f}s (may include model loading).',
+        'Vocabulary assistance: '+('enabled' if vocabulary else 'disabled')+'.',
         'Compare quiet and normal gameplay audio trials. These metrics do not measure wake-word reliability or speaker identity. No model weights changed.',
     ])
