@@ -150,7 +150,7 @@ class Window(QWidget):
         button(ol,'Start experimental live telemetry (one-hour session)',self.start_live_telemetry)
         button(ol,'Stop live telemetry',self.stop_live_telemetry,False)
         self.live_record=QCheckBox('Record recognized telemetry locally for this session (up to 10,000 retained observations)');ol.addWidget(self.live_record)
-        self.condition_alerts=QCheckBox('Experimental shield/hull change alerts (session only; verify in game)');ol.addWidget(self.condition_alerts)
+        self.condition_alerts=QCheckBox('Experimental shield/hull change alerts and assessments (session only)');ol.addWidget(self.condition_alerts)
         button(ol,'Review experimental observation history',self.review_live_history)
         button(ol,'Clear experimental observation history',self.clear_live_history)
         self.live_status=QLabel('Experimental telemetry disabled.');self.live_status.setWordWrap(True);ol.addWidget(self.live_status)
@@ -770,9 +770,12 @@ class Window(QWidget):
             return
         self.refresh_observation_overlay()
         if not self.live_stop.is_set():
-            events=self.live_state.drain_condition_events()
+            from .condition_advisor import event_report
+            events,telemetry,now=self.live_state.condition_batch()
             for event in events:self.output.appendPlainText('Condition notice: '+event.describe())
-            if events and self.can_speak_notice():self.speak(events[0].describe())
+            assessment=event_report(events,telemetry,now)
+            if assessment:self.output.appendPlainText(assessment)
+            if events and self.can_speak_notice():self.speak(assessment or events[0].describe())
         self.live_status.setText('Stopping experimental telemetry…' if self.live_stop.is_set() else self.live_state.describe());self.live_deck_status.setText(self.live_status.text())
 
     def stop_live_telemetry(self):
