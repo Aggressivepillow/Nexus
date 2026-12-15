@@ -64,7 +64,8 @@ class Tracker:
                 if v>=RECOVERY:self.confirmed.pop(field,None)
                 continue
             prior=self.confirmed.get(field)
-            if prior=='critical' or prior==level:continue
+            if prior=='critical' or prior==level:
+                self.pending.pop(field,None);continue
             pending=self.pending.get(field)
             if pending is None or pending[0]!=level:
                 self.pending[field]=(level,now);continue
