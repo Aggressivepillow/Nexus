@@ -1430,7 +1430,7 @@ class Window(QWidget):
         if not self.whisper_path.text().strip():self.voice_status.setText('Select a local Whisper model first.');return
         self.conversation_deadline=time.monotonic()+600;self.conversation_timer.start();self.conversation_tick()
     def disarm_conversation(self):
-        self.transcript_gate.cancel()
+        self.transcript_gate.cancel();self.hold_timer.stop()
         if self.noise_capture:
             self.noise_capture=False;self.noise_status.setText('Ambient recording discarded; previous baseline unchanged.')
         if self.training_reference is not None:
@@ -1468,10 +1468,11 @@ class Window(QWidget):
         if self.wake_armed:return
         self.wake_deadline=time.monotonic()+600; self.arm_wake()
     def arm_wake(self):
-        if self.wake_trial is not None:return
+        if self.wake_trial is not None or self.wake.state()!=QProcess.ProcessState.NotRunning:return
         if self.wake_armed or self.recorder.stream is not None or self.worker is not None or self.voice_worker is not None:return
         if not self.whisper_path.text().strip():self.voice_status.setText('Select a local Whisper model first.'); return
-        self.stop_speech()
+        if not self.stop_speech():
+            self.voice_status.setText('Previous audio process still stopping; wake not armed.');return
         try:
             exe,args=wake_command(); self.wake_payload=wake_request(self.wake_phrase.text()); self.wake_armed=True
             self.wake.start(exe,args); self.voice_status.setText('Wake listener ARMED for up to 60s (Windows default microphone).')
@@ -1490,7 +1491,9 @@ class Window(QWidget):
         self.wake_armed=False
         if self.wake.state()!=QProcess.ProcessState.NotRunning:
             self.wake.kill(); self.wake.waitForFinished(1500)
-        self.voice_status.setText('Wake listener disarmed.')
+        stopped=self.wake.state()==QProcess.ProcessState.NotRunning
+        self.voice_status.setText('Wake listener disarmed.' if stopped else 'Wake process still stopping; microphone availability unconfirmed.')
+        return stopped
     def wake_finished(self,code,status):
         armed=self.wake_armed; self.wake_armed=False
         raw=bytes(self.wake.readAllStandardOutput()).strip();hit=raw==b'WAKE'
@@ -1501,7 +1504,7 @@ class Window(QWidget):
                 self.wake_training_status.setText(('Detected. ' if hit else 'No detection. ')+self.wake_trials.report())
             else:self.wake_training_status.setText('Wake test failed; trial excluded. '+self.wake_trials.report())
             self.voice_status.setText('Wake test ended; microphone off. No question submitted.');return
-        if armed and code==0 and hit:
+        if armed and code==0 and status==QProcess.ExitStatus.NormalExit and hit and self.isVisible():
             self.begin_recording(); self.wake_capture=self.recorder.stream is not None and time.monotonic()<self.conversation_deadline; self.voice_status.setText('Wake phrase detected. Speak now; recording ends in 8 seconds.') if self.recorder.stream is not None else None
             if self.recorder.stream is not None:self.timer.start(8000)
         elif armed and code==0 and status==QProcess.ExitStatus.NormalExit and time.monotonic()+60<=self.wake_deadline and self.isVisible():
@@ -1511,8 +1514,8 @@ class Window(QWidget):
             self.wake_deadline=0; self.voice_status.setText('Wake listener expired or unavailable; microphone off.')
     def start_wake_trial(self,expected):
         if not self.voice_profile_idle() or self.wake_trial is not None:return
-        self.disarm_conversation();self.stop_speech()
-        if self.wake.state()!=QProcess.ProcessState.NotRunning:
+        self.disarm_conversation()
+        if not self.stop_speech() or self.wake.state()!=QProcess.ProcessState.NotRunning:
             self.wake_training_status.setText('Previous wake process still stopping.');return
         try:
             phrase=self.wake_phrase.text().strip()
@@ -1568,11 +1571,14 @@ class Window(QWidget):
         if not ok:return
         self.approve_voice_rule(source.strip(),replacement.strip())
 
-    def approve_voice_rule(self,source,replacement):
+    def approve_voice_rule(self,source,replacement,token=None):
+        token=self.transcript_gate.generation if token is None else token
+        if not self.transcript_gate.current(token):return
         from .voice_profiles import validate
         try:_,rules=validate(self.voice_terms,[*self.voice_rules,(source.strip(),replacement.strip())])
         except ValueError as exc:self.voice_profile_status.setText(str(exc));return
         if QMessageBox.question(self,'Approve correction?',source.strip()+' → '+replacement.strip()+'\\nApply only as a reviewable suggestion?',QMessageBox.StandardButton.Yes|QMessageBox.StandardButton.No,QMessageBox.StandardButton.No)!=QMessageBox.StandardButton.Yes:return
+        if not self.transcript_gate.current(token):return
         self.voice_rules=list(rules)
         self.voice_profile_status.setText(f'Unsaved session profile: {len(self.voice_rules)} correction rules.')
 
@@ -1645,7 +1651,9 @@ class Window(QWidget):
 
     def start_noise_calibration(self):
         if not self.voice_profile_idle():return
-        self.disarm_conversation();self.stop_speech()
+        self.disarm_conversation()
+        if not self.stop_speech() or self.wake.state()!=QProcess.ProcessState.NotRunning:
+            self.noise_status.setText('Previous audio process still stopping; calibration not started.');return
         try:
             device=self.mic.currentData()
             self.recorder.start(device)
@@ -1680,7 +1688,10 @@ class Window(QWidget):
         if self.recorder.stream is not None or self.worker is not None or self.voice_worker is not None:return
         if not self.whisper_path.text().strip():
             self.voice_status.setText('Select a local Whisper model folder in Settings first.'); return
-        self.wake_capture=False; self.stop_wake(); self.stop_speech()
+        self.wake_capture=False
+        if not self.stop_wake() or not self.stop_speech():
+            self.voice_status.setText('Previous audio process still stopping; recording not started.');return
+        self.transcript_gate.cancel()
         try:
             device=self.mic.currentData();self.recorder.start(device);self.recording_device=device;self.timer.start(MAX_SECONDS*1000)
             self.voice_status.setText('RECORDING — release button or Ctrl+Enter to stop (30s maximum).')
@@ -1748,7 +1759,8 @@ class Window(QWidget):
                 self.voice_status.setText('Training trial ended. No question submitted.')
     def release_voice_worker(self):
         worker=self.voice_worker; self.voice_worker=None
-        current=self.transcript_gate.current(self.transcription_generation);self.transcription_generation=None
+        token=self.transcription_generation
+        current=self.transcript_gate.current(token);self.transcription_generation=None
         if not current:self.pending_voice=None
         if worker:worker.operation=None; worker.deleteLater()
         if self.pending_voice is not None:
@@ -1756,9 +1768,10 @@ class Window(QWidget):
             from .voice_review import auto_allowed
             if auto_allowed(text,self.question.text(),armed=self.conversation_deadline>time.monotonic(),visible=self.isVisible(),busy=self.worker is not None):
                 self.question.setText(text);self.ask()
-            elif self.isVisible():self.review_voice_text(text)
+            elif self.isVisible():self.review_voice_text(text,token=token)
     def transcript(self,text):
-        if not self.transcript_gate.current(self.transcription_generation):return
+        token=self.transcription_generation
+        if not self.transcript_gate.current(token):return
         auto=self.wake_capture and self.conversation_deadline>time.monotonic() and not self.transcription_hints and not self.transcription_rules and not self.transcription_learning and not self.transcription_adaptive;self.wake_capture=False
         if text.startswith('Operation failed:'):self.disarm_conversation();self.voice_status.setText(text); return
         from .voice_review import auto_allowed,decode_review
@@ -1776,28 +1789,32 @@ class Window(QWidget):
             suggested=corrected(text,self.transcription_rules)
             if suggested!=text:
                 edited,ok=QInputDialog.getMultiLineText(self,'Review correction suggestion','Original: '+text+'\\nReview or edit the suggested transcription. Cancel to discard.',suggested)
-                if not ok:return
+                if not ok or not self.transcript_gate.current(token) or not self.isVisible():return
                 text=edited
         if self.transcription_learning and self.voice_learning.isChecked() and not self.private_conversation.isChecked() and preferences(self.kb).get('private')!='on':
             edited,ok=QInputDialog.getMultiLineText(self,'Review voice transcript for learning','Correct only recognition errors. Approved suggestions are session-only until you explicitly save a voice profile.',text)
-            if not ok or not self.transcript_gate.current(self.transcription_generation):return
+            if not ok or not self.transcript_gate.current(token) or not self.isVisible():return
             if not isinstance(edited,str) or len(edited)>4000:return
             from .voice_learning import propose
             for source,replacement in propose(original,edited):
-                self.approve_voice_rule(source,replacement)
-            if not self.transcript_gate.current(self.transcription_generation):return
+                self.approve_voice_rule(source,replacement,token=token)
+            if not self.transcript_gate.current(token) or not self.isVisible():return
             text=edited
-        self.review_voice_text(text)
-        if warnings:self.voice_status.setText('Recognition uncertain: '+', '.join(warnings)+'. Review before sending.')
+        reviewed=self.review_voice_text(text,token=token)
+        if reviewed and warnings:self.voice_status.setText('Recognition uncertain: '+', '.join(warnings)+'. Review before sending.')
 
-    def review_voice_text(self,text):
+    def review_voice_text(self,text,*,token=None):
+        token=self.transcript_gate.generation if token is None else token
+        if not self.transcript_gate.current(token) or not self.isVisible():return False
         if self.question.text().strip():
             text,ok=QInputDialog.getMultiLineText(self,'Review transcription','An existing question is preserved unless you explicitly replace it. Cancel to keep the original.',text)
-            if not ok:self.voice_status.setText('Original question retained.');return
+            if not ok:self.voice_status.setText('Original question retained.');return False
+        if not self.transcript_gate.current(token) or not self.isVisible() or not isinstance(text,str) or len(text)>4000:return False
         self.question.setText(text); self.tabs.setCurrentIndex(0); self.question.setFocus(); self.voice_status.setText('Review transcription and press Ask to send.')
+        return True
     def speak(self,text,persona=None,sequence=False):
-        if self.wake_armed or self.recorder.stream is not None or (self.voice_worker and self.voice_worker.isRunning()):return
-        self.stop_speech(preserve_queue=sequence)
+        if self.wake_armed or self.wake.state()!=QProcess.ProcessState.NotRunning or self.recorder.stream is not None or (self.voice_worker and self.voice_worker.isRunning()):return
+        if not self.stop_speech(preserve_queue=sequence):return
         try:
             if self.neural_enabled.isChecked():
                 from .neural_qt import NeuralPlayback
@@ -1816,6 +1833,7 @@ class Window(QWidget):
         if self.neural: self.neural.stop()
         if self.speech.state()!=QProcess.ProcessState.NotRunning:
             self.speech.kill(); self.speech.waitForFinished(1500)
+        return self.speech.state()==QProcess.ProcessState.NotRunning and (self.neural is None or self.neural.process.state()==QProcess.ProcessState.NotRunning)
     def toggle_overlay(self):
         if self.overlay.isVisible():self.overlay.hide()
         else:self.overlay.show()
@@ -2267,7 +2285,7 @@ class Window(QWidget):
             self.timer.stop()
             try:self.recorder.stop()
             except Exception:pass
-        if self.worker is not None or self.voice_worker is not None or self.reminder_worker is not None:
+        if self.worker is not None or self.voice_worker is not None or self.reminder_worker is not None or self.wake.state()!=QProcess.ProcessState.NotRunning or self.speech.state()!=QProcess.ProcessState.NotRunning or (self.neural is not None and self.neural.process.state()!=QProcess.ProcessState.NotRunning):
             self.output.appendPlainText('Please finish the current operation before closing.'); event.ignore()
             if self.local_reminders.isChecked():self.reminder_timer.start()
             if self.patch_schedule.isChecked():self.patch_timer.start()
