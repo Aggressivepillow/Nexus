@@ -1,3 +1,3 @@
-Batch: atomic event snapshots, automatic current condition assessments, stale and recovered event guards
-Source: 2593c0f5752e8bbb09efb62af7212fced65a8f13
-Expected regression tests: 571
+Batch: documented flight fields, offline descriptor compatibility inspection, explicit presence and freshness guards
+Source: c776995d20b5fd4492c9d617f5a7f31de8b9d390
+Expected regression tests: 574
