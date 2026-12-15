@@ -8,7 +8,7 @@ def number(value,lo,hi):
         raise ValueError('Invalid numeric industry input.')
     return value
 
-def compare(obj):
+def compare(obj,*,validate_only=False):
     if not isinstance(obj,dict) or set(obj)!={'activity','patch','crew','budget','raw_capacity','output_capacity','materials','options'}:
         raise ValueError('Expected industry comparison scenario; see INDUSTRY-OPTIONS.md.')
     activity=obj['activity'];patch=label(obj['patch'])
@@ -60,6 +60,7 @@ def compare(obj):
             excluded.append(name+': '+', '.join(issues));continue
         net=gross-costs
         results.append(dict(name=name,recovered=recovered,sold=sold,gross=gross,costs=costs,net=net,active=active,elapsed=elapsed,hourly=net*60/elapsed))
+    if validate_only:return obj
     lines=[f'{activity.title()} processing alternatives [{patch}]: {raw:,.2f} input SCU; {crew} crew.',
            'Independent alternatives for the same input. Equal net shares after entered costs; unsold output has zero recognized revenue.']
     for r in sorted(results,key=lambda r:(-r['hourly'],r['name'].casefold())):
