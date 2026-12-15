@@ -49,6 +49,32 @@ class History:
         if len(groups)>20:lines.append(f'{len(groups)-20} additional groups omitted.')
         return '\n'.join(lines)
 
+    def recent_assessment(self):
+        """Summarize the latest contiguous recorded segment, not a confirmed game session."""
+        from .condition_events import THRESHOLDS
+        with self.kb.connect() as db:
+            if not exists(db):return 'No recorded experimental observations.'
+            rows=db.execute('SELECT received,descriptor,ship,shield,hull FROM telemetry_history ORDER BY id DESC LIMIT 601').fetchall()
+        if not rows:return 'No recorded experimental observations.'
+        latest=rows[0]
+        if latest[2] is None:return 'Latest recorded ship class unknown; segment assessment unavailable.'
+        segment=[latest]
+        for row in rows[1:600]:
+            gap=segment[-1][0]-row[0]
+            if row[1:3]!=latest[1:3] or not 0<gap<=30:break
+            segment.append(row)
+        lines=[f'Latest recorded segment: {latest[2]} | {len(segment)} observations | {latest[0]-segment[-1][0]:.0f}s between receipts.',
+               'Historical opt-in data; not a confirmed session, trip or unique vehicle.']
+        for index,field in ((3,'shield_pct'),(4,'hull_pct')):
+            vals=[row[index] for row in segment if row[index] is not None]
+            low=sum(v<=THRESHOLDS[field] for v in vals)
+            if vals:
+                lines.append(f'{field}: minimum {min(vals):g}%, maximum {max(vals):g}%; {low}/{len(vals)} observed readings at/below advisory threshold; coverage {len(vals)}/{len(segment)}.')
+            else:lines.append(field+': unknown.')
+        if len(segment)==600:lines.append('Segment review capped at 600 observations.')
+        lines.append('No inferred duration below threshold, damage cause, performance score or current condition.')
+        return '\n'.join(lines)
+
     def clear(self):
         with self.kb.connect() as db:
             if not exists(db):return 'No experimental history to clear.'
