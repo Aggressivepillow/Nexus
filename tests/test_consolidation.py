@@ -31,7 +31,7 @@ class ConsolidationTests(unittest.TestCase):
         self.assertTrue(all(e.verb in strings for e in ENTRIES))
         self.assertEqual(len(CATEGORIES),7)
         counts=Counter(e.effect for e in ENTRIES)
-        self.assertEqual(counts,{'Local advisor':135,'Changes local records':54,'Internet request':1,'Internet + local cache':1})
+        self.assertEqual(counts,{'Local advisor':136,'Changes local records':54,'Internet request':1,'Internet + local cache':1})
         by_verb={e.verb:e for e in ENTRIES}
         for verb in ('/outage-recovery','/saved-outage-recovery','/fuel-trip-estimate','/fuel-round-trip','/fuel-round-trip-estimate','/expedition-replan','/crew-pair-contingencies','/crew-operation-briefing'):
             self.assertEqual(by_verb[verb].effect,'Local advisor')
