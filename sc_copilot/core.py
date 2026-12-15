@@ -239,21 +239,8 @@ class Knowledge:
         finally:
             db.close()
     def ingest(self, path):
-        path = Path(path)
-        max_size=512*1024*1024
-        if path.suffix.lower() == '.zip':
-            with zipfile.ZipFile(path) as archive:
-                names=[i for i in archive.infolist() if i.filename=='sc_absolute_complete_kb.json']
-                if len(names)!=1 or names[0].file_size>max_size:
-                    raise ValueError('ZIP must contain one supported knowledge snapshot no larger than 512 MiB.')
-                with archive.open(names[0]) as f:
-                    data = json.load(f, parse_constant=reject_json_constant, parse_float=finite_json_float, object_pairs_hook=unique_json_keys)
-        else:
-            if path.stat().st_size>max_size:raise ValueError('Knowledge snapshot exceeds 512 MiB.')
-            with path.open(encoding='utf-8') as f:
-                data = json.load(f, parse_constant=reject_json_constant, parse_float=finite_json_float, object_pairs_hook=unique_json_keys)
-        if not isinstance(data, dict) or not data or not all(isinstance(v,list) for v in data.values()):
-            raise ValueError('Invalid knowledge snapshot')
+        from .import_boundary import read_snapshot,record_fields
+        data=read_snapshot(path)
         count = 0
         with self.connect() as db:
             # Full replacement invalidates category rollback history, in the same transaction.
@@ -264,13 +251,7 @@ class Knowledge:
             db.execute('DELETE FROM records')
             for category, records in data.items():
                 for row in records:
-                    if not isinstance(row, dict):
-                        raise ValueError('Invalid knowledge record')
-                    name = str(row.get('name') or row.get('title') or row.get('uuid') or 'Unnamed')
-                    source = str(row.get('web_url') or row.get('rsi_url') or row.get('api_url') or row.get('link') or 'Imported snapshot')
-                    version = str(row.get('version') or row.get('game_version') or 'Unknown')
-                    # Keep the complete raw record searchable; limit prompt excerpts separately.
-                    body = json.dumps(row, ensure_ascii=False, allow_nan=False)
+                    name,body,source,version=record_fields(row)
                     db.execute('INSERT INTO records VALUES (?,?,?,?,?)',(category,name,body,source,version))
                     count += 1
             if not count:
