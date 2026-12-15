@@ -10,6 +10,7 @@ from pathlib import Path
 from urllib.parse import quote, urlencode
 from .core import NoRedirect, strict_small_json
 from .delta import fingerprint, LIMIT
+from .provider_retry import RetryBudget
 
 DETAILS = {
     'commodities_details': ('commodities', 'uuid', 'name', True),
@@ -27,7 +28,7 @@ def check_version(version):
         raise ValueError('Exact Wiki version required.')
 
 
-def fetch_detail(category, identifier, version='', *, opener=None):
+def fetch_detail(category, identifier, version='', *, opener=None, retry=None):
     if category not in DETAILS:
         raise ValueError('Unsupported detail category.')
     endpoint, key, title, versioned = DETAILS[category]
@@ -44,8 +45,7 @@ def fetch_detail(category, identifier, version='', *, opener=None):
         url += '?' + urlencode({'version': version})
     opener = opener or urllib.request.build_opener(NoRedirect(),urllib.request.ProxyHandler({}))
     request = urllib.request.Request(url, headers={'Accept': 'application/json', 'User-Agent': 'SC-CoPilot/0.8'})
-    with opener.open(request, timeout=20) as response:
-        raw = response.read(MAX_DETAIL + 1)
+    raw = (retry or RetryBudget()).read(opener,request,timeout=20,limit=MAX_DETAIL)
     if len(raw) > MAX_DETAIL:
         raise ValueError('Detail response exceeds limit.')
     obj = strict_small_json(raw.decode('utf-8'),max_depth=64)
@@ -109,10 +109,11 @@ def export_details(kb, category, identifiers, version, destination, *, opener=No
     elif version:
         raise ValueError("Archive records do not have a game patch.")
     merged_size = sum(len(json.dumps(v, ensure_ascii=False).encode("utf-8")) for v in merged.values())
+    retry=RetryBudget()
     for i, ident in enumerate(ids):
         if i and pause:
             time.sleep(pause)
-        row = fetch_detail(category, ident, version, opener=opener)
+        row = fetch_detail(category, ident, version, opener=opener,retry=retry)
         ident_key = identity(row)
         previous = merged.get(ident_key)
         if previous is not None:
