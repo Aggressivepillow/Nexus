@@ -1,0 +1,55 @@
+"""Experimental in-game character observations; not real-world health data.
+Reference: https://gist.github.com/zolij/5191b9c4ca28c6b476bb679dca34e2a9
+"""
+import math
+from .flight_fields import descriptor_at,compatible
+from google.protobuf.descriptor import FieldDescriptor as F
+
+GAUGES=('health','oxygen','hunger','thirst','body_temperature')
+FIELDS={
+    **{'actor_'+g+'_'+part:('actor.vitals.'+g+'.'+part,'raw') for g in GAUGES for part in ('current','max')},
+    **{'actor_'+g+'_raw':('actor.vitals.'+g,'raw') for g in ('heart_rate','gravity','pressure')},
+    'actor_intoxication_level':('actor.vitals.intoxication_level','int'),
+    'environment_temperature_raw':('actor.environment.external_temperature','raw'),
+    'environment_radiation_raw':('actor.environment.ambient_radiation_rate','raw'),
+    'environment_breathable':('actor.environment.breathable_atmosphere','bool'),
+}
+
+def matches(field,kind):
+    if kind=='int':return field is not None and field.type==F.TYPE_INT32
+    return compatible(field,kind,())
+
+def valid(key,value):
+    if key not in FIELDS:return False
+    kind=FIELDS[key][1]
+    if kind=='bool':return type(value) is bool
+    if kind=='int':return type(value) is int and -(2**31)<=value<2**31
+    return type(value) in (int,float) and math.isfinite(value) and abs(value)<=1e12
+
+def coverage(descriptor):
+    return tuple((key,matches(descriptor_at(descriptor,path),kind)) for key,(path,kind) in FIELDS.items())
+
+def project(frame,present):
+    result={}
+    for key,(path,kind) in FIELDS.items():
+        if not matches(descriptor_at(frame.DESCRIPTOR,path),kind):continue
+        value=present(frame,path)
+        if valid(key,value):result[key]=value
+    return result
+
+def report(state):
+    def read(key):
+        item=state.get(key)
+        if item is None or item.source!='experimental local telemetry' or not valid(key,item.value):return None
+        if type(item.age) not in (int,float) or not 0<=item.age<=3:return None
+        return item.value
+    def label(v):return 'unknown' if v is None else str(v)
+    lines=['Experimental in-game character observations; verify on the game HUD.']
+    for gauge in GAUGES:
+        current,maximum=(read('actor_'+gauge+'_'+part) for part in ('current','max'))
+        lines.append(f'{gauge.replace("_"," ").title()}: current {label(current)}, max {label(maximum)} (reported scale).')
+    for key in FIELDS:
+        if any(key=='actor_'+g+'_'+part for g in GAUGES for part in ('current','max')):continue
+        lines.append(key+': '+label(read(key)))
+    lines.append('No inferred medical state, oxygen duration, safe atmosphere or death. Units and gauge direction require verification; absent proto3 defaults are unknown.')
+    return '\n'.join(lines)
