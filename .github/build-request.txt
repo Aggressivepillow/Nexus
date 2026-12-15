@@ -1,3 +1,3 @@
-Batch: deterministic prioritized ship-condition guidance, fresh-source checks, desktop and AI context integration
-Source: 1e5a6c10c6cd175dbd2e636ca542b1165e685bbc
-Expected regression tests: 568
+Batch: atomic event snapshots, automatic current condition assessments, stale and recovered event guards
+Source: 2593c0f5752e8bbb09efb62af7212fced65a8f13
+Expected regression tests: 571
