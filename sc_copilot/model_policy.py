@@ -11,6 +11,16 @@ MODES=('offline','light','balanced','quality','deep')
 DEFAULTS={'workload':'manual','ram_reserve':'16','vram_reserve':'6','vram_total':'16',
           'gpu_adapter':'','cpu_threads':'4','gpu_layers':'-1','hybrid':'off','gpu_bound':'off'}
 
+def validate_configuration(adapter,bound,capacity,reserve):
+    """Check draft consistency; never assert actual Ollama device placement."""
+    if not isinstance(adapter,str) or (adapter and not re.fullmatch(r'luid_0x[0-9a-fA-F]{8}_0x[0-9a-fA-F]{8}',adapter)):
+        raise ValueError('Enter a sampled WDDM adapter LUID or leave it blank.')
+    if type(bound) is not bool or (bound and not adapter):
+        raise ValueError('Select an adapter before confirming Ollama placement.')
+    if type(capacity) is not int or type(reserve) is not int or not 1<=capacity<=128 or not 0<=reserve<capacity:
+        raise ValueError('GPU memory reserve must be below configured capacity.')
+    return True
+
 def installed(*,opener=None):
     opener=opener or urllib.request.build_opener(urllib.request.ProxyHandler({}),NoRedirect())
     with opener.open('http://127.0.0.1:11434/api/tags',timeout=5) as response:
