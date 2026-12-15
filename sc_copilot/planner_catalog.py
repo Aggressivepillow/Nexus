@@ -161,6 +161,8 @@ ENTRIES = (
     Entry('Configuration procurement route', '/configuration-route', 'Name | 30 | 300000 | JSON travel graph', 'Trading & procurement', 'Local advisor'),
     Entry('Patch and reputation mission shortlist', '/mission-shortlist', 'salvage | exact patch | Stanton | 0', 'Missions & professions', 'Local advisor'),
     Entry('Mission chain with travel', '/mission-chain', 'JSON scenario', 'Missions & professions', 'Local advisor'),
+    Entry('Profession workflow and readiness requirements', '/profession-workflow', 'mining', 'Missions & professions', 'Local advisor'),
+    Entry('Evaluate player-confirmed profession readiness', '/profession-check', 'JSON scenario', 'Missions & professions', 'Local advisor'),
     Entry('Profession operational plan', '/profession-plan', 'salvage | Vulture', 'Missions & professions', 'Local advisor'),
     Entry('Budget and capacity cargo basket', '/cargo-basket', 'JSON scenario', 'Trading & procurement', 'Local advisor'),
     Entry('Budget equipment candidate selection', '/equipment-budget', 'JSON candidate groups', 'Trading & procurement', 'Local advisor'),
