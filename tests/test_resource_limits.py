@@ -2,7 +2,7 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
-from unittest.mock import patch,Mock
+from unittest.mock import patch,MagicMock
 from sc_copilot.core import Knowledge,Ollama,answer
 from sc_copilot.resource_limits import display_excerpt,MAX_MODEL_CHARS
 
@@ -29,7 +29,7 @@ class ResourceLimitTests(unittest.TestCase):
         self.assertEqual(self.kb.history(),[('first','answer')])
 
     def test_model_output_limit(self):
-        opener=Mock()
+        opener=MagicMock()
         response=opener.open.return_value.__enter__.return_value
         response.read.return_value=json.dumps({'message':{'content':'x'*(MAX_MODEL_CHARS+1)}}).encode()
         with patch('sc_copilot.core.urllib.request.build_opener',return_value=opener):
