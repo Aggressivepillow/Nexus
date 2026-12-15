@@ -1,2 +1,2 @@
-Batch: multi-material mining and salvage processing alternatives, capacity and capital feasibility, unsold output accounting, crew shares and elapsed/active earnings; five regressions
-Expected regression tests: 768
+Batch: exact-patch shield damage-event stress and recovery comparison, component provenance and unit checks; five regressions
+Expected regression tests: 773
