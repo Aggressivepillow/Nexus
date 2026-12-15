@@ -148,6 +148,7 @@ class Window(QWidget):
         button(ol,'Review current equipment observations',self.review_equipment_observations)
         button(ol,'Review current character vitals and environment',self.review_actor_observations)
         button(ol,'Review activity-specific recommendations',self.review_activity_advice)
+        button(ol,'Review unified decision support',self.review_decision_support)
         self.transition_enabled=QCheckBox('Track observation transitions (session only, in memory)');ol.addWidget(self.transition_enabled)
         self.transition_enabled.toggled.connect(self.toggle_transitions)
         button(ol,'Review recent observation transitions',self.review_transitions)
@@ -873,11 +874,21 @@ class Window(QWidget):
         from .activity_advisor import compact_context
         trends=self.live_state.trend_report() if state.telemetry_received is not None else ()
         leading=compact_context(state)
+        from .decision_support import report as decision_report
+        priority=decision_report(state,compact=True)
+        if priority:
+            header,sep,rest=leading.partition('\n')
+            leading=header+'\n'+priority+sep+rest
         if trends:leading+='\n'+'\n'.join(trends)
         from .crew_objectives import context_summary
         crew=context_summary(self.kb)
         if crew:leading+='\n'+crew
         return leading+'\n'+state.describe()+'\n'+report(state,compact=True)+'\n'+fuel_report(state)+'\n'+engineering_report(state,compact=True)+'\n'+survival_report(state)
+
+    def review_decision_support(self):
+        from .decision_support import report
+        self.tabs.setCurrentIndex(0)
+        self.output.appendPlainText(report(self.game_observations()))
 
     def review_activity_advice(self):
         from .activity_advisor import activity
