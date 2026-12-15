@@ -70,6 +70,11 @@ class VoiceTests(unittest.TestCase):
             r=Recorder(); r.start(); callback=lib.RawInputStream.call_args.kwargs['callback']; status=Mock(input_overflow=False)
             callback(b'\0'*(MAX_BYTES+2),0,None,status)
             self.assertEqual(len(r.stop()),MAX_BYTES); stream.close.assert_called_once(); self.assertIsNone(r.stream); self.assertEqual(len(r.audio),0)
+    def test_ui_font_size(self):
+        self.assertEqual(validate({'ui_font_size':22})['ui_font_size'],22)
+        self.assertEqual(validate({'ui_font_size':100})['ui_font_size'],15)
+        self.assertEqual(validate({'ui_font_size':True})['ui_font_size'],15)
+
     def test_settings_validation_roundtrip(self):
         with tempfile.TemporaryDirectory() as d:
             p=Path(d)/'settings.json'; self.assertFalse(load(p)['speak_replies']); save(p,{'model':'foo','volume':101,'speak_replies':True,'api_key':'secret'}); data=load(p)
