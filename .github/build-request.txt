@@ -1,2 +1,2 @@
-Batch: fix verbosity note wrapping and give Diagnostics independent resizable output and action panes; extend desktop regression
-Expected regression tests: 823
+Batch: charcoal/lilac theme with visible focus, selection, scrollbars and splitters, two contrast/font regressions; includes preceding readability fixes
+Expected regression tests: 825
