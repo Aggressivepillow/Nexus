@@ -399,3 +399,7 @@ Use `/location-info exact-version | location` or `/find-facility exact-version |
 
 ### Item shop relationships
 Use `/item-shops exact-version | item name` for named shop relationships in an acquired item snapshot. This is separate from equipment quote and route advisors. No purchase price, stock, availability or sale direction is inferred from a shop association. The provider documents optional shops relationships at https://skmtc.dev/starcitizenwiki/apis/star-citizen-wiki-api/docs/api/items/%3Aidentifier/get . Actual response compatibility requires a live provider test.
+
+
+### Blueprint knowledge
+Automatic knowledge synchronization includes the version-scoped public blueprint index. Use `/blueprint exact-version | crafted item name` to review stored ingredients, crafting duration, dismantle and unlocking relationships where present. Requested-only version records are explicitly unverified. The implementation validates response shape and preserves earlier scopes. Provider schema: https://skmtc.dev/starcitizenwiki/apis/star-citizen-wiki-api/docs/api/blueprints/get . Live response compatibility and acquisition counts still require validation; no automated crafting occurs.
