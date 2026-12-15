@@ -13,7 +13,7 @@ from .crew_qt import CrewEditor
 from .practice_compare import validate as validate_practice, METRICS
 
 TIMELINE_FIELDS=('power','cooling','seconds','heat','shield','shield_max','shield_regen')
-SUPPORTED=('/cargo-basket','/repair-plan','/repair-material-plan','/ccu-chain','/cargo-risk','/engineering-timeline','/practice-compare')
+SUPPORTED=('/cargo-basket','/repair-plan','/repair-material-plan','/ccu-chain','/cargo-risk','/engineering-timeline','/practice-compare','/shield-stress','/engineering-faults','/history-recommend')
 
 REPAIR_NUMBERS=('condition','minimum','wear_per_hour','hours','repair_to','repair_minutes','materials','weight')
 CARGO_FIELDS=('name','buy','sell','stock','demand')
@@ -36,7 +36,7 @@ class PlannerForm(QDialog):
         super().__init__(parent)
         if verb not in SUPPORTED:raise ValueError('Unsupported graphical planner.')
         self.verb=verb;self.result_draft=None;self.fields={};self.tables={}
-        self.setWindowTitle({'/cargo-basket':'Cargo basket editor','/cargo-risk':'Market risk editor','/ccu-chain':'CCU chain editor','/engineering-timeline':'Engineering timeline editor','/practice-compare':'Paired practice measurement editor'}.get(verb,'Engineering repair editor'))
+        self.setWindowTitle({'/cargo-basket':'Cargo basket editor','/cargo-risk':'Market risk editor','/ccu-chain':'CCU chain editor','/engineering-timeline':'Engineering timeline editor','/practice-compare':'Paired practice measurement editor','/shield-stress':'Shield stress editor','/engineering-faults':'Engineering fault review editor','/history-recommend':'Historical activity screening editor'}.get(verb,'Engineering repair editor'))
         self.resize(960,600)
         layout=QVBoxLayout(self);form=QFormLayout();layout.addLayout(form)
         self.tabs=QTabWidget();layout.addWidget(self.tabs)
@@ -63,6 +63,21 @@ class PlannerForm(QDialog):
             self.make_table('pairs','Paired measurements',['Trial number (1–30)','Metric key','Baseline value','Variant value'],180,
                 [[i,k,pair['baseline'][k],pair['variant'][k]] for i,pair in enumerate(scenario['pairs'],1) for k in scenario['metrics']])
             hint=QLabel('Metric keys: '+', '.join(METRICS));hint.setWordWrap(True);layout.addWidget(hint)
+        elif verb=='/shield-stress':
+            self.inputs(form,scenario,[('patch','Exact game patch'),('seconds','Scenario seconds'),('initial_pct','Initial shield %')])
+            self.make_table('events','Damage events',['Time (seconds)','Damage'],128,[[r['at'],r['damage']] for r in scenario['events']])
+            self.make_table('shields','Shield alternatives',['Exact name or UUID selector','Capacity retained %','Regeneration retained %'],8,[[r['shield'],r['capacity_pct'],r['regen_pct']] for r in scenario['shields']])
+        elif verb=='/engineering-faults':
+            self.inputs(form,scenario,[('patch','Exact game patch')])
+            if any(';' in d or d!=d.strip() for r in scenario['systems'] for d in r['requires']):
+                raise ValueError('Dependency labels containing semicolons or outer whitespace require the JSON editor.')
+            self.make_table('faults','Systems in dependency order',['System','Condition % (blank = unknown)','Minimum %','Observed (online/offline/unknown)','Earlier dependencies (; separated)','Weight'],24,
+                [[r['name'],'' if r['condition'] is None else r['condition'],r['minimum'],r['observed'],'; '.join(r['requires']),r['weight']] for r in scenario['systems']])
+        elif verb=='/history-recommend':
+            self.inputs(form,scenario,[('patch','Exact game patch'),('ship','Ship'),('location','Location'),('minutes','Available minutes'),('max_loss','Maximum observed loss (aUEC)'),('min_attempts','Minimum attempts'),('min_completion','Minimum completion %')])
+            self.make_table('candidates','Candidate activities',['Activity','Availability confirmed (yes/no)'],19,[[r['activity'],'yes' if r['confirmed'] else 'no'] for r in scenario['candidates']])
+            from .activity_history import ACTIVITIES
+            hint=QLabel('Activity keys: '+', '.join(ACTIVITIES));hint.setWordWrap(True);layout.addWidget(hint)
         elif verb=='/engineering-timeline':
             base,stages=validate_timeline(scenario)
             stage_names=[r['name'] for r in stages]
@@ -144,6 +159,19 @@ class PlannerForm(QDialog):
             if sorted(pairs)!=list(range(1,len(pairs)+1)):raise ValueError('Trial numbers must be consecutive from 1.')
             obj.update(metrics=metrics,pairs=[pairs[i] for i in sorted(pairs)])
             validate_practice(obj);return obj
+        if self.verb in ('/shield-stress','/engineering-faults','/history-recommend'):
+            from .recent_forms import validate
+            obj={k:w.text().strip() for k,w in self.fields.items()}
+            if self.verb=='/shield-stress':
+                for k in ('seconds','initial_pct'):obj[k]=decimal(obj[k])
+                obj['events']=[{'at':decimal(t),'damage':decimal(d)} for t,d in ExpeditionEditor.cells(self.tables['events'])]
+                obj['shields']=[{'shield':n,'capacity_pct':decimal(c),'regen_pct':decimal(r)} for n,c,r in ExpeditionEditor.cells(self.tables['shields'])]
+            elif self.verb=='/engineering-faults':
+                obj['systems']=[{'name':n,'condition':decimal(c) if c else None,'minimum':decimal(m),'observed':o,'requires':[s.strip() for s in deps.split(';') if s.strip()],'weight':decimal(w)} for n,c,m,o,deps,w in ExpeditionEditor.cells(self.tables['faults'])]
+            else:
+                for k in ('minutes','max_loss','min_attempts','min_completion'):obj[k]=whole(obj[k])
+                obj['candidates']=[{'activity':a,'confirmed':CrewEditor.boolean(y)} for a,y in ExpeditionEditor.cells(self.tables['candidates'])]
+            validate(self.verb,obj);return obj
         if self.verb=='/engineering-timeline':
             base={k:decimal(w.text().strip()) for k,w in self.fields.items()}
             base['systems']=[{'name':n,'power':decimal(p),'cooling':decimal(c),'condition':decimal(h),
