@@ -62,6 +62,10 @@ class Window(QWidget):
         self.dialogue_queue=[]; self.dialogue_deadline=0
         self.context = 'Monitoring disabled.'
         self.log_observation=None
+        from .state_transitions import Tracker
+        from collections import deque
+        self.transition_tracker=Tracker();self.transition_history=deque(maxlen=100)
+        self.transition_timer=QTimer(self);self.transition_timer.setInterval(1000);self.transition_timer.timeout.connect(self.track_game_transitions)
         from .live_telemetry import LiveState
         self.live_state=LiveState();self.live_worker=None;self.live_stop=None
         self.live_timer=QTimer(self);self.live_timer.setInterval(1000);self.live_timer.timeout.connect(self.refresh_live_status)
@@ -138,6 +142,9 @@ class Window(QWidget):
         button(ol,'Replay historical log',self.replay_log)
         button(ol,'Review structured observation replay (JSON)',self.replay_observations)
         button(ol,'Review unified game observations',self.review_game_state)
+        self.transition_enabled=QCheckBox('Track observation transitions (session only, in memory)');ol.addWidget(self.transition_enabled)
+        self.transition_enabled.toggled.connect(self.toggle_transitions)
+        button(ol,'Review recent observation transitions',self.review_transitions)
         button(ol,'Sample experimental local game telemetry',self.sample_live_telemetry)
         button(ol,'Start experimental live telemetry (one-hour session)',self.start_live_telemetry)
         button(ol,'Stop live telemetry',self.stop_live_telemetry,False)
@@ -741,6 +748,7 @@ class Window(QWidget):
         path,_=QFileDialog.getOpenFileName(self,'Select trusted matching game-build descriptor','','Descriptor sets (*.desc *.protoset *.pb)')
         if not path:return
         if QMessageBox.question(self,'Start experimental read-only telemetry?','Use a trusted matching descriptor only where permitted by CIG. The application will reconnect to the local stream for up to one hour, including in the tray. Stop at any time. No raw frames are saved or game actions sent. If recording is selected, recognized fields and receipt timestamps are retained locally.',QMessageBox.StandardButton.Yes|QMessageBox.StandardButton.No,QMessageBox.StandardButton.No)!=QMessageBox.StandardButton.Yes:return
+        self.transition_tracker.reset()
         self.live_state=LiveState(condition_alerts=self.condition_alerts.isChecked());self.live_stop=threading.Event()
         self.condition_alerts.setEnabled(False)
         state,stop=self.live_state,self.live_stop
@@ -805,6 +813,18 @@ class Window(QWidget):
         self.tabs.setCurrentIndex(0)
         self.run_job(lambda:compose(log,telemetry,preferences(self.kb)).describe())
 
+    def toggle_transitions(self,enabled):
+        self.transition_tracker.reset();self.transition_history.clear()
+        if enabled:self.transition_timer.start()
+        else:self.transition_timer.stop()
+    def track_game_transitions(self):
+        if not self.transition_enabled.isChecked():return
+        state=self.game_observations()
+        self.transition_history.extend(self.transition_tracker.update(state,time.monotonic()))
+        self.refresh_observation_overlay()
+    def review_transitions(self):
+        self.tabs.setCurrentIndex(0)
+        self.output.appendPlainText('Recent observation transitions (session only; not confirmed gameplay events):\n'+('\n'.join(e.describe() for e in self.transition_history) or 'No transitions recorded.'))
     def refresh_observation_overlay(self):
         state=self.game_observations()
         parts=[]
@@ -1716,6 +1736,7 @@ class Window(QWidget):
     def start_watch(self,path):
         if self.worker is not None:return
         if not self.stop_watch(): return
+        self.transition_tracker.reset()
         self.watcher=Watcher(path); self.watcher.state.connect(self.update_context); self.watcher.structured.connect(self.update_log_observation); self.watcher.alert.connect(self.show_alert); self.watcher.observed.connect(self.record_event); self.watcher.start()
         self.output.appendPlainText('Read-only monitor started. Initial history does not produce notifications.')
     def update_log_observation(self,state):
@@ -1787,9 +1808,11 @@ class Window(QWidget):
         self.workload.setCurrentText('manual');self.gpu_adapter.clear();self.hybrid.setChecked(False);self.gpu_bound.setChecked(False)
         for key,field in self.resource_fields.items():field.setValue(int(policy_defaults[key]))
         self.reminder_session+=1;self.reminder_seen.clear()
+        self.transition_tracker.reset();self.transition_history.clear()
         self.disarm_conversation();self.stop_speech()
     def closeEvent(self,event):
         if not self.stop_live_telemetry():event.ignore();return
+        self.transition_enabled.setChecked(False)
         self.resource_timer.stop()
         if self.resource_worker is not None:
             self.resource_status.setText('Resource sample finishing; close again when complete.');event.ignore()
