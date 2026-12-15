@@ -93,6 +93,8 @@ ENTRIES = (
     Entry('Remote crew reports', '/remote-crew', '', 'Crew & player records', 'Local advisor'),
     Entry('Community integration status', '/community-status', '', 'Knowledge & exploration', 'Local advisor'),
     Entry('Fetch/cache market reports (internet)', '/market-cache', 'Gold', 'Trading & procurement', 'Internet + local cache'),
+    Entry('Historical terminal price trend', '/market-history', 'Gold | exact patch | terminal name | buy | 30', 'Trading & procurement', 'Local advisor'),
+    Entry('Clear historical market observations', '/market-history-clear', '', 'Trading & procurement', 'Changes local records'),
     Entry('Cached cross-commodity trade shortlist', '/cached-trade-shortlist', 'exact patch | 100 | 100000 | 500 | 120', 'Trading & procurement', 'Local advisor'),
     Entry('Cached trade spread', '/cached-spread', 'Gold | exact patch | 10 | 100000 | 500', 'Trading & procurement', 'Local advisor'),
     Entry('Market cache status', '/market-cache-status', '', 'Trading & procurement', 'Local advisor'),
