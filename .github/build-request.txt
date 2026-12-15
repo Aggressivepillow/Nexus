@@ -1,3 +1,3 @@
-Batch: correlated EVA atmosphere, hull shield and fuel guidance with fresh-only regression coverage
-Source: 859138a9c94d22381b0d3ca6883b2af64024458f
-Expected regression tests: 611
+Batch: bounded hull shield and fuel depletion projections, local AI context, stream reset regression coverage
+Source: b514c47bcda62b31f175eb75cf45b4959c102aa6
+Expected regression tests: 615
