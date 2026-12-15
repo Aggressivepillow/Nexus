@@ -18,7 +18,7 @@ class DesktopTests(unittest.TestCase):
             w=desktop.Window()
             self.assertEqual(w.tabs.count(),7)
             from PySide6.QtWidgets import QScrollArea,QBoxLayout
-            for index in (1,3,4,5,6):
+            for index in (1,4,5,6):
                 self.assertIsInstance(w.tabs.widget(index),QScrollArea)
                 self.assertTrue(w.tabs.widget(index).widgetResizable())
             self.assertEqual([w.settings_sections.tabText(i) for i in range(w.settings_sections.count())],['General','Local AI','Hardware','Voice','Advanced'])
@@ -35,6 +35,17 @@ class DesktopTests(unittest.TestCase):
                 area.update_columns(600)
                 self.assertEqual(area.columns.direction(),QBoxLayout.Direction.TopToBottom)
             self.assertIs(w.save_settings_button.parentWidget(),w.tabs.widget(2))
+            self.assertEqual(w.diagnostics_splitter.count(),2)
+            self.assertIs(w.diagnostics_splitter.widget(0),w.diagnostics)
+            self.assertGreaterEqual(w.diagnostics.minimumHeight(),260)
+            self.assertIs(w.diagnostics_splitter.widget(1),w.diagnostics_actions)
+            self.assertIsInstance(w.diagnostics_actions,QScrollArea)
+            self.assertFalse(w.diagnostics_splitter.childrenCollapsible())
+            note=w.verbosity_note
+            self.assertTrue(note.wordWrap())
+            note.resize(320,30);note.fit_height()
+            self.assertGreaterEqual(note.minimumHeight(),note.heightForWidth(320))
+            self.assertGreaterEqual(note.minimumHeight(),note.fontMetrics().lineSpacing()*2)
             w.ui_font_size.setValue(19);self.assertIn('font-size: 19px;',w.styleSheet())
             w.ui_font_size.setValue(15)
             self.assertIs(w.voice_status.parentWidget(),w)
