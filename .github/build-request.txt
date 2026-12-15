@@ -1,3 +1,3 @@
-Batch: neutral gauge ratios, explicit atmosphere warning confirmation, cooldown and voice integration
-Source: 0c922f21cea6038f2f4f63f9dc242d8e8a0a6d17
-Expected regression tests: 601
+Batch: actor locomotion, crew role, seat identifier, reported UEC balance, independent actor transitions and overlay integration
+Source: e16392412c46793e41c804f2869b2df906a9610f
+Expected regression tests: 603
