@@ -15,7 +15,7 @@ def fetch_index(category,version='',*,opener=None,max_pages=200,pause=.25):
     endpoint,versioned,id_key,name_key=INDEXES[category]
     if versioned and not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9.\-]{0,79}',version):raise ValueError('Exact requested game version required.')
     if not versioned and version:raise ValueError('Archive indexes are not game-versioned; leave version blank.')
-    opener=opener or urllib.request.build_opener(NoRedirect()); rows=[]; seen=set(); expected=None; transferred=0
+    opener=opener or urllib.request.build_opener(NoRedirect(),urllib.request.ProxyHandler({})); rows=[]; seen=set(); expected=None; transferred=0
     for page in range(1,max_pages+1):
         params={'page[number]':page,'page[size]':100}
         if versioned:params['version']=version
