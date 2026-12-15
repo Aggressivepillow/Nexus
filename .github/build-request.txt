@@ -1,3 +1,2 @@
-Batch: 17 structured profession workflows, explicit player-confirmed readiness assessment, expanded ship operational plans and activity ledger, five regressions
-Source: 3c96818ca9bb6a527f2f47079b904d3598718306
-Expected regression tests: 734
+Batch: preservation-first Wiki vehicle and category exports, case-variant UUID rejection and contradictory patch validation, four regression tests
+Expected regression tests: 738
