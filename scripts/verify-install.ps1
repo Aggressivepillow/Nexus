@@ -16,7 +16,7 @@ function Invoke-CheckedProcess {
         if ($p.ExitCode -ne 0) { throw "Installer lifecycle process failed: $($p.ExitCode)" }
     } finally { $p.Dispose() }
 }
-$installers = @(Get-ChildItem 'dist/installer/SC-CoPilot-Setup-*.exe')
+$installers = @(Get-ChildItem 'dist/installer/Krypt_Stalker-Setup-*.exe')
 if ($installers.Count -ne 1) { throw 'Expected exactly one built installer.' }
 $target = Join-Path $env:RUNNER_TEMP ('sc-copilot-install-' + [Guid]::NewGuid().ToString('N'))
 $data = Join-Path $env:LOCALAPPDATA 'SC-CoPilot'
@@ -28,11 +28,11 @@ New-Item -ItemType Directory -Path $data -Force | Out-Null
 Set-Content -LiteralPath $marker -Value $markerText -NoNewline
 try {
     Invoke-CheckedProcess -File $installers[0].FullName -Arguments ('/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR="' + $target + '"')
-    $exe = Join-Path $target 'SC-CoPilot.exe'
+    $exe = Join-Path $target 'Krypt_Stalker.exe'
     if (!(Test-Path -LiteralPath $exe) -or !(Test-Path -LiteralPath $uninstall)) {
         throw 'Installed application or uninstaller is missing.'
     }
-    python -m scripts.installed_payload 'dist/SC-CoPilot' $target
+    python -m scripts.installed_payload 'dist/Krypt_Stalker' $target
     if ($LASTEXITCODE -ne 0) { throw 'Installed payload verification failed.' }
     $env:SC_COPILOT_SMOKE = '1'
     Invoke-CheckedProcess -File $exe -TimeoutMs 60000
@@ -43,7 +43,7 @@ try {
     if (!(Test-Path -LiteralPath $marker) -or (Get-Content -LiteralPath $marker -Raw) -ne $markerText) {
         throw 'In-place reinstall did not preserve the synthetic user-data marker.'
     }
-    python -m scripts.installed_payload 'dist/SC-CoPilot' $target
+    python -m scripts.installed_payload 'dist/Krypt_Stalker' $target
     if ($LASTEXITCODE -ne 0) { throw 'Installed payload verification failed.' }
     $env:SC_COPILOT_SMOKE = '1'
     Invoke-CheckedProcess -File $exe -TimeoutMs 60000

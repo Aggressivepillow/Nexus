@@ -394,6 +394,7 @@ class Window(QWidget):
         button(dl,'Enable persistent automatic knowledge sync',self.enable_knowledge_sync)
         button(dl,'Disable automatic knowledge sync',self.disable_knowledge_sync,False)
         button(dl,'Show comprehensive local knowledge coverage',self.knowledge_sync_status)
+        button(dl,'Review acquired patch-note references',self.patch_note_status)
         button(dl,'Refresh diagnostics',self.check_health)
         button(dl,'Export privacy-minimal diagnostics',self.export_diagnostics)
         button(dl,'Check for stable app release (internet)',lambda:self.run_job(check_release,self.diagnostics.setPlainText))
@@ -608,11 +609,19 @@ class Window(QWidget):
     def apply_ui_font(self,size):
         self.setStyleSheet(self.base_style.replace('font-size: 13px;',f'font-size: {size}px;'))
 
+    def patch_note_status(self):
+        from .patch_notes import report
+        self.run_job(lambda:report(self.kb),self.diagnostics.setPlainText)
     def knowledge_sync_status(self):
         from .knowledge_sync import status,TARGETS
         enabled=self.knowledge_sync_settings.value('enabled','no')=='yes'
         cursor=self.sync_number('cursor')%len(TARGETS)
-        self.run_job(lambda:f'Automatic sync: {"enabled" if enabled else "disabled"}; next target: {TARGETS[cursor]}.\\n'+status(self.kb),self.diagnostics.setPlainText)
+        history=[]
+        for target in TARGETS:
+            stamp=self.sync_number('last/'+target)
+            state=self.knowledge_sync_settings.value('result/'+target,'Not attempted')
+            history.append(f'{target}: {state}'+(f' at {time.strftime("%Y-%m-%d %H:%M UTC",time.gmtime(stamp))}' if 0<stamp<=time.time() else ''))
+        self.run_job(lambda:f'Automatic sync: {"enabled" if enabled else "disabled"}; next target: {TARGETS[cursor]}.\\n'+status(self.kb)+'\n\nRecent target outcomes:\n'+'\n'.join(history),self.diagnostics.setPlainText)
     def sync_number(self,key):
         try:return max(0,int(self.knowledge_sync_settings.value(key,0)))
         except (TypeError,ValueError):return 0
@@ -647,6 +656,8 @@ class Window(QWidget):
         def finished(report):
             deferred=report.startswith('Scheduled refresh deferred')
             next_cursor=cursor if deferred else (cursor+1)%len(TARGETS)
+            self.knowledge_sync_settings.setValue('last/'+target,int(time.time()))
+            self.knowledge_sync_settings.setValue('result/'+target,report[:600])
             self.knowledge_sync_settings.setValue('cursor',next_cursor)
             self.knowledge_sync_settings.setValue('market_cursor',result_cursor[0])
             self.knowledge_sync_settings.setValue('due',int(time.time())+(900 if deferred else 3600 if next_cursor==0 else 300))

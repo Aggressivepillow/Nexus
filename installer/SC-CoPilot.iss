@@ -1,7 +1,7 @@
 #define AppVersion "0.8.0"
 [Setup]
 AppId=SC-CoPilot-AI
-AppName=Star Citizen Co-Pilot AI
+AppName=Krypt_Stalker
 AppVersion={#AppVersion}
 DefaultDirName={localappdata}\Programs\SC-CoPilot
 DefaultGroupName=Star Citizen Co-Pilot
@@ -9,15 +9,18 @@ PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 OutputDir=..\dist\installer
-OutputBaseFilename=SC-CoPilot-Setup-{#AppVersion}
+OutputBaseFilename=Krypt_Stalker-Setup-{#AppVersion}
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
-UninstallDisplayIcon={app}\SC-CoPilot.exe
+UninstallDisplayIcon={app}\Krypt_Stalker.exe
+[InstallDelete]
+Type: files; Name: "{app}\SC-CoPilot.exe"
+Type: files; Name: "{group}\Star Citizen Co-Pilot.lnk"
 [Files]
-Source: "..\dist\SC-CoPilot\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "..\dist\Krypt_Stalker\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 [Icons]
-Name: "{group}\Star Citizen Co-Pilot"; Filename: "{app}\SC-CoPilot.exe"; WorkingDir: "{app}"
+Name: "{group}\Krypt_Stalker"; Filename: "{app}\Krypt_Stalker.exe"; WorkingDir: "{app}"
 Name: "{group}\Uninstall"; Filename: "{uninstallexe}"
 [Run]
-Filename: "{app}\SC-CoPilot.exe"; Description: "Launch Star Citizen Co-Pilot"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\Krypt_Stalker.exe"; Description: "Launch Krypt_Stalker"; Flags: nowait postinstall skipifsilent

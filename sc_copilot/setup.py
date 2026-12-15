@@ -16,7 +16,7 @@ def readiness(kb, model, performance, whisper_path, monitor_active):
                 'GPU-binding declaration: '+('present (not independently verified)' if p.get('gpu_bound')=='on' else 'not confirmed')+'.')
     else:policy='Manual selection; configured model must be installed for inference.'
     whisper_status=voice_files(whisper_path)
-    return [('Knowledge', f'{count:,} local records' if count else 'Use Diagnostics > Acquire initial knowledge / refresh (internet), or import a trusted snapshot. Offline answers are limited until populated.'),
+    return [('Knowledge', f'{count:,} local records' if count else 'Use Diagnostics > Acquire initial knowledge / refresh (internet), or Import a trusted snapshot. Offline answers are limited until populated.'),
             ('AI mode', 'Offline advisors selected' if performance=='offline' else ('Model identifier valid; use Check selected local model to verify installation.' if valid_model else 'Invalid model identifier; correct Settings.')),
             ('Saved model policy',policy),
             ('Local inference verification','No model loaded by this checklist. Confirm Ollama cloud is disabled, then run local diagnostics outside gameplay.'),
