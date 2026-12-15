@@ -1,3 +1,3 @@
-Batch: unified deterministic decision support across survival, engineering, fuel, condition and crew role; desktop report and prioritized AI context
-Source: e0309f72649cf7893bd65f77b257c8555a321157
+Batch: original 95-feature acceptance matrix reconciliation, telemetry reclassification, matching closure criteria, worksheet and regression checks
+Source: d24133ca91cbd15e260aecc2d532cd85ced12f96
 Expected regression tests: 644
