@@ -111,6 +111,32 @@ def operation_briefing(kb,now=None):
     return '\n'.join(lines)
 
 
+
+def context_summary(kb,now=None):
+    """Aggregate manual staffing coverage; exclude names, titles and peer content."""
+    from collections import Counter
+    now=time.time() if now is None else now
+    if type(now) not in (int,float) or not math.isfinite(now):
+        return ''
+    with kb.connect() as db:
+        db.execute('BEGIN')
+        existing={n for n, in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+        if 'crew_objectives' not in existing:
+            return ''
+        rows=db.execute("SELECT role,state FROM crew_objectives WHERE state IN ('planned','active') LIMIT 51").fetchall()
+        if not rows:
+            return ''
+        if len(rows)>50:
+            return 'Manual crew objective coverage withheld: review limit exceeded.'
+        readiness=objective_readiness(db,now)
+    if readiness is None:
+        return 'Manual crew objective coverage withheld: roster review limit exceeded.'
+    counts=Counter(readiness.get(role.casefold(),'unassigned') for role,_ in rows)
+    active=sum(state=='active' for _,state in rows)
+    return (f'Manual crew plan: {len(rows)} open objectives, {active} active; '
+            +', '.join(f'{key} {count}' for key,count in sorted(counts.items()))
+            +'. Readiness is manually declared, not live; verify with crew before relying on coverage.')
+
 def command(kb,verb,args):
     if verb=='/crew-operation-briefing':
         if args:raise ValueError('Crew operation briefing takes no arguments.')
