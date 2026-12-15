@@ -308,6 +308,8 @@ class Knowledge:
             db.execute('CREATE TABLE IF NOT EXISTS conversation_scope (id INTEGER PRIMARY KEY CHECK(id=1), floor INTEGER NOT NULL CHECK(floor>=0))')
             floor=db.execute('SELECT coalesce(max(id),0) FROM history').fetchone()[0]
             db.execute('INSERT INTO conversation_scope VALUES (1,?) ON CONFLICT(id) DO UPDATE SET floor=excluded.floor',(floor,))
+            from .memory_state import advance
+            advance(db)
         return 'New conversation session started. Prior exchanges retained locally but excluded from AI context, including older-memory retrieval. Gameplay preferences are unchanged.'
     def session_summary(self):
         with self.connect() as db:
@@ -315,23 +317,35 @@ class Knowledge:
             count=db.execute('SELECT count(*) FROM history WHERE id>?',(floor,)).fetchone()[0]
             rows=db.execute('SELECT substr(question,1,500) FROM history WHERE id>? ORDER BY id DESC LIMIT 4',(floor,)).fetchall()
         return f'Current conversation session: {count} stored exchanges. Recent user questions (unverified):\n'+'\n'.join(q for q, in reversed(rows)) if rows else 'Current conversation session: 0 stored exchanges.'
-    def remember(self, question, answer):
+    def memory_stamp(self):
+        from .memory_state import generation,private
+        with self.connect() as db:
+            db.execute('BEGIN')
+            return generation(db),private(db)
+    def remember(self, question, answer, *, stamp=None):
+        from .memory_state import generation,private
         with self.connect() as db:
             db.execute('BEGIN IMMEDIATE')
-            if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='preferences'").fetchone() and db.execute("SELECT 1 FROM preferences WHERE key='private' AND value='on'").fetchone():return
+            if private(db) or (stamp is not None and (stamp[1] or stamp[0]!=generation(db))):return
             db.execute('INSERT INTO history(question,answer) VALUES (?,?)',(question,answer))
     def history(self):
         with self.connect() as db:
             return list(reversed(db.execute('SELECT question,answer FROM history ORDER BY id DESC LIMIT 4').fetchall()))
     def recent_context(self):
         """Bound SQL projections before sending recent messages to a model."""
+        from .memory_state import private
         with self.connect() as db:
+            db.execute('BEGIN')
+            if private(db):return []
             return list(reversed(db.execute('SELECT substr(question,1,500),substr(answer,1,600) FROM history WHERE id>? ORDER BY id DESC LIMIT 2',(self.scope_floor(db),)).fetchall()))
     def clear_history(self):
+        from .memory_state import advance
         with self.connect() as db:
             db.execute('PRAGMA secure_delete=ON')
+            db.execute('BEGIN IMMEDIATE')
             db.execute('DELETE FROM history')
             if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='conversation_scope'").fetchone():db.execute('DELETE FROM conversation_scope')
+            advance(db)
 
 def citation_warning(text,allowed):
     """Check simple numeric citation markers against evidence actually supplied.
@@ -356,12 +370,14 @@ def answer(question, knowledge, provider, context='', *, resource_monitor=None):
     direct = control(knowledge, question)
     if direct is None: direct = command(knowledge, question)
     if direct is not None: return direct
+    stamp=knowledge.memory_stamp()
     profile = preferences(knowledge)
+    if stamp[1]:profile['private']='on'
     if len(question)>8000:return 'Conversational request exceeds 8,000 characters. Shorten the question or use an explicit planner command.'
     routed = route_question(knowledge, question, profile)
     if routed is not None:
         if 'build ID:' in context: routed += '\n'+snapshot_match(knowledge,context)+'\nDeterministic advisor may use historical or manual data; verify its individual version tags.'
-        knowledge.remember(question, routed)
+        knowledge.remember(question, routed,stamp=stamp)
         return routed
     adaptive_notice='';managed_notice=''
     if profile.get('performance')=='offline':provider=None
@@ -512,7 +528,7 @@ def answer(question, knowledge, provider, context='', *, resource_monitor=None):
     if tool_results: result += '\n\nAdvisor results (bounded excerpts):\n'+tool_results
     if sources:
         result += '\n\nRetrieved sources:\n'+sources
-    knowledge.remember(question,result)
+    knowledge.remember(question,result,stamp=stamp)
     return result
 
 def log_tail(path, limit=8192):
