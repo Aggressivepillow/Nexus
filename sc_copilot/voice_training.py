@@ -68,6 +68,7 @@ def evaluate(transcriber,pcm,path,reference,*,cpu_threads=2,vocabulary=(),baseli
     actual=transcriber.transcribe(pcm,path,cpu_threads=cpu_threads,**({'vocabulary':vocabulary} if vocabulary else {}))
     elapsed=time.monotonic()-started
     errors,total=word_errors(reference,actual)
+    warnings=getattr(transcriber,'last_warnings',('diagnostics unavailable',))
     def db(v):return 'silence' if v is None else f'{v:.1f} dBFS'
     return '\n'.join([
         'Local voice training result (single trial; no audio saved).',
@@ -77,5 +78,6 @@ def evaluate(transcriber,pcm,path,reference,*,cpu_threads=2,vocabulary=(),baseli
         f'Transcription elapsed: {elapsed:.2f}s (may include model loading).',
         'Vocabulary assistance: '+('enabled' if vocabulary else 'disabled')+'.',
         level_comparison(metrics,baseline),
+        'Recognition diagnostics (heuristic, not confidence percentage): '+(', '.join(warnings) if warnings else 'no configured warning triggered')+'.',
         'Compare quiet and normal gameplay audio trials. These metrics do not measure wake-word reliability or speaker identity. No model weights changed.',
     ])
