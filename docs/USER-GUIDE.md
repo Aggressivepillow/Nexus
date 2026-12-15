@@ -344,3 +344,5 @@ In Settings, select your microphone, Whisper folder, wake phrase, speech backend
 ## Sectioned Settings and display accessibility
 
 Settings now has General (personality, verbosity, privacy, overlay and interface text size), Local AI (model, performance, memory and advisor options), Hardware (workload policy, GPU and memory limits), Voice (recognition and playback), and Advanced (Piper per-personality configuration and advanced preferences). Each section scrolls independently. The Save settings button remains below the sections. General > Interface text size previews a 13–22 px size and saves it with other settings; default 15 px. Planner and Dashboards also scroll. Existing player database and saved settings are retained on normal upgrade. No Windows display settings are changed. Physical display fit still needs verification on the user's screen.
+
+Settings sections now organize related fields into two side-by-side stacks on wider windows, with vertical stacking on narrower windows. The breakpoint accounts for logical viewport width and font size. Save remains accessible below the scrollable section. Actual monitor fit requires personal verification.
