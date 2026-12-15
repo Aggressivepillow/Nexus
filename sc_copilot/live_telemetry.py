@@ -114,7 +114,7 @@ def sample(path,*,seconds=5):
 
 class LiveState:
     """Thread-safe session-only latest frame, never combines distinct observations."""
-    def __init__(self,*,condition_alerts=False,fuel_alerts=False,engineering_alerts=False):
+    def __init__(self,*,condition_alerts=False,fuel_alerts=False,engineering_alerts=False,survival_alerts=False):
         import threading
         from .condition_events import Detector
         self.lock=threading.Lock()
@@ -123,6 +123,8 @@ class LiveState:
         self.fuel_tracker=FuelTracker() if fuel_alerts else None
         from .engineering_alerts import Tracker as EngineeringTracker
         self.engineering_tracker=EngineeringTracker() if engineering_alerts else None
+        from .survival_advisor import Tracker as SurvivalTracker
+        self.survival_tracker=SurvivalTracker() if survival_alerts else None
         self.condition_pending={};self.condition_last={}
         self.values={};self.received=None;self.status='Not connected'
 
@@ -132,6 +134,7 @@ class LiveState:
             self.status='Receiving frames'
             if self.fuel_tracker is not None:self.fuel_tracker.update(self.values,self.received)
             if self.engineering_tracker is not None:self.engineering_tracker.update(self.values,self.received)
+            if self.survival_tracker is not None:self.survival_tracker.update(self.values,self.received)
             if self.detector is not None:
                 # A discontinuity invalidates queued comparisons even between identical classes.
                 previous_ship,previous_stamp=self.detector.ship,self.detector.received
@@ -166,6 +169,11 @@ class LiveState:
             if self.engineering_tracker is None:return ()
             return self.engineering_tracker.drain(self.values,self.received,time.monotonic() if now is None else now)
 
+    def drain_survival_notices(self,now=None):
+        with self.lock:
+            if self.survival_tracker is None:return ()
+            return self.survival_tracker.drain(self.values,self.received,time.monotonic() if now is None else now)
+
     def clear(self,status):
         with self.lock:
             self.values={};self.received=None;self.status=status
@@ -173,6 +181,7 @@ class LiveState:
             if self.detector is not None:self.detector.reset()
             if self.fuel_tracker is not None:self.fuel_tracker.reset()
             if self.engineering_tracker is not None:self.engineering_tracker.reset()
+            if self.survival_tracker is not None:self.survival_tracker.reset()
 
     def snapshot(self,now=None):
         now=time.monotonic() if now is None else now
