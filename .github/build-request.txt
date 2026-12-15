@@ -1,2 +1,2 @@
-Batch: 95-feature and 59-closure reconciliation, seven editable synthetic native Planner scenario templates and four dispatcher integration regressions
-Expected regression tests: 797
+Batch: ordered first-run setup, detailed Whisper folder readiness, structured planner input gate, three native graphical forms, user guide and five regressions
+Expected regression tests: 802
