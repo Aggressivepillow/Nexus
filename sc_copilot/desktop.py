@@ -226,6 +226,7 @@ class Window(QWidget):
         self.volume=QSpinBox(); self.volume.setRange(0,100); self.volume.setValue(settings['volume']); form.addRow('Volume',self.volume)
         self.speak_replies=QCheckBox('Speak AI/advisor replies'); self.speak_replies.setChecked(settings['speak_replies']); form.addRow(self.speak_replies)
         self.speak_alerts=QCheckBox('Speak enabled game notifications (at most once per 30s)'); self.speak_alerts.setChecked(settings['speak_alerts']); form.addRow(self.speak_alerts)
+        diagnostic=QPushButton('Check voice configuration (no recording or playback)');diagnostic.clicked.connect(self.check_voice_configuration);form.addRow(diagnostic);self.buttons.append(diagnostic)
         test=QPushButton('Test voice'); test.clicked.connect(self.personality_sample); form.addRow(test)
         pilot_sample=QPushButton('Crew demo — pilot (balanced voice)'); pilot_sample.clicked.connect(lambda:self.speak('Pilot: Confirm ready for departure.',persona='balanced')); form.addRow(pilot_sample)
         gunner_sample=QPushButton('Crew demo — gunner (military voice)'); gunner_sample.clicked.connect(lambda:self.speak('Gunner: Station check complete in this demo.',persona='military')); form.addRow(gunner_sample)
@@ -1440,13 +1441,30 @@ class Window(QWidget):
     def refresh_outputs(self):
         try:
             from PySide6.QtMultimedia import QMediaDevices
+            previous=self.audio_output.currentData()
+            values=list(QMediaDevices.audioOutputs())
             self.audio_output.clear(); self.audio_output.addItem('System default',None)
-            for device in QMediaDevices.audioOutputs(): self.audio_output.addItem(device.description(),bytes(device.id()).hex())
+            for device in values:self.audio_output.addItem(device.description(),bytes(device.id()).hex())
+            match=self.audio_output.findData(previous)
+            if match>=0:self.audio_output.setCurrentIndex(match)
+            elif previous is not None:self.voice_status.setText('Previous output unavailable. System default selected; review before playback.')
         except Exception as exc:self.voice_status.setText('Audio output enumeration failed: '+type(exc).__name__)
+    def check_voice_configuration(self):
+        from .voice_diagnostics import report
+        if not self.voice_profile_idle():
+            self.voice_status.setText('Stop voice capture, wake and active operations before checking configuration.');return
+        args=dict(device=self.mic.currentData(),whisper=self.whisper_path.text().strip(),phrase=self.wake_phrase.text(),neural=self.neural_enabled.isChecked(),executable=self.piper_executable.text().strip(),voices={'piper_model':self.piper_model.text(),**{'piper_'+name:field.text() for name,field in self.piper_personas.items()}},persona=self.persona.currentText(),volume=self.volume.value())
+        if self.run_job(lambda:report(**args),self.diagnostics.setPlainText):self.tabs.setCurrentIndex(3)
+
     def refresh_mics(self):
         try:
+            previous=self.mic.currentData();old_label=self.mic.currentText()
             values=devices(); self.mic.clear(); self.mic.addItem('System default',None)
             for idx,name in values:self.mic.addItem(f'{idx}: {name}',idx)
+            match=self.mic.findData(previous)
+            if previous is not None and match>=0 and self.mic.itemText(match)==old_label:self.mic.setCurrentIndex(match)
+            elif previous is not None:
+                self.voice_status.setText('Previous input is no longer an exact match. System default selected; review before recording.');return
             self.voice_status.setText(f'{len(values)} microphone inputs found.')
         except Exception as exc: self.voice_status.setText('Audio unavailable: '+type(exc).__name__)
     def set_global_hotkey(self, enabled):
