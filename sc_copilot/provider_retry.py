@@ -29,8 +29,10 @@ class RetryBudget:
         self.sleep=sleep or time.sleep
         self.clock=clock or time.time
     def read(self,opener,request,*,timeout,limit):
+        from .refresh_coordination import check,defer
         retries=0
         while True:
+            check(request,self.clock())
             try:
                 with opener.open(request,timeout=timeout) as response:
                     raw=response.read(limit+1)
@@ -44,6 +46,7 @@ class RetryBudget:
                 wait=delay(header,2**retries,self.clock())
                 if wait is None or wait>15 or retries>=2 or not self.remaining:
                     if code==429 or header is not None:
+                        defer(request,wait if header is not None else None,self.clock())
                         raise RateLimited('Provider rate limit or retry window; defer acquisition.') from exc
                     raise
             except (URLError,TimeoutError,ConnectionError) as exc:
