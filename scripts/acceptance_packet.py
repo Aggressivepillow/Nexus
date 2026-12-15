@@ -6,7 +6,7 @@ import re
 from collections import Counter
 from pathlib import Path
 
-EXPECTED={'Implemented':27,'Desktop equivalent':9,'Partial':51,'Gated / deferred':8}
+EXPECTED={'Implemented':27,'Desktop equivalent':9,'Partial':53,'Gated / deferred':6}
 IDS=[f'F{i:03d}' for i in range(1,96)]
 
 def rows(text):
@@ -52,6 +52,6 @@ def main():
     packet=make_packet((root/'FEATURE-ACCEPTANCE.md').read_text(encoding='utf-8'),
                        (root/'FEATURE-CLOSURE.md').read_text(encoding='utf-8'),args.commit,args.run)
     with args.output.open('x',encoding='utf-8') as f:json.dump(packet,f,indent=2,ensure_ascii=False)
-    print('Acceptance worksheet: 95 requirements; 87 not run, 8 deferred; no personal passes claimed.')
+    print('Acceptance worksheet: 95 requirements; 89 not run, 6 deferred; no personal passes claimed.')
 
 if __name__=='__main__':main()
