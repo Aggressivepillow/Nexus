@@ -1,3 +1,3 @@
-Batch: local trade alerts, profit threshold, bounded route deduplication and cancellation
-Source: 7aa40d8354ba559eda2f31e28b3ad4a4f466485b
-Expected regression tests: 551
+Batch: historical price change notices, exact patch and terminal matching, source-age and duplicate guards
+Source: f62308c903896058daa83ccf33be6f95f2af9510
+Expected regression tests: 554
