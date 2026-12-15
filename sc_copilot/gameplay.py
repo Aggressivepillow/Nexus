@@ -144,7 +144,7 @@ HELP = '/status; /briefing; /profile; /profile-set ship|location|goal|persona|pe
 
 # The final argument of these commands is JSON; literal pipes inside its strings
 # are data, not argument separators. All non-JSON commands keep the old grammar.
-JSON_TAILS = {'/crew-pair-contingencies':0,'/expedition-replan':4,'/expedition-contingencies':0,'/practice-compare':0,'/cargo-risk':0,'/ccu-chain':0,'/joint-owned-plan':7,'/repair-material-plan':0,'/expedition-save':2,'/operation-review':0,'/crew-assignment':0,'/crew-contingencies':0,'/expedition-plan':0,'/repair-plan':0,'/weapon-compare':0,'/engineering-timeline':0,'/engineering-save':1,'/engineering-optimize':0,
+JSON_TAILS = {'/mission-trade-plan':0,'/crew-pair-contingencies':0,'/expedition-replan':4,'/expedition-contingencies':0,'/practice-compare':0,'/cargo-risk':0,'/ccu-chain':0,'/joint-owned-plan':7,'/repair-material-plan':0,'/expedition-save':2,'/operation-review':0,'/crew-assignment':0,'/crew-contingencies':0,'/expedition-plan':0,'/repair-plan':0,'/weapon-compare':0,'/engineering-timeline':0,'/engineering-save':1,'/engineering-optimize':0,
               '/configuration-check':1,'/configuration-save':2,'/shared-capacitor':0,
               '/configuration-route':3,'/configuration-owned-budget':3,'/mission-chain':0,'/cargo-basket':0,'/equipment-budget':0}
 
@@ -243,6 +243,9 @@ def command(kb, question):
             from .provider_details import coverage_text
             if len(args) not in (1,2):raise ValueError('Use /detail-coverage category | exact requested patch (omit patch for archive categories).')
             return coverage_text(kb,*args)
+        if verb=='/mission-trade-plan':
+            from .mission_trade_plan import command as mission_trade_command
+            return mission_trade_command(kb,args)
         if verb=='/cached-trade-fuel-plan':
             from .trade_fuel_plan import command as trade_fuel_command
             return trade_fuel_command(kb,args)
