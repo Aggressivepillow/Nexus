@@ -462,12 +462,12 @@ class Window(QWidget):
         self.output.appendPlainText('Import a knowledge snapshot under Operations. Use Ollama or offline advisors. Voice is opt-in; select a local Whisper model folder under Settings. No audio is saved. /help lists commands.')
 
     def show_setup(self):
-        from .setup import readiness
+        from .setup import setup_steps
         from .release import VERSION
         model=self.model.text().strip(); performance=self.performance.currentText(); whisper=self.whisper_path.text().strip(); active=self.watcher is not None
         self.tabs.setCurrentIndex(3)
         def work():
-            rows=readiness(self.kb,model,performance,whisper,active)
+            rows=setup_steps(self.kb,model,performance,whisper,active)
             return 'Co-Pilot '+VERSION+' — setup checklist\n\n'+'\n\n'.join(name+': '+state for name,state in rows)+'\n\nNext: Diagnostics → Import verified knowledge update; Settings → choose Offline or copy model setup command; Diagnostics → Check selected local model; Operations → optional game monitoring. Save settings after changes.'
         self.run_job(work,self.diagnostics.setPlainText)
     def clear_dashboard(self):
@@ -1392,7 +1392,9 @@ class Window(QWidget):
         raw,ok=QInputDialog.getMultiLineText(self,'Edit local scenario','Illustrative values only; replace them with your actual declared inputs. Accepting edits does not run the planner.',draft)
         if not ok:return
         try:
-            compact=json.dumps(decode(raw),ensure_ascii=False,allow_nan=False,separators=(',',':'))
+            obj=decode(raw)
+            if not isinstance(obj,(dict,list)):raise ValueError('Scenario must be a JSON object or array.')
+            compact=json.dumps(obj,ensure_ascii=False,allow_nan=False,separators=(',',':'))
             if len(compact)+len(entry.verb)+1>33000:raise ValueError('Scenario exceeds planner input limit.')
         except (ValueError,TypeError,RecursionError) as exc:
             QMessageBox.warning(self,'Invalid scenario',str(exc)[:300]);return
@@ -1402,9 +1404,14 @@ class Window(QWidget):
         from .planner_catalog import confirmation_required
         entry=self.plan_kind.currentData()
         if entry is None:return
+        from .planner_input import prepare
+        try:
+            command=prepare(entry,self.plan_args.text())
+        except (ValueError,TypeError,RecursionError) as exc:
+            QMessageBox.warning(self,'Review planner input',str(exc)[:500]);return
         if confirmation_required(entry):
             if QMessageBox.question(self,'Review planner operation',f'{entry.title} ({entry.verb})\nOperation type: {entry.effect}.\nRun with the currently entered arguments?',QMessageBox.StandardButton.Yes|QMessageBox.StandardButton.No,QMessageBox.StandardButton.No)!=QMessageBox.StandardButton.Yes:return
-        self.run_command(entry.verb+(' '+self.plan_args.text() if entry.example else ''))
+        self.run_command(command)
     def run_command(self,command):
         self.tabs.setCurrentIndex(0)
         model=self.model.text().strip(); context=self.current_context()
