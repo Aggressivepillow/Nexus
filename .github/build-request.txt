@@ -1,3 +1,3 @@
-Batch: recent historical segment assessment, bounded observation coverage, desktop history review and regression tests
-Source: 30afabaad0a6d148ba77adf97841dcef7c8d9ce6
-Expected regression tests: 628
+Batch: explicit persistent operational lessons, bounded opt-in model retrieval, planner lifecycle and clear-memory integration
+Source: 00158eabedcf7f84c68da26c142d7e05a15444c9
+Expected regression tests: 633
