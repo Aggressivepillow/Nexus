@@ -1,0 +1,42 @@
+"""Shared low-glare dark theme; colors and focus states remain distinguishable."""
+COLORS={
+    'background':'#202026','surface':'#292931','field':'#303039',
+    'text':'#e1dfe6','muted':'#b6b1c1','accent':'#c6b1e4',
+    'border':'#575361','button':'#35323f','hover':'#443b50',
+    'selected':'#53435f','disabled':'#96919f','focus':'#ad94cf',
+    'scroll':'#716779'
+}
+
+def stylesheet(size=15):
+    if type(size) is not int or not 13<=size<=22:raise ValueError('Unsupported interface text size.')
+    c=COLORS
+    return f"""
+QWidget {{ background: {c['background']}; color: {c['text']}; font-size: {size}px; }}
+QLineEdit, QPlainTextEdit, QTextEdit, QComboBox, QSpinBox, QTableWidget, QListView {{
+    background: {c['field']}; border: 1px solid {c['border']}; padding: 6px;
+    selection-background-color: {c['selected']}; selection-color: {c['text']};
+}}
+QLineEdit:focus, QPlainTextEdit:focus, QTextEdit:focus, QComboBox:focus, QSpinBox:focus, QTableWidget:focus, QPushButton:focus {{
+    border: 1px solid {c['focus']};
+}}
+QPushButton {{ background: {c['button']}; border: 1px solid {c['border']}; padding: 7px; }}
+QPushButton:hover {{ background: {c['hover']}; }}
+QPushButton:pressed {{ background: {c['selected']}; }}
+QPushButton:disabled {{ color: {c['disabled']}; background: {c['surface']}; }}
+QTabWidget::pane {{ border: 1px solid {c['border']}; }}
+QTabBar::tab {{ padding: 10px; background: {c['surface']}; }}
+QTabBar::tab:hover {{ background: {c['hover']}; }}
+QTabBar::tab:selected {{ background: {c['selected']}; color: {c['text']}; }}
+QHeaderView::section {{ background: {c['surface']}; color: {c['text']}; border: 1px solid {c['border']}; padding: 5px; }}
+QTableWidget {{ gridline-color: {c['border']}; }}
+QScrollArea {{ border: 1px solid {c['border']}; }}
+QScrollBar:vertical {{ background: {c['surface']}; width: 13px; }}
+QScrollBar:horizontal {{ background: {c['surface']}; height: 13px; }}
+QScrollBar::handle {{ background: {c['scroll']}; border-radius: 4px; min-height: 24px; min-width: 24px; }}
+QScrollBar::handle:hover {{ background: {c['focus']}; }}
+QScrollBar::add-line, QScrollBar::sub-line {{ width: 0px; height: 0px; }}
+QSplitter::handle {{ background: {c['border']}; }}
+QSplitter::handle:hover {{ background: {c['focus']}; }}
+QToolTip {{ background: {c['surface']}; color: {c['text']}; border: 1px solid {c['border']}; }}
+QMenu::item:selected {{ background: {c['selected']}; }}
+"""
