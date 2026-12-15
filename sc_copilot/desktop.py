@@ -844,7 +844,7 @@ class Window(QWidget):
         try:edited=clean(edited,500)
         except ValueError as exc:
             self.output.appendPlainText(str(exc));return
-        if QMessageBox.question(self,'Save operational lesson?',f'Topic: {topic}\\n\\n{edited}\\n\\nSave this historical note locally for future opt-in retrieval?',QMessageBox.StandardButton.Yes|QMessageBox.StandardButton.No,QMessageBox.StandardButton.No)!=QMessageBox.StandardButton.Yes:return
+        if QMessageBox.question(self,'Save operational lesson?',f'Topic: {topic}\n\n{edited}\n\nSave this historical note locally for future opt-in retrieval?',QMessageBox.StandardButton.Yes|QMessageBox.StandardButton.No,QMessageBox.StandardButton.No)!=QMessageBox.StandardButton.Yes:return
         self.tabs.setCurrentIndex(0)
         self.run_job(lambda:command(self.kb,'/lesson-add',[topic,edited]))
 
@@ -867,12 +867,16 @@ class Window(QWidget):
 
     def current_context(self):
         from .condition_advisor import report
-        state=self.game_observations()
+        from .game_state import compose
+        telemetry,trends,stamp=None,(),time.monotonic()
+        if self.live_worker is not None and self.live_stop is not None and not self.live_stop.is_set():
+            telemetry,trends,stamp=self.live_state.context_snapshot()
+        state=compose(self.log_observation if self.watcher is not None else None,telemetry,now=stamp)
         from .fuel_advisor import report as fuel_report
         from .engineering_observations import report as engineering_report
         from .survival_advisor import report as survival_report
         from .activity_advisor import compact_context
-        trends=self.live_state.trend_report() if state.telemetry_received is not None else ()
+        if state.telemetry_received is None:trends=()
         leading=compact_context(state)
         from .decision_support import report as decision_report
         priority=decision_report(state,compact=True)
@@ -1922,9 +1926,11 @@ class Window(QWidget):
         self.log_observation=None;self.context='Monitoring disabled.'; self.status.setText(self.context); self.refresh_observation_overlay()
         return True
     def clear(self):
+        if self.live_worker is not None:
+            self.voice_status.setText('Stop telemetry monitoring before clearing memory.');return
         if self.worker is not None or self.voice_worker is not None or self.recorder.stream is not None or self.reminder_worker is not None:
             self.voice_status.setText('Finish active operations before clearing memory.');return
-        if QMessageBox.question(self,"Clear memory?","Delete local conversations, player preferences, saved gameplay context presets and operational lessons? Hangar and inventory are retained. Existing backups are unaffected.") != QMessageBox.StandardButton.Yes:return
+        if QMessageBox.question(self,"Clear memory?","Delete local conversations, player preferences, saved gameplay context presets, operational lessons and the in-memory monitoring debrief? Hangar, inventory and separately recorded telemetry history are retained. Existing backups are unaffected.") != QMessageBox.StandardButton.Yes:return
         from .operational_lessons import clear as clear_lessons
         clear_lessons(self.kb)
         self.kb.clear_history(); clear_preferences(self.kb); self.output.clear(); self.persona.setCurrentText("balanced"); self.performance.setCurrentText("light"); self.model_tools.setChecked(False); self.older_memory.setChecked(False)
@@ -1934,7 +1940,7 @@ class Window(QWidget):
         self.workload.setCurrentText('manual');self.gpu_adapter.clear();self.hybrid.setChecked(False);self.gpu_bound.setChecked(False)
         for key,field in self.resource_fields.items():field.setValue(int(policy_defaults[key]))
         self.reminder_session+=1;self.reminder_seen.clear()
-        self.transition_tracker.reset();self.transition_history.clear();self.live_state.clear_gameplay_events()
+        self.transition_tracker.reset();self.transition_history.clear();self.live_state.clear_gameplay_events();self.live_state.clear_debrief()
         self.disarm_conversation();self.stop_speech()
     def closeEvent(self,event):
         if not self.stop_live_telemetry():event.ignore();return
