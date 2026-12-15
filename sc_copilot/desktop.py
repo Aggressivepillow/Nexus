@@ -146,6 +146,7 @@ class Window(QWidget):
         button(ol,'Review current engineering observations',self.review_engineering_observations)
         button(ol,'Review vehicle access indicators',self.review_vehicle_access)
         button(ol,'Review current equipment observations',self.review_equipment_observations)
+        button(ol,'Review current character vitals and environment',self.review_actor_observations)
         self.transition_enabled=QCheckBox('Track observation transitions (session only, in memory)');ol.addWidget(self.transition_enabled)
         self.transition_enabled.toggled.connect(self.toggle_transitions)
         button(ol,'Review recent observation transitions',self.review_transitions)
@@ -825,6 +826,11 @@ class Window(QWidget):
         from .fuel_advisor import report as fuel_report
         from .engineering_observations import report as engineering_report
         return state.describe()+'\n'+report(state,compact=True)+'\n'+fuel_report(state)+'\n'+engineering_report(state,compact=True)
+
+    def review_actor_observations(self):
+        from .actor_fields import report
+        self.tabs.setCurrentIndex(0)
+        self.output.appendPlainText(report(self.game_observations()))
 
     def review_equipment_observations(self):
         from .equipment_fields import report
