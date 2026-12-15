@@ -371,3 +371,7 @@ Enable the separate tray wake consent in Settings > Voice. Use the tray action A
 
 ### Optional natural follow-up
 During an explicitly armed ten-minute tray wake session, enable the separate follow-up checkbox to allow one eight-second recording after the answer to a wake-origin question. No new wake phrase is required for that single follow-up. The microphone waits until speech playback finishes, and returns to wake-word mode afterward. Use Interrupt AI speech or Disarm microphone in the tray. No open-ended continuous microphone chain or live game controls are enabled.
+
+
+### Manual situational awareness and background alerts
+Operations > Enter current HUD reading manually accepts shields, hull, hydrogen fuel, quantum fuel and atmosphere flag. Values expire after 120 seconds and are never represented as verified live game state. Review manual observations and priorities to see ranked guidance. Enable condition warnings and spoken advisory alerts to hear newly entered warning conditions. Enable local reminders and the separate tray alerts option for spoken reminders while hidden; the shared audio gate avoids interrupting voice sessions. No game data access or game input occurs through this feature.

@@ -1,0 +1,65 @@
+"""Session-only player-entered HUD readings, never represented as live telemetry."""
+import math
+from .fuel_advisor import band,guidance
+from .condition_events import THRESHOLDS
+
+TTL=120
+LABELS={'shield_pct':'Shield','hull_pct':'Hull','hydrogen_fuel_pct':'Hydrogen fuel','quantum_fuel_pct':'Quantum fuel','environment_breathable':'Atmosphere'}
+
+def valid_time(now):
+    if type(now) not in (int,float) or not math.isfinite(now) or now<0:raise ValueError('Invalid observation time.')
+
+class ManualAwareness:
+    def __init__(self):self.clear()
+    def clear(self):
+        self.values={};self.announced=set()
+    def update(self,field,value,now):
+        valid_time(now)
+        if field not in LABELS:raise ValueError('Unknown reading.')
+        if value is None:
+            self.values.pop(field,None)
+            self.announced={k for k in self.announced if k[0]!=field}
+            return
+        if field=='environment_breathable':
+            if type(value) is not bool:raise ValueError('Expected a displayed atmosphere flag.')
+        elif type(value) not in (int,float) or not math.isfinite(value) or not 0<=value<=100:
+            raise ValueError('Expected 0–100 percent.')
+        self.values[field]=(value,now)
+    def fresh(self,now):
+        valid_time(now)
+        return {k:(v,now-t) for k,(v,t) in self.values.items() if 0<=now-t<=TTL}
+    def warnings(self,now):
+        result=[]
+        for field,(value,age) in self.fresh(now).items():
+            if field=='environment_breathable' and value is False:
+                result.append((0,field,'nonbreathable','Check suit, oxygen and return access in game.'))
+            elif field in ('hydrogen_fuel_pct','quantum_fuel_pct'):
+                level=band(value)
+                if level in ('critical','low'):
+                    result.append((1 if level=='critical' else 3,field,level,guidance(field)))
+            elif field in THRESHOLDS and value<=THRESHOLDS[field]:
+                result.append((2 if field=='hull_pct' else 4,field,'low','Verify condition and consider repair or recovery before continuing.'))
+        return tuple(sorted(result))
+    def message(self,row,now):
+        _,field,level,advice=row
+        value,age=self.fresh(now)[field]
+        reading='non-breathable' if field=='environment_breathable' else f'{value:g}%'
+        return f'Player-reported {LABELS[field]}: {reading}, entered {age:.0f} seconds ago. {advice}'
+    def new_warnings(self,now):
+        rows=self.warnings(now)
+        active={(field,level) for _,field,level,_ in rows}
+        fresh=[self.message(row,now) for row in rows if (row[1],row[2]) not in self.announced]
+        self.announced=active
+        return tuple(fresh)
+    def report(self,now):
+        fresh=self.fresh(now)
+        lines=['Manual HUD context (player-entered, not live verified; expires after 120 seconds).']
+        for field,label in LABELS.items():
+            if field not in fresh:lines.append(f'{label}: unknown or expired.')
+            else:
+                v,age=fresh[field]
+                reading=('breathable' if v else 'non-breathable') if field=='environment_breathable' else f'{v:g}%'
+                lines.append(f'{label}: {reading}; entered {age:.0f}s ago.')
+        lines.extend(self.message(row,now) for row in self.warnings(now))
+        lines.append('Missing or non-warning readings do not establish safety. No automatic game actions.')
+        return '\n'.join(lines)

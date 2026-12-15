@@ -258,6 +258,12 @@ class Window(QWidget):
         from .notice_policy import NoticeSpeechGate
         self.notice_speech_gate=NoticeSpeechGate()
         self.local_reminders.toggled.connect(self.toggle_local_reminders)
+        from .manual_awareness import ManualAwareness
+        self.manual_awareness=ManualAwareness()
+        button(ol,'Enter current HUD reading manually',self.enter_manual_reading)
+        button(ol,'Review manual observations and priorities',self.review_manual_readings)
+        button(ol,'Clear manual readings',self.clear_manual_readings)
+        self.manual_alerts=QCheckBox('Announce newly entered condition warnings (session only)');ol.addWidget(self.manual_alerts)
         self.journal_enabled=QCheckBox('Record new recognized game events in local journal (session only)'); self.journal_enabled.setChecked(False);self.journal_enabled.setEnabled(False);ol.addWidget(self.journal_enabled)
         button(ol,'Show session journal',lambda:self.run_command('/journal'))
         self.legacy_overlay_opacity=settings['overlay_opacity']  # preserve old setting without creating a window
@@ -349,7 +355,8 @@ class Window(QWidget):
         self.rate=QSpinBox(); self.rate.setRange(-10,10); self.rate.setValue(settings['rate']); form.addRow('Speech speed',self.rate)
         self.volume=QSpinBox(); self.volume.setRange(0,100); self.volume.setValue(settings['volume']); form.addRow('Volume',self.volume)
         self.speak_replies=QCheckBox('Speak AI/advisor replies'); self.speak_replies.setChecked(settings['speak_replies']); form.addRow(self.speak_replies)
-        self.speak_alerts=QCheckBox('Speak game alerts (30s cooldown)'); self.speak_alerts.setChecked(settings['speak_alerts']); form.addRow(self.speak_alerts)
+        self.speak_alerts=QCheckBox('Speak advisory alerts (30s cooldown)'); self.speak_alerts.setChecked(settings['speak_alerts']); form.addRow(self.speak_alerts)
+        self.tray_alerts=QCheckBox('Allow spoken local reminders in tray (session only)');form.addRow(self.tray_alerts)
         diagnostic=QPushButton('Check voice configuration (no recording or playback)');diagnostic.clicked.connect(self.check_voice_configuration);form.addRow(diagnostic);self.buttons.append(diagnostic)
         test=QPushButton('Test voice'); test.clicked.connect(self.personality_sample); form.addRow(test)
         pilot_sample=QPushButton('Crew demo — pilot (balanced voice)'); pilot_sample.clicked.connect(lambda:self.speak('Pilot: Confirm ready for departure.',persona='balanced')); form.addRow(pilot_sample)
@@ -1175,12 +1182,35 @@ class Window(QWidget):
         from .crew_objectives import context_summary
         crew=context_summary(self.kb)
         if crew:leading+='\n'+crew
-        return leading+'\n'+state.describe()+'\n'+report(state,compact=True)+'\n'+fuel_report(state)+'\n'+engineering_report(state,compact=True)+'\n'+survival_report(state)
+        return leading+'\n'+self.manual_awareness.report(stamp)+'\n'+state.describe()+'\n'+report(state,compact=True)+'\n'+fuel_report(state)+'\n'+engineering_report(state,compact=True)+'\n'+survival_report(state)
 
+    def enter_manual_reading(self):
+        from .manual_awareness import LABELS
+        label,ok=QInputDialog.getItem(self,'Manual HUD reading','Select a reading you can currently see in game:',list(LABELS.values()),0,False)
+        if not ok:return
+        field=next(k for k,v in LABELS.items() if v==label)
+        if field=='environment_breathable':
+            value,ok=QInputDialog.getItem(self,'Manual atmosphere flag','Displayed in-game atmosphere indicator:', ['Breathable','Non-breathable','Unknown'],0,False)
+            if not ok:return
+            value={'Breathable':True,'Non-breathable':False,'Unknown':None}[value]
+        else:
+            value,ok=QInputDialog.getInt(self,'Manual HUD percentage',label+' (percent; -1 clears the reading):',-1,-1,100)
+            if not ok:return
+            if value==-1:value=None
+        now=time.monotonic()
+        self.manual_awareness.update(field,value,now)
+        self.output.appendPlainText(self.manual_awareness.report(now))
+        if self.manual_alerts.isChecked():
+            messages=self.manual_awareness.new_warnings(now)
+            if messages and self.can_speak_notice():self.speak(messages[0])
+    def review_manual_readings(self):
+        self.tabs.setCurrentIndex(0);self.output.appendPlainText(self.manual_awareness.report(time.monotonic()))
+    def clear_manual_readings(self):
+        self.manual_awareness.clear();self.output.appendPlainText('Manual HUD observations cleared.')
     def review_decision_support(self):
         from .decision_support import report
         self.tabs.setCurrentIndex(0)
-        self.output.appendPlainText(report(self.game_observations()))
+        self.output.appendPlainText(report(self.game_observations())+'\n'+self.manual_awareness.report(time.monotonic()))
 
     def review_activity_advice(self):
         from .activity_advisor import activity
@@ -2628,7 +2658,7 @@ class Window(QWidget):
             if omitted:self.output.appendPlainText(f'{omitted} additional reminders omitted; review your records.')
             if self.can_speak_notice():self.speak(spoken_summary(fresh,omitted))
     def can_speak_notice(self):
-        return self.notice_speech_gate.admit(time.monotonic(),enabled=self.speak_alerts.isChecked(),visible=self.isVisible(),
+        return self.notice_speech_gate.admit(time.monotonic(),enabled=self.speak_alerts.isChecked(),visible=self.isVisible() or (self.tray is not None and self.tray_alerts.isChecked()),
                          busy=self.worker is not None,recording=self.recorder.stream is not None,
                          transcribing=self.voice_worker is not None,wake=self.wake_armed,
                          conversation=self.conversation_deadline>time.monotonic(),
