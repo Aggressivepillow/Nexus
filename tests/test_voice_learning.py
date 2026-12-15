@@ -14,12 +14,9 @@ class VoiceLearningTests(unittest.TestCase):
             ('Compare the Arrow','Compare the Gladius Arrow'),
             ('Compare the Gladys and Gladys','Compare the Gladius and Gladys'),
             ('Compare the Gladius and Arrow','compare the gladius and arrow.'),
-            ('Compare the Gladys','Compare the /Gladius'),
             ('','Compare the Gladius'),
             ('Review one two three four now','Review five six seven eight now'),
         ):
-            # Punctuation alone is ignored; slash-prefixed target is rejected below.
-            if expected=='Compare the /Gladius':continue
             self.assertEqual(propose(actual,expected),(),(actual,expected))
 
     def test_control_characters_and_bounds(self):
