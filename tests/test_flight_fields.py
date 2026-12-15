@@ -17,6 +17,10 @@ def flight_fixture(path):
     master=f.message_type.add(name='Master')
     boost=f.message_type.add(name='Boost')
     power=f.message_type.add(name='Power')
+    doors=f.message_type.add(name='Doors')
+    for name,stem,states in [('DoorOpenState','DOOR_OPEN_STATE_',('UNSPECIFIED','OPENED','CLOSED')),('DoorLockState','DOOR_LOCK_STATE_',('UNSPECIFIED','UNLOCKED','LOCKED'))]:
+        enum=f.enum_type.add(name=name)
+        for i,item in enumerate(states):enum.value.add(name=stem+item,number=i)
     warnings=f.message_type.add(name='Warnings')
     warning_enum=f.enum_type.add(name='AnnunciatorState')
     warning_enum.value.add(name='ANNUNCIATOR_STATE_UNSPECIFIED',number=0)
@@ -29,6 +33,10 @@ def flight_fixture(path):
         field=msg.field.add(name=name,number=number,type=kind,label=1)
         if target:field.type_name=prefix+target
     add(state,'flight',8,11,'Flight')
+    add(state,'lights_enabled',5,8)
+    add(state,'doors',6,11,'Doors')
+    add(doors,'open_state',1,14,'DoorOpenState')
+    add(doors,'lock_state',2,14,'DoorLockState')
     add(state,'power',9,11,'Power')
     add(state,'annunciators',7,11,'Warnings')
     for i,key in enumerate(POWER_SYSTEMS,1):add(power,key,i,8)
@@ -51,6 +59,22 @@ def flight_fixture(path):
     return files
 
 class FlightFieldTests(unittest.TestCase):
+    def test_vehicle_access_presence(self):
+        with tempfile.TemporaryDirectory() as d:
+            path=Path(d)/'flight.desc';flight_fixture(path)
+            cls,_=live.schema(path);frame=cls()
+            frame.vehicle.state.doors.open_state=1
+            frame.vehicle.state.doors.lock_state=2
+            frame.vehicle.state.lights_enabled=True
+            projected=live.project(frame)
+            self.assertEqual(projected,{'door_open_state':'DOOR_OPEN_STATE_OPENED','door_lock_state':'DOOR_LOCK_STATE_LOCKED','vehicle_lights_enabled':True})
+            frame.vehicle.state.doors.lock_state=99
+            frame.vehicle.state.doors.open_state=0
+            frame.vehicle.state.lights_enabled=False
+            self.assertEqual(live.project(frame),{})
+            state=compose(telemetry=('Receiving frames',projected,100),now=104)
+            self.assertIsNone(state.get('door_lock_state'))
+
     def test_engineering_presence_and_enum_validation(self):
         with tempfile.TemporaryDirectory() as d:
             path=Path(d)/'flight.desc';flight_fixture(path)
