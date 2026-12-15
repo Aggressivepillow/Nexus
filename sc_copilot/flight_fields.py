@@ -16,6 +16,14 @@ FIELDS={
     'landing_gear':(STATE+'gear','enum',tuple('VEHICLE_COMPONENT_DEPLOYMENT_STATE_'+s for s in GEAR)),
     'landed':(STATE+'is_landed','bool',()),
     'master_mode':('vehicle.state.master_mode.mode','enum',tuple('VEHICLE_MASTER_MODE_'+s for s in MODES)),
+    'vtol':(STATE+'vtol','enum',tuple('VEHICLE_COMPONENT_DEPLOYMENT_STATE_'+s for s in GEAR)),
+    'transformation':(STATE+'transformation','enum',tuple('VEHICLE_COMPONENT_DEPLOYMENT_STATE_'+s for s in GEAR)),
+    'quantum_spooled':('vehicle.state.master_mode.spooled','bool',()),
+    **{key+'_raw':(INSTRUMENTS+key,'raw',()) for key in ('speed','altitude','radar_altitude','vertical_speed_indicator','atmospheric_density','heading')},
+    'boost_engaged':(INSTRUMENTS+'boost.engaged','bool',()),
+    'boost_critical':(INSTRUMENTS+'boost.critical','bool',()),
+    'boost_output_raw':(INSTRUMENTS+'boost.output','raw',()),
+    'boost_reserves_raw':(INSTRUMENTS+'boost.reserves','raw',()),
 }
 
 def descriptor_at(descriptor,path):
@@ -31,13 +39,14 @@ def descriptor_at(descriptor,path):
 def compatible(field,kind,names):
     from google.protobuf.descriptor import FieldDescriptor as F
     if field is None:return False
-    if kind=='fraction':return field.type in (F.TYPE_FLOAT,F.TYPE_DOUBLE)
+    if kind in ('fraction','raw'):return field.type in (F.TYPE_FLOAT,F.TYPE_DOUBLE)
     if kind=='bool':return field.type==F.TYPE_BOOL
     return field.type==F.TYPE_ENUM and all(n in field.enum_type.values_by_name for n in names)
 
 def valid(key,value):
     _,kind,names=FIELDS[key]
     if kind=='fraction':return type(value) in (int,float) and math.isfinite(value) and 0<=value<=100
+    if kind=='raw':return type(value) in (int,float) and math.isfinite(value) and abs(value)<=1e12
     if kind=='bool':return type(value) is bool
     return isinstance(value,str) and value in names
 
@@ -49,6 +58,7 @@ def project(frame,present):
         value=present(frame,path)
         if kind=='fraction' and type(value) in (int,float) and math.isfinite(value) and 0<=value<=1:
             result[key]=round(value*100,4)
+        elif kind=='raw' and valid(key,value):result[key]=value
         elif kind=='bool' and type(value) is bool:result[key]=value
         elif kind=='enum' and type(value) is int:
             member=field.enum_type.values_by_number.get(value)
