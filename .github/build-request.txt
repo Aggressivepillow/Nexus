@@ -1,3 +1,3 @@
-Batch: installed package byte verification before installed/reinstalled/upgrade smoke, strict manifest schema and Windows case-insensitive path collision checks
-Source: 06f401a166cd723cc3cdb64db1e2fe1ccac854b7
-Expected regression tests: 706
+Batch: bounded model response, conversation retention admission limits, Qt output buffers and scheduled maintenance overlap prevention
+Source: 2546234b04032d7b4d939f28a84f60cea87d92d7
+Expected regression tests: 711
