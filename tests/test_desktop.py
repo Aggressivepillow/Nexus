@@ -17,6 +17,12 @@ class DesktopTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d, patch.object(desktop,'DATA',Path(d)):
             w=desktop.Window()
             self.assertEqual(w.tabs.count(),7)
+            from PySide6.QtWidgets import QScrollArea
+            for index in range(1,7):
+                self.assertIsInstance(w.tabs.widget(index),QScrollArea)
+                self.assertTrue(w.tabs.widget(index).widgetResizable())
+            self.assertIs(w.voice_status.parentWidget(),w)
+            self.assertTrue(w.voice_status.wordWrap())
             self.assertFalse(w.speak_replies.isChecked())
             self.assertFalse(w.speak_alerts.isChecked())
             self.assertIsNone(w.recorder.stream)
