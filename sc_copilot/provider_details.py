@@ -42,7 +42,7 @@ def fetch_detail(category, identifier, version='', *, opener=None):
     url = BASE + endpoint + '/' + quote(identifier, safe='')
     if versioned:
         url += '?' + urlencode({'version': version})
-    opener = opener or urllib.request.build_opener(NoRedirect())
+    opener = opener or urllib.request.build_opener(NoRedirect(),urllib.request.ProxyHandler({}))
     request = urllib.request.Request(url, headers={'Accept': 'application/json', 'User-Agent': 'SC-CoPilot/0.8'})
     with opener.open(request, timeout=20) as response:
         raw = response.read(MAX_DETAIL + 1)
