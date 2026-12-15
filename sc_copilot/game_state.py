@@ -45,9 +45,10 @@ class GameState:
             age='' if item.age is None else f'; receipt age {item.age:.1f}s'
             label='build ID' if item.field=='build' else item.field
             lines.append(f'{label}: {item.value} [{item.source}; {item.scope}{age}]')
-        for field in ('process','build','version_identifier','last_session_marker','ship_class','shield_pct','hull_pct','declared_ship','declared_location','declared_goal'):
+        from .flight_fields import FIELDS
+        for field in ('process','build','version_identifier','last_session_marker','ship_class','shield_pct','hull_pct',*FIELDS,'declared_ship','declared_location','declared_goal'):
             if self.get(field) is None:lines.append(field+': unknown')
-        lines.append('Actual location, fuel, combat status and installed equipment are not established by these sources.')
+        lines.append('Actual location, combat status and installed equipment are not established by these sources. Fuel units and flight fields require in-game verification.')
         return '\n'.join(lines)
 
 def elapsed(stamp,now,ttl):
@@ -88,6 +89,10 @@ def compose(log=None,telemetry=None,declared=None,*,now=None):
                 value=values.get(field)
                 if type(value) in (int,float) and math.isfinite(value) and 0<=value<=100:
                     add(field,value,'experimental local telemetry',age,'latest frame; compatibility unverified')
+            from .flight_fields import FIELDS,valid
+            for field in FIELDS:
+                value=values.get(field)
+                if valid(field,value):add(field,value,'experimental local telemetry',age,'latest frame; compatibility and units unverified')
         else:telemetry_status+='; no fresh frame'
     if isinstance(declared,dict):
         for field in ('ship','location','goal'):
