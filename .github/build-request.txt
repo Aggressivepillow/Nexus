@@ -1,2 +1,2 @@
-Batch: dependency-aware engineering fault hypotheses, measured condition thresholds, observation consistency, conditional restoration priority and five regression tests
-Expected regression tests: 778
+Batch: bounded fixed-window multicrew scheduling, declared availability, workload/rest limits, skill/equipment eligibility and role handoffs; five regressions
+Expected regression tests: 783
