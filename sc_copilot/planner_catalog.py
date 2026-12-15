@@ -178,6 +178,7 @@ ENTRIES = (
     Entry('Show patch-specific activity history', '/activity-history', 'exact patch', 'Missions & professions', 'Local advisor'),
     Entry('Compare measured profession earnings', '/activity-compare', 'exact patch', 'Missions & professions', 'Local advisor'),
     Entry('Remove activity record', '/activity-remove', '1', 'Missions & professions', 'Changes local records'),
+    Entry('Engineering fault hypotheses and restoration priorities', '/engineering-faults', 'JSON scenario', 'Engineering & outfitting', 'Local advisor'),
     Entry('Dependency-aware degradation and repair plan', '/repair-plan', 'JSON scenario', 'Engineering & outfitting', 'Local advisor'),
     Entry('Exact-patch weapon firing comparison', '/weapon-compare', 'JSON scenario', 'Combat & weapons', 'Local advisor'),
     Entry('Multi-destination fuel and deadline expedition', '/expedition-plan', 'JSON scenario', 'Navigation & fuel', 'Local advisor'),
