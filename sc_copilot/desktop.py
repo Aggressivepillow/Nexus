@@ -1451,8 +1451,8 @@ class Window(QWidget):
         except Exception as exc:self.voice_status.setText('Audio output enumeration failed: '+type(exc).__name__)
     def check_voice_configuration(self):
         from .voice_diagnostics import report
-        if not self.voice_profile_idle():
-            self.voice_status.setText('Stop voice capture, wake and active operations before checking configuration.');return
+        if not self.voice_profile_idle() or self.wake_armed or self.wake.state()!=QProcess.ProcessState.NotRunning or self.speech.state()!=QProcess.ProcessState.NotRunning or (self.neural and self.neural.active):
+            self.voice_status.setText('Stop voice capture, wake, playback and active operations before checking configuration.');return
         args=dict(device=self.mic.currentData(),whisper=self.whisper_path.text().strip(),phrase=self.wake_phrase.text(),neural=self.neural_enabled.isChecked(),executable=self.piper_executable.text().strip(),voices={'piper_model':self.piper_model.text(),**{'piper_'+name:field.text() for name,field in self.piper_personas.items()}},persona=self.persona.currentText(),volume=self.volume.value())
         if self.run_job(lambda:report(**args),self.diagnostics.setPlainText):self.tabs.setCurrentIndex(3)
 
