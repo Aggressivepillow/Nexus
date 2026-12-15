@@ -797,9 +797,10 @@ class Window(QWidget):
             for _,message in engineering_notices:self.output.appendPlainText('Engineering notice: '+message)
             survival_notices=self.live_state.drain_survival_notices()
             for message in survival_notices:self.output.appendPlainText('Survival notice: '+message)
-            if (events or fuel_notices or engineering_notices or survival_notices) and self.can_speak_notice():
-                major=next((message for severity,message in engineering_notices if severity==2),None)
-                self.speak((survival_notices[0] if survival_notices else None) or major or assessment or (events[0].describe() if events else fuel_notices[0] if fuel_notices else engineering_notices[0][1]))
+            from .notice_priority import select_voice
+            spoken=select_voice(survival=survival_notices,engineering=engineering_notices,
+                                fuel=fuel_notices,assessment=assessment,events=events)
+            if spoken and self.can_speak_notice():self.speak(spoken)
         self.live_status.setText('Stopping experimental telemetry…' if self.live_stop.is_set() else self.live_state.describe());self.live_deck_status.setText(self.live_status.text())
 
     def stop_live_telemetry(self):
