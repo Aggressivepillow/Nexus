@@ -142,6 +142,7 @@ class Window(QWidget):
         button(ol,'Replay historical log',self.replay_log)
         button(ol,'Review structured observation replay (JSON)',self.replay_observations)
         button(ol,'Review unified game observations',self.review_game_state)
+        button(ol,'Assess current ship condition',self.review_ship_condition)
         self.transition_enabled=QCheckBox('Track observation transitions (session only, in memory)');ol.addWidget(self.transition_enabled)
         self.transition_enabled.toggled.connect(self.toggle_transitions)
         button(ol,'Review recent observation transitions',self.review_transitions)
@@ -804,7 +805,14 @@ class Window(QWidget):
         return compose(self.log_observation if self.watcher is not None else None,telemetry,declared)
 
     def current_context(self):
-        return self.game_observations().describe()
+        from .condition_advisor import report
+        state=self.game_observations()
+        return state.describe()+'\n'+report(state,compact=True)
+
+    def review_ship_condition(self):
+        from .condition_advisor import report
+        self.tabs.setCurrentIndex(0)
+        self.output.appendPlainText(report(self.game_observations()))
 
     def review_game_state(self):
         from .game_state import compose
