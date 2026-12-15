@@ -9,6 +9,22 @@ from pathlib import Path
 EXPECTED={'Implemented':27,'Desktop equivalent':9,'Partial':53,'Gated / deferred':6}
 IDS=[f'F{i:03d}' for i in range(1,96)]
 
+# Cross-cutting checks are separate from the original 95 feature IDs.
+SYSTEM_GATES=(
+    ('S01','Installed application and data preservation','Fresh install, startup, reinstall, upgrade and uninstall using a synthetic or backed-up profile; verify packaged hashes.','Actual Windows observations, artifact digest and backup verification.'),
+    ('S02','Voice capture and recognition','Test microphone selection, quiet/gameplay training, wake positive and negative trials, cancellation and review; confirm no unintended submission.','Recognition errors, trial counts, latency and audio routing observations.'),
+    ('S03','Local speech playback','Test Windows and configured Piper voices, rate, volume, stop, dialogue and shutdown.','Speaker observations and failure/recovery results.'),
+    ('S04','Local model and prompt trust','Run synthetic quality/retrieval diagnostics and adversarial evidence cases using the actual installed model; verify unsupported data stays unknown.','Model name, configuration, diagnostic results and redacted failures.'),
+    ('S05','Privacy and recovery','Use a synthetic profile to test private mode, new session, clear, backup and restore; confirm no stale answer is retained.','Before/after database counts, privacy state and restoration evidence.'),
+    ('S06','Live provider acquisition','Verify permitted Wiki and UEX responses, patch scope, quotas, error handling, data rights and rollback with reviewed sources.','Dated source evidence, schema, attribution and rollback results.'),
+    ('S07','Actual game observation','Verify recognized log events and, only where permitted, matching local telemetry descriptor, freshness, disconnect and unsupported fields.','Sanitized log and telemetry observations; never fabricate missing fields.'),
+    ('S08','Physical crew synchronization','Test two updated computers using pinned peer keys, wrong keys, replay, cross-group rejection, expiry, cancellation and receipts.','Two-host results without private keys or player identifiers.'),
+    ('S09','Dual GPU and performance','Follow DUAL-AMD-ACCEPTANCE.md; compare idle, Light and Balanced gameplay; verify server adapter mapping independently.','Measured FPS/frame time, RAM, adapter counters, model latency and residency.'),
+    ('S10','Resource and shutdown behavior','Exercise bounded display, retention limits, pending maintenance, shutdown during active work and recovery using synthetic data.','Observed responsiveness, cleanup, timings and retained records.'),
+    ('S11','Independent security and release trust','Review threat model and dependency report, exercise permitted adversarial tests and explicitly document unsigned publisher status.','Independent findings, unresolved risks and artifact provenance.'),
+)
+
+
 def rows(text):
     return [line.strip().strip('|').split('|') for line in text.splitlines()
             if re.match(r'^\| F\d{3} \|',line)]
@@ -42,7 +58,10 @@ def make_packet(matrix,closure,commit,run):
             'closure_sha256':hashlib.sha256(closure.encode('utf-8')).hexdigest(),
             'implementation_counts':dict(counts),'personal_acceptance_passed':0,
             'scope':'Unexecuted worksheet. Source classifications and CI success are not personal acceptance. Keep filled evidence private; redact account, player and log identifiers. Do not enable deferred game automation.',
-            'requirements':entries}
+            'requirements':entries,
+            'system_acceptance':[{'id':ident,'area':area,'criterion':criterion,'required_evidence':evidence,
+                                  'result':'not_run','observations':'','evidence_reference':''}
+                                 for ident,area,criterion,evidence in SYSTEM_GATES]}
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
@@ -52,6 +71,6 @@ def main():
     packet=make_packet((root/'FEATURE-ACCEPTANCE.md').read_text(encoding='utf-8'),
                        (root/'FEATURE-CLOSURE.md').read_text(encoding='utf-8'),args.commit,args.run)
     with args.output.open('x',encoding='utf-8') as f:json.dump(packet,f,indent=2,ensure_ascii=False)
-    print('Acceptance worksheet: 95 requirements; 89 not run, 6 deferred; no personal passes claimed.')
+    print('Acceptance worksheet: 95 requirements; 89 not run, 6 deferred; 11 separate system checks not run; no personal passes claimed.')
 
 if __name__=='__main__':main()
