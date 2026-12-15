@@ -2,7 +2,7 @@
 
 Baseline: uploaded 95-line feature checklist; supported runtime only. Browser-specific duplicates are retired in favor of native desktop equivalents. An implemented status means code exists, not that real Windows/game/hardware acceptance has passed. Windows build #45 validated commit 4ccc6b2f680f39abc9a7899258730e01a8ce7056 (437 tests, focused source policy, strict dependency audit/SBOM, packaged and installed startup, same-version reinstall/uninstall, user-data marker, synthetic benchmark and 459-file manifest). Build #46 pending. See RELEASE-GATES.md for subsequent evidence.
 
-Current audit: Build #135, commit `60c6cec088c49f6a91be6777b2dd659f2d527288`, run 49475338479. Two requirements reclassified from gated to partial; no personal acceptance passes claimed. Historical notes below retain their original dated counts.
+Current reconciliation: Build #156 completed successfully (run 49516414411, commit `027ac94422768759872451db8c8e638346029853`); Build #157 ran 711 tests with one test-fixture error, corrected in source. Build #158 passed regression and frozen startup at review; later gates not yet verified. All 95 original IDs and 59 open closure criteria reconciled, no status promotions or personal passes claimed. Historical notes retain their original counts.
 
 ## Coverage counts
 
@@ -17,7 +17,7 @@ Current audit: Build #135, commit `60c6cec088c49f6a91be6777b2dd659f2d527288`, ru
 | ID | Original requirement | Status | Evidence / remaining gap |
 |---|---|---|---|
 | F001 | Interactive CLI co-pilot (sc_ai_interactive.py) | Implemented | Optional python -m sc_copilot.cli; desktop remains primary. |
-| F002 | Conversational responses via make_natural() | Implemented | core.answer with local Ollama, offline fallback, bounded three-advisor selection, independently budgeted excerpts, contextual follow-ups and synthetic retrieval diagnostics. Actual model quality remains unverified. |
+| F002 | Conversational responses via make_natural() | Implemented | core.answer with local Ollama, offline fallback, bounded three-advisor selection, independently budgeted excerpts, contextual follow-ups and synthetic retrieval diagnostics. Actual model quality remains unverified. Prompt evidence serialization, read-only model advisor boundary and response-size limits added. |
 | F003 | Subtle AI self-awareness flavor ("From the data I have...") | Partial | Local companion limitations and fictional framing explicitly defined in prompt; actual LLM delivery unverified. |
 | F004 | mobiGlas / visor HUD / ship systems presence flavor | Partial | Native companion overlay and explicit fictional visor/mobiGlas framing; no in-game HUD injection. |
 | F005 | Explore Mode (immersive rumor-style / partial-knowledge answers) | Implemented | Explore preference and sourced rumor prompt; actual LLM behavior unverified. |
@@ -35,12 +35,12 @@ Current audit: Build #135, commit `60c6cec088c49f6a91be6777b2dd659f2d527288`, ru
 | F017 | Deep parameters (missiles, shields, power, cooling, etc.) | Partial | Snapshot-backed component statistics, recursive compatibility, shared-energy/shield recovery scenarios and declared spare-quantity constrained joint optimizer; actual resource topology and missing gimbal records unresolved. |
 | F018 | Deeply customizable personality system (formality, humor, verbosity, confidence, role flavor) | Implemented | Persistent five trait settings via explicit profile commands; prompt tuning, not model calibration. |
 | F019 | Presets: Abathur, military, cyberpunk, casual, engineer, veteran, netrunner | Implemented | All requested named presets available; original wording, no voice cloning. |
-| F020 | Iconic lines system (flight combat lingo, Warhammer-style, naval/pilot signs) | Partial | Original persona phrase library plus spoken build/disconnect callouts; hardware test pending. |
+| F020 | Iconic lines system (flight combat lingo, Warhammer-style, naval/pilot signs) | Partial | Original persona phrase library plus spoken build/disconnect callouts; hardware test pending. Wake and voice process shutdown strengthened; actual playback still unverified. |
 | F021 | Voice samples for multiple personalities | Partial | Selectable sample for all ten presets using configured local voice; playback not hardware-tested. |
 | F022 | Voice playback speed control (web UI) | Desktop equivalent | Native speech rate control; browser slider retired. |
-| F023 | Browser-based voice input (Web Speech API) | Desktop equivalent | Local desktop Whisper input replaces Web Speech API. |
+| F023 | Browser-based voice input (Web Speech API) | Desktop equivalent | Local desktop Whisper input replaces Web Speech API. Local voice training includes WER, recognition diagnostics, vocabulary and reviewed correction profiles; physical recognition pending. |
 | F024 | Multi-crew voice synthesis sample (pilot + gunner) | Partial | Sequential pilot/gunner demo using configured persona voices; playback and distinct voices need Windows audio testing. |
-| F025 | Voice personality tuning system | Partial | All ten presets have optional Piper voice mappings, with global speed and volume; Windows audio validation pending. |
+| F025 | Voice personality tuning system | Partial | All ten presets have optional Piper voice mappings, with global speed and volume; Windows audio validation pending. Calibration and optional bounded digital gain added; no fine-tuned model or measured hardware improvement claimed. |
 | F026 | Damage assessment (weapon alpha vs target shield HP) | Partial | Combat calculator supports idealized shield break; confirm actual snapshot inputs. |
 | F027 | Combat training mode (tips for fighting specific ships) | Partial | Ship snapshot training, 11 practice curricula and paired manually recorded performance comparisons. Current-patch counters and actual mechanics unverified. |
 | F028 | FPS vs ship/vehicle advice (railguns, rocket launchers, etc.) | Partial | In-game-only FPS/vehicle practice guidance; no verified weapon-specific damage comparison. |
@@ -66,7 +66,7 @@ Current audit: Build #135, commit `60c6cec088c49f6a91be6777b2dd659f2d527288`, ru
 | F048 | Real-time web overlay | Desktop equivalent | Native always-on-top companion window replaces browser overlay. |
 | F049 | WebSocket streaming for live telemetry pushes | Desktop equivalent | Native Qt signal updates replace browser WebSocket transport; live data limits unchanged. |
 | F050 | gRPC telemetry client (Star Citizen 5.0+ local API) | Partial | Explicit bounded local gRPC sample and one-hour monitoring with trusted supplied descriptors, fixed loopback endpoint, reconnect backoff and opt-in recognized-field history. Actual supported protocol availability, permission and game-build interoperability remain unverified. |
-| F051 | Proactive voice warnings | Partial | Opt-in log, condition, fuel, engineering and atmosphere notices with bounded event admission, voice prioritization and manual reminders. Actual Windows audio and game event behavior pending. |
+| F051 | Proactive voice warnings | Partial | Opt-in log, condition, fuel, engineering and atmosphere notices with bounded event admission, voice prioritization and manual reminders. Actual Windows audio and game event behavior pending. Shutdown and voice review gates strengthened; physical warning acceptance pending. |
 | F052 | Background Game.log watcher notes | Implemented | Background watcher and optional journal of recognized events. |
 | F053 | Full action/command system (50+ ship, combat, power, FPS, and UI commands) | Gated / deferred | No automatic game-control actions in supported runtime; legacy code archived. |
 | F054 | Real keypress execution via pyautogui | Gated / deferred | Real keypress injection disabled pending game terms/compatibility decision. |
@@ -89,7 +89,7 @@ Current audit: Build #135, commit `60c6cec088c49f6a91be6777b2dd659f2d527288`, ru
 | F071 | All-in-one launcher | Implemented | Native launcher and installer. |
 | F072 | One-click background service starter | Partial | One-click controls for local log monitoring, no separate background service. Auto-discovery may require choosing a log; real Windows paths unverified. |
 | F073 | Windows launcher (.bat) | Desktop equivalent | Installer Start menu shortcut replaces .bat; original archived. |
-| F074 | EXE / installer support (PyInstaller + Inno Setup) | Implemented | Windows build #135 passed full regression, security and dependency gates, packaged/installed startup, installer lifecycle, pinned historical cross-build upgrade, synthetic preservation and artifact verification. Unsigned preview; personal installation pending. |
+| F074 | EXE / installer support (PyInstaller + Inno Setup) | Implemented | Windows build #135 passed full regression, security and dependency gates, packaged/installed startup, installer lifecycle, pinned historical cross-build upgrade, synthetic preservation and artifact verification. Unsigned preview; personal installation pending. Build #156 also passed installed-payload comparison, cross-build preservation and artifact verification. |
 | F075 | Health check | Implemented | Diagnostics workspace and privacy-minimal report. |
 | F076 | Demo / log replay mode | Implemented | Native file picker for bounded historical marker replay and synthetic demo; no changes to live state. |
 | F077 | Session export | Implemented | Explicit session journal JSON export; excludes chat/raw game logs. |
@@ -104,13 +104,13 @@ Current audit: Build #135, commit `60c6cec088c49f6a91be6777b2dd659f2d527288`, ru
 | F086 | Repair reminders | Partial | Manual condition change history, thresholds, repair material planner and reminders; no live damage trigger. |
 | F087 | Claim timers | Implemented | Manual claim countdown with user-entered duration; no server sync. |
 | F088 | After-action summary / voice debrief | Partial | Automatic session-only monitoring debrief on completion, historical telemetry segment assessment and reviewed lesson proposals; manual activity and journal reviews remain. No confirmed combat-end trigger or actual audio/game validation. |
-| F089 | Multi-crew framework + shared state | Partial | Local crew objectives/readiness, signed encrypted LAN exchanges and bounded recurrence, delivery receipts, expiry, assignment and contingencies; aggregate local readiness in AI context. Actual multi-host and account identity unverified. |
+| F089 | Multi-crew framework + shared state | Partial | Local crew objectives/readiness, signed encrypted LAN exchanges and bounded recurrence, delivery receipts, expiry, assignment and contingencies; aggregate local readiness in AI context. Actual multi-host and account identity unverified. Signed LAN v2 binds signature to protocol and group; all peers must update together. |
 | F090 | Maintenance systems knowledge (engineering terminals, RMC, component wear) | Partial | Engineering profiles, graphical timeline and repair forms with distinct material constraints; actual patch-specific wear, material use and repair mechanics unverified. |
 | F091 | Additional gameplay systems (racing, medical, data running, fuel, boarding, base building, insurance, group/org play, seasonal events) | Partial | Profession curricula, activity history, crew and expedition planning, engineering repair scenarios; patch-specific announced or unavailable systems require verification. |
 | F092 | Less-explored areas (FPS combat depth, quantum precision, economy loops, ship systems interaction, org tools, patch automation, audio/visual cues, player-driven markets) | Partial | Dedicated manual weapon comparisons, fuel/deadline expeditions, resource diagnostics, crew allocation and historical economy reports. Coverage remains incomplete and actual mechanics unverified. |
 | F093 | Hint / rumor mode (later renamed Explore Mode) | Implemented | Persistent Explore preference and sourced rumor command. |
-| F094 | Persistent session memory | Implemented | Persistent scoped conversation history, explicit local player preferences, journal and structured operational lessons with opt-in retrieval, private-mode suppression and reviewed session proposals. Prior replies/backups may retain deleted notes; actual model utility unverified. |
-| F095 | Community data hooks | Partial | Explicit Wiki/UEX hooks, compatibility probe, reviewed local acquisition and returned-versus-requested patch coverage; live endpoint access and rights unresolved. |
+| F094 | Persistent session memory | Implemented | Persistent scoped conversation history, explicit local player preferences, journal and structured operational lessons with opt-in retrieval, private-mode suppression and reviewed session proposals. Prior replies/backups may retain deleted notes; actual model utility unverified. Atomic personal-memory clear, generation-bound retention, restored-token invalidation and bounded retention added; backups unaffected. |
+| F095 | Community data hooks | Partial | Explicit Wiki/UEX hooks, compatibility probe, reviewed local acquisition and returned-versus-requested patch coverage; live endpoint access and rights unresolved. API proxy isolation, strict JSON validation and bounded snapshot imports strengthened. |
 
 ## Acceptance gates
 
