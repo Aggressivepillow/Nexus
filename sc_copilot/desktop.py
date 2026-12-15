@@ -94,7 +94,7 @@ class Window(QWidget):
         self.noise_capture=False;self.noise_reference=None;self.noise_device=None;self.recording_device=None
         self.voice_terms=[];self.transcription_hints=False
         self.voice_rules=[];self.transcription_rules=()
-        self.training_candidates=();self.transcription_learning=False
+        self.training_candidates=();self.transcription_learning=False;self.transcription_adaptive=False
         self.speech = QProcess(self); self.speech.started.connect(self.send_speech)
         self.speech.errorOccurred.connect(lambda _: self.voice_status.setText('Speech engine failed.'))
         self.speech.finished.connect(self.speech_finished)
@@ -417,6 +417,7 @@ class Window(QWidget):
         button(tl,'Measure ambient noise (5 seconds)',self.start_noise_calibration)
         button(tl,'Clear ambient baseline',self.clear_noise_calibration)
         self.noise_status=QLabel('No ambient baseline. Remain silent during calibration.');self.noise_status.setWordWrap(True);tl.addWidget(self.noise_status)
+        self.voice_adaptive=QCheckBox('Optional digital microphone gain (matching ambient baseline required; review voice questions)');tl.addWidget(self.voice_adaptive)
         self.wake_environment=QComboBox();self.wake_environment.addItems(['quiet','gameplay']);tl.addWidget(self.wake_environment)
         button(tl,'Test wake phrase (say it once, up to 60s)',lambda:self.start_wake_trial(True))
         button(tl,'Test false activation (do not say phrase, 60s)',lambda:self.start_wake_trial(False))
@@ -1639,6 +1640,7 @@ class Window(QWidget):
         if self.noise_capture:
             self.disarm_conversation()
         self.noise_reference=None;self.noise_device=None
+        self.voice_adaptive.setChecked(False)
         self.noise_status.setText('Ambient baseline cleared.')
 
     def start_noise_calibration(self):
@@ -1710,14 +1712,22 @@ class Window(QWidget):
         self.transcription_hints=bool(terms)
         self.transcription_rules=tuple(self.voice_rules) if self.voice_corrections.isChecked() else ()
         self.transcription_learning=self.voice_learning.isChecked() and not self.private_conversation.isChecked() and preferences(self.kb).get('private')!='on'
+        baseline=self.noise_reference if self.recording_device==self.noise_device else None
+        self.transcription_adaptive=self.voice_adaptive.isChecked()
+        adaptive=self.transcription_adaptive
         if reference is not None:
             from .voice_training import evaluate_trial
             self.training_result.setPlainText('Scoring locally…')
-            baseline=self.noise_reference if self.recording_device==self.noise_device else None
-            self.voice_worker=Worker(lambda:json.dumps(evaluate_trial(self.transcriber,pcm,path,reference,cpu_threads=threads,vocabulary=terms,baseline=baseline),ensure_ascii=False))
+            self.voice_worker=Worker(lambda:json.dumps(evaluate_trial(self.transcriber,pcm,path,reference,cpu_threads=threads,vocabulary=terms,baseline=baseline,adaptive=adaptive),ensure_ascii=False))
             self.voice_worker.done.connect(self.show_training_result)
         else:
-            self.voice_worker=Worker(lambda:self.transcriber.transcribe_review(pcm,path,cpu_threads=threads,vocabulary=terms))
+            def work():
+                if adaptive and pcm:
+                    from .voice_sensitivity import prepare
+                    adjusted,_,_=prepare(pcm,baseline)
+                else:adjusted=pcm
+                return self.transcriber.transcribe_review(adjusted,path,cpu_threads=threads,vocabulary=terms)
+            self.voice_worker=Worker(work)
             self.voice_worker.done.connect(self.transcript)
         self.voice_worker.finished.connect(self.release_voice_worker); self.voice_worker.start()
 
@@ -1749,7 +1759,7 @@ class Window(QWidget):
             elif self.isVisible():self.review_voice_text(text)
     def transcript(self,text):
         if not self.transcript_gate.current(self.transcription_generation):return
-        auto=self.wake_capture and self.conversation_deadline>time.monotonic() and not self.transcription_hints and not self.transcription_rules and not self.transcription_learning;self.wake_capture=False
+        auto=self.wake_capture and self.conversation_deadline>time.monotonic() and not self.transcription_hints and not self.transcription_rules and not self.transcription_learning and not self.transcription_adaptive;self.wake_capture=False
         if text.startswith('Operation failed:'):self.disarm_conversation();self.voice_status.setText(text); return
         from .voice_review import auto_allowed,decode_review
         try:text,warnings=decode_review(text)
