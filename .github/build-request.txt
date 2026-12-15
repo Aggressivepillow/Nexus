@@ -1,2 +1,2 @@
-Batch: classify all 53 partial feature gaps; integrate cached commodity and fuel constrained route screening; expose native planner command and four regressions
-Expected regression tests: 720
+Batch: correct planner effect count from build #160; exact-version item ranking identity, field coverage, source provenance and explicit unit consistency; four regression tests
+Expected regression tests: 724
