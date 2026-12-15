@@ -88,6 +88,7 @@ class Window(QWidget):
         self.sync_settings_path=DATA/'sync-presets.json'
         settings = load(self.settings_path)
         self.recorder = Recorder(); self.transcriber = Transcriber(); self.voice_worker = None
+        self.training_reference=None
         self.speech = QProcess(self); self.speech.started.connect(self.send_speech)
         self.speech.errorOccurred.connect(lambda _: self.voice_status.setText('Speech engine failed.'))
         self.speech.finished.connect(self.speech_finished)
@@ -389,6 +390,14 @@ class Window(QWidget):
         button(d,'Show local vector index status',self.show_vector_status)
         button(d,'Build or refresh next 120 vectors',self.build_vectors)
         button(d,'Clear derived vector index',self.clear_vectors)
+        from .voice_training import PHRASES
+        training=QWidget(); tabs.addTab(training,'Voice Training'); tl=QVBoxLayout(training)
+        training_help=QLabel('Local voice practice. Select your microphone and complete local Whisper model in Settings. Compare results in quiet conditions and with normal game audio. Training recordings are never submitted as questions or saved.');training_help.setWordWrap(True);tl.addWidget(training_help)
+        self.training_phrase=QComboBox();self.training_phrase.addItems(PHRASES);tl.addWidget(self.training_phrase)
+        button(tl,'Start training recording',self.start_voice_training)
+        button(tl,'Stop and score recording',self.finish_recording,False)
+        button(tl,'Cancel training recording',self.cancel_voice_training,False)
+        self.training_result=QPlainTextEdit();self.training_result.setReadOnly(True);tl.addWidget(self.training_result)
         self.tabs=tabs
         self.tray=None
         if QSystemTrayIcon.isSystemTrayAvailable():
@@ -1392,6 +1401,9 @@ class Window(QWidget):
         self.conversation_deadline=time.monotonic()+600;self.conversation_timer.start();self.conversation_tick()
     def disarm_conversation(self):
         self.transcript_gate.cancel()
+        if self.training_reference is not None:
+            self.training_reference=None
+            self.training_result.setPlainText('Training recording discarded.')
         self.conversation_deadline=0;self.conversation_timer.stop();self.wake_capture=False;self.pending_voice=None;self.stop_wake()
         if self.recorder.stream is not None:
             self.timer.stop()
@@ -1456,6 +1468,23 @@ class Window(QWidget):
     def toggle_recording(self):
         if self.recorder.stream is not None:self.finish_recording()
         else:self.begin_recording()
+    def start_voice_training(self):
+        if self.recorder.stream is not None or self.worker is not None or self.voice_worker is not None:
+            self.training_result.setPlainText('Finish the active operation first.');return
+        if not self.whisper_path.text().strip():
+            self.training_result.setPlainText('Select a complete local Whisper model in Settings first.');return
+        self.disarm_conversation()
+        self.begin_recording()
+        if self.recorder.stream is not None:
+            self.training_reference=self.training_phrase.currentText()
+            self.training_result.setPlainText('Recording training phrase; stop to score (30 seconds maximum).')
+        else:self.training_result.setPlainText(self.voice_status.text())
+
+    def cancel_voice_training(self):
+        if self.training_reference is not None:
+            self.disarm_conversation()
+            self.training_result.setPlainText('Training recording discarded.')
+
     def begin_recording(self):
         if self.recorder.stream is not None or self.worker is not None or self.voice_worker is not None:return
         if not self.whisper_path.text().strip():
@@ -1469,12 +1498,29 @@ class Window(QWidget):
         self.hold_timer.stop()
         if self.recorder.stream is None:return
         self.timer.stop()
+        reference=self.training_reference;self.training_reference=None
         try: pcm=self.recorder.stop()
-        except Exception as exc:self.voice_status.setText('Recording failed: '+type(exc).__name__); return
+        except Exception as exc:
+            self.voice_status.setText('Recording failed: '+type(exc).__name__)
+            if reference is not None:self.training_result.setPlainText(self.voice_status.text())
+            return
         self.voice_status.setText('Transcribing locally…'); path=self.whisper_path.text().strip()
         threads=1 if preferences(self.kb).get('workload')=='gameplay' else 2
         self.transcription_generation=self.transcript_gate.generation
-        self.voice_worker=Worker(lambda:self.transcriber.transcribe(pcm,path,cpu_threads=threads)); self.voice_worker.done.connect(self.transcript); self.voice_worker.finished.connect(self.release_voice_worker); self.voice_worker.start()
+        if reference is not None:
+            from .voice_training import evaluate
+            self.training_result.setPlainText('Scoring locally…')
+            self.voice_worker=Worker(lambda:evaluate(self.transcriber,pcm,path,reference,cpu_threads=threads))
+            self.voice_worker.done.connect(self.show_training_result)
+        else:
+            self.voice_worker=Worker(lambda:self.transcriber.transcribe(pcm,path,cpu_threads=threads))
+            self.voice_worker.done.connect(self.transcript)
+        self.voice_worker.finished.connect(self.release_voice_worker); self.voice_worker.start()
+
+    def show_training_result(self,text):
+        if self.transcript_gate.current(self.transcription_generation) and self.isVisible():
+            self.training_result.setPlainText(text)
+            self.voice_status.setText('Voice training trial finished. No question submitted.')
     def release_voice_worker(self):
         worker=self.voice_worker; self.voice_worker=None
         current=self.transcript_gate.current(self.transcription_generation);self.transcription_generation=None
