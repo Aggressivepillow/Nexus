@@ -245,3 +245,50 @@ class DesktopTests(unittest.TestCase):
             poll.timeout.connect(lambda:loop.quit() if w.worker is None else None);poll.start();QTimer.singleShot(3000,loop.quit);loop.exec();poll.stop()
             self.assertIsNone(w.worker);self.assertEqual(results,['done'])
             w.close(); app.processEvents()
+
+    def test_voice_review_cancelled_during_dialog(self):
+        os.environ.setdefault('QT_QPA_PLATFORM','offscreen')
+        from PySide6.QtWidgets import QApplication
+        from sc_copilot import desktop
+        app=QApplication.instance() or QApplication([])
+        with tempfile.TemporaryDirectory() as d, patch.object(desktop,'DATA',Path(d)):
+            w=desktop.Window();w.show()
+            w.question.setText('keep draft')
+            token=w.transcript_gate.generation
+            def cancel(*args):
+                w.disarm_conversation()
+                return 'stale transcript',True
+            with patch('sc_copilot.desktop.QInputDialog.getMultiLineText',side_effect=cancel):
+                self.assertFalse(w.review_voice_text('original',token=token))
+            self.assertEqual(w.question.text(),'keep draft')
+            w.close();app.processEvents()
+
+    def test_voice_rule_approval_cancelled_during_dialog(self):
+        os.environ.setdefault('QT_QPA_PLATFORM','offscreen')
+        from PySide6.QtWidgets import QApplication,QMessageBox
+        from sc_copilot import desktop
+        app=QApplication.instance() or QApplication([])
+        with tempfile.TemporaryDirectory() as d, patch.object(desktop,'DATA',Path(d)):
+            w=desktop.Window();w.show()
+            def cancel(*args):
+                w.disarm_conversation()
+                return QMessageBox.StandardButton.Yes
+            with patch('sc_copilot.desktop.QMessageBox.question',side_effect=cancel):
+                w.approve_voice_rule('Gladys','Gladius')
+            self.assertEqual(w.voice_rules,[])
+            w.close();app.processEvents()
+
+    def test_voice_capture_blocked_when_prior_audio_not_stopped(self):
+        os.environ.setdefault('QT_QPA_PLATFORM','offscreen')
+        from PySide6.QtWidgets import QApplication
+        from sc_copilot import desktop
+        app=QApplication.instance() or QApplication([])
+        with tempfile.TemporaryDirectory() as d, patch.object(desktop,'DATA',Path(d)):
+            w=desktop.Window();w.show();w.whisper_path.setText('local model')
+            with patch.object(w,'stop_wake',return_value=False),patch.object(w.recorder,'start') as start:
+                w.begin_recording();start.assert_not_called()
+            with patch.object(w,'stop_speech',return_value=False),patch.object(w.recorder,'start') as start:
+                w.begin_recording();start.assert_not_called()
+                w.start_noise_calibration();start.assert_not_called()
+            self.assertIsNone(w.recorder.stream)
+            w.close();app.processEvents()
