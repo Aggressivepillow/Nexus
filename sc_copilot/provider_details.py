@@ -169,7 +169,7 @@ def probe_providers(commodity, *, wiki=None, market=None):
     return '\n'.join(lines)
 
 
-def detail_coverage(kb, category, version=''):
+def detail_coverage(kb, category, version='', *, db=None):
     """Compare exact index identities with reviewed detail records, without network or writes."""
     if category not in DETAILS:
         raise ValueError('Unsupported detail category.')
@@ -205,8 +205,12 @@ def detail_coverage(kb, category, version=''):
                         raise ValueError('Detail version metadata mismatch; audit first.')
                     if tags:confirmed.add(str(ident))
         return found,confirmed
-    with kb.connect() as db:
-        db.execute('BEGIN')
+    if db is None:
+        with kb.connect() as connection:
+            connection.execute('BEGIN')
+            indexed,_=identities(connection,index)
+            acquired,confirmed=identities(connection,category)
+    else:
         indexed,_=identities(db,index)
         acquired,confirmed=identities(db,category)
     missing = sorted(indexed - acquired)
