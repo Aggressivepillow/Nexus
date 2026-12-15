@@ -15,6 +15,7 @@ def flight_fixture(path):
     flight_state=f.message_type.add(name='FlightState')
     instruments=f.message_type.add(name='Instruments')
     master=f.message_type.add(name='Master')
+    boost=f.message_type.add(name='Boost')
     gear=f.enum_type.add(name='VehicleComponentDeploymentState')
     mode=f.enum_type.add(name='VehicleMasterMode')
     for enum,stem,names in ((gear,'VEHICLE_COMPONENT_DEPLOYMENT_STATE_',('UNSPECIFIED','RETRACTED','DEPLOYING','DEPLOYED','RETRACTING')),(mode,'VEHICLE_MASTER_MODE_',('UNSPECIFIED','NAVIGATION','SCM','STEALTH'))):
@@ -28,13 +29,44 @@ def flight_fixture(path):
     add(flight,'instruments',3,11,'Instruments')
     add(flight_state,'is_landed',1,8)
     add(flight_state,'gear',2,14,'VehicleComponentDeploymentState')
+    add(flight_state,'vtol',3,14,'VehicleComponentDeploymentState')
+    add(flight_state,'transformation',4,14,'VehicleComponentDeploymentState')
     add(instruments,'hydrogen_fuel',2,2)
     add(instruments,'quantum_fuel',3,2)
     add(master,'mode',1,14,'VehicleMasterMode')
+    add(master,'spooled',2,8)
+    for name,tag in [('speed',1),('altitude',6),('radar_altitude',7),('vertical_speed_indicator',8),('atmospheric_density',9),('heading',10)]:add(instruments,name,tag,2)
+    add(instruments,'boost',5,11,'Boost')
+    add(boost,'engaged',1,8);add(boost,'output',2,2);add(boost,'reserves',3,2);add(boost,'critical',4,8)
     path.write_bytes(files.SerializeToString())
     return files
 
 class FlightFieldTests(unittest.TestCase):
+    def test_raw_instruments_and_deployment(self):
+        with tempfile.TemporaryDirectory() as d:
+            path=Path(d)/'flight.desc';flight_fixture(path)
+            cls,_=live.schema(path);frame=cls()
+            instruments=frame.vehicle.state.flight.instruments
+            instruments.speed=250.5;instruments.altitude=-12.5
+            instruments.heading=180;instruments.vertical_speed_indicator=-10
+            instruments.radar_altitude=float('inf');instruments.atmospheric_density=float('nan')
+            instruments.boost.engaged=True;instruments.boost.reserves=.5
+            frame.vehicle.state.flight.state.vtol=3
+            frame.vehicle.state.master_mode.spooled=True
+            projected=live.project(frame)
+            self.assertEqual(projected['speed_raw'],250.5)
+            self.assertEqual(projected['altitude_raw'],-12.5)
+            self.assertEqual(projected['heading_raw'],180)
+            self.assertEqual(projected['vertical_speed_indicator_raw'],-10)
+            self.assertEqual(projected['boost_reserves_raw'],.5)
+            self.assertTrue(projected['boost_engaged']);self.assertTrue(projected['quantum_spooled'])
+            self.assertIn('DEPLOYED',projected['vtol'])
+            self.assertNotIn('radar_altitude_raw',projected);self.assertNotIn('atmospheric_density_raw',projected)
+            state=compose(telemetry=('Receiving frames',projected,100),now=101)
+            self.assertEqual(state.get('speed_raw').value,250.5)
+            self.assertIn('units unverified',state.get('speed_raw').scope)
+            self.assertIsNone(state.get('boost_critical'))
+
     def test_compatible_fields_and_state_projection(self):
         with tempfile.TemporaryDirectory() as d:
             path=Path(d)/'flight.desc';flight_fixture(path)
