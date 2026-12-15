@@ -156,9 +156,10 @@ def cargo(obj):
 
 def profession(kb,job,ship):
     job=job.casefold()
-    if job not in PROFESSIONS:raise ValueError('Choose /jobs profession.')
-    role={'bounty':'combat','towing':'engineering','racing':'combat','hacking':'engineering','data running':'exploration'}.get(job,job)
-    lines=[f'{job.title()} operational plan (snapshot and player verification only).',PROFESSIONS[job],readiness(kb,ship,role)]
+    from .profession_workflow import WORKFLOWS,guide
+    if job not in WORKFLOWS:raise ValueError('Choose /profession-workflow profession.')
+    role={'bounty':'combat','towing':'engineering','racing':'combat','hacking':'engineering','data running':'exploration','trade':'hauling','boarding':'combat','base building':'engineering','insurance':'engineering','org operations':'engineering','seasonal events':'exploration'}.get(job,job)
+    lines=[f'{job.title()} operational plan (snapshot and player verification only).',guide(job),readiness(kb,ship,role)]
     lines.extend(PRACTICE.get(job, PRACTICE.get(role, ())))
     lines.append('Before departure: verify contract eligibility, equipment, cargo, fuel reserve, return access and crew. Record actual expenses and duration; use /mission-chain and /cargo-basket only with your confirmed inputs.')
     return '\n'.join(lines)
