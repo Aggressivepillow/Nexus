@@ -1,3 +1,3 @@
-Batch: local Voice Training workspace, microphone level and clipping metrics, bounded word error scoring and transcription timing; isolated training capture
-Source: d78b66c95fab4ce07eb53fd42acdf0825888ceb1
+Batch: correct frozen launcher tab assertion for Voice Training workspace; revalidate prior 650-test source batch
+Source: 57c0fa7bc54b7875ec950253e59b843165c24e84
 Expected regression tests: 650
