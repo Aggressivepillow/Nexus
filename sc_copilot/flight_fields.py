@@ -10,7 +10,15 @@ INSTRUMENTS='vehicle.state.flight.instruments.'
 STATE='vehicle.state.flight.state.'
 GEAR=('RETRACTED','DEPLOYING','DEPLOYED','RETRACTING')
 MODES=('NAVIGATION','SCM','STEALTH')
+POWER_SYSTEMS=('powerplants','engines','weapons','coolers','life_support','gravity_generators','sensors','shield_generators','shield_emitters')
+ANNUNCIATORS={'pwr':'power','wpn':'weapons','thr':'thrusters','shld':'shields','cool':'cooling','qdrv':'quantum_drive','radr':'radar','prox':'proximity','hit':'hit','misl':'missile'}
+ANNUNCIATOR_STATES=tuple('ANNUNCIATOR_STATE_'+s for s in ('NOMINAL','OFF','MINOR_FLASHING','MINOR_ON','MAJOR_FLASHING','MAJOR_ON'))
+ENGINEERING_FIELDS={
+    **{'power_'+key:('vehicle.state.power.'+key,'bool',()) for key in POWER_SYSTEMS},
+    **{'warning_'+name:('vehicle.state.annunciators.'+key,'enum',ANNUNCIATOR_STATES) for key,name in ANNUNCIATORS.items()},
+}
 FIELDS={
+    **ENGINEERING_FIELDS,
     'hydrogen_fuel_pct':(INSTRUMENTS+'hydrogen_fuel','fraction',()),
     'quantum_fuel_pct':(INSTRUMENTS+'quantum_fuel','fraction',()),
     'landing_gear':(STATE+'gear','enum',tuple('VEHICLE_COMPONENT_DEPLOYMENT_STATE_'+s for s in GEAR)),
