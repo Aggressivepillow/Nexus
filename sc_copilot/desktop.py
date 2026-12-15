@@ -2,7 +2,7 @@ import sys
 import time
 import threading
 from PySide6.QtCore import QThread, Signal, QTimer, QProcess, Qt
-from PySide6.QtGui import QShortcut, QKeySequence
+from PySide6.QtGui import QShortcut, QKeySequence, QTextCursor
 from PySide6.QtWidgets import (QApplication,QWidget,QVBoxLayout,QHBoxLayout,QPlainTextEdit,QLineEdit,QPushButton,QLabel,QFileDialog,QInputDialog,QCheckBox,QTabWidget,QComboBox,QSpinBox,QFormLayout,QSystemTrayIcon,QMenu,QStyle,QMessageBox,QScrollArea,QTableWidget,QTableWidgetItem,QHeaderView)
 from .core import DATA, Knowledge, Ollama, answer, NoRedirect
 from .intelligence import preferences, clear_preferences, PERSONAS
@@ -17,6 +17,24 @@ from .release import VERSION, check_release, diagnostic_report, import_verified_
 import json
 import importlib.util
 import urllib.request
+
+class BoundedOutput(QPlainTextEdit):
+    def __init__(self):
+        super().__init__()
+        from .resource_limits import MAX_DISPLAY_BLOCKS
+        self.setMaximumBlockCount(MAX_DISPLAY_BLOCKS)
+    def appendPlainText(self,text):
+        from .resource_limits import display_excerpt,MAX_DISPLAY_CHARS
+        super().appendPlainText(display_excerpt(text))
+        excess=self.document().characterCount()-1-MAX_DISPLAY_CHARS
+        if excess>0:
+            cursor=QTextCursor(self.document())
+            cursor.setPosition(0)
+            cursor.setPosition(excess,QTextCursor.MoveMode.KeepAnchor)
+            cursor.removeSelectedText()
+    def setPlainText(self,text):
+        from .resource_limits import display_excerpt
+        super().setPlainText(display_excerpt(text))
 
 class Worker(QThread):
     done = Signal(str)
@@ -116,8 +134,8 @@ class Window(QWidget):
         self.live_deck_status=QLabel('Experimental telemetry disabled.');self.live_deck_status.setWordWrap(True);layout.addWidget(self.live_deck_status)
         tabs=QTabWidget(); layout.addWidget(tabs)
         chat=QWidget(); tabs.addTab(chat,'Command deck'); cl=QVBoxLayout(chat)
-        self.output = QPlainTextEdit(); self.output.setReadOnly(True); cl.addWidget(self.output)
-        self.question = QLineEdit(); self.question.setPlaceholderText('Ask about Star Citizen…'); cl.addWidget(self.question)
+        self.output = BoundedOutput(); self.output.setReadOnly(True); cl.addWidget(self.output)
+        self.question = QLineEdit(); self.question.setMaxLength(33000); self.question.setPlaceholderText('Ask about Star Citizen…'); cl.addWidget(self.question)
         row=QHBoxLayout(); cl.addLayout(row); self.buttons=[]
         def button(parent,name,fn,busy=True):
             b=QPushButton(name); b.clicked.connect(fn); parent.addWidget(b)
@@ -235,7 +253,7 @@ class Window(QWidget):
         apply=QPushButton('Save settings'); apply.clicked.connect(self.save_settings); form.addRow(apply)
         form.addRow(QLabel('Windows speech uses the default device; optional neural speech supports selected output. Ctrl+Enter toggles recording within this app.'))
         diag=QWidget();diag_scroll=QScrollArea();diag_scroll.setWidgetResizable(True);diag_scroll.setWidget(diag);tabs.addTab(diag_scroll,'Diagnostics'); dl=QVBoxLayout(diag)
-        self.diagnostics=QPlainTextEdit(); self.diagnostics.setReadOnly(True); dl.addWidget(self.diagnostics)
+        self.diagnostics=BoundedOutput(); self.diagnostics.setReadOnly(True); dl.addWidget(self.diagnostics)
         button(dl,'Guided setup / readiness checklist',self.show_setup)
         button(dl,'Refresh diagnostics',self.check_health)
         button(dl,'Export privacy-minimal diagnostics',self.export_diagnostics)
@@ -432,7 +450,7 @@ class Window(QWidget):
         button(tl,'Start training recording',self.start_voice_training)
         button(tl,'Stop and score recording',self.finish_voice_training,False)
         button(tl,'Cancel training recording',self.cancel_voice_training,False)
-        self.training_result=QPlainTextEdit();self.training_result.setReadOnly(True);tl.addWidget(self.training_result)
+        self.training_result=BoundedOutput();self.training_result.setReadOnly(True);tl.addWidget(self.training_result)
         self.tabs=tabs
         self.tray=None
         if QSystemTrayIcon.isSystemTrayAvailable():
@@ -775,7 +793,7 @@ class Window(QWidget):
 
     def sample_resources(self):
         if self.closing:return
-        if not self.resource_monitor_enabled.isChecked() or self.resource_worker is not None or self.worker is not None or self.voice_worker is not None or self.recorder.stream is not None or self.wake_armed:return
+        if not self.resource_monitor_enabled.isChecked() or self.resource_worker is not None or self.reminder_worker is not None or self.worker is not None or self.voice_worker is not None or self.recorder.stream is not None or self.wake_armed:return
         from .resource_monitor import collect
         profile=preferences(self.kb);epoch=self.resource_epoch
         def operation():return json.dumps(collect())
@@ -1098,7 +1116,7 @@ class Window(QWidget):
         else:self.patch_timer.stop()
     def scheduled_patch_check(self):
         if self.closing:return
-        if not self.patch_schedule.isChecked() or time.monotonic()<self.next_patch_check:return
+        if not self.patch_schedule.isChecked() or time.monotonic()<self.next_patch_check or not self.idle_for_maintenance():return
         if self.worker is not None:return
         if self.wake_armed or self.recorder.stream is not None or (self.voice_worker and self.voice_worker.isRunning()):return
         self.next_patch_check=time.monotonic()+self.patch_interval.value()*3600
@@ -1901,7 +1919,7 @@ class Window(QWidget):
     def cancel_delta(self):
         self.delta_timer.stop();self.pending_delta=None;self.diagnostics.setPlainText('Queued delta cancelled. Already running operations are not interrupted.')
     def idle_for_maintenance(self):
-        return not (self.closing or not self.isVisible() or self.worker is not None or self.watcher or self.live_worker is not None or self.peer_workers or self.reminder_worker is not None or self.wake_armed or self.conversation_deadline>time.monotonic() or self.recorder.stream is not None or self.voice_worker is not None or self.question.text().strip() or self.speech.state()!=QProcess.ProcessState.NotRunning or (self.neural and self.neural.active) or self.dialogue_queue)
+        return not (self.closing or not self.isVisible() or self.worker is not None or self.resource_worker is not None or self.watcher or self.live_worker is not None or self.peer_workers or self.reminder_worker is not None or self.wake_armed or self.conversation_deadline>time.monotonic() or self.recorder.stream is not None or self.voice_worker is not None or self.question.text().strip() or self.speech.state()!=QProcess.ProcessState.NotRunning or (self.neural and self.neural.active) or self.dialogue_queue)
     def apply_queued_delta(self):
         if self.pending_delta is None or not self.idle_for_maintenance():return
         path,digest=self.pending_delta
@@ -2223,7 +2241,7 @@ class Window(QWidget):
         else:self.reminder_timer.stop()
     def check_local_reminders(self):
         if self.closing:return
-        if not self.local_reminders.isChecked() or self.worker is not None or self.reminder_worker is not None or self.recorder.stream is not None or self.wake_armed or self.voice_worker is not None:return
+        if not self.local_reminders.isChecked() or self.resource_worker is not None or self.worker is not None or self.reminder_worker is not None or self.recorder.stream is not None or self.wake_armed or self.voice_worker is not None:return
         from .completion import local_notices
         session=self.reminder_session
         self.reminder_worker=Worker(lambda:json.dumps(local_notices(self.kb),ensure_ascii=False))
