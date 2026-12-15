@@ -1,3 +1,3 @@
-Batch: continuous-frame condition change detection, low threshold crossings, bounded notices and stream-reset invalidation
-Source: 627564d7ffbd168e2af7680d3d3d5c395ff347d5
-Expected regression tests: 561
+Batch: debounced observation state transitions, bounded session history, identity and source-gap invalidation
+Source: c8ec8b940b98c6a2be880def0688a836f2fb446c
+Expected regression tests: 565
