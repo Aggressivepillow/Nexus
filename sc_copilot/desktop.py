@@ -883,7 +883,7 @@ class Window(QWidget):
         state=self.game_observations()
         parts=[]
         for item in state.observations:
-            if item.field in ('process','build','ship_class','shield_pct','hull_pct','hydrogen_fuel_pct','quantum_fuel_pct','landing_gear','landed','master_mode','speed_raw','altitude_raw','heading_raw','quantum_spooled','boost_critical'):
+            if item.field in ('process','build','ship_class','shield_pct','hull_pct','hydrogen_fuel_pct','quantum_fuel_pct','landing_gear','landed','master_mode','speed_raw','altitude_raw','heading_raw','quantum_spooled','boost_critical','actor_locomotion','actor_crew_role'):
                 parts.append(f'{item.field}: {item.value} ({item.source})')
         self.overlay_text.setText('Recognized observations; verify in game.\n'+('\n'.join(parts) if parts else 'No fresh recognized observations.'))
 
