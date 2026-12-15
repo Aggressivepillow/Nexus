@@ -26,8 +26,8 @@ class ConsolidationTests(unittest.TestCase):
         for p in root.glob('*.py'):
             if p.name=='planner_catalog.py':continue
             strings.update(n.value for n in ast.walk(ast.parse(p.read_text(encoding='utf-8'))) if isinstance(n,ast.Constant) and isinstance(n.value,str))
-        self.assertEqual(len(ENTRIES),191)
-        self.assertEqual(len({e.verb for e in ENTRIES}),191)
+        self.assertEqual(len(ENTRIES),192)
+        self.assertEqual(len({e.verb for e in ENTRIES}),192)
         self.assertTrue(all(e.verb in strings for e in ENTRIES))
         self.assertEqual(len(CATEGORIES),7)
         counts=Counter(e.effect for e in ENTRIES)
