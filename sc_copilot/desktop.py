@@ -31,13 +31,16 @@ class Watcher(QThread):
     state = Signal(str)
     alert = Signal(str)
     observed = Signal(str,str)
+    structured = Signal(object)
     def __init__(self,path):
         super().__init__(); self.monitor=LogMonitor(path)
     def run(self):
-        ticks=0; process='unknown'; gate=NoticeGate()
+        from .game_state import LogState
+        ticks=0; process='unknown'; process_received=0; gate=NoticeGate()
         while not self.isInterruptionRequested():
-            if ticks%10==0: process=process_status()
+            if ticks%10==0: process=process_status();process_received=time.monotonic()
             events=self.monitor.poll()
+            self.structured.emit(LogState(time.monotonic(),process,process_received,self.monitor.status,self.monitor.generation,self.monitor.build,self.monitor.version,self.monitor.session,self.monitor.last_change))
             self.state.emit('Process: '+process+'; '+self.monitor.summary())
             for event in events:
                 self.observed.emit(event.kind,event.value)
@@ -58,6 +61,7 @@ class Window(QWidget):
         self.transcript_gate=TranscriptGate();self.transcription_generation=None
         self.dialogue_queue=[]; self.dialogue_deadline=0
         self.context = 'Monitoring disabled.'
+        self.log_observation=None
         from .live_telemetry import LiveState
         self.live_state=LiveState();self.live_worker=None;self.live_stop=None
         self.live_timer=QTimer(self);self.live_timer.setInterval(1000);self.live_timer.timeout.connect(self.refresh_live_status)
@@ -1681,8 +1685,10 @@ class Window(QWidget):
     def start_watch(self,path):
         if self.worker is not None:return
         if not self.stop_watch(): return
-        self.watcher=Watcher(path); self.watcher.state.connect(self.update_context); self.watcher.alert.connect(self.show_alert); self.watcher.observed.connect(self.record_event); self.watcher.start()
+        self.watcher=Watcher(path); self.watcher.state.connect(self.update_context); self.watcher.structured.connect(self.update_log_observation); self.watcher.alert.connect(self.show_alert); self.watcher.observed.connect(self.record_event); self.watcher.start()
         self.output.appendPlainText('Read-only monitor started. Initial history does not produce notifications.')
+    def update_log_observation(self,state):
+        if self.sender() is self.watcher:self.log_observation=state
     def update_context(self,state):
         if self.sender() is self.watcher:
             self.context=state; self.status.setText(state[:500]); self.overlay_text.setText(state[:500])
@@ -1736,7 +1742,7 @@ class Window(QWidget):
             if not self.watcher.wait(6500):
                 self.output.appendPlainText('Monitor is still stopping; try again.'); return False
             self.watcher=None
-        self.context='Monitoring disabled.'; self.status.setText(self.context); self.overlay_text.setText(self.context)
+        self.log_observation=None;self.context='Monitoring disabled.'; self.status.setText(self.context); self.overlay_text.setText(self.context)
         return True
     def clear(self):
         if self.worker is not None or self.voice_worker is not None or self.recorder.stream is not None or self.reminder_worker is not None:
