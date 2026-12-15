@@ -51,7 +51,7 @@ class SessionMonitor:
         self._lock=Lock();self._rows=deque(maxlen=limit);self._level=0;self._healthy=0;self._key=None
     def add(self,sample,profile,*,now=None):
         level,reasons=pressure(sample,profile)
-        key=tuple(profile.get(k,'') for k in ('gpu_adapter','gpu_bound','ram_reserve','vram_reserve','workload'))
+        key=tuple(profile.get(k,'') for k in ('gpu_adapter','gpu_bound','ram_reserve','vram_reserve','vram_total','workload'))
         stamp=time.monotonic() if now is None else now
         with self._lock:
             if key!=self._key:self._level=0;self._healthy=0;self._rows.clear();self._key=key
@@ -69,7 +69,7 @@ class SessionMonitor:
             return {'level':self._level,'reasons':reasons,'samples':len(self._rows)}
     def latest(self,profile,*,max_age=15,now=None):
         stamp=time.monotonic() if now is None else now
-        key=tuple(profile.get(k,'') for k in ('gpu_adapter','gpu_bound','ram_reserve','vram_reserve','workload'))
+        key=tuple(profile.get(k,'') for k in ('gpu_adapter','gpu_bound','ram_reserve','vram_reserve','vram_total','workload'))
         with self._lock:
             if not self._rows or key!=self._key:return None
             row=self._rows[-1]
