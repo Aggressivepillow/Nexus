@@ -1,3 +1,3 @@
-Batch: documented door, lock and light indicators, read-only access review and fresh-frame transition tests
-Source: 0d58486aef9a86a6c185723c10ad008ac49745e2
-Expected regression tests: 591
+Batch: weapon entry and explicit readiness counts, preset index, decoy/noise inventory, descriptor inspection and desktop review
+Source: 17c509432cc3a05be5b275d54b64dce3f70c7bdd
+Expected regression tests: 594
