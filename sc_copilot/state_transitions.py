@@ -5,7 +5,7 @@ import math
 from .flight_fields import FIELDS as FLIGHT_FIELDS,valid
 from .fuel_advisor import band
 
-FLIGHT_TRANSITIONS=('hydrogen_fuel_pct','quantum_fuel_pct','landing_gear','landed','master_mode')
+FLIGHT_TRANSITIONS=('hydrogen_fuel_pct','quantum_fuel_pct','landing_gear','landed','master_mode','vtol','transformation','quantum_spooled','boost_engaged','boost_critical')
 VEHICLE_FIELDS=('shield_pct','hull_pct',*FLIGHT_TRANSITIONS)
 FIELDS=('process','build','ship_class',*VEHICLE_FIELDS)
 THRESHOLDS={'shield_pct':25,'hull_pct':50}
@@ -33,7 +33,7 @@ def project(state):
             elif field.endswith('_fuel_pct'):values[field]=band(item.value)
             else:values[field]=str(item.value)
         else:values[field]=str(item.value)
-    values['telemetry availability']='recognized fields' if any(state.get(f) is not None for f in TELEMETRY_FIELDS) else 'no recognized fields'
+    values['telemetry availability']='recognized fields' if any(state.get(f) is not None for f in ('ship_class','shield_pct','hull_pct',*FLIGHT_FIELDS)) else 'no recognized fields'
     values['log availability']='readable' if state.log_status=='readable' else 'unavailable or stale'
     return values
 
