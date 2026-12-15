@@ -1,2 +1,2 @@
-Batch: bounded verified snapshot preview, backup-first local verified replacement, recovery guidance, five regression tests
-Expected regression tests: 815
+Batch: non-recording voice configuration diagnostic, exact audio selection preservation, idle audio probe guard, five regression tests
+Expected regression tests: 820
