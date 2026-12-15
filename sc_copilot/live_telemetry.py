@@ -76,6 +76,8 @@ def inspect_schema(path):
     lines.extend(f'{key}: {"structurally compatible" if ok else "missing/incompatible"}' for key,ok in zip(('weapon entries','countermeasure entries','weapon preset index'),equipment_coverage(cls.DESCRIPTOR)))
     from .actor_fields import coverage as actor_coverage
     lines.extend(f'{key}: {"structurally compatible" if ok else "missing/incompatible"}' for key,ok in actor_coverage(cls.DESCRIPTOR))
+    from .gameplay_events import compatible as events_compatible
+    lines.append('gameplay events: '+('structurally compatible' if events_compatible(cls.DESCRIPTOR) else 'missing/incompatible'))
     return '\n'.join(lines)
 
 
@@ -114,7 +116,7 @@ def sample(path,*,seconds=5):
 
 class LiveState:
     """Thread-safe session-only latest frame, never combines distinct observations."""
-    def __init__(self,*,condition_alerts=False,fuel_alerts=False,engineering_alerts=False,survival_alerts=False):
+    def __init__(self,*,condition_alerts=False,fuel_alerts=False,engineering_alerts=False,survival_alerts=False,gameplay_events=False):
         import threading
         from .condition_events import Detector
         self.lock=threading.Lock()
@@ -125,13 +127,16 @@ class LiveState:
         self.engineering_tracker=EngineeringTracker() if engineering_alerts else None
         from .survival_advisor import Tracker as SurvivalTracker
         self.survival_tracker=SurvivalTracker() if survival_alerts else None
+        from .gameplay_events import Tracker as EventTracker
+        self.event_tracker=EventTracker() if gameplay_events else None
         self.condition_pending={};self.condition_last={}
         self.values={};self.received=None;self.status='Not connected'
 
-    def update(self,values,now=None):
+    def update(self,values,now=None,*,events=()):
         with self.lock:
             self.values=dict(values);self.received=time.monotonic() if now is None else now
             self.status='Receiving frames'
+            if self.event_tracker is not None:self.event_tracker.update(events,self.received)
             if self.fuel_tracker is not None:self.fuel_tracker.update(self.values,self.received)
             if self.engineering_tracker is not None:self.engineering_tracker.update(self.values,self.received)
             if self.survival_tracker is not None:self.survival_tracker.update(self.values,self.received)
@@ -174,10 +179,23 @@ class LiveState:
             if self.survival_tracker is None:return ()
             return self.survival_tracker.drain(self.values,self.received,time.monotonic() if now is None else now)
 
+    def drain_gameplay_events(self,now=None):
+        with self.lock:
+            return self.event_tracker.drain(time.monotonic() if now is None else now) if self.event_tracker is not None else ()
+
+    def review_gameplay_events(self,now=None):
+        with self.lock:
+            return self.event_tracker.report(time.monotonic() if now is None else now) if self.event_tracker is not None else 'Gameplay event tracking not enabled for this session.'
+
+    def clear_gameplay_events(self):
+        with self.lock:
+            if self.event_tracker is not None:self.event_tracker.clear()
+
     def clear(self,status):
         with self.lock:
             self.values={};self.received=None;self.status=status
             self.condition_pending.clear()
+            if self.event_tracker is not None:self.event_tracker.reset_stream()
             if self.detector is not None:self.detector.reset()
             if self.fuel_tracker is not None:self.fuel_tracker.reset()
             if self.engineering_tracker is not None:self.engineering_tracker.reset()
@@ -221,7 +239,8 @@ def monitor(path,stop,state,*,max_seconds=3600,history=None):
                         count+=1
                         # An empty frame invalidates the previous frame's fields.
                         values=project(frame)
-                        now=time.monotonic();state.update(values,now)
+                        from .gameplay_events import project as project_events
+                        now=time.monotonic();state.update(values,now,events=project_events(frame,present) if state.event_tracker is not None else ())
                         if history is not None and now-last_record>=10:
                             retained={k:v for k,v in values.items() if k in ('ship_class','shield_pct','hull_pct')}
                             if retained:
