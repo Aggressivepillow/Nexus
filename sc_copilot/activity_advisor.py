@@ -47,6 +47,25 @@ def event_advice(events,now):
         result.append(LABELS[event.kind]+' receipt (identity/current state unknown). '+EVENT_ADVICE[event.kind])
     return tuple(result)
 
+
+def correlated_guidance(state):
+    """Combine fresh flags without inferring causality or unique actor/ship identity."""
+    findings=[]
+    mode=read(state,'actor_locomotion')
+    air=read(state,'environment_breathable')
+    hull=value(state,'hull_pct')
+    shield=value(state,'shield_pct')
+    from .condition_events import THRESHOLDS
+    low_fuel=any(band(value(state,field)) in ('low','critical')
+                 for field in ('hydrogen_fuel_pct','quantum_fuel_pct'))
+    if mode=='ACTOR_LOCOMOTION_STATE_EVA' and air is False:
+        findings.append('EVA and non-breathable atmosphere flags co-reported: prioritize checking suit oxygen and a return route in game.')
+    if hull is not None and hull<=THRESHOLDS['hull_pct'] and low_fuel:
+        findings.append('Low hull and fuel readings co-reported: verify repair and refueling options before committing to further travel.')
+    if hull is not None and shield is not None and hull<=THRESHOLDS['hull_pct'] and shield<=THRESHOLDS['shield_pct']:
+        findings.append('Low hull and shield readings co-reported: verify vehicle condition and consider disengaging if appropriate.')
+    return tuple(findings)
+
 def compact_context(state):
     """Bound the leading context so live observations survive prompt clipping."""
     parts=['Unified game observations (experimental; verify in game).']
@@ -57,4 +76,5 @@ def compact_context(state):
         item=state.get(field)
         if item is not None and item.source=='experimental local telemetry':parts.append(field+': '+str(item.value))
     parts.append(activity(state))
+    parts.extend(correlated_guidance(state))
     return '\n'.join(parts)
