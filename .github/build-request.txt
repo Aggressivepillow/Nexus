@@ -1,2 +1,2 @@
-Batch: responsive two-stack Settings layout, compact labels, narrow-window fallback, retained persistent Save and font control; expanded desktop regression
+Batch: fix verbosity note wrapping and give Diagnostics independent resizable output and action panes; extend desktop regression
 Expected regression tests: 823
