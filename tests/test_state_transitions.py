@@ -48,3 +48,32 @@ class TransitionTests(unittest.TestCase):
         tracker.update(log(4,2,'12345678'),4)
         events=tracker.update(log(5,2,'12345678'),5)
         self.assertEqual([(e.field,e.current) for e in events],[('build','12345678')])
+
+
+    def test_flight_transitions_require_distinct_frames(self):
+        tracker=Tracker()
+        def flight(received,now,gear,mode,fuel,landed=None):
+            values={'ship_class':'Example','landing_gear':'VEHICLE_COMPONENT_DEPLOYMENT_STATE_'+gear,
+                    'master_mode':'VEHICLE_MASTER_MODE_'+mode,'hydrogen_fuel_pct':fuel}
+            if landed is not None:values['landed']=landed
+            return compose(telemetry=('Receiving frames',values,received),now=now)
+        tracker.update(flight(1,1,'DEPLOYED','SCM',80,True),1)
+        tracker.update(flight(2,2,'RETRACTED','NAVIGATION',19,False),2)
+        self.assertFalse(tracker.update(flight(2,3,'RETRACTED','NAVIGATION',19,False),3))
+        events=tracker.update(flight(4,4,'RETRACTED','NAVIGATION',19,False),4)
+        self.assertEqual({(e.field,e.current) for e in events},{
+            ('landing_gear','VEHICLE_COMPONENT_DEPLOYMENT_STATE_RETRACTED'),
+            ('master_mode','VEHICLE_MASTER_MODE_NAVIGATION'),
+            ('hydrogen_fuel_pct','low'),('landed','False')})
+        tracker.update(flight(5,5,'RETRACTED','NAVIGATION',19),5)
+        events=tracker.update(flight(6,6,'RETRACTED','NAVIGATION',19),6)
+        self.assertEqual([(e.field,e.current) for e in events],[('landed','unknown')])
+
+    def test_new_ship_class_resets_flight_baseline(self):
+        tracker=Tracker()
+        def fuel(now,ship,amount):
+            return compose(telemetry=('Receiving frames',{'ship_class':ship,'quantum_fuel_pct':amount},now),now=now)
+        tracker.update(fuel(1,'Example',80),1)
+        tracker.update(fuel(2,'Other',8),2)
+        events=tracker.update(fuel(3,'Other',8),3)
+        self.assertEqual([(e.field,e.current) for e in events],[('ship_class','Other')])
