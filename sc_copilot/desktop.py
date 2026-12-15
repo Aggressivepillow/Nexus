@@ -263,7 +263,8 @@ class Window(QWidget):
         button(dl,'Refresh diagnostics',self.check_health)
         button(dl,'Export privacy-minimal diagnostics',self.export_diagnostics)
         button(dl,'Check for stable app release (internet)',lambda:self.run_job(check_release,self.diagnostics.setPlainText))
-        button(dl,'Import verified knowledge update',self.verified_import)
+        button(dl,'Preview verified snapshot (no changes)',self.preview_snapshot)
+        button(dl,'Import verified knowledge update (creates recovery copy)',self.verified_import)
         button(dl,'Download verified HTTPS snapshot',self.download_knowledge)
         button(dl,'Check selected local model',self.check_model)
         button(dl,'Export category fingerprints',self.export_manifest)
@@ -2147,16 +2148,31 @@ class Window(QWidget):
             try:return f"Delta applied: {apply_delta(self.kb,path,digest.strip())} replacement records."
             except ValueError as exc:return str(exc)
         self.run_job(work,self.diagnostics.setPlainText)
-    def verified_import(self):
-        path,_=QFileDialog.getOpenFileName(self,'Select a trusted knowledge snapshot','','Knowledge (*.zip *.json)')
+    def preview_snapshot(self):
+        from .snapshot_review import preview
+        path,_=QFileDialog.getOpenFileName(self,'Review trusted knowledge snapshot','','Knowledge (*.zip *.json)')
         if not path:return
-        digest,ok=QInputDialog.getText(self,'Verify snapshot','SHA-256 from a trusted source:')
+        digest,ok=QInputDialog.getText(self,'Verify snapshot','Independently trusted SHA-256:')
         if not ok:return
-        if QMessageBox.question(self,'Replace knowledge?','Replace the current knowledge records? Chat, profile and inventory remain.')!=QMessageBox.StandardButton.Yes:return
         def work():
-            try: return f'Verified snapshot imported: {import_verified_snapshot(self.kb,path,digest.strip())} records.'
-            except ValueError as exc:return str(exc)
+            try:return preview(self.kb,path,digest.strip())
+            except (ValueError,OSError) as exc:return 'Snapshot preview failed: '+str(exc)[:500]
         self.run_job(work,self.diagnostics.setPlainText)
+
+    def verified_import(self):
+        from .snapshot_review import replace
+        path,_=QFileDialog.getOpenFileName(self,'Select the reviewed trusted knowledge snapshot','','Knowledge (*.zip *.json)')
+        if not path:return
+        digest,ok=QInputDialog.getText(self,'Verify snapshot','Same independently trusted SHA-256 used for preview:')
+        if not ok:return
+        if QMessageBox.question(self,'Replace knowledge?','Replace all current knowledge and category rollback history? A complete private database recovery copy will be created first. Import retains player records; full recovery restores them to backup time. Preview the snapshot first if not already reviewed.',QMessageBox.StandardButton.Yes|QMessageBox.StandardButton.No,QMessageBox.StandardButton.No)!=QMessageBox.StandardButton.Yes:return
+        if self.pending_delta is not None or self.pending_acquisition is not None:
+            self.diagnostics.setPlainText('Cancel queued knowledge updates before full replacement.');return
+        def work():
+            try:return replace(self.kb,path,digest.strip())
+            except (ValueError,OSError) as exc:return 'Snapshot import failed: '+str(exc)[:500]
+        self.run_job(work,self.diagnostics.setPlainText)
+
     def check_health(self):
         def work():
             with self.kb.connect() as db: count=db.execute('SELECT count(*) FROM records').fetchone()[0]
