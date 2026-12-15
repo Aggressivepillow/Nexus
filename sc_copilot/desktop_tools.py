@@ -91,7 +91,7 @@ def validate_db(db):
         raise ValueError('Unexpected knowledge columns')
     # Old backups may omit these optional tables, but present tables must match
     # the privacy/session contract, including no hidden/generated columns.
-    for table,expected in [('history',['id','question','answer']),('preferences',['key','value']),('conversation_scope',['id','floor'])]:
+    for table,expected in [('history',['id','question','answer']),('preferences',['key','value']),('conversation_scope',['id','floor']),('memory_generation',['id','token'])]:
         if table not in types and table!='history':continue
         columns=db.execute('PRAGMA table_xinfo('+table+')').fetchall()
         if types.get(table)!='table' or [r[1] for r in columns]!=expected or any(r[6]!=0 for r in columns) or columns[0][5]!=1:
@@ -102,6 +102,10 @@ def validate_db(db):
     if 'conversation_scope' in types:
         if db.execute("SELECT 1 FROM conversation_scope WHERE id IS NULL OR id<>1 OR typeof(floor)<>'integer' OR floor<0 LIMIT 1").fetchone():
             raise ValueError('Invalid restored conversation scope')
+    if 'memory_generation' in types:
+        for ident,token in db.execute('SELECT id,token FROM memory_generation'):
+            if ident!=1 or not isinstance(token,str) or not re.fullmatch(r'[0-9a-f]{32}',token):
+                raise ValueError('Invalid restored memory generation')
     if db.execute('PRAGMA quick_check').fetchall()!=[('ok',)]:raise ValueError('SQLite integrity check failed')
 
 
@@ -181,6 +185,11 @@ def restore(kb,path,expected):
             source.execute('BEGIN IMMEDIATE')
             try:source.execute("INSERT INTO records(records) VALUES('integrity-check')")
             finally:source.rollback()
+            # A restored backup must never revive an old in-flight answer token.
+            from .memory_state import advance
+            with source:
+                source.execute('BEGIN IMMEDIATE')
+                advance(source)
             # Preserve a recoverable copy before replacing current state.
             recovery=kb.path.with_name('pre-restore-'+str(time.time_ns())+'.sqlite')
             report=backup(kb,recovery)
