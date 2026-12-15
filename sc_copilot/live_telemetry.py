@@ -115,15 +115,19 @@ class LiveState:
                 for field in tuple(self.condition_pending):
                     if field not in self.detector.previous:self.condition_pending.pop(field,None)
 
-    def drain_condition_events(self,now=None):
-        now=time.monotonic() if now is None else now
+    def condition_batch(self,now=None):
+        """Drain admitted events and copy the corresponding latest frame atomically."""
         with self.lock:
+            now=time.monotonic() if now is None else now
             events=[]
             for field,event in self.condition_pending.items():
                 if 0<=now-event.received<=3 and now-self.condition_last.get(field,-math.inf)>=15:
                     events.append(event);self.condition_last[field]=now
             self.condition_pending.clear()
-            return tuple(events)
+            return tuple(events),(self.status,dict(self.values),self.received),now
+
+    def drain_condition_events(self,now=None):
+        return self.condition_batch(now)[0]
 
     def clear(self,status):
         with self.lock:
