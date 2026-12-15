@@ -1,0 +1,59 @@
+"""Experimental community-documented flight fields. Never infer absent proto3 defaults.
+References:
+https://github.com/Sokren/sc-telemetry-deck/blob/main/docs/api/game-telemetry-api.md
+https://gist.github.com/zolij/5191b9c4ca28c6b476bb679dca34e2a9
+Fuel fractions are community-observed; units and availability require in-game verification.
+"""
+import math
+
+INSTRUMENTS='vehicle.state.flight.instruments.'
+STATE='vehicle.state.flight.state.'
+GEAR=('RETRACTED','DEPLOYING','DEPLOYED','RETRACTING')
+MODES=('NAVIGATION','SCM','STEALTH')
+FIELDS={
+    'hydrogen_fuel_pct':(INSTRUMENTS+'hydrogen_fuel','fraction',()),
+    'quantum_fuel_pct':(INSTRUMENTS+'quantum_fuel','fraction',()),
+    'landing_gear':(STATE+'gear','enum',tuple('VEHICLE_COMPONENT_DEPLOYMENT_STATE_'+s for s in GEAR)),
+    'landed':(STATE+'is_landed','bool',()),
+    'master_mode':('vehicle.state.master_mode.mode','enum',tuple('VEHICLE_MASTER_MODE_'+s for s in MODES)),
+}
+
+def descriptor_at(descriptor,path):
+    from google.protobuf.descriptor import FieldDescriptor as F
+    parts=path.split('.')
+    for i,name in enumerate(parts):
+        field=descriptor.fields_by_name.get(name)
+        if field is None or field.is_repeated:return None
+        if i==len(parts)-1:return field
+        if field.type!=F.TYPE_MESSAGE:return None
+        descriptor=field.message_type
+
+def compatible(field,kind,names):
+    from google.protobuf.descriptor import FieldDescriptor as F
+    if field is None:return False
+    if kind=='fraction':return field.type in (F.TYPE_FLOAT,F.TYPE_DOUBLE)
+    if kind=='bool':return field.type==F.TYPE_BOOL
+    return field.type==F.TYPE_ENUM and all(n in field.enum_type.values_by_name for n in names)
+
+def valid(key,value):
+    _,kind,names=FIELDS[key]
+    if kind=='fraction':return type(value) in (int,float) and math.isfinite(value) and 0<=value<=100
+    if kind=='bool':return type(value) is bool
+    return isinstance(value,str) and value in names
+
+def project(frame,present):
+    result={}
+    for key,(path,kind,names) in FIELDS.items():
+        field=descriptor_at(frame.DESCRIPTOR,path)
+        if not compatible(field,kind,names):continue
+        value=present(frame,path)
+        if kind=='fraction' and type(value) in (int,float) and math.isfinite(value) and 0<=value<=1:
+            result[key]=round(value*100,4)
+        elif kind=='bool' and type(value) is bool:result[key]=value
+        elif kind=='enum' and type(value) is int:
+            member=field.enum_type.values_by_number.get(value)
+            if member is not None and member.name in names:result[key]=member.name
+    return result
+
+def coverage(descriptor):
+    return tuple((key,compatible(descriptor_at(descriptor,path),kind,names)) for key,(path,kind,names) in FIELDS.items())
