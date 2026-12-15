@@ -1,3 +1,3 @@
-Batch: conservative recognition uncertainty diagnostics, manual review of flagged voice transcripts, training diagnostics and validation tests
-Source: 6790e8d5a4c1e71cf8f1b66612b48558d3dae784
-Expected regression tests: 667
+Batch: supervised voice correction proposals from bounded training differences and optional manual everyday transcript review; explicit approval and profile save
+Source: e6fa719c0a1d3cbcf0413547aa33ebf4c77b7b5d
+Expected regression tests: 671
