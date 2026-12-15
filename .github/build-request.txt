@@ -1,2 +1,2 @@
-Batch: scheduled refresh cross-instance coordination, provider-specific persistent cooldowns, failure cleanup and five regressions
-Expected regression tests: 758
+Batch: fix Windows coordination fixture connection cleanup; consolidated bounded knowledge quality and acquisition review, shared archive read transaction, five regressions
+Expected regression tests: 763
