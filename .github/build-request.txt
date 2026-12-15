@@ -1,2 +1,2 @@
-Batch: ordered first-run setup, detailed Whisper folder readiness, structured planner input gate, three native graphical forms, user guide and five regressions
+Batch: correct legacy Whisper setup fixture to use nonempty synthetic files; preserve strengthened validation and all usability improvements
 Expected regression tests: 802
