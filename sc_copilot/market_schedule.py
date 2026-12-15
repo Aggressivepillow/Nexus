@@ -16,7 +16,9 @@ def selection(text):
 
 def refresh(kb,names,*,fetcher=None,pause=.5):
     from .market import fetch_prices
-    fetcher=fetcher or fetch_prices
+    from .provider_retry import RetryBudget,RateLimited
+    retry=RetryBudget()
+    fetcher=fetcher or (lambda name:fetch_prices(name,retry=retry))
     names=selection(names) if isinstance(names,str) else validate_names(names,MAX_COMMODITIES)
     lines=['UEX market refresh: community reports, not confirmed live server prices.']
     successful=0
@@ -30,6 +32,9 @@ def refresh(kb,names,*,fetcher=None,pause=.5):
             report=save_quotes(kb,commodity,rows,now=started)
             successful+=1
             lines.append(commodity+': '+report)
+        except RateLimited:
+            lines.append(commodity+': provider rate limited; prior cache retained; remaining requests deferred.')
+            break
         except (OSError,ValueError) as exc:
             lines.append(commodity+': refresh failed ('+type(exc).__name__+'); prior cache retained.')
     return '\n'.join(lines+[f'{successful}/{len(names)} commodities refreshed. Retrieval TTL 60 minutes; report age and patch still require verification.'])
