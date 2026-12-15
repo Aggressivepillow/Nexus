@@ -2,8 +2,14 @@
 from dataclasses import dataclass
 import math
 
-FIELDS=('process','build','ship_class','shield_pct','hull_pct')
+from .flight_fields import FIELDS as FLIGHT_FIELDS,valid
+from .fuel_advisor import band
+
+FLIGHT_TRANSITIONS=('hydrogen_fuel_pct','quantum_fuel_pct','landing_gear','landed','master_mode')
+VEHICLE_FIELDS=('shield_pct','hull_pct',*FLIGHT_TRANSITIONS)
+FIELDS=('process','build','ship_class',*VEHICLE_FIELDS)
 THRESHOLDS={'shield_pct':25,'hull_pct':50}
+TELEMETRY_FIELDS=('ship_class',*VEHICLE_FIELDS)
 
 @dataclass(frozen=True)
 class Transition:
@@ -22,8 +28,12 @@ def project(state):
         if item is None:values[field]='unknown'
         elif field in THRESHOLDS:
             values[field]='low' if item.value<=THRESHOLDS[field] else 'above advisory threshold'
+        elif field in FLIGHT_FIELDS:
+            if not valid(field,item.value):values[field]='unknown'
+            elif field.endswith('_fuel_pct'):values[field]=band(item.value)
+            else:values[field]=str(item.value)
         else:values[field]=str(item.value)
-    values['telemetry availability']='recognized fields' if any(state.get(f) is not None for f in ('ship_class','shield_pct','hull_pct')) else 'no recognized fields'
+    values['telemetry availability']='recognized fields' if any(state.get(f) is not None for f in TELEMETRY_FIELDS) else 'no recognized fields'
     values['log availability']='readable' if state.log_status=='readable' else 'unavailable or stale'
     return values
 
@@ -47,9 +57,9 @@ class Tracker:
             self.ship=values['ship_class'];self.generation=state.generation
             return ()
         self.last=now
-        # Do not compare condition bands across different or unknown classes.
+        # Do not compare vehicle observations across different or unknown classes.
         if values['ship_class']!=self.ship or values['ship_class']=='unknown':
-            for field in THRESHOLDS:
+            for field in VEHICLE_FIELDS:
                 self.stable[field]=values[field];self.pending.pop(field,None)
         self.ship=values['ship_class']
         # A changed log generation is not evidence of a new build.
@@ -62,8 +72,12 @@ class Tracker:
             if value==previous:self.pending.pop(field,None);continue
             pending=self.pending.get(field)
             if pending is None or pending[0]!=value:
-                self.pending[field]=(value,now);continue
+                self.pending[field]=(value,now,state.telemetry_received);continue
             if now-pending[1]<1:continue
+            # A second UI poll of a cached frame is not independent evidence.
+            if field in TELEMETRY_FIELDS and value!='unknown':
+                stamp=state.telemetry_received
+                if stamp is None or pending[2] is None or stamp<=pending[2]:continue
             self.stable[field]=value;self.pending.pop(field,None)
             events.append(Transition(field,previous,value,now))
         return tuple(events)
