@@ -72,10 +72,11 @@ def compare(kb,obj,*,now=None):
     data=strict_small_json(quote[1])
     if not isinstance(data,list) or len(data)>500:raise ValueError('Invalid cached report set.')
     # Keep all observations of the selected exact names, so conflicts cannot be cherry-picked.
-    selected=[r for r in data if isinstance(r,dict) and r.get('terminal_name') in (p['buy_terminal'],p['sell_terminal'])]
+    terminal_keys={p['buy_terminal'].casefold(),p['sell_terminal'].casefold()}
+    selected=[r for r in data if isinstance(r,dict) and isinstance(r.get('terminal_name'),str) and r['terminal_name'].strip().casefold() in terminal_keys]
     # Prevent reverse-direction results from obscuring the exact intended pair.
     options,conflicts=spread_candidates(selected,p['commodity'],p['patch'],p['cargo'],p['budget']-fixed,p['trade_fee'],now=now,max_age=p['quote_age']*60)
-    trades=[r for r in options if r[1]==p['buy_terminal'] and r[2]==p['sell_terminal']]
+    trades=[r for r in options if r[1].strip().casefold()==p['buy_terminal'].casefold() and r[2].strip().casefold()==p['sell_terminal'].casefold()]
     if len(trades)!=1:return finish(f'Combined estimate withheld: no unique profitable fresh quote pair; {conflicts} conflicting terminal groups.')
     net,buy,sell,units,buy_age,sell_age=trades[0]
     trip=route(p['load_minutes'],p['unload_minutes'])
