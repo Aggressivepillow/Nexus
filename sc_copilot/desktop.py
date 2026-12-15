@@ -1888,7 +1888,9 @@ class Window(QWidget):
     def clear(self):
         if self.worker is not None or self.voice_worker is not None or self.recorder.stream is not None or self.reminder_worker is not None:
             self.voice_status.setText('Finish active operations before clearing memory.');return
-        if QMessageBox.question(self,"Clear memory?","Delete local conversations, player preferences and saved gameplay context presets? Hangar and inventory are retained.") != QMessageBox.StandardButton.Yes:return
+        if QMessageBox.question(self,"Clear memory?","Delete local conversations, player preferences, saved gameplay context presets and operational lessons? Hangar and inventory are retained. Existing backups are unaffected.") != QMessageBox.StandardButton.Yes:return
+        from .operational_lessons import clear as clear_lessons
+        clear_lessons(self.kb)
         self.kb.clear_history(); clear_preferences(self.kb); self.output.clear(); self.persona.setCurrentText("balanced"); self.performance.setCurrentText("light"); self.model_tools.setChecked(False); self.older_memory.setChecked(False)
         for field in self.advanced_preferences.values():field.setChecked(False)
         self.private_conversation.setChecked(preferences(self.kb).get('private')=='on')
