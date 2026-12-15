@@ -1,3 +1,3 @@
-Batch: nine power flags, ten annunciators, engineering assessment and observation transitions
-Source: ad17a7c2f16c415680bf4e6c3f8817174a15ae2e
-Expected regression tests: 584
+Batch: opt-in engineering warning confirmation, escalation, freshness, cooldown, bounded text and voice delivery
+Source: a703a949b1d03e02aad5ca70d8c41dd315e590f2
+Expected regression tests: 588
