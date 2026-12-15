@@ -152,6 +152,7 @@ ENTRIES = (
     Entry('Add reviewed parts to shopping list', '/joint-shopping', 'Name | review token', 'Trading & procurement', 'Changes local records'),
     Entry('Recorded ship signatures', '/ship-signatures', 'Gladius', 'Engineering & outfitting', 'Local advisor'),
     Entry('Saved component emission comparison', '/saved-signatures', 'Name', 'Engineering & outfitting', 'Local advisor'),
+    Entry('Calculate crafting material shortfall', '/craft-plan', 'exact version | crafted item | batches | optional inventory JSON', 'Trading & procurement', 'Local advisor'),
     Entry('Review crafting blueprint', '/blueprint', 'exact version | crafted item name', 'Trading & procurement', 'Local advisor'),
     Entry('Find recorded item shops', '/item-shops', 'exact version | item name', 'Trading & procurement', 'Local advisor'),
     Entry('Equipment snapshot purchase quotes', '/equipment-prices', 'Shield | FR-66 | 30', 'Trading & procurement', 'Local advisor'),

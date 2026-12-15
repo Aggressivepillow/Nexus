@@ -25,7 +25,7 @@ def relation(item):
         elif text(v):parts.append(f'{key}: {v}')
     return ' | '.join(parts)
 
-def report(kb,version,item):
+def matching_records(kb,version,item):
     version=patch(version);item=label(item)
     rows=[]
     total=0
@@ -38,6 +38,10 @@ def report(kb,version,item):
             tags=[r[k] for k in ('version','game_version') if r.get(k) is not None]
             if any(v!=version for v in tags) or (tags and stored!=version) or (not tags and stored not in ('Unknown','',None)):continue
             rows.append((title,r,source,bool(tags)))
+    return rows
+
+def report(kb,version,item):
+    rows=matching_records(kb,version,item)
     lines=[f'{len(rows)} matching local blueprint records for {item}; requested patch {version}.']
     for title,r,source,confirmed in rows[:10]:
         lines.append(f'{title} | UUID {str(r.get("uuid","unknown"))[:100]} | source: {source[:160]} | '+('returned exact-version tag' if confirmed else 'requested version only; unverified'))

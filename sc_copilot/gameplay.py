@@ -144,7 +144,7 @@ HELP = '/status; /briefing; /profile; /profile-set ship|location|goal|persona|pe
 
 # The final argument of these commands is JSON; literal pipes inside its strings
 # are data, not argument separators. All non-JSON commands keep the old grammar.
-JSON_TAILS = {'/operation-decision':0,'/history-recommend':0,'/crew-workload':0,'/engineering-faults':0,'/shield-stress':0,'/industry-options':0,'/profession-check':0,'/mission-trade-plan':0,'/crew-pair-contingencies':0,'/expedition-replan':4,'/expedition-contingencies':0,'/practice-compare':0,'/cargo-risk':0,'/ccu-chain':0,'/joint-owned-plan':7,'/repair-material-plan':0,'/expedition-save':2,'/operation-review':0,'/crew-assignment':0,'/crew-contingencies':0,'/expedition-plan':0,'/repair-plan':0,'/weapon-compare':0,'/engineering-timeline':0,'/engineering-save':1,'/engineering-optimize':0,
+JSON_TAILS = {'/craft-plan':3,'/operation-decision':0,'/history-recommend':0,'/crew-workload':0,'/engineering-faults':0,'/shield-stress':0,'/industry-options':0,'/profession-check':0,'/mission-trade-plan':0,'/crew-pair-contingencies':0,'/expedition-replan':4,'/expedition-contingencies':0,'/practice-compare':0,'/cargo-risk':0,'/ccu-chain':0,'/joint-owned-plan':7,'/repair-material-plan':0,'/expedition-save':2,'/operation-review':0,'/crew-assignment':0,'/crew-contingencies':0,'/expedition-plan':0,'/repair-plan':0,'/weapon-compare':0,'/engineering-timeline':0,'/engineering-save':1,'/engineering-optimize':0,
               '/configuration-check':1,'/configuration-save':2,'/shared-capacitor':0,
               '/configuration-route':3,'/configuration-owned-budget':3,'/mission-chain':0,'/cargo-basket':0,'/equipment-budget':0}
 
@@ -163,6 +163,11 @@ def command(kb, question):
         from .planner_catalog import help_text
         return help_text(tail.strip())
     try:
+        if verb=='/craft-plan':
+            from .crafting_plan import plan
+            from .engineering import decode
+            if len(args) not in (3,4):raise ValueError('Use /craft-plan version | item | batches | optional inventory JSON.')
+            return plan(kb,*args[:3],decode(args[3]) if len(args)==4 else [])
         if verb=='/blueprint':
             from .blueprint_knowledge import report
             if len(args)!=2:raise ValueError('Use /blueprint exact-version | crafted item name.')
@@ -336,7 +341,7 @@ def command(kb, question):
             if result is not None: return result
         player=player_command(kb,verb,args)
         if player is not None: return player
-        if verb=='/help': return '/blueprint version | item; /item-shops version | item; /location-info version | name; /find-facility version | amenity | optional system; /guide [topic]; /patch-notes [patch] [LIVE|PTU|EPTU]; /planner-help [search terms] — searchable planner catalog; '+ECONOMY_HELP+'; '+REPORT_HELP+'; '+CONFIG_HELP+'; '+SIGNATURE_HELP+'; '+WEAPON_HELP+'; '+REDUNDANCY_HELP+'; '+JOINT_HELP+'; '+SHIP_HELP+'; '+ENGINEERING_HELP+'; '+SPRINT_HELP+'; /profile-set tools | on/off; /profile-set memory | on/off; '+COMPLETION_HELP+'; '+CACHE_HELP+'; /remote-crew; '+FLEET_HELP+'; '+TRAIN_HELP+'; '+MISSION_HELP+'; /demo; '+PLAYER_HELP+'; '+HELP+'; '+PLAN_HELP+'; '+ADVANCED_HELP+'; /generation-plan ship | total power target | total cooling target'
+        if verb=='/help': return '/craft-plan version | item | batches | optional inventory JSON; /blueprint version | item; /item-shops version | item; /location-info version | name; /find-facility version | amenity | optional system; /guide [topic]; /patch-notes [patch] [LIVE|PTU|EPTU]; /planner-help [search terms] — searchable planner catalog; '+ECONOMY_HELP+'; '+REPORT_HELP+'; '+CONFIG_HELP+'; '+SIGNATURE_HELP+'; '+WEAPON_HELP+'; '+REDUNDANCY_HELP+'; '+JOINT_HELP+'; '+SHIP_HELP+'; '+ENGINEERING_HELP+'; '+SPRINT_HELP+'; /profile-set tools | on/off; /profile-set memory | on/off; '+COMPLETION_HELP+'; '+CACHE_HELP+'; /remote-crew; '+FLEET_HELP+'; '+TRAIN_HELP+'; '+MISSION_HELP+'; /demo; '+PLAYER_HELP+'; '+HELP+'; '+PLAN_HELP+'; '+ADVANCED_HELP+'; /generation-plan ship | total power target | total cooling target'
         if verb=='/generation-plan':
             from .optimizer import generation_plan
             if len(args)!=3: raise ValueError('Use /generation-plan ship | power target | cooling target')
