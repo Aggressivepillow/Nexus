@@ -32,7 +32,7 @@ def unique_keys(pairs):
 
 def inventory(root):
     root=checked_root(root)
-    result={};total=0
+    result={};total=0;seen=set()
     for directory,dirs,files in os.walk(root,followlinks=False,onerror=walk_error):
         for name in dirs+files:
             path=Path(directory)/name
@@ -41,6 +41,9 @@ def inventory(root):
         for name in sorted(files):
             path=Path(directory)/name;relative=path.relative_to(root).as_posix()
             if relative==NAME:continue
+            folded=relative.casefold()
+            if folded in seen:raise ValueError('Ambiguous case-insensitive artifact path.')
+            seen.add(folded)
             if not path.is_file():raise ValueError('Artifact must contain regular files only.')
             if len(result)>=MAX_FILES:raise ValueError('Artifact file count exceeded.')
             digest=hashlib.sha256();size=0
@@ -69,7 +72,14 @@ def verify(root):
         raise ValueError('Manifest must not be a link.')
     with path.open('rb') as source:raw=source.read(MAX_MANIFEST+1)
     if len(raw)>MAX_MANIFEST:raise ValueError('Manifest exceeds size limit.')
-    expected=json.loads(raw,object_pairs_hook=unique_keys)
+    try:expected=json.loads(raw,object_pairs_hook=unique_keys)
+    except RecursionError as exc:raise ValueError('Invalid manifest nesting.') from exc
+    if not isinstance(expected,dict) or set(expected)!={'format','files'} or expected['format']!='sc-copilot-artifact-v1' or not isinstance(expected['files'],dict) or not 1<=len(expected['files'])<=MAX_FILES:
+        raise ValueError('Invalid artifact manifest schema.')
+    import re
+    for entry in expected['files'].values():
+        if not isinstance(entry,dict) or set(entry)!={'size','sha256'} or type(entry['size']) is not int or not 0<=entry['size']<=MAX_BYTES or not isinstance(entry['sha256'],str) or not re.fullmatch(r'[0-9a-f]{64}',entry['sha256']):
+            raise ValueError('Invalid artifact manifest file entry.')
     # Never dereference paths supplied by the manifest. Compare to independently
     # enumerated file paths and hashes; additions and omissions are rejected.
     observed=inventory(root)
