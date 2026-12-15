@@ -109,6 +109,7 @@ ENTRIES = (
     Entry('Market cache status', '/market-cache-status', '', 'Trading & procurement', 'Local advisor'),
     Entry('Clear market cache', '/market-cache-clear', '', 'Trading & procurement', 'Changes local records'),
     Entry('Missile and shield scenario', '/missile-scenario', '1000 | 2 | 75 | 80 | 1500', 'Combat & weapons', 'Local advisor'),
+    Entry('Compare multi-material industry processing options', '/industry-options', 'JSON scenario', 'Trading & procurement', 'Local advisor'),
     Entry('Mining/salvage full cycle', '/industry-cycle', 'mining | 20 | 70 | 1000 | 2000 | 30 | 20 | 60', 'Trading & procurement', 'Local advisor'),
     Entry('Exact prerequisite itinerary', '/optimal-itinerary', '60', 'Missions & professions', 'Local advisor'),
     Entry('Knowledge version breakdown', '/knowledge-versions', '', 'Knowledge & exploration', 'Local advisor'),
