@@ -13,7 +13,7 @@ from .crew_qt import CrewEditor
 from .practice_compare import validate as validate_practice, METRICS
 
 TIMELINE_FIELDS=('power','cooling','seconds','heat','shield','shield_max','shield_regen')
-SUPPORTED=('/cargo-basket','/repair-plan','/repair-material-plan','/ccu-chain','/cargo-risk','/engineering-timeline','/practice-compare','/shield-stress','/engineering-faults','/history-recommend','/industry-options','/crew-workload')
+SUPPORTED=('/cargo-basket','/repair-plan','/repair-material-plan','/ccu-chain','/cargo-risk','/engineering-timeline','/practice-compare','/shield-stress','/engineering-faults','/history-recommend','/industry-options','/crew-workload','/operation-decision')
 
 REPAIR_NUMBERS=('condition','minimum','wear_per_hour','hours','repair_to','repair_minutes','materials','weight')
 CARGO_FIELDS=('name','buy','sell','stock','demand')
@@ -47,7 +47,7 @@ class PlannerForm(QDialog):
             if any(';' in v or v!=v.strip() for r in scenario['crew']+scenario['tasks'] for v in r['equipment']):
                 raise ValueError('Equipment labels containing semicolons or outer whitespace require the JSON editor.')
         self.verb=verb;self.result_draft=None;self.fields={};self.tables={}
-        self.setWindowTitle({'/cargo-basket':'Cargo basket editor','/cargo-risk':'Market risk editor','/ccu-chain':'CCU chain editor','/engineering-timeline':'Engineering timeline editor','/practice-compare':'Paired practice measurement editor','/shield-stress':'Shield stress editor','/engineering-faults':'Engineering fault review editor','/history-recommend':'Historical activity screening editor','/industry-options':'Industrial alternatives editor','/crew-workload':'Crew workload editor'}.get(verb,'Engineering repair editor'))
+        self.setWindowTitle({'/cargo-basket':'Cargo basket editor','/cargo-risk':'Market risk editor','/ccu-chain':'CCU chain editor','/engineering-timeline':'Engineering timeline editor','/practice-compare':'Paired practice measurement editor','/shield-stress':'Shield stress editor','/engineering-faults':'Engineering fault review editor','/history-recommend':'Historical activity screening editor','/industry-options':'Industrial alternatives editor','/crew-workload':'Crew workload editor','/operation-decision':'Integrated operation decision editor'}.get(verb,'Engineering repair editor'))
         self.resize(960,600)
         layout=QVBoxLayout(self);form=QFormLayout();layout.addLayout(form)
         self.tabs=QTabWidget();layout.addWidget(self.tabs)
@@ -95,6 +95,17 @@ class PlannerForm(QDialog):
                 raise ValueError('Dependency labels containing semicolons or outer whitespace require the JSON editor.')
             self.make_table('faults','Systems in dependency order',['System','Condition % (blank = unknown)','Minimum %','Observed (online/offline/unknown)','Earlier dependencies (; separated)','Weight'],24,
                 [[r['name'],'' if r['condition'] is None else r['condition'],r['minimum'],r['observed'],'; '.join(r['requires']),r['weight']] for r in scenario['systems']])
+        elif verb=='/operation-decision':
+            from .recent_forms import validate
+            validate(verb,scenario)
+            if any(';' in role or role!=role.strip() for role in scenario['crew_roles']):raise ValueError('Role labels with semicolons or outer whitespace require the JSON editor.')
+            h=scenario['history']
+            self.inputs(form,h,[('patch','Exact patch'),('ship','Ship'),('location','Location'),('minutes','Available minutes'),('max_loss','Observed loss limit (aUEC)'),('min_attempts','Minimum attempts'),('min_completion','Minimum completion %')])
+            self.inputs(form,{'profession':scenario['profession'],'roles':'; '.join(scenario['crew_roles']),**{'fuel_'+k:('' if v is None else v) for k,v in scenario['fuel'].items()}},[('profession','Profession'),('roles','Required crew roles (; separated)'),('fuel_remaining','Fuel remaining (blank = unknown)'),('fuel_required','Fuel required'),('fuel_reserve','Fuel reserve')])
+            self.make_table('candidates','Historical candidates',['Activity','Availability confirmed (yes/no)'],19,[[r['activity'],'yes' if r['confirmed'] else 'no'] for r in h['candidates']])
+            self.make_table('checks','Profession checks',['Check key','State (confirmed/blocked/unknown)'],20,list(scenario['checks'].items()))
+            from .profession_workflow import requirements
+            hint=QLabel('Check keys for the initial profession: '+', '.join(requirements(scenario['profession'].strip().casefold()))+'. Missing checks remain unknown. If changing profession, consult /profession-workflow.');hint.setWordWrap(True);layout.addWidget(hint)
         elif verb=='/history-recommend':
             self.inputs(form,scenario,[('patch','Exact game patch'),('ship','Ship'),('location','Location'),('minutes','Available minutes'),('max_loss','Maximum observed loss (aUEC)'),('min_attempts','Minimum attempts'),('min_completion','Minimum completion %')])
             self.make_table('candidates','Candidate activities',['Activity','Availability confirmed (yes/no)'],19,[[r['activity'],'yes' if r['confirmed'] else 'no'] for r in scenario['candidates']])
@@ -210,6 +221,18 @@ class PlannerForm(QDialog):
                 people[n]['available'].append([whole(a),whole(b)])
             obj={'minutes':whole(self.fields['minutes'].text().strip()),'crew':list(people.values()),'tasks':[{'name':n,'role':r,'start':whole(a),'end':whole(b),'minimum':whole(m),'equipment':gear(g),'required':CrewEditor.boolean(y),'priority':whole(p)} for n,r,a,b,m,g,y,p in ExpeditionEditor.cells(self.tables['tasks'])]}
             plan(obj,validate_only=True);return obj
+        if self.verb=='/operation-decision':
+            from .recent_forms import validate
+            h={k:self.fields[k].text().strip() for k in ('patch','ship','location','minutes','max_loss','min_attempts','min_completion')}
+            for k in ('minutes','max_loss','min_attempts','min_completion'):h[k]=whole(h[k])
+            h['candidates']=[{'activity':a,'confirmed':CrewEditor.boolean(y)} for a,y in ExpeditionEditor.cells(self.tables['candidates'])]
+            checks={}
+            for k,v in ExpeditionEditor.cells(self.tables['checks']):
+                if k in checks:raise ValueError('Duplicate profession check.')
+                checks[k]=v
+            fuel={k:(decimal(v) if v else None) for k in ('remaining','required','reserve') for v in [self.fields['fuel_'+k].text().strip()]}
+            obj={'history':h,'profession':self.fields['profession'].text().strip(),'checks':checks,'fuel':fuel,'crew_roles':[s.strip() for s in self.fields['roles'].text().split(';') if s.strip()]}
+            validate(self.verb,obj);return obj
         if self.verb in ('/shield-stress','/engineering-faults','/history-recommend'):
             from .recent_forms import validate
             obj={k:w.text().strip() for k,w in self.fields.items()}
