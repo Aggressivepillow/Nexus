@@ -62,7 +62,7 @@ def calibration_report(metrics):
     return (f'Ambient baseline: {metrics["seconds"]:.2f}s; RMS '+('digital silence' if level is None else f'{level:.1f} dBFS')+
             '. No audio retained. Keep microphone, gain and environment unchanged for comparison. Repeat after changing settings.')
 
-def evaluate(transcriber,pcm,path,reference,*,cpu_threads=2,vocabulary=(),baseline=None):
+def evaluate_trial(transcriber,pcm,path,reference,*,cpu_threads=2,vocabulary=(),baseline=None):
     metrics=audio_metrics(pcm)
     started=time.monotonic()
     actual=transcriber.transcribe(pcm,path,cpu_threads=cpu_threads,**({'vocabulary':vocabulary} if vocabulary else {}))
@@ -70,7 +70,7 @@ def evaluate(transcriber,pcm,path,reference,*,cpu_threads=2,vocabulary=(),baseli
     errors,total=word_errors(reference,actual)
     warnings=getattr(transcriber,'last_warnings',('diagnostics unavailable',))
     def db(v):return 'silence' if v is None else f'{v:.1f} dBFS'
-    return '\n'.join([
+    report='\n'.join([
         'Local voice training result (single trial; no audio saved).',
         'Expected: '+reference,'Recognized: '+(actual or '(no speech)'),
         f'Word errors: {errors}/{total}; word error rate {100*errors/total:.1f}%.',
@@ -81,3 +81,9 @@ def evaluate(transcriber,pcm,path,reference,*,cpu_threads=2,vocabulary=(),baseli
         'Recognition diagnostics (heuristic, not confidence percentage): '+(', '.join(warnings) if warnings else 'no configured warning triggered')+'.',
         'Compare quiet and normal gameplay audio trials. These metrics do not measure wake-word reliability or speaker identity. No model weights changed.',
     ])
+
+    from .voice_learning import propose
+    return {'report':report,'candidates':propose(actual,reference)}
+
+def evaluate(transcriber,pcm,path,reference,*,cpu_threads=2,vocabulary=(),baseline=None):
+    return evaluate_trial(transcriber,pcm,path,reference,cpu_threads=cpu_threads,vocabulary=vocabulary,baseline=baseline)['report']
