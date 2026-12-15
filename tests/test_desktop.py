@@ -292,3 +292,56 @@ class DesktopTests(unittest.TestCase):
                 w.start_noise_calibration();start.assert_not_called()
             self.assertIsNone(w.recorder.stream)
             w.close();app.processEvents()
+
+    def test_shutdown_drains_workers_without_restarting_operations(self):
+        os.environ.setdefault('QT_QPA_PLATFORM','offscreen')
+        from PySide6.QtWidgets import QApplication
+        from sc_copilot import desktop
+        import threading,time
+        app=QApplication.instance() or QApplication([])
+        with tempfile.TemporaryDirectory() as d, patch.object(desktop,'DATA',Path(d)):
+            w=desktop.Window();w.show()
+            entered=threading.Event();release=threading.Event();results=[]
+            def work():
+                entered.set()
+                release.wait(5)
+                return 'completed'
+            try:
+                self.assertTrue(w.run_job(work,results.append))
+                self.assertTrue(entered.wait(1))
+                w.resource_timer.start()
+                w.reminder_timer.start()
+                self.assertFalse(w.close())
+                self.assertTrue(w.closing)
+                self.assertFalse(w.resource_timer.isActive())
+                self.assertFalse(w.reminder_timer.isActive())
+                self.assertFalse(w.run_job(lambda:'unexpected'))
+                self.assertFalse(w.idle_for_maintenance())
+                with patch.object(w.recorder,'start') as start:
+                    w.begin_recording();start.assert_not_called()
+                w.sample_resources();w.check_local_reminders()
+                self.assertIsNone(w.resource_worker)
+                self.assertIsNone(w.reminder_worker)
+            finally:
+                release.set()
+                deadline=time.monotonic()+5
+                while (w.worker is not None or w.isVisible()) and time.monotonic()<deadline:
+                    app.processEvents()
+                    time.sleep(.01)
+            self.assertIsNone(w.worker)
+            self.assertFalse(w.isVisible())
+            self.assertFalse(w.shutdown_timer.isActive())
+            self.assertEqual(results,[])
+
+    def test_worker_releases_operation_reference(self):
+        os.environ.setdefault('QT_QPA_PLATFORM','offscreen')
+        from PySide6.QtWidgets import QApplication
+        from sc_copilot.desktop import Worker
+        app=QApplication.instance() or QApplication([])
+        for operation in (lambda:'done',lambda:1/0):
+            worker=Worker(operation)
+            worker.start()
+            self.assertTrue(worker.wait(2000))
+            self.assertIsNone(worker.operation)
+            worker.deleteLater()
+        app.processEvents()
