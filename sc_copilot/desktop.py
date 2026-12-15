@@ -163,6 +163,7 @@ class Window(QWidget):
         self.gameplay_events=QCheckBox('Track experimental gameplay event receipts (session only)');ol.addWidget(self.gameplay_events)
         button(ol,'Review gameplay event receipts',self.review_gameplay_events)
         button(ol,'Clear gameplay event receipts',self.clear_gameplay_events)
+        button(ol,'Review proposed session lessons',self.review_session_lessons)
         button(ol,'Review experimental observation history',self.review_live_history)
         button(ol,'Clear experimental observation history',self.clear_live_history)
         self.live_status=QLabel('Experimental telemetry disabled.');self.live_status.setWordWrap(True);ol.addWidget(self.live_status)
@@ -823,6 +824,28 @@ class Window(QWidget):
 
     def clear_gameplay_events(self):
         self.live_state.clear_gameplay_events();self.output.appendPlainText('Cleared retained gameplay event receipts; prior displayed messages are unchanged.')
+
+    def review_session_lessons(self):
+        if self.live_worker is not None:
+            self.live_status.setText('Stop monitoring before reviewing proposed lessons.');return
+        if self.worker is not None:
+            self.live_status.setText('Finish the active operation before reviewing lessons.');return
+        candidates=self.live_state.lesson_candidates()
+        if not candidates:
+            self.output.appendPlainText('No session lesson candidates meet the observation minimums.');return
+        choices=[f'{i+1}. {topic}: {note}' for i,(topic,note) in enumerate(candidates)]
+        choice,ok=QInputDialog.getItem(self,'Review session lesson','Choose a proposed historical lesson to review:',choices,0,False)
+        if not ok or choice not in choices:return
+        topic,note=candidates[choices.index(choice)]
+        edited,ok=QInputDialog.getMultiLineText(self,'Edit proposed lesson','Review or edit the note (one line, maximum 500 characters):',note)
+        if not ok:return
+        from .operational_lessons import clean,command
+        try:edited=clean(edited,500)
+        except ValueError as exc:
+            self.output.appendPlainText(str(exc));return
+        if QMessageBox.question(self,'Save operational lesson?',f'Topic: {topic}\\n\\n{edited}\\n\\nSave this historical note locally for future opt-in retrieval?',QMessageBox.StandardButton.Yes|QMessageBox.StandardButton.No,QMessageBox.StandardButton.No)!=QMessageBox.StandardButton.Yes:return
+        self.tabs.setCurrentIndex(0)
+        self.run_job(lambda:command(self.kb,'/lesson-add',[topic,edited]))
 
     def review_live_history(self):
         from .telemetry_history import History
