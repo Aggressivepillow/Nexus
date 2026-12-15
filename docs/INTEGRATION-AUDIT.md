@@ -21,3 +21,12 @@ F036, F037, F047, F050, F053, F054, F057, F058 stay gated. No game-control autom
 ## Immediate next gate
 
 Build #11 (260 tests) remains the last independently verified Windows build. The combined successor is expected to contain 299 tests (296 prior expected plus three patch-scope cases; Qt assertions extended within existing test). No run was found on 4555f140 before this audit. Development container GitHub DNS resolution failed, so a full local checkout/test could not run. Run the manual Windows workflow on the final commit before further broad feature development. Fix regressions first, then perform installed end-to-end acceptance and independent security review. No original status is promoted in this audit.
+
+
+## Build #135 follow-up — current acceptance baseline
+
+Verified workflow run 49475338479, source `60c6cec088c49f6a91be6777b2dd659f2d527288`, job 152305450285. All listed gates completed successfully, including full regression (644 expected; exact executed count not independently inspected), focused source policy, dependency audit/SBOM, packaging, frozen startup, installer lifecycle, pinned historical upgrade, synthetic data preservation, database benchmark, worksheet and artifact manifest/upload. These gates do not establish personal acceptance.
+
+All 95 original requirements remain unique and present. F047 and F050 are reclassified from gated to partial because the repository now contains explicit bounded experimental read-only local gRPC and typed field projection. Permission, schema compatibility and actual game data remain unverified. The matrix and worksheet now track 27 implemented, 9 desktop equivalents, 53 partial, 6 gated and 0 missing. All 59 open requirements retain acceptance criteria. No personal passes claimed. Six game-control requirements (F036, F037, F053, F054, F057, F058) remain deferred.
+
+Recent changes include ranked decision support, opt-in operational lessons, automatic in-memory monitoring debrief and reviewed lesson proposals. The priority engine uses fresh observations, not historical inference. Outstanding: consistent atomic context snapshots, explicit memory privacy review, real local model/audio and dual-AMD-GPU resource tests, authorized provider and game integration validation, physical crew networking, independent security assessment and personal acceptance. This is targeted source/evidence reconciliation rather than exhaustive behavioral review of every requirement.
