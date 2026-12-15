@@ -1,3 +1,3 @@
-Batch: explicit persistent operational lessons, bounded opt-in model retrieval, planner lifecycle and clear-memory integration
-Source: 00158eabedcf7f84c68da26c142d7e05a15444c9
-Expected regression tests: 633
+Batch: automatic in-memory monitoring debrief, coverage and advisory counts, desktop completion integration, regression tests
+Source: e368f04868436adfc33cf0933767884849f67177
+Expected regression tests: 637
