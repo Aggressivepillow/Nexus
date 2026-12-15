@@ -7,7 +7,7 @@ def untrusted(value):
     if isinstance(value,str):
         raw=json.dumps(value,ensure_ascii=False)
         return ''.join(
-            '\\u%04x'%ord(c) if c in '<>[]' or unicodedata.category(c) in ('Cc','Cf','Zl','Zp') else c
+            ('\\u%04x'%ord(c) if ord(c)<=0xffff else json.dumps(c,ensure_ascii=True)[1:-1]) if c in '<>[]' or unicodedata.category(c) in ('Cc','Cf','Zl','Zp') else c
             for c in raw
         )
     if isinstance(value,dict):
