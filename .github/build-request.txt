@@ -1,3 +1,3 @@
-Batch: privacy-preserving manual crew objective readiness summary in local AI context; freshness and peer isolation tests
-Source: 33935cc4c5d77effc2784be0800c98f2c3de8173
-Expected regression tests: 624
+Batch: recent historical segment assessment, bounded observation coverage, desktop history review and regression tests
+Source: 30afabaad0a6d148ba77adf97841dcef7c8d9ce6
+Expected regression tests: 628
