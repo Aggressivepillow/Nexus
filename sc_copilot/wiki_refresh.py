@@ -30,8 +30,8 @@ def fetch_vehicles(version,*,opener=None,max_pages=100,pause=0.25):
         if last is not None and (last!=count or total!=expected):raise ValueError('Pagination changed during collection.')
         last,total=count,expected
         for row in data['data']:
-            if not isinstance(row,dict) or not isinstance(row.get('uuid'),str) or not row['uuid'] or row['uuid'] in seen or not isinstance(row.get('name'),str) or not row['name'] or row.get('version')!=version or not matches_version(row,version) or not isinstance(row.get('ports'),list):raise ValueError('Duplicate, incomplete, or mismatched version vehicle record.')
-            rows.append(row);seen.add(row['uuid'])
+            if not isinstance(row,dict) or not isinstance(row.get('uuid'),str) or not row['uuid'] or row['uuid'].casefold() in seen or not isinstance(row.get('name'),str) or not row['name'] or row.get('version')!=version or not matches_version(row,version) or not isinstance(row.get('ports'),list):raise ValueError('Duplicate, incomplete, or mismatched version vehicle record.')
+            rows.append(row);seen.add(row['uuid'].casefold())
         if len(rows)>total or not data['data']:raise ValueError('Empty page or excess records; no complete collection.')
         if page==last:
             if len(rows)!=total:raise ValueError('Vehicle count does not match API total.')
@@ -41,19 +41,9 @@ def fetch_vehicles(version,*,opener=None,max_pages=100,pause=0.25):
 
 
 def export_vehicle_delta(kb,version,destination,*,opener=None):
-    destination=Path(destination)
-    if destination.exists():raise FileExistsError('Select a new output filename.')
-    with kb.connect() as db: baseline=fingerprint(db,'ships')
-    rows=fetch_vehicles(version,opener=opener)
-    payload={'format':'sc-copilot-category-delta-v1','categories':{'ships':{'base_sha256':baseline,'records':rows}}}
-    raw=json.dumps(payload,ensure_ascii=False).encode('utf-8')
-    if len(raw)>LIMIT:raise ValueError('Generated delta exceeds size limit.')
-    # Exclusive creation; remove incomplete output on write failure.
-    with destination.open('xb') as output:
-        try:output.write(raw)
-        except OSError:
-            output.close();destination.unlink(missing_ok=True);raise
-    return f'VEHICLES ONLY: {len(rows)} rows for {version}. Review the package before applying; component categories may remain on older patches. SHA-256: {hashlib.sha256(raw).hexdigest()}. No knowledge changed.'
+    from .reconciliation import export
+    result=export(kb,['ships'],version,destination,fetcher=lambda category,patch:fetch_vehicles(patch,opener=opener))
+    return 'VEHICLES ONLY; No knowledge changed. '+result
 
 
 def fetch_category(category,version,*,opener=None,max_pages=200,pause=0.25):
@@ -83,8 +73,8 @@ def fetch_category(category,version,*,opener=None,max_pages=200,pause=0.25):
         for row in data['data']:
             if not isinstance(row,dict):raise ValueError('Invalid record.')
             uid=row.get('uuid');name=row.get('name') or row.get('title')
-            if not isinstance(uid,str) or not uid or uid in seen or not isinstance(name,str) or not name or not matches_version(row,version) or (kind and row.get('type')!=kind):raise ValueError('Duplicate, incomplete, incorrect category or version mismatch.')
-            rows.append(row);seen.add(uid)
+            if not isinstance(uid,str) or not uid or uid.casefold() in seen or not isinstance(name,str) or not name or not matches_version(row,version) or (kind and row.get('type')!=kind):raise ValueError('Duplicate, incomplete, incorrect category or version mismatch.')
+            rows.append(row);seen.add(uid.casefold())
         if len(rows)>total or not data['data']:raise ValueError('Empty page or excess records; no complete collection.')
         if page==last:
             if len(rows)!=total:raise ValueError('Count mismatch.')
@@ -94,24 +84,9 @@ def fetch_category(category,version,*,opener=None,max_pages=200,pause=0.25):
 
 
 def export_categories_delta(kb,categories,version,destination,*,opener=None):
-    categories=list(dict.fromkeys(categories))
-    if not 1<=len(categories)<=10:raise ValueError('Choose 1–10 categories per reviewed update.')
-    destination=Path(destination)
-    if destination.exists():raise FileExistsError('Select a new filename.')
-    with kb.connect() as db:baselines={c:fingerprint(db,c) for c in categories}
-    changes={};total=0;size=0
-    for category in categories:
-        rows=fetch_category(category,version,opener=opener)
-        size+=len(json.dumps(rows,ensure_ascii=False).encode('utf-8'))
-        if size>LIMIT:raise ValueError('Generated package exceeds size limit.')
-        changes[category]={'base_sha256':baselines[category],'records':rows};total+=len(rows)
-    raw=json.dumps({'format':'sc-copilot-category-delta-v1','categories':changes},ensure_ascii=False).encode('utf-8')
-    if len(raw)>LIMIT:raise ValueError('Generated package exceeds size limit.')
-    with destination.open('xb') as output:
-        try:output.write(raw)
-        except OSError:
-            output.close();destination.unlink(missing_ok=True);raise
-    return f'Exported {total} records across {len(changes)} selected categories, version {version}. SHA-256: {hashlib.sha256(raw).hexdigest()}. No knowledge changed; other categories remain unchanged.'
+    from .reconciliation import export
+    result=export(kb,categories,version,destination,fetcher=lambda category,patch:fetch_category(category,patch,opener=opener))
+    return 'No knowledge changed. '+result
 
 
 def discover_default_version(*,opener=None):
