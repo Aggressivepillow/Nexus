@@ -62,8 +62,12 @@ def calibration_report(metrics):
     return (f'Ambient baseline: {metrics["seconds"]:.2f}s; RMS '+('digital silence' if level is None else f'{level:.1f} dBFS')+
             '. No audio retained. Keep microphone, gain and environment unchanged for comparison. Repeat after changing settings.')
 
-def evaluate_trial(transcriber,pcm,path,reference,*,cpu_threads=2,vocabulary=(),baseline=None):
+def evaluate_trial(transcriber,pcm,path,reference,*,cpu_threads=2,vocabulary=(),baseline=None,adaptive=False):
     metrics=audio_metrics(pcm)
+    from .voice_sensitivity import gain_plan,prepare
+    boost,advice=gain_plan(metrics,baseline)
+    if adaptive:pcm,applied,_=prepare(pcm,baseline)
+    else:applied=0.0
     started=time.monotonic()
     actual=transcriber.transcribe(pcm,path,cpu_threads=cpu_threads,**({'vocabulary':vocabulary} if vocabulary else {}))
     elapsed=time.monotonic()-started
@@ -78,6 +82,8 @@ def evaluate_trial(transcriber,pcm,path,reference,*,cpu_threads=2,vocabulary=(),
         f'Transcription elapsed: {elapsed:.2f}s (may include model loading).',
         'Vocabulary assistance: '+('enabled' if vocabulary else 'disabled')+'.',
         level_comparison(metrics,baseline),
+        'Sensitivity guidance: '+advice,
+        f'Digital gain applied: {applied:.1f} dB. Audio measurements above are before preprocessing.',
         'Recognition diagnostics (heuristic, not confidence percentage): '+(', '.join(warnings) if warnings else 'no configured warning triggered')+'.',
         'Compare quiet and normal gameplay audio trials. These metrics do not measure wake-word reliability or speaker identity. No model weights changed.',
     ])
