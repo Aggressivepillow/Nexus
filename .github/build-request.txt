@@ -1,2 +1,2 @@
-Batch: preservation-first Wiki vehicle and category exports, case-variant UUID rejection and contradictory patch validation, four regression tests
-Expected regression tests: 738
+Batch: cross-patch UUID coverage comparison, renamed and unmatched identities, ambiguous record exclusion, bounded scan, native planner and five regressions
+Expected regression tests: 743
