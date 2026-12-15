@@ -122,6 +122,8 @@ class LiveState:
         self.lock=threading.Lock()
         from .condition_trends import Tracker as TrendTracker
         self.trend_tracker=TrendTracker()
+        from .session_debrief import Debrief
+        self.debrief=Debrief()
         self.detector=Detector() if condition_alerts else None
         from .fuel_advisor import Tracker as FuelTracker
         self.fuel_tracker=FuelTracker() if fuel_alerts else None
@@ -139,6 +141,7 @@ class LiveState:
             self.values=dict(values);self.received=time.monotonic() if now is None else now
             self.status='Receiving frames'
             self.trend_tracker.update(self.values,self.received)
+            self.debrief.update(self.values,self.received)
             if self.event_tracker is not None:self.event_tracker.update(events,self.received)
             if self.fuel_tracker is not None:self.fuel_tracker.update(self.values,self.received)
             if self.engineering_tracker is not None:self.engineering_tracker.update(self.values,self.received)
@@ -213,6 +216,10 @@ class LiveState:
 
     def observation(self):
         with self.lock:return self.status,dict(self.values),self.received
+
+    def session_debrief(self):
+        with self.lock:
+            return self.debrief.report()
 
     def trend_report(self,now=None):
         with self.lock:
