@@ -62,16 +62,16 @@ class DesktopTests(unittest.TestCase):
             with patch.object(w,'output') as output:
                 w.deliver_trade_alerts('[]',old_session);output.appendPlainText.assert_not_called()
 
-            self.assertEqual(w.current_context(),w.context)
+            self.assertIn('ship_class: unknown',w.current_context())
             import threading
             w.live_worker=object();w.live_stop=threading.Event()
             w.live_state.update({'ship_class':'Example','shield_pct':75})
             context=w.current_context()
-            self.assertTrue(context.startswith('Experimental telemetry'))
+            self.assertTrue(context.startswith('Unified game observations'))
             self.assertIn('shield_pct: 75',context)
-            self.assertIn('Game.log/process markers',context)
+            self.assertIn('experimental local telemetry',context)
             w.live_stop.set()
-            self.assertEqual(w.current_context(),w.context)
+            self.assertIn('ship_class: unknown',w.current_context())
             w.live_worker=None;w.live_stop=None
             self.assertTrue(w.stop_live_telemetry())
             self.assertFalse(w.wake_armed)
