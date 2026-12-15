@@ -21,6 +21,32 @@ class CrewEngineeringTests(unittest.TestCase):
         self.private,self.public=identity()
         self.group=generate_key()
 
+    def test_context_summary_privacy_and_freshness(self):
+        from sc_copilot.crew_objectives import context_summary
+        self.assertEqual(context_summary(self.receiver,1000),'')
+        command(self.receiver,'/crew-set Pilot | Private player')
+        with patch('sc_copilot.fleet_tools.now_stamp',return_value=1000):
+            command(self.receiver,'/crew-ready Pilot | ready')
+        command(self.receiver,'/crew-objective-add Private title | Pilot')
+        command(self.receiver,'/crew-objective-add Another title | Engineer')
+        command(self.receiver,'/crew-objective-state 1 | active')
+        before=command(self.receiver,'/crew-objectives')
+        result=context_summary(self.receiver,1001)
+        self.assertIn('2 open objectives, 1 active',result)
+        self.assertIn('ready 1, unassigned 1',result)
+        for private in ('Private player','Private title','Another title'):
+            self.assertNotIn(private,result)
+        self.assertIn('unknown 1',context_summary(self.receiver,1901))
+        self.assertEqual(before,command(self.receiver,'/crew-objectives'))
+
+    def test_context_summary_peer_isolation(self):
+        from sc_copilot.crew_objectives import context_summary
+        command(self.source,'/crew-set Pilot | Alice')
+        command(self.source,'/crew-ready Pilot | ready')
+        accept(self.receiver,packet(self.source,self.private,self.group,'Alice'),self.group,self.public)
+        command(self.receiver,'/crew-objective-add Navigation | Pilot')
+        self.assertIn('unassigned 1',context_summary(self.receiver))
+
     def test_objective_lifecycle(self):
         self.assertIn('#1 planned',command(self.source,'/crew-objective-add Review ship | engineer'))
         self.assertIn('Invalid objective transition',command(self.source,'/crew-objective-state 1 | done'))
