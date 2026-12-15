@@ -1,2 +1,2 @@
-Batch: final targeted pre-testing review, recovery-backed HTTPS and verified-only desktop imports, two regression tests, staged personal acceptance sequence
+Batch: personal testing issue 01 — scrollable Planner and Dashboards, wrapped form labels, split command controls, shared status line; extend existing desktop regression
 Expected regression tests: 822
