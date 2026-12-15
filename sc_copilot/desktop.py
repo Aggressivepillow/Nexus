@@ -824,7 +824,8 @@ class Window(QWidget):
 
     def review_live_history(self):
         from .telemetry_history import History
-        self.tabs.setCurrentIndex(0);self.run_job(History(self.kb).review)
+        history=History(self.kb)
+        self.tabs.setCurrentIndex(0);self.run_job(lambda: history.recent_assessment()+'\n\n'+history.review())
 
     def clear_live_history(self):
         from .telemetry_history import History
