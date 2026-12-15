@@ -1,2 +1,2 @@
-Batch: bounded fixed-window multicrew scheduling, declared availability, workload/rest limits, skill/equipment eligibility and role handoffs; five regressions
-Expected regression tests: 783
+Batch: historical activity recommendation with exact patch, ship/location context, completion/sample thresholds, observed loss and duration screening; five regressions
+Expected regression tests: 788
