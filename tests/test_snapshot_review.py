@@ -50,3 +50,28 @@ class SnapshotReviewTests(unittest.TestCase):
         self.assertIn('SHA-256',result)
         self.assertEqual(len(list(self.root.glob('pre-import-*.sqlite'))),1)
         self.assertEqual(self.names(),['Old ship'])
+
+    def test_recoverable_https_replacement(self):
+        from sc_copilot.acquisition import download_snapshot
+        from unittest.mock import MagicMock
+        import io
+        response=MagicMock()
+        response.__enter__.return_value=io.BytesIO(self.path.read_bytes())
+        opener=MagicMock();opener.open.return_value=response
+        result=download_snapshot(self.kb,'https://example.com/snapshot.json',self.digest,opener=opener,recoverable=True)
+        self.assertIn('Verified snapshot imported: 1',result)
+        self.assertIn('SHA-256',result)
+        self.assertEqual(self.names(),['New ship'])
+        self.assertEqual(len(list(self.root.glob('pre-import-*.sqlite'))),1)
+
+    def test_recoverable_https_mismatch_keeps_live_data(self):
+        from sc_copilot.acquisition import download_snapshot
+        from unittest.mock import MagicMock
+        import io
+        response=MagicMock()
+        response.__enter__.return_value=io.BytesIO(self.path.read_bytes())
+        opener=MagicMock();opener.open.return_value=response
+        with self.assertRaises(ValueError):
+            download_snapshot(self.kb,'https://example.com/snapshot.json','0'*64,opener=opener,recoverable=True)
+        self.assertEqual(self.names(),['Old ship'])
+        self.assertEqual(list(self.root.glob('pre-import-*.sqlite')),[])
