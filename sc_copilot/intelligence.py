@@ -35,6 +35,9 @@ def preferences(kb, key=None, value=None):
                 if key=='gpu_adapter':
                     old=db.execute("SELECT value FROM preferences WHERE key='gpu_adapter'").fetchone()
                     if (old[0] if old else '')!=value:db.execute("DELETE FROM preferences WHERE key='gpu_bound'")
+                if key=='private':
+                    from .memory_state import private,advance
+                    if private(db)!=(value=='on'):advance(db)
                 if value: db.execute('INSERT INTO preferences VALUES (?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value',(key,value))
                 else: db.execute('DELETE FROM preferences WHERE key=?',(key,))
         return dict(db.execute('SELECT key,value FROM preferences'))
@@ -42,6 +45,8 @@ def preferences(kb, key=None, value=None):
 
 def clear_preferences(kb):
     with kb.connect() as db:
+        db.execute('PRAGMA secure_delete=ON')
+        db.execute('BEGIN IMMEDIATE')
         db.execute('CREATE TABLE IF NOT EXISTS preferences (key TEXT PRIMARY KEY, value TEXT NOT NULL)')
         # Preserve the explicit privacy opt-out when resetting gameplay context.
         db.execute("DELETE FROM preferences WHERE key<>'private'")
