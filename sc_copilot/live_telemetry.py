@@ -58,7 +58,17 @@ def project(frame):
         value=present(frame,path)
         if type(value) in (int,float) and math.isfinite(value) and 0<=value<=1:
             values[key]=round(value*100,4)
+    from .flight_fields import project as project_flight
+    values.update(project_flight(frame,present))
     return values
+
+
+def inspect_schema(path):
+    from .flight_fields import coverage
+    cls,digest=schema(path)
+    lines=['Descriptor inspection only; no connection or live compatibility guarantee.','SHA-256: '+digest]
+    lines.extend(f'{key}: {"structurally compatible" if ok else "missing/incompatible"}' for key,ok in coverage(cls.DESCRIPTOR))
+    return '\n'.join(lines)
 
 
 def sample(path,*,seconds=5):
@@ -85,8 +95,9 @@ def sample(path,*,seconds=5):
            'Descriptor SHA-256: '+digest,f'Stream frames received: {count}; status: {status}.']
     if not fresh or not latest:lines.append('No fresh recognized observation; ship state unknown.')
     else:
-        lines.extend(f'{k}: {latest.get(k,"unknown")}' for k in ('ship_class','shield_pct','hull_pct'))
-        lines.append('Latest recognized frame only; missing values unknown. Shield and hull use community-documented fraction units.')
+        from .flight_fields import FIELDS
+        lines.extend(f'{k}: {latest.get(k,"unknown")}' for k in ('ship_class','shield_pct','hull_pct',*FIELDS))
+        lines.append('Latest recognized frame only; missing values unknown. Percentage conversions use community-documented or observed fraction units; verify in game.')
     lines.append('Local receipt time only; no persisted frames, gameplay actions, credentials or remote network requests.')
     return '\n'.join(lines)
 
@@ -147,7 +158,8 @@ class LiveState:
     def describe(self,now=None):
         status,values,fresh=self.snapshot(now)
         if not fresh or not values:return 'Experimental telemetry: '+status+'; no fresh recognized ship data.'
-        return 'Experimental telemetry (community schema; latest local frame): '+', '.join(f'{k}: {values.get(k,"unknown")}' for k in ('ship_class','shield_pct','hull_pct'))
+        from .flight_fields import FIELDS
+        return 'Experimental telemetry (community schema; latest local frame): '+', '.join(f'{k}: {values.get(k,"unknown")}' for k in ('ship_class','shield_pct','hull_pct',*FIELDS))
 
 
 def monitor(path,stop,state,*,max_seconds=3600,history=None):
@@ -171,9 +183,11 @@ def monitor(path,stop,state,*,max_seconds=3600,history=None):
                         # An empty frame invalidates the previous frame's fields.
                         values=project(frame)
                         now=time.monotonic();state.update(values,now)
-                        if history is not None and values and now-last_record>=10:
-                            history.record(digest,values)
-                            last_record=now
+                        if history is not None and now-last_record>=10:
+                            retained={k:v for k,v in values.items() if k in ('ship_class','shield_pct','hull_pct')}
+                            if retained:
+                                history.record(digest,retained)
+                                last_record=now
                         if count>=2048:
                             status='Frame limit reached';break
                 except grpc.RpcError as exc:
