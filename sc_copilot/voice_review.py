@@ -1,4 +1,33 @@
 """Conservative submission decisions for local voice transcripts."""
+def segment_warnings(segment):
+    """Conservative heuristic diagnostics, not calibrated recognition probability."""
+    import math
+    reasons=[]
+    for field,lo,hi,limit,warning in (
+        ('avg_logprob',-100.0,0.0,-0.8,'low token likelihood'),
+        ('no_speech_prob',0.0,1.0,0.5,'possible non-speech'),
+        ('compression_ratio',0.0,100.0,2.4,'possible repetitive output'),
+    ):
+        v=getattr(segment,field,None)
+        if type(v) not in (int,float) or not math.isfinite(v) or not lo<=v<=hi:
+            reasons.append('missing or invalid recognition diagnostics')
+        elif (v<limit if field=='avg_logprob' else v>=limit):
+            reasons.append(warning)
+    return tuple(dict.fromkeys(reasons))
+
+
+def decode_review(raw):
+    """Only a complete known-quality envelope can authorize automatic submission."""
+    import json
+    if not isinstance(raw,str) or len(raw)>12000:raise ValueError('Invalid recognition result.')
+    data=json.loads(raw)
+    if not isinstance(data,dict) or set(data)!= {'text','warnings'}:raise ValueError('Invalid recognition result.')
+    text,warnings=data['text'],data['warnings']
+    if not isinstance(text,str) or len(text)>4000 or not isinstance(warnings,list) or len(warnings)>12 or any(not isinstance(w,str) or not 1<=len(w)<=100 for w in warnings):
+        raise ValueError('Invalid recognition result.')
+    return text,tuple(warnings)
+
+
 def auto_allowed(text,existing,*,armed,visible,busy):
     if not armed or not visible or busy or existing.strip():return False
     if not isinstance(text,str) or not 1<=len(text.strip())<=2000:return False
