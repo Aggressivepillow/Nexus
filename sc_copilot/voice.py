@@ -61,7 +61,9 @@ def wav_bytes(pcm):
 class Transcriber:
     def __init__(self):
         self.model = None; self.path = None; self.threads = None
+        self.last_warnings=('no recognition diagnostics',)
     def transcribe(self, pcm, model_path, *, cpu_threads=2, vocabulary=()):
+        self.last_warnings=('no recognition diagnostics',)
         if type(cpu_threads) is not int or not 1<=cpu_threads<=4:raise ValueError('Voice thread limit must be 1–4.')
         if len(pcm) < RATE: return ''  # less than half a second
         path = Path(model_path).expanduser().resolve()
@@ -78,12 +80,22 @@ class Transcriber:
         options={'hotwords':hints} if hints else {}
         segments, _ = self.model.transcribe(io.BytesIO(wav_bytes(pcm)), beam_size=1, language='en', condition_on_previous_text=False, vad_filter=True, **options)
         # Bound text while consuming the generator, even for malformed model output.
-        parts=[]; remaining=4000
+        from .voice_review import segment_warnings
+        parts=[];remaining=4000;warnings=set()
         for i, segment in enumerate(segments):
-            if i>=1024 or remaining<=0:break
-            text=segment.text.strip()[:remaining]
-            if text:parts.append(text);remaining-=len(text)+1
+            if i>=1024 or remaining<=0:
+                warnings.add('transcription output limit reached');break
+            raw=segment.text.strip();text=raw[:remaining]
+            if len(raw)>remaining:warnings.add('transcription output limit reached')
+            if text:
+                warnings.update(segment_warnings(segment));parts.append(text);remaining-=len(text)+1
+        if not parts:warnings.add('no speech recognized')
+        self.last_warnings=tuple(sorted(warnings))
         return ' '.join(parts)[:4000]
+
+    def transcribe_review(self,pcm,model_path,*,cpu_threads=2,vocabulary=()):
+        text=self.transcribe(pcm,model_path,cpu_threads=cpu_threads,vocabulary=vocabulary)
+        return json.dumps({'text':text,'warnings':list(self.last_warnings)},ensure_ascii=True)
 
 # Static script, never concatenate user/model content into PowerShell code.
 SPEAK_SCRIPT = r'''
