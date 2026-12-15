@@ -24,8 +24,10 @@ class Worker(QThread):
         super().__init__()
         self.operation = operation
     def run(self):
-        try: self.done.emit(str(self.operation()))
-        except Exception as exc: self.done.emit(f'Operation failed: {type(exc).__name__}')
+        try: result=str(self.operation())
+        except Exception as exc: result=f'Operation failed: {type(exc).__name__}'
+        finally: self.operation=None
+        self.done.emit(result)
 
 class Watcher(QThread):
     state = Signal(str)
@@ -50,6 +52,9 @@ class Watcher(QThread):
 class Window(QWidget):
     def __init__(self):
         super().__init__()
+        self.closing=False
+        self.shutdown_timer=QTimer(self);self.shutdown_timer.setSingleShot(True);self.shutdown_timer.timeout.connect(self.close)
+        self.foreground_callback=None
         self.setWindowTitle('Star Citizen Co-Pilot | '+VERSION+' preview')
         self.resize(980,720)
         self.kb = Knowledge(DATA/'knowledge.sqlite')
@@ -540,6 +545,7 @@ class Window(QWidget):
         if destination:self.run_job(lambda:recovery_copy(self.kb,path,digest.strip(),destination),self.dashboard_status.setText)
 
     def toggle_integrity_schedule(self,enabled):
+        if self.closing:return
         if enabled:
             self.next_integrity_check=time.monotonic()+1800
             self.integrity_timer.start()
@@ -604,6 +610,7 @@ class Window(QWidget):
             if not private:return
         self.run_job(lambda:receive(self.kb,host,group,public,receiver_private=private),self.dashboard_status.setText)
     def start_peer_sync(self,direction):
+        if self.closing:return
         from .crew_sync import transmit,listen
         if self.worker is not None:
             self.dashboard_status.setText('Finish the current operation before opening a crew session.');return
@@ -626,6 +633,7 @@ class Window(QWidget):
             if not receipt_key:return
         if QMessageBox.question(self,'Start crew synchronization?', 'For up to 10 minutes, send your declared crew board every five seconds, or listen on the selected private address for one pinned sender. Stop at any time. No internet exposure or game data access. Continue?')!=QMessageBox.StandardButton.Yes:return
         share=direction=='outbound' and QMessageBox.question(self,'Include open objectives?','Share local open objective titles, roles and states throughout this session? Requires an updated peer.')==QMessageBox.StandardButton.Yes
+        if self.closing or direction in self.peer_workers or self.worker is not None:return
         stop=threading.Event()
         operation=(lambda:transmit(self.kb,host,key,group,sender,stop,receiver_public=receipt_key,share_objectives=share)) if direction=='outbound' else (lambda:listen(self.kb,host,group,key,stop,receiver_private=receipt_key))
         worker=Worker(operation);self.peer_workers[direction]=worker;self.peer_stops[direction]=stop
@@ -760,18 +768,20 @@ class Window(QWidget):
         self.run_job(lambda:json.dumps(run_local(model,mode),indent=2),self.dashboard_status.setText)
 
     def toggle_resource_monitor(self,enabled):
+        if self.closing:return
         self.resource_epoch+=1;self.resource_monitor.clear()
         if enabled:self.resource_timer.start();self.sample_resources()
         else:self.resource_timer.stop();self.resource_status.setText('Resource monitor disabled.')
 
     def sample_resources(self):
+        if self.closing:return
         if not self.resource_monitor_enabled.isChecked() or self.resource_worker is not None or self.worker is not None or self.voice_worker is not None or self.recorder.stream is not None or self.wake_armed:return
         from .resource_monitor import collect
         profile=preferences(self.kb);epoch=self.resource_epoch
         def operation():return json.dumps(collect())
         worker=Worker(operation);self.resource_worker=worker
         def done(text):
-            if not self.resource_monitor_enabled.isChecked() or epoch!=self.resource_epoch:return
+            if self.closing or not self.resource_monitor_enabled.isChecked() or epoch!=self.resource_epoch:return
             try:
                 summary=self.resource_monitor.add(json.loads(text),profile)
                 self.resource_status.setText('Resource pressure: '+('normal','elevated','critical')[summary['level']]+'; '+(', '.join(summary['reasons']) or 'no current threshold exceeded')+'; '+str(summary['samples'])+' retained samples.')
@@ -796,12 +806,14 @@ class Window(QWidget):
         if path:
             self.tabs.setCurrentIndex(0); self.run_job(lambda:replay_file(path))
     def start_live_telemetry(self):
+        if self.closing:return
         from .live_telemetry import monitor,LiveState
         if self.live_worker is not None:
             self.live_status.setText('A telemetry session is already active or stopping.');return
         path,_=QFileDialog.getOpenFileName(self,'Select trusted matching game-build descriptor','','Descriptor sets (*.desc *.protoset *.pb)')
         if not path:return
         if QMessageBox.question(self,'Start experimental read-only telemetry?','Use a trusted matching descriptor only where permitted by CIG. The application will reconnect to the local stream for up to one hour, including in the tray. Stop at any time. No raw frames are saved or game actions sent. If recording is selected, recognized fields and receipt timestamps are retained locally.',QMessageBox.StandardButton.Yes|QMessageBox.StandardButton.No,QMessageBox.StandardButton.No)!=QMessageBox.StandardButton.Yes:return
+        if self.closing or self.live_worker is not None:return
         self.transition_tracker.reset()
         self.live_state=LiveState(condition_alerts=self.condition_alerts.isChecked(),fuel_alerts=self.fuel_alerts.isChecked(),engineering_alerts=self.engineering_alerts.isChecked(),survival_alerts=self.survival_alerts.isChecked(),gameplay_events=self.gameplay_events.isChecked());self.live_stop=threading.Event()
         self.condition_alerts.setEnabled(False);self.fuel_alerts.setEnabled(False);self.engineering_alerts.setEnabled(False);self.survival_alerts.setEnabled(False);self.gameplay_events.setEnabled(False)
@@ -975,6 +987,7 @@ class Window(QWidget):
         self.run_job(lambda:compose(log,telemetry,preferences(self.kb)).describe())
 
     def toggle_transitions(self,enabled):
+        if self.closing:return
         self.transition_tracker.reset();self.transition_history.clear()
         if enabled:self.transition_timer.start()
         else:self.transition_timer.stop()
@@ -1079,10 +1092,12 @@ class Window(QWidget):
         key,ok=QInputDialog.getText(self,'Shared crew key','Enter shared crew key:',QLineEdit.EchoMode.Password)
         if ok:self.run_job(lambda:receive_board(self.kb,path,key),self.diagnostics.setPlainText)
     def toggle_patch_schedule(self,enabled):
+        if self.closing:return
         if enabled:
             self.next_patch_check=0.0; self.patch_timer.start()
         else:self.patch_timer.stop()
     def scheduled_patch_check(self):
+        if self.closing:return
         if not self.patch_schedule.isChecked() or time.monotonic()<self.next_patch_check:return
         if self.worker is not None:return
         if self.wake_armed or self.recorder.stream is not None or (self.voice_worker and self.voice_worker.isRunning()):return
@@ -1417,6 +1432,7 @@ class Window(QWidget):
                 QTimer.singleShot(0,self.global_recording); return True,0
         return super().nativeEvent(eventType,message)
     def global_recording(self):
+        if self.closing:return
         if not self.hotkey_enabled.isChecked() or self.global_voice.hwnd is None:return
         if not self.global_hold.isChecked():self.toggle_recording();return
         if self.recorder.stream is not None or not hold_key_down():return
@@ -1425,9 +1441,11 @@ class Window(QWidget):
     def check_global_hold(self):
         if not hold_key_down():self.finish_recording()
     def start_conversation(self):
+        if self.closing:return
         if self.recorder.stream is not None or self.voice_worker is not None:return
         if QMessageBox.question(self,'Hands-free conversation?','For up to 10 minutes while visible, Windows listens for your wake phrase; a short local Whisper recording may be submitted as a question only when recognition diagnostics pass; uncertain or assisted speech requires review. Speech and microphone never overlap. Say no private information. Disarm to stop.')!=QMessageBox.StandardButton.Yes:return
         if not self.whisper_path.text().strip():self.voice_status.setText('Select a local Whisper model first.');return
+        if self.closing:return
         self.conversation_deadline=time.monotonic()+600;self.conversation_timer.start();self.conversation_tick()
     def disarm_conversation(self):
         self.transcript_gate.cancel();self.hold_timer.stop()
@@ -1468,6 +1486,7 @@ class Window(QWidget):
         if self.wake_armed:return
         self.wake_deadline=time.monotonic()+600; self.arm_wake()
     def arm_wake(self):
+        if self.closing:return
         if self.wake_trial is not None or self.wake.state()!=QProcess.ProcessState.NotRunning:return
         if self.wake_armed or self.recorder.stream is not None or self.worker is not None or self.voice_worker is not None:return
         if not self.whisper_path.text().strip():self.voice_status.setText('Select a local Whisper model first.'); return
@@ -1561,7 +1580,7 @@ class Window(QWidget):
         self.vocabulary_status.setText('Additional terms cleared; hints disabled.')
 
     def voice_profile_idle(self):
-        return self.worker is None and self.voice_worker is None and self.recorder.stream is None
+        return not self.closing and self.worker is None and self.voice_worker is None and self.recorder.stream is None
 
     def add_voice_correction(self):
         if not self.voice_profile_idle():return
@@ -1685,6 +1704,7 @@ class Window(QWidget):
             self.training_result.setPlainText('Training recording discarded.')
 
     def begin_recording(self):
+        if self.closing:return
         if self.recorder.stream is not None or self.worker is not None or self.voice_worker is not None:return
         if not self.whisper_path.text().strip():
             self.voice_status.setText('Select a local Whisper model folder in Settings first.'); return
@@ -1813,6 +1833,7 @@ class Window(QWidget):
         self.question.setText(text); self.tabs.setCurrentIndex(0); self.question.setFocus(); self.voice_status.setText('Review transcription and press Ask to send.')
         return True
     def speak(self,text,persona=None,sequence=False):
+        if self.closing:return
         if self.wake_armed or self.wake.state()!=QProcess.ProcessState.NotRunning or self.recorder.stream is not None or (self.voice_worker and self.voice_worker.isRunning()):return
         if not self.stop_speech(preserve_queue=sequence):return
         try:
@@ -1880,7 +1901,7 @@ class Window(QWidget):
     def cancel_delta(self):
         self.delta_timer.stop();self.pending_delta=None;self.diagnostics.setPlainText('Queued delta cancelled. Already running operations are not interrupted.')
     def idle_for_maintenance(self):
-        return not (not self.isVisible() or self.worker is not None or self.watcher or self.live_worker is not None or self.peer_workers or self.reminder_worker is not None or self.wake_armed or self.conversation_deadline>time.monotonic() or self.recorder.stream is not None or self.voice_worker is not None or self.question.text().strip() or self.speech.state()!=QProcess.ProcessState.NotRunning or (self.neural and self.neural.active) or self.dialogue_queue)
+        return not (self.closing or not self.isVisible() or self.worker is not None or self.watcher or self.live_worker is not None or self.peer_workers or self.reminder_worker is not None or self.wake_armed or self.conversation_deadline>time.monotonic() or self.recorder.stream is not None or self.voice_worker is not None or self.question.text().strip() or self.speech.state()!=QProcess.ProcessState.NotRunning or (self.neural and self.neural.active) or self.dialogue_queue)
     def apply_queued_delta(self):
         if self.pending_delta is None or not self.idle_for_maintenance():return
         path,digest=self.pending_delta
@@ -2110,19 +2131,25 @@ class Window(QWidget):
             return f'Knowledge records: {count}\nOllama: {ollama}\nAudio capture dependency: {bool(importlib.util.find_spec("sounddevice"))}\nWhisper dependency: {bool(importlib.util.find_spec("faster_whisper"))}\nPlatform: {sys.platform}\nData: {DATA}\nGame monitor: {self.current_context()}'
         self.run_job(work,self.diagnostics.setPlainText)
     def run_job(self, operation, callback=None):
+        if self.closing:return False
         if self.worker is not None or self.recorder.stream is not None or self.voice_worker is not None:
             self.voice_status.setText('Another operation is active; try again when it finishes.'); return False
         self.stop_wake() if self.wake_armed else None
         for b in self.buttons: b.setEnabled(False)
         self.worker=Worker(operation)
-        self.worker.done.connect(callback or self.output.appendPlainText)
+        self.foreground_callback=callback or self.output.appendPlainText
+        self.worker.done.connect(self.deliver_job)
         self.worker.finished.connect(self.enable)
         self.worker.start()
         return True
+    def deliver_job(self,text):
+        if not self.closing and self.sender() is self.worker and self.foreground_callback is not None:
+            self.foreground_callback(text)
     def enable(self):
-        worker=self.worker; self.worker=None
+        worker=self.worker; self.worker=None;self.foreground_callback=None
         if worker is not None: worker.deleteLater()
-        for b in self.buttons: b.setEnabled(True)
+        if not self.closing:
+            for b in self.buttons: b.setEnabled(True)
     def ask(self):
         if self.worker is not None or self.recorder.stream is not None or self.voice_worker is not None:
             self.voice_status.setText('Another operation is active; your question is retained.');return
@@ -2173,26 +2200,29 @@ class Window(QWidget):
         path,_=QFileDialog.getOpenFileName(self,'Select game log','','Logs (*.log);;All files (*)')
         if path: self.start_watch(path)
     def start_watch(self,path):
+        if self.closing:return
         if self.worker is not None:return
         if not self.stop_watch(): return
         self.transition_tracker.reset()
         self.watcher=Watcher(path); self.watcher.state.connect(self.update_context); self.watcher.structured.connect(self.update_log_observation); self.watcher.alert.connect(self.show_alert); self.watcher.observed.connect(self.record_event); self.watcher.start()
         self.output.appendPlainText('Read-only monitor started. Initial history does not produce notifications.')
     def update_log_observation(self,state):
-        if self.sender() is self.watcher:
+        if not self.closing and self.sender() is self.watcher:
             self.log_observation=state;self.refresh_observation_overlay()
     def update_context(self,state):
-        if self.sender() is self.watcher:
+        if not self.closing and self.sender() is self.watcher:
             self.context=state; self.status.setText(state[:500])
     def record_event(self,kind,value):
-        if self.sender() is self.watcher and self.journal_enabled.isChecked():
+        if not self.closing and self.sender() is self.watcher and self.journal_enabled.isChecked():
             try:journal_event(self.kb,kind,value)
             except Exception as exc:self.output.appendPlainText("Journal write failed: "+type(exc).__name__)
     def toggle_local_reminders(self,enabled):
+        if self.closing:return
         self.reminder_session+=1;self.reminder_seen.clear()
         if enabled:self.reminder_timer.start();self.check_local_reminders()
         else:self.reminder_timer.stop()
     def check_local_reminders(self):
+        if self.closing:return
         if not self.local_reminders.isChecked() or self.worker is not None or self.reminder_worker is not None or self.recorder.stream is not None or self.wake_armed or self.voice_worker is not None:return
         from .completion import local_notices
         session=self.reminder_session
@@ -2204,7 +2234,7 @@ class Window(QWidget):
         worker=self.reminder_worker;self.reminder_worker=None
         if worker is not None:worker.deleteLater()
     def deliver_local_reminders(self,text,session):
-        if not self.local_reminders.isChecked() or session!=self.reminder_session:return
+        if self.closing or not self.local_reminders.isChecked() or session!=self.reminder_session:return
         try: notices=json.loads(text)
         except ValueError:return
         if not isinstance(notices,dict):return
@@ -2222,7 +2252,7 @@ class Window(QWidget):
                          speech=self.speech.state()!=QProcess.ProcessState.NotRunning or bool(self.neural and self.neural.active),
                          dialogue=bool(self.dialogue_queue),draft=bool(self.question.text().strip()))
     def show_alert(self,message):
-        if self.sender() is self.watcher and self.alerts.isChecked():
+        if not self.closing and self.sender() is self.watcher and self.alerts.isChecked():
             self.output.appendPlainText('Notice: '+message)
             if self.can_speak_notice():
                 from .fleet_tools import callout
@@ -2233,7 +2263,7 @@ class Window(QWidget):
             self.watcher.requestInterruption()
             if not self.watcher.wait(6500):
                 self.output.appendPlainText('Monitor is still stopping; try again.'); return False
-            self.watcher=None
+            self.watcher.deleteLater();self.watcher=None
         self.log_observation=None;self.context='Monitoring disabled.'; self.status.setText(self.context); self.refresh_observation_overlay()
         return True
     def clear(self):
@@ -2262,44 +2292,37 @@ class Window(QWidget):
         self.clear_noise_calibration();self.reset_wake_trials()
         self.disarm_conversation();self.stop_speech()
     def closeEvent(self,event):
-        if not self.stop_live_telemetry():event.ignore();return
-        self.transition_enabled.setChecked(False)
-        self.resource_timer.stop()
-        if self.resource_worker is not None:
-            self.resource_status.setText('Resource sample finishing; close again when complete.');event.ignore()
-            if self.resource_monitor_enabled.isChecked():self.resource_timer.start()
-            return
-        self.integrity_timer.stop()
-        self.delta_timer.stop();self.pending_delta=None
-        self.acquisition_timer.stop();self.pending_acquisition=None;self.acquisition_repeat=0
-        self.market_timer.stop();self.market_schedule=None;self.market_cursor=0
-        self.trade_alert_timer.stop();self.trade_alert_session+=1;self.trade_alert_config=None;self.trade_alert_seen={}
-        self.price_alert_timer.stop();self.price_alert_session+=1;self.price_alert_config=None;self.price_alert_seen=set()
-        self.stop_peer_sync()
-        if self.peer_workers:
-            self.dashboard_status.setText("Stopping crew sessions; close again after they finish.");event.ignore();return
-        self.hold_timer.stop()
-        self.disarm_conversation();self.stop_speech()
-        self.reminder_timer.stop()
-        self.patch_timer.stop()
-        if self.wake_armed:self.stop_wake()
-        if self.recorder.stream is not None:
-            self.timer.stop()
-            try:self.recorder.stop()
-            except Exception:pass
-        if self.worker is not None or self.voice_worker is not None or self.reminder_worker is not None or self.wake.state()!=QProcess.ProcessState.NotRunning or self.speech.state()!=QProcess.ProcessState.NotRunning or (self.neural is not None and self.neural.process.state()!=QProcess.ProcessState.NotRunning):
-            self.output.appendPlainText('Please finish the current operation before closing.'); event.ignore()
-            if self.local_reminders.isChecked():self.reminder_timer.start()
-            if self.patch_schedule.isChecked():self.patch_timer.start()
-            if self.integrity_schedule.isChecked():self.integrity_timer.start()
-            if self.resource_monitor_enabled.isChecked():self.resource_timer.start()
-        elif not self.stop_watch(): event.ignore()
-        else:
+        if not self.closing:
+            self.closing=True
+            self.setEnabled(False)
+            for timer in (self.transition_timer,self.resource_timer,self.integrity_timer,self.delta_timer,
+                          self.acquisition_timer,self.market_timer,self.trade_alert_timer,self.price_alert_timer,
+                          self.reminder_timer,self.patch_timer,self.live_timer):
+                timer.stop()
+            self.pending_delta=None;self.pending_acquisition=None;self.acquisition_repeat=0
+            self.market_schedule=None;self.market_cursor=0
+            self.trade_alert_session+=1;self.trade_alert_config=None;self.trade_alert_seen={}
+            self.price_alert_session+=1;self.price_alert_config=None;self.price_alert_seen=set()
+            self.resource_epoch+=1;self.reminder_session+=1
+            self.stop_peer_sync()
+            if self.live_stop is not None:self.live_stop.set()
+            if self.watcher is not None:self.watcher.requestInterruption()
             try:self.global_voice.disable()
             except OSError:pass
-            self.stop_speech(); self.overlay.close()
-            if self.tray:self.tray.hide()
-            event.accept()
+            self.disarm_conversation();self.stop_speech()
+            self.output.appendPlainText('Closing: no new operations admitted. Waiting for active workers to finish safely.')
+        if self.live_worker is not None and not self.live_worker.isRunning():self.stop_live_telemetry()
+        if self.watcher is not None and not self.watcher.isRunning():self.stop_watch()
+        busy=any(w is not None for w in (self.worker,self.voice_worker,self.reminder_worker,
+                                         self.resource_worker,self.live_worker,self.watcher)) or bool(self.peer_workers)
+        audio_busy=self.wake.state()!=QProcess.ProcessState.NotRunning or self.speech.state()!=QProcess.ProcessState.NotRunning or (self.neural is not None and self.neural.process.state()!=QProcess.ProcessState.NotRunning)
+        if busy or audio_busy:
+            self.voice_status.setText('Closing safely; waiting for active operations.')
+            self.shutdown_timer.start(250);event.ignore();return
+        self.shutdown_timer.stop()
+        self.overlay.close()
+        if self.tray:self.tray.hide()
+        event.accept()
 
 def main():
     app=QApplication(sys.argv); window=Window(); window.show()
