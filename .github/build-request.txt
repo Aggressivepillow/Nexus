@@ -1,3 +1,3 @@
-Batch: ambient audio calibration, microphone-specific session baseline, relative recording level comparison and cancellation/privacy controls
-Source: a19c05a25acf743cab8e62deafb1be0b677cfb0b
-Expected regression tests: 660
+Batch: isolated wake phrase positive/negative training trials, declared environment-specific statistics, cancellation and privacy controls
+Source: c8b880e1ff35fd5fe7f52f290898cdc443327028
+Expected regression tests: 664
