@@ -89,6 +89,7 @@ class Window(QWidget):
         settings = load(self.settings_path)
         self.recorder = Recorder(); self.transcriber = Transcriber(); self.voice_worker = None
         self.training_reference=None
+        self.noise_capture=False;self.noise_reference=None;self.noise_device=None;self.recording_device=None
         self.voice_terms=[];self.transcription_hints=False
         self.voice_rules=[];self.transcription_rules=()
         self.speech = QProcess(self); self.speech.started.connect(self.send_speech)
@@ -408,6 +409,9 @@ class Window(QWidget):
         button(profile_row,'Save voice profile',self.save_voice_profile)
         button(profile_row,'Load voice profile',self.load_voice_profile)
         button(profile_row,'Delete voice profile',self.delete_voice_profile)
+        button(tl,'Measure ambient noise (5 seconds)',self.start_noise_calibration)
+        button(tl,'Clear ambient baseline',self.clear_noise_calibration)
+        self.noise_status=QLabel('No ambient baseline. Remain silent during calibration.');self.noise_status.setWordWrap(True);tl.addWidget(self.noise_status)
         button(tl,'Start training recording',self.start_voice_training)
         button(tl,'Stop and score recording',self.finish_voice_training,False)
         button(tl,'Cancel training recording',self.cancel_voice_training,False)
@@ -1415,6 +1419,8 @@ class Window(QWidget):
         self.conversation_deadline=time.monotonic()+600;self.conversation_timer.start();self.conversation_tick()
     def disarm_conversation(self):
         self.transcript_gate.cancel()
+        if self.noise_capture:
+            self.noise_capture=False;self.noise_status.setText('Ambient recording discarded; previous baseline unchanged.')
         if self.training_reference is not None:
             self.training_reference=None
             self.training_result.setPlainText('Training recording discarded.')
@@ -1572,6 +1578,24 @@ class Window(QWidget):
             self.voice_profile_status.setText('Profile deleted; session assistance cleared.')
         except Exception as exc:self.voice_profile_status.setText('Profile deletion failed: '+type(exc).__name__)
 
+    def clear_noise_calibration(self):
+        if self.noise_capture:
+            self.disarm_conversation()
+        self.noise_reference=None;self.noise_device=None
+        self.noise_status.setText('Ambient baseline cleared.')
+
+    def start_noise_calibration(self):
+        if not self.voice_profile_idle():return
+        self.disarm_conversation();self.stop_speech()
+        try:
+            device=self.mic.currentData()
+            self.recorder.start(device)
+            self.recording_device=device;self.noise_capture=True
+            self.timer.start(5000)
+            self.noise_status.setText('Measuring ambient input for 5 seconds. Remain silent.')
+            self.voice_status.setText('RECORDING ambient calibration — microphone active.')
+        except Exception as exc:self.noise_status.setText('Calibration unavailable: '+type(exc).__name__)
+
     def start_voice_training(self):
         if self.recorder.stream is not None or self.worker is not None or self.voice_worker is not None:
             self.training_result.setPlainText('Finish the active operation first.');return
@@ -1588,7 +1612,7 @@ class Window(QWidget):
         if self.training_reference is not None:self.finish_recording()
 
     def cancel_voice_training(self):
-        if self.training_reference is not None:
+        if self.training_reference is not None or self.noise_capture:
             self.disarm_conversation()
             self.training_result.setPlainText('Training recording discarded.')
 
@@ -1598,7 +1622,7 @@ class Window(QWidget):
             self.voice_status.setText('Select a local Whisper model folder in Settings first.'); return
         self.wake_capture=False; self.stop_wake(); self.stop_speech()
         try:
-            self.recorder.start(self.mic.currentData()); self.timer.start(MAX_SECONDS*1000)
+            device=self.mic.currentData();self.recorder.start(device);self.recording_device=device;self.timer.start(MAX_SECONDS*1000)
             self.voice_status.setText('RECORDING — release button or Ctrl+Enter to stop (30s maximum).')
         except Exception as exc:self.voice_status.setText('Microphone unavailable: '+type(exc).__name__)
     def finish_recording(self):
@@ -1606,11 +1630,20 @@ class Window(QWidget):
         if self.recorder.stream is None:return
         self.timer.stop()
         reference=self.training_reference;self.training_reference=None
+        noise=self.noise_capture;self.noise_capture=False
         try: pcm=self.recorder.stop()
         except Exception as exc:
             self.voice_status.setText('Recording failed: '+type(exc).__name__)
             if reference is not None:self.training_result.setPlainText(self.voice_status.text())
+            if noise:self.noise_status.setText(self.voice_status.text())
             return
+        if noise:
+            from .voice_training import noise_baseline,calibration_report
+            try:
+                self.noise_reference=noise_baseline(pcm);self.noise_device=self.recording_device
+                self.noise_status.setText(calibration_report(self.noise_reference))
+            except ValueError as exc:self.noise_status.setText(str(exc))
+            self.voice_status.setText('Ambient calibration ended. Microphone off.');return
         self.voice_status.setText('Transcribing locally…'); path=self.whisper_path.text().strip()
         threads=1 if preferences(self.kb).get('workload')=='gameplay' else 2
         self.transcription_generation=self.transcript_gate.generation
@@ -1621,7 +1654,8 @@ class Window(QWidget):
         if reference is not None:
             from .voice_training import evaluate
             self.training_result.setPlainText('Scoring locally…')
-            self.voice_worker=Worker(lambda:evaluate(self.transcriber,pcm,path,reference,cpu_threads=threads,vocabulary=terms))
+            baseline=self.noise_reference if self.recording_device==self.noise_device else None
+            self.voice_worker=Worker(lambda:evaluate(self.transcriber,pcm,path,reference,cpu_threads=threads,vocabulary=terms,baseline=baseline))
             self.voice_worker.done.connect(self.show_training_result)
         else:
             self.voice_worker=Worker(lambda:self.transcriber.transcribe(pcm,path,cpu_threads=threads,**({'vocabulary':terms} if terms else {})))
@@ -2094,7 +2128,7 @@ class Window(QWidget):
             self.voice_status.setText('Stop telemetry monitoring before clearing memory.');return
         if self.worker is not None or self.voice_worker is not None or self.recorder.stream is not None or self.reminder_worker is not None:
             self.voice_status.setText('Finish active operations before clearing memory.');return
-        if QMessageBox.question(self,"Clear memory?","Delete local conversations, player preferences, saved gameplay context presets, operational lessons, in-memory monitoring debrief and voice training results, selected vocabulary and saved voice profiles? Hangar, inventory and separately recorded telemetry history are retained. Existing backups are unaffected.") != QMessageBox.StandardButton.Yes:return
+        if QMessageBox.question(self,"Clear memory?","Delete local conversations, player preferences, saved gameplay context presets, operational lessons, in-memory monitoring debrief and voice training results, ambient baseline, selected vocabulary and saved voice profiles? Hangar, inventory and separately recorded telemetry history are retained. Existing backups are unaffected.") != QMessageBox.StandardButton.Yes:return
         from .operational_lessons import clear as clear_lessons
         clear_lessons(self.kb)
         self.kb.clear_history(); clear_preferences(self.kb); self.output.clear(); self.persona.setCurrentText("balanced"); self.performance.setCurrentText("light"); self.model_tools.setChecked(False); self.older_memory.setChecked(False)
@@ -2109,6 +2143,7 @@ class Window(QWidget):
         delete_voice_profiles(self.kb)
         self.clear_voice_vocabulary();self.training_result.clear();self.voice_rules.clear();self.transcription_rules=()
         self.voice_corrections.setChecked(False);self.voice_profile_status.setText('Voice profiles and session rules cleared.')
+        self.clear_noise_calibration()
         self.disarm_conversation();self.stop_speech()
     def closeEvent(self,event):
         if not self.stop_live_telemetry():event.ignore();return
