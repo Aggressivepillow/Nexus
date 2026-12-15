@@ -1,3 +1,3 @@
-Batch: landing gear, reported landed state, master mode and fuel band transitions; independent frame confirmation
-Source: f92c81b6d276cfaebddcb5d03142a4fcf6e02b8e
-Expected regression tests: 580
+Batch: raw instrument values with unverified units, VTOL and transformation states, spool and boost observations
+Source: 48fd7d3f3922e1295a449df52aa8a9989679d710
+Expected regression tests: 581
