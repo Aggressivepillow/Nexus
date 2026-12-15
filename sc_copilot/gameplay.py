@@ -235,6 +235,10 @@ def command(kb, question):
         from .context_slots import command as context_command
         result=context_command(kb,verb,args)
         if result is not None:return result
+        if verb=='/patch-identity-compare':
+            from .patch_identity import compare
+            if len(args)!=3:raise ValueError('Use /patch-identity-compare category | reference patch | target patch.')
+            return compare(kb,*args)
         if verb=='/entity-lookup':
             from .entity_lookup import lookup
             if len(args)!=3:raise ValueError('Use /entity-lookup category | exact version | exact name or uuid:ID')
