@@ -69,6 +69,15 @@ class TransitionTests(unittest.TestCase):
         events=tracker.update(flight(6,6,'RETRACTED','NAVIGATION',19),6)
         self.assertEqual([(e.field,e.current) for e in events],[('landed','unknown')])
 
+    def test_actor_transitions_without_vehicle(self):
+        tracker=Tracker()
+        def actor(stamp,now,mode):
+            return compose(telemetry=('Receiving frames',{'actor_locomotion':'ACTOR_LOCOMOTION_STATE_'+mode},stamp),now=now)
+        self.assertFalse(tracker.update(actor(1,1,'ON_FOOT'),1))
+        self.assertFalse(tracker.update(actor(2,2,'EVA'),2))
+        self.assertFalse(tracker.update(actor(2,3,'EVA'),3))
+        self.assertEqual([(e.field,e.current) for e in tracker.update(actor(4,4,'EVA'),4)],[('actor_locomotion','ACTOR_LOCOMOTION_STATE_EVA')])
+
     def test_new_ship_class_resets_flight_baseline(self):
         tracker=Tracker()
         def fuel(now,ship,amount):
