@@ -113,6 +113,9 @@ class LiveState:
             fresh=self.received is not None and 0<=now-self.received<=3
             return self.status,dict(self.values) if fresh else {},fresh
 
+    def observation(self):
+        with self.lock:return self.status,dict(self.values),self.received
+
     def describe(self,now=None):
         status,values,fresh=self.snapshot(now)
         if not fresh or not values:return 'Experimental telemetry: '+status+'; no fresh recognized ship data.'
