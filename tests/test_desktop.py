@@ -48,6 +48,20 @@ class DesktopTests(unittest.TestCase):
             w.cancel_market()
             self.assertIsNone(w.market_schedule)
 
+            self.assertIsNone(w.trade_alert_config)
+            self.assertFalse(w.trade_alert_timer.isActive())
+            w.trade_alert_config=('v1',100,10000,100,60,500)
+            w.trade_alert_due=0
+            with patch.object(w,'idle_for_maintenance',return_value=False),patch.object(w,'run_job') as alert_run:
+                w.scan_trade_alerts();alert_run.assert_not_called()
+            with patch.object(w,'idle_for_maintenance',return_value=True),patch.object(w,'run_job',return_value=True) as alert_run:
+                w.scan_trade_alerts();alert_run.assert_called_once()
+            old_session=w.trade_alert_session
+            w.stop_trade_alerts()
+            self.assertIsNone(w.trade_alert_config)
+            with patch.object(w,'output') as output:
+                w.deliver_trade_alerts('[]',old_session);output.appendPlainText.assert_not_called()
+
             self.assertEqual(w.current_context(),w.context)
             import threading
             w.live_worker=object();w.live_stop=threading.Event()
