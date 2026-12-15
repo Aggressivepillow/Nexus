@@ -32,6 +32,8 @@ try {
     if (!(Test-Path -LiteralPath $exe) -or !(Test-Path -LiteralPath $uninstall)) {
         throw 'Installed application or uninstaller is missing.'
     }
+    python -m scripts.installed_payload 'dist/SC-CoPilot' $target
+    if ($LASTEXITCODE -ne 0) { throw 'Installed payload verification failed.' }
     $env:SC_COPILOT_SMOKE = '1'
     Invoke-CheckedProcess -File $exe -TimeoutMs 60000
     $env:SC_COPILOT_SMOKE = $previousSmoke
@@ -41,6 +43,8 @@ try {
     if (!(Test-Path -LiteralPath $marker) -or (Get-Content -LiteralPath $marker -Raw) -ne $markerText) {
         throw 'In-place reinstall did not preserve the synthetic user-data marker.'
     }
+    python -m scripts.installed_payload 'dist/SC-CoPilot' $target
+    if ($LASTEXITCODE -ne 0) { throw 'Installed payload verification failed.' }
     $env:SC_COPILOT_SMOKE = '1'
     Invoke-CheckedProcess -File $exe -TimeoutMs 60000
     $env:SC_COPILOT_SMOKE = $previousSmoke
