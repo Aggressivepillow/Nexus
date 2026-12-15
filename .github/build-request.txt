@@ -1,3 +1,3 @@
-Batch: historical price change notices, exact patch and terminal matching, source-age and duplicate guards
-Source: f62308c903896058daa83ccf33be6f95f2af9510
-Expected regression tests: 554
+Batch: immutable game observations, explicit freshness and provenance, unified chat and overlay state
+Source: b0bd7cb4ae70ea0678dcaf6e3a973862744e39d9
+Expected regression tests: 557
