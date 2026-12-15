@@ -25,3 +25,18 @@ class ManualAwarenessTests(unittest.TestCase):
         self.assertEqual(len(s.new_warnings(12)),1)
         s.clear()
         self.assertEqual(s.warnings(12),())
+
+    def test_voice_readings(self):
+        from sc_copilot.manual_awareness import voice_reading,voice_response
+        from sc_copilot.game_input_policy import preview,background_allowed
+        s=ManualAwareness()
+        self.assertEqual(voice_reading('Report quantum fuel 8 percent.'),('quantum_fuel_pct',8))
+        self.assertIn('recorded: 8%',voice_response(s,'report quantum fuel 8 percent',10))
+        self.assertIn('8%',voice_response(s,'report ship status',11))
+        self.assertIsNone(voice_response(s,'report hull 120 percent',11))
+        self.assertIn('expired',voice_response(s,'report ship status',131))
+        self.assertTrue(background_allowed('report shields 20 percent',(),assisted=False))
+        self.assertFalse(background_allowed('report shields 120 percent',(),assisted=False))
+        self.assertFalse(background_allowed('report shields 20 percent',('uncertain',),assisted=False))
+        self.assertIn('not verified',preview('lower landing gear',{'toggle landing gear':'N'}))
+        self.assertIn('SHIFT+N',preview('landing gear toggle',{'toggle landing gear':'SHIFT+N'}))

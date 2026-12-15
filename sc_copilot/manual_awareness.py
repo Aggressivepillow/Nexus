@@ -1,5 +1,6 @@
 """Session-only player-entered HUD readings, never represented as live telemetry."""
 import math
+import re
 from .fuel_advisor import band,guidance
 from .condition_events import THRESHOLDS
 
@@ -63,3 +64,27 @@ class ManualAwareness:
         lines.extend(self.message(row,now) for row in self.warnings(now))
         lines.append('Missing or non-warning readings do not establish safety. No automatic game actions.')
         return '\n'.join(lines)
+
+VOICE_FIELDS={'shield':'shield_pct','shields':'shield_pct','hull':'hull_pct','hydrogen fuel':'hydrogen_fuel_pct','quantum fuel':'quantum_fuel_pct'}
+def voice_reading(text):
+    if not isinstance(text,str) or len(text)>160 or any(ord(c)<32 for c in text):return None
+    phrase=' '.join(text.strip().casefold().rstrip('.!?').split())
+    match=re.fullmatch(r'report (shield|shields|hull|hydrogen fuel|quantum fuel) (100|[0-9]{1,2}) ?(?:percent|%)',phrase)
+    if match:return VOICE_FIELDS[match[1]],int(match[2])
+    if phrase in ('report atmosphere non-breathable','report atmosphere non breathable'):return 'environment_breathable',False
+    if phrase=='report atmosphere breathable':return 'environment_breathable',True
+    return None
+
+def voice_response(store,text,now):
+    entry=voice_reading(text)
+    if entry is not None:
+        field,value=entry
+        store.update(field,value,now)
+        reading=('breathable' if value else 'non-breathable') if field=='environment_breathable' else f'{value:g}%'
+        lines=[f'Player-reported {LABELS[field]} recorded: {reading}. Expires in 120 seconds.']
+        warnings=store.warnings(now)
+        if warnings:lines.append(store.message(warnings[0],now))
+        return ' '.join(lines)
+    if isinstance(text,str) and text.strip().casefold().rstrip('?! .') in ('report ship status','what is my reported ship status','what are my current priorities'):
+        return store.report(now)
+    return None

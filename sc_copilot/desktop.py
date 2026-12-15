@@ -2191,7 +2191,9 @@ class Window(QWidget):
         from .game_input_policy import preview, background_allowed
         if self.closing or self.worker is not None or self.question.text().strip() or not background_allowed(text,(),assisted=False):return
         keys={phrase:field.text() for phrase,field in self.voice_command_keys.items()}
-        result=preview(text,keys)
+        from .manual_awareness import voice_response
+        result=voice_response(self.manual_awareness,text,time.monotonic())
+        if result is None:result=preview(text,keys)
         if result is not None:
             self.output.appendPlainText('Voice command: '+text+'\n'+result)
             self.speak(result);return
@@ -2565,7 +2567,9 @@ class Window(QWidget):
         q=self.question.text().strip()
         if not q: return
         from .game_input_policy import preview
-        command_preview=preview(q,{phrase:field.text() for phrase,field in self.voice_command_keys.items()})
+        from .manual_awareness import voice_response
+        command_preview=voice_response(self.manual_awareness,q,time.monotonic())
+        if command_preview is None:command_preview=preview(q,{phrase:field.text() for phrase,field in self.voice_command_keys.items()})
         if command_preview is not None:
             self.question.clear();self.output.appendPlainText('\nYou: '+q);self.show_reply(command_preview);return
         model=self.model.text().strip(); context=self.current_context()

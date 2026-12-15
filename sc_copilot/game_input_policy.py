@@ -39,8 +39,13 @@ def validate_mappings(raw,*,strict=False):
 def normalized(text):
     if not isinstance(text,str) or len(text)>2000 or any(ord(c)<32 for c in text):return ''
     return ' '.join(text.strip().casefold().rstrip('.?!').split())
+ALIASES={'landing gear toggle':'toggle landing gear','toggle exterior lights':'toggle ship lights','open starmap':'open star map','open mobiglas':'open mobi glass','reset ship power distribution':'reset power distribution','scanner ping':'activate scanner ping'}
+# Directional requests cannot safely be treated as toggles.
+DIRECTIONAL={'lower landing gear','raise landing gear','extend landing gear','retract landing gear','turn on ship lights','turn off ship lights','open ship doors','close ship doors'}
 def preview(text,keys):
     phrase=normalized(text)
+    if phrase in DIRECTIONAL:return 'Directional request recognized. Current control state is not verified; use the in-game control yourself. No input sent.'
+    phrase=ALIASES.get(phrase,phrase)
     if phrase not in PHRASES:return None
     key=canonical_key(keys.get(phrase,''))
     if not key:return 'Command recognized. No valid single key configured. Game input is disabled.'
@@ -48,7 +53,8 @@ def preview(text,keys):
 def background_allowed(text,warnings,*,assisted):
     phrase=normalized(text)
     if warnings or assisted or not phrase:return False
-    if phrase in PHRASES:return True
+    from .manual_awareness import voice_reading
+    if phrase in PHRASES or phrase in ALIASES or phrase in DIRECTIONAL or voice_reading(text) is not None or phrase=='report ship status':return True
     # Deliberate questions only. No slash commands, imperative or compound action requests.
     return bool(re.match(r'^(?:what|which|where|when|why|how|is|are|does|do|can|could|should|would)\s',phrase)) and not any(c in phrase for c in ('/',';','|'))
 def policy():
