@@ -17,8 +17,14 @@ ENGINEERING_FIELDS={
     **{'power_'+key:('vehicle.state.power.'+key,'bool',()) for key in POWER_SYSTEMS},
     **{'warning_'+name:('vehicle.state.annunciators.'+key,'enum',ANNUNCIATOR_STATES) for key,name in ANNUNCIATORS.items()},
 }
+ACCESS_FIELDS={
+    'door_open_state':('vehicle.state.doors.open_state','enum',('DOOR_OPEN_STATE_OPENED','DOOR_OPEN_STATE_CLOSED')),
+    'door_lock_state':('vehicle.state.doors.lock_state','enum',('DOOR_LOCK_STATE_UNLOCKED','DOOR_LOCK_STATE_LOCKED')),
+    'vehicle_lights_enabled':('vehicle.state.lights_enabled','bool',()),
+}
 FIELDS={
     **ENGINEERING_FIELDS,
+    **ACCESS_FIELDS,
     'hydrogen_fuel_pct':(INSTRUMENTS+'hydrogen_fuel','fraction',()),
     'quantum_fuel_pct':(INSTRUMENTS+'quantum_fuel','fraction',()),
     'landing_gear':(STATE+'gear','enum',tuple('VEHICLE_COMPONENT_DEPLOYMENT_STATE_'+s for s in GEAR)),
