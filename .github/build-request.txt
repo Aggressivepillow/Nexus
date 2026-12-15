@@ -1,3 +1,2 @@
-Batch: reconcile all 95 feature IDs and 59 closure criteria; add 11 independent build-bound system acceptance gates, test and integration audit
-Source: 49b0bba89568c60f7c5de3f530fb325c44031516
-Expected regression tests: 716
+Batch: classify all 53 partial feature gaps; integrate cached commodity and fuel constrained route screening; expose native planner command and four regressions
+Expected regression tests: 720
