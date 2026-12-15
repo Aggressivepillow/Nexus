@@ -59,15 +59,22 @@ class AllPhases(unittest.TestCase):
         self.assertIn('/ship Gladius',model_evidence(self.kb,Bad(),'prepare',refine=True))
     def test_continuous_loopback(self):
         src=Knowledge(self.root/'source.sqlite');manual_plan(src,'/crew-set',['pilot','Alice'])
-        private,public=identity();key=generate_key();ready=threading.Event();stop=threading.Event();out=[];errors=[]
+        private,public=identity();receiver_private,receiver_public=identity()
+        key=generate_key();ready=threading.Event();stop=threading.Event();out=[];errors=[]
         with socket.socket() as s:s.bind(('127.0.0.1',0));port=s.getsockname()[1]
         def recv():
-            try:out.append(listen(self.kb,'127.0.0.1',key,public,stop,seconds=5,port=port,ready=ready))
+            try:out.append(listen(self.kb,'127.0.0.1',key,public,stop,seconds=30,port=port,ready=ready,receiver_private=receiver_private))
             except Exception as e:errors.append(e)
         t=threading.Thread(target=recv);t.start()
         try:
-            self.assertTrue(ready.wait(2));self.assertIn('2 sent',transmit(src,'127.0.0.1',private,key,'Pilot',threading.Event(),seconds=2,interval=1,port=port))
-        finally:stop.set();t.join(4)
+            # Bound attempts, not exact wall-clock throughput on a shared runner.
+            # Signed receipts establish both updates were accepted before cancellation.
+            self.assertTrue(ready.wait(5))
+            result=transmit(src,'127.0.0.1',private,key,'Pilot',threading.Event(),seconds=20,interval=1,port=port,receiver_public=receiver_public,max_attempts=2)
+            self.assertIn('2 sent',result)
+            self.assertIn('2 signed acceptances verified, 0 unconfirmed',result)
+            self.assertIn('End: attempt limit; 2 attempts',result)
+        finally:stop.set();t.join(5)
         self.assertFalse(t.is_alive());self.assertEqual(errors,[]);self.assertIn('2 authenticated updates',out[0]);self.assertIn('Alice',boards(self.kb))
     def test_rejected_packet_then_valid(self):
         private,public=identity();key=generate_key();ready=threading.Event();stop=threading.Event();out=[]
