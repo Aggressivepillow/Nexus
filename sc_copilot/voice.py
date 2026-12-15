@@ -61,7 +61,7 @@ def wav_bytes(pcm):
 class Transcriber:
     def __init__(self):
         self.model = None; self.path = None; self.threads = None
-    def transcribe(self, pcm, model_path, *, cpu_threads=2):
+    def transcribe(self, pcm, model_path, *, cpu_threads=2, vocabulary=()):
         if type(cpu_threads) is not int or not 1<=cpu_threads<=4:raise ValueError('Voice thread limit must be 1–4.')
         if len(pcm) < RATE: return ''  # less than half a second
         path = Path(model_path).expanduser().resolve()
@@ -73,7 +73,10 @@ class Transcriber:
             from faster_whisper import WhisperModel
             model = WhisperModel(str(path), device='cpu', compute_type='int8', local_files_only=True, cpu_threads=cpu_threads)
             self.model, self.path, self.threads = model, path, cpu_threads
-        segments, _ = self.model.transcribe(io.BytesIO(wav_bytes(pcm)), beam_size=1, language='en', condition_on_previous_text=False, vad_filter=True)
+        from .voice_vocabulary import hint_text
+        hints=hint_text(vocabulary)
+        options={'hotwords':hints} if hints else {}
+        segments, _ = self.model.transcribe(io.BytesIO(wav_bytes(pcm)), beam_size=1, language='en', condition_on_previous_text=False, vad_filter=True, **options)
         # Bound text while consuming the generator, even for malformed model output.
         parts=[]; remaining=4000
         for i, segment in enumerate(segments):
