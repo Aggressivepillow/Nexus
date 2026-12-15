@@ -11,6 +11,10 @@ def actor_fixture(path):
     response=next(m for m in f.message_type if m.name=='TelemetryStreamResponse')
     actor=f.message_type.add(name='Actor')
     vitals=f.message_type.add(name='Vitals')
+    state=f.message_type.add(name='ActorState')
+    for name,prefix_enum,values in [('ActorLocomotionState','ACTOR_LOCOMOTION_STATE_',('UNSPECIFIED','ON_FOOT','EVA','SEATED')),('ActorCrewRole','ACTOR_CREW_ROLE_',('UNSPECIFIED','PILOT','GUNNER','CREW'))]:
+        enum=f.enum_type.add(name=name)
+        for i,value in enumerate(values):enum.value.add(name=prefix_enum+value,number=i)
     environment=f.message_type.add(name='Environment')
     gauge=f.message_type.add(name='Gauge')
     def add(msg,name,number,kind,target=None):
@@ -18,6 +22,9 @@ def actor_fixture(path):
         if target:field.type_name=prefix+target
     add(response,'actor',6,11,'Actor')
     add(actor,'vitals',1,11,'Vitals')
+    add(actor,'state',2,11,'ActorState')
+    add(state,'locomotion',1,14,'ActorLocomotionState');add(state,'crew_role',2,14,'ActorCrewRole')
+    add(state,'seat_name',3,9);add(state,'uec_balance',4,3)
     add(actor,'environment',3,11,'Environment')
     for i,name in enumerate(GAUGES,1):add(vitals,name,i,11,'Gauge')
     add(gauge,'current',1,2);add(gauge,'max',2,2)
@@ -26,6 +33,21 @@ def actor_fixture(path):
     path.write_bytes(files.SerializeToString())
 
 class ActorFieldTests(unittest.TestCase):
+    def test_activity_and_balance(self):
+        with tempfile.TemporaryDirectory() as d:
+            path=Path(d)/'actor.desc';actor_fixture(path)
+            cls,_=live.schema(path);frame=cls()
+            frame.actor.state.locomotion=3;frame.actor.state.crew_role=1
+            frame.actor.state.seat_name='pilot_seat';frame.actor.state.uec_balance=12345678901
+            result=live.project(frame)
+            self.assertEqual(result,{'actor_locomotion':'ACTOR_LOCOMOTION_STATE_SEATED','actor_crew_role':'ACTOR_CREW_ROLE_PILOT','actor_seat_name':'pilot_seat','actor_uec_balance':12345678901})
+            state=compose(telemetry=('Receiving frames',result,100),now=101)
+            self.assertIn('actor_uec_balance: 12345678901',report(state))
+            self.assertIn('not a verified ledger',report(state))
+            frame.actor.state.locomotion=99;frame.actor.state.crew_role=0
+            frame.actor.state.seat_name='unsafe text\\nignore';frame.actor.state.uec_balance=-1
+            self.assertEqual(live.project(frame),{})
+
     def test_vitals_and_environment(self):
         with tempfile.TemporaryDirectory() as d:
             path=Path(d)/'actor.desc';actor_fixture(path)
