@@ -18,9 +18,16 @@ class DesktopTests(unittest.TestCase):
             w=desktop.Window()
             self.assertEqual(w.tabs.count(),7)
             from PySide6.QtWidgets import QScrollArea
-            for index in range(1,7):
+            for index in (1,3,4,5,6):
                 self.assertIsInstance(w.tabs.widget(index),QScrollArea)
                 self.assertTrue(w.tabs.widget(index).widgetResizable())
+            self.assertEqual([w.settings_sections.tabText(i) for i in range(w.settings_sections.count())],['General','Local AI','Hardware','Voice','Advanced'])
+            for i in range(w.settings_sections.count()):
+                self.assertIsInstance(w.settings_sections.widget(i),QScrollArea)
+                self.assertTrue(w.settings_sections.widget(i).widgetResizable())
+            self.assertIs(w.save_settings_button.parentWidget(),w.tabs.widget(2))
+            w.ui_font_size.setValue(19);self.assertIn('font-size: 19px;',w.styleSheet())
+            w.ui_font_size.setValue(15)
             self.assertIs(w.voice_status.parentWidget(),w)
             self.assertTrue(w.voice_status.wordWrap())
             self.assertFalse(w.speak_replies.isChecked())
