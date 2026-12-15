@@ -314,10 +314,14 @@ class Knowledge:
             return generation(db),private(db)
     def remember(self, question, answer, *, stamp=None):
         from .memory_state import generation,private
+        from .resource_limits import MAX_HISTORY_QUESTION,MAX_HISTORY_ANSWER,MAX_HISTORY_ROWS
         with self.connect() as db:
             db.execute('BEGIN IMMEDIATE')
             if private(db) or (stamp is not None and (stamp[1] or stamp[0]!=generation(db))):return
+            if not isinstance(question,str) or not isinstance(answer,str) or len(question)>MAX_HISTORY_QUESTION or len(answer)>MAX_HISTORY_ANSWER:return False
+            if db.execute('SELECT id FROM history ORDER BY id LIMIT 1 OFFSET ?',(MAX_HISTORY_ROWS-1,)).fetchone():return False
             db.execute('INSERT INTO history(question,answer) VALUES (?,?)',(question,answer))
+            return True
     def history(self):
         with self.connect() as db:
             return list(reversed(db.execute('SELECT question,answer FROM history ORDER BY id DESC LIMIT 4').fetchall()))
@@ -368,7 +372,7 @@ def answer(question, knowledge, provider, context='', *, resource_monitor=None):
     routed = route_question(knowledge, question, profile)
     if routed is not None:
         if 'build ID:' in context: routed += '\n'+snapshot_match(knowledge,context)+'\nDeterministic advisor may use historical or manual data; verify its individual version tags.'
-        knowledge.remember(question, routed,stamp=stamp)
+        if knowledge.remember(question,routed,stamp=stamp) is False:routed+='\n\nConversation retention limit reached; this exchange was not saved. Existing history retained.'
         return routed
     adaptive_notice='';managed_notice=''
     if profile.get('performance')=='offline':provider=None
@@ -502,7 +506,8 @@ def answer(question, knowledge, provider, context='', *, resource_monitor=None):
             model_sources='\n'.join(f'[{i}] {name} — {source} (version {record_version})' for i,(cat,name,snippet,source,record_version) in enumerate(hits,1) if i in used)
             omitted=len(sections)-len(used)
         result = provider.chat(messages)
-        if not isinstance(result,str) or not result.strip(): raise ValueError('Empty model response')
+        from .resource_limits import MAX_MODEL_CHARS
+        if not isinstance(result,str) or len(result)>MAX_MODEL_CHARS or not result.strip(): raise ValueError('Empty or oversized model response')
         allowed={i for i in used if type(i) is int} if isinstance(provider,Ollama) else set(range(1,len(hits)+1))
         warning=citation_warning(result,allowed)
         if warning:result+='\n\n'+warning
@@ -521,7 +526,7 @@ def answer(question, knowledge, provider, context='', *, resource_monitor=None):
     if tool_results: result += '\n\nAdvisor results (bounded excerpts):\n'+tool_results
     if sources:
         result += '\n\nRetrieved sources:\n'+sources
-    knowledge.remember(question,result,stamp=stamp)
+    if knowledge.remember(question,result,stamp=stamp) is False:result+='\n\nConversation retention limit reached; this exchange was not saved. Existing history retained.'
     return result
 
 def log_tail(path, limit=8192):
