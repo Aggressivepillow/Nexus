@@ -29,3 +29,12 @@ class AcceptancePacketTests(unittest.TestCase):
     def test_status_and_build_identity_rejected(self):
         with self.assertRaises(ValueError):self.packet(matrix=self.matrix.replace('| Implemented |','| Partial |',1))
         with self.assertRaises(ValueError):make_packet(self.matrix,self.closure,'unknown','123')
+
+    def test_cross_system_gates_are_separate_and_unexecuted(self):
+        p=self.packet()
+        gates=p['system_acceptance']
+        self.assertEqual([g['id'] for g in gates],[f'S{i:02d}' for i in range(1,12)])
+        self.assertTrue(all(g['result']=='not_run' and not g['observations'] and not g['evidence_reference'] for g in gates))
+        self.assertTrue(all(g['criterion'] and g['required_evidence'] for g in gates))
+        self.assertEqual(len(p['requirements']),95)
+        self.assertEqual(p['personal_acceptance_passed'],0)
