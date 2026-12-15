@@ -26,3 +26,5 @@ Validate versioned location and amenity lookup.
 Validate exact-patch item shop relationship lookup.
 
 Validate blueprint collection and updated planner inventory.
+
+Validate crafting material calculations and catalog additions.

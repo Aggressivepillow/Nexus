@@ -403,3 +403,7 @@ Use `/item-shops exact-version | item name` for named shop relationships in an a
 
 ### Blueprint knowledge
 Automatic knowledge synchronization includes the version-scoped public blueprint index. Use `/blueprint exact-version | crafted item name` to review stored ingredients, crafting duration, dismantle and unlocking relationships where present. Requested-only version records are explicitly unverified. The implementation validates response shape and preserves earlier scopes. Provider schema: https://skmtc.dev/starcitizenwiki/apis/star-citizen-wiki-api/docs/api/blueprints/get . Live response compatibility and acquisition counts still require validation; no automated crafting occurs.
+
+
+### Crafting material calculations
+Use `/craft-plan exact-version | crafted item | batches` to calculate required materials, or add a fourth argument containing an inventory JSON list, for example `[{"name":"Example material","unit":"kg","quantity":4}]`. Each material requires explicit quantities and matching units; untagged, ambiguous, tier-dependent or quality-constrained recipes are withheld rather than guessed. These are user-entered inventory quantities for this calculation, not automatic game inventory. The calculation does not establish recipe unlocks, output count, live availability or actual craftability.
