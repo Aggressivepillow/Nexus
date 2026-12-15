@@ -1,3 +1,3 @@
-Batch: atomic telemetry and trend context snapshots; clear-memory debrief reset and active-monitoring guard; regression tests
-Source: 7ea7db95e8f3c15bb7bbe7a26e421991a3c193b3
-Expected regression tests: 646
+Batch: local Voice Training workspace, microphone level and clipping metrics, bounded word error scoring and transcription timing; isolated training capture
+Source: d78b66c95fab4ce07eb53fd42acdf0825888ceb1
+Expected regression tests: 650
