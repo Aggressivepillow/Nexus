@@ -1,0 +1,110 @@
+"""Opt-in rolling refresh using public, bounded, versioned provider acquisition."""
+import hashlib
+import json
+import re
+import tempfile
+from collections import defaultdict
+from pathlib import Path
+from .wiki_refresh import ITEM_GROUPS, fetch_category, discover_default_version
+from .automatic_refresh import run, integrity_gate
+from .delta import apply_delta, LIMIT
+from .index_refresh import export_index, merge_index, INDEXES
+from .provider_details import DETAILS, detail_coverage, export_details
+from .market_schedule import discover_catalog, rotate, refresh
+
+TARGETS=('ships','locations','missions','lifeforms')+tuple('group:'+g for g in ITEM_GROUPS)+(
+    'commodities_index','galactapedia_index','comm_links_index',
+    'commodities_details','galactapedia_details','comm_links_details','market')
+ARCHIVES={'lifeforms','galactapedia_index','comm_links_index','galactapedia_details','comm_links_details'}
+
+def apply_internal(kb, category, path, gate):
+    if not path.exists():return 'No changes.'
+    with path.open('rb') as stream:raw=stream.read(LIMIT+1)
+    if len(raw)>LIMIT:raise ValueError('Internal proposal exceeds limit.')
+    def preflight(db,prepared):
+        if set(prepared)!={category}:raise ValueError('Unexpected internal proposal category.')
+        rows=prepared[category][1]
+        if not rows:raise ValueError('Empty internal category.')
+        old=[json.loads(body) for body, in db.execute('SELECT body FROM records WHERE category=?',(category,))]
+        gate(old,rows)
+    return f'{apply_delta(kb,path,hashlib.sha256(raw).hexdigest(),preflight=preflight,precommit=integrity_gate)} rows committed.'
+
+def index_update(kb,target,version):
+    def gate(old,rows):
+        merged,_=merge_index(target,old,rows,version)
+        if merged!=rows:raise ValueError('Index proposal would discard records or fields.')
+    with tempfile.TemporaryDirectory(prefix='.ks-index-',dir=kb.path.parent) as folder:
+        path=Path(folder)/'index.json'
+        export_index(kb,target,version,path)
+        return apply_internal(kb,target,path,gate)
+
+def detail_update(kb,target,version):
+    coverage=detail_coverage(kb,target,version)
+    ids=coverage['next_ids'][:8]
+    _,key,_,versioned=DETAILS[target]
+    def identity(row):return (str(row[key]),row.get('requested_version','') if versioned else '')
+    if not ids:
+        # Revisit the oldest previously retrieved indexed details once missing IDs are filled.
+        index=target.removesuffix('_details')+'_index'
+        with kb.connect() as db:
+            indexed={identity(json.loads(body)) for body, in db.execute('SELECT body FROM records WHERE category=?',(index,))}
+            candidates=[]
+            for body, in db.execute('SELECT body FROM records WHERE category=?',(target,)):
+                row=json.loads(body); ident=identity(row)
+                if ident in indexed and ident[1]==(version if versioned else ''):
+                    candidates.append((row.get('retrieved_at',0),ident[0]))
+        ids=[ident for _,ident in sorted(candidates)[:8]]
+    if not ids:return 'No indexed details available; index coverage incomplete.'
+    selected={(i,version if versioned else '') for i in ids}
+    def gate(old,rows):
+        before={identity(r):r for r in old};after={identity(r):r for r in rows}
+        if len(before)!=len(old) or len(after)!=len(rows) or not set(before)<=set(after):
+            raise ValueError('Detail proposal discards or duplicates records.')
+        if any(before.get(k)!=v and k not in selected for k,v in after.items()):
+            raise ValueError('Detail proposal changes unselected records.')
+    with tempfile.TemporaryDirectory(prefix='.ks-detail-',dir=kb.path.parent) as folder:
+        path=Path(folder)/'detail.json'
+        export_details(kb,target,ids,version,path)
+        return apply_internal(kb,target,path,gate)
+
+def group_update(kb,group,version,*,fetcher=fetch_category,updater=run):
+    rows=fetcher('items_group',version,item_group=group)
+    groups=defaultdict(list)
+    for row in rows:
+        kind=row.get('type')
+        if not isinstance(kind,str) or not re.fullmatch(r'[A-Za-z0-9_]{1,80}',kind):
+            raise ValueError('Unsupported item type; group not applied.')
+        groups['items_'+kind].append(row)
+    if not groups:raise ValueError('Empty item group.')
+    if len(groups)>200:raise ValueError('Item type count exceeds limit.')
+    from .reconciliation import export
+    reports=[]
+    for category,items in sorted(groups.items()):
+        def exporter(kb,selection,patch,path,items=items):
+            return export(kb,[selection],patch,path,fetcher=lambda c,v:items)
+        reports.append(category+': '+updater(kb,category,version,exporter=exporter))
+    return '\n'.join(reports)
+
+def step(kb,target,market_cursor=0):
+    if target not in TARGETS:raise ValueError('Unknown sync target.')
+    if target=='market':
+        names=discover_catalog(kb)
+        selected,next_cursor=rotate(names,market_cursor%len(names))
+        return refresh(kb,selected),next_cursor
+    version='' if target in ARCHIVES else discover_default_version()
+    if target.startswith('group:'):report=group_update(kb,target[6:],version)
+    elif target in INDEXES:report=index_update(kb,target,version)
+    elif target in DETAILS:report=detail_update(kb,target,version)
+    else:report=run(kb,target,version)
+    return f'{target} [{version or "archive"}]: {report}',market_cursor
+
+def status(kb):
+    with kb.connect() as db:
+        counts=dict(db.execute('SELECT category,count(*) FROM records GROUP BY category'))
+    lines=['Local knowledge coverage; counts are not proof of currentness or completeness.']
+    for category in ('ships','locations','missions','creatures','npcs',*INDEXES,*DETAILS):
+        lines.append(f'{category}: {counts.get(category,0)} rows')
+    lines.append(f'Item types populated: {sum(c.startswith("items_") and n>0 for c,n in counts.items())}')
+    lines.extend(f'{c}: {n}' for c,n in sorted(counts.items()) if c.startswith('items_'))
+    lines.append('Market quotes are community reports. Lore indexes and detail batches do not establish full patch-note or gameplay-guide coverage.')
+    return '\n'.join(lines)

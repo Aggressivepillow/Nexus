@@ -1,7 +1,7 @@
 import sys
 import time
 import threading
-from PySide6.QtCore import QThread, Signal, QTimer, QProcess, Qt
+from PySide6.QtCore import QThread, Signal, QTimer, QProcess, Qt, QSettings
 from PySide6.QtGui import QShortcut, QKeySequence, QTextCursor
 from PySide6.QtWidgets import (QApplication,QWidget,QVBoxLayout,QHBoxLayout,QBoxLayout,QGridLayout,QPlainTextEdit,QLineEdit,QPushButton,QLabel,QFileDialog,QInputDialog,QCheckBox,QTabWidget,QComboBox,QSpinBox,QFormLayout,QSystemTrayIcon,QMenu,QStyle,QMessageBox,QScrollArea,QTableWidget,QTableWidgetItem,QHeaderView,QSplitter,QSizePolicy)
 from .core import DATA, Knowledge, Ollama, answer, NoRedirect
@@ -198,6 +198,8 @@ class Window(QWidget):
         self.acquisition_timer=QTimer(self);self.acquisition_timer.setInterval(60000);self.acquisition_timer.timeout.connect(self.acquire_when_idle)
         self.delta_timer=QTimer(self);self.delta_timer.setInterval(2000);self.delta_timer.timeout.connect(self.apply_queued_delta)
         self.peer_workers={}; self.peer_stops={}
+        self.knowledge_sync_settings=QSettings(str(DATA/'knowledge-sync.ini'),QSettings.Format.IniFormat)
+        self.knowledge_sync_timer=QTimer(self);self.knowledge_sync_timer.setInterval(60000);self.knowledge_sync_timer.timeout.connect(self.knowledge_sync_tick)
         self.settings_path = DATA/'desktop-settings.json'
         self.sync_settings_path=DATA/'sync-presets.json'
         settings = load(self.settings_path)
@@ -389,6 +391,9 @@ class Window(QWidget):
         self.diagnostics_splitter.setSizes([420,240])
         button(dl,'Guided setup / readiness checklist',self.show_setup)
         button(dl,'Acquire initial knowledge / refresh (internet)',self.bootstrap_knowledge)
+        button(dl,'Enable persistent automatic knowledge sync',self.enable_knowledge_sync)
+        button(dl,'Disable automatic knowledge sync',self.disable_knowledge_sync,False)
+        button(dl,'Show comprehensive local knowledge coverage',self.knowledge_sync_status)
         button(dl,'Refresh diagnostics',self.check_health)
         button(dl,'Export privacy-minimal diagnostics',self.export_diagnostics)
         button(dl,'Check for stable app release (internet)',lambda:self.run_job(check_release,self.diagnostics.setPlainText))
@@ -597,11 +602,57 @@ class Window(QWidget):
             hide=menu.addAction('Hide to tray'); hide.triggered.connect(self.hide_to_tray)
             quit_action=menu.addAction('Exit'); quit_action.triggered.connect(self.close)
             self.tray.setContextMenu(menu); self.tray.activated.connect(lambda reason:self.showNormal() if reason==QSystemTrayIcon.ActivationReason.Trigger else None); self.tray.show()
+        if self.knowledge_sync_settings.value('enabled','no')=='yes':self.knowledge_sync_timer.start()
         self.output.appendPlainText('Acquire initial knowledge in Diagnostics or import a trusted snapshot. Use Ollama or offline advisors. Voice is opt-in; select a local Whisper model folder under Settings. No audio is saved. /help lists commands.')
 
     def apply_ui_font(self,size):
         self.setStyleSheet(self.base_style.replace('font-size: 13px;',f'font-size: {size}px;'))
 
+    def knowledge_sync_status(self):
+        from .knowledge_sync import status,TARGETS
+        enabled=self.knowledge_sync_settings.value('enabled','no')=='yes'
+        cursor=self.sync_number('cursor')%len(TARGETS)
+        self.run_job(lambda:f'Automatic sync: {"enabled" if enabled else "disabled"}; next target: {TARGETS[cursor]}.\\n'+status(self.kb),self.diagnostics.setPlainText)
+    def sync_number(self,key):
+        try:return max(0,int(self.knowledge_sync_settings.value(key,0)))
+        except (TypeError,ValueError):return 0
+    def enable_knowledge_sync(self):
+        if QMessageBox.question(self,'Enable persistent synchronization?',
+                'While this app is visible and idle, periodically contact public Wiki and UEX sources. Import validated records, lore detail batches and market reports. Consent persists across app restarts until disabled. No game or audio access. Continue?',
+                QMessageBox.StandardButton.Yes|QMessageBox.StandardButton.No,QMessageBox.StandardButton.No)!=QMessageBox.StandardButton.Yes:return
+        self.knowledge_sync_settings.setValue('enabled','yes')
+        self.knowledge_sync_settings.setValue('due',0)
+        self.knowledge_sync_settings.sync()
+        self.knowledge_sync_timer.start()
+        self.diagnostics.setPlainText('Automatic knowledge sync enabled; first target starts when idle.')
+    def disable_knowledge_sync(self):
+        self.knowledge_sync_settings.setValue('enabled','no')
+        self.knowledge_sync_settings.sync()
+        self.knowledge_sync_timer.stop()
+        self.diagnostics.setPlainText('Automatic sync disabled. A running target will finish safely.')
+    def knowledge_sync_tick(self):
+        if not self.idle_for_maintenance() or self.pending_delta is not None:return
+        if self.knowledge_sync_settings.value('enabled','no')!='yes' or time.time()<self.sync_number('due'):return
+        from .knowledge_sync import TARGETS,step
+        from .refresh_coordination import coordinated
+        cursor=self.sync_number('cursor')%len(TARGETS)
+        market_cursor=self.sync_number('market_cursor')
+        target=TARGETS[cursor]
+        result_cursor=[market_cursor]
+        def work():
+            def perform():
+                report,result_cursor[0]=step(self.kb,target,market_cursor)
+                return report
+            return coordinated(self.kb,perform)
+        def finished(report):
+            deferred=report.startswith('Scheduled refresh deferred')
+            next_cursor=cursor if deferred else (cursor+1)%len(TARGETS)
+            self.knowledge_sync_settings.setValue('cursor',next_cursor)
+            self.knowledge_sync_settings.setValue('market_cursor',result_cursor[0])
+            self.knowledge_sync_settings.setValue('due',int(time.time())+(900 if deferred else 3600 if next_cursor==0 else 300))
+            self.knowledge_sync_settings.sync()
+            self.diagnostics.setPlainText(f'Automatic sync target {target}:\\n'+report)
+        self.run_job(work,finished)
     def bootstrap_knowledge(self):
         from .bootstrap_knowledge import acquire
         from .refresh_coordination import coordinated
@@ -2516,7 +2567,7 @@ class Window(QWidget):
             self.closing=True
             self.setEnabled(False)
             for timer in (self.transition_timer,self.resource_timer,self.integrity_timer,self.delta_timer,
-                          self.acquisition_timer,self.market_timer,self.trade_alert_timer,self.price_alert_timer,
+                          self.acquisition_timer,self.knowledge_sync_timer,self.market_timer,self.trade_alert_timer,self.price_alert_timer,
                           self.reminder_timer,self.patch_timer,self.live_timer):
                 timer.stop()
             self.pending_delta=None;self.pending_acquisition=None;self.acquisition_repeat=0

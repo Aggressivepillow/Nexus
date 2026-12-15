@@ -48,7 +48,9 @@ def export_vehicle_delta(kb,version,destination,*,opener=None):
     return 'VEHICLES ONLY; No knowledge changed. '+result
 
 
-def fetch_category(category,version,*,opener=None,max_pages=200,pause=0.25):
+ITEM_GROUPS=('weapons','weapon-attachments','clothes','armor','food','medical','mining-modifiers','fps-items','vehicle-weapons','vehicle-items','vehicle-flair-items','vehicle-components')
+
+def fetch_category(category,version,*,opener=None,max_pages=200,pause=0.25,item_group=None):
     """Strict versioned indexes only, fail closed on missing version/identity."""
     if category=='ships':return fetch_vehicles(version,opener=opener,max_pages=max_pages,pause=pause)
     if not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9.\-]{0,79}',version):raise ValueError('Enter an exact Wiki game-version code.')
@@ -56,6 +58,8 @@ def fetch_category(category,version,*,opener=None,max_pages=200,pause=0.25):
     if category in ('locations','missions'):
         endpoint=category
         if category=='missions':params['filter[grouped]']='false'
+    elif category=='items_group' and item_group in ITEM_GROUPS:
+        endpoint='items';params['filter[category]']=item_group;params['include']='shops';params['page[size]']=100
     elif re.fullmatch(r'items_[A-Za-z0-9_]{1,80}',category):
         endpoint='items';kind=category[6:];params['filter[type]']=kind
     else:raise ValueError('Supported: ships, locations, missions or exact items_TYPE category.')
