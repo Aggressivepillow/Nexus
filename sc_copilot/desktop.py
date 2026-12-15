@@ -848,6 +848,9 @@ class Window(QWidget):
         trends=self.live_state.trend_report() if state.telemetry_received is not None else ()
         leading=compact_context(state)
         if trends:leading+='\n'+'\n'.join(trends)
+        from .crew_objectives import context_summary
+        crew=context_summary(self.kb)
+        if crew:leading+='\n'+crew
         return leading+'\n'+state.describe()+'\n'+report(state,compact=True)+'\n'+fuel_report(state)+'\n'+engineering_report(state,compact=True)+'\n'+survival_report(state)
 
     def review_activity_advice(self):
