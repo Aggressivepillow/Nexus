@@ -33,3 +33,16 @@ class ActivityTests(unittest.TestCase):
         self.assertIn('EVA:',result)
         self.assertLess(len(result),700)
         self.assertNotIn('EVA:',compact_context(compose(now=105)))
+
+    def test_correlated_guidance_fresh_only(self):
+        from sc_copilot.activity_advisor import correlated_guidance
+        values={'hull_pct':1,'shield_pct':1,'hydrogen_fuel_pct':5,'actor_locomotion':'ACTOR_LOCOMOTION_STATE_EVA','environment_breathable':False}
+        fresh=compose(telemetry=('Receiving frames',values,100),now=101)
+        self.assertEqual(len(correlated_guidance(fresh)),3)
+        self.assertIn('co-reported',compact_context(fresh))
+        self.assertEqual(correlated_guidance(compose(telemetry=('Receiving frames',values,100),now=104)),())
+
+    def test_correlated_guidance_missing_fields(self):
+        from sc_copilot.activity_advisor import correlated_guidance
+        state=compose(telemetry=('Receiving frames',{'hull_pct':1,'actor_locomotion':'ACTOR_LOCOMOTION_STATE_EVA'},100),now=101)
+        self.assertEqual(correlated_guidance(state),())
