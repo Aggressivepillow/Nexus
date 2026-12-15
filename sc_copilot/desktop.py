@@ -89,6 +89,7 @@ class Window(QWidget):
         settings = load(self.settings_path)
         self.recorder = Recorder(); self.transcriber = Transcriber(); self.voice_worker = None
         self.training_reference=None
+        self.voice_terms=[];self.transcription_hints=False
         self.speech = QProcess(self); self.speech.started.connect(self.send_speech)
         self.speech.errorOccurred.connect(lambda _: self.voice_status.setText('Speech engine failed.'))
         self.speech.finished.connect(self.speech_finished)
@@ -394,6 +395,10 @@ class Window(QWidget):
         training=QWidget(); tabs.addTab(training,'Voice Training'); tl=QVBoxLayout(training)
         training_help=QLabel('Local voice practice. Select your microphone and complete local Whisper model in Settings. Compare results in quiet conditions and with normal game audio. Training recordings are never submitted as questions or saved.');training_help.setWordWrap(True);tl.addWidget(training_help)
         self.training_phrase=QComboBox();self.training_phrase.addItems(PHRASES);tl.addWidget(self.training_phrase)
+        self.voice_hints=QCheckBox('Use reviewed game vocabulary hints (session only; review voice questions before sending)');tl.addWidget(self.voice_hints)
+        button(tl,'Add vocabulary from local knowledge',self.add_voice_vocabulary)
+        button(tl,'Clear selected vocabulary',self.clear_voice_vocabulary)
+        self.vocabulary_status=QLabel('Optional built-in game terms; no additional selected terms.');self.vocabulary_status.setWordWrap(True);tl.addWidget(self.vocabulary_status)
         button(tl,'Start training recording',self.start_voice_training)
         button(tl,'Stop and score recording',self.finish_voice_training,False)
         button(tl,'Cancel training recording',self.cancel_voice_training,False)
@@ -1468,6 +1473,28 @@ class Window(QWidget):
     def toggle_recording(self):
         if self.recorder.stream is not None:self.finish_recording()
         else:self.begin_recording()
+    def add_voice_vocabulary(self):
+        if self.worker is not None or self.voice_worker is not None or self.recorder.stream is not None:return
+        query,ok=QInputDialog.getText(self,'Local vocabulary','Search a ship, location or equipment name:')
+        if not ok:return
+        from .voice_vocabulary import candidates
+        def choose(result):
+            try:names=json.loads(result)
+            except ValueError:self.vocabulary_status.setText(result);return
+            if not names:self.vocabulary_status.setText('No matching supported names in local knowledge.');return
+            name,ok=QInputDialog.getItem(self,'Review vocabulary candidate','Choose a name to include as a recognition hint:',names,0,False)
+            if ok and name in names and name.casefold() not in {term.casefold() for term in self.voice_terms}:
+                from .voice_vocabulary import hint_text,MAX_TERMS,BASE
+                if len(self.voice_terms)>=MAX_TERMS or name not in hint_text([*self.voice_terms,name,*BASE]).split(', '):
+                    self.vocabulary_status.setText('Vocabulary limit reached. Clear selected terms to change the set.');return
+                self.voice_terms.append(name)
+                self.vocabulary_status.setText('Selected terms: '+', '.join(self.voice_terms))
+        self.run_job(lambda:json.dumps(candidates(self.kb,query)),choose)
+
+    def clear_voice_vocabulary(self):
+        self.voice_terms.clear();self.voice_hints.setChecked(False)
+        self.vocabulary_status.setText('Additional terms cleared; hints disabled.')
+
     def start_voice_training(self):
         if self.recorder.stream is not None or self.worker is not None or self.voice_worker is not None:
             self.training_result.setPlainText('Finish the active operation first.');return
@@ -1510,13 +1537,16 @@ class Window(QWidget):
         self.voice_status.setText('Transcribing locally…'); path=self.whisper_path.text().strip()
         threads=1 if preferences(self.kb).get('workload')=='gameplay' else 2
         self.transcription_generation=self.transcript_gate.generation
+        from .voice_vocabulary import BASE
+        terms=tuple(self.voice_terms)+BASE if self.voice_hints.isChecked() else ()
+        self.transcription_hints=bool(terms)
         if reference is not None:
             from .voice_training import evaluate
             self.training_result.setPlainText('Scoring locally…')
-            self.voice_worker=Worker(lambda:evaluate(self.transcriber,pcm,path,reference,cpu_threads=threads))
+            self.voice_worker=Worker(lambda:evaluate(self.transcriber,pcm,path,reference,cpu_threads=threads,vocabulary=terms))
             self.voice_worker.done.connect(self.show_training_result)
         else:
-            self.voice_worker=Worker(lambda:self.transcriber.transcribe(pcm,path,cpu_threads=threads))
+            self.voice_worker=Worker(lambda:self.transcriber.transcribe(pcm,path,cpu_threads=threads,**({'vocabulary':terms} if terms else {})))
             self.voice_worker.done.connect(self.transcript)
         self.voice_worker.finished.connect(self.release_voice_worker); self.voice_worker.start()
 
@@ -1537,7 +1567,7 @@ class Window(QWidget):
             elif self.isVisible():self.review_voice_text(text)
     def transcript(self,text):
         if not self.transcript_gate.current(self.transcription_generation):return
-        auto=self.wake_capture and self.conversation_deadline>time.monotonic();self.wake_capture=False
+        auto=self.wake_capture and self.conversation_deadline>time.monotonic() and not self.transcription_hints;self.wake_capture=False
         if text.startswith('Operation failed:'):self.disarm_conversation();self.voice_status.setText(text); return
         if not text:self.voice_status.setText('No speech detected.'); return
         from .voice_review import auto_allowed
@@ -1979,7 +2009,7 @@ class Window(QWidget):
             self.voice_status.setText('Stop telemetry monitoring before clearing memory.');return
         if self.worker is not None or self.voice_worker is not None or self.recorder.stream is not None or self.reminder_worker is not None:
             self.voice_status.setText('Finish active operations before clearing memory.');return
-        if QMessageBox.question(self,"Clear memory?","Delete local conversations, player preferences, saved gameplay context presets, operational lessons and the in-memory monitoring debrief? Hangar, inventory and separately recorded telemetry history are retained. Existing backups are unaffected.") != QMessageBox.StandardButton.Yes:return
+        if QMessageBox.question(self,"Clear memory?","Delete local conversations, player preferences, saved gameplay context presets, operational lessons, in-memory monitoring debrief and voice training results/selected vocabulary? Hangar, inventory and separately recorded telemetry history are retained. Existing backups are unaffected.") != QMessageBox.StandardButton.Yes:return
         from .operational_lessons import clear as clear_lessons
         clear_lessons(self.kb)
         self.kb.clear_history(); clear_preferences(self.kb); self.output.clear(); self.persona.setCurrentText("balanced"); self.performance.setCurrentText("light"); self.model_tools.setChecked(False); self.older_memory.setChecked(False)
@@ -1990,6 +2020,7 @@ class Window(QWidget):
         for key,field in self.resource_fields.items():field.setValue(int(policy_defaults[key]))
         self.reminder_session+=1;self.reminder_seen.clear()
         self.transition_tracker.reset();self.transition_history.clear();self.live_state.clear_gameplay_events();self.live_state.clear_debrief()
+        self.clear_voice_vocabulary();self.training_result.clear()
         self.disarm_conversation();self.stop_speech()
     def closeEvent(self,event):
         if not self.stop_live_telemetry():event.ignore();return
