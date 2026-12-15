@@ -16,7 +16,7 @@ def probe(category,version,*,opener=None):
     elif category.startswith('items_'):params['filter[type]']=category[6:]
     request=urllib.request.Request('https://api.star-citizen.wiki/api/'+endpoint+'?'+urlencode(params),
                                    headers={'Accept':'application/json','User-Agent':'SC-CoPilot/preview'})
-    opener=opener or urllib.request.build_opener(NoRedirect())
+    opener=opener or urllib.request.build_opener(NoRedirect(),urllib.request.ProxyHandler({}))
     with opener.open(request,timeout=15) as response:raw=response.read(MAX_BYTES+1)
     if len(raw)>MAX_BYTES:raise ValueError('Provider probe exceeds size limit.')
     obj=strict_small_json(raw.decode('utf-8'),max_depth=64)
