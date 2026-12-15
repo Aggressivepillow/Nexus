@@ -31,12 +31,15 @@ def read_delta(path, checksum):
     if not isinstance(payload,dict) or payload.get('format')!='sc-copilot-category-delta-v1': raise ValueError('Unsupported delta format.')
     changes=payload.get('categories')
     if not isinstance(changes,dict) or not 1<=len(changes)<=200: raise ValueError('Invalid categories.')
-    prepared={}
+    from .import_boundary import record_fields,MAX_RECORDS
+    prepared={};count=0
     for category,change in changes.items():
         if not re.fullmatch(r'[A-Za-z0-9_-]{1,100}',category) or not isinstance(change,dict): raise ValueError('Invalid category.')
         base=change.get('base_sha256'); rows=change.get('records')
         if not isinstance(base,str) or not re.fullmatch('[a-f0-9]{64}',base) or not isinstance(rows,list): raise ValueError('Invalid baseline or records.')
-        if not all(isinstance(row,dict) for row in rows): raise ValueError('Invalid record.')
+        count+=len(rows)
+        if count>MAX_RECORDS:raise ValueError('Delta record limit exceeded.')
+        for row in rows:record_fields(row)
         prepared[category]=(base,rows)
     return prepared
 
@@ -63,13 +66,12 @@ def apply_delta(kb, path, checksum, *, precommit=None, preflight=None):
         if preflight is not None:preflight(db,prepared)
         from .knowledge_history import capture, finish
         batch=capture(db,prepared,checksum.lower())
+        from .import_boundary import record_fields
         for category,(base,rows) in prepared.items():
             db.execute('DELETE FROM records WHERE category=?',(category,))
             for row in rows:
-                name=str(row.get('name') or row.get('title') or row.get('uuid') or 'Unnamed')
-                source=str(row.get('web_url') or row.get('rsi_url') or row.get('api_url') or row.get('link') or 'Imported snapshot')
-                version=str(row.get('version') or row.get('game_version') or 'Unknown')
-                db.execute('INSERT INTO records VALUES (?,?,?,?,?)',(category,name,json.dumps(row,ensure_ascii=False,allow_nan=False),source,version))
+                name,body,source,version=record_fields(row)
+                db.execute('INSERT INTO records VALUES (?,?,?,?,?)',(category,name,body,source,version))
         if not db.execute('SELECT 1 FROM records LIMIT 1').fetchone(): raise ValueError('Delta would empty knowledge database.')
         finish(db,batch,prepared)
         if precommit is not None:precommit(db,prepared)
