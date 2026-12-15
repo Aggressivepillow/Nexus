@@ -176,6 +176,7 @@ ENTRIES = (
     Entry('Check SQLite and search index integrity', '/database-check', '', 'Knowledge & exploration', 'Local advisor'),
     Entry('Record completed activity attempt', '/activity-record', 'exact patch | salvage | Vulture | Stanton | 30 | 40000 | 5000 | completed', 'Missions & professions', 'Changes local records'),
     Entry('Show patch-specific activity history', '/activity-history', 'exact patch', 'Missions & professions', 'Local advisor'),
+    Entry('Screen candidate activities by matching historical performance', '/history-recommend', 'JSON scenario', 'Missions & professions', 'Local advisor'),
     Entry('Compare measured profession earnings', '/activity-compare', 'exact patch', 'Missions & professions', 'Local advisor'),
     Entry('Remove activity record', '/activity-remove', '1', 'Missions & professions', 'Changes local records'),
     Entry('Engineering fault hypotheses and restoration priorities', '/engineering-faults', 'JSON scenario', 'Engineering & outfitting', 'Local advisor'),
