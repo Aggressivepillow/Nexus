@@ -60,6 +60,8 @@ def project(frame):
             values[key]=round(value*100,4)
     from .flight_fields import project as project_flight
     values.update(project_flight(frame,present))
+    from .equipment_fields import project as project_equipment
+    values.update(project_equipment(frame,present))
     return values
 
 
@@ -68,6 +70,8 @@ def inspect_schema(path):
     cls,digest=schema(path)
     lines=['Descriptor inspection only; no connection or live compatibility guarantee.','SHA-256: '+digest]
     lines.extend(f'{key}: {"structurally compatible" if ok else "missing/incompatible"}' for key,ok in coverage(cls.DESCRIPTOR))
+    from .equipment_fields import coverage as equipment_coverage
+    lines.extend(f'{key}: {"structurally compatible" if ok else "missing/incompatible"}' for key,ok in zip(('weapon entries','countermeasure entries','weapon preset index'),equipment_coverage(cls.DESCRIPTOR)))
     return '\n'.join(lines)
 
 
@@ -96,7 +100,8 @@ def sample(path,*,seconds=5):
     if not fresh or not latest:lines.append('No fresh recognized observation; ship state unknown.')
     else:
         from .flight_fields import FIELDS
-        lines.extend(f'{k}: {latest.get(k,"unknown")}' for k in ('ship_class','shield_pct','hull_pct',*FIELDS))
+        from .equipment_fields import FIELDS as EQUIPMENT_FIELDS
+        lines.extend(f'{k}: {latest.get(k,"unknown")}' for k in ('ship_class','shield_pct','hull_pct',*FIELDS,*EQUIPMENT_FIELDS))
         lines.append('Latest recognized frame only; missing values unknown. Percentage conversions use community-documented or observed fraction units; verify in game.')
     lines.append('Local receipt time only; no persisted frames, gameplay actions, credentials or remote network requests.')
     return '\n'.join(lines)
@@ -177,7 +182,8 @@ class LiveState:
         status,values,fresh=self.snapshot(now)
         if not fresh or not values:return 'Experimental telemetry: '+status+'; no fresh recognized ship data.'
         from .flight_fields import FIELDS
-        return 'Experimental telemetry (community schema; latest local frame): '+', '.join(f'{k}: {values.get(k,"unknown")}' for k in ('ship_class','shield_pct','hull_pct',*FIELDS))
+        from .equipment_fields import FIELDS as EQUIPMENT_FIELDS
+        return 'Experimental telemetry (community schema; latest local frame): '+', '.join(f'{k}: {values.get(k,"unknown")}' for k in ('ship_class','shield_pct','hull_pct',*FIELDS,*EQUIPMENT_FIELDS))
 
 
 def monitor(path,stop,state,*,max_seconds=3600,history=None):
