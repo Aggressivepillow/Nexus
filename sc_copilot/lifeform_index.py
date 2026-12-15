@@ -8,6 +8,7 @@ from urllib.parse import quote, urlencode
 from .core import NoRedirect,strict_small_json
 from .delta import fingerprint,LIMIT
 from .lifeform_profiles import enrich
+from .provider_retry import RetryBudget
 
 BASE='https://starcitizen.tools/'
 API=BASE+'api.php'
@@ -43,7 +44,7 @@ def fetch(category,*,opener=None,pause=.3,max_requests=60):
     if category not in ROOTS:raise ValueError('Choose creatures or npcs.')
     if type(max_requests) is not int or not 1<=max_requests<=100:raise ValueError('Invalid request limit.')
     opener=opener or urllib.request.build_opener(NoRedirect(),urllib.request.ProxyHandler({}));requests=0;transferred=0
-    rows={}
+    rows={};retry=RetryBudget()
     def get(params):
         nonlocal requests,transferred
         if requests>=max_requests:raise ValueError('Wiki request limit exceeded; no update exported.')
@@ -51,7 +52,7 @@ def fetch(category,*,opener=None,pause=.3,max_requests=60):
         requests+=1
         req=urllib.request.Request(API+'?'+urlencode({'action':'query','format':'json','formatversion':2,**params}),
                                    headers={'Accept':'application/json','User-Agent':'SC-CoPilot/preview (personal read-only wiki index)'})
-        with opener.open(req,timeout=20) as response:raw=response.read(2*1024*1024+1)
+        raw=retry.read(opener,req,timeout=20,limit=2*1024*1024)
         transferred+=len(raw)
         if len(raw)>2*1024*1024 or transferred>LIMIT:raise ValueError('Wiki response size exceeded.')
         data=strict_small_json(raw.decode('utf-8'),max_depth=32)
