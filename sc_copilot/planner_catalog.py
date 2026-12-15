@@ -88,6 +88,7 @@ ENTRIES = (
     Entry('Combined route earnings', '/trip-estimate', 'Aberdeen | Hurston | 10000 | 1000 | 500 | 30', 'Trading & procurement', 'Local advisor'),
     Entry('Fuel-constrained trip earnings', '/fuel-trip-estimate', 'Aberdeen | Hurston | 100 | 80 | 20 | 10000 | 1000 | 500 | 30', 'Trading & procurement', 'Local advisor'),
     Entry('Personality event callout', '/callout', 'ready', 'Crew & player records', 'Local advisor'),
+    Entry('Consolidated knowledge quality and acquisition review', '/knowledge-quality', 'exact snapshot version', 'Knowledge & exploration', 'Local advisor'),
     Entry('Knowledge patch coverage', '/knowledge-coverage', 'exact snapshot version', 'Knowledge & exploration', 'Local advisor'),
     Entry('Reviewed provider detail coverage', '/detail-coverage', 'commodities_details | exact patch (archive categories omit patch)', 'Knowledge & exploration', 'Local advisor'),
     Entry('Knowledge quality audit', '/knowledge-audit', '', 'Knowledge & exploration', 'Local advisor'),
