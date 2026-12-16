@@ -74,3 +74,5 @@ Validate named dual-GPU selection, dedicated VRAM meters, draft hardware budget,
 Validate context-aware model memory estimates and read-only managed model fit recommendations.
 
 Validate opt-in inference latency history, private-mode exclusion, and resource-guarded model benchmarks.
+
+Validate simplified Ollama prompts, offline evidence and instant conversational replies.

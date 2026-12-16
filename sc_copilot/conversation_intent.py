@@ -13,6 +13,8 @@ def introduction(question):
     text=' '.join(question.casefold().strip().rstrip('!?.').split())
     text=re.sub(r'^(?:hey|hi|hello)(?: krypt(?:_stalker)?| copilot)?(?:[,.!]\s*|\s+)', '',text)
     text=text.replace('’',"'")
+    if text in ('thanks','thank you','thanks krypt','thank you krypt','thanks krypt_stalker','thank you krypt_stalker'):
+        return 'You’re welcome.'
     if text in ('hello','hi','hey','hello krypt','hey krypt','hi krypt','hello krypt_stalker','hey krypt_stalker','good morning','good afternoon','good evening'):
         return 'Hello, I’m Krypt_Stalker, your personal Star Citizen co-pilot. How can I help?'
     if re.fullmatch(r"(?:please )?(?:introduce yourself(?: and (?:explain|tell me|describe|list) (?:what you can help me with|what you can do|your capabilities|your features))?|who are you(?: and what can you do)?|what (?:can you (?:do|help me with)|are your (?:capabilities|features))|how can you help me|tell me about yourself|(?:tell me|describe|list|explain) (?:your capabilities|your features|what you can do))(?: please)?",text):
