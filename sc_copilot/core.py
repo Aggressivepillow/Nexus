@@ -378,7 +378,7 @@ def answer(question, knowledge, provider, context='', *, resource_monitor=None):
     adaptive_notice='';managed_notice=''
     if profile.get('performance')=='offline':provider=None
     elif isinstance(provider,Ollama) and profile.get('workload') in ('gameplay','desktop'):
-        from .model_policy import resolve
+        from .model_policy import resolve,managed_budget
         choice,reason=resolve(profile,resource_monitor) if resource_monitor is not None else resolve(profile)
         if choice is None:
             provider=None;adaptive_notice='Managed model policy: offline ('+reason+').'
@@ -386,8 +386,8 @@ def answer(question, knowledge, provider, context='', *, resource_monitor=None):
             name,mode,threads,layers=choice
             provider=Ollama(name,mode,cpu_threads=threads,gpu_layers=None if layers==-1 else layers)
             # Request release after each managed answer; never unload another client's model.
-            provider.performance=(*provider.performance[:2],0)
-            managed_notice=f'Managed model policy: {name} / {mode} ({reason}).'
+            provider.performance=managed_budget(provider.performance,profile)
+            managed_notice=f'Managed model policy: {name} / {mode} ({reason}); context {provider.performance[0]}, generation cap {provider.performance[1]}, CPU threads {threads}.'
             adaptive_notice='Managed policy: optional advisor and embedding inference disabled for single-model admission; release requested after answer.'
     elif isinstance(provider,Ollama) and profile.get('adaptive')=='on':
         from .intelligence import PROFILES

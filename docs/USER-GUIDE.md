@@ -423,3 +423,7 @@ Mining, salvage, hauling, trading, bounty, medical, exploration and engineering 
 
 ### Stable application update notifications
 Diagnostics includes an opt-in daily check for published stable releases in the project's fixed GitHub repository. It runs only while visible and idle, persists consent, and retries unavailable checks after six hours. A newer stable version produces a local notification once per tag and a status message. The release page is opened only by an explicit user action. No download, executable launch or automatic installation occurs. Windows CI preview artifacts are not stable releases and do not trigger this notification; compare trusted release hashes and signatures independently before installing.
+
+
+### Managed gameplay inference budget
+Managed gameplay caps requested Ollama CPU threads at four (two when sampled system CPU load is at least 85%). Explicit desktop mode retains the configured thread request. Gameplay generation is capped at 180 tokens for low written verbosity, 350 for medium/default and 650 for high, never above the admitted model profile. Context capacity is preserved for evidence. Speech verbosity remains independent. Managed inference requests immediate model release as before. These are runtime request limits and conservative defaults, not OS-level CPU affinity or measured FPS improvements. Physical GPU placement and supported AMD backend must be verified on the target PC.

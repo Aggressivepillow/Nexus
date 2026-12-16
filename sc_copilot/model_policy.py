@@ -70,6 +70,9 @@ def choose(profile,available,devices,models,cpu=None):
     ram_free=available-reserve
     hybrid=workload=='desktop' and p['hybrid']=='on'
     layers=int(p['gpu_layers']);threads=int(p['cpu_threads'])
+    if workload=='gameplay':
+        threads=min(threads,4)
+        if cpu is not None and cpu>=85:threads=min(threads,2)
     if vreserve>=vram:return None,'GPU reservation must be below configured capacity'
     for mode in reversed(MODES[1:cap+1]):
         name,estimate=MODELS[mode]
@@ -84,6 +87,15 @@ def choose(profile,available,devices,models,cpu=None):
         if hybrid and layers==0:
             return (name,mode,threads,layers),'explicit desktop CPU-only allocation; actual RAM usage unverified'
     return None,'no installed model fits estimated headroom; select adapter or lower reservations only after checking hardware'
+
+def managed_budget(performance,profile):
+    """Reduce optional generation work during gameplay, never enlarge the admitted context."""
+    ctx,predict,_=performance
+    if profile.get('workload')=='gameplay':
+        # Text verbosity is distinct from TTS verbosity; retain evidence context.
+        cap={'low':180,'medium':350,'high':650}.get(profile.get('verbosity'),350)
+        predict=min(predict,cap)
+    return ctx,predict,0
 
 def resolve(profile,monitor=None):
     from .core import available_memory_bytes

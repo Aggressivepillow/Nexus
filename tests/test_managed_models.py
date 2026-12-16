@@ -94,3 +94,13 @@ class ManagedModelTests(unittest.TestCase):
                               cleanup=unloaded.append,running={'qwen2.5:3b'})
         self.assertEqual(unloaded,['qwen2.5:7b'])
         self.assertEqual(result['models'][1]['quality']['passed'],4)
+
+    def test_gameplay_generation_and_cpu_budget(self):
+        from sc_copilot.model_policy import managed_budget
+        self.assertEqual(managed_budget((8192,650,'1m'),{'workload':'gameplay'}),(8192,350,0))
+        self.assertEqual(managed_budget((8192,650,'1m'),{'workload':'gameplay','verbosity':'low'}),(8192,180,0))
+        self.assertEqual(managed_budget((4096,350,'0'),{'workload':'gameplay','verbosity':'high'}),(4096,350,0))
+        self.assertEqual(managed_budget((16384,1500,'3m'),{'workload':'desktop'}),(16384,1500,0))
+        self.assertEqual(choose(profile(cpu_threads='16'),48*GIB,devices(),MODELS,20)[0][2],4)
+        self.assertEqual(choose(profile(cpu_threads='16'),48*GIB,devices(),MODELS,90)[0][2],2)
+        self.assertEqual(choose(profile(workload='desktop',cpu_threads='8'),48*GIB,devices(),MODELS,20)[0][2],8)

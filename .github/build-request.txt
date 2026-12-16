@@ -44,3 +44,5 @@ Repair profession routing syntax and guide hub assertion; add early Python compi
 Validate opt-in stable release notification and manual release page access.
 
 Validate indexed exact candidate narrowing without schema migration.
+
+Validate managed gameplay CPU and generation budgets.
