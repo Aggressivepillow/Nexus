@@ -415,3 +415,7 @@ Automatic synchronization now selects one due target at a time in rotating order
 
 ### Acquisition freshness and Wiki default changes
 Diagnostics now separates last attempt from last successful acquisition and its requested version. Failed, deferred, empty-index and partially successful market batches do not reset the last full-success time. A changed Wiki default version makes other version-scoped targets eligible again, without deleting older records. A successful batch does not establish completeness, current game build or currentness of every retained record. The Wiki default is not a verified LIVE release or the player's installed build.
+
+
+### Advanced profession workflows
+Mining, salvage, hauling, trading, bounty, medical, exploration and engineering workflows now include advanced preparation, operating decisions, contingencies and links to existing local advisors. Ask `give me a workflow for mining` or use `/profession-workflow mining`. The original readiness checks remain player-declared. `/guide crafting` covers blueprint and material planning without assuming current feature availability. Generic official references link to the verified RSI Beginner Guides hub where individual article URLs were not confirmed.

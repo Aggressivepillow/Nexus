@@ -36,3 +36,5 @@ Validate acquisition freshness and provider-default change tracking.
 Validate exact-identity patch field differences and planner inventory.
 
 Validate cross-source material discovery and exact-scope market evidence.
+
+Validate advanced profession workflow and natural-language routing.

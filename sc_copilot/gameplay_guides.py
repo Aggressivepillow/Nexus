@@ -1,5 +1,7 @@
 """Original, version-neutral gameplay orientation; no copied article content or scraped sources."""
 BASE='https://support.robertsspaceindustries.com/hc/en-us/articles/'
+BEGINNER_HUB='https://support.robertsspaceindustries.com/hc/en-us/sections/360001757273-Beginner-Guides'
+VERIFIED_ARTICLES={'360025028633-Getting-Started-in-the-Verse','16444523494423-Daily-Life-in-the-Verse'}
 GUIDES={
     'getting started':('360025028633-Getting-Started-in-the-Verse',(
         'Learn the current tutorial, retrieve a ship using the available vehicle terminal, and practice takeoff and landing before accepting demanding contracts.',
@@ -28,15 +30,21 @@ GUIDES={
     'engineering':('360002696273-Ships-and-Vehicles',(
         'Identify the actual ship and installed equipment before using stock specifications. Review power, cooling, damage indicators and component access.',
         'Treat repair and resource recommendations as checks to perform in game; exact engineering controls and failure effects depend on the patch.')),
+    'crafting':('16444523494423-Daily-Life-in-the-Verse',(
+        'Verify crafting availability, recipe unlock, equipment and output in your current game build. Review blueprint ingredients and their explicit units before acquiring materials.',
+        'Compare batch requirements against declared inventory with /craft-plan; use /material-discovery to find recorded relationships. Do not assume quality, tier or unit compatibility.',
+        'After crafting, verify actual output and consumed materials. Record failures and costs rather than assuming completion.')),
     'ptu':('115013195927-Public-Test-Universe-PTU-FAQ',(
         'Distinguish testing builds from the production environment and verify your selected channel in the launcher.',
         'Use the exact patch and build number in comparisons. A test announcement does not establish that a feature is available in LIVE.')),
 }
-ALIASES={'hauling':'cargo','trading':'cargo','rescue':'medical','navigation':'flight','starter':'getting started','combat':'flight'}
+ALIASES={'hauling':'cargo','trading':'cargo','rescue':'medical','navigation':'flight','starter':'getting started','combat':'flight','blueprints':'crafting'}
 def report(topic=''):
     topic=' '.join(topic.casefold().split())
     topic=ALIASES.get(topic,topic)
     if not topic:return 'Gameplay guide topics: '+', '.join(sorted(GUIDES))+'. Use /guide <topic>. Original orientation; patch-specific instructions require verification.'
     if topic not in GUIDES:return 'No curated guide for that topic. '+report()
     source,steps=GUIDES[topic]
-    return 'Gameplay guide: '+topic+' (version-neutral orientation; not validated for your current build).\n'+'\n'.join(f'{i}. {step}' for i,step in enumerate(steps,1))+'\nOfficial reference: '+BASE+source+'\nVerify current game instructions and patch before relying on exact mechanics.'
+    reference=BASE+source if source in VERIFIED_ARTICLES else BEGINNER_HUB
+    reference_label='Official reference hub: ' if source not in VERIFIED_ARTICLES else 'Official reference: '
+    return 'Gameplay guide: '+topic+' (version-neutral orientation; not validated for your current build).\n'+'\n'.join(f'{i}. {step}' for i,step in enumerate(steps,1))+'\n'+reference_label+reference+'\nVerify current game instructions and patch before relying on exact mechanics.'

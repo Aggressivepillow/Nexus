@@ -42,3 +42,18 @@ class ProfessionWorkflowTests(unittest.TestCase):
             self.assertIn('UNRESOLVED',command(kb,'/profession-check '+json.dumps({'profession':'insurance','patch':'v1','checks':{}})))
             for job in WORKFLOWS:
                 self.assertIn('Stock snapshot',profession(kb,job,'Test'))
+
+    def test_advanced_guidance_and_read_only_routing(self):
+        from sc_copilot.profession_workflow import ADVANCED
+        from sc_copilot.intelligence import route_question
+        from sc_copilot.gameplay_guides import report
+        self.assertEqual(set(ADVANCED),{'mining','salvage','hauling','trade','bounty','medical','exploration','engineering'})
+        for job in ADVANCED:
+            for section in ('Advanced preparation:','Operating decision:','Contingency:','Related local advisors:'):
+                self.assertIn(section,guide(job))
+        with tempfile.TemporaryDirectory() as folder:
+            kb=Knowledge(Path(folder)/'db.sqlite')
+            self.assertIn('Operating decision:',route_question(kb,'give me a workflow for mining',{}))
+            self.assertIsNone(route_question(kb,'workflow for unknown profession',{}))
+        self.assertIn('/craft-plan',report('crafting'))
+        self.assertIn('Beginner-Guides',report('mining'))

@@ -50,6 +50,50 @@ SPECIAL={
     'seasonal events':('event','Current event window and objective requirements confirmed'),
 }
 
+# Original decision support: explicit player observations, not a patch-specific tutorial.
+ADVANCED={
+ 'mining':(
+  'Choose the extraction method for the displayed material and equipment. Compare fitted head and storage limits; plan processing before accepting a long trip.',
+  'If the displayed extraction envelope is unstable or equipment is unsuitable, stop input and reassess the target rather than escalating power blindly.',
+  'If refinery or sale access fails, preserve the material where the game permits and recalculate the return budget.',
+  '/material-discovery, /mining, /industry-cycle, /industry-options, /fuel-round-trip-estimate'),
+ 'salvage':(
+  'Compare recovery equipment, collection capacity, target permissions and the intended output before spending on a contract.',
+  'If storage fills or a recovery interface fails, pause recovery and verify transfer options. Do not assume the remaining wreck is recoverable.',
+  'If expected sale or processing fails, verify cargo type and terminal acceptance before moving again.',
+  '/salvage, /material-discovery, /industry-cycle, /industry-options'),
+ 'hauling':(
+  'Separate mission cargo from purchased cargo; reserve enough capacity for the entire confirmed manifest and identify any loading constraints.',
+  'When time or capacity changes, recalculate delivery feasibility before accepting another leg. Verify actual cargo identity and quantity at every handoff.',
+  'If a delivery is rejected, check the objective and manifest against the in-game contract; do not mark it complete manually until verified.',
+  '/mission-trade-plan, /fuel-round-trip-estimate, /cargo-risk'),
+ 'trade':(
+  'Choose a budget with a loss reserve, inspect source timestamps and compare stock, demand and terminal access separately.',
+  'When quotes or capacity change, redo the arithmetic using actual prices and include fees. Do not commit based solely on a cached spread.',
+  'If a terminal rejects cargo or demand falls, verify alternatives and return costs before buying more.',
+  '/cached-trade-shortlist, /material-discovery, /cached-trade-fuel-plan, /cargo-basket'),
+ 'bounty':(
+  'Compare mission requirements with confirmed ship readiness, ammunition and recovery options; verify target identity in the game.',
+  'When the objective changes, the target is uncertain or your ship condition deteriorates, reassess the contract and consider withdrawing.',
+  'After loss of contact or disconnect, check the actual contract state before recording success or starting a replacement mission.',
+  '/ship-readiness, /combat, /mission-board, /activity-debrief'),
+ 'medical':(
+  'Confirm the rescue request, agreed patient pickup, medical equipment, destination and transport capability.',
+  'If access, patient status or security changes, coordinate an alternate handoff using supported game mechanics rather than assuming recovery is possible.',
+  'If transfer fails, verify patient and contract status; record the result accurately and revise the recovery plan.',
+  '/find-facility, /ship-readiness, /crew-board, /activity-debrief'),
+ 'exploration':(
+  'Select a specific observation objective and exact-version location; allocate return fuel and distinguish source claims from player observations.',
+  'If a resource or destination cannot be confirmed, record uncertainty and preserve enough fuel for the planned return.',
+  'When access or navigation is unavailable, choose another verified lead; do not label an unvisited location discovered.',
+  '/location-info, /exploration-leads, /material-discovery, /survey-board'),
+ 'engineering':(
+  'Identify installed components rather than stock assumptions; inspect power, cooling, damage and repair supplies in game.',
+  'If the actual fault is unclear, isolate one supported change at a time and verify the result before proceeding.',
+  'If function does not recover, reassess the fault and arrange repair or recovery; a theoretical resource budget does not prove serviceability.',
+  '/resources, /engineering-faults, /repair-material-plan, /engineering-timeline'),
+}
+
 def workflow(job):
     job=label(job).casefold()
     if job not in WORKFLOWS:raise ValueError('Choose a listed profession from /profession-workflow.')
@@ -61,11 +105,15 @@ def requirements(job):
 
 def guide(job):
     job,steps=workflow(job)
-    return '\n'.join([f'{job.title()} — player-verified workflow, not a release-status claim.',
+    lines=[f'{job.title()} — player-verified workflow, not a release-status claim.',
                       *(f'{phase}: {step}' for phase,step in zip(('Preflight','Execution','Completion','Debrief'),steps)),
                       'Required readiness checks:',
                       *(f'  {k}: {v}' for k,v in requirements(job).items()),
-                      'Use /profession-check with exact patch and player-confirmed check states. No automatic game actions.'])
+                      'Use /profession-check with exact patch and player-confirmed check states. No automatic game actions.']
+    if job in ADVANCED:
+        prep,decision,contingency,tools=ADVANCED[job]
+        lines.extend(['Advanced preparation: '+prep,'Operating decision: '+decision,'Contingency: '+contingency,'Related local advisors: '+tools])
+    return '\n'.join(lines)
 
 def review(obj):
     if not isinstance(obj,dict) or set(obj)!={'profession','patch','checks'}:raise ValueError('Expected profession, patch and checks.')
