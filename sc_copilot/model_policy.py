@@ -32,6 +32,16 @@ def installed(*,opener=None):
     return {m['name']:m['size'] for m in data['models'] if isinstance(m,dict) and isinstance(m.get('name'),str)
             and type(m.get('size')) is int and 0<m['size']<=2**44}
 
+def selectable_models(*, inventory=None):
+    """List validated installed names; local names do not attest server configuration."""
+    from .core import validate_local_model
+    names=[]
+    for name in installed() if inventory is None else inventory:
+        try:names.append(validate_local_model(name))
+        except ValueError:continue
+    return sorted(set(names),key=str.casefold)
+
+
 def choose(profile,available,devices,models,cpu=None):
     """Pick an installed bounded model, or offline. Estimates are not enforcement."""
     p={**DEFAULTS,**profile}

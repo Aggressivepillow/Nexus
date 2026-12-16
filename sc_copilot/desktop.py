@@ -317,7 +317,15 @@ class Window(QWidget):
             return area.forms
         general_form,general_right=section('General');ai_form,ai_right=section('Local AI');hardware_form,hardware_right=section('Hardware');voice_form,voice_right=section('Voice');advanced_form,advanced_right=section('Advanced')
         form=ai_form
-        self.model=QLineEdit(settings['model']); form.addRow('Ollama model',self.model)
+        self.model=QLineEdit(settings['model']);self.model.setMaxLength(128);form.addRow('Ollama model',self.model)
+        self.installed_model=PageComboBox();self.installed_model.addItem('Refresh installed models first',None)
+        self.installed_model.setEnabled(False);self.installed_model.activated.connect(self.select_installed_model)
+        self.model.textChanged.connect(self.sync_installed_model_selection)
+        form.addRow('Installed local models',self.installed_model)
+        refresh_models=QPushButton('Refresh installed models');refresh_models.clicked.connect(self.refresh_installed_models)
+        form.addRow(refresh_models);self.buttons.append(refresh_models)
+        self.installed_model_status=WrappedNote('Refresh reads local Ollama inventory only. Select a model or enter its exact name manually. Managed policy may choose a different model.')
+        form.addRow(self.installed_model_status)
         model_help=QPushButton('Copy model setup command'); model_help.clicked.connect(lambda:self.copy_model_setup()); form.addRow(model_help)
         form=voice_form
         self.whisper_path=QLineEdit(settings['whisper_path']); form.addRow('Local Whisper folder',self.whisper_path)
@@ -393,6 +401,22 @@ class Window(QWidget):
             field=QCheckBox(caption);field.setChecked(profile.get(key)=='on');form.addRow(field);self.advanced_preferences[key]=field
         form=ai_form
         self.performance=PageComboBox(); self.performance.addItems(['light','balanced','quality','deep','offline']); self.performance.setCurrentText(profile.get('performance','light')); form.addRow('Performance ceiling / manual mode',self.performance)
+        form=ai_right
+        from .inference_settings import OPTIONS,values
+        saved_inference=values(profile);self.inference_fields={}
+        for key,label in [('context_cap','Context ceiling (tokens)'),('generation_cap','Reply token ceiling')]:
+            field=PageComboBox()
+            for number in OPTIONS[key]:
+                field.addItem('Profile default' if number==0 else str(number),number)
+            field.setCurrentIndex(field.findData(saved_inference[key]));form.addRow(label,field);self.inference_fields[key]=field
+        self.temperature=PageIntegerSpinBox();self.temperature.setRange(0,100);self.temperature.setSuffix('%')
+        self.temperature.setValue(saved_inference['temperature_percent']);form.addRow('Temperature (variation)',self.temperature)
+        self.inference_budget=WrappedNote('');form.addRow(self.inference_budget)
+        for field in self.inference_fields.values():field.currentIndexChanged.connect(self.update_inference_budget)
+        self.temperature.valueChanged.connect(self.update_inference_budget)
+        self.performance.currentTextChanged.connect(self.update_inference_budget)
+        self.update_inference_budget()
+        form.addRow(WrappedNote('Save applies to conversation and voice questions. Lower ceilings may omit evidence; diagnostics and structured drafts use their standard test/task budgets. Managed and adaptive policies can reduce these limits further.'))
         form=hardware_form
         from .model_policy import DEFAULTS as policy_defaults
         self.workload=PageComboBox();self.workload.addItems(['manual','gameplay','desktop']);self.workload.setCurrentText(profile.get('workload','manual'));form.addRow('Model selection policy',self.workload)
@@ -1442,6 +1466,49 @@ class Window(QWidget):
         if QMessageBox.question(self,'Download and replace knowledge?','This makes an internet request, verifies the snapshot and creates a complete private recovery backup before replacing knowledge and rollback history. Continue?',QMessageBox.StandardButton.Yes|QMessageBox.StandardButton.No,QMessageBox.StandardButton.No)!=QMessageBox.StandardButton.Yes:return
         if self.full_import_blocked():return
         self.run_job(lambda:download_snapshot(self.kb,url.strip(),digest.strip(),recoverable=True),self.diagnostics.setPlainText)
+    def inference_preferences(self):
+        return {**{key:str(field.currentData()) for key,field in self.inference_fields.items()},
+                'temperature_percent':str(self.temperature.value())}
+
+    def update_inference_budget(self,*_):
+        from .inference_settings import effective
+        from .intelligence import PROFILES
+        (ctx,predict,_),temperature=effective(PROFILES[self.performance.currentText()],self.inference_preferences())
+        self.inference_budget.setText('Knowledge-only mode: no inference.' if not ctx else
+            f'Manual ceiling: {ctx:,} context tokens / {predict:,} generated tokens / temperature {temperature:.2f}.')
+        self.inference_budget.fit_height()
+
+    def refresh_installed_models(self):
+        from .model_policy import selectable_models
+        if self.run_job(lambda:json.dumps(selectable_models()),self.render_installed_models):
+            self.installed_model_status.setText('Reading local model inventory…');self.installed_model_status.fit_height()
+
+    def render_installed_models(self,raw):
+        from .model_policy import selectable_models
+        self.installed_model.clear()
+        self.installed_model.addItem('Select an installed model',None)
+        try:
+            models=json.loads(raw)
+            if not isinstance(models,list) or len(models)>512:raise ValueError('Invalid inventory')
+            models=selectable_models(inventory=models)
+        except (ValueError,TypeError,RecursionError):
+            self.installed_model.setEnabled(False)
+            self.installed_model_status.setText('Ollama inventory unavailable. Start the local server and refresh; manual model name is unchanged.')
+            self.installed_model_status.fit_height();return
+        for name in models:self.installed_model.addItem(name,name)
+        self.installed_model.setEnabled(bool(models));self.sync_installed_model_selection(self.model.text())
+        self.installed_model_status.setText(
+            f'{len(models)} selectable model(s). Save settings to retain your choice. No models downloaded.' if models else
+            'No selectable local model names reported. Manual model name unchanged.')
+        self.installed_model_status.fit_height()
+
+    def sync_installed_model_selection(self,text):
+        self.installed_model.setCurrentIndex(max(0,self.installed_model.findData(text.strip())))
+
+    def select_installed_model(self,index):
+        name=self.installed_model.itemData(index)
+        if name:self.model.setText(name)
+
     def check_model(self):
         from .acquisition import model_readiness
         model=self.model.text().strip()
@@ -1466,6 +1533,7 @@ class Window(QWidget):
             save(self.settings_path,dict(voice_command_keys=command_keys,model=self.model.text().strip(),whisper_path=self.whisper_path.text().strip(),voice=self.voice.text().strip(),wake_phrase=self.wake_phrase.text().strip(),rate=self.rate.value(),volume=self.volume.value(),speak_replies=self.speak_replies.isChecked(),speak_alerts=self.speak_alerts.isChecked(),alerts=self.alerts.isChecked(),overlay_opacity=self.legacy_overlay_opacity,ui_font_size=self.ui_font_size.value(),piper_executable=self.piper_executable.text(),piper_model=self.piper_model.text(),**{'piper_'+name:field.text() for name,field in self.piper_personas.items()}))
             preferences(self.kb,'persona',self.persona.currentText()); preferences(self.kb,'performance',self.performance.currentText()); preferences(self.kb,'tools','on' if self.model_tools.isChecked() else 'off'); preferences(self.kb,'memory','on' if self.older_memory.isChecked() else 'off')
             for key,field in self.verbosity_fields.items():preferences(self.kb,key,field.currentText())
+            for key,value in self.inference_preferences().items():preferences(self.kb,key,value)
             preferences(self.kb,'private','on' if self.private_conversation.isChecked() else 'off')
             preferences(self.kb,'workload',self.workload.currentText());preferences(self.kb,'gpu_adapter',self.gpu_adapter.text().strip());preferences(self.kb,'hybrid','on' if self.hybrid.isChecked() else 'off');preferences(self.kb,'gpu_bound','on' if self.gpu_bound.isChecked() else 'off')
             for key,field in self.resource_fields.items():preferences(self.kb,key,str(field.value()))
@@ -2569,6 +2637,11 @@ class Window(QWidget):
                 if cleared or key==pref:field.setCurrentText(p.get(pref,'medium'))
             if cleared or key=='persona':self.persona.setCurrentText(p.get('persona','balanced'))
             if cleared or key=='performance':self.performance.setCurrentText(p.get('performance','light'))
+            from .inference_settings import values
+            saved=values(p)
+            for pref,field in self.inference_fields.items():
+                if cleared or key==pref:field.setCurrentIndex(field.findData(saved[pref]))
+            if cleared or key=='temperature_percent':self.temperature.setValue(saved['temperature_percent'])
             if cleared or key=='workload':self.workload.setCurrentText(p.get('workload','manual'))
             for pref,field in [('tools',self.model_tools),('memory',self.older_memory),('hybrid',self.hybrid),*self.advanced_preferences.items()]:
                 if cleared or key==pref:field.setChecked(p.get(pref)=='on')
@@ -2675,6 +2748,9 @@ class Window(QWidget):
             self.voice_status.setText('Memory clear failed; database changes rolled back: '+type(exc).__name__);return
         self.output.clear(); self.persona.setCurrentText("balanced"); self.performance.setCurrentText("light"); self.model_tools.setChecked(False); self.older_memory.setChecked(False)
         for field in self.verbosity_fields.values():field.setCurrentText('medium')
+        from .inference_settings import DEFAULTS as inference_defaults
+        for key,field in self.inference_fields.items():field.setCurrentIndex(field.findData(inference_defaults[key]))
+        self.temperature.setValue(inference_defaults['temperature_percent'])
         for field in self.advanced_preferences.values():field.setChecked(False)
         self.private_conversation.setChecked(preferences(self.kb).get('private')=='on')
         from .model_policy import DEFAULTS as policy_defaults

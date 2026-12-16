@@ -66,3 +66,5 @@ Validate narrowly routed greetings and personal introduction without unrelated e
 Validate manufacturer shorthand for exact ship variants and corrected conversational history regression.
 
 Validate direct widget wheel overrides and click-only tab selection in 0.8.4.
+
+Validate installed-model inventory picker and bounded local AI inference settings, including managed/adaptive ceilings.

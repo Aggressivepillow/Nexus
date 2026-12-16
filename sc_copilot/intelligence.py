@@ -9,6 +9,10 @@ PROFILES = {'light': (4096, 350, '0'), 'balanced': (8192, 650, '1m'), 'quality':
 FIELDS = {'ship': 100, 'location': 100, 'goal': 300, 'persona': 20, 'performance': 20, 'explore': 3, 'tools':3, 'memory':3, 'semantic':3, 'adaptive':3, 'vector':3, 'gpu_guard':3, 'private':3, 'workload':8, 'ram_reserve':3, 'vram_reserve':3, 'vram_total':3, 'gpu_adapter':64, 'cpu_threads':2, 'gpu_layers':3, 'hybrid':3, 'gpu_bound':3, 'speech_verbosity':20, **{k:20 for k in TRAITS}}
 
 
+from .inference_settings import DEFAULTS as INFERENCE_DEFAULTS
+FIELDS.update({key:5 for key in INFERENCE_DEFAULTS})
+
+
 def preferences(kb, key=None, value=None):
     with kb.connect() as db:
         db.execute('CREATE TABLE IF NOT EXISTS preferences (key TEXT PRIMARY KEY, value TEXT NOT NULL)')
@@ -18,6 +22,9 @@ def preferences(kb, key=None, value=None):
             if value is not None:
                 value = value.strip()
                 if len(value)>FIELDS[key] or any(ord(c)<32 for c in value): raise ValueError('Invalid preference value.')
+                if key in INFERENCE_DEFAULTS:
+                    from .inference_settings import validate
+                    validate(key,value)
                 if key=='persona' and value and value not in PERSONAS: raise ValueError('Unknown personality.')
                 if key in ('explore','tools','memory','semantic','adaptive','vector','gpu_guard','private','hybrid','gpu_bound') and value and value not in ('on','off'): raise ValueError('Choose on or off.')
                 if key in TRAITS|{'speech_verbosity'} and value and value not in ('low','medium','high') and key!='role': raise ValueError('Trait level must be low, medium or high.')

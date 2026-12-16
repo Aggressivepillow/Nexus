@@ -107,15 +107,26 @@ class Ollama:
         if gpu_layers is not None and (type(gpu_layers) is not int or not 0<=gpu_layers<=128):raise ValueError('Invalid GPU layer limit')
         self.options={}
         self.last_metrics=None
+        self.temperature=0.2
         if cpu_threads is not None:self.options['num_thread']=cpu_threads
         if gpu_layers is not None:self.options['num_gpu']=gpu_layers
+    def configured(self, profile):
+        """Apply user ceilings after admission, without modifying the caller's provider."""
+        from copy import copy
+        from .inference_settings import effective
+        performance,temperature=effective(self.performance,profile)
+        if performance==self.performance and temperature==self.temperature:return self
+        provider=copy(self)
+        provider.performance=performance
+        provider.temperature=temperature
+        return provider
     def chat(self, messages):
         self.last_metrics=None
         ctx, predict, keep = self.performance
         if not ctx: raise OSError('Knowledge-only mode')
         validate_local_model(self.model)
         messages = bounded_prompt(messages,ctx,predict)
-        body = json.dumps({'model': self.model, 'messages': messages, 'stream': False, 'options': {'num_ctx':ctx,'num_predict':predict,'temperature':0.2,**self.options}, 'keep_alive':keep}).encode()
+        body = json.dumps({'model': self.model, 'messages': messages, 'stream': False, 'options': {'num_ctx':ctx,'num_predict':predict,'temperature':self.temperature,**self.options}, 'keep_alive':keep}).encode()
         req = urllib.request.Request('http://127.0.0.1:11434/api/chat', data=body, headers={'Content-Type':'application/json'})
         opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirect())
         with opener.open(req, timeout=180) as response:
@@ -393,6 +404,7 @@ def answer(question, knowledge, provider, context='', *, resource_monitor=None,v
             provider=Ollama(name,mode,cpu_threads=threads,gpu_layers=None if layers==-1 else layers)
             # Request release after each managed answer; never unload another client's model.
             provider.performance=managed_budget(provider.performance,profile)
+            provider=provider.configured(profile)
             managed_notice=f'Managed model policy: {name} / {mode} ({reason}); context {provider.performance[0]}, generation cap {provider.performance[1]}, CPU threads {threads}.'
             adaptive_notice='Managed policy: optional advisor and embedding inference disabled for single-model admission; release requested after answer.'
     elif isinstance(provider,Ollama) and profile.get('adaptive')=='on':
@@ -409,6 +421,7 @@ def answer(question, knowledge, provider, context='', *, resource_monitor=None,v
         if effective!=selected:
             adaptive_notice=f'Resource guard: {selected} → {effective} for this request ({reason}).'
             provider=None if effective=='offline' else Ollama(provider.model,effective)
+    if isinstance(provider,Ollama):provider=provider.configured(profile)
     from .sprint import model_evidence, relevant_history
     tool_results = '';advisor_blocks=[]
     recent = knowledge.recent_context() if provider is not None and profile.get('private')!='on' and not voice_followup else []

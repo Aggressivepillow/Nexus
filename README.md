@@ -5,6 +5,13 @@
 **Current verified preview baseline (December 13, 2026):** [Windows Build #6](https://github.com/Aggressivepillow/sc-co-pilot/actions/runs/49171686092), commit `14ec2dd`, passed all 222 tests, strict dependency audit, frozen startup and installer compilation. New consolidation source adds searchable Planner discovery across 118 operations and context/security corrections; it requires a fresh Windows build. Start with [User guide](docs/USER-GUIDE.md), [Consolidation](docs/CONSOLIDATION.md), [Acceptance matrix](docs/FEATURE-ACCEPTANCE.md) and [Release gates](docs/RELEASE-GATES.md). Historical phase notes below describe their original state, not the present release status. No live game/AI/audio hardware acceptance, independent security audit, or signed stable release is claimed.
 Unofficial fan project. No paid AI API required; local Ollama model by default.
 
+### Local AI configuration
+
+In **Settings → Local AI**, use **Refresh installed models** to read the local Ollama inventory (no download or inference). Select a listed model or type its exact identifier, then save. Manual selection does not override managed gameplay/desktop model admission. Cloud-labelled model names are excluded; disable Ollama cloud features separately because an installed name alone cannot attest the server configuration.
+
+The context and reply-token ceilings default to the selected performance profile. A smaller ceiling and temperature (0–100%, default 20% / 0.20) can be saved for typed and voice conversations. These settings cannot increase an admitted context/output budget or override knowledge-only and resource guard modes. Smaller contexts can omit optional evidence, and an overly small reply cap can truncate responses. Synthetic diagnostics and structured drafts keep their standard test/task budgets. No GPU placement is inferred from these values.
+
+
 ## Windows quick start
 Install Python 3.12 and Ollama from their official sites. Run `ollama pull qwen2.5:3b`, then `python -m pip install -r requirements.txt` and `python launch.py`. Import the original knowledge ZIP via the desktop button. Select any installed Ollama chat model. `Game.log` access is optional, read-only and limited to recent text. The application does not execute game inputs. Chat history can be cleared; data remains in the local application data directory. For offline advisors enter `/help` (no LLM required).
 
