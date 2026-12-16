@@ -8,8 +8,10 @@ MAX_BYTES=32*1024*1024
 def report(kb,version,item):
     version=patch(version);item=label(item)
     candidates=[];size=0
+    from .exact_index import exact_filter
+    extra,params=exact_filter(name=item)
     with kb.connect() as db:
-        for category,title,body,source in db.execute("SELECT category,name,body,source FROM records WHERE category GLOB 'items_*' AND version=? AND lower(name)=lower(?) LIMIT 101",(version,item)):
+        for category,title,body,source in db.execute("SELECT category,name,body,source FROM records WHERE category GLOB 'items_*' AND version=? AND lower(name)=lower(?)"+extra+" ORDER BY rowid LIMIT 101",(version,item,*params)):
             size+=len(body.encode('utf-8'))
             if size>MAX_BYTES:raise ValueError('Item lookup exceeds review limit.')
             row=json.loads(body)

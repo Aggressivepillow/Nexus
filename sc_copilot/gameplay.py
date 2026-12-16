@@ -15,8 +15,11 @@ def records(kb, category):
 
 
 def named(kb, category, name):
+    from .exact_index import exact_filter
+    name=name.strip()
+    extra,params=exact_filter(category,name)
     with kb.connect() as db:
-        rows = db.execute('SELECT body FROM records WHERE records MATCH ? AND category=? AND lower(name)=lower(?)', (category_query(category),category,name.strip())).fetchall()
+        rows = db.execute('SELECT body FROM records WHERE category=? AND lower(name)=lower(?)'+extra,(category,name,*params)).fetchall()
     if len(rows) != 1:
         raise ValueError(f'Expected one exact {category} name for {name!r}; found {len(rows)}. Use knowledge search to find the exact name.')
     return json.loads(rows[0][0])

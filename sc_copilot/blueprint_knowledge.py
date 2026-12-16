@@ -29,8 +29,10 @@ def matching_records(kb,version,item):
     version=patch(version);item=label(item)
     rows=[]
     total=0
+    from .exact_index import exact_filter
+    extra,params=exact_filter('blueprints_index',item)
     with kb.connect() as db:
-        for title,body,source,stored in db.execute("SELECT name,body,source,version FROM records WHERE category='blueprints_index' AND lower(name)=lower(?) LIMIT 101",(item,)):
+        for title,body,source,stored in db.execute("SELECT name,body,source,version FROM records WHERE category='blueprints_index' AND lower(name)=lower(?)"+extra+" ORDER BY rowid LIMIT 101",(item,*params)):
             total+=len(body.encode('utf-8'))
             if total>16*1024*1024:raise ValueError('Blueprint lookup exceeds review limit.')
             r=json.loads(body)

@@ -15,8 +15,10 @@ def amenities(row):
     return tuple(sorted({v for item in raw[:200] if (v:=name(item))},key=str.casefold))
 def records(kb,version):
     version=patch(version)
+    from .exact_index import exact_filter
+    extra,params=exact_filter('locations')
     with kb.connect() as db:
-        rows=db.execute("SELECT name,body,source FROM records WHERE category='locations' AND version=? ORDER BY name,rowid LIMIT ?",(version,MAX_ROWS+1)).fetchall()
+        rows=db.execute("SELECT name,body,source FROM records WHERE category='locations' AND version=?"+extra+" ORDER BY name,rowid LIMIT ?",(version,*params,MAX_ROWS+1)).fetchall()
     if len(rows)>MAX_ROWS:raise ValueError('Location snapshot exceeds review limit.')
     result=[]
     for title,body,source in rows:

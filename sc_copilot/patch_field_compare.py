@@ -12,7 +12,9 @@ MAX_FIELDS=5000
 
 def read_one(db,category,version,selector,*,identity=False):
     column="lower(json_extract(body,'$.uuid'))" if identity else 'lower(name)'
-    rows=db.execute(f'SELECT name,body,source,length(CAST(body AS BLOB)) FROM records WHERE category=? AND version=? AND {column}=lower(?) LIMIT 2',(category,version,selector)).fetchall()
+    from .exact_index import exact_filter
+    extra,params=exact_filter(category,None if identity else selector)
+    rows=db.execute(f'SELECT name,body,source,length(CAST(body AS BLOB)) FROM records WHERE category=? AND version=? AND {column}=lower(?)'+extra+' LIMIT 2',(category,version,selector,*params)).fetchall()
     if len(rows)!=1:raise ValueError('Entity absent or ambiguous in selected exact snapshot; no fallback.')
     title,raw,source,size=rows[0]
     if size>MAX_BYTES:raise ValueError('Record exceeds comparison byte limit.')
