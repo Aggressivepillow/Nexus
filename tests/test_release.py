@@ -69,3 +69,13 @@ class ReleaseTests(unittest.TestCase):
             with self.assertRaises(ValueError):Ollama('model:cloud').chat([{'role':'user','content':'private fixture'}])
             with self.assertRaises(ValueError):model_readiness('model:cloud')
             transport.assert_not_called()
+
+    def test_update_notification_boundaries(self):
+        from sc_copilot.release import newer_release_tag,release_check_delay,UPDATE_INTERVAL,UPDATE_RETRY
+        report=release_status({'tag_name':'v0.9.0','html_url':'https://evil.invalid'})
+        self.assertEqual(newer_release_tag(report),'v0.9.0')
+        self.assertEqual(release_check_delay(report),UPDATE_INTERVAL)
+        self.assertIsNone(newer_release_tag(report.replace('github.com','evil.invalid')))
+        self.assertIsNone(newer_release_tag(release_status({'tag_name':'v0.8.0'})))
+        self.assertEqual(release_check_delay('No published stable release found (or repository is unavailable).'),UPDATE_RETRY)
+        self.assertEqual(release_check_delay('Release check unavailable (HTTP 403).'),UPDATE_RETRY)

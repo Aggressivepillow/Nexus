@@ -1,8 +1,8 @@
 import sys
 import time
 import threading
-from PySide6.QtCore import QThread, Signal, QTimer, QProcess, Qt, QSettings
-from PySide6.QtGui import QShortcut, QKeySequence, QTextCursor
+from PySide6.QtCore import QThread, Signal, QTimer, QProcess, Qt, QSettings, QUrl
+from PySide6.QtGui import QShortcut, QKeySequence, QTextCursor, QDesktopServices
 from PySide6.QtWidgets import (QApplication,QWidget,QVBoxLayout,QHBoxLayout,QBoxLayout,QGridLayout,QPlainTextEdit,QLineEdit,QPushButton,QLabel,QFileDialog,QInputDialog,QCheckBox,QTabWidget,QComboBox,QSpinBox,QFormLayout,QSystemTrayIcon,QMenu,QStyle,QMessageBox,QScrollArea,QTableWidget,QTableWidgetItem,QHeaderView,QSplitter,QSizePolicy)
 from .core import DATA, Knowledge, Ollama, answer, NoRedirect
 from .intelligence import preferences, clear_preferences, PERSONAS
@@ -200,6 +200,8 @@ class Window(QWidget):
         self.peer_workers={}; self.peer_stops={}
         self.knowledge_sync_settings=QSettings(str(DATA/'knowledge-sync.ini'),QSettings.Format.IniFormat)
         self.knowledge_sync_timer=QTimer(self);self.knowledge_sync_timer.setInterval(60000);self.knowledge_sync_timer.timeout.connect(self.knowledge_sync_tick)
+        self.release_settings=QSettings(str(DATA/'release-check.ini'),QSettings.Format.IniFormat)
+        self.release_timer=QTimer(self);self.release_timer.setInterval(60000);self.release_timer.timeout.connect(self.release_tick)
         self.settings_path = DATA/'desktop-settings.json'
         self.sync_settings_path=DATA/'sync-presets.json'
         settings = load(self.settings_path)
@@ -421,7 +423,12 @@ class Window(QWidget):
         button(dl,'Review acquired patch-note references',self.patch_note_status)
         button(dl,'Refresh diagnostics',self.check_health)
         button(dl,'Export privacy-minimal diagnostics',self.export_diagnostics)
-        button(dl,'Check for stable app release (internet)',lambda:self.run_job(check_release,self.diagnostics.setPlainText))
+        button(dl,'Check for stable app release (internet)',lambda:self.run_job(check_release,self.release_result))
+        self.release_optin=QCheckBox('Check for stable app releases daily while idle (internet)')
+        self.release_optin.setChecked(self.release_settings.value('enabled','no')=='yes')
+        self.release_optin.toggled.connect(self.configure_release_checks);dl.addWidget(self.release_optin)
+        self.release_notice=QLabel('Stable release status: not checked this session.');self.release_notice.setWordWrap(True);dl.addWidget(self.release_notice)
+        button(dl,'Open official release page',self.open_release_page)
         button(dl,'Preview verified snapshot (no changes)',self.preview_snapshot)
         button(dl,'Import verified knowledge update (creates recovery copy)',self.verified_import)
         button(dl,'Download verified HTTPS snapshot',self.download_knowledge)
@@ -631,6 +638,7 @@ class Window(QWidget):
             quit_action=menu.addAction('Exit'); quit_action.triggered.connect(self.close)
             self.tray.setContextMenu(menu); self.tray.activated.connect(lambda reason:self.showNormal() if reason==QSystemTrayIcon.ActivationReason.Trigger else None); self.tray.show()
         if self.knowledge_sync_settings.value('enabled','no')=='yes':self.knowledge_sync_timer.start()
+        if self.release_optin.isChecked():self.release_timer.start()
         self.output.appendPlainText('Acquire initial knowledge in Diagnostics or import a trusted snapshot. Use Ollama or offline advisors. Voice is opt-in; select a local Whisper model folder under Settings. No audio is saved. /help lists commands.')
 
     def apply_ui_font(self,size):
@@ -639,6 +647,36 @@ class Window(QWidget):
     def patch_note_status(self):
         from .patch_notes import report
         self.run_job(lambda:report(self.kb),self.diagnostics.setPlainText)
+    def configure_release_checks(self,enabled):
+        self.release_settings.setValue('enabled','yes' if enabled else 'no')
+        self.release_settings.sync()
+        if enabled:self.release_timer.start()
+        else:self.release_timer.stop()
+
+    def open_release_page(self):
+        from .release import RELEASE_PAGE
+        QDesktopServices.openUrl(QUrl(RELEASE_PAGE))
+
+    def release_tick(self):
+        if not self.release_optin.isChecked() or not self.idle_for_maintenance():return
+        try:due=int(self.release_settings.value('due',0))
+        except (TypeError,ValueError):due=0
+        now=int(time.time())
+        # Clamp an implausible future timestamp after a system clock change.
+        if now<due<=now+86400:return
+        self.run_job(check_release,lambda report:self.release_result(report,automatic=True))
+
+    def release_result(self,report,automatic=False):
+        from .release import newer_release_tag,release_check_delay
+        tag=newer_release_tag(report)
+        self.release_settings.setValue('due',int(time.time())+release_check_delay(report))
+        self.release_notice.setText(report)
+        if not automatic:self.diagnostics.setPlainText(report)
+        if tag and tag!=self.release_settings.value('notified_tag','') and (not automatic or self.release_optin.isChecked()):
+            self.output.appendPlainText('Application update available: '+tag+'. Review the official release page in Diagnostics; no installer downloaded.')
+            self.release_settings.setValue('notified_tag',tag)
+        self.release_settings.sync()
+
     def knowledge_sync_status(self):
         from .knowledge_sync import status,TARGETS,next_target,cadence,freshness_label
         enabled=self.knowledge_sync_settings.value('enabled','no')=='yes'
@@ -2742,7 +2780,7 @@ class Window(QWidget):
             self.closing=True
             self.setEnabled(False)
             for timer in (self.transition_timer,self.resource_timer,self.integrity_timer,self.delta_timer,
-                          self.acquisition_timer,self.knowledge_sync_timer,self.market_timer,self.trade_alert_timer,self.price_alert_timer,
+                          self.acquisition_timer,self.knowledge_sync_timer,self.release_timer,self.market_timer,self.trade_alert_timer,self.price_alert_timer,
                           self.reminder_timer,self.patch_timer,self.live_timer):
                 timer.stop()
             self.pending_delta=None;self.pending_acquisition=None;self.acquisition_repeat=0

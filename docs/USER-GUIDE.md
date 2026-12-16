@@ -419,3 +419,7 @@ Diagnostics now separates last attempt from last successful acquisition and its 
 
 ### Advanced profession workflows
 Mining, salvage, hauling, trading, bounty, medical, exploration and engineering workflows now include advanced preparation, operating decisions, contingencies and links to existing local advisors. Ask `give me a workflow for mining` or use `/profession-workflow mining`. The original readiness checks remain player-declared. `/guide crafting` covers blueprint and material planning without assuming current feature availability. Generic official references link to the verified RSI Beginner Guides hub where individual article URLs were not confirmed.
+
+
+### Stable application update notifications
+Diagnostics includes an opt-in daily check for published stable releases in the project's fixed GitHub repository. It runs only while visible and idle, persists consent, and retries unavailable checks after six hours. A newer stable version produces a local notification once per tag and a status message. The release page is opened only by an explicit user action. No download, executable launch or automatic installation occurs. Windows CI preview artifacts are not stable releases and do not trigger this notification; compare trusted release hashes and signatures independently before installing.

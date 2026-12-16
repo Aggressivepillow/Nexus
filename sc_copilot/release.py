@@ -33,6 +33,20 @@ def release_status(payload):
     return f'No newer stable release reported (installed {VERSION}, published {tag}).'
 
 
+UPDATE_INTERVAL=86400
+UPDATE_RETRY=21600
+
+def newer_release_tag(report):
+    """Only accept the application's own bounded, validated release message."""
+    if not isinstance(report,str) or len(report)>500:return None
+    match=re.fullmatch(r'Stable release (v?\d{1,6}\.\d{1,6}\.\d{1,6}) is newer than '+re.escape(VERSION)+r'\. Review and download manually at '+re.escape(RELEASE_PAGE)+r'\. No automatic install\.',report)
+    if match and version_tuple(match[1])>version_tuple(VERSION):return match[1]
+    return None
+
+def release_check_delay(report):
+    if newer_release_tag(report) or report.startswith('No newer stable release reported'):return UPDATE_INTERVAL
+    return UPDATE_RETRY
+
 def check_release():
     req = urllib.request.Request(RELEASE_URL, headers={'Accept':'application/vnd.github+json','User-Agent':'SC-CoPilot/'+VERSION})
     try:
