@@ -29,6 +29,10 @@ QTabBar::tab:hover {{ background: {c['hover']}; }}
 QTabBar::tab:selected {{ background: {c['selected']}; color: {c['text']}; }}
 QHeaderView::section {{ background: {c['surface']}; color: {c['text']}; border: 1px solid {c['border']}; padding: 5px; }}
 QTableWidget {{ gridline-color: {c['border']}; }}
+QGroupBox {{ border: 1px solid {c['border']}; margin-top: 14px; padding: 8px; }}
+QGroupBox::title {{ subcontrol-origin: margin; left: 8px; padding: 0 4px; color: {c['text']}; }}
+QProgressBar {{ background: {c['field']}; border: 1px solid {c['border']}; border-radius: 3px; text-align: center; color: {c['text']}; min-height: 20px; }}
+QProgressBar::chunk {{ background: {c['selected']}; border-radius: 2px; }}
 QScrollArea {{ border: 1px solid {c['border']}; }}
 QScrollBar:vertical {{ background: {c['surface']}; width: 13px; }}
 QScrollBar:horizontal {{ background: {c['surface']}; height: 13px; }}

@@ -68,3 +68,5 @@ Validate manufacturer shorthand for exact ship variants and corrected conversati
 Validate direct widget wheel overrides and click-only tab selection in 0.8.4.
 
 Validate installed-model inventory picker and bounded local AI inference settings, including managed/adaptive ceilings.
+
+Validate named dual-GPU selection, dedicated VRAM meters, draft hardware budget, and configured-capacity resource pressure.

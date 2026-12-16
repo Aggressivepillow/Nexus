@@ -1,9 +1,9 @@
 import sys
 import time
 import threading
-from PySide6.QtCore import QThread, Signal, QTimer, QProcess, Qt, QSettings, QUrl
+from PySide6.QtCore import QThread, Signal, Slot, QTimer, QProcess, Qt, QSettings, QUrl
 from PySide6.QtGui import QShortcut, QKeySequence, QTextCursor, QDesktopServices
-from PySide6.QtWidgets import (QApplication,QWidget,QVBoxLayout,QHBoxLayout,QBoxLayout,QGridLayout,QPlainTextEdit,QLineEdit,QPushButton,QLabel,QFileDialog,QInputDialog,QCheckBox,QTabWidget,QComboBox,QSpinBox,QFormLayout,QSystemTrayIcon,QMenu,QStyle,QMessageBox,QScrollArea,QTableWidget,QTableWidgetItem,QHeaderView,QSplitter,QSizePolicy)
+from PySide6.QtWidgets import (QApplication,QWidget,QVBoxLayout,QHBoxLayout,QBoxLayout,QGridLayout,QPlainTextEdit,QLineEdit,QPushButton,QLabel,QFileDialog,QInputDialog,QCheckBox,QTabWidget,QComboBox,QSpinBox,QFormLayout,QSystemTrayIcon,QMenu,QStyle,QMessageBox,QScrollArea,QTableWidget,QTableWidgetItem,QHeaderView,QSplitter,QSizePolicy,QProgressBar,QGroupBox)
 from .wheel_guard import PageComboBox, PageIntegerSpinBox, ClickTabWidget
 from .core import DATA, Knowledge, Ollama, answer, NoRedirect
 from .intelligence import preferences, clear_preferences, PERSONAS
@@ -428,6 +428,35 @@ class Window(QWidget):
         self.hybrid=QCheckBox('Allow CPU/hybrid in desktop mode');self.hybrid.setChecked(profile.get('hybrid')=='on');form.addRow(self.hybrid)
         self.gpu_bound=QCheckBox('Ollama adapter independently verified');self.gpu_bound.setChecked(profile.get('gpu_bound')=='on');self.gpu_bound.setToolTip('Confirm only after independently verifying server-side Ollama device selection.');form.addRow(self.gpu_bound)
         self.gpu_adapter.textChanged.connect(lambda _:self.gpu_bound.setChecked(False))
+        self.hardware_sample=None;self.hardware_sample_time=''
+        self.gpu_picker=PageComboBox();self.gpu_picker.addItem('Refresh GPU inventory first',None)
+        self.gpu_picker.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
+        self.gpu_picker.setMinimumContentsLength(16);self.gpu_picker.setEnabled(False)
+        self.gpu_picker.activated.connect(self.select_gpu_adapter)
+        form.addRow('Detected AI adapter',self.gpu_picker)
+        refresh_gpu=QPushButton('Refresh hardware readings');refresh_gpu.clicked.connect(self.refresh_hardware)
+        form.addRow(refresh_gpu);self.buttons.append(refresh_gpu)
+        form.addRow(WrappedNote('Selection fills the intended adapter LUID and detected capacity for a new adapter. It does not change Ollama device affinity or the existing memory reserve. Reconfirm actual server placement after a restart or adapter change.'))
+        copy_gpu=QPushButton('Copy reviewed Vulkan setup instructions');copy_gpu.clicked.connect(self.copy_vulkan_guidance)
+        form.addRow(copy_gpu)
+        probe_gpu=QPushButton('Probe selected model allocation (outside gameplay)');probe_gpu.clicked.connect(lambda:self.probe_gpu_allocation(from_settings=True))
+        form.addRow(probe_gpu);self.buttons.append(probe_gpu)
+        self.hardware_monitor=QCheckBox('Monitor resources every 30 seconds (session only)')
+        form.addRow(self.hardware_monitor)
+        self.hardware_monitor_status=WrappedNote('Resource monitor disabled.');form.addRow(self.hardware_monitor_status)
+        self.hardware_sample_note=WrappedNote('No resource sample yet. Refresh hardware readings.');form.addRow(self.hardware_sample_note)
+        self.hardware_system_note=WrappedNote('System CPU: unknown | Available RAM: unknown');form.addRow(self.hardware_system_note)
+        self.gpu_cards=QWidget();self.gpu_cards_layout=QVBoxLayout(self.gpu_cards);self.gpu_cards_layout.setContentsMargins(0,0,0,0)
+        form.addRow(self.gpu_cards)
+        form=hardware_form
+        self.hardware_budget_note=WrappedNote('');form.addRow(self.hardware_budget_note)
+        self.gpu_adapter.textChanged.connect(self.sync_gpu_picker)
+        self.gpu_bound.toggled.connect(self.update_hardware_view)
+        self.workload.currentTextChanged.connect(self.update_hardware_view)
+        self.performance.currentTextChanged.connect(self.update_hardware_view)
+        self.hybrid.toggled.connect(self.update_hardware_view)
+        for field in self.resource_fields.values():field.valueChanged.connect(self.update_hardware_view)
+        self.update_hardware_view()
         form=general_right
         form.addRow(WrappedNote('Standalone companion: no in-game overlay or injected game inputs.'))
         self.ui_font_size=PageIntegerSpinBox();self.ui_font_size.setRange(13,22);self.ui_font_size.setValue(settings.get('ui_font_size',15));form.addRow('Interface text size (px)',self.ui_font_size)
@@ -595,6 +624,8 @@ class Window(QWidget):
         button(d,'Show application resource usage',self.show_performance)
         self.resource_monitor_enabled=QCheckBox('Monitor gameplay resources every 30 seconds (session only)');d.addWidget(self.resource_monitor_enabled)
         self.resource_monitor_enabled.toggled.connect(self.toggle_resource_monitor)
+        self.hardware_monitor.toggled.connect(self.resource_monitor_enabled.setChecked)
+        self.resource_monitor_enabled.toggled.connect(self.hardware_monitor.setChecked)
         self.resource_status=QLabel('Resource monitor disabled.');self.resource_status.setWordWrap(True);d.addWidget(self.resource_status)
         button(d,'Show session resource history summary',self.show_resource_summary)
         button(d,'Check local model GPU residency',self.show_model_residency)
@@ -946,6 +977,92 @@ class Window(QWidget):
         if QMessageBox.question(self,'Run benchmark?','Uses temporary disk space and CPU. Run outside active gameplay. No network or live knowledge changes.')!=QMessageBox.StandardButton.Yes:return
         self.run_job(lambda:json.dumps(synthetic(rows),indent=2),self.dashboard_status.setText)
 
+    def hardware_profile(self):
+        # UI draft only. Inference reads saved database preferences independently.
+        return {**{key:str(field.value()) for key,field in self.resource_fields.items()},
+                'gpu_adapter':self.gpu_adapter.text().strip(),'gpu_bound':'on' if self.gpu_bound.isChecked() else 'off',
+                'workload':self.workload.currentText(),'performance':self.performance.currentText(),
+                'hybrid':'on' if self.hybrid.isChecked() else 'off'}
+
+    def refresh_hardware(self):
+        from .resource_monitor import collect
+        if self.resource_worker is not None:
+            self.hardware_sample_note.setText('Resource sample already in progress.');self.hardware_sample_note.fit_height();return
+        if self.run_job(lambda:json.dumps(collect()),self.render_hardware_sample):
+            self.hardware_sample_note.setText('Reading Windows hardware counters…');self.hardware_sample_note.fit_height()
+
+    def render_hardware_sample(self,raw):
+        from .resource_view import snapshot
+        try:
+            parsed=snapshot(json.loads(raw))
+        except (ValueError,TypeError,KeyError,RecursionError):
+            self.hardware_sample=None;self.hardware_sample_time=''
+            self.hardware_sample_note.setText('Hardware readings unavailable. Refresh to try again; draft adapter unchanged.')
+        else:
+            self.hardware_sample=parsed;self.hardware_sample_time=time.strftime('%H:%M:%S')
+            self.hardware_sample_note.setText('Last observed at '+self.hardware_sample_time+' (local time). Snapshot, not continuous GPU telemetry.')
+        self.hardware_sample_note.fit_height()
+        self.gpu_picker.clear();self.gpu_picker.addItem('Choose intended AI adapter',None)
+        for row in (self.hardware_sample or {}).get('adapters',[]):
+            if row['selectable']:
+                self.gpu_picker.addItem(f"{row['name']} | {row['capacity_bytes']/1024**3:.2f} GiB | {row['adapter']}",row['adapter'])
+        self.gpu_picker.setEnabled(self.gpu_picker.count()>1)
+        self.sync_gpu_picker(self.gpu_adapter.text())
+
+    def sync_gpu_picker(self,text):
+        self.gpu_picker.setCurrentIndex(max(0,self.gpu_picker.findData(text.strip().lower())))
+        self.update_hardware_view()
+
+    def select_gpu_adapter(self,index):
+        identity=self.gpu_picker.itemData(index)
+        if not identity or self.hardware_sample is None:return
+        rows=[r for r in self.hardware_sample['adapters'] if r['adapter']==identity and r['selectable']]
+        if len(rows)!=1:return
+        if self.gpu_adapter.text().strip().lower()!=identity:
+            self.gpu_adapter.setText(identity)
+            self.gpu_bound.setChecked(False)
+            self.resource_fields['vram_total'].setValue(rows[0]['configured_gib'])
+        self.update_hardware_view()
+
+    def update_hardware_view(self,*_):
+        from .resource_view import policy_view,gib,percentage
+        sample=self.hardware_sample or {'adapters':[],'cpu_percent':None,'ram_bytes':None,'app_rss_bytes':None}
+        view=policy_view(self.hardware_profile(),sample)
+        self.hardware_system_note.setText(f"System CPU: {percentage(sample['cpu_percent'])} | Available RAM: {gib(sample['ram_bytes'])} | App memory: {gib(sample['app_rss_bytes'])}")
+        self.hardware_system_note.fit_height()
+        budget=(f"Draft profile ceiling: {view['mode'].title()} | Managed thread cap: {view['threads']} | GPU layers: {view['layers']}\n"
+                f"Estimated RAM after reserve: {gib(view['ram_headroom'])}\n"
+                f"Estimated selected GPU VRAM after reserve: {gib(view['gpu_headroom'])}")
+        if view['warnings']:budget+='\n'+'\n'.join(view['warnings'])
+        budget+='\nSave to apply draft settings. Actual model admission can be lower; no memory is reserved by the app.'
+        self.hardware_budget_note.setText(budget);self.hardware_budget_note.fit_height()
+        layout=self.gpu_cards_layout
+        while layout.count():
+            item=layout.takeAt(0)
+            widget=item.widget()
+            if widget:widget.hide();widget.setParent(None);widget.deleteLater()
+        if not sample['adapters']:
+            label=WrappedNote('No dedicated-memory GPU readings available.');layout.addWidget(label);return
+        for row in sample['adapters']:
+            card=QGroupBox(row['name'].replace('&','&&'));card.setToolTip(row['adapter'])
+            group=QVBoxLayout(card)
+            role=view['role'] if row['adapter']==view['selected'] else 'Other detected adapter'
+            if not row['selectable']:role+=' — below managed GPU selection minimum'
+            group.addWidget(WrappedNote(role))
+            used=row['dedicated_used_bytes'];total=row['capacity_bytes']
+            if used is None:
+                group.addWidget(WrappedNote(f"Dedicated VRAM: {gib(total)} total; usage unknown"))
+            else:
+                group.addWidget(WrappedNote(f"Dedicated VRAM: {gib(used)} used / {gib(total)} total; {gib(row['free_bytes'])} estimated free"))
+                bar=QProgressBar();bar.setRange(0,100);bar.setValue(round(100*used/total))
+                bar.setToolTip('Reported dedicated memory usage; not app-specific.');group.addWidget(bar)
+            group.addWidget(WrappedNote('Busiest GPU engine: '+percentage(row['busiest_engine_percent'])))
+            layout.addWidget(card)
+
+    def set_resource_monitor_status(self,text):
+        self.resource_status.setText(text)
+        self.hardware_monitor_status.setText(text);self.hardware_monitor_status.fit_height()
+
     def show_wddm(self):
         from .gpu_identity import report
         self.run_job(lambda:json.dumps(report(),indent=2),self.dashboard_status.setText)
@@ -979,6 +1096,7 @@ class Window(QWidget):
               'These are instructions only; no environment settings have been changed.')
         QApplication.clipboard().setText(text)
         self.dashboard_status.setText(text)
+        self.voice_status.setText('Vulkan setup instructions copied. No server settings changed.')
 
     def model_lifecycle(self,load):
         from .model_diagnostics import lifecycle
@@ -991,14 +1109,17 @@ class Window(QWidget):
         if QMessageBox.question(self,'Compare local models?','Run only outside gameplay with Ollama cloud disabled and no other inference clients. Up to 16 synthetic requests; large models may be slow and consume substantial memory. No downloads. Continue?')!=QMessageBox.StandardButton.Yes:return
         self.run_job(lambda:json.dumps(compare_models(),indent=2),self.dashboard_status.setText)
 
-    def probe_gpu_allocation(self):
+    def probe_gpu_allocation(self,*,from_settings=False):
         from .model_diagnostics import probe_allocation
         model=self.model.text().strip()
         if QMessageBox.question(self,'Probe GPU allocation?','Run outside gameplay with an idle Ollama server, no other inference clients and cloud disabled. Loads one installed model (at most 8 GiB model file), measures adapter memory changes, then requests unload. Continue?')!=QMessageBox.StandardButton.Yes:return
         selected=self.gpu_adapter.text().strip()
         if not selected:
-            self.dashboard_status.setText('Prepare dedicated AI GPU settings first, then probe the selected adapter.');return
-        self.run_job(lambda:json.dumps(probe_allocation(model,selected=selected),indent=2),self.dashboard_status.setText)
+            self.dashboard_status.setText('Prepare dedicated AI GPU settings first, then probe the selected adapter.')
+            self.voice_status.setText('Select the intended AI adapter before probing.');return
+        target=self.diagnostics.setPlainText if from_settings else self.dashboard_status.setText
+        if self.run_job(lambda:json.dumps(probe_allocation(model,selected=selected),indent=2),target) and from_settings:
+            self.tabs.setCurrentIndex(3);self.diagnostics.setPlainText('GPU allocation test running; the probe will request model release.')
 
     def show_model_residency(self):
         from .model_diagnostics import residency
@@ -1029,25 +1150,55 @@ class Window(QWidget):
     def toggle_resource_monitor(self,enabled):
         if self.closing:return
         self.resource_epoch+=1;self.resource_monitor.clear()
-        if enabled:self.resource_timer.start();self.sample_resources()
-        else:self.resource_timer.stop();self.resource_status.setText('Resource monitor disabled.')
+        if enabled:
+            self.set_resource_monitor_status('Resource monitor enabled; waiting for an idle sample.')
+            self.resource_timer.start();self.sample_resources()
+        else:
+            self.resource_timer.stop();self.set_resource_monitor_status('Resource monitor disabled. Last displayed snapshot is not live.')
 
     def sample_resources(self):
         if self.closing:return
         if not self.resource_monitor_enabled.isChecked() or self.resource_worker is not None or self.reminder_worker is not None or self.worker is not None or self.voice_worker is not None or self.recorder.stream is not None or self.wake_armed:return
         from .resource_monitor import collect
-        profile=preferences(self.kb);epoch=self.resource_epoch
-        def operation():return json.dumps(collect())
-        worker=Worker(operation);self.resource_worker=worker
-        def done(text):
-            if self.closing or not self.resource_monitor_enabled.isChecked() or epoch!=self.resource_epoch:return
-            try:
-                summary=self.resource_monitor.add(json.loads(text),profile)
-                self.resource_status.setText('Resource pressure: '+('normal','elevated','critical')[summary['level']]+'; '+(', '.join(summary['reasons']) or 'no current threshold exceeded')+'; '+str(summary['samples'])+' retained samples.')
-            except (ValueError,TypeError,KeyError):self.resource_status.setText('Resource sample unavailable.')
-        def finished():
-            self.resource_worker=None;worker.deleteLater()
-        worker.done.connect(done);worker.finished.connect(finished);worker.start()
+        worker=Worker(lambda:json.dumps(collect()))
+        worker.resource_profile=preferences(self.kb);worker.resource_epoch=self.resource_epoch
+        self.resource_worker=worker
+        worker.done.connect(self.deliver_resource_sample,Qt.ConnectionType.QueuedConnection)
+        worker.finished.connect(self.finish_resource_sample,Qt.ConnectionType.QueuedConnection)
+        worker.start()
+
+    @Slot(str)
+    def deliver_resource_sample(self,text):
+        worker=self.sender()
+        if self.closing or worker is None or worker is not self.resource_worker or not self.resource_monitor_enabled.isChecked() or worker.resource_epoch!=self.resource_epoch:return
+        profile=worker.resource_profile
+        try:
+            from .resource_view import snapshot
+            from .resource_monitor import policy_key
+            if policy_key(preferences(self.kb))!=policy_key(profile):
+                self.resource_monitor.clear();self.set_resource_monitor_status('Saved policy changed; waiting for a fresh sample.');return
+            raw=json.loads(text);sample=snapshot(raw)
+            summary=self.resource_monitor.add(raw,profile)
+            selected=profile.get('gpu_adapter','').lower()
+            selected_gpu=next((g for g in sample['adapters'] if g['adapter']==selected),None)
+            gpu_needed=profile.get('workload')=='gameplay' or (profile.get('workload')=='desktop'
+                and not (profile.get('hybrid')=='on' and profile.get('gpu_layers')=='0'))
+            incomplete=sample['cpu_percent'] is None or sample['ram_bytes'] is None or ((gpu_needed or profile.get('gpu_bound')=='on') and
+                (profile.get('gpu_bound')!='on' or selected_gpu is None or selected_gpu['dedicated_used_bytes'] is None or selected_gpu['busiest_engine_percent'] is None))
+            state=('normal','elevated','critical')[summary['level']]
+            if incomplete and state=='normal':state='unknown (incomplete readings)'
+            elif incomplete:state+=' (incomplete readings)'
+            self.set_resource_monitor_status('Saved-policy pressure: '+state+'; '+(', '.join(summary['reasons']) or 'no observed threshold exceeded')+'; '+str(summary['samples'])+' retained samples.')
+            self.render_hardware_sample(text)
+        except (ValueError,TypeError,KeyError,RecursionError):
+            self.set_resource_monitor_status('Resource sample unavailable.')
+            self.render_hardware_sample('')
+
+    @Slot()
+    def finish_resource_sample(self):
+        worker=self.sender()
+        if worker is self.resource_worker:self.resource_worker=None
+        if worker is not None:worker.deleteLater()
 
     def show_resource_summary(self):
         self.dashboard_status.setText(json.dumps(self.resource_monitor.summary(),indent=2))
@@ -1535,9 +1686,17 @@ class Window(QWidget):
             for key,field in self.verbosity_fields.items():preferences(self.kb,key,field.currentText())
             for key,value in self.inference_preferences().items():preferences(self.kb,key,value)
             preferences(self.kb,'private','on' if self.private_conversation.isChecked() else 'off')
+            previous_hardware=preferences(self.kb)
             preferences(self.kb,'workload',self.workload.currentText());preferences(self.kb,'gpu_adapter',self.gpu_adapter.text().strip());preferences(self.kb,'hybrid','on' if self.hybrid.isChecked() else 'off');preferences(self.kb,'gpu_bound','on' if self.gpu_bound.isChecked() else 'off')
             for key,field in self.resource_fields.items():preferences(self.kb,key,str(field.value()))
             for key,field in self.advanced_preferences.items():preferences(self.kb,key,'on' if field.isChecked() else 'off')
+            from .model_policy import DEFAULTS as policy_defaults
+            draft=self.hardware_profile()
+            if any(previous_hardware.get(k,policy_defaults[k])!=draft[k] for k in policy_defaults):
+                self.resource_epoch+=1;self.resource_monitor.clear()
+                if self.resource_monitor_enabled.isChecked():
+                    self.set_resource_monitor_status('Saved policy changed; waiting for a fresh sample.')
+                    self.sample_resources()
             self.voice_status.setText('Settings saved locally.')
         except ValueError as exc:self.voice_status.setText('Settings not saved: '+str(exc)[:240])
         except Exception as exc: self.voice_status.setText('Settings not saved: '+type(exc).__name__)

@@ -18,7 +18,8 @@ def collect():
 
 def pressure(sample,profile):
     """A busy gaming GPU alone is expected, not a reason to stop dedicated inference."""
-    ram=sample.get('ram_bytes');cpu=sample.get('cpu_percent')
+    from .resource_view import integer,percent
+    ram=integer(sample.get('ram_bytes'),0,2**50);cpu=percent(sample.get('cpu_percent'))
     reserve=int(profile.get('ram_reserve','16'))*GIB
     reasons=[];level=0
     if ram is not None:
@@ -31,10 +32,13 @@ def pressure(sample,profile):
     if selected and profile.get('gpu_bound')=='on':
         for gpu in sample.get('adapters',[]):
             used=gpu.get('dedicated_used_bytes');total=gpu.get('capacity_bytes')
-            util=gpu.get('busiest_engine_percent')
-            if type(used) is not int or type(total) is not int or total<=0:continue
+            util=percent(gpu.get('busiest_engine_percent'))
+            if gpu.get('software') is True or type(used) is not int or type(total) is not int or total<=0:continue
+            if not 0<=used<=total:continue
             free=total-used
             if gpu['adapter']==selected:
+                # Match admission's configured upper bound as well as physical capacity.
+                free=min(total,int(profile.get('vram_total','16'))*GIB)-used
                 if free<=int(profile.get('vram_reserve','6'))*GIB:
                     level=2;reasons.append('AI GPU below VRAM reservation')
                 elif util is not None and util>=95:
@@ -44,6 +48,10 @@ def pressure(sample,profile):
     return level,reasons
 
 
+def policy_key(profile):
+    return tuple(profile.get(k,'') for k in ('gpu_adapter','gpu_bound','ram_reserve','vram_reserve','vram_total','workload'))
+
+
 class SessionMonitor:
     """Thread-safe ring; immediate downgrade, two healthy samples to relax one level."""
     def __init__(self,limit=120):
@@ -51,7 +59,7 @@ class SessionMonitor:
         self._lock=Lock();self._rows=deque(maxlen=limit);self._level=0;self._healthy=0;self._key=None
     def add(self,sample,profile,*,now=None):
         level,reasons=pressure(sample,profile)
-        key=tuple(profile.get(k,'') for k in ('gpu_adapter','gpu_bound','ram_reserve','vram_reserve','vram_total','workload'))
+        key=policy_key(profile)
         stamp=time.monotonic() if now is None else now
         with self._lock:
             if key!=self._key:self._level=0;self._healthy=0;self._rows.clear();self._key=key
@@ -59,9 +67,13 @@ class SessionMonitor:
             else:
                 # Missing readings cannot establish recovery from pressure.
                 selected=profile.get('gpu_adapter','').lower()
-                known=sample.get('ram_bytes') is not None and sample.get('cpu_percent') is not None
+                from .resource_view import integer,percent
+                known=integer(sample.get('ram_bytes'),0,2**50) is not None and percent(sample.get('cpu_percent')) is not None
                 if selected and profile.get('gpu_bound')=='on':
-                    known=known and any(g['adapter']==selected and g.get('dedicated_used_bytes') is not None and g.get('busiest_engine_percent') is not None for g in sample.get('adapters',[]))
+                    matches=[g for g in sample.get('adapters',[]) if g['adapter']==selected]
+                    gpu=matches[0] if len(matches)==1 else {}
+                    total=integer(gpu.get('capacity_bytes'),1,2**44)
+                    known=known and total is not None and gpu.get('software') is not True and integer(gpu.get('dedicated_used_bytes'),0,total) is not None and percent(gpu.get('busiest_engine_percent')) is not None
                 self._healthy=self._healthy+1 if known else 0
                 if self._healthy>=2:self._level=max(level,self._level-1);self._healthy=0
             row={'sample':sample,'stamp':stamp,'level':self._level,'reasons':reasons}
@@ -69,7 +81,7 @@ class SessionMonitor:
             return {'level':self._level,'reasons':reasons,'samples':len(self._rows)}
     def latest(self,profile,*,max_age=15,now=None):
         stamp=time.monotonic() if now is None else now
-        key=tuple(profile.get(k,'') for k in ('gpu_adapter','gpu_bound','ram_reserve','vram_reserve','vram_total','workload'))
+        key=policy_key(profile)
         with self._lock:
             if not self._rows or key!=self._key:return None
             row=self._rows[-1]

@@ -11,6 +11,13 @@ In **Settings → Local AI**, use **Refresh installed models** to read the local
 
 The context and reply-token ceilings default to the selected performance profile. A smaller ceiling and temperature (0–100%, default 20% / 0.20) can be saved for typed and voice conversations. These settings cannot increase an admitted context/output budget or override knowledge-only and resource guard modes. Smaller contexts can omit optional evidence, and an overly small reply cap can truncate responses. Synthetic diagnostics and structured drafts keep their standard test/task budgets. No GPU placement is inferred from these values.
 
+### Hardware selection and resource visibility
+
+In **Settings → Hardware**, refresh the Windows hardware readings to list each dedicated-memory adapter by name and DXGI LUID, with reported dedicated VRAM usage, physical capacity, estimated free memory, and busiest engine. Select the intended AI adapter deliberately; this updates the draft LUID and detected capacity but leaves memory reservations intact. Selection is not a change to Ollama device affinity. Verify local-only server configuration and device placement independently, recheck after reboot, then save.
+
+For dual-GPU gameplay, the hardware budget displays the draft RAM and selected-GPU headroom after configured reservations. The managed gameplay ceiling never exceeds Balanced or four CPU threads (two under CPU pressure), and actual admission may be lower or offline. Manual workload does not enforce managed limits. The optional session-only 30-second resource monitor updates the same cards when idle; no counters are invented, and a failed sample or missing reading is marked unavailable. GPU metering is system-wide, not proof of model placement or per-process usage. Use the explicit allocation probe outside gameplay to gather evidence before marking placement verified.
+
+
 
 ## Windows quick start
 Install Python 3.12 and Ollama from their official sites. Run `ollama pull qwen2.5:3b`, then `python -m pip install -r requirements.txt` and `python launch.py`. Import the original knowledge ZIP via the desktop button. Select any installed Ollama chat model. `Game.log` access is optional, read-only and limited to recent text. The application does not execute game inputs. Chat history can be cleared; data remains in the local application data directory. For offline advisors enter `/help` (no LLM required).
