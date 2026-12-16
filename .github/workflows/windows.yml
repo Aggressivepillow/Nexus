@@ -23,6 +23,8 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
+      - name: Compile Python source before installing dependencies
+        run: python -m compileall -q sc_copilot tests scripts launch.py
       - run: pip install -r requirements-voice.txt 'pyinstaller>=6,<7' pip-audit
       - run: pip check
       - name: Require Qt and run full regression suite

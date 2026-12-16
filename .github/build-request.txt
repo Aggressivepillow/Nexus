@@ -38,3 +38,5 @@ Validate exact-identity patch field differences and planner inventory.
 Validate cross-source material discovery and exact-scope market evidence.
 
 Validate advanced profession workflow and natural-language routing.
+
+Repair profession routing syntax and guide hub assertion; add early Python compilation gate.

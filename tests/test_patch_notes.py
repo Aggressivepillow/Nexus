@@ -34,5 +34,5 @@ class PatchNoteTests(unittest.TestCase):
             self.assertIn('https://robertsspaceindustries.com/en/comm-link/fixture',result)
             self.assertNotIn('evil.example',find(kb,'4.10.3'))
             self.assertIn('not verified release status',command(kb,'/patch-notes 4.10.3 PTU'))
-            self.assertIn('Official reference:',command(kb,'/guide mining'))
+            self.assertIn('Official reference hub: https://support.robertsspaceindustries.com/hc/en-us/sections/',command(kb,'/guide mining'))
             self.assertIn('version-neutral',command(kb,'/guide mining'))

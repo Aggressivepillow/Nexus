@@ -122,46 +122,9 @@ def route_question(kb, question, profile):
     elif q in ('go dark','lights out','stealth mode'): cmd='/training stealth'
     elif q in ('lights on','lights off','ship lights on','ship lights off'): cmd='/training lights'
     elif q in ('missile defense','missile warning'): cmd='/training missile defense'
-    elif re.fullmatch(r'(?:show |give me )?(?:the |a )?(?:profession workflow|advanced workflow|workflow) for [a-z ]{1,40}[?.]?',q):
+    elif (match:=re.fullmatch(r'(?:show |give me )?(?:the |a )?(?:profession workflow|advanced workflow|workflow) for ([a-z ]{1,40})[?.]?',q)):
         from .profession_workflow import WORKFLOWS
-        job=re.search(r'workflow for ([a-z ]+?)[?.]? (engineering|hauling|mining|salvage|medical|exploration|combat|racing|towing|data running|base building)[?.]?',q):
-        cmd='/practice-plan '+re.search(r'practice plan for (.+?)[?.]?$',q).group(1)
-    elif re.fullmatch(r'(?:show|list|what is in|what.s in) (?:me )?(?:my )?hangar[?.]?',q): cmd='/hangar'
-    elif re.fullmatch(r'(?:show|list|what is in|what.s in) (?:me )?(?:my )?inventory[?.]?',q): cmd='/inventory'
-    else:
-        names=ship_names(kb,question,profile)
-        if any('|' in n or '\n' in n for n in names): return None
-        if len(names)==2 and re.search(r'\b(compare|versus|vs)\b',q): cmd='/compare '+' | '.join(names)
-        elif len(names)==2 and re.search(r'\b(combat assessment|shield break|shield damage estimate)\b',q): cmd='/combat '+' | '.join(names)
-        elif len(names)==1 and re.search(r'\b(?:readiness|ready)\b',q):
-            roles=[r for r in ('combat','hauling','mining','salvage','medical','exploration','engineering') if re.search(r'\b'+r+r'\b',q)]
-            if len(roles)==1:cmd=f'/ship-readiness {names[0]} | {roles[0]}'
-        elif len(names)==1 and re.search(r'\b(loadout|hardpoints|hardpoint)\b',q):
-            if re.search(r'\b(stealth|combat|sustain)\b',q):
-                mode='stealth' if 'stealth' in q else 'sustain' if 'sustain' in q else 'combat'
-                cmd=f'/fit {names[0]} | {mode}'
-            else: cmd='/loadout '+names[0]
-        elif len(names)==1 and re.fullmatch(r'(?:show (?:me )?)?(?:recorded )?(?:signatures? (?:for|of) .+|.+ signatures?)[?.]?',q): cmd='/ship-signatures '+names[0]
-        elif len(names)==1 and re.fullmatch(r'(?:show (?:me )?)?(?:redundancy (?:for|of) .+|.+ redundancy)[?.]?',q): cmd='/redundancy '+names[0]
-        elif len(names)==1 and re.search(r'\b(maintenance|condition|repair reminders)\b',q): cmd='/maintenance '+names[0]
-        elif len(names)==1 and re.search(r'\b(power budget|cooling budget|resource audit)\b',q): cmd='/resources '+names[0]
-        elif len(names)==1 and re.search(r'\b(stats|statistics|specifications|specs)\b',q): cmd='/ship '+names[0]
-        else:
-            match=re.search(r'\b(?:size|s)\s*([1-9]|10)\b',q)
-            if match:
-                size=match[1]
-                if 'mining' in q: cmd='/mining '+size
-                elif 'salvage' in q: cmd='/salvage '+size
-                elif re.search(r'\b(best|rank|highest|strongest)\b',q):
-                    kind='regen' if 'regen' in q else 'shield' if 'shield' in q else 'weapon' if 'weapon' in q else None
-                    if kind: cmd=f'/rank {kind} | {size}'
-            if not cmd:
-                m=re.fullmatch(r'(?:find|show|list) (?:me )?([a-z0-9 -]{1,60}) missions[?.]?',q)
-                if m: cmd='/missions '+m[1].strip()
-    if not cmd: return None
-    # Never route network requests, state changes or arbitrary commands from natural language.
-    return f'Offline advisor ({cmd}):\n'+command(kb,cmd)
-,q).group(1).strip()
+        job=match.group(1).strip()
         if job not in WORKFLOWS:return None
         cmd='/profession-workflow '+job
     elif re.fullmatch(r'(?:show |give me )?(?:a )?practice plan for (engineering|hauling|mining|salvage|medical|exploration|combat|racing|towing|data running|base building)[?.]?',q):
