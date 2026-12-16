@@ -121,15 +121,23 @@ class Ollama:
         provider.temperature=temperature
         return provider
     def chat(self, messages):
+        return self._chat(messages)
+    def _chat(self, messages, cancel=None, progress=None):
         self.last_metrics=None
         ctx, predict, keep = self.performance
         if not ctx: raise OSError('Knowledge-only mode')
         validate_local_model(self.model)
         messages = bounded_prompt(messages,ctx,predict)
-        body = json.dumps({'model': self.model, 'messages': messages, 'stream': False, 'options': {'num_ctx':ctx,'num_predict':predict,'temperature':self.temperature,**self.options}, 'keep_alive':keep}).encode()
+        body = json.dumps({'model': self.model, 'messages': messages, 'stream': cancel is not None, 'options': {'num_ctx':ctx,'num_predict':predict,'temperature':self.temperature,**self.options}, 'keep_alive':keep}).encode()
         req = urllib.request.Request('http://127.0.0.1:11434/api/chat', data=body, headers={'Content-Type':'application/json'})
         opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirect())
         with opener.open(req, timeout=180) as response:
+            if cancel is not None:
+                from .streaming import read_stream
+                content,payload=read_stream(response,cancel,progress)
+                from .inference_metrics import parse_metrics
+                self.last_metrics=parse_metrics(payload)
+                return content
             raw = response.read(2*1024*1024+1)
             if len(raw)>2*1024*1024: raise ValueError('Local model response too large')
             payload=strict_small_json(raw.decode("utf-8"))
@@ -364,7 +372,7 @@ def citation_warning(text,allowed):
     return 'Citation warning: model referenced unavailable evidence '+', '.join(f'[{i}]' for i in sorted(invalid)[:20])+'. Do not rely on those references.'
 
 
-def answer(question, knowledge, provider, context='', *, resource_monitor=None,voice_followup=False,voice_reference=None,inference_session=None):
+def answer(question, knowledge, provider, context='', *, resource_monitor=None,voice_followup=False,voice_reference=None,inference_session=None,cancel=None,progress=None):
     from time import perf_counter
     started=perf_counter()
     timing_ticket=inference_session.ticket() if inference_session is not None else None
@@ -540,7 +548,10 @@ def answer(question, knowledge, provider, context='', *, resource_monitor=None,v
         request_start=perf_counter()
         completed=False
         try:
-            result = provider.chat(messages)
+            from .streaming import GenerationCancelled
+            if cancel is not None and cancel.is_set():raise GenerationCancelled()
+            result = provider._chat(messages,cancel,progress) if cancel is not None and isinstance(provider,Ollama) else provider.chat(messages)
+            if cancel is not None and cancel.is_set():raise GenerationCancelled()
             completed=isinstance(result,str) and bool(result.strip()) and len(result)<=MAX_MODEL_CHARS
         finally:
             if timing_ticket is not None and isinstance(provider,Ollama):
@@ -566,11 +577,13 @@ def answer(question, knowledge, provider, context='', *, resource_monitor=None,v
             sources=model_sources
             if omitted:result+='\n\nContext budget omitted '+str(omitted)+' optional evidence/history section(s).'
     except (OSError, ValueError, KeyError) as exc:
+        if cancel is not None and cancel.is_set():return "Generation cancelled."
         if profile.get('performance')=='offline' or (adaptive_notice and provider is None):status='Knowledge-only mode.'
         elif isinstance(exc,ValueError) and str(exc)=='Cloud-labelled models are disabled in this local-first preview.':status=str(exc)
         elif isinstance(exc,ValueError) and str(exc)=='Prompt exceeds conservative input budget':status='Local prompt exceeds the selected context budget; shorten the question or select a larger performance profile.'
         else:status=f'Local model unavailable ({type(exc).__name__}).'
         result = f'{status} Offline search results only:\n{evidence or "No matching records. Acquire knowledge in Diagnostics or import a trusted snapshot."}'
+    if cancel is not None and cancel.is_set():return "Generation cancelled."
     if patch_unresolved:result='Observed build has no unique matching snapshot version; historical retrieval withheld. Import a matching snapshot or use an explicit historical advisor.\n'+result
     if adaptive_notice:result=adaptive_notice+'\n'+result
     if managed_notice:result=managed_notice+'\n'+result

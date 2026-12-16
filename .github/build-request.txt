@@ -76,3 +76,5 @@ Validate context-aware model memory estimates and read-only managed model fit re
 Validate opt-in inference latency history, private-mode exclusion, and resource-guarded model benchmarks.
 
 Validate simplified Ollama prompts, offline evidence and instant conversational replies.
+
+Validate bounded local streaming and conversation cancellation controls.

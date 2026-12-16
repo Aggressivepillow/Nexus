@@ -250,6 +250,13 @@ class Window(QWidget):
             if busy: self.buttons.append(b)
             return b
         button(row,'Ask',self.ask)
+        self.generation_cancel=None
+        self.cancel_generation_button=button(row,'Cancel answer',self.cancel_generation,False)
+        self.cancel_generation_button.setEnabled(False)
+        self.generation_progress=QLabel('')
+        cl.addWidget(self.generation_progress)
+        self.generation_timer=QTimer(self);self.generation_timer.setInterval(250)
+        self.generation_timer.timeout.connect(self.refresh_generation_progress)
         self.ptt=QPushButton('Hold to talk'); row.addWidget(self.ptt)
         self.ptt.pressed.connect(self.begin_recording); self.ptt.released.connect(self.finish_recording)
         self.buttons.append(self.ptt)
@@ -2805,6 +2812,16 @@ class Window(QWidget):
         if worker is not None: worker.deleteLater()
         if not self.closing:
             for b in self.buttons: b.setEnabled(True)
+    def cancel_generation(self):
+        if self.generation_cancel is not None:
+            self.generation_cancel.set()
+            self.cancel_generation_button.setEnabled(False)
+            self.generation_progress.setText('Cancellation requested; waiting for local response.')
+
+    def refresh_generation_progress(self):
+        if self.generation_cancel is not None and not self.generation_cancel.is_set():
+            self.generation_progress.setText(f'Generating answer — {self.generation_chars:,} characters received; checking final response.')
+
     def ask(self):
         if self.worker is not None or self.recorder.stream is not None or self.voice_worker is not None:
             self.voice_status.setText('Another operation is active; your question is retained.');return
@@ -2819,10 +2836,24 @@ class Window(QWidget):
         model=self.model.text().strip(); context=self.current_context()
         monitor=self.resource_monitor if self.resource_monitor_enabled.isChecked() else None
         timings=None if self.private_conversation.isChecked() else self.inference_session
+        from threading import Event
+        cancel=Event()
+        self.generation_chars=0
+        def progress(size):self.generation_chars=size
         def work():
             profile=preferences(self.kb)
-            return answer(q,self.kb,Ollama(model,profile.get('performance','light')),context,resource_monitor=monitor,inference_session=timings)
-        if self.run_job(work,lambda text:self.show_command_reply(q,text)):
+            return answer(q,self.kb,Ollama(model,profile.get('performance','light')),context,resource_monitor=monitor,inference_session=timings,cancel=cancel,progress=progress)
+        def finished(text):
+            self.generation_timer.stop()
+            self.generation_cancel=None
+            self.cancel_generation_button.setEnabled(False)
+            self.generation_progress.clear()
+            if cancel.is_set():self.output.appendPlainText('Generation cancelled.')
+            else:self.show_command_reply(q,text)
+        if self.run_job(work,finished):
+            self.generation_cancel=cancel
+            self.cancel_generation_button.setEnabled(True)
+            self.generation_timer.start()
             self.question.clear(); self.output.appendPlainText('\nYou: '+q)
     def show_command_reply(self,question,text):
         if question=='/profile-clear' or question.startswith('/profile-set '):
@@ -2966,6 +2997,8 @@ class Window(QWidget):
     def closeEvent(self,event):
         if not self.closing:
             self.closing=True
+            self.cancel_generation()
+            self.generation_timer.stop()
             self.inference_session.configure(False)
             self.setEnabled(False)
             for timer in (self.transition_timer,self.resource_timer,self.integrity_timer,self.delta_timer,
