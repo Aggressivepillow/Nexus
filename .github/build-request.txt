@@ -80,3 +80,5 @@ Validate simplified Ollama prompts, offline evidence and instant conversational 
 Validate bounded local streaming and conversation cancellation controls.
 
 Verify disk-backed Wiki page revalidation, restart persistence and local coverage reporting.
+
+Validate offline coverage by version, gap-first detail batches and verified progress scheduling.

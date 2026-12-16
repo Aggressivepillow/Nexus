@@ -62,6 +62,7 @@ def outcome_delay(target,report):
     if target=='market' and 'provider rate limited' in report:return 900
     if target=='market' and 'refresh failed (' in report:return 1800
     if outcome_kind(target,report) in ('failed','no index'):return 1800
+    if target in DETAILS and 'More indexed details pending.' in report:return 300
     return cadence(target)
 
 def apply_internal(kb, category, path, gate):
@@ -115,7 +116,13 @@ def detail_update(kb,target,version,*,offset=0,probe=False):
     with tempfile.TemporaryDirectory(prefix='.ks-detail-',dir=kb.path.parent) as folder:
         path=Path(folder)/'detail.json'
         export_details(kb,target,ids,version,path)
-        return apply_internal(kb,target,path,gate)
+        report=apply_internal(kb,target,path,gate)
+    after=detail_coverage(kb,target,version)
+    if 'missing' in after:
+        report+=f" Indexed details: {after['covered']}/{after['indexed']}, {after['missing']} missing."
+        if after['missing'] and after['missing']<coverage['missing'] and not probe:
+            report+=' More indexed details pending.'
+    return report
 
 def group_update(kb,group,version,*,fetcher=fetch_category,updater=run):
     rows=fetcher('items_group',version,item_group=group)
@@ -164,18 +171,51 @@ def _step(kb,target,market_cursor=0,*,detail_offset=0,detail_probe=False,version
     return f'{target} [{version or "archive"}]: {report}',market_cursor
 
 def status(kb):
+    """Read one consistent local snapshot without contacting providers."""
+    from .provider_details import check_version, MAX_INDEX_ROWS
+    from .core import strict_small_json
     with kb.connect() as db:
+        db.execute('BEGIN')
         counts=dict(db.execute('SELECT category,count(*) FROM records GROUP BY category'))
-    lines=[f'Local database: {kb.path.resolve()}',f'Stored knowledge: {sum(counts.values()):,} records across {len(counts)} categories.',
-           'Local knowledge coverage; counts are not proof of currentness or completeness.']
-    for category in ('ships','locations','missions','creatures','npcs',*INDEXES,*DETAILS):
-        lines.append(f'{category}: {counts.get(category,0)} rows')
-    lines.append(f'Item types populated: {sum(c.startswith("items_") and n>0 for c,n in counts.items())}')
-    lines.extend(f'{c}: {n}' for c,n in sorted(counts.items()) if c.startswith('items_'))
-    for detail in ('galactapedia_details','comm_links_details'):
+        expected=('ships','locations','missions','creatures','npcs',*INDEXES,*DETAILS)
+        empty=[key for key in expected if not counts.get(key)]
+        lines=[f'Local database: {kb.path.resolve()}',
+               f'Stored knowledge: {sum(counts.values()):,} records across {len(counts)} categories.',
+               'Coverage compares local indexes with downloaded details. Provider completeness and freshness remain unknown.',
+               'Empty categories: '+(', '.join(empty) or 'none among tracked categories'),
+               'Item types populated: '+str(sum(k.startswith('items_') for k in counts)),
+               '', 'Indexed detail coverage']
+        versions=set()
         try:
-            c=detail_coverage(kb,detail)
-            lines.append(f'{detail}: {c["covered"]}/{c["indexed"]} indexed IDs have details; {c["missing"]} missing.')
-        except ValueError:lines.append(detail+': coverage validation failed; audit local records.')
-    lines.append('Market quotes are community reports. Lore indexes and detail batches do not establish full patch-note or gameplay-guide coverage.')
+            size=0
+            for n,(body,) in enumerate(db.execute("SELECT body FROM records WHERE category IN ('commodities_index','commodities_details')"),1):
+                size+=len(body.encode('utf-8'))
+                if n>2*MAX_INDEX_ROWS or size>2*LIMIT:raise ValueError()
+                row=strict_small_json(body,max_depth=64)
+                version=row['requested_version']
+                check_version(version)
+                versions.add(version)
+                if len(versions)>64:raise ValueError()
+        except (TypeError,KeyError,ValueError):
+            lines.append('Commodity version inventory incomplete or invalid. Review imported records.')
+        if not versions:lines.append('commodities_details: no valid local version index available.')
+        for target in DETAILS:
+            for version in (sorted(versions) if DETAILS[target][3] else ['']):
+                label=target+' ['+(version or 'archive')+']'
+                try:
+                    c=detail_coverage(kb,target,version,db=db)
+                except (TypeError,KeyError,ValueError):
+                    lines.append(label+': coverage validation failed. Review imported records.')
+                    continue
+                if not c['indexed']:
+                    lines.append(f"{label}: index unavailable, {c['outside_index']} details outside index.")
+                    continue
+                lines.append(f"{label}: {c['covered']}/{c['indexed']} indexed IDs have details, {c['missing']} missing, {c['outside_index']} outside index.")
+                if version:
+                    lines.append(f"  Version confirmed: {c['confirmed']}. Requested version only: {c['requested_only']}.")
+                if c['missing']:
+                    lines.append('  Missing ID sample: '+', '.join(repr(i[:128]) for i in c['next_ids'][:8]))
+        lines.extend(['','Automatic sync fills archive and current provider-version gaps first, up to eight IDs per batch. Historical commodity versions require manual acquisition.',
+                      'Market quotes are community reports.','', 'Local record counts'])
+        lines.extend(f'{key}: {counts.get(key,0)} rows' for key in (*expected,*sorted(set(counts)-set(expected))))
     return '\n'.join(lines)
