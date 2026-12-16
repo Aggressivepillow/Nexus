@@ -4,7 +4,8 @@ import re
 INTRO=('I’m Krypt_Stalker, your personal Star Citizen co-pilot. I can help you compare ships and equipment, '
        'plan missions and professions, review loadouts, and organize your fleet and inventory using local records '
        'and public game-knowledge updates. I can also answer questions through your local AI model and speak '
-       'when voice is configured. I do not have direct access to your live game systems or execute game controls. '
+       'when voice is configured, including opt-in background voice. I can track manually reported ship conditions, '
+       'provide local reminders, and review recorded or declared scenarios. I do not have direct access to your live game systems or execute game controls. '
        'What would you like to explore?')
 
 def introduction(question):
@@ -14,6 +15,6 @@ def introduction(question):
     text=text.replace('’',"'")
     if text in ('hello','hi','hey','hello krypt','hey krypt','hi krypt','hello krypt_stalker','hey krypt_stalker','good morning','good afternoon','good evening'):
         return 'Hello, I’m Krypt_Stalker, your personal Star Citizen co-pilot. How can I help?'
-    if re.fullmatch(r"(?:please )?(?:introduce yourself(?: and (?:explain|tell me) what you can help me with)?|who are you|what can you (?:do|help me with)|how can you help me|tell me about yourself)(?: please)?",text):
+    if re.fullmatch(r"(?:please )?(?:introduce yourself(?: and (?:explain|tell me|describe|list) (?:what you can help me with|what you can do|your capabilities|your features))?|who are you(?: and what can you do)?|what (?:can you (?:do|help me with)|are your (?:capabilities|features))|how can you help me|tell me about yourself|(?:tell me|describe|list|explain) (?:your capabilities|your features|what you can do))(?: please)?",text):
         return INTRO
     return None

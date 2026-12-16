@@ -15,6 +15,10 @@ class ConversationIntentTests(unittest.TestCase):
                 self.assertIn('Krypt_Stalker',result)
                 self.assertNotIn('missile',result)
                 self.assertNotIn('Retrieved sources',result)
+                for text in ('please introduce yourself and tell me your capabilities','What are your capabilities?','Describe your capabilities','Who are you and what can you do?','Introduce yourself and list your features'):
+                    result=answer(text,kb,provider)
+                    self.assertIn('Krypt_Stalker',result)
+                    self.assertNotIn('Retrieved sources',result)
                 self.assertIn('Hello',answer('Hello!',kb,None))
             provider.chat.assert_not_called()
 

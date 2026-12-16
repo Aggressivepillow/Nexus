@@ -33,3 +33,36 @@ class WheelGuardTests(unittest.TestCase):
             self.assertEqual((combo.currentIndex(),spin.value(),slider.value()),(2,51,75))
         finally:
             app.removeEventFilter(guard);root.close();root.deleteLater();app.processEvents()
+
+    def test_widget_overrides_without_application_filter(self):
+        os.environ.setdefault('QT_QPA_PLATFORM','offscreen')
+        from PySide6.QtCore import QPoint,QPointF,Qt
+        from PySide6.QtGui import QWheelEvent
+        from PySide6.QtWidgets import QApplication,QWidget,QVBoxLayout,QScrollArea
+        from sc_copilot.wheel_guard import PageComboBox,PageIntegerSpinBox,ClickTabWidget
+        app=QApplication.instance() or QApplication([])
+        root=QWidget();layout=QVBoxLayout(root);tabs=ClickTabWidget();layout.addWidget(tabs)
+        area=QScrollArea();tabs.addTab(area,'First');tabs.addTab(QWidget(),'Second')
+        form=QWidget();fields=QVBoxLayout(form)
+        combo=PageComboBox();combo.addItems(['One','Two','Three']);combo.setCurrentIndex(1)
+        spin=PageIntegerSpinBox();spin.setValue(50)
+        fields.addWidget(combo);fields.addWidget(spin);form.setMinimumHeight(1200)
+        area.setWidget(form);area.setWidgetResizable(True);root.resize(400,300)
+        root.show();app.processEvents()
+        def wheel(widget,delta):
+            pos=QPoint(3,3)
+            event=QWheelEvent(QPointF(pos),QPointF(widget.mapToGlobal(pos)),QPoint(),QPoint(0,delta),
+                Qt.MouseButton.NoButton,Qt.KeyboardModifier.NoModifier,Qt.ScrollPhase.NoScrollPhase,False)
+            QApplication.sendEvent(widget,event)
+        try:
+            for field in (combo,spin):
+                for delta in (-120,120):
+                    bar=area.verticalScrollBar();bar.setValue(bar.maximum()//2);before=bar.value()
+                    wheel(field,delta)
+                    self.assertNotEqual(bar.value(),before)
+                    self.assertEqual(combo.currentIndex(),1)
+                    self.assertEqual(spin.value(),50)
+            wheel(tabs.tabBar(),-120);self.assertEqual(tabs.currentIndex(),0)
+            tabs.setCurrentIndex(1);wheel(tabs.tabBar(),120);self.assertEqual(tabs.currentIndex(),1)
+        finally:
+            root.close();root.deleteLater();app.processEvents()

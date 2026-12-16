@@ -4,6 +4,7 @@ import threading
 from PySide6.QtCore import QThread, Signal, QTimer, QProcess, Qt, QSettings, QUrl
 from PySide6.QtGui import QShortcut, QKeySequence, QTextCursor, QDesktopServices
 from PySide6.QtWidgets import (QApplication,QWidget,QVBoxLayout,QHBoxLayout,QBoxLayout,QGridLayout,QPlainTextEdit,QLineEdit,QPushButton,QLabel,QFileDialog,QInputDialog,QCheckBox,QTabWidget,QComboBox,QSpinBox,QFormLayout,QSystemTrayIcon,QMenu,QStyle,QMessageBox,QScrollArea,QTableWidget,QTableWidgetItem,QHeaderView,QSplitter,QSizePolicy)
+from .wheel_guard import PageComboBox, PageIntegerSpinBox, ClickTabWidget
 from .core import DATA, Knowledge, Ollama, answer, NoRedirect
 from .intelligence import preferences, clear_preferences, PERSONAS
 from .awareness import LogMonitor, discover_logs, NoticeGate, process_status
@@ -214,7 +215,7 @@ class Window(QWidget):
         layout.addWidget(QLabel('Unofficial fan project • Read-only game integration • Local AI'))
         self.status = QLabel(self.context); self.status.setWordWrap(True); layout.addWidget(self.status)
         self.live_deck_status=QLabel('Experimental telemetry disabled.');self.live_deck_status.setWordWrap(True);layout.addWidget(self.live_deck_status)
-        tabs=QTabWidget(); layout.addWidget(tabs)
+        tabs=ClickTabWidget(); layout.addWidget(tabs)
         chat=QWidget(); tabs.addTab(chat,'Command deck'); cl=QVBoxLayout(chat)
         self.output = BoundedOutput(); self.output.setReadOnly(True); cl.addWidget(self.output)
         self.question = QLineEdit(); self.question.setMaxLength(33000); self.question.setPlaceholderText('Ask about Star Citizen…'); cl.addWidget(self.question)
@@ -287,7 +288,7 @@ class Window(QWidget):
         button(ol,'Daily briefing',lambda:self.run_command('/daily-briefing'))
         ol.addStretch()
         settings_tab=QWidget();tabs.addTab(settings_tab,'Settings');settings_layout=QVBoxLayout(settings_tab)
-        self.settings_sections=QTabWidget();settings_layout.addWidget(self.settings_sections,1)
+        self.settings_sections=ClickTabWidget();settings_layout.addWidget(self.settings_sections,1)
         def section(title):
             area=SettingsColumns();self.settings_sections.addTab(area,title)
             return area.forms
@@ -298,7 +299,7 @@ class Window(QWidget):
         form=voice_form
         self.whisper_path=QLineEdit(settings['whisper_path']); form.addRow('Local Whisper folder',self.whisper_path)
         pick=QPushButton('Browse model folder'); pick.clicked.connect(self.select_model); form.addRow(pick)
-        self.mic=QComboBox(); self.mic.addItem('System default',None); form.addRow('Microphone',self.mic)
+        self.mic=PageComboBox(); self.mic.addItem('System default',None); form.addRow('Microphone',self.mic)
         refresh=QPushButton('Refresh microphones'); refresh.clicked.connect(self.refresh_mics); form.addRow(refresh)
         self.wake_phrase=QLineEdit(settings['wake_phrase']); form.addRow('Wake phrase',self.wake_phrase)
         self.hotkey_enabled=QCheckBox('Global recording hotkey (session only)'); self.hotkey_enabled.toggled.connect(self.set_global_hotkey); form.addRow(self.hotkey_enabled)
@@ -336,11 +337,11 @@ class Window(QWidget):
         self.piper_personas={}
         for name in PERSONAS:
             field=QLineEdit(settings['piper_'+name]); field.setPlaceholderText('Optional local .onnx path'); self.piper_personas[name]=field; form.addRow(name.title()+' neural voice',field)
-        self.audio_output=QComboBox(); self.audio_output.addItem('System default',None); form.addRow('Neural audio output',self.audio_output)
+        self.audio_output=PageComboBox(); self.audio_output.addItem('System default',None); form.addRow('Neural audio output',self.audio_output)
         refresh_audio=QPushButton('Refresh output devices'); refresh_audio.clicked.connect(self.refresh_outputs); form.addRow(refresh_audio)
         form=voice_right
-        self.rate=QSpinBox(); self.rate.setRange(-10,10); self.rate.setValue(settings['rate']); form.addRow('Speech speed',self.rate)
-        self.volume=QSpinBox(); self.volume.setRange(0,100); self.volume.setValue(settings['volume']); form.addRow('Volume',self.volume)
+        self.rate=PageIntegerSpinBox(); self.rate.setRange(-10,10); self.rate.setValue(settings['rate']); form.addRow('Speech speed',self.rate)
+        self.volume=PageIntegerSpinBox(); self.volume.setRange(0,100); self.volume.setValue(settings['volume']); form.addRow('Volume',self.volume)
         self.speak_replies=QCheckBox('Speak AI/advisor replies'); self.speak_replies.setChecked(settings['speak_replies']); form.addRow(self.speak_replies)
         self.speak_alerts=QCheckBox('Speak advisory alerts (30s cooldown)'); self.speak_alerts.setChecked(settings['speak_alerts']); form.addRow(self.speak_alerts)
         self.tray_alerts=QCheckBox('Allow spoken local reminders in tray (session only)');form.addRow(self.tray_alerts)
@@ -352,10 +353,10 @@ class Window(QWidget):
         crew_brief=QPushButton('Speak recorded crew readiness briefing'); crew_brief.clicked.connect(self.start_crew_briefing); form.addRow(crew_brief)
         form=general_form
         profile=preferences(self.kb)
-        self.persona=QComboBox(); self.persona.addItems(list(PERSONAS)); self.persona.setCurrentText(profile.get('persona','balanced')); form.addRow('Personality',self.persona)
+        self.persona=PageComboBox(); self.persona.addItems(list(PERSONAS)); self.persona.setCurrentText(profile.get('persona','balanced')); form.addRow('Personality',self.persona)
         self.verbosity_fields={}
         for key,title in [('verbosity','Written AI verbosity'),('speech_verbosity','Spoken reply verbosity')]:
-            field=QComboBox();field.addItems(['low','medium','high']);field.setCurrentText(profile.get(key,'medium'))
+            field=PageComboBox();field.addItems(['low','medium','high']);field.setCurrentText(profile.get(key,'medium'))
             self.verbosity_fields[key]=field;form.addRow(title,field)
         self.verbosity_note=WrappedNote('Written verbosity guides conversational AI within its performance budget.\nSpoken replies: Low 400, Medium 1200, High 2000 characters. Full reports stay in text. Alerts are unchanged.');form.addRow(self.verbosity_note)
         form=ai_right
@@ -368,13 +369,13 @@ class Window(QWidget):
         for key,caption in [('semantic','Local semantic reranking (Balanced/Quality)'),('vector','Persistent vector search (Quality)'),('adaptive','Adaptive RAM and CPU protection'),('gpu_guard','Sample NVIDIA GPU pressure (adaptive)')]:
             field=QCheckBox(caption);field.setChecked(profile.get(key)=='on');form.addRow(field);self.advanced_preferences[key]=field
         form=ai_form
-        self.performance=QComboBox(); self.performance.addItems(['light','balanced','quality','deep','offline']); self.performance.setCurrentText(profile.get('performance','light')); form.addRow('Performance ceiling / manual mode',self.performance)
+        self.performance=PageComboBox(); self.performance.addItems(['light','balanced','quality','deep','offline']); self.performance.setCurrentText(profile.get('performance','light')); form.addRow('Performance ceiling / manual mode',self.performance)
         form=hardware_form
         from .model_policy import DEFAULTS as policy_defaults
-        self.workload=QComboBox();self.workload.addItems(['manual','gameplay','desktop']);self.workload.setCurrentText(profile.get('workload','manual'));form.addRow('Model selection policy',self.workload)
+        self.workload=PageComboBox();self.workload.addItems(['manual','gameplay','desktop']);self.workload.setCurrentText(profile.get('workload','manual'));form.addRow('Model selection policy',self.workload)
         self.resource_fields={}
         for key,caption,lo,hi in [('ram_reserve','Reserve available RAM (GiB)',2,128),('vram_total','Selected GPU nominal VRAM (GiB)',1,128),('vram_reserve','Reserve GPU memory (GiB)',0,96),('cpu_threads','Managed inference CPU threads',1,32),('gpu_layers','GPU layers (-1 automatic, 0 CPU only)',-1,128)]:
-            field=QSpinBox();field.setRange(lo,hi);field.setValue(int(profile.get(key,policy_defaults[key])));form.addRow(caption,field);self.resource_fields[key]=field
+            field=PageIntegerSpinBox();field.setRange(lo,hi);field.setValue(int(profile.get(key,policy_defaults[key])));form.addRow(caption,field);self.resource_fields[key]=field
         form=hardware_right
         self.gpu_adapter=QLineEdit(profile.get('gpu_adapter',''));self.gpu_adapter.setMaxLength(64);form.addRow('WDDM adapter LUID (recheck after reboot)',self.gpu_adapter)
         self.hybrid=QCheckBox('Allow CPU/hybrid in desktop mode');self.hybrid.setChecked(profile.get('hybrid')=='on');form.addRow(self.hybrid)
@@ -382,7 +383,7 @@ class Window(QWidget):
         self.gpu_adapter.textChanged.connect(lambda _:self.gpu_bound.setChecked(False))
         form=general_right
         form.addRow(WrappedNote('Standalone companion: no in-game overlay or injected game inputs.'))
-        self.ui_font_size=QSpinBox();self.ui_font_size.setRange(13,22);self.ui_font_size.setValue(settings.get('ui_font_size',15));form.addRow('Interface text size (px)',self.ui_font_size)
+        self.ui_font_size=PageIntegerSpinBox();self.ui_font_size.setRange(13,22);self.ui_font_size.setValue(settings.get('ui_font_size',15));form.addRow('Interface text size (px)',self.ui_font_size)
         self.ui_font_size.valueChanged.connect(self.apply_ui_font)
         self.apply_ui_font(self.ui_font_size.value())
         form=voice_right
@@ -433,7 +434,7 @@ class Window(QWidget):
         button(dl,'Export next missing detail batch (internet)',lambda:self.export_provider_details(next_batch=True))
         button(dl,'Probe Wiki and UEX connectivity (internet)',self.probe_providers)
         self.patch_schedule=QCheckBox('Check provider patch periodically while app is open (session only)'); dl.addWidget(self.patch_schedule)
-        self.patch_interval=QSpinBox(); self.patch_interval.setRange(1,168); self.patch_interval.setValue(24); self.patch_interval.setSuffix(' hours'); dl.addWidget(self.patch_interval)
+        self.patch_interval=PageIntegerSpinBox(); self.patch_interval.setRange(1,168); self.patch_interval.setValue(24); self.patch_interval.setSuffix(' hours'); dl.addWidget(self.patch_interval)
         self.patch_timer=QTimer(self); self.patch_timer.setInterval(60000); self.patch_timer.timeout.connect(self.scheduled_patch_check); self.next_patch_check=0.0
         self.patch_schedule.toggled.connect(self.toggle_patch_schedule)
         button(dl,'Export Wiki category patch update (internet)',self.export_wiki_update)
@@ -460,12 +461,12 @@ class Window(QWidget):
         button(dl,'Export additive patch reconciliation (internet)',self.export_patch_reconciliation)
         button(dl,'Export identical duplicate reconciliation delta',self.export_reconciliation)
         planner=QWidget(); planner_scroll=QScrollArea();planner_scroll.setWidgetResizable(True);planner_scroll.setWidget(planner);tabs.addTab(planner_scroll,'Planner');pl=QFormLayout(planner);pl.setRowWrapPolicy(QFormLayout.RowWrapPolicy.WrapLongRows)
-        self.plan_kind=QComboBox()
+        self.plan_kind=PageComboBox()
         from .planner_catalog import ENTRIES, CATEGORIES, EFFECTS, search as search_planner
         self.plan_examples=[(e.title,e.verb,e.example) for e in ENTRIES]
         self.plan_search=QLineEdit(); self.plan_search.setPlaceholderText('Search operations, e.g. shield, mission, /joint'); self.plan_search.setMaxLength(100); pl.addRow('Search',self.plan_search)
-        self.plan_category=QComboBox(); self.plan_category.addItem('All categories',''); self.plan_category.addItems(CATEGORIES); pl.addRow('Category',self.plan_category)
-        self.plan_filter_effect=QComboBox(); self.plan_filter_effect.addItem('All operation types',''); self.plan_filter_effect.addItems(EFFECTS); pl.addRow('Filter operation type',self.plan_filter_effect)
+        self.plan_category=PageComboBox(); self.plan_category.addItem('All categories',''); self.plan_category.addItems(CATEGORIES); pl.addRow('Category',self.plan_category)
+        self.plan_filter_effect=PageComboBox(); self.plan_filter_effect.addItem('All operation types',''); self.plan_filter_effect.addItems(EFFECTS); pl.addRow('Filter operation type',self.plan_filter_effect)
         self.plan_count=QLabel();pl.addRow('Matches',self.plan_count)
         pl.addRow('Advisor',self.plan_kind)
         self.plan_args=QLineEdit(); self.plan_args.setMaxLength(33000); pl.addRow('Arguments',self.plan_args)
@@ -517,7 +518,7 @@ class Window(QWidget):
         editor_button=QPushButton('Open graphical loadout editor'); editor_button.clicked.connect(self.open_loadout_editor); planner_actions.addWidget(editor_button); self.buttons.append(editor_button)
         recursive_button=QPushButton('Open recursive equipment editor'); recursive_button.clicked.connect(self.open_recursive_editor); planner_actions.addWidget(recursive_button); self.buttons.append(recursive_button)
         dash=QWidget();dash_scroll=QScrollArea();dash_scroll.setWidgetResizable(True);dash_scroll.setWidget(dash);tabs.addTab(dash_scroll,'Dashboards');d=QVBoxLayout(dash)
-        self.dashboard_kind=QComboBox(); self.dashboard_kind.addItems(['Missions','Engineering','Pledges','Fleet','Knowledge','Loadout comparisons','Custom configurations','Crew readiness','Crew objectives','Knowledge freshness','Market freshness']); d.addWidget(self.dashboard_kind)
+        self.dashboard_kind=PageComboBox(); self.dashboard_kind.addItems(['Missions','Engineering','Pledges','Fleet','Knowledge','Loadout comparisons','Custom configurations','Crew readiness','Crew objectives','Knowledge freshness','Market freshness']); d.addWidget(self.dashboard_kind)
         self.dashboard_table=QTableWidget(0,0); self.dashboard_table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers); self.dashboard_table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Interactive); d.addWidget(self.dashboard_table)
         self.dashboard_search=QLineEdit();self.dashboard_search.setMaxLength(100);self.dashboard_search.setPlaceholderText('Search loaded dashboard rows');d.addWidget(self.dashboard_search)
         self.dashboard_count=QLabel('No rows loaded');d.addWidget(self.dashboard_count)
@@ -569,7 +570,7 @@ class Window(QWidget):
         from .voice_training import PHRASES
         training=QWidget(); training_scroll=QScrollArea();training_scroll.setWidgetResizable(True);training_scroll.setWidget(training);tabs.addTab(training_scroll,'Voice Training'); tl=QVBoxLayout(training)
         training_help=QLabel('Local voice practice. Select your microphone and complete local Whisper model in Settings. Compare results in quiet conditions and with normal game audio. Training recordings are never submitted as questions or saved.');training_help.setWordWrap(True);tl.addWidget(training_help)
-        self.training_phrase=QComboBox();self.training_phrase.addItems(PHRASES);tl.addWidget(self.training_phrase)
+        self.training_phrase=PageComboBox();self.training_phrase.addItems(PHRASES);tl.addWidget(self.training_phrase)
         self.voice_hints=QCheckBox('Use reviewed game vocabulary hints (session only; review voice questions before sending)');tl.addWidget(self.voice_hints)
         button(tl,'Add vocabulary from local knowledge',self.add_voice_vocabulary)
         button(tl,'Clear selected vocabulary',self.clear_voice_vocabulary)
@@ -588,7 +589,7 @@ class Window(QWidget):
         button(tl,'Clear ambient baseline',self.clear_noise_calibration)
         self.noise_status=QLabel('No ambient baseline. Remain silent during calibration.');self.noise_status.setWordWrap(True);tl.addWidget(self.noise_status)
         self.voice_adaptive=QCheckBox('Optional digital microphone gain (matching ambient baseline required; review voice questions)');tl.addWidget(self.voice_adaptive)
-        self.wake_environment=QComboBox();self.wake_environment.addItems(['quiet','gameplay']);tl.addWidget(self.wake_environment)
+        self.wake_environment=PageComboBox();self.wake_environment.addItems(['quiet','gameplay']);tl.addWidget(self.wake_environment)
         button(tl,'Test wake phrase (say it once, up to 60s)',lambda:self.start_wake_trial(True))
         button(tl,'Test false activation (do not say phrase, 60s)',lambda:self.start_wake_trial(False))
         button(tl,'Cancel wake test',self.cancel_wake_trial,False)
@@ -1467,7 +1468,7 @@ class Window(QWidget):
         form.addRow('Departure',origin);form.addRow('Destination',destination)
         fields={}
         for key,label,lo,hi,default in [('minutes','Total time budget (min)',1,10080,30),('travel','Travel time (min)',1,10080,5),('capacity','Fuel capacity (ticks)',1,1000,10),('fuel','Starting fuel (ticks)',0,1000,8),('reserve','Minimum reserve (ticks)',0,999,2),('cost','Travel fuel (ticks)',0,1000,4)]:
-            field=QSpinBox();field.setRange(lo,hi);field.setValue(default);fields[key]=field;form.addRow(label,field)
+            field=PageIntegerSpinBox();field.setRange(lo,hi);field.setValue(default);fields[key]=field;form.addRow(label,field)
         note=QLabel('Manual estimates, one directed leg only. Advanced tasks, alternate destinations and refueling can be added in the structured editor.');note.setWordWrap(True);form.addRow(note)
         buttons=QDialogButtonBox(QDialogButtonBox.StandardButton.Ok|QDialogButtonBox.StandardButton.Cancel);buttons.accepted.connect(dialog.accept);buttons.rejected.connect(dialog.reject);form.addRow(buttons)
         if dialog.exec()!=QDialog.DialogCode.Accepted:return

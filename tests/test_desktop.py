@@ -17,6 +17,12 @@ class DesktopTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d, patch.object(desktop,'DATA',Path(d)):
             w=desktop.Window()
             self.assertEqual(w.tabs.count(),7)
+            from sc_copilot.wheel_guard import PageComboBox,PageIntegerSpinBox,ClickTabWidget
+            from PySide6.QtWidgets import QComboBox,QSpinBox,QTabWidget
+            for base,protected in ((QComboBox,PageComboBox),(QSpinBox,PageIntegerSpinBox),(QTabWidget,ClickTabWidget)):
+                fields=w.findChildren(base)
+                self.assertTrue(fields)
+                self.assertTrue(all(isinstance(field,protected) for field in fields))
             from PySide6.QtWidgets import QScrollArea,QBoxLayout
             for index in (1,4,5,6):
                 self.assertIsInstance(w.tabs.widget(index),QScrollArea)
