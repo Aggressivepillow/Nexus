@@ -32,3 +32,5 @@ Validate crafting material calculations and catalog additions.
 Validate independent knowledge sync deadlines and fairness.
 
 Validate acquisition freshness and provider-default change tracking.
+
+Validate exact-identity patch field differences and planner inventory.

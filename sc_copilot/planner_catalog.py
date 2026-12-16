@@ -25,6 +25,7 @@ ENTRIES = (
     Entry('Creature and NPC archive associations', '/lifeform-associations', 'location | Hurston', 'Knowledge & exploration', 'Local advisor'),
     Entry('Find creature or fauna', '/creature', 'Kopion', 'Knowledge & exploration', 'Local advisor'),
     Entry('Find NPC or mission giver', '/npc', 'Wikelo', 'Knowledge & exploration', 'Local advisor'),
+    Entry('Compare individual record fields across patches', '/patch-field-compare', 'ships | reference patch | target patch | exact reference name', 'Knowledge & exploration', 'Local advisor'),
     Entry('Compare entity identities across two patches', '/patch-identity-compare', 'ships | reference patch | target patch', 'Knowledge & exploration', 'Local advisor'),
     Entry('Resolve exact snapshot entity', '/entity-lookup', 'ships | exact version | Gladius', 'Knowledge & exploration', 'Local advisor'),
     Entry('Save gameplay context preset', '/context-save', 'Combat', 'Crew & player records', 'Changes local records'),
