@@ -145,6 +145,8 @@ class Watcher(QThread):
 class Window(QWidget):
     def __init__(self):
         super().__init__()
+        from .wheel_guard import FormWheelGuard
+        self.wheel_guard=FormWheelGuard(self)
         self.closing=False
         self.shutdown_timer=QTimer(self);self.shutdown_timer.setSingleShot(True);self.shutdown_timer.timeout.connect(self.close)
         self.foreground_callback=None

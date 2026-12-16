@@ -439,3 +439,7 @@ An explicitly enabled background wake conversation may open one eight-second fol
 
 ### Personal-only edition (supersedes earlier crew sharing instructions)
 Krypt_Stalker is a single-user companion. Peer identity, LAN send/listen, recurring crew synchronization, encrypted and plaintext crew-board exchange, and remote reporting are removed. Local manually declared crew roles, readiness and objectives remain personal planning records. Existing databases and backups are not erased automatically; old peer records are ignored. Local Ollama and public game-knowledge refreshes remain available. Earlier documentation about peer sharing is historical, not supported functionality.
+
+
+### Mouse-wheel navigation (0.8.2)
+Scrolling over a closed dropdown, numeric input or slider scrolls the surrounding form instead of changing the setting, even when that setting already has focus. Click to select or edit values; opened dropdown lists, diagnostic text, tables and normal page scrolling retain their usual behavior.

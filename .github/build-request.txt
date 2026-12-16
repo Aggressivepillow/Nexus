@@ -58,3 +58,5 @@ Remove dormant game telemetry transport and runtime Game.log discovery/reader; r
 Validate personal-only build without peer transport, board exchange or remote crew reporting.
 
 Validate personal-only 0.8.1 candidate, retired integration boundaries, privacy diagnostics, freshness and warning recovery.
+
+Validate 0.8.2 form mouse-wheel navigation without value changes.
