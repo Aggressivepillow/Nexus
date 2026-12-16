@@ -62,3 +62,5 @@ Validate personal-only 0.8.1 candidate, retired integration boundaries, privacy 
 Validate 0.8.2 form mouse-wheel navigation without value changes.
 
 Validate narrowly routed greetings and personal introduction without unrelated evidence/history.
+
+Validate manufacturer shorthand for exact ship variants and corrected conversational history regression.

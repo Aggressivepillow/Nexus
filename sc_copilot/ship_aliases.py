@@ -1,0 +1,42 @@
+"""Conservative ship shorthand resolution: exact names first, never fuzzy variants."""
+import re
+
+# In-game manufacturer name prefixes, not arbitrary leading words.
+PREFIXES=('MISC','RSI','AEGIS','ANVIL','DRAKE','ARGO','ORIGIN','CRUSADER','AEGIS DYNAMICS',
+          'ANVIL AEROSPACE','DRAKE INTERPLANETARY','CRUSADER INDUSTRIES','ORIGIN JUMPWORKS',
+          'CNOU','ESPERIA','BANU','AOPOA','GATAC','TUMBRIL','GREYCAT','MIRAI','KRUGER')
+
+def aliases(names):
+    full={}
+    short={}
+    for name in names:
+        if not isinstance(name,str) or not name.strip() or len(name)>200 or any(ord(c)<32 for c in name):continue
+        full.setdefault(name.casefold(),set()).add(name)
+        for prefix in sorted(PREFIXES,key=len,reverse=True):
+            if name.casefold().startswith(prefix.casefold()+' '):
+                alias=name[len(prefix)+1:].strip().casefold()
+                if alias:short.setdefault(alias,set()).add(name)
+                break
+    # Exact names are authoritative, even if another record strips to that name.
+    return {**short,**full}
+
+def catalog(db):
+    rows=db.execute('SELECT DISTINCT name FROM records WHERE records MATCH ? AND category=? LIMIT 10001',('category : "ships"','ships')).fetchall()
+    if len(rows)>10000:raise ValueError('Ship name catalog exceeds review limit.')
+    return aliases([n for n, in rows])
+
+def resolve(db,name):
+    matches=catalog(db).get(name.strip().casefold(),set())
+    if len(matches)>1:
+        raise ValueError('Ambiguous ship name; choose: '+', '.join(sorted(matches)[:10]))
+    return next(iter(matches),None)
+
+def mentions(db,question):
+    hits=[]
+    for phrase,choices in sorted(catalog(db).items(),key=lambda pair:len(pair[0]),reverse=True):
+        for match in re.finditer(r'(?<!\w)'+re.escape(phrase)+r'(?!\w)',question,re.I):
+            if any(match.start()<end and match.end()>start for start,end,_ in hits):continue
+            # Ambiguous longer phrases also occupy their span; never fall back to a shorter name.
+            hits.append((match.start(),match.end(),next(iter(choices)) if len(choices)==1 else None))
+    if any(name is None for _,_,name in hits):return []
+    return list(dict.fromkeys(name for _,_,name in sorted(hits)))

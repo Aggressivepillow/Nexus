@@ -1,4 +1,4 @@
-#define AppVersion "0.8.2"
+#define AppVersion "0.8.3"
 [Setup]
 AppId=SC-CoPilot-AI
 AppName=Krypt_Stalker

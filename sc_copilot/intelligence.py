@@ -68,17 +68,14 @@ def control(kb, question):
 
 
 def ship_names(kb, question, profile):
-    # Match exact names as whole phrases; never silently guess an ambiguous variant.
+    from .ship_aliases import mentions,resolve
     with kb.connect() as db:
-        names = [n for (n,) in db.execute('SELECT DISTINCT name FROM records WHERE records MATCH ? AND category=?', ('category : "ships"','ships'))]
-    hits=[]
-    for name in sorted(names,key=len,reverse=True):
-        m=re.search(r'(?<!\w)'+re.escape(name)+r'(?!\w)',question,re.I)
-        if m and not any(m.start()<end and m.end()>start for start,end,_ in hits): hits.append((m.start(),m.end(),name))
-    result=[n for _,_,n in sorted(hits)]
-    if not result and profile.get('ship') and re.search(r'\b(my ship|my fighter|my vehicle)\b',question,re.I):
-        result=[n for n in names if n.casefold()==profile['ship'].casefold()]
-    return result
+        result=mentions(db,question)
+        if not result and profile.get('ship') and re.search(r'\b(my ship|my fighter|my vehicle)\b',question,re.I):
+            try:canonical=resolve(db,profile['ship'])
+            except ValueError:canonical=None
+            if canonical:result=[canonical]
+        return result
 
 
 EXPEDITION_FOLLOWUPS=frozenset(('what is next for that expedition?','what is next for that expedition',"what's next for that expedition?",'show that expedition again','what is the next expedition step?','what is the next expedition step'))

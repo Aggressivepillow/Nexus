@@ -20,6 +20,12 @@ def named(kb, category, name):
     extra,params=exact_filter(category,name)
     with kb.connect() as db:
         rows = db.execute('SELECT body FROM records WHERE category=? AND lower(name)=lower(?)'+extra,(category,name,*params)).fetchall()
+        if not rows and category=='ships':
+            from .ship_aliases import resolve
+            canonical=resolve(db,name)
+            if canonical is not None:
+                extra,params=exact_filter(category,canonical)
+                rows=db.execute('SELECT body FROM records WHERE category=? AND lower(name)=lower(?)'+extra,(category,canonical,*params)).fetchall()
     if len(rows) != 1:
         raise ValueError(f'Expected one exact {category} name for {name!r}; found {len(rows)}. Use knowledge search to find the exact name.')
     return json.loads(rows[0][0])
