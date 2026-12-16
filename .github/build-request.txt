@@ -78,3 +78,5 @@ Validate opt-in inference latency history, private-mode exclusion, and resource-
 Validate simplified Ollama prompts, offline evidence and instant conversational replies.
 
 Validate bounded local streaming and conversation cancellation controls.
+
+Verify disk-backed Wiki page revalidation, restart persistence and local coverage reporting.

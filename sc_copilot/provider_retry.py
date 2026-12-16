@@ -30,16 +30,26 @@ class RetryBudget:
         self.clock=clock or time.time
     def read(self,opener,request,*,timeout,limit):
         from .refresh_coordination import check,defer
+        from .wiki_cache import prepare,store,reuse
+        request,entry=prepare(request,limit)
         retries=0
         while True:
             check(request,self.clock())
             try:
                 with opener.open(request,timeout=timeout) as response:
+                    if getattr(response,'status',None)==304:
+                        if entry is None or entry[2] is None:raise ValueError('Unexpected unchanged response.')
+                        return reuse(entry)
+                    headers=getattr(response,'headers',None)
                     raw=response.read(limit+1)
                 if len(raw)>limit:raise ValueError('Provider response exceeds size limit.')
+                store(entry,headers,raw)
                 return raw
             except HTTPError as exc:
                 code=exc.code
+                if code==304 and entry is not None and entry[2] is not None:
+                    exc.close()
+                    return reuse(entry)
                 if code not in (429,502,503,504):raise
                 header=exc.headers.get('Retry-After') if exc.headers else None
                 exc.close()

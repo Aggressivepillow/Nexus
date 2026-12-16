@@ -142,6 +142,14 @@ def detail_recovery(offset,probe,failed):
     return offset+1,True
 
 def step(kb,target,market_cursor=0,*,detail_offset=0,detail_probe=False,version_observed=None):
+    from .wiki_cache import during_sync
+    with during_sync(kb) as stats:
+        report,cursor=_step(kb,target,market_cursor,detail_offset=detail_offset,detail_probe=detail_probe,version_observed=version_observed)
+    if stats['downloaded'] or stats['reused']:
+        report+=f"\nWiki pages downloaded: {stats['downloaded']}. Reused from disk: {stats['reused']} ({stats['bytes']:,} bytes)."
+    return report,cursor
+
+def _step(kb,target,market_cursor=0,*,detail_offset=0,detail_probe=False,version_observed=None):
     if target not in TARGETS:raise ValueError('Unknown sync target.')
     if target=='market':
         names=discover_catalog(kb)
@@ -158,7 +166,8 @@ def step(kb,target,market_cursor=0,*,detail_offset=0,detail_probe=False,version_
 def status(kb):
     with kb.connect() as db:
         counts=dict(db.execute('SELECT category,count(*) FROM records GROUP BY category'))
-    lines=['Local knowledge coverage; counts are not proof of currentness or completeness.']
+    lines=[f'Local database: {kb.path.resolve()}',f'Stored knowledge: {sum(counts.values()):,} records across {len(counts)} categories.',
+           'Local knowledge coverage; counts are not proof of currentness or completeness.']
     for category in ('ships','locations','missions','creatures','npcs',*INDEXES,*DETAILS):
         lines.append(f'{category}: {counts.get(category,0)} rows')
     lines.append(f'Item types populated: {sum(c.startswith("items_") and n>0 for c,n in counts.items())}')
