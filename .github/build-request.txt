@@ -60,3 +60,5 @@ Validate personal-only build without peer transport, board exchange or remote cr
 Validate personal-only 0.8.1 candidate, retired integration boundaries, privacy diagnostics, freshness and warning recovery.
 
 Validate 0.8.2 form mouse-wheel navigation without value changes.
+
+Validate narrowly routed greetings and personal introduction without unrelated evidence/history.

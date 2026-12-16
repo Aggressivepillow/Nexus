@@ -1,0 +1,19 @@
+"""Narrow deterministic conversational intents, not a general language classifier."""
+import re
+
+INTRO=('I’m Krypt_Stalker, your personal Star Citizen co-pilot. I can help you compare ships and equipment, '
+       'plan missions and professions, review loadouts, and organize your fleet and inventory using local records '
+       'and public game-knowledge updates. I can also answer questions through your local AI model and speak '
+       'when voice is configured. I do not have direct access to your live game systems or execute game controls. '
+       'What would you like to explore?')
+
+def introduction(question):
+    if not isinstance(question,str) or len(question)>240:return None
+    text=' '.join(question.casefold().strip().rstrip('!?.').split())
+    text=re.sub(r'^(?:hey|hi|hello)(?: krypt(?:_stalker)?| copilot)?(?:[,.!]\s*|\s+)', '',text)
+    text=text.replace('’',"'")
+    if text in ('hello','hi','hey','hello krypt','hey krypt','hi krypt','hello krypt_stalker','hey krypt_stalker','good morning','good afternoon','good evening'):
+        return 'Hello, I’m Krypt_Stalker, your personal Star Citizen co-pilot. How can I help?'
+    if re.fullmatch(r"(?:please )?(?:introduce yourself(?: and (?:explain|tell me) what you can help me with)?|who are you|what can you (?:do|help me with)|how can you help me|tell me about yourself)(?: please)?",text):
+        return INTRO
+    return None

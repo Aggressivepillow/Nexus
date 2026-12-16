@@ -370,6 +370,12 @@ def answer(question, knowledge, provider, context='', *, resource_monitor=None,v
     profile = preferences(knowledge)
     if stamp[1]:profile['private']='on'
     if len(question)>8000:return 'Conversational request exceeds 8,000 characters. Shorten the question or use an explicit planner command.'
+    from .conversation_intent import introduction
+    conversational=introduction(question)
+    if conversational is not None:
+        # No retrieval, old conversation, tool planning or model call for
+        # a basic greeting or introduction. Do not invent unrelated topics.
+        return conversational
     routed = route_question(knowledge, question, profile)
     if routed is not None:
         if 'build ID:' in context: routed += '\n'+snapshot_match(knowledge,context)+'\nDeterministic advisor may use historical or manual data; verify its individual version tags.'
