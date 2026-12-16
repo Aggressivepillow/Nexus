@@ -214,7 +214,7 @@ class Window(QWidget):
         self.voice_rules=[];self.transcription_rules=()
         self.training_candidates=();self.transcription_learning=False;self.transcription_adaptive=False
         self.speech = QProcess(self); self.speech.started.connect(self.send_speech)
-        self.speech.errorOccurred.connect(lambda _: self.voice_status.setText('Speech engine failed.'))
+        self.speech.errorOccurred.connect(self.speech_error)
         self.speech.finished.connect(self.speech_finished)
         self.speech_payload = b''
         self.neural = None
@@ -324,7 +324,7 @@ class Window(QWidget):
         self.tray_wake.toggled.connect(self.configure_tray_wake)
         self.followup_voice=QCheckBox('Listen for one follow-up after a spoken answer (session only)');form.addRow(self.followup_voice)
         self.followup_voice.toggled.connect(self.configure_followup_voice)
-        self.followup_pending=False;self.followup_expires=0;self.followup_generation=0
+        self.followup_pending=False;self.followup_expires=0;self.followup_generation=0;self.followup_playback=None
         self.background_capture=False;self.background_pending=None;self.background_wake_deadline=0;self.background_origin=None
         command_left,command_right=section('Commands')
         self.voice_command_keys={}
@@ -1813,7 +1813,7 @@ class Window(QWidget):
                 QMessageBox.StandardButton.Yes|QMessageBox.StandardButton.No,QMessageBox.StandardButton.No)!=QMessageBox.StandardButton.Yes:
             self.followup_voice.blockSignals(True);self.followup_voice.setChecked(False);self.followup_voice.blockSignals(False)
         elif not enabled:
-            self.followup_pending=False;self.followup_expires=0
+            self.followup_pending=False;self.followup_expires=0;self.followup_playback=None
             if self.background_origin=='followup':self.disarm_conversation()
     def background_wake_active(self):
         return self.tray_wake.isChecked() and not self.closing and time.monotonic()<self.background_wake_deadline
@@ -1847,7 +1847,7 @@ class Window(QWidget):
         if self.closing:return
         self.conversation_deadline=time.monotonic()+600;self.conversation_timer.start();self.conversation_tick()
     def disarm_conversation(self):
-        self.followup_pending=False;self.followup_expires=0;self.followup_generation+=1
+        self.followup_pending=False;self.followup_expires=0;self.followup_generation+=1;self.followup_playback=None
         self.transcript_gate.cancel();self.hold_timer.stop();self.background_capture=False;self.background_pending=None;self.background_origin=None;self.background_wake_deadline=0
         if self.noise_capture:
             self.noise_capture=False;self.noise_status.setText('Ambient recording discarded; previous baseline unchanged.')
@@ -2212,7 +2212,9 @@ class Window(QWidget):
         try:text,warnings=decode_review(text)
         except (ValueError,TypeError):
             self.disarm_conversation();self.voice_status.setText('Invalid recognition result; please retry.');return
-        if not text:self.voice_status.setText('No speech detected.'); return
+        if not text:
+            self.background_capture=False;self.background_origin=None
+            self.voice_status.setText('No speech detected.'); return
         auto=auto and not warnings
         background=self.background_capture;origin=self.background_origin;self.background_capture=False;self.background_origin=None
         if background:
@@ -2257,7 +2259,7 @@ class Window(QWidget):
         return False
     def submit_background_voice(self,text,*,origin=None):
         from .game_input_policy import preview, background_allowed
-        if self.closing or self.worker is not None or self.question.text().strip() or not background_allowed(text,(),assisted=False):return
+        if self.closing or not self.background_authorized(origin) or self.worker is not None or self.question.text().strip() or not background_allowed(text,(),assisted=False):return
         keys={phrase:field.text() for phrase,field in self.voice_command_keys.items()}
         from .manual_awareness import voice_response
         result=voice_response(self.manual_awareness,text,time.monotonic())
@@ -2276,10 +2278,8 @@ class Window(QWidget):
             from .voice_review import reply_for_speech
             self.output.appendPlainText(value)
             if generation!=self.followup_generation or not self.background_authorized(origin):return
-            self.speak(reply_for_speech(value,self.verbosity_fields['speech_verbosity'].currentText()))
-            # Only a wake-origin answer earns a follow-up; no indefinite open-mic chain.
-            if origin=='wake' and self.followup_voice.isChecked() and self.background_wake_active():
-                self.followup_pending=True;self.followup_expires=time.monotonic()+90
+            # Only successful wake-origin playback earns one follow-up.
+            self.speak(reply_for_speech(value,self.verbosity_fields['speech_verbosity'].currentText()),followup=(origin=='wake' and self.followup_voice.isChecked() and self.background_wake_active()))
         if self.run_job(work,reply):self.output.appendPlainText('Background question: '+text)
     def review_voice_text(self,text,*,token=None):
         token=self.transcript_gate.generation if token is None else token
@@ -2290,7 +2290,7 @@ class Window(QWidget):
         if not self.transcript_gate.current(token) or not self.isVisible() or not isinstance(text,str) or len(text)>4000:return False
         self.question.setText(text); self.tabs.setCurrentIndex(0); self.question.setFocus(); self.voice_status.setText('Review transcription and press Ask to send.')
         return True
-    def speak(self,text,persona=None,sequence=False):
+    def speak(self,text,persona=None,sequence=False,followup=False):
         if self.closing:return
         if self.wake_armed or self.wake.state()!=QProcess.ProcessState.NotRunning or self.recorder.stream is not None or (self.voice_worker and self.voice_worker.isRunning()):return
         if not self.stop_speech(preserve_queue=sequence):return
@@ -2298,19 +2298,37 @@ class Window(QWidget):
             if self.neural_enabled.isChecked():
                 from .neural_qt import NeuralPlayback
                 if self.neural is None:
-                    self.neural=NeuralPlayback(self); self.neural.status.connect(self.voice_status.setText)
+                    self.neural=NeuralPlayback(self); self.neural.status.connect(self.voice_status.setText);self.neural.completed.connect(self.neural_speech_finished)
                 voices={'piper_model':self.piper_model.text(),**{'piper_'+name:field.text() for name,field in self.piper_personas.items()}}
+                if followup and text.strip() and self.volume.value()>0:self.followup_playback=('neural',self.followup_generation)
                 self.neural.start(self.piper_executable.text(),model_for_persona(voices,persona or self.persona.currentText()),text,self.volume.value(),self.rate.value(),self.audio_output.currentData()); return
-            program,args=speech_command(); self.speech_payload=speech_request(text,self.voice.text(),self.rate.value(),self.volume.value()); self.speech.start(program,args)
-        except Exception as exc:self.voice_status.setText(str(exc))
+            program,args=speech_command(); self.speech_payload=speech_request(text,self.voice.text(),self.rate.value(),self.volume.value())
+            if followup and text.strip() and self.volume.value()>0:self.followup_playback=('system',self.followup_generation)
+            self.speech.start(program,args)
+        except Exception as exc:
+            self.followup_playback=None;self.voice_status.setText(str(exc))
     def send_speech(self):
         self.speech.write(self.speech_payload); self.speech.closeWriteChannel(); self.speech_payload=b''
+    def complete_followup_playback(self,engine,success):
+        pending=self.followup_playback
+        if pending is None or pending[0]!=engine:return
+        self.followup_playback=None
+        if success and pending[1]==self.followup_generation and not self.closing and self.background_authorized('followup'):
+            self.followup_pending=True;self.followup_expires=time.monotonic()+15
+    def speech_error(self,*_):
+        self.complete_followup_playback('system',False)
+        self.voice_status.setText('Speech engine failed.')
     def speech_finished(self,code,status):
-        if code and status==QProcess.ExitStatus.NormalExit:self.voice_status.setText('Speech failed; verify installed voice and audio device.')
+        success=code==0 and status==QProcess.ExitStatus.NormalExit
+        self.complete_followup_playback('system',success)
+        if not success:self.voice_status.setText('Speech failed; verify installed voice and audio device.')
+    def neural_speech_finished(self,success):
+        self.complete_followup_playback('neural',success)
     def interrupt_voice_reply(self):
         self.followup_pending=False;self.followup_expires=0;self.followup_generation+=1
         self.stop_speech()
     def stop_speech(self,preserve_queue=False):
+        self.followup_playback=None;self.followup_pending=False;self.followup_expires=0
         if not preserve_queue:self.dialogue_queue.clear();self.dialogue_timer.stop()
         if self.neural: self.neural.stop()
         if self.speech.state()!=QProcess.ProcessState.NotRunning:

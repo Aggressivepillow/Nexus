@@ -8,6 +8,7 @@ from .neural import invocation, validate_wav
 
 class NeuralPlayback(QObject):
     status = Signal(str)
+    completed = Signal(bool)
     def __init__(self,parent=None):
         super().__init__(parent)
         self.process=QProcess(self); self.player=QMediaPlayer(self); self.audio=QAudioOutput(self)
@@ -46,10 +47,12 @@ class NeuralPlayback(QObject):
     def timeout(self):
         self.stop(); self.status.emit('Neural synthesis timed out.')
     def media_status(self,status):
-        if self.active and status==QMediaPlayer.MediaStatus.EndOfMedia:self.stop()
+        if self.active and status==QMediaPlayer.MediaStatus.EndOfMedia:
+            self.stop(success=True)
     def playback_error(self,*_):
         if self.active:self.stop(); self.status.emit('Neural audio playback failed.')
-    def stop(self):
+    def stop(self,success=False):
+        was_active=self.active
         self.active=False; self.timer.stop(); self.payload=b''
         if self.process.state()!=QProcess.ProcessState.NotRunning:
             self.process.kill(); self.process.waitForFinished(1500)
@@ -58,3 +61,4 @@ class NeuralPlayback(QObject):
             try:self.temp.cleanup()
             except OSError: pass  # OS/media handle may briefly retain generated output
         self.temp=None; self.path=None
+        if was_active:self.completed.emit(success)

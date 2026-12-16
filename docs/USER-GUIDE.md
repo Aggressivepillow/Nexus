@@ -431,3 +431,7 @@ Managed gameplay caps requested Ollama CPU threads at four (two when sampled sys
 
 ### Dedicated GPU allocation assessment
 Prepare the dedicated AI adapter in Settings, then run the explicit GPU allocation probe outside gameplay on an idle local Ollama server. The probe compares aggregate dedicated memory before load, after load and after the unload request, and checks reported residency. Results are either consistent with the selected adapter or inconclusive. The conservative heuristic tolerates up to 256 MiB of unrelated adapter change and compares selected memory growth and recovery against reported residency within 25% or 256 MiB, whichever is larger. It never sets the independent verification checkbox, changes device affinity, or proves exclusive placement. Counter lag or other applications may cause an inconclusive result; verify server configuration and placement separately.
+
+
+### Follow-up microphone safeguard
+An explicitly enabled background wake conversation may open one eight-second follow-up capture only after successful system speech completion or neural EndOfMedia. Failed, interrupted, muted or cancelled speech cannot grant follow-up capture. Authorization is checked again at completion and submission. The follow-up opportunity expires after 15 seconds and disarming clears it. This is a software completion signal, not proof of audible playback or speech recognition accuracy; test audio devices locally.
