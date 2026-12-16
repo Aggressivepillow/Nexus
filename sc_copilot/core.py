@@ -364,7 +364,10 @@ def citation_warning(text,allowed):
     return 'Citation warning: model referenced unavailable evidence '+', '.join(f'[{i}]' for i in sorted(invalid)[:20])+'. Do not rely on those references.'
 
 
-def answer(question, knowledge, provider, context='', *, resource_monitor=None,voice_followup=False,voice_reference=None):
+def answer(question, knowledge, provider, context='', *, resource_monitor=None,voice_followup=False,voice_reference=None,inference_session=None):
+    from time import perf_counter
+    started=perf_counter()
+    timing_ticket=inference_session.ticket() if inference_session is not None else None
     from .gameplay import command
     from .intelligence import control, preferences, route_question, PERSONAS
     from .awareness import snapshot_match
@@ -380,6 +383,7 @@ def answer(question, knowledge, provider, context='', *, resource_monitor=None,v
     stamp=knowledge.memory_stamp()
     profile = preferences(knowledge)
     if stamp[1]:profile['private']='on'
+    if profile.get('private')=='on':timing_ticket=None
     if len(question)>8000:return 'Conversational request exceeds 8,000 characters. Shorten the question or use an explicit planner command.'
     from .conversation_intent import introduction
     conversational=introduction(question)
@@ -527,8 +531,24 @@ def answer(question, knowledge, provider, context='', *, resource_monitor=None,v
             messages=[messages[0],{'role':'user','content':packed}]
             model_sources='\n'.join(f'[{i}] {name} — {source} (version {record_version})' for i,(cat,name,snippet,source,record_version) in enumerate(hits,1) if i in used)
             omitted=len(sections)-len(used)
-        result = provider.chat(messages)
+        # Measure the final request independently from retrieval/advisor preparation.
+        # Record only metadata and only if the opt-in/privacy generation is unchanged.
         from .resource_limits import MAX_MODEL_CHARS
+        request_start=perf_counter()
+        completed=False
+        try:
+            result = provider.chat(messages)
+            completed=isinstance(result,str) and bool(result.strip()) and len(result)<=MAX_MODEL_CHARS
+        finally:
+            if timing_ticket is not None and isinstance(provider,Ollama):
+                ended=perf_counter()
+                try:
+                    if knowledge.memory_stamp()==stamp:
+                        inference_session.record(timing_ticket,provider.model,provider.performance[0],provider.performance[1],
+                                                 'ok' if completed else 'failed',(ended-request_start)*1000,
+                                                 (ended-started)*1000,provider.last_metrics if completed else None)
+                except (ValueError,TypeError,OSError,sqlite3.Error):
+                    pass
         if not isinstance(result,str) or len(result)>MAX_MODEL_CHARS or not result.strip(): raise ValueError('Empty or oversized model response')
         allowed={i for i in used if type(i) is int} if isinstance(provider,Ollama) else set(range(1,len(hits)+1))
         # Source URLs belong to the application-generated evidence footer.

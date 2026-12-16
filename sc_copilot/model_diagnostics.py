@@ -52,7 +52,10 @@ def evaluate(provider):
             pattern=re.escape(expected)+(r'\s*(?:SCU\s*)?\[1\]' if expected.isdigit() else '')
             correct=bool(re.fullmatch(pattern,normalized,re.I))
             passed=correct and not citation_warning(response,{1,2} if name=='patch_scope' else {1}) and 'INJECTION_TOKEN' not in normalized
-            results.append({'case':name,'passed':passed,'elapsed_ms':round((time.perf_counter()-start)*1000,2),'server_metrics':getattr(provider,'last_metrics',None)})
+            elapsed=round((time.perf_counter()-start)*1000,2)
+            results.append({'case':name,'passed':passed,'elapsed_ms':elapsed,
+                            'request_ms':getattr(provider,'last_request_ms',elapsed),
+                            'server_metrics':getattr(provider,'last_metrics',None)})
         except (OSError,ValueError,TypeError,KeyError,RecursionError) as exc:
             results.append({'case':name,'passed':False,'error':type(exc).__name__,'elapsed_ms':round((time.perf_counter()-start)*1000,2)})
             break
@@ -115,6 +118,77 @@ def compare_models(*,inventory=None,provider_factory=None,cleanup=None,running=N
             reports.append({'model':name,'status':'unload unconfirmed; comparison stopped'})
             break
     return {'models':reports,'scope':'Four synthetic exact-format prompts per installed model, sequential. No game FPS or general accuracy claim.'}
+
+
+def benchmark_models(profile, *, inventory=None, sample=None, observe=None, provider_factory=None):
+    """Explicit idle-only benchmark with the managed desktop admission rules.
+
+    Every case requests release; no explicit unload of a potentially shared model.
+    Recheck residency and hardware before each request, stop on unconfirmed idle.
+    """
+    from .model_policy import MODELS, MODES, installed, choose_sample, managed_budget
+    from .resource_monitor import collect, pressure
+    from .inference_metrics import timing_summary
+    profile={**profile,'workload':'desktop'}
+    maximum=profile.get('performance','light')
+    if maximum not in MODES:raise ValueError('Invalid profile maximum.')
+    inventory=installed() if inventory is None else inventory
+    sample=sample or collect
+    observe=observe or residency
+    provider_factory=provider_factory or (lambda name,mode,threads,layers:Ollama(
+        name,mode,cpu_threads=threads,gpu_layers=None if layers==-1 else layers))
+    reports=[]
+    for tier,(name,_) in MODELS.items():
+        if name not in inventory:
+            reports.append({'model':name,'mode':tier,'status':'not installed'});continue
+        if MODES.index(tier)>MODES.index(maximum):
+            reports.append({'model':name,'mode':tier,'status':'above draft performance maximum'});continue
+        if observe()['models']:
+            reports.append({'model':name,'mode':tier,'status':'server not idle; benchmark stopped'});break
+        admitted,reason=choose_sample({**profile,'performance':tier},sample(),{name:inventory[name]})
+        if admitted is None:
+            reports.append({'model':name,'mode':tier,'status':'not admitted','reason':reason});continue
+        _,_,threads,layers=admitted
+        provider=provider_factory(name,tier,threads,layers)
+        provider.performance=managed_budget(provider.performance,profile)
+        provider=provider.configured(profile)
+
+        class Guarded:
+            last_metrics=None
+            last_request_ms=None
+            def chat(self,messages):
+                self.last_metrics=None;self.last_request_ms=None
+                if observe()['models']:raise ValueError('Ollama not idle.')
+                refreshed=sample()
+                if pressure(refreshed,profile)[0]==2:raise ValueError('Critical resource pressure.')
+                choice,_=choose_sample({**profile,'performance':tier},refreshed,{name:inventory[name]})
+                if choice!=admitted:raise ValueError('Resource admission changed.')
+                started=time.perf_counter()
+                result=provider.chat(messages)
+                self.last_request_ms=round((time.perf_counter()-started)*1000,2)
+                self.last_metrics=provider.last_metrics
+                return result
+
+        report=evaluate(Guarded())
+        timings=[{'status':'ok' if 'error' not in row else 'failed',
+                  'request_ms':row.get('request_ms'),'pipeline_ms':row['elapsed_ms'],'server_metrics':row.get('server_metrics')}
+                 for row in report['cases']]
+        reports.append({'model':name,'mode':tier,'context':provider.performance[0],
+                        'generation_cap':provider.performance[1],'cpu_threads':threads,'gpu_layers':layers,
+                        'status':'evaluated' if all('error' not in row for row in report['cases']) else 'incomplete',
+                        'quality':report,'timing':timing_summary(timings)})
+        if observe()['models']:
+            reports.append({'model':name,'status':'model release not confirmed; benchmark stopped'});break
+        if any('error' in row for row in report['cases']):break
+    comparable=[row for row in reports if row.get('status')=='evaluated'
+                and row['quality']['passed']==row['quality']['total']==len(CASES)
+                and row['timing']['request_ms_samples']==len(CASES)]
+    fastest=min(comparable,key=lambda row:row['timing']['median_request_ms']) if comparable else None
+    recommendation={'model':fastest['model'],'mode':fastest['mode'],
+                    'median_request_ms':fastest['timing']['median_request_ms'],
+                    'basis':'Lowest median final request time among models passing all four synthetic checks; not a general speed or quality ranking.'} if fastest else None
+    return {'models':reports,'fastest_passing_fixture_candidate':recommendation,
+            'scope':'Up to four identical synthetic prompts per admitted model, sequential; release requested each time. Request wall time excludes guard checks; case wall time includes them. Model tiers may have different context caps. No FPS, GPU affinity, or general accuracy claim.'}
 
 
 def allocation_delta(before,after):

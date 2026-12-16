@@ -17,6 +17,12 @@ In **Settings → Local AI**, select **Review installed model fit** to compare t
 
 The estimate is a file-size heuristic: at least the previous tier floor and a 2 GiB margin, increasing to 3–4 GiB at 12K–16K context. Actual allocation depends on model architecture, KV cache, quantization and server settings. The report does not measure allocation, pool GPU memory, load or download a model, or save preferences. Memory fit does not establish model speed or answer quality.
 
+### AI latency and guarded benchmarking
+
+In **Diagnostics**, enable **Track final AI request timings** to collect up to 120 in-memory observations of typed and voice model requests. **Show session AI latency summary** displays median request and preparation-to-model-completion times, model load, prompt evaluation, generation and generated tokens per second where the local server reports them. Failed attempts are counted separately, and missing metrics remain unknown. Private mode, disabling tracking, clearing the history or exiting invalidates in-flight observations; no request or response text, timestamp, database record or automatic upload is added.
+
+Use **Benchmark admitted 3B / 7B / 14B / 32B models** from the Dashboard outside gameplay, with Ollama cloud disabled and no other inference clients. The benchmark uses the draft desktop resource reservations, profile maximum, context and output ceilings, and checks headroom and residency before each synthetic request. It requests release after each request and stops if idle cannot be confirmed. The fastest observed candidate must pass all four small synthetic exact-format checks; this is not a general accuracy, FPS or speed prediction. No automatic settings change or model download occurs. Measure on the actual PC before changing runtime limits.
+
 ### Hardware selection and resource visibility
 
 In **Settings → Hardware**, refresh the Windows hardware readings to list each dedicated-memory adapter by name and DXGI LUID, with reported dedicated VRAM usage, physical capacity, estimated free memory, and busiest engine. Select the intended AI adapter deliberately; this updates the draft LUID and detected capacity but leaves memory reservations intact. Selection is not a change to Ollama device affinity. Verify local-only server configuration and device placement independently, recheck after reboot, then save.

@@ -72,3 +72,5 @@ Validate installed-model inventory picker and bounded local AI inference setting
 Validate named dual-GPU selection, dedicated VRAM meters, draft hardware budget, and configured-capacity resource pressure.
 
 Validate context-aware model memory estimates and read-only managed model fit recommendations.
+
+Validate opt-in inference latency history, private-mode exclusion, and resource-guarded model benchmarks.

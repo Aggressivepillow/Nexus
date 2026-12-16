@@ -196,6 +196,8 @@ class Window(QWidget):
         self.worker = None
         from .resource_monitor import SessionMonitor
         self.resource_monitor=SessionMonitor();self.resource_worker=None;self.resource_epoch=0
+        from .inference_metrics import InferenceSession
+        self.inference_session=InferenceSession()
         self.resource_timer=QTimer(self);self.resource_timer.setInterval(30000);self.resource_timer.timeout.connect(self.sample_resources)
         self.pending_delta=None
         self.pending_acquisition=None;self.acquisition_repeat=0
@@ -498,6 +500,13 @@ class Window(QWidget):
         button(dl,'Import verified knowledge update (creates recovery copy)',self.verified_import)
         button(dl,'Download verified HTTPS snapshot',self.download_knowledge)
         button(dl,'Check selected local model',self.check_model)
+        self.inference_tracking=QCheckBox('Track final AI request timings (session only, no prompt or reply text)')
+        self.inference_tracking.setEnabled(not self.private_conversation.isChecked())
+        self.inference_tracking.toggled.connect(self.inference_session.configure)
+        self.private_conversation.toggled.connect(self.update_inference_privacy)
+        dl.addWidget(self.inference_tracking)
+        button(dl,'Show session AI latency summary',self.show_inference_timings)
+        button(dl,'Clear session AI timings',self.clear_inference_timings,False)
         button(dl,'Export category fingerprints',self.export_manifest)
         button(dl,'Preview verified category delta (no changes)',self.preview_delta)
         button(dl,'Apply verified category delta',self.verified_delta)
@@ -638,7 +647,7 @@ class Window(QWidget):
         button(d,'Copy reviewed Vulkan configuration guidance',self.copy_vulkan_guidance)
         button(d,'Load selected installed model for one minute',lambda:self.model_lifecycle(True))
         button(d,'Unload selected installed model',lambda:self.model_lifecycle(False))
-        button(d,'Compare installed 3B / 7B / 14B / 32B models',self.compare_local_models)
+        button(d,'Benchmark admitted 3B / 7B / 14B / 32B models',self.compare_local_models)
         button(d,'Run local AI quality diagnostic',self.evaluate_local_model)
         button(d,'Run bounded AI diagnostic session',self.run_diagnostic_session)
         button(d,'Run isolated retrieval and answer diagnostic',self.evaluate_retrieval_pipeline)
@@ -1107,10 +1116,27 @@ class Window(QWidget):
         if QMessageBox.question(self,'Confirm model operation?',('Load may consume significant RAM/VRAM. ' if load else 'Unloading may interrupt another Ollama client. ')+'Use only your intended local model; verify cloud disabled. Continue?')!=QMessageBox.StandardButton.Yes:return
         self.run_job(lambda:json.dumps(lifecycle(model,load),indent=2),self.dashboard_status.setText)
 
+    def update_inference_privacy(self,private):
+        if private:
+            self.inference_tracking.setChecked(False)
+            self.inference_session.configure(False)
+        self.inference_tracking.setEnabled(not private)
+
+    def show_inference_timings(self):
+        self.tabs.setCurrentIndex(3)
+        self.diagnostics.setPlainText(json.dumps(self.inference_session.report(),indent=2))
+
+    def clear_inference_timings(self):
+        self.inference_session.clear()
+        self.show_inference_timings()
+
     def compare_local_models(self):
-        from .model_diagnostics import compare_models
-        if QMessageBox.question(self,'Compare local models?','Run only outside gameplay with Ollama cloud disabled and no other inference clients. Up to 16 synthetic requests; large models may be slow and consume substantial memory. No downloads. Continue?')!=QMessageBox.StandardButton.Yes:return
-        self.run_job(lambda:json.dumps(compare_models(),indent=2),self.dashboard_status.setText)
+        from .model_diagnostics import benchmark_models
+        if QMessageBox.question(self,'Benchmark local models?','Run only outside gameplay with Ollama cloud disabled and no other inference clients. Uses draft desktop admission limits and context caps; up to 16 synthetic requests, with release requested after each. No downloads. Continue?')!=QMessageBox.StandardButton.Yes:return
+        draft={**self.hardware_profile(),**self.inference_preferences()}
+        if self.run_job(lambda:json.dumps(benchmark_models(draft),indent=2),self.diagnostics.setPlainText):
+            self.tabs.setCurrentIndex(3)
+            self.diagnostics.setPlainText('Benchmarking admitted local models; large models may take time.')
 
     def probe_gpu_allocation(self,*,from_settings=False):
         from .model_diagnostics import probe_allocation
@@ -1854,9 +1880,10 @@ class Window(QWidget):
         self.tabs.setCurrentIndex(0)
         model=self.model.text().strip(); context=self.current_context()
         monitor=self.resource_monitor if self.resource_monitor_enabled.isChecked() else None
+        timings=None if self.private_conversation.isChecked() else self.inference_session
         def work():
             profile=preferences(self.kb)
-            return answer(command,self.kb,Ollama(model,profile.get('performance','light')),context,resource_monitor=monitor)
+            return answer(command,self.kb,Ollama(model,profile.get('performance','light')),context,resource_monitor=monitor,inference_session=timings)
         if self.run_job(work,lambda text:self.show_command_reply(command,text)):self.output.appendPlainText('\nYou: '+command)
     def select_model(self):
         path=QFileDialog.getExistingDirectory(self,'Local faster-whisper model folder')
@@ -2397,10 +2424,11 @@ class Window(QWidget):
         model=self.model.text().strip();context=self.current_context()
         monitor=self.resource_monitor if self.resource_monitor_enabled.isChecked() else None
         private=self.private_conversation.isChecked()
+        timings=None if private else self.inference_session
         def work():
             profile=preferences(self.kb)
             anchor=reference(self.kb,previous[0],text) if origin=='followup' and previous and 0<=time.monotonic()-previous[1]<=60 and not private and profile.get('private')!='on' else None
-            return answer(text,self.kb,Ollama(model,profile.get('performance','light')),context,resource_monitor=monitor,voice_followup=origin=='followup',voice_reference=anchor)
+            return answer(text,self.kb,Ollama(model,profile.get('performance','light')),context,resource_monitor=monitor,voice_followup=origin=='followup',voice_reference=anchor,inference_session=timings)
         generation=self.followup_generation
         def reply(value):
             from .voice_review import reply_for_speech
@@ -2790,9 +2818,10 @@ class Window(QWidget):
             self.question.clear();self.output.appendPlainText('\nYou: '+q);self.show_reply(command_preview);return
         model=self.model.text().strip(); context=self.current_context()
         monitor=self.resource_monitor if self.resource_monitor_enabled.isChecked() else None
+        timings=None if self.private_conversation.isChecked() else self.inference_session
         def work():
             profile=preferences(self.kb)
-            return answer(q,self.kb,Ollama(model,profile.get('performance','light')),context,resource_monitor=monitor)
+            return answer(q,self.kb,Ollama(model,profile.get('performance','light')),context,resource_monitor=monitor,inference_session=timings)
         if self.run_job(work,lambda text:self.show_command_reply(q,text)):
             self.question.clear(); self.output.appendPlainText('\nYou: '+q)
     def show_command_reply(self,question,text):
@@ -2937,6 +2966,7 @@ class Window(QWidget):
     def closeEvent(self,event):
         if not self.closing:
             self.closing=True
+            self.inference_session.configure(False)
             self.setEnabled(False)
             for timer in (self.transition_timer,self.resource_timer,self.integrity_timer,self.delta_timer,
                           self.acquisition_timer,self.knowledge_sync_timer,self.release_timer,self.market_timer,self.trade_alert_timer,self.price_alert_timer,
