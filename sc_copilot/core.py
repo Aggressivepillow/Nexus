@@ -517,6 +517,10 @@ def answer(question, knowledge, provider, context='', *, resource_monitor=None,v
         from .resource_limits import MAX_MODEL_CHARS
         if not isinstance(result,str) or len(result)>MAX_MODEL_CHARS or not result.strip(): raise ValueError('Empty or oversized model response')
         allowed={i for i in used if type(i) is int} if isinstance(provider,Ollama) else set(range(1,len(hits)+1))
+        # Source URLs belong to the application-generated evidence footer.
+        # Strip model-authored HTTP(S) links, including incomplete Markdown links.
+        result=re.sub(r'\]\(https?://[^\s)]*\)?',']',result,flags=re.I)
+        result=re.sub(r'https?://[^\s<>]+','[model URL removed]',result,flags=re.I)
         warning=citation_warning(result,allowed)
         if warning:result+='\n\n'+warning
         if isinstance(provider,Ollama):
