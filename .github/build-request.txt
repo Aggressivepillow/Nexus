@@ -50,3 +50,5 @@ Validate managed gameplay CPU and generation budgets.
 Validate three-phase selected GPU allocation assessment and cleanup evidence.
 
 Validate playback-gated follow-up voice and cancellation boundaries.
+
+Validate one-turn voice ship context and question-only follow-ups.

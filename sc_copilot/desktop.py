@@ -324,7 +324,7 @@ class Window(QWidget):
         self.tray_wake.toggled.connect(self.configure_tray_wake)
         self.followup_voice=QCheckBox('Listen for one follow-up after a spoken answer (session only)');form.addRow(self.followup_voice)
         self.followup_voice.toggled.connect(self.configure_followup_voice)
-        self.followup_pending=False;self.followup_expires=0;self.followup_generation=0;self.followup_playback=None
+        self.followup_pending=False;self.followup_expires=0;self.followup_generation=0;self.followup_playback=None;self.followup_question=None;self.followup_capture_question=None
         self.background_capture=False;self.background_pending=None;self.background_wake_deadline=0;self.background_origin=None
         command_left,command_right=section('Commands')
         self.voice_command_keys={}
@@ -1813,7 +1813,7 @@ class Window(QWidget):
                 QMessageBox.StandardButton.Yes|QMessageBox.StandardButton.No,QMessageBox.StandardButton.No)!=QMessageBox.StandardButton.Yes:
             self.followup_voice.blockSignals(True);self.followup_voice.setChecked(False);self.followup_voice.blockSignals(False)
         elif not enabled:
-            self.followup_pending=False;self.followup_expires=0;self.followup_playback=None
+            self.followup_pending=False;self.followup_expires=0;self.followup_playback=None;self.followup_question=None;self.followup_capture_question=None
             if self.background_origin=='followup':self.disarm_conversation()
     def background_wake_active(self):
         return self.tray_wake.isChecked() and not self.closing and time.monotonic()<self.background_wake_deadline
@@ -1847,7 +1847,7 @@ class Window(QWidget):
         if self.closing:return
         self.conversation_deadline=time.monotonic()+600;self.conversation_timer.start();self.conversation_tick()
     def disarm_conversation(self):
-        self.followup_pending=False;self.followup_expires=0;self.followup_generation+=1;self.followup_playback=None
+        self.followup_pending=False;self.followup_expires=0;self.followup_generation+=1;self.followup_playback=None;self.followup_question=None;self.followup_capture_question=None
         self.transcript_gate.cancel();self.hold_timer.stop();self.background_capture=False;self.background_pending=None;self.background_origin=None;self.background_wake_deadline=0
         if self.noise_capture:
             self.noise_capture=False;self.noise_status.setText('Ambient recording discarded; previous baseline unchanged.')
@@ -1866,8 +1866,10 @@ class Window(QWidget):
         if self.followup_pending:
             self.followup_pending=False
             if self.followup_voice.isChecked() and self.background_wake_active() and time.monotonic()<self.followup_expires:
+                previous=self.followup_question
                 self.begin_recording()
                 if self.recorder.stream is not None:
+                    self.followup_capture_question=(previous,time.monotonic()) if previous else None
                     self.background_capture=True;self.background_origin='followup';self.timer.start(8000)
                     self.voice_status.setText('Follow-up microphone open for eight seconds.');return
         self.arm_wake()
@@ -2117,7 +2119,7 @@ class Window(QWidget):
         if self.recorder.stream is not None or self.worker is not None or self.voice_worker is not None:return
         if not self.whisper_path.text().strip():
             self.voice_status.setText('Select a local Whisper model folder in Settings first.'); return
-        self.wake_capture=False;self.background_capture=False;self.background_origin=None
+        self.wake_capture=False;self.background_capture=False;self.background_origin=None;self.followup_capture_question=None
         if not self.stop_wake() or not self.stop_speech():
             self.voice_status.setText('Previous audio process still stopping; recording not started.');return
         self.transcript_gate.cancel()
@@ -2190,7 +2192,7 @@ class Window(QWidget):
         worker=self.voice_worker; self.voice_worker=None
         token=self.transcription_generation
         current=self.transcript_gate.current(token);self.transcription_generation=None
-        if not current:self.pending_voice=None;self.background_pending=None
+        if not current:self.pending_voice=None;self.background_pending=None;self.followup_capture_question=None
         if worker:worker.operation=None; worker.deleteLater()
         if self.background_pending is not None:
             text,origin=self.background_pending;self.background_pending=None
@@ -2213,16 +2215,20 @@ class Window(QWidget):
         except (ValueError,TypeError):
             self.disarm_conversation();self.voice_status.setText('Invalid recognition result; please retry.');return
         if not text:
-            self.background_capture=False;self.background_origin=None
+            self.background_capture=False;self.background_origin=None;self.followup_capture_question=None
             self.voice_status.setText('No speech detected.'); return
         auto=auto and not warnings
         background=self.background_capture;origin=self.background_origin;self.background_capture=False;self.background_origin=None
         if background:
             from .game_input_policy import background_allowed
             assisted=self.transcription_hints or self.transcription_rules or self.transcription_learning or self.transcription_adaptive
-            if self.background_authorized(origin) and background_allowed(text,warnings,assisted=assisted):
+            from .voice_followup import question_allowed
+            allowed=question_allowed(text,warnings,assisted=assisted) if origin=='followup' else background_allowed(text,warnings,assisted=assisted)
+            if self.background_authorized(origin) and allowed:
                 self.background_pending=(text.strip(),origin);self.voice_status.setText('Background voice recognized; submitting after transcription.')
-            else:self.voice_status.setText('Background voice discarded: uncertain, assisted or unsupported recognition.')
+            else:
+                self.followup_capture_question=None
+                self.voice_status.setText('Background voice discarded: uncertain, assisted or unsupported recognition.')
             return
         if not self.isVisible():return
         if auto_allowed(text,self.question.text(),armed=auto,visible=True,busy=self.worker is not None):
@@ -2259,27 +2265,32 @@ class Window(QWidget):
         return False
     def submit_background_voice(self,text,*,origin=None):
         from .game_input_policy import preview, background_allowed
+        from .voice_followup import question_allowed,reference
+        previous=self.followup_capture_question;self.followup_capture_question=None
+        if origin=='followup' and not question_allowed(text):return
         if self.closing or not self.background_authorized(origin) or self.worker is not None or self.question.text().strip() or not background_allowed(text,(),assisted=False):return
         keys={phrase:field.text() for phrase,field in self.voice_command_keys.items()}
         from .manual_awareness import voice_response
-        result=voice_response(self.manual_awareness,text,time.monotonic())
-        if result is None:result=preview(text,keys)
+        result=voice_response(self.manual_awareness,text,time.monotonic()) if origin!='followup' else None
+        if result is None and origin!='followup':result=preview(text,keys)
         if result is not None:
             self.output.appendPlainText('Voice command: '+text+'\n'+result)
             self.speak(result);return
         # No slash command or game control adapter is exposed to this path.
         model=self.model.text().strip();context=self.current_context()
         monitor=self.resource_monitor if self.resource_monitor_enabled.isChecked() else None
+        private=self.private_conversation.isChecked()
         def work():
             profile=preferences(self.kb)
-            return answer(text,self.kb,Ollama(model,profile.get('performance','light')),context,resource_monitor=monitor)
+            anchor=reference(self.kb,previous[0],text) if origin=='followup' and previous and 0<=time.monotonic()-previous[1]<=60 and not private and profile.get('private')!='on' else None
+            return answer(text,self.kb,Ollama(model,profile.get('performance','light')),context,resource_monitor=monitor,voice_followup=origin=='followup',voice_reference=anchor)
         generation=self.followup_generation
         def reply(value):
             from .voice_review import reply_for_speech
             self.output.appendPlainText(value)
             if generation!=self.followup_generation or not self.background_authorized(origin):return
             # Only successful wake-origin playback earns one follow-up.
-            self.speak(reply_for_speech(value,self.verbosity_fields['speech_verbosity'].currentText()),followup=(origin=='wake' and self.followup_voice.isChecked() and self.background_wake_active()))
+            self.speak(reply_for_speech(value,self.verbosity_fields['speech_verbosity'].currentText()),followup=(origin=='wake' and self.followup_voice.isChecked() and self.background_wake_active()),followup_question=text if not self.private_conversation.isChecked() else None)
         if self.run_job(work,reply):self.output.appendPlainText('Background question: '+text)
     def review_voice_text(self,text,*,token=None):
         token=self.transcript_gate.generation if token is None else token
@@ -2290,10 +2301,11 @@ class Window(QWidget):
         if not self.transcript_gate.current(token) or not self.isVisible() or not isinstance(text,str) or len(text)>4000:return False
         self.question.setText(text); self.tabs.setCurrentIndex(0); self.question.setFocus(); self.voice_status.setText('Review transcription and press Ask to send.')
         return True
-    def speak(self,text,persona=None,sequence=False,followup=False):
+    def speak(self,text,persona=None,sequence=False,followup=False,followup_question=None):
         if self.closing:return
         if self.wake_armed or self.wake.state()!=QProcess.ProcessState.NotRunning or self.recorder.stream is not None or (self.voice_worker and self.voice_worker.isRunning()):return
         if not self.stop_speech(preserve_queue=sequence):return
+        self.followup_question=followup_question if followup else None
         try:
             if self.neural_enabled.isChecked():
                 from .neural_qt import NeuralPlayback
@@ -2306,7 +2318,7 @@ class Window(QWidget):
             if followup and text.strip() and self.volume.value()>0:self.followup_playback=('system',self.followup_generation)
             self.speech.start(program,args)
         except Exception as exc:
-            self.followup_playback=None;self.voice_status.setText(str(exc))
+            self.followup_playback=None;self.followup_question=None;self.voice_status.setText(str(exc))
     def send_speech(self):
         self.speech.write(self.speech_payload); self.speech.closeWriteChannel(); self.speech_payload=b''
     def complete_followup_playback(self,engine,success):
@@ -2315,6 +2327,7 @@ class Window(QWidget):
         self.followup_playback=None
         if success and pending[1]==self.followup_generation and not self.closing and self.background_authorized('followup'):
             self.followup_pending=True;self.followup_expires=time.monotonic()+15
+        else:self.followup_question=None
     def speech_error(self,*_):
         self.complete_followup_playback('system',False)
         self.voice_status.setText('Speech engine failed.')
@@ -2328,7 +2341,7 @@ class Window(QWidget):
         self.followup_pending=False;self.followup_expires=0;self.followup_generation+=1
         self.stop_speech()
     def stop_speech(self,preserve_queue=False):
-        self.followup_playback=None;self.followup_pending=False;self.followup_expires=0
+        self.followup_playback=None;self.followup_pending=False;self.followup_expires=0;self.followup_question=None
         if not preserve_queue:self.dialogue_queue.clear();self.dialogue_timer.stop()
         if self.neural: self.neural.stop()
         if self.speech.state()!=QProcess.ProcessState.NotRunning:
