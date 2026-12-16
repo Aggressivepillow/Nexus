@@ -1,7 +1,8 @@
 import tempfile
 import unittest
 from pathlib import Path
-from sc_copilot.awareness import LogMonitor, parse_line, notification
+from sc_copilot.awareness import parse_line, notification
+from fixture_log_reader import LogMonitor
 STAMP='<2026-12-13T10:00:00.000Z> '
 class AwarenessTests(unittest.TestCase):
     def setUp(self):
@@ -24,3 +25,8 @@ class AwarenessTests(unittest.TestCase):
         self.append('[CIG] build_version[12345678]'); self.mon.poll(); self.path.unlink(); self.mon.poll(); self.assertIn('unavailable',self.mon.summary()); self.assertNotIn('12345678',self.mon.summary())
     def test_version_id(self): self.assertEqual(parse_line(STAMP+'[Notice] <Game Version> Game Version Identifier: abcd1234-12345678').kind,'version_identifier')
     def test_unknown(self): self.assertIsNone(parse_line('shield=100%')); self.assertIsNone(parse_line(STAMP+'shield=100%'))
+
+    def test_live_log_paths_blocked(self):
+        from sc_copilot.awareness import LogMonitor as DisabledMonitor, discover_logs
+        with self.assertRaises(PermissionError):DisabledMonitor(self.path)
+        with self.assertRaises(PermissionError):discover_logs()

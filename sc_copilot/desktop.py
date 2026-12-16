@@ -139,24 +139,8 @@ class Worker(QThread):
         self.done.emit(result)
 
 class Watcher(QThread):
-    state = Signal(str)
-    alert = Signal(str)
-    observed = Signal(str,str)
-    structured = Signal(object)
-    def __init__(self,path):
-        super().__init__(); self.monitor=LogMonitor(path)
-    def run(self):
-        from .game_state import LogState
-        ticks=0; process='unknown'; process_received=0; gate=NoticeGate()
-        while not self.isInterruptionRequested():
-            if ticks%10==0: process=process_status();process_received=time.monotonic()
-            events=self.monitor.poll()
-            self.structured.emit(LogState(time.monotonic(),process,process_received,self.monitor.status,self.monitor.generation,self.monitor.build,self.monitor.version,self.monitor.session,self.monitor.last_change))
-            self.state.emit('Process: '+process+'; '+self.monitor.summary())
-            for event in events:
-                self.observed.emit(event.kind,event.value)
-            for message in gate.select(events,time.monotonic()):self.alert.emit(message)
-            ticks+=1; self.msleep(1000)
+    def __init__(self,*args,**kwargs):
+        raise PermissionError('Live game log monitoring is not authorized in this build.')
 
 class Window(QWidget):
     def __init__(self):

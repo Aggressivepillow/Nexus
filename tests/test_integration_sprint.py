@@ -5,7 +5,7 @@ from sc_copilot.desktop_tools import backup,restore,dashboard
 from sc_copilot.release import sha256_file
 from sc_copilot.crew_secure import generate_key
 from sc_copilot.crew_peer import identity,packet,accept,boards,address,receive,send,read_exact
-from sc_copilot.awareness import LogMonitor
+from fixture_log_reader import LogMonitor
 from sc_copilot.telemetry_provider import Observation,ReplayProvider,describe
 from sc_copilot.operations import manual_plan
 from sc_copilot.completion import mission_board

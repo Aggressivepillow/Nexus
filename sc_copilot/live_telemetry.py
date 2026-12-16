@@ -1,18 +1,12 @@
-"""Experimental local game telemetry. Only TelemetryStream; no game actions.
-Community-observed protocol, not a CIG-supported API contract.
-https://github.com/Sokren/sc-telemetry-deck/blob/main/docs/api/game-telemetry-api.md
-"""
+"""Offline descriptor inspection and synthetic observation projection. No live transport."""
 import hashlib
 import math
 import re
 import time
 from pathlib import Path
 
-ENDPOINT='127.0.0.1:2942'
 SERVICE='sc.game.telemetry.v1.GameTelemetryService'
-RPC='/'+SERVICE+'/TelemetryStream'
 MAX_SCHEMA=1024*1024
-MAX_FRAME=1024*1024
 
 
 def schema(path):
@@ -83,39 +77,6 @@ def inspect_schema(path):
 
 def sample(path,*,seconds=5):
     raise PermissionError('Live game telemetry is not authorized in this build.')
-
-
-def _sample_transport(path,*,seconds=5):
-    """Explicit bounded diagnostic. Samples one stream, retains no raw frames."""
-    import grpc
-    if type(seconds) is not int or not 1<=seconds<=10:raise ValueError('Sample duration 1–10 seconds.')
-    cls,digest=schema(path)
-    count=0;latest={};last=None
-    end=time.monotonic()+seconds
-    status='sample ended'
-    with grpc.insecure_channel(ENDPOINT,options=[('grpc.enable_http_proxy',0),('grpc.max_receive_message_length',MAX_FRAME)]) as channel:
-        call=channel.unary_stream(RPC,request_serializer=lambda _:b'',response_deserializer=cls.FromString)(b'',timeout=seconds)
-        try:
-            for frame in call:
-                count+=1
-                values=project(frame)
-                latest=values;last=time.monotonic()
-                if count>=256 or time.monotonic()>=end:break
-        except grpc.RpcError as exc:
-            status=exc.code().name
-        finally:call.cancel()
-    fresh=last is not None and time.monotonic()-last<=3
-    lines=['Experimental local telemetry sample (read-only; community schema, game build compatibility unverified).',
-           'Descriptor SHA-256: '+digest,f'Stream frames received: {count}; status: {status}.']
-    if not fresh or not latest:lines.append('No fresh recognized observation; ship state unknown.')
-    else:
-        from .flight_fields import FIELDS
-        from .equipment_fields import FIELDS as EQUIPMENT_FIELDS
-        from .actor_fields import FIELDS as ACTOR_FIELDS
-        lines.extend(f'{k}: {latest.get(k,"unknown")}' for k in ('ship_class','shield_pct','hull_pct',*FIELDS,*EQUIPMENT_FIELDS,*ACTOR_FIELDS))
-        lines.append('Latest recognized frame only; missing values unknown. Percentage conversions use community-documented or observed fraction units; verify in game.')
-    lines.append('Local receipt time only; no persisted frames, gameplay actions, credentials or remote network requests.')
-    return '\n'.join(lines)
 
 
 class LiveState:
@@ -257,44 +218,3 @@ def monitor(path,stop,state,*,max_seconds=3600,history=None):
     raise PermissionError('Live game telemetry is not authorized in this build.')
 
 
-def _monitor_transport(path,stop,state,*,max_seconds=3600,history=None):
-    """Explicit session, bounded RPCs and reconnect backoff; no game actions."""
-    import grpc
-    if type(max_seconds) is not int or not 1<=max_seconds<=3600:raise ValueError('Session must be 1–3600 seconds.')
-    try:
-        cls,digest=schema(path)
-        end=time.monotonic()+max_seconds
-        last_record=-math.inf
-        delay=1
-        while not stop.is_set() and time.monotonic()<end:
-            state.clear('Connecting')
-            count=0;status='Stream closed'
-            with grpc.insecure_channel(ENDPOINT,options=[('grpc.enable_http_proxy',0),('grpc.max_receive_message_length',MAX_FRAME)]) as channel:
-                call=channel.unary_stream(RPC,request_serializer=lambda _:b'',response_deserializer=cls.FromString)(b'',timeout=min(5,max(.01,end-time.monotonic())))
-                try:
-                    for frame in call:
-                        if stop.is_set() or time.monotonic()>=end:break
-                        count+=1
-                        # An empty frame invalidates the previous frame's fields.
-                        values=project(frame)
-                        from .gameplay_events import project as project_events
-                        now=time.monotonic();state.update(values,now,events=project_events(frame,present) if state.event_tracker is not None else ())
-                        if history is not None and now-last_record>=10:
-                            retained={k:v for k,v in values.items() if k in ('ship_class','shield_pct','hull_pct')}
-                            if retained:
-                                history.record(digest,retained)
-                                last_record=now
-                        if count>=2048:
-                            status='Frame limit reached';break
-                except grpc.RpcError as exc:
-                    status=exc.code().name
-                finally:call.cancel()
-            state.clear(status+'; reconnect pending')
-            if stop.is_set() or time.monotonic()>=end:break
-            if count:delay=1
-            stop.wait(max(0,min(delay,end-time.monotonic())))
-            if not count:delay=min(30,delay*2)
-    except Exception as exc:
-        state.clear('Unavailable: '+type(exc).__name__)
-        return
-    state.clear('Monitoring stopped' if stop.is_set() else 'Session expired')

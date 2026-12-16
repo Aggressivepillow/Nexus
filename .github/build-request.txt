@@ -52,3 +52,5 @@ Validate three-phase selected GPU allocation assessment and cleanup evidence.
 Validate playback-gated follow-up voice and cancellation boundaries.
 
 Validate one-turn voice ship context and question-only follow-ups.
+
+Remove dormant game telemetry transport and runtime Game.log discovery/reader; retain offline fixture tests.

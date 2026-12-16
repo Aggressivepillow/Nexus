@@ -5,7 +5,8 @@ import unittest
 import zipfile
 from pathlib import Path
 
-from sc_copilot.awareness import LogMonitor, MAX_LINE_BYTES
+from sc_copilot.awareness import MAX_LINE_BYTES
+from fixture_log_reader import LogMonitor
 from sc_copilot.core import Knowledge
 from sc_copilot.crew_peer import dec, identity
 from sc_copilot.crew_secure import cipher, generate_key, receive_board
