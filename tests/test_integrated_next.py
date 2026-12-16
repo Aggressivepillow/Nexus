@@ -4,8 +4,6 @@ from sc_copilot.core import Knowledge
 from sc_copilot.gameplay import command
 from sc_copilot.intelligence import preferences,clear_preferences
 from sc_copilot.delta import fingerprint,preview_delta,apply_delta,generate_delta
-from sc_copilot.crew_peer import identity,receipt,verify_receipt,packet,send,receive
-from sc_copilot.crew_secure import generate_key
 from sc_copilot.release import export_diagnostics
 from sc_copilot.settings import validate
 from sc_copilot.telemetry_provider import replay_json
@@ -42,24 +40,6 @@ class IntegrationNextTests(unittest.TestCase):
         with other.connect() as db:db.execute('INSERT INTO records VALUES (?,?,?,?,?)',('ships','C1','{}','fixture','v1'))
         with self.assertRaises(FileExistsError):generate_delta(self.kb,other,path)
         self.assertEqual(path.read_bytes(),raw)
-    def test_receipt_binding(self):
-        private,public=identity();_,wrong=identity();sig=receipt(b'one',private);verify_receipt(b'one',sig,public)
-        for payload,key in [(b'two',public),(b'one',wrong)]:
-            with self.assertRaisesRegex(ValueError,'signature invalid'):verify_receipt(payload,sig,key)
-    def test_receipt_loopback(self):
-        sp,sk=identity();rp,rk=identity();group=generate_key();token=packet(self.kb,sp,group,'Pilot');other=Knowledge(self.root/'receiver.sqlite');results=[];errors=[]
-        with socket.socket() as sock:sock.bind(('127.0.0.1',0));port=sock.getsockname()[1]
-        def worker():
-            try:results.append(receive(other,'127.0.0.1',group,sk,port=port,timeout=3,receiver_private=rp))
-            except Exception as exc:errors.append(exc)
-        th=threading.Thread(target=worker);th.start()
-        try:
-            for attempt in range(30):
-                try:out=send('127.0.0.1',token,port=port,receiver_public=rk);break
-                except ConnectionRefusedError:time.sleep(.03)
-            else:self.fail('Receiver did not start')
-        finally:th.join(5)
-        self.assertFalse(errors);self.assertIn('Signed receipt verified',out);self.assertIn('Signed receipt transmitted',results[0]);self.assertFalse(th.is_alive())
     def test_diagnostic_export_exclusive(self):
         path=self.root/'diag.json';self.kb.remember('private-question','private-answer');export_diagnostics(self.kb,path);before=path.read_bytes();self.assertNotIn(b'private-question',before)
         with self.assertRaises(FileExistsError):export_diagnostics(self.kb,path)

@@ -79,12 +79,5 @@ class FleetTests(unittest.TestCase):
         p=self.root/'bad.json'
         with self.assertRaises(ValueError):export_categories_delta(self.kb,['items_Shield'],'v',p,opener=Opener(True))
         self.assertFalse(p.exists())
-    def test_shared_crew_report(self):
-        from sc_copilot.fleet_tools import export_crew_board,review_crew_board
-        self.ask('/crew-set Pilot | Alice');self.ask('/crew-ready Pilot | ready');p=self.root/'crew.json'
-        self.assertIn('Exported 1',export_crew_board(self.kb,p));self.ask('/crew-set Pilot | Bob')
-        self.assertIn('Alice — ready',review_crew_board(p));self.assertIn('Bob — unknown',self.ask('/crew-board'))
-        data=json.loads(p.read_text());data['crew'].append(data['crew'][0]);p.write_text(json.dumps(data))
-        with self.assertRaises(ValueError):review_crew_board(p)
     def test_briefing_records(self):
         self.ask('/profile-set ship | Ship');self.ask('/profile-set location | A');self.ask('/threat-report A | medium | 10 | Observed');self.ask('/condition-set Ship | Cooler | 25 | 30');out=self.ask('/briefing');self.assertIn('Player-reported medium',out);self.assertIn('REVIEW/REPAIR REMINDER',out)

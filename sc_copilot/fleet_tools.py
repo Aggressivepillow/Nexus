@@ -208,31 +208,8 @@ def command(kb,verb,args):
     raise ValueError('Invalid argument count; use /help.')
 
 
-def export_crew_board(kb,path):
-    """User-selected shareable snapshot. No remote services or account access."""
-    from pathlib import Path
-    from .operations import tables as plan_tables
-    with kb.connect() as db:
-        plan_tables(db);tables(db)
-        rows=db.execute('SELECT c.role,c.player,r.state,r.observed FROM plan_crew c LEFT JOIN crew_readiness r ON r.role=c.role AND r.player=c.player ORDER BY c.role').fetchall()
-    if len(rows)>100:raise ValueError('Crew board exceeds 100 assignments.')
-    packet={'format':'sc-copilot-crew-v1','created':stamp(now_stamp()),'crew':[dict(zip(('role','player','state','observed'),row)) for row in rows]}
-    with Path(path).open('x',encoding='utf-8') as f:json.dump(packet,f,ensure_ascii=False,indent=2)
-    return f'Exported {len(rows)} manually declared assignments. Includes player names and readiness; share only with intended crew.'
+def export_crew_board(*args,**kwargs):
+    raise PermissionError('Crew sharing has been removed from this personal-only build.')
 
-
-def review_crew_board(path):
-    from pathlib import Path
-    p=Path(path)
-    if p.stat().st_size>256*1024:raise ValueError('Crew file too large.')
-    packet=json.loads(p.read_text(encoding='utf-8-sig'))
-    if not isinstance(packet,dict) or packet.get('format')!='sc-copilot-crew-v1' or not isinstance(packet.get('crew'),list) or len(packet['crew'])>100:raise ValueError('Invalid crew share format.')
-    lines=['External crew report (untrusted, not synced or verified; no local changes):']
-    seen=set()
-    for row in packet['crew']:
-        if not isinstance(row,dict) or not isinstance(row.get('role'),str) or not isinstance(row.get('player'),str):raise ValueError('Invalid crew assignment.')
-        role,player=label(row['role']),label(row['player']);state=row.get('state');observed=row.get('observed')
-        if role.casefold() in seen or state not in (None,'ready','busy','offline') or (observed is not None and (not numeric(observed) or not 0<=observed<=253402300799)):raise ValueError('Invalid or duplicate crew status.')
-        if (state is None)!=(observed is None):raise ValueError('Readiness timestamp mismatch.')
-        seen.add(role.casefold());lines.append(f'{role}: {player} — {state or "unknown"}'+(f' at {stamp(observed)}' if observed is not None else ''))
-    return '\n'.join(lines)
+def review_crew_board(*args,**kwargs):
+    raise PermissionError('Crew sharing has been removed from this personal-only build.')

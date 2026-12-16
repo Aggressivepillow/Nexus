@@ -435,3 +435,7 @@ Prepare the dedicated AI adapter in Settings, then run the explicit GPU allocati
 
 ### Follow-up microphone safeguard
 An explicitly enabled background wake conversation may open one eight-second follow-up capture only after successful system speech completion or neural EndOfMedia. Failed, interrupted, muted or cancelled speech cannot grant follow-up capture. Authorization is checked again at completion and submission. The follow-up opportunity expires after 15 seconds and disarming clears it. This is a software completion signal, not proof of audible playback or speech recognition accuracy; test audio devices locally.
+
+
+### Personal-only edition (supersedes earlier crew sharing instructions)
+Krypt_Stalker is a single-user companion. Peer identity, LAN send/listen, recurring crew synchronization, encrypted and plaintext crew-board exchange, and remote reporting are removed. Local manually declared crew roles, readiness and objectives remain personal planning records. Existing databases and backups are not erased automatically; old peer records are ignored. Local Ollama and public game-knowledge refreshes remain available. Earlier documentation about peer sharing is historical, not supported functionality.

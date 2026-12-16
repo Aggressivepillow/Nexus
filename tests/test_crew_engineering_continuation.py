@@ -6,10 +6,7 @@ from unittest.mock import patch
 
 from sc_copilot.core import Knowledge
 from sc_copilot.gameplay import command
-from sc_copilot.crew_peer import identity,packet,accept,boards
-from sc_copilot.crew_secure import generate_key
 from sc_copilot.crew_objectives import validate
-from sc_copilot.crew_sync import transmit
 
 
 class CrewEngineeringTests(unittest.TestCase):
@@ -18,8 +15,6 @@ class CrewEngineeringTests(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.source=Knowledge(Path(tmp.name)/'source.sqlite')
         self.receiver=Knowledge(Path(tmp.name)/'receiver.sqlite')
-        self.private,self.public=identity()
-        self.group=generate_key()
 
     def test_context_summary_privacy_and_freshness(self):
         from sc_copilot.crew_objectives import context_summary
@@ -38,14 +33,6 @@ class CrewEngineeringTests(unittest.TestCase):
             self.assertNotIn(private,result)
         self.assertIn('unknown 1',context_summary(self.receiver,1901))
         self.assertEqual(before,command(self.receiver,'/crew-objectives'))
-
-    def test_context_summary_peer_isolation(self):
-        from sc_copilot.crew_objectives import context_summary
-        command(self.source,'/crew-set Pilot | Alice')
-        command(self.source,'/crew-ready Pilot | ready')
-        accept(self.receiver,packet(self.source,self.private,self.group,'Alice'),self.group,self.public)
-        command(self.receiver,'/crew-objective-add Navigation | Pilot')
-        self.assertIn('unassigned 1',context_summary(self.receiver))
 
     def test_objective_lifecycle(self):
         self.assertIn('#1 planned',command(self.source,'/crew-objective-add Review ship | engineer'))
@@ -80,57 +67,7 @@ class CrewEngineeringTests(unittest.TestCase):
         self.assertIn('Review ship | engineer | done',report)
         self.assertNotIn('ambiguous local role assignments',report)
 
-    def test_remote_readiness_does_not_satisfy_local_objective(self):
-        command(self.source,'/crew-set Pilot | Alice')
-        command(self.source,'/crew-ready Pilot | ready')
-        accept(self.receiver,packet(self.source,self.private,self.group,'Alice'),self.group,self.public)
-        command(self.receiver,'/crew-objective-add Navigation | Pilot')
-        self.assertIn('no local role assignment',command(self.receiver,'/crew-objectives'))
-        self.assertIn('Pilot: Alice',boards(self.receiver))
-
-    def test_shared_objectives_opt_in_and_isolation(self):
-        command(self.source,'/crew-objective-add Survey moon | pilot')
-        token=packet(self.source,self.private,self.group,'Alice',share_objectives=True)
-        accept(self.receiver,token,self.group,self.public)
-        self.assertIn('Survey moon | pilot | planned',boards(self.receiver))
-        self.assertNotIn('Survey moon',command(self.receiver,'/crew-objectives'))
-        with self.assertRaises(ValueError):accept(self.receiver,token,self.group,self.public)
-        # A later legacy-format board explicitly contains no objective snapshot.
-        with patch('sc_copilot.crew_peer.time.time',return_value=__import__('time').time()+1):
-            legacy=packet(self.source,self.private,self.group,'Alice')
-            accept(self.receiver,legacy,self.group,self.public)
-        self.assertNotIn('Survey moon',boards(self.receiver))
-
-    def test_shared_objective_overlap_and_source_isolation(self):
-        command(self.source,'/crew-objective-add Survey moon | pilot')
-        command(self.source,'/crew-objective-state 1 | active')
-        command(self.receiver,'/crew-objective-add survey MOON | engineer')
-        command(self.receiver,'/crew-objective-add Different task | pilot')
-        accept(self.receiver,packet(self.source,self.private,self.group,'Alice',share_objectives=True),self.group,self.public)
-        before=command(self.receiver,'/crew-objectives')
-        report=boards(self.receiver)
-        self.assertIn('Potential shared objective overlaps',report)
-        self.assertIn('role disagreement, state disagreement',report)
-        self.assertIn('Local #1: engineer | planned',report)
-        self.assertNotIn('Different task',report)
-        self.assertEqual(before,command(self.receiver,'/crew-objectives'))
-        command(self.receiver,'/crew-objective-state 1 | active')
-        command(self.receiver,'/crew-objective-state 1 | done')
-        self.assertNotIn('Potential shared objective overlaps',boards(self.receiver))
-
-    def test_objective_overlaps_same_title_and_distinct_ids(self):
-        from sc_copilot.crew_peer import objective_overlaps,overlap_report
-        local=[[1,'Survey','pilot','active',100],[2,'Cargo','pilot','planned',100]]
-        remote=[('Peer A',[[77,'survey','PILOT','active',100],[1,'Other','pilot','planned',100]]),
-                ('Peer B',[[3,'Survey','engineer','active',100]])]
-        findings=objective_overlaps(local,remote)
-        self.assertEqual(len(findings),1)
-        self.assertEqual(findings[0][1],['role disagreement'])
-        self.assertEqual(len(findings[0][0]),3)
-        self.assertIn('matching role/state declarations',' '.join(overlap_report(local,remote[:1])))
-        self.assertEqual(objective_overlaps(local,[('Peer A',[[1,'Other','pilot','planned',100]])]),[])
-
-    def test_integrated_crew_briefing_readonly_and_peer_disagreement(self):
+    def test_integrated_crew_briefing_readonly_local_only(self):
         from sc_copilot.intelligence import route_question
         command(self.receiver,'/crew-set Pilot | Private player')
         command(self.receiver,'/crew-ready Pilot | ready')
@@ -138,10 +75,9 @@ class CrewEngineeringTests(unittest.TestCase):
         command(self.receiver,'/crew-objective-add Repair ship | Engineer')
         command(self.source,'/crew-objective-add Survey moon | Gunner')
         command(self.source,'/crew-objective-state 1 | active')
-        accept(self.receiver,packet(self.source,self.private,self.group,'Private sender',share_objectives=True),self.group,self.public)
         before=command(self.receiver,'/crew-objectives')
         report=command(self.receiver,'/crew-operation-briefing')
-        for phrase in ('Local open objectives: 2 (0 active, 2 planned)','ready 1, unassigned 1','1/1 within time window','role/state disagreements: 1','REVIEW: resolve potential shared objective disagreements'):
+        for phrase in ('Local open objectives: 2 (0 active, 2 planned)','ready 1, unassigned 1'):
             self.assertIn(phrase,report)
         self.assertLess(report.index('Repair ship'),report.index('Survey moon'))
         self.assertNotIn('Private player',report)
@@ -150,8 +86,7 @@ class CrewEngineeringTests(unittest.TestCase):
         self.assertIn('Offline advisor (/crew-operation-briefing)',route_question(self.receiver,'brief me on crew objectives',{}))
         with patch('sc_copilot.crew_objectives.time.time',return_value=__import__('time').time()+3601):
             report=command(self.receiver,'/crew-operation-briefing')
-        self.assertIn('0/1 within time window',report)
-        self.assertIn('role/state disagreements: 0',report)
+        self.assertNotIn('Private sender',report)
         self.assertIn('role readiness unknown or stale',report)
 
     def test_integrated_crew_briefing_empty_and_bounded(self):
@@ -193,70 +128,6 @@ class CrewEngineeringTests(unittest.TestCase):
             self.assertEqual(dashboard(self.receiver,'Crew readiness')[1][0][1],'unknown')
         command(self.receiver,'/crew-objective-state 1 | done')
         self.assertEqual(dashboard(self.receiver,'Crew objectives')[1][-1][-1],'Closed objective')
-
-    def test_completed_objectives_not_shared(self):
-        command(self.source,'/crew-objective-add Survey moon | pilot')
-        command(self.source,'/crew-objective-state 1 | active')
-        command(self.source,'/crew-objective-state 1 | done')
-        accept(self.receiver,packet(self.source,self.private,self.group,'Alice',share_objectives=True),self.group,self.public)
-        self.assertNotIn('Survey moon',boards(self.receiver))
-
-    def test_invalid_shared_objectives(self):
-        for rows in ([[1,'title','role','done',100]],
-                     [[1,'title','role','active',100],[1,'title','role','planned',100]],
-                     [[True,'title','role','active',100]],
-                     [[1,'title','role','active',float('nan')]]):
-            with self.assertRaises(ValueError):validate(rows,100)
-
-    def test_retry_backoff_and_recovery(self):
-        class Clock:
-            now=0
-            waits=[]
-            def is_set(self):return False
-            def wait(self,seconds):self.waits.append(seconds);self.now+=seconds
-        class Socket:
-            def __enter__(self):return self
-            def __exit__(self,*args):return False
-            def settimeout(self,seconds):pass
-            def sendall(self,raw):pass
-        clock=Clock()
-        with patch('sc_copilot.crew_sync.time.monotonic',side_effect=lambda:clock.now), \
-             patch('sc_copilot.crew_sync.socket.create_connection',side_effect=[OSError(),OSError(),Socket()]):
-            report=transmit(self.source,'127.0.0.1',self.private,self.group,'Alice',clock,seconds=4,interval=1)
-        self.assertEqual(clock.waits,[1,2,1])
-        self.assertIn('1 sent, 2 connection failures',report)
-        self.assertIn('1 recovered interruptions',report)
-
-    def test_sync_cancelled_during_snapshot_generation(self):
-        from threading import Event
-        stop=Event()
-        def cancelled(*args,**kwargs):
-            stop.set()
-            return b'fixture'
-        with patch('sc_copilot.crew_sync.packet',side_effect=cancelled), \
-             patch('sc_copilot.crew_sync.socket.create_connection') as connection:
-            report=transmit(self.source,'127.0.0.1',self.private,self.group,'Alice',stop)
-        connection.assert_not_called()
-        self.assertIn('End: cancelled; 0 attempts',report)
-
-    def test_sync_delivery_diagnostics(self):
-        class Clock:
-            now=0
-            def is_set(self):return False
-            def wait(self,seconds):self.now+=seconds
-        class Socket:
-            def __init__(self,fail=False):self.fail=fail
-            def __enter__(self):return self
-            def __exit__(self,*args):return False
-            def settimeout(self,seconds):pass
-            def sendall(self,raw):
-                if self.fail:raise OSError('send failed')
-        clock=Clock()
-        with patch('sc_copilot.crew_sync.time.monotonic',side_effect=lambda:clock.now), \
-             patch('sc_copilot.crew_sync.socket.create_connection',side_effect=[OSError(),Socket(True),Socket()]):
-            report=transmit(self.source,'127.0.0.1',self.private,self.group,'Alice',clock,seconds=30,interval=1,max_attempts=3)
-        for phrase in ('1 sent, 2 connection failures','1 recovered interruptions','End: attempt limit; 3 attempts','1 connect failures, 1 send failures','longest unsuccessful streak 2','trailing unsuccessful streak 0','Receiver acceptance not confirmed'):
-            self.assertIn(phrase,report)
 
     def scenario(self):
         return {'baseline':{'power':10,'cooling':8,'seconds':1,'heat':3,'shield':0,

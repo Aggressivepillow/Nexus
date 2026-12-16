@@ -304,7 +304,7 @@ class DesktopTests(unittest.TestCase):
             self.assertFalse(w.run_job(lambda:'unexpected'))
             w.clear();self.assertIn('Finish active operations',w.voice_status.text())
             w.run_command('/help');self.assertEqual(w.question.text(),'keep this question')
-            self.assertEqual(w.peer_workers,{})
+            self.assertFalse(hasattr(w,'peer_workers'))
             release.set();loop=QEventLoop();poll=QTimer();poll.setInterval(10)
             poll.timeout.connect(lambda:loop.quit() if w.worker is None else None);poll.start();QTimer.singleShot(3000,loop.quit);loop.exec();poll.stop()
             self.assertIsNone(w.worker);self.assertEqual(results,['done'])

@@ -30,7 +30,7 @@ jobs:
       - name: Require Qt and run full regression suite
         timeout-minutes: 8
         run: |
-          python -c "import PySide6, cryptography; from PySide6.QtWidgets import QApplication"
+          python -c "import PySide6; from PySide6.QtWidgets import QApplication"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python -m unittest discover -s tests -v
       - name: Focused source security policy (release gate)

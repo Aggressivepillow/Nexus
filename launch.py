@@ -21,8 +21,7 @@ def launch():
             assert [window.tabs.tabText(i) for i in range(window.tabs.count())] == [
                 "Command deck", "Operations", "Settings", "Diagnostics", "Planner", "Dashboards", "Voice Training"]
             from sc_copilot.desktop_tools import dashboard
-            from sc_copilot.crew_peer import identity
-            assert len(identity()) == 2
+            assert not hasattr(window,'send_peer')
             for section in ("Missions", "Engineering", "Pledges", "Fleet", "Knowledge"):
                 assert dashboard(window.kb, section)[1] == []
             from sc_copilot.editor_qt import LoadoutEditor

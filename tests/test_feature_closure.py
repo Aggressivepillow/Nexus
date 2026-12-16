@@ -7,8 +7,6 @@ from sc_copilot.gameplay import command
 from sc_copilot.fuel_routes import solve
 from sc_copilot.voice import Recorder, Transcriber, RATE
 from sc_copilot.telemetry_provider import replay_json
-from sc_copilot.crew_secure import cipher, generate_key, receive_board
-from sc_copilot.crew_peer import identity, accept, dec, signed_body
 from sc_copilot.mission_economy import chain
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
@@ -52,12 +50,6 @@ class FeatureClosureTests(unittest.TestCase):
         r=solve([('A','B',2,4),('B','C',2,4),('A','C',20,3)],{'B':1},'A','C',6,6,2)
         self.assertEqual(r,(5.0,2,('A → B: 2 min, 4 fuel ticks','Refuel at B: 1 min','B → C: 2 min, 4 fuel ticks')))
         self.assertIsNone(solve([('A','B',2,4)],{},'B','A',6,6,2))
-    def test_signed_and_group_packet_duplicate_fields(self):
-        key=generate_key();private,public=identity();sign=Ed25519PrivateKey.from_private_bytes(dec(private))
-        payload=('{"sender":"A","sender":"B","created":'+str(time.time())+',"crew":[]}').encode()
-        with self.assertRaises(ValueError):accept(self.kb,cipher(key).encrypt(sign.sign(signed_body(payload,key))+payload),key,public)
-        p=self.root/'crew';p.write_bytes(cipher(key).encrypt(b'{"format":"sc-copilot-encrypted-crew-v1","sender":"A","sender":"B","crew":[]}'))
-        with self.assertRaises(ValueError):receive_board(self.kb,p,key)
     def test_audio_cleanup_on_failure(self):
         r=Recorder();stream=Mock();r.stream=stream;r.audio.extend(b'private');stream.stop.side_effect=RuntimeError('failure')
         with self.assertRaises(RuntimeError):r.stop()

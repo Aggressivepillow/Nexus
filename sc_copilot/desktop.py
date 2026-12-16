@@ -181,7 +181,6 @@ class Window(QWidget):
         self.market_timer=QTimer(self);self.market_timer.setInterval(60000);self.market_timer.timeout.connect(self.refresh_market_when_idle)
         self.acquisition_timer=QTimer(self);self.acquisition_timer.setInterval(60000);self.acquisition_timer.timeout.connect(self.acquire_when_idle)
         self.delta_timer=QTimer(self);self.delta_timer.setInterval(2000);self.delta_timer.timeout.connect(self.apply_queued_delta)
-        self.peer_workers={}; self.peer_stops={}
         self.knowledge_sync_settings=QSettings(str(DATA/'knowledge-sync.ini'),QSettings.Format.IniFormat)
         self.knowledge_sync_timer=QTimer(self);self.knowledge_sync_timer.setInterval(60000);self.knowledge_sync_timer.timeout.connect(self.knowledge_sync_tick)
         self.release_settings=QSettings(str(DATA/'release-check.ini'),QSettings.Format.IniFormat)
@@ -450,11 +449,6 @@ class Window(QWidget):
         button(dl,'Save recurring synchronization presets',self.save_sync_presets)
         button(dl,'Resume saved synchronization presets',self.resume_sync_presets)
         button(dl,'Forget saved synchronization presets',self.forget_sync_presets)
-        button(dl,'Export crew board (contains player names)',self.export_crew_file)
-        button(dl,'Review shared crew board',self.review_crew_file)
-        button(dl,'Generate encrypted crew key',self.generate_crew_key)
-        button(dl,'Export encrypted crew board',self.export_secure_crew)
-        button(dl,'Receive encrypted crew board',self.receive_secure_crew)
         button(dl,'Discover Wiki default patch (internet)',self.discover_patch)
         button(dl,'Check Wiki category compatibility (internet)',self.check_wiki_provider)
         button(dl,'Review verified local source reconciliation',self.propose_local_source)
@@ -547,15 +541,7 @@ class Window(QWidget):
         self.integrity_schedule=QCheckBox('Check database integrity every 30 minutes when idle (session only)');d.addWidget(self.integrity_schedule)
         self.integrity_timer=QTimer(self);self.integrity_timer.setInterval(60000);self.integrity_timer.timeout.connect(self.scheduled_integrity_check);self.next_integrity_check=0.0
         self.integrity_schedule.toggled.connect(self.toggle_integrity_schedule)
-        button(d,'Generate individual crew identity',self.generate_peer_identity)
-        button(d,'Send signed crew board to LAN peer',self.send_peer)
-        button(d,'Receive signed crew board (20s listener)',self.receive_peer)
-        button(d,'Show signed peer boards',self.show_peers)
         button(d,'Review integrated crew operational briefing',lambda:self.run_command('/crew-operation-briefing'))
-        button(d,'Remove expired received crew data',self.purge_expired_peers)
-        button(d,'Start 10-minute outbound crew sync',lambda:self.start_peer_sync('outbound'),False)
-        button(d,'Start 10-minute inbound crew sync',lambda:self.start_peer_sync('inbound'),False)
-        button(d,'Stop crew sync',self.stop_peer_sync,False)
         button(d,'Show application resource usage',self.show_performance)
         self.resource_monitor_enabled=QCheckBox('Monitor gameplay resources every 30 seconds (session only)');d.addWidget(self.resource_monitor_enabled)
         self.resource_monitor_enabled.toggled.connect(self.toggle_resource_monitor)
@@ -869,8 +855,6 @@ class Window(QWidget):
     def restore_database(self):
         if self.live_worker is not None:
             self.dashboard_status.setText('Stop telemetry before restoring a database.');return
-        if self.peer_workers:
-            self.dashboard_status.setText("Stop crew synchronization before restoring a database.");return
         from .desktop_tools import restore
         path,_=QFileDialog.getOpenFileName(self,'Trusted Co-Pilot backup','','SQLite (*.sqlite)')
         if not path:return
@@ -880,93 +864,6 @@ class Window(QWidget):
         if self.watcher or self.local_reminders.isChecked() or self.patch_schedule.isChecked() or self.integrity_schedule.isChecked() or self.resource_monitor_enabled.isChecked() or self.resource_worker is not None or self.reminder_worker is not None or self.pending_delta is not None or self.pending_acquisition is not None or self.market_schedule is not None or self.trade_alert_config is not None or self.price_alert_config is not None:
             self.dashboard_status.setText('Stop game/resource monitoring, reminders and scheduled patch checks before restore.');return
         self.disarm_conversation();self.run_job(lambda:restore(self.kb,path,digest.strip()),self.dashboard_status.setText)
-    def generate_peer_identity(self):
-        from .crew_peer import identity
-        private,public=identity()
-        QInputDialog.getMultiLineText(self,'New individual identity — store privately','Copy the PRIVATE key to a secure local password manager. Share only the PUBLIC key through a trusted channel. Neither is saved by the app.',f'PRIVATE: {private}\nPUBLIC: {public}')
-    def peer_input(self,title,prompt,secret=False,default=''):
-        value,ok=QInputDialog.getText(self,title,prompt,QLineEdit.EchoMode.Password if secret else QLineEdit.EchoMode.Normal,default)
-        return value.strip() if ok and value.strip() else None
-    def send_peer(self):
-        from .crew_peer import packet,send
-        host=self.peer_input('Send crew board','Receiver private LAN IPv4 address')
-        if not host:return
-        sender=self.peer_input('Send crew board','Your declared name')
-        if not sender:return
-        group=self.peer_input('Send crew board','Shared encryption key',True)
-        if not group:return
-        private=self.peer_input('Send crew board','Your private identity key',True)
-        if not private:return
-        if QMessageBox.question(self,'Share crew board?','Send encrypted local crew names and readiness to this peer?')!=QMessageBox.StandardButton.Yes:return
-        pinned=None
-        if QMessageBox.question(self,'Verify delivery receipt?','Require a signed receipt from a separately verified receiver public key? Both peers must enable receipts.')==QMessageBox.StandardButton.Yes:
-            pinned=self.peer_input('Verify receipt','Receiver PUBLIC key, verified separately')
-            if not pinned:return
-        share=QMessageBox.question(self,'Include open objectives?','Share local open objective titles, roles and states as well? Requires an updated peer.')==QMessageBox.StandardButton.Yes
-        self.run_job(lambda:send(host,packet(self.kb,private,group,sender,share_objectives=share),receiver_public=pinned),self.dashboard_status.setText)
-    def receive_peer(self):
-        from .crew_peer import receive
-        host=self.peer_input('Receive crew board','Your specific LAN IPv4 (127.0.0.1 for local test)',default='127.0.0.1')
-        if not host:return
-        public=self.peer_input('Receive crew board','Sender PUBLIC key, verified separately')
-        if not public:return
-        group=self.peer_input('Receive crew board','Shared encryption key',True)
-        if not group:return
-        if QMessageBox.question(self,'Open temporary listener?','Accept one encrypted packet on TCP 29423. Listener closes after one connection or 20 seconds. Do not expose to internet.')!=QMessageBox.StandardButton.Yes:return
-        private=None
-        if QMessageBox.question(self,'Sign delivery receipt?','Sign a receipt only after accepting the authenticated board? Both peers must enable receipts.')==QMessageBox.StandardButton.Yes:
-            private=self.peer_input('Sign receipt','Your PRIVATE identity key',True)
-            if not private:return
-        self.run_job(lambda:receive(self.kb,host,group,public,receiver_private=private),self.dashboard_status.setText)
-    def start_peer_sync(self,direction):
-        if self.closing:return
-        from .crew_sync import transmit,listen
-        if self.worker is not None:
-            self.dashboard_status.setText('Finish the current operation before opening a crew session.');return
-        if direction in self.peer_workers:
-            self.dashboard_status.setText('That crew session is already active.');return
-        host=self.peer_input('Crew synchronization','Specific private IPv4 address (receiver for outbound; local for inbound)',default='127.0.0.1')
-        if not host:return
-        group=self.peer_input('Crew synchronization','Shared encryption key',True)
-        if not group:return
-        if direction=='outbound':
-            sender=self.peer_input('Crew synchronization','Your declared sender name')
-            if not sender:return
-            key=self.peer_input('Crew synchronization','Your private identity key',True)
-        else:
-            key=self.peer_input('Crew synchronization','Pinned sender public identity key')
-        if not key:return
-        receipt_key=None
-        if QMessageBox.question(self,'Enable signed session receipts?','Both peers must enable receipts; sender pins receiver public key, receiver provides its private key.')==QMessageBox.StandardButton.Yes:
-            receipt_key=self.peer_input('Session receipts','Pinned receiver PUBLIC key' if direction=='outbound' else 'Your PRIVATE identity key',direction=='inbound')
-            if not receipt_key:return
-        if QMessageBox.question(self,'Start crew synchronization?', 'For up to 10 minutes, send your declared crew board every five seconds, or listen on the selected private address for one pinned sender. Stop at any time. No internet exposure or game data access. Continue?')!=QMessageBox.StandardButton.Yes:return
-        share=direction=='outbound' and QMessageBox.question(self,'Include open objectives?','Share local open objective titles, roles and states throughout this session? Requires an updated peer.')==QMessageBox.StandardButton.Yes
-        if self.closing or direction in self.peer_workers or self.worker is not None:return
-        stop=threading.Event()
-        operation=(lambda:transmit(self.kb,host,key,group,sender,stop,receiver_public=receipt_key,share_objectives=share)) if direction=='outbound' else (lambda:listen(self.kb,host,group,key,stop,receiver_private=receipt_key))
-        worker=Worker(operation);self.peer_workers[direction]=worker;self.peer_stops[direction]=stop
-        worker.done.connect(self.dashboard_status.setText)
-        worker.finished.connect(self.finish_peer_sync)
-        worker.start();self.dashboard_status.setText(direction+' crew synchronization started (session only).')
-    def finish_peer_sync(self):
-        worker=self.sender()
-        for direction,current in list(self.peer_workers.items()):
-            if current is worker:
-                self.peer_workers.pop(direction,None);self.peer_stops.pop(direction,None);worker.deleteLater();break
-    def stop_peer_sync(self):
-        for stop in self.peer_stops.values():stop.set()
-        if self.peer_workers:self.dashboard_status.setText('Stopping crew synchronization…')
-    def purge_expired_peers(self):
-        from .crew_peer import purge_expired
-        if self.peer_workers:
-            self.dashboard_status.setText('Stop crew synchronization before removing expired peer records.');return
-        if QMessageBox.question(self,'Remove expired crew records?','Delete expired received crew boards and objective snapshots from this database? Active boards, local crew and existing backups are retained.')!=QMessageBox.StandardButton.Yes:return
-        self.run_job(lambda:purge_expired(self.kb),self.dashboard_status.setText)
-
-    def show_peers(self):
-        from .crew_peer import boards
-        self.tabs.setCurrentIndex(0);self.run_job(lambda:boards(self.kb))
     def show_vector_status(self):
         from .vector_index import status
         self.run_job(lambda:status(self.kb),self.dashboard_status.setText)
@@ -1347,16 +1244,6 @@ class Window(QWidget):
         if not path:return
         if QMessageBox.question(self,'Request community data?','This fetches the selected community data categories. No existing database changes; other categories may remain older. Continue?' )!=QMessageBox.StandardButton.Yes:return
         self.run_job(lambda:export_categories_delta(self.kb,selected,version.strip(),path),self.diagnostics.setPlainText)
-    def export_crew_file(self):
-        from .fleet_tools import export_crew_board
-        path,_=QFileDialog.getSaveFileName(self,'Share manual crew assignments','crew-board.json','JSON (*.json)')
-        if not path:return
-        if QMessageBox.question(self,'Export player names?','The export includes your entered crew names and readiness. Share only with intended recipients. Continue?')!=QMessageBox.StandardButton.Yes:return
-        self.run_job(lambda:export_crew_board(self.kb,path),self.diagnostics.setPlainText)
-    def review_crew_file(self):
-        from .fleet_tools import review_crew_board
-        path,_=QFileDialog.getOpenFileName(self,'Review shared crew board','','JSON (*.json)')
-        if path:self.run_job(lambda:review_crew_board(path),self.diagnostics.setPlainText)
     def export_reconciliation(self):
         from .completion import export_exact_duplicates
         category,ok=QInputDialog.getText(self,'Reconciliation','Exact category (e.g. ships):')
@@ -1383,25 +1270,6 @@ class Window(QWidget):
     def audit_knowledge(self):
         from .completion import audit_text
         self.run_job(lambda:audit_text(self.kb),self.diagnostics.setPlainText)
-    def generate_crew_key(self):
-        from .crew_secure import generate_key
-        try:key=generate_key()
-        except ImportError: QMessageBox.warning(self,'Crew encryption','Install the cryptography dependency.');return
-        QInputDialog.getText(self,'New shared crew key','Copy securely to intended crew members via a separate trusted channel. This key is not saved.',text=key)
-    def export_secure_crew(self):
-        from .crew_secure import export_board
-        sender,ok=QInputDialog.getText(self,'Crew identity','Declared sender name:')
-        if not ok:return
-        key,ok=QInputDialog.getText(self,'Shared crew key','Enter generated crew key:',QLineEdit.EchoMode.Password)
-        if not ok:return
-        path,_=QFileDialog.getSaveFileName(self,'Export encrypted crew board','crew.sc-crew','Encrypted crew (*.sc-crew)')
-        if path:self.run_job(lambda:export_board(self.kb,path,key,sender),self.diagnostics.setPlainText)
-    def receive_secure_crew(self):
-        from .crew_secure import receive_board
-        path,_=QFileDialog.getOpenFileName(self,'Receive encrypted crew board','','Encrypted crew (*.sc-crew)')
-        if not path:return
-        key,ok=QInputDialog.getText(self,'Shared crew key','Enter shared crew key:',QLineEdit.EchoMode.Password)
-        if ok:self.run_job(lambda:receive_board(self.kb,path,key),self.diagnostics.setPlainText)
     def toggle_patch_schedule(self,enabled):
         if self.closing:return
         if enabled:
@@ -2379,7 +2247,7 @@ class Window(QWidget):
     def cancel_delta(self):
         self.delta_timer.stop();self.pending_delta=None;self.diagnostics.setPlainText('Queued delta cancelled. Already running operations are not interrupted.')
     def idle_for_maintenance(self):
-        return not (self.closing or not self.isVisible() or self.worker is not None or self.resource_worker is not None or self.watcher or self.live_worker is not None or self.peer_workers or self.reminder_worker is not None or self.wake_armed or self.conversation_deadline>time.monotonic() or self.recorder.stream is not None or self.voice_worker is not None or self.question.text().strip() or self.speech.state()!=QProcess.ProcessState.NotRunning or (self.neural and self.neural.active) or self.dialogue_queue)
+        return not (self.closing or not self.isVisible() or self.worker is not None or self.resource_worker is not None or self.watcher or self.live_worker is not None or self.reminder_worker is not None or self.wake_armed or self.conversation_deadline>time.monotonic() or self.recorder.stream is not None or self.voice_worker is not None or self.question.text().strip() or self.speech.state()!=QProcess.ProcessState.NotRunning or (self.neural and self.neural.active) or self.dialogue_queue)
     def apply_queued_delta(self):
         if self.pending_delta is None or not self.idle_for_maintenance():return
         path,digest=self.pending_delta
@@ -2806,7 +2674,6 @@ class Window(QWidget):
             self.trade_alert_session+=1;self.trade_alert_config=None;self.trade_alert_seen={}
             self.price_alert_session+=1;self.price_alert_config=None;self.price_alert_seen=set()
             self.resource_epoch+=1;self.reminder_session+=1
-            self.stop_peer_sync()
             if self.live_stop is not None:self.live_stop.set()
             if self.watcher is not None:self.watcher.requestInterruption()
             try:self.global_voice.disable()
@@ -2816,7 +2683,7 @@ class Window(QWidget):
         if self.live_worker is not None and not self.live_worker.isRunning():self.stop_live_telemetry()
         if self.watcher is not None and not self.watcher.isRunning():self.stop_watch()
         busy=any(w is not None for w in (self.worker,self.voice_worker,self.reminder_worker,
-                                         self.resource_worker,self.live_worker,self.watcher)) or bool(self.peer_workers)
+                                         self.resource_worker,self.live_worker,self.watcher))
         audio_busy=self.wake.state()!=QProcess.ProcessState.NotRunning or self.speech.state()!=QProcess.ProcessState.NotRunning or (self.neural is not None and self.neural.process.state()!=QProcess.ProcessState.NotRunning)
         if busy or audio_busy:
             self.voice_status.setText('Closing safely; waiting for active operations.')

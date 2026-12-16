@@ -18,7 +18,6 @@ def tables(db):
     db.execute("""CREATE TABLE IF NOT EXISTS crew_objectives (
         id INTEGER PRIMARY KEY, title TEXT NOT NULL, role TEXT NOT NULL,
         state TEXT NOT NULL, updated REAL NOT NULL)""")
-    db.execute('CREATE TABLE IF NOT EXISTS peer_objectives (fingerprint TEXT PRIMARY KEY, created REAL NOT NULL, body TEXT NOT NULL)')
 
 
 def snapshot(db):
@@ -74,8 +73,6 @@ def readiness_label(role,readiness):
 def operation_briefing(kb,now=None):
     """Read-only local operation summary; peer overlap is advisory, never merged."""
     from collections import Counter
-    from .crew_peer import objective_overlaps
-    from .crew_secure import TTL
     now=time.time() if now is None else now
     with kb.connect() as db:
         db.execute('BEGIN')
@@ -83,31 +80,20 @@ def operation_briefing(kb,now=None):
         local=db.execute("SELECT id,title,role,state,updated FROM crew_objectives WHERE state IN ('planned','active') ORDER BY CASE state WHEN 'active' THEN 0 ELSE 1 END,id LIMIT 51").fetchall() if 'crew_objectives' in existing else []
         if len(local)>50:raise ValueError('Open objective review exceeds 50 records.')
         readiness=objective_readiness(db,now)
-        peers=[]
-        if 'signed_peers' in existing and 'peer_objectives' in existing:
-            peers=db.execute('SELECT s.fingerprint,s.created,o.body FROM signed_peers s LEFT JOIN peer_objectives o ON o.fingerprint=s.fingerprint AND o.created=s.created ORDER BY s.fingerprint LIMIT 101').fetchall()
-        if len(peers)>100:raise ValueError('Peer review exceeds 100 records.')
-    fresh=[(fp,body) for fp,created,body in peers if 0<=now-created<=TTL]
-    remote=[(fp,[r for r in json.loads(body) if r[4]<=now]) for fp,body in fresh if body is not None]
-    overlaps=objective_overlaps(local,remote)
-    disputes=sum(bool(reasons) for _,reasons in overlaps)
     statuses=Counter((readiness.get(r[2].casefold(),'unassigned') if readiness is not None else 'withheld') for r in local)
     active=sum(r[3]=='active' for r in local)
-    lines=['Crew operational briefing — local manual records and separate signed peer declarations.',
+    lines=['Crew operational briefing — personal local manual records only.',
            f'Local open objectives: {len(local)} ({active} active, {len(local)-active} planned).',
-           'Local objective role coverage: '+(', '.join(f'{k} {v}' for k,v in sorted(statuses.items())) or 'none')+'.',
-           f'Signed peer boards: {len(fresh)}/{len(peers)} within time window; {len(remote)} include objective snapshots.',
-           f'Potential cross-source title overlaps: {len(overlaps)}; role/state disagreements: {disputes}.']
+           'Local objective role coverage: '+(', '.join(f'{k} {v}' for k,v in sorted(statuses.items())) or 'none')+'.']
     if not local:lines.append('No local open objectives; operational coverage is unknown.')
     elif statuses.get('ready',0)!=len(local):lines.append('REVIEW: one or more local objectives lack fresh ready role declarations.')
     else:lines.append('All open objectives have fresh ready role declarations; verify actual crew and simultaneous staffing.')
-    if disputes:lines.append('REVIEW: resolve potential shared objective disagreements with crew.')
     priority={'offline':0,'busy':1,'ambiguous':2,'unassigned':3,'unknown':4,'withheld':5,'ready':6}
     ordered=sorted(local,key=lambda r:(priority.get(readiness.get(r[2].casefold(),'unassigned') if readiness is not None else 'withheld',5),r[3]!='active',r[0]))
     for ident,title,role,state,_ in ordered[:10]:
         lines.append(f'#{ident} {title} | {role} | {state} | {readiness_label(role,readiness)}')
     if len(local)>10:lines.append(f'{len(local)-10} additional local objectives; review /crew-objectives.')
-    lines.append('Use the signed peer board to inspect individual overlaps. Matching titles do not prove task identity. No crew names, key material, live readiness, automatic merge or departure clearance.')
+    lines.append('No remote crew reports, shared objectives, live readiness, automatic merge or departure clearance.')
     return '\n'.join(lines)
 
 

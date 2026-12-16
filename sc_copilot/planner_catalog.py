@@ -10,7 +10,7 @@ class Entry:
     effect: str
 
 ENTRIES = (
-    Entry('Plan shared crew objective', '/crew-objective-add', 'objective | role', 'Crew & player records', 'Changes local records'),
+    Entry('Plan local crew objective', '/crew-objective-add', 'objective | role', 'Crew & player records', 'Changes local records'),
     Entry('Update crew objective state', '/crew-objective-state', '1 | active', 'Crew & player records', 'Changes local records'),
     Entry('Review local crew objectives', '/crew-objectives', '', 'Crew & player records', 'Local advisor'),
     Entry('Integrated crew operational briefing', '/crew-operation-briefing', '', 'Crew & player records', 'Local advisor'),
@@ -102,7 +102,6 @@ ENTRIES = (
     Entry('Player progression', '/progress', '', 'Missions & professions', 'Local advisor'),
     Entry('Simulate build resource scenario', '/simulate-build', 'My build | shields | 0 | 0', 'Engineering & outfitting', 'Local advisor'),
     Entry('Recommendations', '/recommend', '', 'Missions & professions', 'Local advisor'),
-    Entry('Remote crew reports', '/remote-crew', '', 'Crew & player records', 'Local advisor'),
     Entry('Community integration status', '/community-status', '', 'Knowledge & exploration', 'Local advisor'),
     Entry('Fetch/cache market reports (internet)', '/market-cache', 'Gold', 'Trading & procurement', 'Internet + local cache'),
     Entry('Historical terminal price trend', '/market-history', 'Gold | exact patch | terminal name | buy | 30', 'Trading & procurement', 'Local advisor'),

@@ -4,7 +4,6 @@ from unittest.mock import patch
 from sc_copilot.core import Knowledge,answer
 from sc_copilot.gameplay import command
 from sc_copilot.completion import audit,refresh_plan
-from sc_copilot.crew_secure import generate_key,export_board,receive_board,remote_boards
 from sc_copilot.wiki_refresh import discover_default_version
 
 class CompletionTests(unittest.TestCase):
@@ -34,13 +33,6 @@ class CompletionTests(unittest.TestCase):
     def test_recommendation_and_routing(self):
         command(self.kb,'/mission-add Cargo | 100 | 20 | Guild');self.assertIn('Cargo',answer('what should i do next?',self.kb,None));self.assertIn('planned',answer('show my mission board',self.kb,None))
         self.assertIn('Cargo',answer('/briefing',self.kb,None))
-    def test_secure_crew_and_replay(self):
-        command(self.kb,'/crew-set Pilot | Player');command(self.kb,'/crew-ready Pilot | ready');path=self.root/'crew.sc-crew';key=generate_key();export_board(self.kb,path,key,'Sender')
-        self.assertNotIn(b'Player',path.read_bytes());other=Knowledge(self.root/'other.sqlite')
-        with self.assertRaises(ValueError):receive_board(other,path,generate_key())
-        self.assertIn('received',receive_board(other,path,key));self.assertIn('Pilot: Player',remote_boards(other));self.assertNotIn('Player',command(other,'/crew-board'))
-        with self.assertRaises(ValueError):receive_board(other,path,key)
-        with patch('sc_copilot.crew_secure.time.time',return_value=time.time()+3700):self.assertIn('Expired',remote_boards(other))
     def test_discover_patch(self):
         class Opener:
             def __init__(self,p):self.p=p

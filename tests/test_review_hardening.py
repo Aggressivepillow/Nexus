@@ -8,8 +8,6 @@ from pathlib import Path
 from sc_copilot.awareness import MAX_LINE_BYTES
 from fixture_log_reader import LogMonitor
 from sc_copilot.core import Knowledge
-from sc_copilot.crew_peer import dec, identity
-from sc_copilot.crew_secure import cipher, generate_key, receive_board
 from sc_copilot.settings import DEFAULTS, MAX_SETTINGS_BYTES, load, save
 from sc_copilot.sprint import relevant_history
 
@@ -71,25 +69,6 @@ class ReviewHardeningTests(unittest.TestCase):
         save(p, {'model':'local', 'speak_replies':True})
         self.assertEqual(load(p)['model'], 'local')
 
-    def test_keys_strict_before_network(self):
-        private, public = identity(); key = generate_key()
-        self.assertEqual(len(dec(private)), 32); self.assertEqual(len(dec(public)), 32)
-        for bad in ('!' * 44, 'A' * 44, 'é' * 44, key[:-1]+'A'):
-            with self.assertRaises(ValueError): dec(bad)
-            with self.assertRaises(ValueError): cipher(bad)
-        self.assertIsNotNone(cipher(key))
-
-    def test_group_payload_normalized_and_extra_fields_dropped(self):
-        key = generate_key(); now = time.time()
-        p = self.root / 'crew.sc-crew'
-        body = {'format':'sc-copilot-encrypted-crew-v1','sender':'Crew','created':now,
-                'crew':[{'role':' Pilot ', 'player':' Alice ', 'state':'ready','observed':now,'extra':'unused'}]}
-        p.write_bytes(cipher(key).encrypt(json.dumps(body).encode()))
-        receive_board(self.kb,p,key)
-        with self.kb.connect() as db:
-            stored=json.loads(db.execute('SELECT body FROM remote_crew').fetchone()[0])
-        self.assertEqual(stored,[{'role':'Pilot','player':'Alice','state':'ready','observed':now}])
-
     def test_bounded_memory_projection_preserves_history(self):
         long_answer='a'*200000
         self.kb.remember('Gladius previous question', long_answer)
@@ -110,8 +89,3 @@ class ReviewHardeningTests(unittest.TestCase):
         self.assertEqual(self.kb.history(), [('q','a')])
         self.assertFalse(list(self.root.glob('pre-restore-*.sqlite')))
 
-    def test_huge_crew_timestamp_rejected(self):
-        key = generate_key(); p = self.root / 'crew.sc-crew'
-        payload = {'format':'sc-copilot-encrypted-crew-v1','sender':'Crew','created':10**1000,'crew':[]}
-        p.write_bytes(cipher(key).encrypt(json.dumps(payload).encode()))
-        with self.assertRaises(ValueError): receive_board(self.kb,p,key)

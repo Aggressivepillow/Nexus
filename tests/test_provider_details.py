@@ -4,7 +4,6 @@ from unittest.mock import patch
 from sc_copilot.core import Knowledge
 from sc_copilot.delta import apply_delta, manifest
 from sc_copilot.provider_details import fetch_detail, export_details, detail_coverage, coverage_text, probe_providers
-from sc_copilot.crew_peer import boards
 
 class Opener:
     def __init__(self, rows): self.rows=iter(rows); self.urls=[]
@@ -41,14 +40,6 @@ class ProviderDetailsTests(unittest.TestCase):
         self.assertIn('no matching usable',probe_providers('Gold',wiki=lambda:'v',market=lambda _: [dict(good,game_version='')]))
         def fail(): raise OSError('offline')
         self.assertIn('Wiki: unavailable',probe_providers('Gold',wiki=fail,market=lambda _: []))
-    def test_stale_peer_readiness(self):
-        with self.kb.connect() as db:
-            db.execute('CREATE TABLE signed_peers (fingerprint TEXT PRIMARY KEY, sender TEXT, created REAL, body TEXT)')
-            db.execute('INSERT INTO signed_peers VALUES (?,?,?,?)',('fingerprint','Peer',10000,json.dumps([['pilot','P','ready',1],['gunner','G','ready',9999]])))
-        with patch('sc_copilot.crew_peer.time.time',return_value=10001):
-            text=boards(self.kb);self.assertIn('pilot: P — unknown',text);self.assertIn('gunner: G — ready',text)
-
-
     def test_detail_coverage_distinguishes_requested_only(self):
         p=self.root/'unverified.json'
         export_details(self.kb,'commodities_details',['x'],'v1',p,opener=Opener([{'data':{'uuid':'x','name':'Gold'}}]),pause=0)
