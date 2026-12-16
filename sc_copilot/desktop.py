@@ -640,15 +640,19 @@ class Window(QWidget):
         from .patch_notes import report
         self.run_job(lambda:report(self.kb),self.diagnostics.setPlainText)
     def knowledge_sync_status(self):
-        from .knowledge_sync import status,TARGETS
+        from .knowledge_sync import status,TARGETS,next_target,cadence
         enabled=self.knowledge_sync_settings.value('enabled','no')=='yes'
         cursor=self.sync_number('cursor')%len(TARGETS)
+        now=int(time.time());deadlines={target:self.sync_number('due/'+target) for target in TARGETS}
+        selected=next_target(deadlines,now,cursor)
+        next_label=selected[1] if selected else 'no target due'
         history=[]
         for target in TARGETS:
             stamp=self.sync_number('last/'+target)
             state=self.knowledge_sync_settings.value('result/'+target,'Not attempted')
-            history.append(f'{target}: {state}'+(f' at {time.strftime("%Y-%m-%d %H:%M UTC",time.gmtime(stamp))}' if 0<stamp<=time.time() else ''))
-        self.run_job(lambda:f'Automatic sync: {"enabled" if enabled else "disabled"}; next target: {TARGETS[cursor]}.\n'+status(self.kb)+'\n\nRecent target outcomes:\n'+'\n'.join(history),self.diagnostics.setPlainText)
+            due=deadlines[target]
+            history.append(f'{target}: {state}'+(f' at {time.strftime("%Y-%m-%d %H:%M UTC",time.gmtime(stamp))}' if 0<stamp<=now else '')+f'; interval {cadence(target)//60} min; '+('due' if due<=now else f'next attempt in {(due-now+59)//60} min'))
+        self.run_job(lambda:f'Automatic sync: {"enabled" if enabled else "disabled"}; next eligible target: {next_label}.\n'+status(self.kb)+'\n\nRecent target outcomes:\n'+'\n'.join(history),self.diagnostics.setPlainText)
     def sync_number(self,key):
         try:return max(0,int(self.knowledge_sync_settings.value(key,0)))
         except (TypeError,ValueError):return 0
@@ -669,11 +673,13 @@ class Window(QWidget):
     def knowledge_sync_tick(self):
         if not self.idle_for_maintenance() or self.pending_delta is not None:return
         if self.knowledge_sync_settings.value('enabled','no')!='yes' or time.time()<self.sync_number('due'):return
-        from .knowledge_sync import TARGETS,step,DETAILS,detail_recovery
+        from .knowledge_sync import TARGETS,step,DETAILS,detail_recovery,next_target,outcome_delay
         from .refresh_coordination import coordinated
         cursor=self.sync_number('cursor')%len(TARGETS)
         market_cursor=self.sync_number('market_cursor')
-        target=TARGETS[cursor]
+        selected=next_target({t:self.sync_number('due/'+t) for t in TARGETS},int(time.time()),cursor)
+        if selected is None:return
+        cursor,target=selected
         result_cursor=[market_cursor]
         detail_offset=self.sync_number('detail_offset/'+target)
         detail_probe=self.knowledge_sync_settings.value('detail_probe/'+target,'no')=='yes'
@@ -685,7 +691,7 @@ class Window(QWidget):
             return coordinated(self.kb,perform)
         def finished(report):
             deferred=report.startswith('Scheduled refresh deferred')
-            next_cursor=cursor if deferred else (cursor+1)%len(TARGETS)
+            next_cursor=(cursor+1)%len(TARGETS)
             self.knowledge_sync_settings.setValue('last/'+target,int(time.time()))
             self.knowledge_sync_settings.setValue('result/'+target,report[:600])
             self.knowledge_sync_settings.setValue('cursor',next_cursor)
@@ -694,7 +700,8 @@ class Window(QWidget):
                 offset,probe=detail_recovery(detail_offset,detail_probe,report.startswith('Operation failed:'))
                 self.knowledge_sync_settings.setValue('detail_offset/'+target,offset)
                 self.knowledge_sync_settings.setValue('detail_probe/'+target,'yes' if probe else 'no')
-            self.knowledge_sync_settings.setValue('due',int(time.time())+(900 if deferred else 3600 if next_cursor==0 else 300))
+            self.knowledge_sync_settings.setValue('due/'+target,int(time.time())+outcome_delay(target,report))
+            self.knowledge_sync_settings.setValue('due',int(time.time())+60)
             self.knowledge_sync_settings.sync()
             self.diagnostics.setPlainText(f'Automatic sync target {target}:\n'+report)
         self.run_job(work,finished)

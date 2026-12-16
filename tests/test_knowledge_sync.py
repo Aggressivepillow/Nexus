@@ -45,3 +45,21 @@ class KnowledgeSyncTests(unittest.TestCase):
                 self.assertEqual(export.call_args.args[2],['42'])
                 detail_update(kb,'comm_links_details','')
                 self.assertEqual(export.call_args.args[2],['42','43','44'])
+
+    def test_independent_deadlines_and_fairness(self):
+        from sc_copilot.knowledge_sync import next_target,cadence,outcome_delay
+        deadlines={target:1000 for target in TARGETS}
+        deadlines['market']=10
+        self.assertEqual(next_target(deadlines,100,0)[1],'market')
+        self.assertIsNone(next_target(deadlines,1,0))
+        deadlines['ships']=10
+        market_pos=TARGETS.index('market')
+        self.assertEqual(next_target(deadlines,100,market_pos)[1],'market')
+        self.assertEqual(next_target(deadlines,100,market_pos+1)[1],'ships')
+        self.assertEqual(cadence('market'),1800)
+        self.assertEqual(cadence('comm_links_details'),900)
+        self.assertEqual(cadence('lifeforms'),86400)
+        self.assertEqual(outcome_delay('ships','Scheduled refresh deferred: cooldown'),900)
+        self.assertEqual(outcome_delay('ships','Operation failed: error'),1800)
+        self.assertEqual(outcome_delay('market','provider rate limited'),900)
+        self.assertEqual(outcome_delay('market','refresh failed (ValueError)'),1800)

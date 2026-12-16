@@ -17,6 +17,32 @@ TARGETS=('ships','locations','missions','lifeforms')+tuple('group:'+g for g in I
     'commodities_details','galactapedia_details','comm_links_details','market','blueprints_index')
 ARCHIVES={'lifeforms','galactapedia_index','comm_links_index','galactapedia_details','comm_links_details'}
 
+# Independent target deadlines; one admitted job at a time, with round-robin
+# fairness among due targets. These are attempt intervals, not freshness guarantees.
+def cadence(target):
+    if target not in TARGETS:raise ValueError('Unknown sync target.')
+    if target=='market':return 1800
+    if target in DETAILS:return 900
+    if target=='comm_links_index':return 3600
+    if target in ('lifeforms','galactapedia_index'):return 86400
+    if target=='commodities_index':return 21600
+    return 21600
+
+def next_target(deadlines,now,cursor=0):
+    if type(cursor) is not int or cursor<0:raise ValueError('Invalid sync cursor.')
+    for i in range(len(TARGETS)):
+        pos=(cursor+i)%len(TARGETS)
+        target=TARGETS[pos]
+        if deadlines.get(target,0)<=now:return pos,target
+    return None
+
+def outcome_delay(target,report):
+    if report.startswith('Scheduled refresh deferred'):return 900
+    if report.startswith('Operation failed:'):return 1800
+    if target=='market' and 'provider rate limited' in report:return 900
+    if target=='market' and 'refresh failed (' in report:return 1800
+    return cadence(target)
+
 def apply_internal(kb, category, path, gate):
     if not path.exists():return 'No changes.'
     with path.open('rb') as stream:raw=stream.read(LIMIT+1)

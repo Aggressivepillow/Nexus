@@ -407,3 +407,7 @@ Automatic knowledge synchronization includes the version-scoped public blueprint
 
 ### Crafting material calculations
 Use `/craft-plan exact-version | crafted item | batches` to calculate required materials, or add a fourth argument containing an inventory JSON list, for example `[{"name":"Example material","unit":"kg","quantity":4}]`. Each material requires explicit quantities and matching units; untagged, ambiguous, tier-dependent or quality-constrained recipes are withheld rather than guessed. These are user-entered inventory quantities for this calculation, not automatic game inventory. The calculation does not establish recipe unlocks, output count, live availability or actual craftability.
+
+
+### Independent knowledge refresh schedules
+Automatic synchronization now selects one due target at a time in rotating order while the application is visible and idle. Default attempt intervals: market batches 30 minutes; detail batches 15 minutes; Comm-Link index hourly; versioned ships, items, locations, missions, commodities and blueprints six hours; character and Galactapedia indexes daily. A target failure or rate-limit deferral does not block unrelated targets. Provider-level cooldowns still apply. The global scheduler allows at most one new attempt per minute, and status shows each target's next eligible attempt. These intervals are not guarantees of completion, freshness, or coverage. Market batches rotate up to eight commodities, not the entire catalog each interval.
