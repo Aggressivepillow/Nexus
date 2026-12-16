@@ -58,3 +58,30 @@ class GPUIdentityTests(unittest.TestCase):
                              snapshot=lambda:[{'adapter':A,'dedicated_used_bytes':1}],
                              observe=fail,operation=lambda n,load:calls.append(load))
         self.assertEqual(calls,[True,False])
+
+    def test_three_phase_selected_adapter_assessment(self):
+        from sc_copilot.model_diagnostics import assess_allocation
+        def rows(game,ai):
+            return [{'adapter':A,'dedicated_used_bytes':game},{'adapter':B,'dedicated_used_bytes':ai}]
+        baseline=rows(GIB,GIB)
+        loaded=rows(GIB,5*GIB)
+        recovered=rows(GIB,GIB)
+        residency=[{'name':'fixture','vram_bytes':4*GIB}]
+        self.assertIn('consistent with selected adapter',assess_allocation(B,baseline,loaded,recovered,residency,[]))
+        self.assertIn('inconclusive',assess_allocation(A,baseline,loaded,recovered,residency,[]))
+        self.assertIn('other adapter',assess_allocation(B,baseline,rows(2*GIB,5*GIB),recovered,residency,[]))
+        self.assertIn('remain resident',assess_allocation(B,baseline,loaded,recovered,residency,residency))
+        self.assertIn('did not return',assess_allocation(B,baseline,loaded,loaded,residency,[]))
+        self.assertIn('inventory changed',assess_allocation(B,baseline,loaded,recovered[:1],residency,[]))
+
+    def test_selected_probe_observes_after_unload(self):
+        name='qwen2.5:3b';calls=[]
+        def rows(used):
+            return [{'adapter':A,'dedicated_used_bytes':GIB},{'adapter':B,'dedicated_used_bytes':used}]
+        samples=iter([rows(GIB),rows(5*GIB),rows(GIB)])
+        observations=iter([{'models':[{'name':name,'vram_bytes':4*GIB}]},{'models':[]}])
+        result=probe_allocation(name,selected=B,inventory={name:2*GIB},running=[],snapshot=lambda:next(samples),
+                                operation=lambda n,load:calls.append(load),observe=lambda:next(observations))
+        self.assertEqual(calls,[True,False])
+        self.assertIn('consistent with selected adapter',result['assessment'])
+        self.assertEqual(result['remaining_model_count'],0)

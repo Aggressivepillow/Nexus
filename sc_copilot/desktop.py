@@ -1064,7 +1064,10 @@ class Window(QWidget):
         from .model_diagnostics import probe_allocation
         model=self.model.text().strip()
         if QMessageBox.question(self,'Probe GPU allocation?','Run outside gameplay with an idle Ollama server, no other inference clients and cloud disabled. Loads one installed model (at most 8 GiB model file), measures adapter memory changes, then requests unload. Continue?')!=QMessageBox.StandardButton.Yes:return
-        self.run_job(lambda:json.dumps(probe_allocation(model),indent=2),self.dashboard_status.setText)
+        selected=self.gpu_adapter.text().strip()
+        if not selected:
+            self.dashboard_status.setText('Prepare dedicated AI GPU settings first, then probe the selected adapter.');return
+        self.run_job(lambda:json.dumps(probe_allocation(model,selected=selected),indent=2),self.dashboard_status.setText)
 
     def show_model_residency(self):
         from .model_diagnostics import residency

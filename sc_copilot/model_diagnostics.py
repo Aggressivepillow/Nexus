@@ -129,11 +129,47 @@ def allocation_delta(before,after):
     return rows
 
 
-def probe_allocation(model,*,snapshot=None,inventory=None,running=None,operation=None,observe=None):
+def assess_allocation(selected,before,loaded,after,reported,remaining):
+    """Compare three aggregate counter snapshots; never certify device affinity."""
+    limit=256*1024**2
+    def index(rows):
+        result={}
+        for row in rows:
+            if row.get('software') is True:continue
+            adapter=row.get('adapter')
+            used=row.get('dedicated_used_bytes')
+            if not isinstance(adapter,str) or adapter in result or type(used) is not int or used<0:
+                raise ValueError('Incomplete or ambiguous adapter counters.')
+            result[adapter]=used
+        return result
+    try:a,b,c=map(index,(before,loaded,after))
+    except ValueError:return 'inconclusive: incomplete or ambiguous adapter counters'
+    if selected not in a or a.keys()!=b.keys() or a.keys()!=c.keys():
+        return 'inconclusive: adapter inventory changed or selected adapter missing'
+    if remaining:return 'inconclusive: Ollama models remain resident after unload request'
+    if len(reported)!=1:return 'inconclusive: selected model residency not uniquely reported'
+    vram=reported[0].get('vram_bytes')
+    if type(vram) is not int or vram<limit:return 'inconclusive: insufficient reported GPU residency'
+    if any(abs(b[k]-a[k])>limit or abs(c[k]-a[k])>limit for k in a if k!=selected):
+        return 'inconclusive: other adapter memory changed materially'
+    delta=b[selected]-a[selected]
+    tolerance=max(limit,vram//4)
+    if delta<limit or abs(delta-vram)>tolerance:
+        return 'inconclusive: selected adapter growth does not match reported residency'
+    if abs(c[selected]-a[selected])>tolerance:
+        return 'inconclusive: selected adapter memory did not return near baseline'
+    return 'consistent with selected adapter allocation; independent affinity confirmation still required'
+
+
+def probe_allocation(model,*,snapshot=None,inventory=None,running=None,operation=None,observe=None,selected=None):
     """One explicit idle-server load, measure, unload; no player data or automatic download."""
     from .gpu_identity import report
     from .model_policy import installed
+    import re
     validate_local_model(model)
+    if selected is not None and (not isinstance(selected,str) or not re.fullmatch(r'luid_0x[0-9a-fA-F]{8}_0x[0-9a-fA-F]{8}',selected)):
+        raise ValueError('Select an exact sampled adapter LUID first.')
+    if selected is not None:selected=selected.lower()
     snapshot=snapshot or (lambda:report()['adapters'])
     inventory=installed() if inventory is None else inventory
     observe=observe or residency
@@ -158,6 +194,13 @@ def probe_allocation(model,*,snapshot=None,inventory=None,running=None,operation
         except (OSError,ValueError,TypeError,KeyError,RecursionError) as exc:
             raise ValueError('Probe cleanup not confirmed; check Ollama running models manually.') from exc
     result['unload_acknowledged']=True
+    if selected is not None:
+        remaining=observe()['models']
+        recovered=snapshot()
+        result['selected_adapter']=selected
+        result['assessment']=assess_allocation(selected,before,after,recovered,result['reported_residency'],remaining)
+        result['post_unload_deltas']=allocation_delta(before,recovered)
+        result['remaining_model_count']=len(remaining)
     return result
 
 

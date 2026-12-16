@@ -46,3 +46,5 @@ Validate opt-in stable release notification and manual release page access.
 Validate indexed exact candidate narrowing without schema migration.
 
 Validate managed gameplay CPU and generation budgets.
+
+Validate three-phase selected GPU allocation assessment and cleanup evidence.
