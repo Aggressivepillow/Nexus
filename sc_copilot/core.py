@@ -522,7 +522,9 @@ def answer(question, knowledge, provider, context='', *, resource_monitor=None,v
         result=re.sub(r'\]\(https?://[^\s)]*\)?',']',result,flags=re.I)
         result=re.sub(r'https?://[^\s<>]+','[model URL removed]',result,flags=re.I)
         warning=citation_warning(result,allowed)
-        if warning:result+='\n\n'+warning
+        if warning:
+            result=re.sub(r'\[([0-9]{1,12})\]',lambda m:m[0] if int(m[1]) in allowed else '[unverified reference]',result)
+            result+='\n\n'+warning
         if isinstance(provider,Ollama):
             sources=model_sources
             if omitted:result+='\n\nContext budget omitted '+str(omitted)+' optional evidence/history section(s).'
