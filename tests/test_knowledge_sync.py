@@ -63,3 +63,17 @@ class KnowledgeSyncTests(unittest.TestCase):
         self.assertEqual(outcome_delay('ships','Operation failed: error'),1800)
         self.assertEqual(outcome_delay('market','provider rate limited'),900)
         self.assertEqual(outcome_delay('market','refresh failed (ValueError)'),1800)
+
+    def test_freshness_outcomes_and_scope(self):
+        from sc_copilot.knowledge_sync import outcome_kind,freshness_label,versioned_targets
+        self.assertEqual(outcome_kind('market','7/8 commodities refreshed.'),'partial batch')
+        self.assertEqual(outcome_kind('market','8/8 commodities refreshed.'),'completed batch')
+        self.assertEqual(outcome_kind('market','0/8 commodities refreshed.'),'failed')
+        self.assertEqual(outcome_kind('comm_links_details','No indexed details available; index coverage incomplete.'),'no index')
+        self.assertEqual(outcome_kind('ships','Operation failed: ValueError'),'failed')
+        self.assertEqual(freshness_label('ships',100,99,'v1','v2'),'older or unknown requested scope')
+        self.assertEqual(freshness_label('market',100,0,'','v2'),'no successful acquisition recorded')
+        self.assertEqual(freshness_label('market',100,99,'market batch','v2'),'recent successful batch')
+        self.assertNotIn('market',versioned_targets())
+        self.assertNotIn('lifeforms',versioned_targets())
+        self.assertIn('blueprints_index',versioned_targets())

@@ -411,3 +411,7 @@ Use `/craft-plan exact-version | crafted item | batches` to calculate required m
 
 ### Independent knowledge refresh schedules
 Automatic synchronization now selects one due target at a time in rotating order while the application is visible and idle. Default attempt intervals: market batches 30 minutes; detail batches 15 minutes; Comm-Link index hourly; versioned ships, items, locations, missions, commodities and blueprints six hours; character and Galactapedia indexes daily. A target failure or rate-limit deferral does not block unrelated targets. Provider-level cooldowns still apply. The global scheduler allows at most one new attempt per minute, and status shows each target's next eligible attempt. These intervals are not guarantees of completion, freshness, or coverage. Market batches rotate up to eight commodities, not the entire catalog each interval.
+
+
+### Acquisition freshness and Wiki default changes
+Diagnostics now separates last attempt from last successful acquisition and its requested version. Failed, deferred, empty-index and partially successful market batches do not reset the last full-success time. A changed Wiki default version makes other version-scoped targets eligible again, without deleting older records. A successful batch does not establish completeness, current game build or currentness of every retained record. The Wiki default is not a verified LIVE release or the player's installed build.

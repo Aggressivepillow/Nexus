@@ -640,19 +640,24 @@ class Window(QWidget):
         from .patch_notes import report
         self.run_job(lambda:report(self.kb),self.diagnostics.setPlainText)
     def knowledge_sync_status(self):
-        from .knowledge_sync import status,TARGETS,next_target,cadence
+        from .knowledge_sync import status,TARGETS,next_target,cadence,freshness_label
         enabled=self.knowledge_sync_settings.value('enabled','no')=='yes'
         cursor=self.sync_number('cursor')%len(TARGETS)
         now=int(time.time());deadlines={target:self.sync_number('due/'+target) for target in TARGETS}
         selected=next_target(deadlines,now,cursor)
         next_label=selected[1] if selected else 'no target due'
+        provider_version=self.knowledge_sync_settings.value('provider_version','')
+        provider_stamp=self.sync_number('provider_version_at')
         history=[]
         for target in TARGETS:
             stamp=self.sync_number('last/'+target)
             state=self.knowledge_sync_settings.value('result/'+target,'Not attempted')
             due=deadlines[target]
-            history.append(f'{target}: {state}'+(f' at {time.strftime("%Y-%m-%d %H:%M UTC",time.gmtime(stamp))}' if 0<stamp<=now else '')+f'; interval {cadence(target)//60} min; '+('due' if due<=now else f'next attempt in {(due-now+59)//60} min'))
-        self.run_job(lambda:f'Automatic sync: {"enabled" if enabled else "disabled"}; next eligible target: {next_label}.\n'+status(self.kb)+'\n\nRecent target outcomes:\n'+'\n'.join(history),self.diagnostics.setPlainText)
+            success=self.sync_number('success/'+target)
+            scope=self.knowledge_sync_settings.value('success_scope/'+target,'')
+            evidence=freshness_label(target,now,success,scope,provider_version)
+            history.append(f'{target}: {state}'+(f' at {time.strftime("%Y-%m-%d %H:%M UTC",time.gmtime(stamp))}' if 0<stamp<=now else '')+f'; interval {cadence(target)//60} min; '+('due' if due<=now else f'next attempt in {(due-now+59)//60} min')+f'; {evidence}; last successful scope: {scope or "not recorded"}'+(f' ({(now-success)//60} min ago)' if 0<success<=now else ''))
+        self.run_job(lambda:f'Automatic sync: {"enabled" if enabled else "disabled"}; next eligible target: {next_label}.\nLast observed Wiki default: {provider_version or "unknown"}'+(f' ({(now-provider_stamp)//60} min ago)' if 0<provider_stamp<=now else '')+'; not verified player build.\n'+status(self.kb)+'\n\nRecent target outcomes:\n'+'\n'.join(history),self.diagnostics.setPlainText)
     def sync_number(self,key):
         try:return max(0,int(self.knowledge_sync_settings.value(key,0)))
         except (TypeError,ValueError):return 0
@@ -673,7 +678,7 @@ class Window(QWidget):
     def knowledge_sync_tick(self):
         if not self.idle_for_maintenance() or self.pending_delta is not None:return
         if self.knowledge_sync_settings.value('enabled','no')!='yes' or time.time()<self.sync_number('due'):return
-        from .knowledge_sync import TARGETS,step,DETAILS,detail_recovery,next_target,outcome_delay
+        from .knowledge_sync import TARGETS,step,DETAILS,detail_recovery,next_target,outcome_delay,outcome_kind,versioned_targets
         from .refresh_coordination import coordinated
         cursor=self.sync_number('cursor')%len(TARGETS)
         market_cursor=self.sync_number('market_cursor')
@@ -681,18 +686,31 @@ class Window(QWidget):
         if selected is None:return
         cursor,target=selected
         result_cursor=[market_cursor]
+        observed=['']
         detail_offset=self.sync_number('detail_offset/'+target)
         detail_probe=self.knowledge_sync_settings.value('detail_probe/'+target,'no')=='yes'
         self.diagnostics.setPlainText(f'Automatic knowledge sync: acquiring {target} ({cursor+1}/{len(TARGETS)}). Existing data remains available after validation.');
         def work():
             def perform():
-                report,result_cursor[0]=step(self.kb,target,market_cursor,detail_offset=detail_offset,detail_probe=detail_probe)
+                report,result_cursor[0]=step(self.kb,target,market_cursor,detail_offset=detail_offset,detail_probe=detail_probe,version_observed=lambda version:observed.__setitem__(0,version))
                 return report
             return coordinated(self.kb,perform)
         def finished(report):
             deferred=report.startswith('Scheduled refresh deferred')
             next_cursor=(cursor+1)%len(TARGETS)
-            self.knowledge_sync_settings.setValue('last/'+target,int(time.time()))
+            now=int(time.time())
+            if observed[0]:
+                previous=self.knowledge_sync_settings.value('provider_version','')
+                if previous and previous!=observed[0]:
+                    for t in versioned_targets():
+                        if t!=target:self.knowledge_sync_settings.setValue('due/'+t,0)
+                self.knowledge_sync_settings.setValue('provider_version',observed[0])
+                self.knowledge_sync_settings.setValue('provider_version_at',now)
+            kind=outcome_kind(target,report)
+            if kind in ('completed batch','completed acquisition'):
+                self.knowledge_sync_settings.setValue('success/'+target,now)
+                self.knowledge_sync_settings.setValue('success_scope/'+target,observed[0] or ('market batch' if target=='market' else 'archive'))
+            self.knowledge_sync_settings.setValue('last/'+target,now)
             self.knowledge_sync_settings.setValue('result/'+target,report[:600])
             self.knowledge_sync_settings.setValue('cursor',next_cursor)
             self.knowledge_sync_settings.setValue('market_cursor',result_cursor[0])

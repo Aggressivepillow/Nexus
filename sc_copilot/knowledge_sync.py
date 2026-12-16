@@ -36,11 +36,32 @@ def next_target(deadlines,now,cursor=0):
         if deadlines.get(target,0)<=now:return pos,target
     return None
 
+def outcome_kind(target,report):
+    if report.startswith('Scheduled refresh deferred'):return 'deferred'
+    if report.startswith('Operation failed:'):return 'failed'
+    if target=='market':
+        match=re.search(r'(\d+)/(\d+) commodities refreshed\.',report)
+        if not match or int(match[1])==0:return 'failed'
+        return 'completed batch' if match[1]==match[2] else 'partial batch'
+    if 'No indexed details available' in report:return 'no index'
+    return 'completed batch' if target in DETAILS else 'completed acquisition'
+
+def versioned_targets():
+    return tuple(t for t in TARGETS if t not in ARCHIVES and t!='market')
+
+def freshness_label(target,now,success,scope,provider_version):
+    if not 0<success<=now:return 'no successful acquisition recorded'
+    if target in versioned_targets() and provider_version and scope!=provider_version:
+        return 'older or unknown requested scope'
+    if now-success>2*cadence(target):return 'overdue acquisition evidence'
+    return 'recent successful batch' if target in DETAILS or target=='market' else 'recent successful acquisition'
+
 def outcome_delay(target,report):
     if report.startswith('Scheduled refresh deferred'):return 900
     if report.startswith('Operation failed:'):return 1800
     if target=='market' and 'provider rate limited' in report:return 900
     if target=='market' and 'refresh failed (' in report:return 1800
+    if outcome_kind(target,report) in ('failed','no index'):return 1800
     return cadence(target)
 
 def apply_internal(kb, category, path, gate):
@@ -120,13 +141,14 @@ def detail_recovery(offset,probe,failed):
     if not probe:return offset,True
     return offset+1,True
 
-def step(kb,target,market_cursor=0,*,detail_offset=0,detail_probe=False):
+def step(kb,target,market_cursor=0,*,detail_offset=0,detail_probe=False,version_observed=None):
     if target not in TARGETS:raise ValueError('Unknown sync target.')
     if target=='market':
         names=discover_catalog(kb)
         selected,next_cursor=rotate(names,market_cursor%len(names))
         return refresh(kb,selected),next_cursor
     version='' if target in ARCHIVES else discover_default_version()
+    if version and version_observed is not None:version_observed(version)
     if target.startswith('group:'):report=group_update(kb,target[6:],version)
     elif target in INDEXES:report=index_update(kb,target,version)
     elif target in DETAILS:report=detail_update(kb,target,version,offset=detail_offset,probe=detail_probe)
