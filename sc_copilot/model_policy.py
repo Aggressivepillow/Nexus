@@ -87,15 +87,16 @@ def choose(profile,available,devices,models,cpu=None):
     for mode in reversed(MODES[1:cap+1]):
         name,estimate=MODELS[mode]
         if name not in models or type(models[name]) is not int or not 0<models[name]<=2**44:continue
-        need=max(estimate*GIB,models[name]+2*GIB)
+        from .model_estimates import estimate_memory
+        need=estimate_memory(models[name],mode,p,estimate)['estimate_bytes']
         if need>ram_free:continue
         if gpu_free is not None and need<=gpu_free and layers!=0:
-            return (name,mode,threads,layers),'estimated RAM and dedicated GPU headroom'
+            return (name,mode,threads,layers),f'estimated {need/GIB:.2f} GiB within RAM and dedicated GPU headroom'
         # A layer count alone does not establish memory placement or KV-cache size.
         # Until measured per-model allocation is available, admit CPU-only fallback;
         # positive GPU layer requests must pass the full dedicated-memory estimate above.
         if hybrid and layers==0:
-            return (name,mode,threads,layers),'explicit desktop CPU-only allocation; actual RAM usage unverified'
+            return (name,mode,threads,layers),f'explicit desktop CPU-only allocation; estimated {need/GIB:.2f} GiB, actual RAM usage unverified'
     return None,'no installed model fits estimated headroom; select adapter or lower reservations only after checking hardware'
 
 def managed_budget(performance,profile):
@@ -106,6 +107,17 @@ def managed_budget(performance,profile):
         cap={'low':180,'medium':350,'high':650}.get(profile.get('verbosity'),350)
         predict=min(predict,cap)
     return ctx,predict,0
+
+def choose_sample(profile,sample,models,level=None):
+    """Apply the same pressure and admission rules to diagnostics and inference."""
+    from .resource_monitor import pressure
+    p=dict(profile)
+    if p.get('workload')=='gameplay':
+        if level is None:level=pressure(sample,p)[0]
+        if level==2:return None,'critical gameplay resource pressure'
+        if level==1:p['performance']=MODES[min(MODES.index(p.get('performance','light')),1)]
+    return choose(p,sample['ram_bytes'],sample['adapters'],models,sample['cpu_percent'])
+
 
 def resolve(profile,monitor=None):
     from .core import available_memory_bytes
@@ -128,11 +140,8 @@ def resolve(profile,monitor=None):
                 level,reasons=pressure(sample,profile)
                 cached={'sample':sample,'level':level,'reasons':reasons}
         if cached is None:return None,'resource sample expired'
-        p=dict(profile)
-        if p.get('workload')=='gameplay':
-            if cached['level']==2:return None,'critical gameplay resource pressure'
-            if cached['level']==1:p['performance']=MODES[min(MODES.index(p.get('performance','light')),1)]
-        sample=cached['sample']
-        return choose(p,sample['ram_bytes'],sample['adapters'],installed(),sample['cpu_percent'])
+        if profile.get('workload')=='gameplay' and cached['level']==2:
+            return None,'critical gameplay resource pressure'
+        return choose_sample(profile,cached['sample'],installed(),cached['level'])
     except (OSError,ValueError,TypeError,KeyError,RecursionError):
         return None,'resource or local model inventory unavailable'

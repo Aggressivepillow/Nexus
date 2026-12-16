@@ -326,6 +326,9 @@ class Window(QWidget):
         form.addRow(refresh_models);self.buttons.append(refresh_models)
         self.installed_model_status=WrappedNote('Refresh reads local Ollama inventory only. Select a model or enter its exact name manually. Managed policy may choose a different model.')
         form.addRow(self.installed_model_status)
+        review_models=QPushButton('Review installed model fit');review_models.clicked.connect(self.review_model_fit)
+        form.addRow(review_models);self.buttons.append(review_models)
+        form.addRow(WrappedNote('Estimate memory and compare gameplay/desktop recommendations against your draft hardware settings. Read-only; no model is loaded.'))
         model_help=QPushButton('Copy model setup command'); model_help.clicked.connect(lambda:self.copy_model_setup()); form.addRow(model_help)
         form=voice_form
         self.whisper_path=QLineEdit(settings['whisper_path']); form.addRow('Local Whisper folder',self.whisper_path)
@@ -1659,6 +1662,15 @@ class Window(QWidget):
     def select_installed_model(self,index):
         name=self.installed_model.itemData(index)
         if name:self.model.setText(name)
+
+    def review_model_fit(self):
+        from .model_estimates import review
+        draft={**self.hardware_profile(),**self.inference_preferences(),
+               'verbosity':self.verbosity_fields['verbosity'].currentText()}
+        model=self.model.text().strip()
+        if self.run_job(lambda:review(draft,model),self.diagnostics.setPlainText):
+            self.tabs.setCurrentIndex(3)
+            self.diagnostics.setPlainText('Reading installed model sizes and current hardware headroom…')
 
     def check_model(self):
         from .acquisition import model_readiness

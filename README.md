@@ -11,6 +11,12 @@ In **Settings → Local AI**, use **Refresh installed models** to read the local
 
 The context and reply-token ceilings default to the selected performance profile. A smaller ceiling and temperature (0–100%, default 20% / 0.20) can be saved for typed and voice conversations. These settings cannot increase an admitted context/output budget or override knowledge-only and resource guard modes. Smaller contexts can omit optional evidence, and an overly small reply cap can truncate responses. Synthetic diagnostics and structured drafts keep their standard test/task budgets. No GPU placement is inferred from these values.
 
+### Installed-model fit recommendations
+
+In **Settings → Local AI**, select **Review installed model fit** to compare the current installed model sizes, effective context caps, and estimated RAM and selected GPU headroom after reservations. Results open in Diagnostics and use the unsaved draft settings. Managed gameplay and desktop recommendations use the same admission rules as the runtime, including pressure and the selected profile maximum. Existing resident models prevent a fresh recommendation until released. Custom installed models can be estimated for manual use but are not added to the managed allowlist.
+
+The estimate is a file-size heuristic: at least the previous tier floor and a 2 GiB margin, increasing to 3–4 GiB at 12K–16K context. Actual allocation depends on model architecture, KV cache, quantization and server settings. The report does not measure allocation, pool GPU memory, load or download a model, or save preferences. Memory fit does not establish model speed or answer quality.
+
 ### Hardware selection and resource visibility
 
 In **Settings → Hardware**, refresh the Windows hardware readings to list each dedicated-memory adapter by name and DXGI LUID, with reported dedicated VRAM usage, physical capacity, estimated free memory, and busiest engine. Select the intended AI adapter deliberately; this updates the draft LUID and detected capacity but leaves memory reservations intact. Selection is not a change to Ollama device affinity. Verify local-only server configuration and device placement independently, recheck after reboot, then save.
