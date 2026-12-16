@@ -38,3 +38,8 @@ class AcceptancePacketTests(unittest.TestCase):
         self.assertTrue(all(g['criterion'] and g['required_evidence'] for g in gates))
         self.assertEqual(len(p['requirements']),95)
         self.assertEqual(p['personal_acceptance_passed'],0)
+
+    def test_personal_only_system_scope(self):
+        p=self.packet();self.assertIn('multi-user sharing are retired',p['scope_override'])
+        self.assertEqual(p['system_acceptance'][7]['area'],'Personal-only isolation')
+        self.assertIn('no game endpoint probe',p['system_acceptance'][6]['criterion'])

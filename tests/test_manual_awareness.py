@@ -40,3 +40,11 @@ class ManualAwarenessTests(unittest.TestCase):
         self.assertFalse(background_allowed('report shields 20 percent',('uncertain',),assisted=False))
         self.assertIn('not verified',preview('lower landing gear',{'toggle landing gear':'N'}))
         self.assertIn('SHIFT+N',preview('landing gear toggle',{'toggle landing gear':'SHIFT+N'}))
+
+    def test_repeated_warning_after_expiry_or_recovery_without_intermediate_poll(self):
+        s=ManualAwareness();s.update('hull_pct',30,10)
+        self.assertEqual(len(s.new_warnings(10)),1)
+        s.update('hull_pct',30,131)
+        self.assertEqual(len(s.new_warnings(131)),1)
+        s.update('hull_pct',90,132);s.update('hull_pct',30,133)
+        self.assertEqual(len(s.new_warnings(133)),1)

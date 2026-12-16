@@ -79,3 +79,14 @@ class ReleaseTests(unittest.TestCase):
         self.assertIsNone(newer_release_tag(release_status({'tag_name':'v0.8.0'})))
         self.assertEqual(release_check_delay('No published stable release found (or repository is unavailable).'),UPDATE_RETRY)
         self.assertEqual(release_check_delay('Release check unavailable (HTTP 403).'),UPDATE_RETRY)
+
+    def test_personal_storage_diagnostics_do_not_disclose_retired_content(self):
+        with tempfile.TemporaryDirectory() as d:
+            kb=Knowledge(Path(d)/'kb.sqlite')
+            with kb.connect() as db:
+                db.execute('CREATE TABLE signed_peers(body TEXT)')
+                db.execute('INSERT INTO signed_peers VALUES (?)',('fixture-sensitive-peer-content',))
+            report=diagnostic_report(kb)
+            self.assertEqual(report['retired_peer_record_counts'],{'signed_peers':1})
+            self.assertFalse(report['app_database_encrypted'])
+            self.assertNotIn('fixture-sensitive-peer-content',str(report))

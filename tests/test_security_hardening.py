@@ -37,6 +37,6 @@ class SecurityHardeningTests(unittest.TestCase):
         manifest.write_text(json.dumps(payload))
         with self.assertRaises(ValueError):verify(self.root)
 
-    def test_expired_purge_empty_database(self):
-        kb=Knowledge(self.root/'knowledge.sqlite')
-        self.assertIn('0 signed boards, 0 group-key boards, 0 objective snapshots',purge_expired(kb))
+    def test_removed_peer_purge_not_exposed(self):
+        import importlib.util
+        self.assertIsNone(importlib.util.find_spec('sc_copilot.crew_peer'))

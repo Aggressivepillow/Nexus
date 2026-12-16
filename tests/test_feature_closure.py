@@ -8,7 +8,6 @@ from sc_copilot.fuel_routes import solve
 from sc_copilot.voice import Recorder, Transcriber, RATE
 from sc_copilot.telemetry_provider import replay_json
 from sc_copilot.mission_economy import chain
-from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
 class FeatureClosureTests(unittest.TestCase):
     def setUp(self):

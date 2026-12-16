@@ -10,7 +10,7 @@ import urllib.request
 import urllib.error
 from pathlib import Path
 
-VERSION = '0.8.0'
+VERSION = '0.8.1'
 RELEASE_URL = 'https://api.github.com/repos/Aggressivepillow/sc-co-pilot/releases/latest'
 RELEASE_PAGE = 'https://github.com/Aggressivepillow/sc-co-pilot/releases'
 
@@ -102,9 +102,14 @@ def diagnostic_report(kb):
     with kb.connect() as db:
         count=db.execute('SELECT count(*) FROM records').fetchone()[0]
         health=db.execute('PRAGMA quick_check').fetchone()[0]=='ok'
+        # Count retired stores without reading any names, keys or board contents.
+        retired={}
+        for table in ('signed_peers','remote_crew','peer_objectives'):
+            if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?",(table,)).fetchone():
+                retired[table]=db.execute('SELECT count(*) FROM '+table).fetchone()[0]
     return {'app_version':VERSION,'platform':platform.system(),'architecture':platform.machine(),
             'python':platform.python_version(),'sqlite':sqlite3.sqlite_version,'records':count,
-            'database_ok':health,'optional_dependencies':{name:importlib.util.find_spec(name) is not None for name in ('sounddevice','faster_whisper','PySide6')}}
+            'database_ok':health,'app_database_encrypted':False,'retired_peer_record_counts':retired,'optional_dependencies':{name:importlib.util.find_spec(name) is not None for name in ('sounddevice','faster_whisper','PySide6')}}
 
 
 def export_diagnostics(kb,path):

@@ -1,4 +1,6 @@
-# Star Citizen Co-Pilot AI — Phase 1–6 development preview
+# Krypt_Stalker — personal-only Windows preview
+
+**Current release scope (0.8.1 candidate):** single-user local companion. Peer sharing, network listeners, game endpoint probes, live log monitoring, live telemetry and overlay execution are retired. Manual observation, offline replay, local planning, voice, opt-in public knowledge updates and local Ollama remain supported. The original phase notes below are historical, not setup instructions. See [Personal-only release review](docs/PERSONAL-RELEASE-REVIEW.md) for the current gates. This candidate is not a published stable release; CI and personal hardware acceptance are required.
 
 **Current verified preview baseline (December 13, 2026):** [Windows Build #6](https://github.com/Aggressivepillow/sc-co-pilot/actions/runs/49171686092), commit `14ec2dd`, passed all 222 tests, strict dependency audit, frozen startup and installer compilation. New consolidation source adds searchable Planner discovery across 118 operations and context/security corrections; it requires a fresh Windows build. Start with [User guide](docs/USER-GUIDE.md), [Consolidation](docs/CONSOLIDATION.md), [Acceptance matrix](docs/FEATURE-ACCEPTANCE.md) and [Release gates](docs/RELEASE-GATES.md). Historical phase notes below describe their original state, not the present release status. No live game/AI/audio hardware acceptance, independent security audit, or signed stable release is claimed.
 Unofficial fan project. No paid AI API required; local Ollama model by default.

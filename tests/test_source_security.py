@@ -20,3 +20,7 @@ class SourceSecurityTests(unittest.TestCase):
             for raw in ('{"volume":42,"volume":50,"speak_replies":true}','{"volume":NaN,"speak_replies":true}'):
                 p.write_text(raw,encoding='utf-8')
                 self.assertEqual(load(p),DEFAULTS)
+
+    def test_direct_peer_and_game_transport_rejected(self):
+        source='import socket as net\nimport grpc\nnet.create_connection(("127.0.0.1",2942))\nnet.socket()\ngrpc.insecure_channel("127.0.0.1:2942")\n'
+        self.assertEqual([line for line,_ in findings(source)],[3,4,5])

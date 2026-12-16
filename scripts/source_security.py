@@ -4,7 +4,9 @@ from pathlib import Path
 
 BANNED={'eval','exec','builtins.eval','builtins.exec','os.system','os.popen',
         'pickle.load','pickle.loads','marshal.load','marshal.loads',
-        'yaml.unsafe_load','yaml.unsafe_load_all'}
+        'yaml.unsafe_load','yaml.unsafe_load_all',
+        'socket.create_connection','socket.create_server','socket.socket',
+        'grpc.insecure_channel','grpc.secure_channel','grpc.server'}
 SUBPROCESS={'subprocess.Popen','subprocess.run','subprocess.call','subprocess.check_call','subprocess.check_output'}
 
 
@@ -25,7 +27,7 @@ def findings(source):
         if not isinstance(n,ast.Call):continue
         target=dotted(n.func)
         if target in BANNED:
-            result.append((n.lineno,'Disallowed execution/deserialization API: '+target))
+            result.append((n.lineno,'Disallowed execution/deserialization or direct socket API: '+target))
         if target in SUBPROCESS and any(k.arg=='shell' and isinstance(k.value,ast.Constant) and k.value.value is True for k in n.keywords):
             result.append((n.lineno,'Explicit shell=True: '+target))
         if target.startswith(('requests.','httpx.')) and any(k.arg=='verify' and isinstance(k.value,ast.Constant) and k.value.value is False for k in n.keywords):

@@ -81,6 +81,12 @@ def merge_index(category,existing,incoming,version):
         seen.add(k)
         old=merged.get(k,{})
         updated={**old,**row}
+        if category=='blueprints_index':
+            # A missing relationship on a new observation is not evidence that
+            # the old recipe is still valid. Keep historical scopes and undo
+            # records, but withhold absent recipe fields from the active record.
+            for field in ('output','ingredients','dismantle_returns','craft_time_seconds','missions','unlocking_missions','tiers','is_default'):
+                if field in old and field not in row:updated[field]=None
         # Preserve historical version evidence, never call an untagged new observation confirmed.
         if versioned and 'version' not in row:
             updated.pop('version',None)

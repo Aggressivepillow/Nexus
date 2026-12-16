@@ -56,3 +56,5 @@ Validate one-turn voice ship context and question-only follow-ups.
 Remove dormant game telemetry transport and runtime Game.log discovery/reader; retain offline fixture tests.
 
 Validate personal-only build without peer transport, board exchange or remote crew reporting.
+
+Validate personal-only 0.8.1 candidate, retired integration boundaries, privacy diagnostics, freshness and warning recovery.

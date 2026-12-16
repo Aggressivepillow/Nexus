@@ -64,7 +64,7 @@ class FleetTests(unittest.TestCase):
         self.ask('/leg-set A | B | 10');self.assertIn('15,000.00',self.ask('/trip-estimate A | B | 4000 | 1500 | 500 | 10'));self.assertIn('No connected',self.ask('/trip-estimate B | A | 1000 | 0 | 0 | 10'))
     def test_callouts_and_probe(self):
         self.ask('/profile-set persona | military');self.assertIn('Flight lead',self.ask('/callout disconnect'))
-        def offline(*a,**kw):raise OSError()
+        def offline(*a,**kw):self.fail('Game endpoint must not be contacted')
         self.assertIn('unavailable',probe(offline))
     def test_wiki_categories(self):
         class Opener:

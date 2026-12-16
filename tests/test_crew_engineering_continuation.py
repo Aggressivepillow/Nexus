@@ -114,7 +114,10 @@ class CrewEngineeringTests(unittest.TestCase):
         command(self.receiver,'/crew-objective-add Repair | Engineer')
         command(self.receiver,'/crew-objective-state 1 | active')
         command(self.source,'/crew-objective-add Remote task | Pilot')
-        accept(self.receiver,packet(self.source,self.private,self.group,'Peer',share_objectives=True),self.group,self.public)
+        # An old received record must never feed the personal-only dashboard.
+        with self.receiver.connect() as db:
+            db.execute('CREATE TABLE peer_objectives(fingerprint TEXT,created REAL,body TEXT)')
+            db.execute('INSERT INTO peer_objectives VALUES (?,?,?)',('old-peer',1000,'Remote task'))
         with patch('sc_copilot.desktop_tools.time.time',return_value=1001):
             headers,rows=dashboard(self.receiver,'Crew readiness')
             self.assertEqual(headers,('Local role','Declared readiness','Review'))

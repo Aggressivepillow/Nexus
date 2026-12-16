@@ -25,7 +25,12 @@ class ManualAwareness:
             if type(value) is not bool:raise ValueError('Expected a displayed atmosphere flag.')
         elif type(value) not in (int,float) or not math.isfinite(value) or not 0<=value<=100:
             raise ValueError('Expected 0–100 percent.')
+        previous=self.values.get(field)
+        if previous is None or not 0<=now-previous[1]<=TTL:
+            self.announced={k for k in self.announced if k[0]!=field}
         self.values[field]=(value,now)
+        active={(f,level) for _,f,level,_ in self.warnings(now)}
+        self.announced.intersection_update(active)
     def fresh(self,now):
         valid_time(now)
         return {k:(v,now-t) for k,(v,t) in self.values.items() if 0<=now-t<=TTL}
