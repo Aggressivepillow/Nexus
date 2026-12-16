@@ -415,9 +415,10 @@ def answer(question, knowledge, provider, context='', *, resource_monitor=None,v
     version=None
     build=re.search(r'build ID: (\d{4,12})\b',context)
     if build:
+        observed_builds=set(re.findall(r'build ID: (\d{4,12})\b',context))
         with knowledge.connect() as db:
             versions=[v for v, in db.execute('SELECT DISTINCT version FROM records WHERE category=? AND records MATCH ?',('ships','category : "ships"')) if v.rsplit('.',1)[-1]==build[1] and '.' in v]
-        if len(versions)==1:version=versions[0]
+        if len(observed_builds)==1 and len(versions)==1:version=versions[0]
     # Model-selected advisors are not uniformly version-scoped. Do not mix them
     # into a response when an observed numeric build is available.
     if isinstance(provider,Ollama) and profile.get('tools')=='on' and profile.get('private')!='on' and not adaptive_notice and not build:
