@@ -280,6 +280,7 @@ class Window(QWidget):
         self.local_reminders.toggled.connect(self.toggle_local_reminders)
         from .manual_awareness import ManualAwareness
         from .hud_history import HudHistory, show_history
+        self.ship_status=None
         self.session_history=HudHistory()
         self.hud_history=self.session_history
         self.ship_button=button(ol,'HUD ship · Session only',self.choose_history_ship,False)
@@ -308,6 +309,7 @@ class Window(QWidget):
         self.update_operating_mode()
         button(ol,'Enter current HUD reading manually',self.enter_manual_reading)
         button(ol,'Review manual observations and priorities',self.review_manual_readings)
+        button(ol,'Ship status',self.open_ship_status,False)
         button(ol,'Screenshot history and trends',lambda:show_history(self,self.hud_history),False)
         button(ol,'Clear current readings and selected history',self.clear_manual_readings)
         self.manual_alerts=QCheckBox('Announce condition and fuel warnings (session only)')
@@ -645,6 +647,7 @@ class Window(QWidget):
         editor_button=QPushButton('Open graphical loadout editor'); editor_button.clicked.connect(self.open_loadout_editor); planner_actions.addWidget(editor_button); self.buttons.append(editor_button)
         recursive_button=QPushButton('Open recursive equipment editor'); recursive_button.clicked.connect(self.open_recursive_editor); planner_actions.addWidget(recursive_button); self.buttons.append(recursive_button)
         dash=QWidget();dash_scroll=QScrollArea();dash_scroll.setWidgetResizable(True);dash_scroll.setWidget(dash);tabs.addTab(dash_scroll,'Dashboards');d=QVBoxLayout(dash)
+        button(d,'Ship status',self.open_ship_status,False)
         self.dashboard_kind=PageComboBox(); self.dashboard_kind.addItems(['Missions','Engineering','Pledges','Fleet','Knowledge','Loadout comparisons','Custom configurations','Crew readiness','Crew objectives','Knowledge freshness','Market freshness']); d.addWidget(self.dashboard_kind)
         self.dashboard_table=QTableWidget(0,0); self.dashboard_table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers); self.dashboard_table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Interactive); d.addWidget(self.dashboard_table)
         self.dashboard_search=QLineEdit();self.dashboard_search.setMaxLength(100);self.dashboard_search.setPlaceholderText('Search loaded dashboard rows');d.addWidget(self.dashboard_search)
@@ -1423,6 +1426,13 @@ class Window(QWidget):
                                 'Local knowledge and manual HUD readings. ') +
                                'Voice example: report shields 40 percent. Live game telemetry is disabled.')
 
+    def open_ship_status(self):
+        from .ship_status import ShipStatus
+        if self.ship_status is None:self.ship_status=ShipStatus(self)
+        self.ship_status.showNormal()
+        self.ship_status.raise_()
+        self.ship_status.activateWindow()
+
     def choose_history_ship(self):
         from .hud_history import HudHistory,ShipStore
         from .hud_profiles import Profiles
@@ -1506,7 +1516,8 @@ class Window(QWidget):
         else:
             note='Screenshot ready for review.'
         self.watch_note.setText(f'Watching {watch.folder} this session. {note}')
-        if (pending is None or pending.busy() or not self.isActiveWindow() or self.isMinimized()
+        focused=self.isActiveWindow() or (self.ship_status is not None and self.ship_status.isActiveWindow())
+        if (pending is None or pending.busy() or not focused or self.isMinimized()
                 or QApplication.activeModalWidget() is not None or QApplication.activePopupWidget() is not None):return
         self.background_review=None
         self.open_hud_review(prepared=pending)
@@ -3173,6 +3184,7 @@ class Window(QWidget):
     def closeEvent(self,event):
         if not self.closing:
             self.closing=True
+            if self.ship_status is not None:self.ship_status.close()
             self.stop_screenshot_watch()
             self.cancel_generation()
             self.generation_timer.stop()

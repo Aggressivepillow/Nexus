@@ -1,0 +1,169 @@
+"""Read-only HUD overview. Historical samples never supply current readings."""
+from time import monotonic
+
+from PySide6.QtCore import Qt, QPointF, QTimer
+from PySide6.QtGui import QColor, QPainter, QPen
+from PySide6.QtWidgets import (QDialog, QGridLayout, QHBoxLayout, QLabel, QProgressBar,
+                               QPushButton, QScrollArea, QVBoxLayout, QWidget)
+
+from .hud_history import FIELDS, show_history
+from .manual_awareness import LABELS, TTL
+from .theme import COLORS
+
+
+def label(text='', heading=False):
+    widget = QLabel(text)
+    widget.setTextFormat(Qt.TextFormat.PlainText)
+    widget.setWordWrap(True)
+    if heading:
+        widget.setStyleSheet('color: #c6b1e4; font-weight: bold;')
+    return widget
+
+
+class Trace(QWidget):
+    """One slot per review. Break the line at unreported values."""
+    def __init__(self):
+        super().__init__()
+        self.values = ()
+        self.setMinimumSize(120, 44)
+        self.setToolTip('0–100% by screenshot review, oldest to newest. Gaps indicate missing readings.')
+
+    def set_values(self, values):
+        if self.values != values:
+            self.values = values
+            self.update()
+
+    def paintEvent(self, event):
+        painter = QPainter(self)
+        try:
+            painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+            painter.fillRect(self.rect(), QColor(COLORS['surface']))
+            painter.setPen(QPen(QColor(COLORS['border']), 1))
+            painter.drawLine(0, self.height()//2, self.width(), self.height()//2)
+            painter.setPen(QPen(QColor(COLORS['accent']), 2))
+            previous = None
+            for i, value in enumerate(self.values):
+                if value is None:
+                    previous = None
+                    continue
+                point = QPointF(4+(self.width()-8)*i/max(1,len(self.values)-1),
+                                4+(self.height()-8)*(100-value)/100)
+                if previous is not None:
+                    painter.drawLine(previous, point)
+                painter.drawEllipse(point, 2, 2)
+                previous = point
+        finally:
+            painter.end()
+
+
+class ShipStatus(QDialog):
+    def __init__(self, owner):
+        super().__init__(owner)
+        self.owner = owner
+        self.setWindowTitle('Ship status')
+        self.resize(950, 620)
+        layout = QVBoxLayout(self)
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        layout.addWidget(scroll)
+        content = QWidget()
+        scroll.setWidget(content)
+        body = QVBoxLayout(content)
+        body.setSpacing(12)
+        self.ship = label()
+        self.ship.setStyleSheet('font-size: 21px; color: #c6b1e4; font-weight: bold;')
+        body.addWidget(self.ship)
+        body.addWidget(label(f'Player reports expire after {TTL} seconds. Verify conditions in game.'))
+        self.alert_title = label('', True)
+        self.alerts = label()
+        body.addWidget(self.alert_title)
+        body.addWidget(self.alerts)
+        grid = QGridLayout()
+        grid.setHorizontalSpacing(16)
+        grid.setVerticalSpacing(10)
+        body.addLayout(grid)
+        for col, text in enumerate(('System', 'Current report', 'Age', 'Review history', 'First → last')):
+            grid.addWidget(label(text, True), 0, col)
+        grid.setColumnStretch(1, 3)
+        grid.setColumnStretch(3, 4)
+        grid.setColumnStretch(4, 2)
+        self.rows = {}
+        for row, field in enumerate(FIELDS, 1):
+            bar = QProgressBar()
+            bar.setRange(0, 100)
+            bar.setMinimumWidth(130)
+            bar.setAccessibleName(LABELS[field])
+            age, trace, delta = label(), Trace(), label()
+            self.rows[field] = bar, age, trace, delta
+            for col, widget in enumerate((label(LABELS[field]), bar, age, trace, delta)):
+                grid.addWidget(widget, row, col)
+        self.caption = label()
+        body.addWidget(self.caption)
+        self.atmosphere = label()
+        body.addWidget(self.atmosphere)
+        self.rates = label()
+        body.addWidget(self.rates)
+        body.addStretch()
+        actions = QHBoxLayout()
+        layout.addLayout(actions)
+        for text, action in [('Select ship', owner.choose_history_ship),
+                             ('Enter reading', owner.enter_manual_reading),
+                             ('Review history', lambda: show_history(self, owner.hud_history)),
+                             ('Close', self.close)]:
+            button = QPushButton(text)
+            button.setAutoDefault(False)
+            button.clicked.connect(action)
+            actions.addWidget(button)
+        self.timer = QTimer(self)
+        self.timer.setInterval(1000)
+        self.timer.timeout.connect(self.refresh)
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        self.refresh()
+        self.timer.start()
+
+    def hideEvent(self, event):
+        self.timer.stop()
+        super().hideEvent(event)
+
+    def refresh(self):
+        now = monotonic()
+        store = self.owner.manual_awareness
+        history = self.owner.hud_history
+        self.ship.setText(history.ship or 'Session only')
+        fresh = store.fresh(now)
+        warnings = store.warnings(now)
+        self.alert_title.setText(f'Warnings · {len(warnings)}')
+        self.alert_title.setStyleSheet('font-weight: bold; color: '+('#ffbf91' if warnings else COLORS['accent']))
+        self.alerts.setText('\n'.join(store.message(row, now) for row in warnings)
+                            or 'No warnings from current reports. Missing readings cannot establish safety.')
+        rates = []
+        for index, field in enumerate(FIELDS):
+            bar, age, trace, delta = self.rows[field]
+            if field in fresh:
+                value, elapsed = fresh[field]
+                bar.setValue(round(value))
+                bar.setFormat(f'{value:g}%')
+                age.setText(f'{int(elapsed)} s')
+            else:
+                bar.setValue(0)
+                bar.setFormat('Expired' if field in store.values else 'Unknown')
+                age.setText('—')
+            estimate = store.estimate(field, now)
+            if estimate and not estimate.approaching:
+                rates.append(estimate.describe(LABELS[field]))
+            series = tuple(values[index] for _, values in history.entries)
+            trace.set_values(series)
+            known = [x for x in series if x is not None]
+            change = '—' if not known else f'{known[0]}%'
+            if len(known)>1:
+                change += f' → {known[-1]}% ({known[-1]-known[0]:+d} pp)'
+            delta.setText(change)
+        self.caption.setText(f'{len(history.entries)} confirmed screenshot reviews · 0–100% by review order · '
+                             'Gaps mean no reading. Changes are in percentage points (pp).')
+        atmosphere = fresh.get('environment_breathable')
+        self.atmosphere.setText('Atmosphere · '+('Unknown or expired' if atmosphere is None else
+            ('Breathable' if atmosphere[0] else 'Non-breathable')+f' · {int(atmosphere[1])} s ago'))
+        self.rates.setText('\n'.join(rates))
+        self.rates.setVisible(bool(rates))

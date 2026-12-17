@@ -108,3 +108,5 @@ Validate ship-scoped HUD profiles, legacy shared regions and automatic scans.
 Validate per-ship session fuel rates, predictive alerts, freshness and threshold priority.
 
 Verify shield and hull forecasts, recovery, stale readings and measured warning priority.
+
+Verify ship dashboard rendering, expiry, warnings and history isolation on Windows.
