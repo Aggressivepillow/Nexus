@@ -310,7 +310,9 @@ class Window(QWidget):
         button(ol,'Review manual observations and priorities',self.review_manual_readings)
         button(ol,'Screenshot history and trends',lambda:show_history(self,self.hud_history),False)
         button(ol,'Clear current readings and selected history',self.clear_manual_readings)
-        self.manual_alerts=QCheckBox('Announce newly entered condition warnings (session only)');ol.addWidget(self.manual_alerts)
+        self.manual_alerts=QCheckBox('Announce condition and fuel warnings (session only)')
+        self.manual_alerts.setToolTip('Fuel estimates use at least three reports over one minute with two drops. A warning appears when the trend projects 20% within five minutes. Verify in game.')
+        ol.addWidget(self.manual_alerts)
         self.journal_enabled=QCheckBox('Record new recognized game events in local journal (session only)'); self.journal_enabled.setChecked(False);self.journal_enabled.setEnabled(False);ol.addWidget(self.journal_enabled)
         button(ol,'Show session journal',lambda:self.run_command('/journal'))
         self.legacy_overlay_opacity=settings['overlay_opacity']  # preserve old setting without creating a window
@@ -1528,6 +1530,7 @@ class Window(QWidget):
         except OSError:
             QMessageBox.warning(self,'History unavailable','Current readings updated. This review could not be saved to disk.')
         self.review_manual_readings()
+        self.announce_manual_warning()
 
     def enter_manual_reading(self):
         from .manual_awareness import LABELS
@@ -1545,9 +1548,13 @@ class Window(QWidget):
         now=time.monotonic()
         self.manual_awareness.update(field,value,now)
         self.output.appendPlainText(self.manual_awareness.report(now))
+        self.announce_manual_warning()
+
+    def announce_manual_warning(self):
         if self.manual_alerts.isChecked():
-            messages=self.manual_awareness.new_warnings(now)
+            messages=self.manual_awareness.new_warnings(time.monotonic())
             if messages and self.can_speak_notice():self.speak(messages[0])
+
     def review_manual_readings(self):
         self.tabs.setCurrentIndex(0);self.output.appendPlainText(self.manual_awareness.report(time.monotonic()))
     def clear_manual_readings(self):

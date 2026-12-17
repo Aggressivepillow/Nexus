@@ -1,7 +1,8 @@
 """Session-only player-entered HUD readings, never represented as live telemetry."""
 import math
 import re
-from .fuel_advisor import band,guidance
+from .fuel_advisor import FIELDS,band,guidance
+from .fuel_trend import FuelTrend
 from .condition_events import THRESHOLDS
 
 TTL=120
@@ -14,11 +15,13 @@ class ManualAwareness:
     def __init__(self):self.clear()
     def clear(self):
         self.values={};self.announced=set()
+        self.trends={key:FuelTrend() for key in FIELDS}
     def update(self,field,value,now):
         valid_time(now)
         if field not in LABELS:raise ValueError('Unknown reading.')
         if value is None:
             self.values.pop(field,None)
+            if field in self.trends:self.trends[field]=FuelTrend()
             self.announced={k for k in self.announced if k[0]!=field}
             return
         if field=='environment_breathable':
@@ -28,12 +31,18 @@ class ManualAwareness:
         previous=self.values.get(field)
         if previous is None or not 0<=now-previous[1]<=TTL:
             self.announced={k for k in self.announced if k[0]!=field}
+        if field in self.trends:self.trends[field].add(now,value,TTL)
         self.values[field]=(value,now)
         active={(f,level) for _,f,level,_ in self.warnings(now)}
         self.announced.intersection_update(active)
     def fresh(self,now):
         valid_time(now)
         return {k:(v,now-t) for k,(v,t) in self.values.items() if 0<=now-t<=TTL}
+    def estimate(self,field,now):
+        if field in self.trends and field in self.fresh(now):
+            return self.trends[field].estimate()
+        return None
+
     def warnings(self,now):
         result=[]
         for field,(value,age) in self.fresh(now).items():
@@ -43,12 +52,17 @@ class ManualAwareness:
                 level=band(value)
                 if level in ('critical','low'):
                     result.append((1 if level=='critical' else 3,field,level,guidance(field)))
+                else:
+                    forecast=self.estimate(field,now)
+                    if forecast and forecast.approaching:
+                        result.append((5,field,'forecast',forecast.describe(LABELS[field])))
             elif field in THRESHOLDS and value<=THRESHOLDS[field]:
                 result.append((2 if field=='hull_pct' else 4,field,'low','Verify condition and consider repair or recovery before continuing.'))
         return tuple(sorted(result))
     def message(self,row,now):
         _,field,level,advice=row
         value,age=self.fresh(now)[field]
+        if level=='forecast':return f'{advice} Last report {age:.0f}s ago.'
         reading='non-breathable' if field=='environment_breathable' else f'{value:g}%'
         return f'Player-reported {LABELS[field]}: {reading}, entered {age:.0f} seconds ago. {advice}'
     def new_warnings(self,now):
@@ -66,6 +80,10 @@ class ManualAwareness:
                 v,age=fresh[field]
                 reading=('breathable' if v else 'non-breathable') if field=='environment_breathable' else f'{v:g}%'
                 lines.append(f'{label}: {reading}; entered {age:.0f}s ago.')
+        for field in FIELDS:
+            forecast=self.estimate(field,now)
+            if forecast and not forecast.approaching:
+                lines.append(forecast.describe(LABELS[field]))
         lines.extend(self.message(row,now) for row in self.warnings(now))
         lines.append('Missing or non-warning readings do not establish safety. No automatic game actions.')
         return '\n'.join(lines)
@@ -89,6 +107,9 @@ def voice_response(store,text,now):
         lines=[f'Player-reported {LABELS[field]} recorded: {reading}. Expires in 120 seconds.']
         warnings=store.warnings(now)
         if warnings:lines.append(store.message(warnings[0],now))
+        forecast=store.estimate(field,now)
+        if forecast and (not warnings or warnings[0][1:3]!=(field,'forecast')):
+            lines.append(forecast.describe(LABELS[field]))
         return ' '.join(lines)
     if isinstance(text,str) and text.strip().casefold().rstrip('?! .') in ('report ship status','what is my reported ship status','what are my current priorities'):
         return store.report(now)
