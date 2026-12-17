@@ -118,3 +118,64 @@ class ShipStatusTests(unittest.TestCase):
             panel.close()
             self.assertFalse(panel.timer.isActive())
             owner.close()
+
+    def test_saved_views_and_screen_recovery(self):
+        os.environ.setdefault('QT_QPA_PLATFORM','offscreen')
+        from PySide6.QtWidgets import QApplication, QWidget
+        from PySide6.QtCore import Qt, QSettings
+        from sc_copilot.ship_status import ShipStatus
+        from sc_copilot.manual_awareness import ManualAwareness
+        from sc_copilot.hud_history import HudHistory
+        app=QApplication.instance() or QApplication([])
+        owner=QWidget()
+        owner.choose_history_ship=lambda:None
+        owner.enter_manual_reading=lambda:None
+        owner.hud_history=HudHistory()
+        owner.manual_awareness=ManualAwareness()
+        with tempfile.TemporaryDirectory() as d:
+            path=Path(d)/'ship-status.ini'
+            panel=ShipStatus(owner,path)
+            try:
+                panel.show()
+                app.processEvents()
+                panel.opacity_input.setValue(85)
+                panel.toggle.click()
+                app.processEvents()
+                self.assertEqual(panel.opacity_input.value(),100)
+                panel.opacity_input.setValue(60)
+                panel.resize(410,450)
+                panel.place('Top left')
+                app.processEvents()
+                left=panel.x()
+                panel.place('Bottom right')
+                app.processEvents()
+                self.assertGreater(panel.x(),left)
+                panel.close()
+                self.assertTrue(path.is_file())
+                panel=ShipStatus(owner,path)
+                panel.show()
+                app.processEvents()
+                self.assertTrue(panel.compact)
+                self.assertTrue(panel.windowFlags() & Qt.WindowType.WindowStaysOnTopHint)
+                self.assertEqual(panel.opacity_input.value(),60)
+                self.assertEqual(panel.width(),410)
+                self.assertGreater(panel.x(),left)
+                panel.move(-30000,-30000)
+                panel.ensure_reachable()
+                app.processEvents()
+                self.assertTrue(panel.screen().availableGeometry().contains(panel.frameGeometry().center()))
+                panel.toggle.click()
+                self.assertEqual(panel.opacity_input.value(),85)
+                panel.reset_view()
+                self.assertEqual(panel.opacity_input.value(),100)
+                panel.close()
+                settings=QSettings(str(path),QSettings.Format.IniFormat)
+                settings.setValue('full/opacity','bad')
+                settings.setValue('full/geometry','invalid')
+                settings.sync()
+                panel=ShipStatus(owner,path)
+                self.assertFalse(panel.compact)
+                self.assertEqual(panel.opacity_input.value(),100)
+            finally:
+                panel.close()
+                owner.close()

@@ -1,14 +1,15 @@
 """Read-only HUD overview. Historical samples never supply current readings."""
 from time import monotonic
 
-from PySide6.QtCore import Qt, QPointF, QTimer
-from PySide6.QtGui import QColor, QPainter, QPen
+from PySide6.QtCore import Qt, QPointF, QTimer, QSettings, QByteArray
+from PySide6.QtGui import QColor, QPainter, QPen, QGuiApplication
 from PySide6.QtWidgets import (QDialog, QGridLayout, QHBoxLayout, QLabel, QProgressBar,
-                               QPushButton, QScrollArea, QVBoxLayout, QWidget)
+                               QPushButton, QMenu, QScrollArea, QVBoxLayout, QWidget)
 
 from .hud_history import FIELDS, show_history
 from .manual_awareness import LABELS, TTL
 from .theme import COLORS
+from .wheel_guard import PageIntegerSpinBox
 
 
 def label(text='', heading=False):
@@ -57,11 +58,27 @@ class Trace(QWidget):
 
 
 class ShipStatus(QDialog):
-    def __init__(self, owner):
+    def __init__(self, owner, settings_path=None):
         super().__init__(owner)
         self.owner = owner
         self.compact = False
+        self.settings = (QSettings(str(settings_path), QSettings.Format.IniFormat)
+                         if settings_path is not None else None)
         self.saved_geometry = {}
+        self.opacity = {False: 100, True: 100}
+        self.switching = False
+        if self.settings is not None:
+            for compact, key in ((False, 'full'), (True, 'compact')):
+                geometry = self.settings.value(key+'/geometry')
+                if isinstance(geometry, QByteArray) and 0 < geometry.size() <= 4096:
+                    self.saved_geometry[compact] = geometry
+                try:
+                    amount = int(self.settings.value(key+'/opacity', 100))
+                    if 40 <= amount <= 100:
+                        self.opacity[compact] = amount
+                except (TypeError, ValueError, OverflowError):
+                    pass
+            self.compact = self.settings.value('mode') == 'compact'
         self.full_only = []
         self.setWindowTitle('Ship status')
         self.resize(950, 620)
@@ -113,6 +130,26 @@ class ShipStatus(QDialog):
         self.rates = label()
         body.addWidget(self.rates)
         body.addStretch()
+        options = QHBoxLayout()
+        layout.addLayout(options)
+        position = QPushButton('Position')
+        position.setAutoDefault(False)
+        menu = QMenu(position)
+        for name in ('Top left', 'Top right', 'Bottom left', 'Bottom right', 'Center'):
+            menu.addAction(name).triggered.connect(lambda checked=False, corner=name: self.place(corner))
+        menu.addSeparator()
+        menu.addAction('Reset this view').triggered.connect(self.reset_view)
+        position.setMenu(menu)
+        options.addWidget(position)
+        options.addStretch()
+        options.addWidget(QLabel('Opacity'))
+        self.opacity_input = PageIntegerSpinBox()
+        self.opacity_input.setRange(40, 100)
+        self.opacity_input.setSuffix('%')
+        self.opacity_input.setSingleStep(5)
+        self.opacity_input.setAccessibleName('Dashboard opacity')
+        self.opacity_input.valueChanged.connect(self.set_opacity)
+        options.addWidget(self.opacity_input)
         actions = QHBoxLayout()
         layout.addLayout(actions)
         self.toggle = QPushButton('Compact · always on top')
@@ -133,10 +170,69 @@ class ShipStatus(QDialog):
         self.timer.setInterval(1000)
         self.timer.timeout.connect(self.refresh)
 
+        self.apply_view()
+
+    def set_opacity(self, value):
+        self.opacity[self.compact] = value
+        self.setWindowOpacity(value/100)
+
+    def remember(self):
+        if not self.isMinimized():
+            self.saved_geometry[self.compact] = self.saveGeometry()
+        if self.settings is None:
+            return
+        key = 'compact' if self.compact else 'full'
+        self.settings.setValue('mode', key)
+        self.settings.setValue(key+'/opacity', self.opacity[self.compact])
+        if self.compact in self.saved_geometry:
+            self.settings.setValue(key+'/geometry', self.saved_geometry[self.compact])
+        self.settings.sync()
+
+    def place(self, corner):
+        screen = self.screen() or QGuiApplication.primaryScreen()
+        if not screen:
+            return
+        if self.isMaximized():
+            self.showNormal()
+        area = screen.availableGeometry().adjusted(10,10,-10,-10)
+        frame = self.frameGeometry()
+        dx = max(0, area.width()-frame.width())
+        dy = max(0, area.height()-frame.height())
+        x = dx//2 if corner == 'Center' else dx if corner.endswith('right') else 0
+        y = dy//2 if corner == 'Center' else dy if corner.startswith('Bottom') else 0
+        self.move(area.x()+x, area.y()+y)
+
+    def ensure_reachable(self):
+        if self.isMinimized() or self.isMaximized():
+            return
+        frame = self.frameGeometry()
+        title = frame.adjusted(0, 0, 0, 24-frame.height())
+        for screen in QGuiApplication.screens():
+            overlap = title.intersected(screen.availableGeometry())
+            if overlap.width() >= 80 and overlap.height() >= 12:
+                return
+        self.place('Center')
+
+    def reset_view(self):
+        self.showNormal()
+        self.opacity_input.setValue(100)
+        self.resize(*((390, 430) if self.compact else (950, 620)))
+        self.place('Center')
+
     def toggle_compact(self):
-        self.saved_geometry[self.compact] = self.saveGeometry()
+        self.remember()
+        self.switching = True
+        try:
+            self.compact = not self.compact
+            self.apply_view()
+            self.showNormal()
+        finally:
+            self.switching = False
+        self.remember()
+        self.refresh()
+
+    def apply_view(self):
         position = self.pos()
-        self.compact = not self.compact
         self.toggle.setText('Full dashboard' if self.compact else 'Compact · always on top')
         self.setWindowTitle('Ship status · Pinned' if self.compact else 'Ship status')
         for widget in self.full_only:
@@ -148,16 +244,16 @@ class ShipStatus(QDialog):
         self.note.setText(f'Confirmed reports · expire after {TTL}s' if self.compact else
                           f'Player reports expire after {TTL} seconds. Verify conditions in game.')
         self.layout().activate()
-        # Changing native window flags hides a Qt window. Only this user action reopens it.
+        # Applying native flags can hide the window during a view change.
         self.setWindowFlag(Qt.WindowType.WindowStaysOnTopHint, self.compact)
-        if self.compact in self.saved_geometry:
-            self.restoreGeometry(self.saved_geometry[self.compact])
-        else:
-            self.resize(390, 430)
-            self.move(position)
+        self.opacity_input.setValue(self.opacity[self.compact])
+        self.setWindowOpacity(self.opacity[self.compact]/100)
+        geometry = self.saved_geometry.get(self.compact)
+        if geometry is None or not self.restoreGeometry(geometry):
+            self.resize(*((390, 430) if self.compact else (950, 620)))
+            if self.switching:
+                self.move(position)
         self.scroll.verticalScrollBar().setValue(0)
-        self.showNormal()
-        self.refresh()
 
     def showEvent(self, event):
         super().showEvent(event)
@@ -166,9 +262,12 @@ class ShipStatus(QDialog):
 
     def hideEvent(self, event):
         self.timer.stop()
+        if not self.switching:
+            self.remember()
         super().hideEvent(event)
 
     def refresh(self):
+        self.ensure_reachable()
         now = monotonic()
         store = self.owner.manual_awareness
         history = self.owner.hud_history

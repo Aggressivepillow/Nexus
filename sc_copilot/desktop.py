@@ -1428,7 +1428,7 @@ class Window(QWidget):
 
     def open_ship_status(self):
         from .ship_status import ShipStatus
-        if self.ship_status is None:self.ship_status=ShipStatus(self)
+        if self.ship_status is None:self.ship_status=ShipStatus(self, DATA/'ship-status.ini')
         self.ship_status.showNormal()
         self.ship_status.raise_()
         self.ship_status.activateWindow()

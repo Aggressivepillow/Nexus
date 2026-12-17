@@ -112,3 +112,5 @@ Verify shield and hull forecasts, recovery, stale readings and measured warning 
 Verify ship dashboard rendering, expiry, warnings and history isolation on Windows.
 
 Verify compact pinned ship status, focus-safe refresh, expiry and restoration.
+
+Verify saved dashboard placement, opacity, compact mode and off-screen recovery.
