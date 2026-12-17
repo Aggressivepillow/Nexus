@@ -3,11 +3,12 @@ from time import monotonic
 
 from PySide6.QtCore import Qt, QPointF, QTimer, QSettings, QByteArray
 from PySide6.QtGui import QColor, QPainter, QPen, QGuiApplication
-from PySide6.QtWidgets import (QDialog, QGridLayout, QHBoxLayout, QLabel, QProgressBar,
+from PySide6.QtWidgets import (QDialog, QDialogButtonBox, QFormLayout, QMessageBox, QGridLayout, QHBoxLayout, QLabel, QProgressBar,
                                QPushButton, QMenu, QScrollArea, QVBoxLayout, QWidget)
 
 from .hud_history import FIELDS, show_history
-from .manual_awareness import LABELS, TTL
+from .manual_awareness import LABELS, TTL, DEFAULT_LIMITS, MIN_LIMITS
+from .fuel_advisor import CRITICAL
 from .theme import COLORS
 from .wheel_guard import PageIntegerSpinBox
 
@@ -141,6 +142,11 @@ class ShipStatus(QDialog):
         menu.addAction('Reset this view').triggered.connect(self.reset_view)
         position.setMenu(menu)
         options.addWidget(position)
+        thresholds = QPushButton('Warnings')
+        thresholds.setToolTip('Set low warning thresholds for all ships')
+        thresholds.setAutoDefault(False)
+        thresholds.clicked.connect(self.edit_thresholds)
+        options.addWidget(thresholds)
         options.addStretch()
         options.addWidget(QLabel('Opacity'))
         self.opacity_input = PageIntegerSpinBox()
@@ -171,6 +177,49 @@ class ShipStatus(QDialog):
         self.timer.timeout.connect(self.refresh)
 
         self.apply_view()
+
+    def edit_thresholds(self):
+        store = self.owner.manual_awareness
+        dialog = QDialog(self)
+        dialog.setWindowTitle('HUD warning thresholds')
+        dialog.resize(420, 300)
+        form = QFormLayout(dialog)
+        form.addRow(label('Warn at or below these percentages for all ships. Forecasts use the same limits. '
+                          f'Critical fuel warnings stay at {CRITICAL}%.'))
+        fields = {}
+        for key in FIELDS:
+            spin = PageIntegerSpinBox()
+            spin.setObjectName(key)
+            spin.setRange(MIN_LIMITS[key], 100)
+            spin.setValue(store.limits[key])
+            spin.setSuffix('%')
+            fields[key] = spin
+            form.addRow(LABELS[key], spin)
+        buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Save | QDialogButtonBox.StandardButton.Cancel)
+        buttons.accepted.connect(dialog.accept)
+        buttons.rejected.connect(dialog.reject)
+        reset = buttons.addButton('Restore defaults', QDialogButtonBox.ButtonRole.ResetRole)
+
+        def restore():
+            for key, spin in fields.items():
+                spin.setValue(DEFAULT_LIMITS[key])
+
+        reset.clicked.connect(restore)
+        form.addRow(buttons)
+        try:
+            if dialog.exec() != QDialog.DialogCode.Accepted:
+                return
+            limits = {key: spin.value() for key, spin in fields.items()}
+            store.set_limits(limits)
+            if self.settings is not None:
+                for key, value in limits.items():
+                    self.settings.setValue('warnings/'+key, value)
+                self.settings.sync()
+                if self.settings.status() != QSettings.Status.NoError:
+                    QMessageBox.warning(self, 'HUD warnings', 'Limits applied for this session. Could not save them to disk.')
+            self.refresh()
+        finally:
+            dialog.deleteLater()
 
     def set_opacity(self, value):
         self.opacity[self.compact] = value
@@ -295,6 +344,7 @@ class ShipStatus(QDialog):
         rates = []
         for index, field in enumerate(FIELDS):
             bar, age, trace, delta = self.rows[field]
+            bar.setToolTip(f'Low warning at {store.limits[field]}% or below')
             if field in fresh:
                 value, elapsed = fresh[field]
                 bar.setValue(round(value))

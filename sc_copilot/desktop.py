@@ -278,13 +278,14 @@ class Window(QWidget):
         from .notice_policy import NoticeSpeechGate
         self.notice_speech_gate=NoticeSpeechGate()
         self.local_reminders.toggled.connect(self.toggle_local_reminders)
-        from .manual_awareness import ManualAwareness
+        from .manual_awareness import ManualAwareness,load_limits
         from .hud_history import HudHistory, show_history
         self.ship_status=None
         self.session_history=HudHistory()
         self.hud_history=self.session_history
         self.ship_button=button(ol,'HUD ship · Session only',self.choose_history_ship,False)
-        self.manual_awareness=ManualAwareness()
+        self.manual_awareness=ManualAwareness(load_limits(
+            QSettings(str(DATA/'ship-status.ini'),QSettings.Format.IniFormat)))
         ol.addWidget(QLabel('Operating mode (this session)'))
         self.operating_mode=PageComboBox()
         self.operating_mode.addItems(['Standalone','Assisted','Connected — unavailable'])
@@ -313,8 +314,8 @@ class Window(QWidget):
         button(ol,'Screenshot history and trends',lambda:show_history(self,self.hud_history),False)
         button(ol,'Clear current readings and selected history',self.clear_manual_readings)
         self.manual_alerts=QCheckBox('Announce condition and fuel warnings (session only)')
-        self.manual_alerts.setToolTip('Three falling reports over at least 10 seconds can warn of 25% shields or 50% hull within a minute. Keep gaps within 30 seconds.\n'
-                                      'Fuel estimates use at least three reports over one minute with two drops. A warning appears when the trend projects 20% within five minutes. Verify in game.')
+        self.manual_alerts.setToolTip('Three falling reports over at least 10 seconds can warn of a shield or hull threshold crossing within a minute. Keep gaps within 30 seconds.\n'
+                                      'Fuel estimates use at least three reports over one minute with two drops. A warning appears when the trend projects your fuel limit within five minutes. Set limits in Ship status. Verify in game.')
         ol.addWidget(self.manual_alerts)
         self.journal_enabled=QCheckBox('Record new recognized game events in local journal (session only)'); self.journal_enabled.setChecked(False);self.journal_enabled.setEnabled(False);ol.addWidget(self.journal_enabled)
         button(ol,'Show session journal',lambda:self.run_command('/journal'))

@@ -1,10 +1,25 @@
 """Session-only player-entered HUD readings, never represented as live telemetry."""
 import math
 import re
-from .fuel_advisor import FIELDS,band,guidance
+from .fuel_advisor import FIELDS,LOW,CRITICAL,band,guidance
 from .fuel_trend import FuelTrend
 from .hud_decline import ConditionTrend
 from .condition_events import THRESHOLDS
+
+DEFAULT_LIMITS={**THRESHOLDS, **dict.fromkeys(FIELDS,LOW)}
+MIN_LIMITS={key:CRITICAL+1 if key in FIELDS else 1 for key in DEFAULT_LIMITS}
+
+
+def load_limits(settings):
+    limits=DEFAULT_LIMITS.copy()
+    for field in limits:
+        raw=settings.value('warnings/'+field)
+        if isinstance(raw,str) and raw.isascii() and raw.isdigit() and len(raw)<=3:
+            raw=int(raw)
+        if type(raw) is int and MIN_LIMITS[field]<=raw<=100:
+            limits[field]=raw
+    return limits
+
 
 TTL=120
 LABELS={'shield_pct':'Shield','hull_pct':'Hull','hydrogen_fuel_pct':'Hydrogen fuel','quantum_fuel_pct':'Quantum fuel','environment_breathable':'Atmosphere'}
@@ -13,18 +28,33 @@ def valid_time(now):
     if type(now) not in (int,float) or not math.isfinite(now) or now<0:raise ValueError('Invalid observation time.')
 
 class ManualAwareness:
-    def __init__(self):self.clear()
+    def __init__(self,limits=None):
+        self.limits=DEFAULT_LIMITS.copy()
+        self.clear()
+        if limits is not None:self.set_limits(limits)
+
+    def set_limits(self,limits):
+        if limits.keys()!=DEFAULT_LIMITS.keys() or any(
+                type(v) is not int or not MIN_LIMITS[k]<=v<=100 for k,v in limits.items()):
+            raise ValueError('Invalid HUD thresholds.')
+        changed={k for k in limits if limits[k]!=self.limits[k]}
+        self.limits=limits.copy()
+        for key,trend in self.conditions.items():
+            trend.threshold=self.limits[key]
+        self.announced={pair for pair in self.announced if pair[0] not in changed}
+
+
     def clear(self):
         self.values={};self.announced=set()
         self.trends={key:FuelTrend() for key in FIELDS}
-        self.conditions={key:ConditionTrend(limit) for key,limit in THRESHOLDS.items()}
+        self.conditions={key:ConditionTrend(self.limits[key]) for key in THRESHOLDS}
     def update(self,field,value,now):
         valid_time(now)
         if field not in LABELS:raise ValueError('Unknown reading.')
         if value is None:
             self.values.pop(field,None)
             if field in self.trends:self.trends[field]=FuelTrend()
-            if field in self.conditions:self.conditions[field]=ConditionTrend(THRESHOLDS[field])
+            if field in self.conditions:self.conditions[field]=ConditionTrend(self.limits[field])
             self.announced={k for k in self.announced if k[0]!=field}
             return
         if field=='environment_breathable':
@@ -46,7 +76,7 @@ class ManualAwareness:
         if field in self.conditions:
             return self.conditions[field].estimate(now)
         if field in self.trends and field in self.fresh(now):
-            return self.trends[field].estimate()
+            return self.trends[field].estimate(self.limits[field])
         return None
 
     def warnings(self,now):
@@ -55,14 +85,14 @@ class ManualAwareness:
             if field=='environment_breathable' and value is False:
                 result.append((0,field,'nonbreathable','Check suit, oxygen and return access in game.'))
             elif field in ('hydrogen_fuel_pct','quantum_fuel_pct'):
-                level=band(value)
+                level=band(value,self.limits[field])
                 if level in ('critical','low'):
                     result.append((1 if level=='critical' else 3,field,level,guidance(field)))
                 else:
                     forecast=self.estimate(field,now)
                     if forecast and forecast.approaching:
                         result.append((7,field,'forecast',forecast.describe(LABELS[field])))
-            elif field in THRESHOLDS and value<=THRESHOLDS[field]:
+            elif field in THRESHOLDS and value<=self.limits[field]:
                 result.append((2 if field=='hull_pct' else 4,field,'low','Verify condition and consider repair or recovery before continuing.'))
             elif field in THRESHOLDS:
                 forecast=self.estimate(field,now)

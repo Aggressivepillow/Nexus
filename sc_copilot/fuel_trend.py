@@ -13,6 +13,7 @@ WARN_MINUTES = 5
 class Estimate:
     rate: float
     minutes_to_low: float
+    threshold: int = LOW
 
     @property
     def approaching(self):
@@ -22,7 +23,7 @@ class Estimate:
         text = f'{label} estimated use {self.rate:.1f} percentage points/min.'
         if self.approaching:
             interval = 'under a minute' if self.minutes_to_low < 1 else f'about {self.minutes_to_low:.1f} min'
-            text += (f' Low fuel warning. At this pace, {LOW}% in {interval} from the last report.'
+            text += (f' Low fuel warning. At this pace, {self.threshold}% in {interval} from the last report.'
                      ' Check the gauge and plan a refuel.')
         return text
 
@@ -40,7 +41,7 @@ class FuelTrend:
             self.samples.popleft()
         self.samples.append((now, value))
 
-    def estimate(self):
+    def estimate(self, threshold=LOW):
         if len(self.samples) < 3:
             return None
         start, initial = self.samples[0]
@@ -52,4 +53,4 @@ class FuelTrend:
         if len({value for _, value in self.samples}) < 3 or initial-latest < 2:
             return None
         rate = (initial-latest)*60/span
-        return Estimate(rate, max(0, latest-LOW)/rate)
+        return Estimate(rate, max(0, latest-threshold)/rate, threshold)

@@ -10,10 +10,10 @@ CRITICAL=10
 RECOVERY=25
 COOLDOWN=60
 
-def band(v):
+def band(v, low=LOW):
     if type(v) not in (int,float) or not math.isfinite(v) or not 0<=v<=100:return None
     if v<=CRITICAL:return 'critical'
-    if v<=LOW:return 'low'
+    if v<=low:return 'low'
     return 'above threshold'
 
 def guidance(field):
