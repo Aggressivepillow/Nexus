@@ -110,3 +110,5 @@ Validate per-ship session fuel rates, predictive alerts, freshness and threshold
 Verify shield and hull forecasts, recovery, stale readings and measured warning priority.
 
 Verify ship dashboard rendering, expiry, warnings and history isolation on Windows.
+
+Verify compact pinned ship status, focus-safe refresh, expiry and restoration.

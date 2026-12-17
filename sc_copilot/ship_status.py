@@ -60,10 +60,13 @@ class ShipStatus(QDialog):
     def __init__(self, owner):
         super().__init__(owner)
         self.owner = owner
+        self.compact = False
+        self.saved_geometry = {}
+        self.full_only = []
         self.setWindowTitle('Ship status')
         self.resize(950, 620)
         layout = QVBoxLayout(self)
-        scroll = QScrollArea()
+        scroll = self.scroll = QScrollArea()
         scroll.setWidgetResizable(True)
         layout.addWidget(scroll)
         content = QWidget()
@@ -73,17 +76,21 @@ class ShipStatus(QDialog):
         self.ship = label()
         self.ship.setStyleSheet('font-size: 21px; color: #c6b1e4; font-weight: bold;')
         body.addWidget(self.ship)
-        body.addWidget(label(f'Player reports expire after {TTL} seconds. Verify conditions in game.'))
+        self.note = label(f'Player reports expire after {TTL} seconds. Verify conditions in game.')
+        body.addWidget(self.note)
         self.alert_title = label('', True)
         self.alerts = label()
         body.addWidget(self.alert_title)
         body.addWidget(self.alerts)
-        grid = QGridLayout()
+        grid = self.grid = QGridLayout()
         grid.setHorizontalSpacing(16)
         grid.setVerticalSpacing(10)
         body.addLayout(grid)
         for col, text in enumerate(('System', 'Current report', 'Age', 'Review history', 'First → last')):
-            grid.addWidget(label(text, True), 0, col)
+            heading = label(text, True)
+            grid.addWidget(heading, 0, col)
+            if col >= 3:
+                self.full_only.append(heading)
         grid.setColumnStretch(1, 3)
         grid.setColumnStretch(3, 4)
         grid.setColumnStretch(4, 2)
@@ -95,10 +102,12 @@ class ShipStatus(QDialog):
             bar.setAccessibleName(LABELS[field])
             age, trace, delta = label(), Trace(), label()
             self.rows[field] = bar, age, trace, delta
+            self.full_only.extend((trace, delta))
             for col, widget in enumerate((label(LABELS[field]), bar, age, trace, delta)):
                 grid.addWidget(widget, row, col)
         self.caption = label()
         body.addWidget(self.caption)
+        self.full_only.append(self.caption)
         self.atmosphere = label()
         body.addWidget(self.atmosphere)
         self.rates = label()
@@ -106,6 +115,10 @@ class ShipStatus(QDialog):
         body.addStretch()
         actions = QHBoxLayout()
         layout.addLayout(actions)
+        self.toggle = QPushButton('Compact · always on top')
+        self.toggle.setAutoDefault(False)
+        self.toggle.clicked.connect(self.toggle_compact)
+        actions.addWidget(self.toggle)
         for text, action in [('Select ship', owner.choose_history_ship),
                              ('Enter reading', owner.enter_manual_reading),
                              ('Review history', lambda: show_history(self, owner.hud_history)),
@@ -114,9 +127,37 @@ class ShipStatus(QDialog):
             button.setAutoDefault(False)
             button.clicked.connect(action)
             actions.addWidget(button)
+            if text != 'Close':
+                self.full_only.append(button)
         self.timer = QTimer(self)
         self.timer.setInterval(1000)
         self.timer.timeout.connect(self.refresh)
+
+    def toggle_compact(self):
+        self.saved_geometry[self.compact] = self.saveGeometry()
+        position = self.pos()
+        self.compact = not self.compact
+        self.toggle.setText('Full dashboard' if self.compact else 'Compact · always on top')
+        self.setWindowTitle('Ship status · Pinned' if self.compact else 'Ship status')
+        for widget in self.full_only:
+            widget.setVisible(not self.compact)
+        self.grid.setColumnStretch(3, 0 if self.compact else 4)
+        self.grid.setColumnStretch(4, 0 if self.compact else 2)
+        self.grid.setHorizontalSpacing(8 if self.compact else 16)
+        self.grid.setVerticalSpacing(6 if self.compact else 10)
+        self.note.setText(f'Confirmed reports · expire after {TTL}s' if self.compact else
+                          f'Player reports expire after {TTL} seconds. Verify conditions in game.')
+        self.layout().activate()
+        # Changing native window flags hides a Qt window. Only this user action reopens it.
+        self.setWindowFlag(Qt.WindowType.WindowStaysOnTopHint, self.compact)
+        if self.compact in self.saved_geometry:
+            self.restoreGeometry(self.saved_geometry[self.compact])
+        else:
+            self.resize(390, 430)
+            self.move(position)
+        self.scroll.verticalScrollBar().setValue(0)
+        self.showNormal()
+        self.refresh()
 
     def showEvent(self, event):
         super().showEvent(event)
@@ -136,8 +177,22 @@ class ShipStatus(QDialog):
         warnings = store.warnings(now)
         self.alert_title.setText(f'Warnings · {len(warnings)}')
         self.alert_title.setStyleSheet('font-weight: bold; color: '+('#ffbf91' if warnings else COLORS['accent']))
-        self.alerts.setText('\n'.join(store.message(row, now) for row in warnings)
+        details = ('\n'.join(store.message(row, now) for row in warnings)
                             or 'No warnings from current reports. Missing readings cannot establish safety.')
+        if self.compact:
+            brief = []
+            for _, key, level, _ in warnings:
+                if level == 'forecast':
+                    brief.append(f'{LABELS[key]} falling toward low')
+                elif level == 'nonbreathable':
+                    brief.append('Atmosphere non-breathable')
+                else:
+                    brief.append(f'{LABELS[key]} {level}')
+            self.alerts.setToolTip(details)
+            self.alerts.setText('  •  '.join(brief) or 'No warnings from current reports.')
+        else:
+            self.alerts.setToolTip('')
+            self.alerts.setText(details)
         rates = []
         for index, field in enumerate(FIELDS):
             bar, age, trace, delta = self.rows[field]
@@ -150,6 +205,8 @@ class ShipStatus(QDialog):
                 bar.setValue(0)
                 bar.setFormat('Expired' if field in store.values else 'Unknown')
                 age.setText('—')
+            if self.compact:
+                continue
             estimate = store.estimate(field, now)
             if estimate and not estimate.approaching:
                 rates.append(estimate.describe(LABELS[field]))

@@ -61,3 +61,60 @@ class ShipStatusTests(unittest.TestCase):
             panel.close()
             self.assertFalse(panel.timer.isActive())
             owner.close()
+
+    def test_compact_roundtrip(self):
+        os.environ.setdefault('QT_QPA_PLATFORM','offscreen')
+        from PySide6.QtWidgets import QApplication, QWidget
+        from PySide6.QtCore import Qt
+        from sc_copilot.ship_status import ShipStatus
+        from sc_copilot.manual_awareness import ManualAwareness
+        from sc_copilot.hud_history import HudHistory
+        app=QApplication.instance() or QApplication([])
+        owner=QWidget()
+        owner.choose_history_ship=lambda:None
+        owner.enter_manual_reading=lambda:None
+        owner.hud_history=HudHistory()
+        owner.manual_awareness=store=ManualAwareness()
+        for stamp in (0,5,10):
+            store.update('shield_pct',60-stamp,stamp)
+        store.update('hull_pct',0,10)
+        panel=ShipStatus(owner)
+        flag=Qt.WindowType.WindowStaysOnTopHint
+        try:
+            with patch('sc_copilot.ship_status.monotonic',return_value=10):
+                panel.show()
+                app.processEvents()
+                width=panel.width()
+                self.assertFalse(panel.windowFlags() & flag)
+                panel.toggle.click()
+                app.processEvents()
+                self.assertTrue(panel.windowFlags() & flag)
+                self.assertLess(panel.width(),width)
+                self.assertTrue(panel.timer.isActive())
+                self.assertTrue(panel.caption.isHidden())
+                self.assertIn('Hull low',panel.alerts.text())
+                self.assertIn('Shield falling',panel.alerts.text())
+                self.assertIn('25%',panel.alerts.toolTip())
+                bar,age,trace,_=panel.rows['shield_pct']
+                self.assertTrue(trace.isHidden())
+                self.assertEqual(bar.text(),'50%')
+                self.assertEqual(age.text(),'0 s')
+                self.assertFalse(panel.grab().isNull())
+            with patch('sc_copilot.ship_status.monotonic',return_value=131):
+                with patch.object(panel,'activateWindow') as activate,patch.object(panel,'raise_') as promote:
+                    panel.refresh()
+                    activate.assert_not_called()
+                    promote.assert_not_called()
+                self.assertEqual(bar.text(),'Expired')
+                self.assertIn('No warnings',panel.alerts.text())
+                panel.toggle.click()
+                app.processEvents()
+                self.assertFalse(panel.windowFlags() & flag)
+                self.assertFalse(trace.isHidden())
+                self.assertTrue(panel.timer.isActive())
+                panel.toggle.click()
+                self.assertTrue(panel.windowFlags() & flag)
+        finally:
+            panel.close()
+            self.assertFalse(panel.timer.isActive())
+            owner.close()
