@@ -54,6 +54,8 @@ def background_allowed(text,warnings,*,assisted):
     phrase=normalized(text)
     if warnings or assisted or not phrase:return False
     from .manual_awareness import voice_reading
+    from .ship_voice import parse
+    if parse(text):return True
     if phrase in PHRASES or phrase in ALIASES or phrase in DIRECTIONAL or voice_reading(text) is not None or phrase=='report ship status':return True
     # Deliberate questions only. No slash commands, imperative or compound action requests.
     return bool(re.match(r'^(?:what|which|where|when|why|how|is|are|does|do|can|could|should|would)\s',phrase)) and not any(c in phrase for c in ('/',';','|'))

@@ -1425,7 +1425,7 @@ class Window(QWidget):
         if not assisted:self.stop_screenshot_watch()
         self.mode_note.setText(('Review a PNG or JPEG and confirm HUD readings locally. ' if assisted else
                                 'Local knowledge and manual HUD readings. ') +
-                               'Voice example: report shields 40 percent. Live game telemetry is disabled.')
+                               'Try “report shields 40 percent”, “use combat warning preset” or “report ship status”. Live game telemetry is disabled.')
 
     def open_ship_status(self):
         from .ship_status import ShipStatus
@@ -2596,7 +2596,24 @@ class Window(QWidget):
         reviewed=self.review_voice_text(text,token=token)
         if reviewed and warnings:self.voice_status.setText('Recognition uncertain: '+', '.join(warnings)+'. Review before sending.')
 
+    def hud_command(self,text):
+        from .manual_awareness import voice_response
+        from .ship_voice import parse,respond
+        command=parse(text)
+        if command is None:
+            return voice_response(self.manual_awareness,text,time.monotonic())
+        if command[0]=='set' and QApplication.activeModalWidget() is not None:
+            return 'Close the open dialog before changing warning presets.'
+        settings=QSettings(str(DATA/'ship-status.ini'),QSettings.Format.IniFormat)
+        return respond(command,self.manual_awareness,self.hud_history.ship,settings,
+                       DATA/'hud-history.sqlite3',time.monotonic())
+
     def practice_voice_command(self):
+        from .ship_voice import parse
+        if parse(self.command_practice.text()):
+            self.command_practice_result.setText('HUD command recognized. Practice only. Settings unchanged.')
+            self.command_practice_result.fit_height()
+            return
         from .game_input_policy import preview
         keys={phrase:field.text() for phrase,field in self.voice_command_keys.items()}
         self.command_practice_result.setText(preview(self.command_practice.text(),keys) or 'No exact command matched. No input sent.')
@@ -2613,8 +2630,7 @@ class Window(QWidget):
         if origin=='followup' and not question_allowed(text):return
         if self.closing or not self.background_authorized(origin) or self.worker is not None or self.question.text().strip() or not background_allowed(text,(),assisted=False):return
         keys={phrase:field.text() for phrase,field in self.voice_command_keys.items()}
-        from .manual_awareness import voice_response
-        result=voice_response(self.manual_awareness,text,time.monotonic()) if origin!='followup' else None
+        result=self.hud_command(text) if origin!='followup' else None
         if result is None and origin!='followup':result=preview(text,keys)
         if result is not None:
             self.output.appendPlainText('Voice command: '+text+'\n'+result)
@@ -3020,8 +3036,7 @@ class Window(QWidget):
         q=self.question.text().strip()
         if not q: return
         from .game_input_policy import preview
-        from .manual_awareness import voice_response
-        command_preview=voice_response(self.manual_awareness,q,time.monotonic())
+        command_preview=self.hud_command(q)
         if command_preview is None:command_preview=preview(q,{phrase:field.text() for phrase,field in self.voice_command_keys.items()})
         if command_preview is not None:
             self.question.clear();self.output.appendPlainText('\nYou: '+q);self.show_reply(command_preview);return
