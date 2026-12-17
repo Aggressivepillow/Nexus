@@ -84,3 +84,5 @@ Verify disk-backed Wiki page revalidation, restart persistence and local coverag
 Validate offline coverage by version, gap-first detail batches and verified progress scheduling.
 
 Validate offline knowledge dashboard, session modes and user-selected screenshot review.
+
+Validate offline HUD OCR, confidence filtering and explicit screenshot reading confirmation.

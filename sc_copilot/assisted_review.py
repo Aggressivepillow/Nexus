@@ -1,5 +1,9 @@
 """User-selected local screenshot review. No capture or automated game access."""
+import os
 from pathlib import Path
+from .hud_ocr import suggestions, LIMIT
+from PySide6.QtCore import QProcess, QTimer
+from PySide6.QtWidgets import QPushButton, QHBoxLayout
 from PySide6.QtCore import Qt, QByteArray, QBuffer, QIODevice
 from PySide6.QtGui import QImageReader, QPixmap
 from PySide6.QtWidgets import QDialog, QDialogButtonBox, QLabel, QVBoxLayout, QScrollArea, QFormLayout
@@ -51,6 +55,13 @@ def review(parent,path):
     form=QFormLayout()
     layout.addLayout(form)
     fields={}
+    offers={}
+    engine=Path(os.environ.get('ProgramFiles',r'C:\Program Files'))/'Tesseract-OCR'/'tesseract.exe'
+    available=engine.is_absolute() and engine.is_file()
+    status=QLabel('Reading English labels locally…' if available else
+                  'Manual entry available. Optional OCR needs Tesseract with English data in Program Files/Tesseract-OCR.')
+    status.setWordWrap(True)
+    layout.addWidget(status)
     for key,label in LABELS.items():
         if key=='environment_breathable':
             field=PageComboBox()
@@ -62,7 +73,79 @@ def review(parent,path):
             field.setSuffix('%')
             field.setValue(-1)
         fields[key]=field
-        form.addRow(label,field)
+        row=QHBoxLayout()
+        row.addWidget(field)
+        if key!='environment_breathable':
+            offer=QPushButton()
+            offer.hide()
+            offers[key]=offer
+            row.addWidget(offer)
+        form.addRow(label,row)
+    process=QProcess(dialog)
+    timer=QTimer(dialog)
+    timer.setSingleShot(True)
+    output=bytearray()
+    stopped=False
+
+    def stop():
+        nonlocal stopped
+        stopped=True
+        timer.stop()
+        if process.state()!=QProcess.ProcessState.NotRunning:process.kill()
+
+    def failed(*_):
+        if stopped:return
+        stop()
+        status.setText('OCR unavailable or interrupted. Enter readings manually.')
+
+    def drain():
+        if stopped:return
+        output.extend(bytes(process.readAllStandardOutput()))
+        if len(output)>LIMIT:failed()
+
+    def finished(code,exit_status):
+        if stopped:return
+        timer.stop()
+        drain()
+        if stopped:return
+        if code or exit_status!=QProcess.ExitStatus.NormalExit:
+            failed()
+            return
+        try:found=suggestions(output)
+        except ValueError:
+            failed()
+            return
+        output.clear()
+        status.setText('Check each suggestion against the image. Scores show the lowest word confidence out of 100. Click Use to fill a field, then confirm.' if found else
+                       'No clear labeled percentages found. Enter readings manually.')
+        for key,(value,score) in found.items():
+            offer=offers[key]
+            offer.setText(f'Use {value}%  ·  OCR {score}/100')
+            offer.clicked.connect(lambda checked=False,k=key,v=value:fields[k].setValue(v))
+            offer.show()
+
+    def send_image():
+        if stopped:return
+        buf=QBuffer()
+        buf.open(QIODevice.OpenModeFlag.WriteOnly)
+        if not image.save(buf,'PNG'):
+            failed()
+            return
+        if process.write(buf.data())!=buf.size():
+            failed()
+            return
+        process.closeWriteChannel()
+
+    if available:
+        process.setWorkingDirectory(str(engine.parent))
+        process.setStandardErrorFile(QProcess.nullDevice())
+        process.started.connect(send_image)
+        process.readyReadStandardOutput.connect(drain)
+        process.errorOccurred.connect(failed)
+        process.finished.connect(finished)
+        timer.timeout.connect(failed)
+        timer.start(30000)
+        process.start(str(engine),['stdin','stdout','-l','eng','--psm','11','tsv'])
     buttons=QDialogButtonBox(QDialogButtonBox.StandardButton.Ok|QDialogButtonBox.StandardButton.Cancel)
     buttons.button(QDialogButtonBox.StandardButton.Ok).setText('Confirm current readings')
     buttons.accepted.connect(dialog.accept)
@@ -77,5 +160,7 @@ def review(parent,path):
             elif field.value()>=0:values[key]=field.value()
         return values
     finally:
+        stop()
+        output.clear()
         picture.clear()
         dialog.deleteLater()
