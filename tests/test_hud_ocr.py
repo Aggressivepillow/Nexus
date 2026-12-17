@@ -49,6 +49,11 @@ class OCRTests(unittest.TestCase):
             self.assertTrue(image.save(str(path)))
             def run(dialog):
                 offer=next(b for b in dialog.findChildren(QPushButton) if b.text().startswith('Use 93%'))
+                dialog.findChild(ui.RegionLabel).reset()
+                self.assertTrue(offer.isHidden())
+                self.assertEqual(offer.text(),"")
+                next(b for b in dialog.findChildren(QPushButton) if b.text()=="Rescan").click()
+                self.assertTrue(offer.text().startswith("Use 93%"))
                 if use:offer.click()
                 return result
             with patch.object(ui,'QProcess',Fake),patch.object(QDialog,'exec',run),patch.object(Path,'is_file',return_value=True),patch.dict(os.environ,{'ProgramFiles':d}):

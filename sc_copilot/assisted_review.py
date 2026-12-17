@@ -1,5 +1,9 @@
 """User-selected local screenshot review. No capture or automated game access."""
 import os
+from PySide6.QtCore import QRect, Signal
+from PySide6.QtWidgets import QRubberBand
+from PySide6.QtGui import QImage
+from .hud_contrast import contrast_table
 from pathlib import Path
 from .hud_ocr import suggestions, LIMIT
 from PySide6.QtCore import QProcess, QTimer
@@ -36,6 +40,63 @@ def load_image(path):
     return image
 
 
+class RegionLabel(QLabel):
+    changed=Signal()
+    def __init__(self,image):
+        super().__init__()
+        self.region=image.rect()
+        self.origin=None
+        self.band=QRubberBand(QRubberBand.Shape.Rectangle,self)
+        self.setPixmap(QPixmap.fromImage(image))
+        self.setFixedSize(image.size())
+        self.setCursor(Qt.CursorShape.CrossCursor)
+
+    def mousePressEvent(self,event):
+        if event.button()==Qt.MouseButton.LeftButton:
+            self.origin=event.position().toPoint()
+            self.band.setGeometry(QRect(self.origin,self.origin))
+            self.band.show()
+
+    def mouseMoveEvent(self,event):
+        if self.origin is not None:
+            self.band.setGeometry(QRect(self.origin,event.position().toPoint()).normalized().intersected(self.rect()))
+
+    def mouseReleaseEvent(self,event):
+        if self.origin is None or event.button()!=Qt.MouseButton.LeftButton:return
+        self.mouseMoveEvent(event)
+        self.origin=None
+        region=self.band.geometry()
+        if region.width()>=16 and region.height()>=8:
+            self.region=region
+            self.changed.emit()
+        self.band.setGeometry(self.region)
+        self.band.setVisible(self.region!=self.rect())
+
+    def reset(self):
+        self.origin=None
+        self.region=self.rect()
+        self.band.hide()
+        self.changed.emit()
+
+
+def prepare(image,region,mode):
+    if region.isEmpty() or not image.rect().contains(region):raise ValueError('Invalid selection.')
+    crop=image.copy(region) if region!=image.rect() else image
+    if mode==0:return crop
+    gray=crop.convertToFormat(QImage.Format.Format_Grayscale8)
+    if gray.isNull():raise ValueError('Image conversion failed.')
+    stride=gray.bytesPerLine()
+    raw=bytes(gray.constBits())
+    # Sample visible pixels only, excluding scanline padding.
+    step=max(1,gray.width()//256)
+    sample=b''.join(raw[y*stride:y*stride+gray.width():step] for y in range(0,gray.height(),max(1,gray.height()//256)))
+    pixels=raw.translate(contrast_table(sample,mode==2))
+    result=QImage(pixels,gray.width(),gray.height(),stride,QImage.Format.Format_Grayscale8).copy()
+    if result.width()<=2048 and result.height()<=1024:
+        result=result.scaled(result.width()*2,result.height()*2,Qt.AspectRatioMode.IgnoreAspectRatio,Qt.TransformationMode.SmoothTransformation)
+    return result
+
+
 def review(parent,path):
     image=load_image(path)
     dialog=QDialog(parent)
@@ -45,17 +106,26 @@ def review(parent,path):
     info=QLabel('Enter only readings you can confirm are still current. Blank fields leave prior readings unchanged. Confirmed values expire after 120 seconds.')
     info.setWordWrap(True)
     layout.addWidget(info)
+    controls=QHBoxLayout()
+    layout.addLayout(controls)
+    selection=QLabel('Drag around a label and its percentage')
+    controls.addWidget(selection,1)
+    mode=PageComboBox()
+    mode.addItems(['Original','Boost contrast','Boost and invert'])
+    controls.addWidget(mode)
+    reset=QPushButton('Full image')
+    controls.addWidget(reset)
+    scan=QPushButton('Rescan')
+    controls.addWidget(scan)
     area=QScrollArea()
-    picture=QLabel()
-    pixmap=QPixmap.fromImage(image)
-    picture.setPixmap(pixmap)
-    picture.resize(pixmap.size())
+    picture=RegionLabel(image)
     area.setWidget(picture)
     layout.addWidget(area,1)
     form=QFormLayout()
     layout.addLayout(form)
     fields={}
     offers={}
+    pending={}
     engine=Path(os.environ.get('ProgramFiles',r'C:\Program Files'))/'Tesseract-OCR'/'tesseract.exe'
     available=engine.is_absolute() and engine.is_file()
     status=QLabel('Reading English labels locally…' if available else
@@ -78,74 +148,106 @@ def review(parent,path):
         if key!='environment_breathable':
             offer=QPushButton()
             offer.hide()
+            offer.clicked.connect(lambda checked=False,k=key:fields[k].setValue(pending[k]) if k in pending else None)
             offers[key]=offer
             row.addWidget(offer)
         form.addRow(label,row)
-    process=QProcess(dialog)
-    timer=QTimer(dialog)
-    timer.setSingleShot(True)
-    output=bytearray()
-    stopped=False
+    active=[]
+    def invalidate(*_):
+        while active:active.pop()()
+        pending.clear()
+        for offer in offers.values():
+            offer.hide()
+            offer.setText('')
+        r=picture.region
+        selection.setText('Drag to select · '+str(r.width())+' × '+str(r.height()))
+        if available:status.setText('Rescan to update suggestions. Previously entered fields are retained.')
 
-    def stop():
-        nonlocal stopped
-        stopped=True
-        timer.stop()
-        if process.state()!=QProcess.ProcessState.NotRunning:process.kill()
-
-    def failed(*_):
-        if stopped:return
-        stop()
-        status.setText('OCR unavailable or interrupted. Enter readings manually.')
-
-    def drain():
-        if stopped:return
-        output.extend(bytes(process.readAllStandardOutput()))
-        if len(output)>LIMIT:failed()
-
-    def finished(code,exit_status):
-        if stopped:return
-        timer.stop()
-        drain()
-        if stopped:return
-        if code or exit_status!=QProcess.ExitStatus.NormalExit:
-            failed()
+    def rescan(*_):
+        invalidate()
+        if not available:return
+        status.setText('Reading English labels locally…')
+        try:prepared=prepare(image,picture.region,mode.currentIndex())
+        except (ValueError,MemoryError):
+            status.setText('Cannot prepare this image. Try a smaller selection.')
             return
-        try:found=suggestions(output)
-        except ValueError:
-            failed()
-            return
-        output.clear()
-        status.setText('Check each suggestion against the image. Scores show the lowest word confidence out of 100. Click Use to fill a field, then confirm.' if found else
-                       'No clear labeled percentages found. Enter readings manually.')
-        for key,(value,score) in found.items():
-            offer=offers[key]
-            offer.setText(f'Use {value}%  ·  OCR {score}/100')
-            offer.clicked.connect(lambda checked=False,k=key,v=value:fields[k].setValue(v))
-            offer.show()
+        process=QProcess(dialog)
+        timer=QTimer(dialog)
+        timer.setSingleShot(True)
+        output=bytearray()
+        stopped=False
 
-    def send_image():
-        if stopped:return
-        buf=QBuffer()
-        buf.open(QIODevice.OpenModeFlag.WriteOnly)
-        if not image.save(buf,'PNG'):
-            failed()
-            return
-        if process.write(buf.data())!=buf.size():
-            failed()
-            return
-        process.closeWriteChannel()
+        def stop():
+            nonlocal stopped
+            if stopped:return
+            stopped=True
+            timer.stop()
+            output.clear()
+            if process.state()!=QProcess.ProcessState.NotRunning:process.kill()
+            process.deleteLater()
+            timer.deleteLater()
 
-    if available:
-        process.setWorkingDirectory(str(engine.parent))
-        process.setStandardErrorFile(QProcess.nullDevice())
-        process.started.connect(send_image)
-        process.readyReadStandardOutput.connect(drain)
-        process.errorOccurred.connect(failed)
-        process.finished.connect(finished)
-        timer.timeout.connect(failed)
-        timer.start(30000)
-        process.start(str(engine),['stdin','stdout','-l','eng','--psm','11','tsv'])
+        def failed(*_):
+            if stopped:return
+            stop()
+            status.setText('OCR unavailable or interrupted. Enter readings manually.')
+
+        def drain():
+            if stopped:return
+            output.extend(bytes(process.readAllStandardOutput()))
+            if len(output)>LIMIT:failed()
+
+        def finished(code,exit_status):
+            if stopped:return
+            timer.stop()
+            drain()
+            if stopped:return
+            if code or exit_status!=QProcess.ExitStatus.NormalExit:
+                failed()
+                return
+            try:found=suggestions(output)
+            except ValueError:
+                failed()
+                return
+            output.clear()
+            status.setText('Check each suggestion against the image. Scores show the lowest word confidence out of 100. Click Use to fill a field, then confirm.' if found else
+                           'No clear labeled percentages found. Enter readings manually.')
+            for key,(value,score) in found.items():
+                offer=offers[key]
+                offer.setText(f'Use {value}%  ·  OCR {score}/100')
+                pending[key]=value
+                offer.show()
+            stop()
+
+        def send_image():
+            if stopped:return
+            buf=QBuffer()
+            buf.open(QIODevice.OpenModeFlag.WriteOnly)
+            if not prepared.save(buf,'PNG'):
+                failed()
+                return
+            if process.write(buf.data())!=buf.size():
+                failed()
+                return
+            process.closeWriteChannel()
+
+        if available:
+            active.append(stop)
+            process.setWorkingDirectory(str(engine.parent))
+            process.setStandardErrorFile(QProcess.nullDevice())
+            process.started.connect(send_image)
+            process.readyReadStandardOutput.connect(drain)
+            process.errorOccurred.connect(failed)
+            process.finished.connect(finished)
+            timer.timeout.connect(failed)
+            timer.start(30000)
+            process.start(str(engine),['stdin','stdout','-l','eng','--psm','11','tsv'])
+    picture.changed.connect(invalidate)
+    mode.currentIndexChanged.connect(invalidate)
+    reset.clicked.connect(picture.reset)
+    scan.clicked.connect(rescan)
+    scan.setEnabled(available)
+    if available:rescan()
     buttons=QDialogButtonBox(QDialogButtonBox.StandardButton.Ok|QDialogButtonBox.StandardButton.Cancel)
     buttons.button(QDialogButtonBox.StandardButton.Ok).setText('Confirm current readings')
     buttons.accepted.connect(dialog.accept)
@@ -160,7 +262,6 @@ def review(parent,path):
             elif field.value()>=0:values[key]=field.value()
         return values
     finally:
-        stop()
-        output.clear()
+        invalidate()
         picture.clear()
         dialog.deleteLater()
