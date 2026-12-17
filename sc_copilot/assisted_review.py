@@ -9,7 +9,8 @@ from PySide6.QtWidgets import QRubberBand
 from PySide6.QtGui import QImage
 from .hud_contrast import contrast_table
 from pathlib import Path
-from .hud_ocr import suggestions, LIMIT
+from collections import defaultdict
+from .hud_ocr import collect, resolve, LIMIT
 from PySide6.QtCore import QProcess, QTimer
 from PySide6.QtWidgets import QPushButton, QHBoxLayout
 from PySide6.QtCore import Qt, QByteArray, QBuffer, QIODevice
@@ -87,7 +88,7 @@ class RegionLabel(QLabel):
         self.select_region(self.rect())
 
 
-def profile_controls(layout, picture, mode, area, rescan):
+def profile_controls(layout, picture, mode, area, rescan, scan_all=None):
     store = Profiles(DATA / 'hud-profiles.sqlite3', picture.width(), picture.height())
     row = QHBoxLayout()
     layout.addLayout(row)
@@ -100,6 +101,15 @@ def profile_controls(layout, picture, mode, area, rescan):
     remove_button = QPushButton('Delete')
     for button in (apply_button, save_button, remove_button):
         row.addWidget(button)
+
+    batch = QPushButton('Scan all profiles')
+    batch.setToolTip('Scan every saved region for this resolution using its own contrast setting.')
+    row.addWidget(batch)
+
+    def scan_saved():
+        scan_all([profiles.itemData(i) for i in range(profiles.count())])
+
+    batch.clicked.connect(scan_saved)
 
     def unavailable():
         QMessageBox.warning(picture, 'HUD profiles', 'Cannot access local profiles. Manual selection is still available.')
@@ -115,6 +125,7 @@ def profile_controls(layout, picture, mode, area, rescan):
         if selected is not None:
             profiles.setCurrentText(selected)
         apply_button.setEnabled(bool(profiles.count()))
+        batch.setEnabled(scan_all is not None and profiles.count() > 0)
         remove_button.setEnabled(bool(profiles.count()))
 
     def save():
@@ -237,8 +248,21 @@ def review(parent,path):
             offers[key]=offer
             row.addWidget(offer)
         form.addRow(label,row)
+    cancel=QPushButton('Stop scan')
+    controls.addWidget(cancel)
+    cancel.hide()
     active=[]
+    jobs=[]
+    candidates=defaultdict(dict)
+    advance=QTimer(dialog)
+    advance.setSingleShot(True)
+    total=0
+    failures=0
     def invalidate(*_):
+        advance.stop()
+        jobs.clear()
+        candidates.clear()
+        cancel.hide()
         while active:active.pop()()
         pending.clear()
         for offer in offers.values():
@@ -249,12 +273,49 @@ def review(parent,path):
         if available:status.setText('Rescan to update suggestions. Previously entered fields are retained.')
 
     def rescan(*_):
+        start([(*picture.region.getRect(), mode.currentIndex())])
+
+    def start(regions):
+        nonlocal total, failures
         invalidate()
-        if not available:return
-        status.setText('Reading English labels locally…')
-        try:prepared=prepare(image,picture.region,mode.currentIndex())
+        if not available or not regions:return
+        jobs.extend(reversed(regions))
+        total=len(jobs)
+        failures=0
+        cancel.show()
+        next_region()
+
+    def complete(error=False):
+        nonlocal failures
+        active.clear()
+        failures+=int(error)
+        if jobs:
+            advance.start(0)
+            return
+        cancel.hide()
+        found,conflicts=resolve(candidates)
+        candidates.clear()
+        notes=[]
+        if total>1:notes.append(f'Scanned {total-failures} of {total} profiles.')
+        if failures:notes.append(f'OCR failed for {failures} region(s).')
+        if conflicts:
+            notes.append('Conflicting values withheld for '+', '.join(LABELS[k] for k in conflicts)+'.')
+        notes.append('Verify each value against the screenshot, click Use, then confirm.' if found else
+                     'No clear labeled percentages found. Enter readings manually.')
+        status.setText(' '.join(notes))
+        for key,(value,score) in found.items():
+            offer=offers[key]
+            offer.setText(f'Use {value}%  ·  OCR {score}/100')
+            pending[key]=value
+            offer.show()
+
+    def next_region():
+        if not jobs:return
+        x,y,w,h,index=jobs.pop()
+        status.setText(f'Reading region {total-len(jobs)} of {total} locally…')
+        try:prepared=prepare(image,QRect(x,y,w,h),index)
         except (ValueError,MemoryError):
-            status.setText('Cannot prepare this image. Try a smaller selection.')
+            complete(True)
             return
         process=QProcess(dialog)
         timer=QTimer(dialog)
@@ -275,7 +336,7 @@ def review(parent,path):
         def failed(*_):
             if stopped:return
             stop()
-            status.setText('OCR unavailable or interrupted. Enter readings manually.')
+            complete(True)
 
         def drain():
             if stopped:return
@@ -290,19 +351,12 @@ def review(parent,path):
             if code or exit_status!=QProcess.ExitStatus.NormalExit:
                 failed()
                 return
-            try:found=suggestions(output)
+            try:collect(output,candidates)
             except ValueError:
                 failed()
                 return
-            output.clear()
-            status.setText('Check each suggestion against the image. Scores show the lowest word confidence out of 100. Click Use to fill a field, then confirm.' if found else
-                           'No clear labeled percentages found. Enter readings manually.')
-            for key,(value,score) in found.items():
-                offer=offers[key]
-                offer.setText(f'Use {value}%  ·  OCR {score}/100')
-                pending[key]=value
-                offer.show()
             stop()
+            complete()
 
         def send_image():
             if stopped:return
@@ -327,7 +381,9 @@ def review(parent,path):
             timer.timeout.connect(failed)
             timer.start(30000)
             process.start(str(engine),['stdin','stdout','-l','eng','--psm','11','tsv'])
-    profile_controls(profile_row, picture, mode, area, rescan)
+    advance.timeout.connect(next_region)
+    cancel.clicked.connect(invalidate)
+    profile_controls(profile_row, picture, mode, area, rescan, start if available else None)
     picture.changed.connect(invalidate)
     mode.currentIndexChanged.connect(invalidate)
     reset.clicked.connect(picture.reset)

@@ -90,3 +90,5 @@ Validate offline HUD OCR, confidence filtering and explicit screenshot reading c
 Validate drag-selected HUD regions, grayscale contrast processing and local OCR rescanning.
 
 Validate local HUD profile persistence, resolution isolation and profile controls.
+
+Verify multi-region HUD scanning, conflict handling, cancellation and partial failures.
