@@ -171,6 +171,7 @@ def profile_controls(layout, picture, mode, area, rescan, scan_all=None):
     remove_button.clicked.connect(remove)
     apply_button.clicked.connect(apply)
     refresh()
+    return batch
 
 
 def prepare(image,region,mode):
@@ -191,10 +192,10 @@ def prepare(image,region,mode):
     return result
 
 
-def review(parent,path):
+def review(parent,path,*,auto_profiles=False):
     image=load_image(path)
     dialog=QDialog(parent)
-    dialog.setWindowTitle('Review a screenshot locally')
+    dialog.setWindowTitle('Review a screenshot locally — '+Path(path).name)
     dialog.resize(900,680)
     layout=QVBoxLayout(dialog)
     info=QLabel('Enter only readings you can confirm are still current. Blank fields leave prior readings unchanged. Confirmed values expire after 120 seconds.')
@@ -383,13 +384,14 @@ def review(parent,path):
             process.start(str(engine),['stdin','stdout','-l','eng','--psm','11','tsv'])
     advance.timeout.connect(next_region)
     cancel.clicked.connect(invalidate)
-    profile_controls(profile_row, picture, mode, area, rescan, start if available else None)
+    batch=profile_controls(profile_row, picture, mode, area, rescan, start if available else None)
     picture.changed.connect(invalidate)
     mode.currentIndexChanged.connect(invalidate)
     reset.clicked.connect(picture.reset)
     scan.clicked.connect(rescan)
     scan.setEnabled(available)
-    if available:rescan()
+    if auto_profiles and batch.isEnabled():batch.click()
+    elif available:rescan()
     buttons=QDialogButtonBox(QDialogButtonBox.StandardButton.Ok|QDialogButtonBox.StandardButton.Cancel)
     buttons.button(QDialogButtonBox.StandardButton.Ok).setText('Confirm current readings')
     buttons.accepted.connect(dialog.accept)

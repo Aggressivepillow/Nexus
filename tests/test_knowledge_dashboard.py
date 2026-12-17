@@ -35,11 +35,28 @@ class DashboardTests(unittest.TestCase):
                 self.assertEqual(w.operating_mode.currentIndex(),0)
                 w.operating_mode.setCurrentIndex(1)
                 self.assertFalse(w.review_image_button.isHidden())
+                with patch.object(desktop.QFileDialog,'getExistingDirectory',return_value=d),patch('sc_copilot.screenshot_watch.ScreenshotWatch.start'):
+                    w.watch_button.click()
+                watch=w.screenshot_watch
+                self.assertTrue(w.screenshot_timer.isActive())
+                watch.poll()
                 path=Path(d)/'fixture.png'
                 image=QImage(32,32,QImage.Format.Format_RGB32)
                 image.fill(0)
                 self.assertTrue(image.save(str(path)))
                 self.assertEqual(load_image(path).width(),32)
+                watch.poll()
+                watch.poll()
+                with patch.object(w,'isActiveWindow',return_value=False):
+                    w.check_screenshots()
+                    self.assertIsNotNone(watch.pending)
+                with patch.object(w,'isActiveWindow',return_value=True),patch('sc_copilot.assisted_review.review',return_value={}) as review:
+                    w.check_screenshots()
+                    w.check_screenshots()
+                    review.assert_called_once_with(w,path,auto_profiles=True)
+                w.operating_mode.setCurrentIndex(0)
+                self.assertTrue(watch.stop.is_set())
+                self.assertFalse(w.screenshot_timer.isActive())
                 path.write_bytes(b'bad image')
                 with self.assertRaises(ValueError):load_image(path)
                 panel=Dashboard(w)

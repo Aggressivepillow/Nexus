@@ -92,3 +92,5 @@ Validate drag-selected HUD regions, grayscale contrast processing and local OCR 
 Validate local HUD profile persistence, resolution isolation and profile controls.
 
 Verify multi-region HUD scanning, conflict handling, cancellation and partial failures.
+
+Validate opt-in HUD screenshot monitoring, file stability, focus and session shutdown.

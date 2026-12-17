@@ -289,6 +289,16 @@ class Window(QWidget):
         self.mode_note.setWordWrap(True)
         ol.addWidget(self.mode_note)
         self.review_image_button=button(ol,'Review HUD screenshot',self.review_hud_image,False)
+        self.screenshot_watch=None
+        self.reviewing_image=False
+        self.screenshot_timer=QTimer(self)
+        self.screenshot_timer.setInterval(1000)
+        self.screenshot_timer.timeout.connect(self.check_screenshots)
+        self.watch_button=button(ol,'Watch screenshot folder…',self.toggle_screenshot_watch,False)
+        self.watch_note=QLabel()
+        self.watch_note.setTextFormat(Qt.TextFormat.PlainText)
+        self.watch_note.setWordWrap(True)
+        ol.addWidget(self.watch_note)
         self.operating_mode.currentIndexChanged.connect(self.update_operating_mode)
         self.update_operating_mode()
         button(ol,'Enter current HUD reading manually',self.enter_manual_reading)
@@ -1398,19 +1408,65 @@ class Window(QWidget):
             return
         assisted=self.operating_mode.currentIndex()==1
         self.review_image_button.setVisible(assisted)
+        self.watch_button.setVisible(assisted)
+        if not assisted:self.stop_screenshot_watch()
         self.mode_note.setText(('Review a PNG or JPEG and confirm HUD readings locally. ' if assisted else
                                 'Local knowledge and manual HUD readings. ') +
                                'Voice example: report shields 40 percent. Live game telemetry is disabled.')
 
+    def stop_screenshot_watch(self):
+        self.screenshot_timer.stop()
+        if self.screenshot_watch is not None:
+            self.screenshot_watch.stop.set()
+            self.screenshot_watch=None
+        self.watch_button.setText('Watch screenshot folder…')
+        self.watch_note.clear()
+        self.watch_note.hide()
+
+    def toggle_screenshot_watch(self):
+        if self.screenshot_watch is not None:
+            self.stop_screenshot_watch()
+            return
+        if self.closing or self.operating_mode.currentIndex()!=1:return
+        from .screenshot_watch import ScreenshotWatch
+        folder=QFileDialog.getExistingDirectory(self,'Choose a dedicated local HUD screenshot folder')
+        if not folder or self.closing or self.operating_mode.currentIndex()!=1:return
+        self.screenshot_watch=ScreenshotWatch(folder)
+        self.watch_button.setText('Stop watching screenshots')
+        self.watch_note.setText('Checking existing files…')
+        self.watch_note.show()
+        self.screenshot_watch.start()
+        self.screenshot_timer.start()
+
+    def check_screenshots(self):
+        watch=self.screenshot_watch
+        if watch is None or self.closing or self.operating_mode.currentIndex()!=1:return
+        if watch.error:
+            self.stop_screenshot_watch()
+            self.watch_note.setText('Monitoring stopped. Folder unavailable.')
+            self.watch_note.show()
+            return
+        if not watch.ready:return
+        self.watch_note.setText(f'Watching {watch.folder} this session. The newest stable PNG or JPEG opens when this window is active.')
+        if (not self.isActiveWindow() or self.isMinimized() or QApplication.activeModalWidget() is not None
+                or QApplication.activePopupWidget() is not None or self.reviewing_image):return
+        path=watch.take()
+        if path is not None:
+            self.open_hud_review(path,True)
+
     def review_hud_image(self):
         if self.operating_mode.currentIndex()!=1 or self.closing:return
-        from .assisted_review import review
         path,_=QFileDialog.getOpenFileName(self,'Choose a HUD screenshot','','Screenshots (*.png *.jpg *.jpeg)')
-        if not path:return
-        try:values=review(self,path)
+        if path:self.open_hud_review(path,False)
+
+    def open_hud_review(self,path,watched):
+        from .assisted_review import review
+        self.reviewing_image=True
+        try:values=review(self,path,auto_profiles=watched)
         except (ValueError,OSError) as exc:
             QMessageBox.warning(self,'Screenshot unavailable',str(exc) if isinstance(exc,ValueError) else 'Unable to read this file.')
             return
+        finally:self.reviewing_image=False
         if not values or self.closing or self.operating_mode.currentIndex()!=1:return
         now=time.monotonic()
         for field,value in values.items():self.manual_awareness.update(field,value,now)
@@ -3043,6 +3099,7 @@ class Window(QWidget):
     def closeEvent(self,event):
         if not self.closing:
             self.closing=True
+            self.stop_screenshot_watch()
             self.cancel_generation()
             self.generation_timer.stop()
             self.inference_session.configure(False)
