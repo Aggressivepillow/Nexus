@@ -1437,12 +1437,15 @@ class Window(QWidget):
     def choose_history_ship(self):
         from .hud_history import HudHistory,ShipStore
         from .hud_profiles import Profiles
+        from . import warning_presets
+        from .manual_awareness import load_limits
+        settings=QSettings(str(DATA/'ship-status.ini'),QSettings.Format.IniFormat)
         path=DATA/'hud-history.sqlite3'
         try:
-            saved=Profiles.ships(DATA/'hud-profiles.sqlite3')+ShipStore(path).ships()
+            saved=Profiles.ships(DATA/'hud-profiles.sqlite3')+ShipStore(path).ships()+warning_presets.ships(settings)
+            if self.hud_history.ship:
+                saved.append(self.hud_history.ship)
             names=sorted({n.casefold():n for n in saved}.values(),key=str.casefold)
-            if self.hud_history.ship and self.hud_history.ship not in names:
-                names.append(self.hud_history.ship)
             choices=['']+names
             name,ok=QInputDialog.getItem(self,'HUD ship and history',
                 'Select or type a ship nickname to load its HUD profiles and save its last 100 reviews locally.\n'
@@ -1457,6 +1460,7 @@ class Window(QWidget):
             return
         self.stop_screenshot_watch()
         self.manual_awareness.clear()
+        self.manual_awareness.set_limits(warning_presets.selected(settings,name) or load_limits(settings))
         self.hud_history=history if name else self.session_history
         self.ship_button.setText('HUD ship · '+(name.replace('&','&&') or 'Session only'))
 

@@ -7,10 +7,11 @@ from PySide6.QtWidgets import (QDialog, QDialogButtonBox, QFormLayout, QMessageB
                                QPushButton, QMenu, QScrollArea, QVBoxLayout, QWidget)
 
 from .hud_history import FIELDS, show_history
-from .manual_awareness import LABELS, TTL, DEFAULT_LIMITS, MIN_LIMITS
+from .manual_awareness import LABELS, TTL, load_limits, MIN_LIMITS
 from .fuel_advisor import CRITICAL
 from .theme import COLORS
-from .wheel_guard import PageIntegerSpinBox
+from .wheel_guard import PageIntegerSpinBox, PageComboBox
+from . import warning_presets as presets
 
 
 def label(text='', heading=False):
@@ -145,7 +146,7 @@ class ShipStatus(QDialog):
         position.setMenu(menu)
         options.addWidget(position)
         thresholds = QPushButton('Warnings')
-        thresholds.setToolTip('Set low warning thresholds for all ships')
+        thresholds.setToolTip('Set shared or ship-specific warning thresholds')
         thresholds.setAutoDefault(False)
         thresholds.clicked.connect(self.edit_thresholds)
         options.addWidget(thresholds)
@@ -185,10 +186,21 @@ class ShipStatus(QDialog):
         store = self.owner.manual_awareness
         dialog = QDialog(self)
         dialog.setWindowTitle('HUD warning thresholds')
-        dialog.resize(420, 300)
+        ship = self.owner.hud_history.ship
+        dialog.resize(460, 350)
         form = QFormLayout(dialog)
-        form.addRow(label('Warn at or below these percentages for all ships. Forecasts use the same limits. '
+        scope = f'Saving for {ship} only.' if ship else 'Saving shared limits for ships without overrides.'
+        form.addRow(label(scope + ' Warn at or below these percentages. Forecasts use the same limits. '
                           f'Critical fuel warnings stay at {CRITICAL}%.'))
+        selector = PageComboBox()
+        selector.setObjectName('warningPreset')
+        if ship:
+            selector.addItem(presets.SHARED)
+        selector.addItems(list(presets.PRESETS))
+        selector.addItem('Custom')
+        inherited = ship and presets.selected(self.settings, ship) is None
+        selector.setCurrentText(presets.SHARED if inherited else presets.preset_name(store.limits))
+        form.addRow('Preset', selector)
         fields = {}
         for key in FIELDS:
             spin = PageIntegerSpinBox()
@@ -203,23 +215,32 @@ class ShipStatus(QDialog):
         buttons.rejected.connect(dialog.reject)
         reset = buttons.addButton('Restore defaults', QDialogButtonBox.ButtonRole.ResetRole)
 
-        def restore():
+        def populate(name):
+            if name == presets.SHARED:
+                values = load_limits(self.settings) if self.settings is not None else store.limits
+            elif name in presets.PRESETS:
+                values = presets.PRESETS[name]
+            else:
+                return
             for key, spin in fields.items():
-                spin.setValue(DEFAULT_LIMITS[key])
+                spin.blockSignals(True)
+                spin.setValue(values[key])
+                spin.blockSignals(False)
 
-        reset.clicked.connect(restore)
+        selector.currentTextChanged.connect(populate)
+        for spin in fields.values():
+            spin.valueChanged.connect(lambda _: selector.setCurrentText('Custom'))
+        reset.clicked.connect(lambda: selector.setCurrentText('Everyday flight'))
         form.addRow(buttons)
         try:
             if dialog.exec() != QDialog.DialogCode.Accepted:
                 return
             limits = {key: spin.value() for key, spin in fields.items()}
-            store.set_limits(limits)
             if self.settings is not None:
-                for key, value in limits.items():
-                    self.settings.setValue('warnings/'+key, value)
-                self.settings.sync()
+                limits = presets.save(self.settings, ship, limits, selector.currentText() == presets.SHARED)
                 if self.settings.status() != QSettings.Status.NoError:
                     QMessageBox.warning(self, 'HUD warnings', 'Limits applied for this session. Could not save them to disk.')
+            store.set_limits(limits)
             self.refresh()
         finally:
             dialog.deleteLater()
@@ -328,7 +349,7 @@ class ShipStatus(QDialog):
         self.ship.setText(history.ship or 'Session only')
         fresh = store.fresh(now)
         warnings = store.warnings(now)
-        self.alert_title.setText(f'Warnings · {len(warnings)}')
+        self.alert_title.setText(f'Warnings · {len(warnings)} · {presets.preset_name(store.limits)}')
         self.alert_title.setStyleSheet('font-weight: bold; color: '+('#ffbf91' if warnings else COLORS['accent']))
         details = ('\n'.join(store.message(row, now) for row in warnings)
                             or 'No warnings from current reports. Missing readings cannot establish safety.')

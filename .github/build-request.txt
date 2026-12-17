@@ -118,3 +118,5 @@ Verify saved dashboard placement, opacity, compact mode and off-screen recovery.
 Validate custom dashboard thresholds, saved limits, forecast updates and critical warning priority.
 
 Verify compact dashboard width with warning thresholds in Options.
+
+Verify ship warning presets, edited values, switching, and shared fallback.
