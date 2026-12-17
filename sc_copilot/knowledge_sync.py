@@ -170,7 +170,9 @@ def _step(kb,target,market_cursor=0,*,detail_offset=0,detail_probe=False,version
     else:report=run(kb,target,version)
     return f'{target} [{version or "archive"}]: {report}',market_cursor
 
-def status(kb):
+def audit_snapshot(kb):
+    details=[]
+    warnings=[]
     """Read one consistent local snapshot without contacting providers."""
     from .provider_details import check_version, MAX_INDEX_ROWS
     from .core import strict_small_json
@@ -197,16 +199,20 @@ def status(kb):
                 versions.add(version)
                 if len(versions)>64:raise ValueError()
         except (TypeError,KeyError,ValueError):
+            warnings.append('Incomplete commodity version inventory')
             lines.append('Commodity version inventory incomplete or invalid. Review imported records.')
         if not versions:lines.append('commodities_details: no valid local version index available.')
+        if not versions:details.append(dict(target="commodities_details",version="",error="No index"))
         for target in DETAILS:
             for version in (sorted(versions) if DETAILS[target][3] else ['']):
                 label=target+' ['+(version or 'archive')+']'
                 try:
                     c=detail_coverage(kb,target,version,db=db)
                 except (TypeError,KeyError,ValueError):
+                    details.append(dict(target=target,version=version,error='Invalid records'))
                     lines.append(label+': coverage validation failed. Review imported records.')
                     continue
+                details.append(dict(target=target,version=version,**c))
                 if not c['indexed']:
                     lines.append(f"{label}: index unavailable, {c['outside_index']} details outside index.")
                     continue
@@ -218,4 +224,13 @@ def status(kb):
         lines.extend(['','Automatic sync fills archive and current provider-version gaps first, up to eight IDs per batch. Historical commodity versions require manual acquisition.',
                       'Market quotes are community reports.','', 'Local record counts'])
         lines.extend(f'{key}: {counts.get(key,0)} rows' for key in (*expected,*sorted(set(counts)-set(expected))))
-    return '\n'.join(lines)
+    def file_size(suffix):
+        try:return kb.path.with_name(kb.path.name+suffix).stat().st_size
+        except FileNotFoundError:return 0
+        except OSError:return None
+    return dict(report='\n'.join(lines),counts=counts,empty=empty,details=details,warnings=warnings,
+                database=file_size(''),wal=file_size('-wal'),cache=file_size('.wiki-cache.sqlite'))
+
+
+def status(kb):
+    return audit_snapshot(kb)['report']

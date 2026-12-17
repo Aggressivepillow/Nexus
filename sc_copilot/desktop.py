@@ -280,6 +280,17 @@ class Window(QWidget):
         self.local_reminders.toggled.connect(self.toggle_local_reminders)
         from .manual_awareness import ManualAwareness
         self.manual_awareness=ManualAwareness()
+        ol.addWidget(QLabel('Operating mode (this session)'))
+        self.operating_mode=PageComboBox()
+        self.operating_mode.addItems(['Standalone','Assisted','Connected — unavailable'])
+        self.operating_mode.model().item(2).setEnabled(False)
+        ol.addWidget(self.operating_mode)
+        self.mode_note=QLabel()
+        self.mode_note.setWordWrap(True)
+        ol.addWidget(self.mode_note)
+        self.review_image_button=button(ol,'Review HUD screenshot',self.review_hud_image,False)
+        self.operating_mode.currentIndexChanged.connect(self.update_operating_mode)
+        self.update_operating_mode()
         button(ol,'Enter current HUD reading manually',self.enter_manual_reading)
         button(ol,'Review manual observations and priorities',self.review_manual_readings)
         button(ol,'Clear manual readings',self.clear_manual_readings)
@@ -489,6 +500,8 @@ class Window(QWidget):
         self.diagnostics_actions.setMinimumHeight(90);self.diagnostics_splitter.addWidget(self.diagnostics_actions);dl=action_panel(diag)
         self.diagnostics_splitter.setStretchFactor(0,3);self.diagnostics_splitter.setStretchFactor(1,2)
         self.diagnostics_splitter.setSizes([420,240])
+        self.knowledge_dashboard=None
+        button(dl,'Knowledge dashboard',self.open_knowledge_dashboard)
         button(dl,'Guided setup / readiness checklist',self.show_setup)
         button(dl,'Acquire initial knowledge / refresh (internet)',self.bootstrap_knowledge)
         button(dl,'Enable persistent automatic knowledge sync',self.enable_knowledge_sync)
@@ -746,6 +759,15 @@ class Window(QWidget):
             self.output.appendPlainText('Application update available: '+tag+'. Review the official release page in Diagnostics; no installer downloaded.')
             self.release_settings.setValue('notified_tag',tag)
         self.release_settings.sync()
+
+    def open_knowledge_dashboard(self):
+        from .knowledge_dashboard import Dashboard
+        if self.knowledge_dashboard is None:
+            self.knowledge_dashboard=Dashboard(self)
+        panel=self.knowledge_dashboard
+        panel.show()
+        panel.raise_()
+        panel.refresh()
 
     def knowledge_sync_status(self):
         from .knowledge_sync import status,TARGETS,next_target,cadence,freshness_label
@@ -1369,6 +1391,30 @@ class Window(QWidget):
         crew=context_summary(self.kb)
         if crew:leading+='\n'+crew
         return leading+'\n'+self.manual_awareness.report(stamp)+'\n'+state.describe()+'\n'+report(state,compact=True)+'\n'+fuel_report(state)+'\n'+engineering_report(state,compact=True)+'\n'+survival_report(state)
+
+    def update_operating_mode(self,*_):
+        if self.operating_mode.currentIndex() not in (0,1):
+            self.operating_mode.setCurrentIndex(0)
+            return
+        assisted=self.operating_mode.currentIndex()==1
+        self.review_image_button.setVisible(assisted)
+        self.mode_note.setText(('Review a PNG or JPEG and confirm HUD readings locally. ' if assisted else
+                                'Local knowledge and manual HUD readings. ') +
+                               'Voice example: report shields 40 percent. Live game telemetry is disabled.')
+
+    def review_hud_image(self):
+        if self.operating_mode.currentIndex()!=1 or self.closing:return
+        from .assisted_review import review
+        path,_=QFileDialog.getOpenFileName(self,'Choose a HUD screenshot','','Screenshots (*.png *.jpg *.jpeg)')
+        if not path:return
+        try:values=review(self,path)
+        except (ValueError,OSError) as exc:
+            QMessageBox.warning(self,'Screenshot unavailable',str(exc) if isinstance(exc,ValueError) else 'Unable to read this file.')
+            return
+        if not values or self.closing or self.operating_mode.currentIndex()!=1:return
+        now=time.monotonic()
+        for field,value in values.items():self.manual_awareness.update(field,value,now)
+        self.review_manual_readings()
 
     def enter_manual_reading(self):
         from .manual_awareness import LABELS
