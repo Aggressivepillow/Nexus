@@ -88,11 +88,12 @@ class RegionLabel(QLabel):
         self.select_region(self.rect())
 
 
-def profile_controls(layout, picture, mode, area, rescan, scan_all=None):
-    store = Profiles(DATA / 'hud-profiles.sqlite3', picture.width(), picture.height())
+def profile_controls(layout, picture, mode, area, rescan, scan_all=None, ship=""):
+    store = Profiles(DATA / 'hud-profiles.sqlite3', picture.width(), picture.height(), ship)
     row = QHBoxLayout()
     layout.addLayout(row)
-    row.addWidget(QLabel(f'HUD profiles · {picture.width()} × {picture.height()}'))
+    scope = 'Ship' if ship else 'Shared'
+    row.addWidget(QLabel(f'{scope} · {picture.width()} × {picture.height()}'))
     profiles = PageComboBox()
     profiles.setToolTip('Only profiles saved for this exact screenshot resolution appear here.')
     row.addWidget(profiles, 1)
@@ -105,6 +106,21 @@ def profile_controls(layout, picture, mode, area, rescan, scan_all=None):
     batch = QPushButton('Scan all profiles')
     batch.setToolTip('Scan every saved region for this resolution using its own contrast setting.')
     row.addWidget(batch)
+
+    def copy_shared():
+        try:
+            count = store.copy_shared()
+            refresh()
+            QMessageBox.information(picture, 'Shared HUD profiles',
+                f'Copied {count} profiles for this resolution. Existing ship profiles were kept.')
+        except (OSError, sqlite3.Error):
+            unavailable()
+
+    if ship:
+        copy = QPushButton('Copy shared')
+        copy.setToolTip('Add shared profiles for this resolution without replacing ship profiles.')
+        copy.clicked.connect(copy_shared)
+        row.addWidget(copy)
 
     def scan_saved():
         scan_all([profiles.itemData(i) for i in range(profiles.count())])
@@ -407,13 +423,13 @@ def prepare_review(parent,path,*,auto_profiles=True):
             process.start(str(engine),['stdin','stdout','-l','eng','--psm','11','tsv'])
     advance.timeout.connect(next_region)
     cancel.clicked.connect(invalidate)
-    batch=profile_controls(profile_row, picture, mode, area, rescan, start if available else None)
+    batch=profile_controls(profile_row, picture, mode, area, rescan, start if available else None, ship)
     picture.changed.connect(invalidate)
     mode.currentIndexChanged.connect(invalidate)
     reset.clicked.connect(picture.reset)
     scan.clicked.connect(rescan)
     scan.setEnabled(available)
-    if auto_profiles and batch.isEnabled():batch.click()
+    if (auto_profiles or ship) and batch.isEnabled():batch.click()
     elif available:rescan()
     buttons=QDialogButtonBox(QDialogButtonBox.StandardButton.Ok|QDialogButtonBox.StandardButton.Cancel)
     buttons.button(QDialogButtonBox.StandardButton.Ok).setText('Confirm current readings')

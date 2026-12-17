@@ -282,7 +282,7 @@ class Window(QWidget):
         from .hud_history import HudHistory, show_history
         self.session_history=HudHistory()
         self.hud_history=self.session_history
-        self.ship_button=button(ol,'History ship · Session only',self.choose_history_ship,False)
+        self.ship_button=button(ol,'HUD ship · Session only',self.choose_history_ship,False)
         self.manual_awareness=ManualAwareness()
         ol.addWidget(QLabel('Operating mode (this session)'))
         self.operating_mode=PageComboBox()
@@ -1422,15 +1422,17 @@ class Window(QWidget):
 
     def choose_history_ship(self):
         from .hud_history import HudHistory,ShipStore
+        from .hud_profiles import Profiles
         path=DATA/'hud-history.sqlite3'
         try:
-            names=ShipStore(path).ships()
+            saved=Profiles.ships(DATA/'hud-profiles.sqlite3')+ShipStore(path).ships()
+            names=sorted({n.casefold():n for n in saved}.values(),key=str.casefold)
             if self.hud_history.ship and self.hud_history.ship not in names:
                 names.append(self.hud_history.ship)
             choices=['']+names
-            name,ok=QInputDialog.getItem(self,'Screenshot history ship',
-                'Select or type a unique ship nickname to save the last 100 reviews locally.\n'
-                'Leave blank for session only. Switching clears current HUD readings and stops folder monitoring.',
+            name,ok=QInputDialog.getItem(self,'HUD ship and history',
+                'Select or type a ship nickname to load its HUD profiles and save its last 100 reviews locally.\n'
+                'Leave blank for shared profiles and session-only history. Switching clears current HUD readings and stops folder monitoring.',
                 choices,choices.index(self.hud_history.ship),True)
             if not ok:return
             name=' '.join(name.split())
@@ -1442,7 +1444,7 @@ class Window(QWidget):
         self.stop_screenshot_watch()
         self.manual_awareness.clear()
         self.hud_history=history if name else self.session_history
-        self.ship_button.setText('History ship · '+(name.replace('&','&&') or 'Session only'))
+        self.ship_button.setText('HUD ship · '+(name.replace('&','&&') or 'Session only'))
 
     def discard_background_review(self):
         if self.background_review is not None:

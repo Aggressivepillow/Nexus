@@ -102,3 +102,5 @@ Verify background HUD OCR, deferred review, one-shot results and cancellation.
 Verify confirmed screenshot history, trend gaps, expiry isolation and clearing.
 
 Verify local per-ship HUD history, retention, restart, switching and isolated deletion.
+
+Validate ship-scoped HUD profiles, legacy shared regions and automatic scans.

@@ -74,3 +74,59 @@ class ProfileTests(unittest.TestCase):
             buttons['Delete'].click()
         self.assertFalse(buttons['Apply'].isEnabled())
         window.deleteLater()
+
+    def test_scoped_profiles_and_legacy_copy(self):
+        # Recreate the previous database without a ship_regions table.
+        self.path.parent.mkdir()
+        from contextlib import closing
+        with closing(sqlite3.connect(self.path)) as db, db:
+            db.execute("""CREATE TABLE regions(screen_w INTEGER,screen_h INTEGER,
+                name TEXT COLLATE NOCASE,x INTEGER,y INTEGER,w INTEGER,h INTEGER,mode INTEGER,
+                PRIMARY KEY(screen_w,screen_h,name))""")
+            db.execute("INSERT INTO regions VALUES(100,80,'Hull',1,2,30,40,1)")
+        a=Profiles(self.path,100,80,'Zeus One')
+        b=Profiles(self.path,100,80,'Zeus Two')
+        self.assertEqual(a.layouts(),{})
+        a.save('Hull',(0,0,20,20),2)
+        b.save('Hull',(5,5,10,10),0)
+        self.store.save('Fuel',(2,3,20,30),1)
+        self.assertEqual(a.copy_shared(),1)
+        self.assertEqual(a.copy_shared(),0)
+        self.assertEqual(Profiles(self.path,100,80,' zeus  ONE ').layouts(),
+                         {'Hull':(0,0,20,20,2),'Fuel':(2,3,20,30,1)})
+        self.assertEqual(Profiles(self.path,200,160,'Zeus One').layouts(),{})
+        self.assertEqual(Profiles.ships(self.path),['Zeus One','Zeus Two'])
+        a.delete('Hull')
+        self.assertEqual(b.layouts(),{'Hull':(5,5,10,10,0)})
+        self.assertEqual(self.store.layouts()['Hull'],(1,2,30,40,1))
+        a.delete('Fuel')
+        self.assertEqual(Profiles.ships(self.path),['Zeus Two'])
+
+    @unittest.skipUnless(importlib.util.find_spec('PySide6'),'Qt required')
+    def test_ship_auto_scan(self):
+        os.environ.setdefault('QT_QPA_PLATFORM','offscreen')
+        from PySide6.QtWidgets import QApplication, QWidget
+        from PySide6.QtGui import QImage
+        from types import SimpleNamespace
+        from sc_copilot import assisted_review as ui
+        app=QApplication.instance() or QApplication([])
+        parent=QWidget()
+        parent.hud_history=SimpleNamespace(ship='A')
+        root=self.path.parent
+        root.mkdir()
+        path=root/'hud.png'
+        image=QImage(100,80,QImage.Format.Format_RGB32)
+        image.fill(0)
+        self.assertTrue(image.save(str(path)))
+        for i,ship in enumerate(['','A','B']):
+            Profiles(root/'hud-profiles.sqlite3',100,80,ship).save('Hull',(10*i,0,20,20),i)
+        class Fake(ui.QProcess):
+            def start(self,*args):pass
+        with patch.object(ui,'DATA',root),patch.object(ui,'QProcess',Fake),patch.object(Path,'is_file',return_value=True),patch.dict(os.environ,{'ProgramFiles':str(root)}),patch.object(ui,'prepare',wraps=ui.prepare) as crop:
+            for auto in [False,True]:
+                review=ui.prepare_review(parent,path,auto_profiles=auto)
+                self.assertEqual(crop.call_args.args[1].getRect(),(10,0,20,20))
+                self.assertEqual(crop.call_args.args[2],1)
+                review.discard()
+            self.assertEqual(crop.call_count,2)
+        parent.deleteLater()
