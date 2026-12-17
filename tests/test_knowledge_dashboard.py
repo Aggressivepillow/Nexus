@@ -47,14 +47,25 @@ class DashboardTests(unittest.TestCase):
                 self.assertEqual(load_image(path).width(),32)
                 watch.poll()
                 watch.poll()
-                with patch.object(w,'isActiveWindow',return_value=False):
-                    w.check_screenshots()
-                    self.assertIsNotNone(watch.pending)
-                with patch.object(w,'isActiveWindow',return_value=True),patch('sc_copilot.assisted_review.review',return_value={}) as review:
-                    w.check_screenshots()
-                    w.check_screenshots()
-                    review.assert_called_once_with(w,path,auto_profiles=True)
-                w.operating_mode.setCurrentIndex(0)
+                with patch('sc_copilot.assisted_review.prepare_review') as prepare:
+                    pending=prepare.return_value
+                    pending.present.return_value={}
+                    pending.busy.return_value=True
+                    with patch.object(w,'isActiveWindow',return_value=False):
+                        w.check_screenshots()
+                        prepare.assert_called_once_with(w,path)
+                        pending.busy.return_value=False
+                        w.check_screenshots()
+                        pending.present.assert_not_called()
+                    with patch.object(w,'isActiveWindow',return_value=True):
+                        w.check_screenshots()
+                        w.check_screenshots()
+                        pending.present.assert_called_once_with()
+                    prepare.assert_called_once()
+                    w.background_review=pending
+                    w.operating_mode.setCurrentIndex(0)
+                    pending.discard.assert_called_once_with()
+                    self.assertIsNone(w.background_review)
                 self.assertTrue(watch.stop.is_set())
                 self.assertFalse(w.screenshot_timer.isActive())
                 path.write_bytes(b'bad image')

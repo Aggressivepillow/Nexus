@@ -192,7 +192,29 @@ def prepare(image,region,mode):
     return result
 
 
+class PreparedReview:
+    """One in-memory screenshot and its pending suggestions. Only present() opens UI."""
+    def __init__(self, busy, present, cleanup):
+        self.busy=busy
+        self._present=present
+        self._cleanup=cleanup
+
+    def discard(self):
+        if self._cleanup is not None:
+            self._cleanup()
+            self._cleanup=self._present=self.busy=None
+
+    def present(self):
+        if self._present is None:return {}
+        try:return self._present()
+        finally:self.discard()
+
+
 def review(parent,path,*,auto_profiles=False):
+    return prepare_review(parent,path,auto_profiles=auto_profiles).present()
+
+
+def prepare_review(parent,path,*,auto_profiles=True):
     image=load_image(path)
     dialog=QDialog(parent)
     dialog.setWindowTitle('Review a screenshot locally — '+Path(path).name)
@@ -397,7 +419,7 @@ def review(parent,path,*,auto_profiles=False):
     buttons.accepted.connect(dialog.accept)
     buttons.rejected.connect(dialog.reject)
     layout.addWidget(buttons)
-    try:
+    def present():
         if dialog.exec()!=QDialog.DialogCode.Accepted:return {}
         values={}
         for key,field in fields.items():
@@ -405,7 +427,8 @@ def review(parent,path,*,auto_profiles=False):
                 if field.currentIndex():values[key]=field.currentIndex()==1
             elif field.value()>=0:values[key]=field.value()
         return values
-    finally:
+    def cleanup():
         invalidate()
         picture.clear()
         dialog.deleteLater()
+    return PreparedReview(lambda:bool(active or jobs),present,cleanup)

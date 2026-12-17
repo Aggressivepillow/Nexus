@@ -114,3 +114,44 @@ class OCRTests(unittest.TestCase):
                 return QDialog.DialogCode.Accepted
             with patch.object(ui,'DATA',root),patch.object(ui,'QProcess',Fake),patch.object(QDialog,'exec',run),patch.object(Path,'is_file',return_value=True),patch.dict(os.environ,{'ProgramFiles':d}):
                 self.assertEqual(ui.review(None,path),{'quantum_fuel_pct':61})
+
+    @unittest.skipUnless(importlib.util.find_spec('PySide6'),'Qt required')
+    def test_hidden_scan_reuses_results_and_discards_late_output(self):
+        os.environ.setdefault('QT_QPA_PLATFORM','offscreen')
+        from PySide6.QtWidgets import QApplication,QDialog,QPushButton
+        from PySide6.QtGui import QImage
+        from sc_copilot import assisted_review as ui
+        app=QApplication.instance() or QApplication([])
+        processes=[]
+        class Delayed(ui.QProcess):
+            def start(self,*args):
+                processes.append(self)
+            def readAllStandardOutput(self):
+                return ui.QByteArray(words(('Hull 72%',94)))
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d)
+            path=root/'hud.png'
+            image=QImage(60,40,QImage.Format.Format_RGB32)
+            image.fill(0)
+            self.assertTrue(image.save(str(path)))
+            ui.Profiles(root/'hud-profiles.sqlite3',60,40).save('Hull',(0,0,40,30),1)
+            shown=[]
+            def run(dialog):
+                shown.append(True)
+                next(b for b in dialog.findChildren(QPushButton) if b.text().startswith('Use 72%')).click()
+                return QDialog.DialogCode.Accepted
+            with patch.object(ui,'DATA',root),patch.object(ui,'QProcess',Delayed),patch.object(QDialog,'exec',run),patch.object(Path,'is_file',return_value=True),patch.dict(os.environ,{'ProgramFiles':d}):
+                first=ui.prepare_review(None,path)
+                self.assertTrue(first.busy())
+                self.assertFalse(processes[0].parent().isVisible())
+                first.discard()
+                processes[0].finished.emit(0,Delayed.ExitStatus.NormalExit)
+                self.assertEqual(first.present(),{})
+                second=ui.prepare_review(None,path)
+                processes[1].finished.emit(0,Delayed.ExitStatus.NormalExit)
+                self.assertFalse(second.busy())
+                self.assertFalse(shown)
+                self.assertEqual(second.present(),{'hull_pct':72})
+                self.assertEqual(second.present(),{})
+                self.assertEqual(len(processes),2)
+                self.assertEqual(len(shown),1)

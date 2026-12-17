@@ -96,3 +96,5 @@ Verify multi-region HUD scanning, conflict handling, cancellation and partial fa
 Validate opt-in HUD screenshot monitoring, file stability, focus and session shutdown.
 
 Check Windows directory entry and lstat signature compatibility.
+
+Verify background HUD OCR, deferred review, one-shot results and cancellation.

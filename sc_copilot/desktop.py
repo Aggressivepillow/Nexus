@@ -291,6 +291,7 @@ class Window(QWidget):
         self.review_image_button=button(ol,'Review HUD screenshot',self.review_hud_image,False)
         self.screenshot_watch=None
         self.reviewing_image=False
+        self.background_review=None
         self.screenshot_timer=QTimer(self)
         self.screenshot_timer.setInterval(1000)
         self.screenshot_timer.timeout.connect(self.check_screenshots)
@@ -1414,7 +1415,13 @@ class Window(QWidget):
                                 'Local knowledge and manual HUD readings. ') +
                                'Voice example: report shields 40 percent. Live game telemetry is disabled.')
 
+    def discard_background_review(self):
+        if self.background_review is not None:
+            self.background_review.discard()
+            self.background_review=None
+
     def stop_screenshot_watch(self):
+        self.discard_background_review()
         self.screenshot_timer.stop()
         if self.screenshot_watch is not None:
             self.screenshot_watch.stop.set()
@@ -1447,22 +1454,38 @@ class Window(QWidget):
             self.watch_note.show()
             return
         if not watch.ready:return
-        self.watch_note.setText(f'Watching {watch.folder} this session. The newest stable PNG or JPEG opens when this window is active.')
-        if (not self.isActiveWindow() or self.isMinimized() or QApplication.activeModalWidget() is not None
-                or QApplication.activePopupWidget() is not None or self.reviewing_image):return
+        if self.reviewing_image:return
         path=watch.take()
         if path is not None:
-            self.open_hud_review(path,True)
+            from .assisted_review import prepare_review
+            self.discard_background_review()
+            try:
+                self.background_review=prepare_review(self,path)
+            except (ValueError,OSError,MemoryError):
+                self.watch_note.setText('Skipped unreadable screenshot. Still watching for new images.')
+                return
+        pending=self.background_review
+        if pending is None:
+            note='New screenshots are scanned locally. Return here to review.'
+        elif pending.busy():
+            note='Scanning the newest screenshot locally…'
+        else:
+            note='Screenshot ready for review.'
+        self.watch_note.setText(f'Watching {watch.folder} this session. {note}')
+        if (pending is None or pending.busy() or not self.isActiveWindow() or self.isMinimized()
+                or QApplication.activeModalWidget() is not None or QApplication.activePopupWidget() is not None):return
+        self.background_review=None
+        self.open_hud_review(prepared=pending)
 
     def review_hud_image(self):
         if self.operating_mode.currentIndex()!=1 or self.closing:return
         path,_=QFileDialog.getOpenFileName(self,'Choose a HUD screenshot','','Screenshots (*.png *.jpg *.jpeg)')
-        if path:self.open_hud_review(path,False)
+        if path:self.open_hud_review(path)
 
-    def open_hud_review(self,path,watched):
+    def open_hud_review(self,path=None,*,prepared=None):
         from .assisted_review import review
         self.reviewing_image=True
-        try:values=review(self,path,auto_profiles=watched)
+        try:values=prepared.present() if prepared is not None else review(self,path)
         except (ValueError,OSError) as exc:
             QMessageBox.warning(self,'Screenshot unavailable',str(exc) if isinstance(exc,ValueError) else 'Unable to read this file.')
             return
