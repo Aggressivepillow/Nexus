@@ -1425,7 +1425,7 @@ class Window(QWidget):
         if not assisted:self.stop_screenshot_watch()
         self.mode_note.setText(('Review a PNG or JPEG and confirm HUD readings locally. ' if assisted else
                                 'Local knowledge and manual HUD readings. ') +
-                               'Try “report shields 40 percent”, “use combat warning preset” or “report ship status”. Live game telemetry is disabled.')
+                               'Try “list saved ships”, “select ship Zeus One”, “report shields 40 percent”, “use combat warning preset” or “report ship status”. Live game telemetry is disabled.')
 
     def open_ship_status(self):
         from .ship_status import ShipStatus
@@ -1435,34 +1435,19 @@ class Window(QWidget):
         self.ship_status.activateWindow()
 
     def choose_history_ship(self):
-        from .hud_history import HudHistory,ShipStore
-        from .hud_profiles import Profiles
-        from . import warning_presets
-        from .manual_awareness import load_limits
+        from .ship_voice import ship_names,switch_ship
         settings=QSettings(str(DATA/'ship-status.ini'),QSettings.Format.IniFormat)
-        path=DATA/'hud-history.sqlite3'
         try:
-            saved=Profiles.ships(DATA/'hud-profiles.sqlite3')+ShipStore(path).ships()+warning_presets.ships(settings)
-            if self.hud_history.ship:
-                saved.append(self.hud_history.ship)
-            names=sorted({n.casefold():n for n in saved}.values(),key=str.casefold)
-            choices=['']+names
+            choices=['']+ship_names(DATA,settings,self.hud_history.ship)
             name,ok=QInputDialog.getItem(self,'HUD ship and history',
                 'Select or type a ship nickname to load its HUD profiles and save its last 100 reviews locally.\n'
                 'Leave blank for shared profiles and session-only history. Switching clears current HUD readings and stops folder monitoring.',
                 choices,choices.index(self.hud_history.ship),True)
             if not ok:return
             name=' '.join(name.split())
-            if name.casefold()==self.hud_history.ship.casefold():return
-            history=HudHistory(path,name)
+            switch_ship(self,DATA,settings,name)
         except (ValueError,OSError) as exc:
             QMessageBox.warning(self,'Ship history',str(exc))
-            return
-        self.stop_screenshot_watch()
-        self.manual_awareness.clear()
-        self.manual_awareness.set_limits(warning_presets.selected(settings,name) or load_limits(settings))
-        self.hud_history=history if name else self.session_history
-        self.ship_button.setText('HUD ship · '+(name.replace('&','&&') or 'Session only'))
 
     def discard_background_review(self):
         if self.background_review is not None:
@@ -2598,13 +2583,15 @@ class Window(QWidget):
 
     def hud_command(self,text):
         from .manual_awareness import voice_response
-        from .ship_voice import parse,respond
+        from .ship_voice import parse,respond,selection_response
         command=parse(text)
         if command is None:
             return voice_response(self.manual_awareness,text,time.monotonic())
-        if command[0]=='set' and QApplication.activeModalWidget() is not None:
-            return 'Close the open dialog before changing warning presets.'
+        if command[0] in ('set','select') and QApplication.activeModalWidget() is not None:
+            return 'Close the open dialog before changing ships or warning presets.'
         settings=QSettings(str(DATA/'ship-status.ini'),QSettings.Format.IniFormat)
+        if command[0] in ('current','list','select'):
+            return selection_response(self,DATA,settings,command)
         return respond(command,self.manual_awareness,self.hud_history.ship,settings,
                        DATA/'hud-history.sqlite3',time.monotonic())
 

@@ -1,12 +1,25 @@
 """Exact local companion commands. No controls are sent to the game."""
 from .game_input_policy import normalized
 from .manual_awareness import LABELS
-from .hud_history import FIELDS, ShipStore
+from .hud_history import FIELDS, HudHistory, ShipStore
+from .hud_profiles import Profiles
+from .ship_aliases import aliases
+from .manual_awareness import load_limits
 from . import warning_presets as presets
 
 
 def parse(text):
     phrase = normalized(text)
+    if phrase in ('list saved ships', 'list ship profiles'):
+        return 'list', ''
+    if phrase in ('which ship is selected', 'report selected ship'):
+        return 'current', ''
+    for prefix in ('select ship ', 'switch to ship ', 'switch ship to '):
+        if phrase.startswith(prefix):
+            name = phrase[len(prefix):]
+            if 1 <= len(name) <= 64 and all(c.isalnum() or c in " -_'" for c in name) and any(c.isalnum() for c in name):
+                return 'select', name
+            return None
     if phrase in ('report ship status', 'report current ship status', 'what is my reported ship status'):
         return 'status', ''
     if phrase in ('report warning preset', 'what is my warning preset'):
@@ -23,6 +36,54 @@ def parse(text):
                       f'set warning preset to {key}'):
             return 'set', name
     return None
+
+
+def ship_names(data, settings, current=''):
+    saved = (Profiles.ships(data/'hud-profiles.sqlite3')
+             + ShipStore(data/'hud-history.sqlite3').ships() + presets.ships(settings))
+    if current:
+        saved.append(current)
+    return sorted({name.casefold(): name for name in saved}.values(), key=str.casefold)
+
+
+def switch_ship(owner, data, settings, name):
+    """Load the destination before discarding any readings or pending scans."""
+    if name.casefold() == owner.hud_history.ship.casefold():
+        return False
+    history = HudHistory(data/'hud-history.sqlite3', name) if name else owner.session_history
+    limits = presets.selected(settings, name) or load_limits(settings)
+    owner.stop_screenshot_watch()
+    owner.manual_awareness.clear()
+    owner.manual_awareness.set_limits(limits)
+    owner.hud_history = history
+    owner.ship_button.setText('HUD ship · '+(name.replace('&','&&') or 'Session only'))
+    return True
+
+
+def selection_response(owner, data, settings, command):
+    action, name = command
+    current = owner.hud_history.ship
+    if action == 'current':
+        return f'Selected ship is {current}.' if current else 'Session only. No ship selected.'
+    try:
+        names = ship_names(data, settings, current)
+        if action == 'list':
+            if not names:
+                return 'No saved ships. Choose a HUD ship and save a profile, preset or reading first.'
+            extra = f' and {len(names)-10} more in the HUD ship menu' if len(names)>10 else ''
+            return 'Available ships include '+', '.join(names[:10])+extra+'.'
+        matches = aliases(names).get(name, set())
+        if not matches:
+            return 'No matching saved ship. Say “list saved ships” to hear available names.'
+        if len(matches)>1:
+            return 'Multiple ships match. Use a full name from '+', '.join(sorted(matches)[:5])+'.'
+        target = next(iter(matches))
+        if not switch_ship(owner, data, settings, target):
+            return f'{target} is already selected.'
+        return (f'Selected {target}. {presets.preset_name(owner.manual_awareness.limits)} warnings. '
+                'Current readings cleared. Folder monitoring is off.')
+    except (ValueError, OSError):
+        return 'Ship profiles unavailable. Selection unchanged.'
 
 
 def current_status(store, ship, now):
@@ -60,6 +121,8 @@ def respond(command, store, ship, settings, history_path, now):
     if action == 'preset':
         limits = ', '.join(f'{LABELS[key]} {store.limits[key]}%' for key in FIELDS)
         return f'{ship or "Current session"}. {presets.preset_name(store.limits)} warnings. {limits}.'
+    if action != 'set':
+        return None
     if not ship:
         return 'Select a HUD ship first. Shared warning settings are unchanged.'
     from PySide6.QtCore import QSettings
