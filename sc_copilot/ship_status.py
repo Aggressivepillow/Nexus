@@ -133,13 +133,15 @@ class ShipStatus(QDialog):
         body.addStretch()
         options = QHBoxLayout()
         layout.addLayout(options)
-        position = QPushButton('Position')
+        position = self.position_button = QPushButton('Position')
         position.setAutoDefault(False)
         menu = QMenu(position)
         for name in ('Top left', 'Top right', 'Bottom left', 'Bottom right', 'Center'):
             menu.addAction(name).triggered.connect(lambda checked=False, corner=name: self.place(corner))
         menu.addSeparator()
         menu.addAction('Reset this view').triggered.connect(self.reset_view)
+        self.warning_action = menu.addAction('Warnings…')
+        self.warning_action.triggered.connect(self.edit_thresholds)
         position.setMenu(menu)
         options.addWidget(position)
         thresholds = QPushButton('Warnings')
@@ -147,6 +149,7 @@ class ShipStatus(QDialog):
         thresholds.setAutoDefault(False)
         thresholds.clicked.connect(self.edit_thresholds)
         options.addWidget(thresholds)
+        self.full_only.append(thresholds)
         options.addStretch()
         options.addWidget(QLabel('Opacity'))
         self.opacity_input = PageIntegerSpinBox()
@@ -282,6 +285,8 @@ class ShipStatus(QDialog):
 
     def apply_view(self):
         position = self.pos()
+        self.position_button.setText('Options' if self.compact else 'Position')
+        self.warning_action.setVisible(self.compact)
         self.toggle.setText('Full dashboard' if self.compact else 'Compact · always on top')
         self.setWindowTitle('Ship status · Pinned' if self.compact else 'Ship status')
         for widget in self.full_only:
