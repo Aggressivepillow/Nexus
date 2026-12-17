@@ -1,5 +1,9 @@
 """User-selected local screenshot review. No capture or automated game access."""
 import os
+import sqlite3
+from PySide6.QtWidgets import QInputDialog, QMessageBox
+from .core import DATA
+from .hud_profiles import Profiles
 from PySide6.QtCore import QRect, Signal
 from PySide6.QtWidgets import QRubberBand
 from PySide6.QtGui import QImage
@@ -67,16 +71,95 @@ class RegionLabel(QLabel):
         self.origin=None
         region=self.band.geometry()
         if region.width()>=16 and region.height()>=8:
-            self.region=region
-            self.changed.emit()
-        self.band.setGeometry(self.region)
-        self.band.setVisible(self.region!=self.rect())
+            self.select_region(region)
+        else:
+            self.band.setGeometry(self.region)
+            self.band.setVisible(self.region!=self.rect())
+
+    def select_region(self, region):
+        self.origin=None
+        self.region=region
+        self.band.setGeometry(region)
+        self.band.setVisible(region!=self.rect())
+        self.changed.emit()
 
     def reset(self):
-        self.origin=None
-        self.region=self.rect()
-        self.band.hide()
-        self.changed.emit()
+        self.select_region(self.rect())
+
+
+def profile_controls(layout, picture, mode, area, rescan):
+    store = Profiles(DATA / 'hud-profiles.sqlite3', picture.width(), picture.height())
+    row = QHBoxLayout()
+    layout.addLayout(row)
+    row.addWidget(QLabel(f'HUD profiles · {picture.width()} × {picture.height()}'))
+    profiles = PageComboBox()
+    profiles.setToolTip('Only profiles saved for this exact screenshot resolution appear here.')
+    row.addWidget(profiles, 1)
+    apply_button = QPushButton('Apply')
+    save_button = QPushButton('Save as…')
+    remove_button = QPushButton('Delete')
+    for button in (apply_button, save_button, remove_button):
+        row.addWidget(button)
+
+    def unavailable():
+        QMessageBox.warning(picture, 'HUD profiles', 'Cannot access local profiles. Manual selection is still available.')
+
+    def refresh(selected=None):
+        profiles.clear()
+        try:
+            for name, values in store.layouts().items():
+                profiles.addItem(name, values)
+        except (OSError, sqlite3.Error):
+            profiles.setPlaceholderText('Storage unavailable')
+            save_button.setEnabled(False)
+        if selected is not None:
+            profiles.setCurrentText(selected)
+        apply_button.setEnabled(bool(profiles.count()))
+        remove_button.setEnabled(bool(profiles.count()))
+
+    def save():
+        name, ok = QInputDialog.getText(picture, 'Save HUD profile', 'Name for this region and contrast setting')
+        if not ok:
+            return
+        name = name.strip()
+        args = name, picture.region.getRect(), mode.currentIndex()
+        try:
+            try:
+                store.save(*args)
+            except sqlite3.IntegrityError:
+                if QMessageBox.question(picture, 'Replace profile?', 'Replace the existing profile with this name?',
+                                        QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+                                        QMessageBox.StandardButton.No) != QMessageBox.StandardButton.Yes:
+                    return
+                store.save(*args, replace=True)
+            refresh(name)
+        except ValueError as exc:
+            QMessageBox.warning(picture, 'HUD profiles', str(exc))
+        except (OSError, sqlite3.Error):
+            unavailable()
+
+    def remove():
+        if QMessageBox.question(picture, 'Delete profile?', 'Delete the selected profile for this resolution?',
+                                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+                                QMessageBox.StandardButton.No) != QMessageBox.StandardButton.Yes:
+            return
+        try:
+            store.delete(profiles.currentText())
+            refresh()
+        except (OSError, sqlite3.Error):
+            unavailable()
+
+    def apply():
+        x, y, w, h, index = profiles.currentData()
+        picture.select_region(QRect(x, y, w, h))
+        mode.setCurrentIndex(index)
+        area.ensureVisible(x+w//2, y+h//2, w//2, h//2)
+        rescan()
+
+    save_button.clicked.connect(save)
+    remove_button.clicked.connect(remove)
+    apply_button.clicked.connect(apply)
+    refresh()
 
 
 def prepare(image,region,mode):
@@ -121,6 +204,8 @@ def review(parent,path):
     picture=RegionLabel(image)
     area.setWidget(picture)
     layout.addWidget(area,1)
+    profile_row=QVBoxLayout()
+    layout.addLayout(profile_row)
     form=QFormLayout()
     layout.addLayout(form)
     fields={}
@@ -242,6 +327,7 @@ def review(parent,path):
             timer.timeout.connect(failed)
             timer.start(30000)
             process.start(str(engine),['stdin','stdout','-l','eng','--psm','11','tsv'])
+    profile_controls(profile_row, picture, mode, area, rescan)
     picture.changed.connect(invalidate)
     mode.currentIndexChanged.connect(invalidate)
     reset.clicked.connect(picture.reset)

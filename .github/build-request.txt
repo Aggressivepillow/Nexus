@@ -88,3 +88,5 @@ Validate offline knowledge dashboard, session modes and user-selected screenshot
 Validate offline HUD OCR, confidence filtering and explicit screenshot reading confirmation.
 
 Validate drag-selected HUD regions, grayscale contrast processing and local OCR rescanning.
+
+Validate local HUD profile persistence, resolution isolation and profile controls.
