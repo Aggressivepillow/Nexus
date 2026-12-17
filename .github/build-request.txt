@@ -100,3 +100,5 @@ Check Windows directory entry and lstat signature compatibility.
 Verify background HUD OCR, deferred review, one-shot results and cancellation.
 
 Verify confirmed screenshot history, trend gaps, expiry isolation and clearing.
+
+Verify local per-ship HUD history, retention, restart, switching and isolated deletion.

@@ -280,7 +280,9 @@ class Window(QWidget):
         self.local_reminders.toggled.connect(self.toggle_local_reminders)
         from .manual_awareness import ManualAwareness
         from .hud_history import HudHistory, show_history
-        self.hud_history=HudHistory()
+        self.session_history=HudHistory()
+        self.hud_history=self.session_history
+        self.ship_button=button(ol,'History ship · Session only',self.choose_history_ship,False)
         self.manual_awareness=ManualAwareness()
         ol.addWidget(QLabel('Operating mode (this session)'))
         self.operating_mode=PageComboBox()
@@ -307,7 +309,7 @@ class Window(QWidget):
         button(ol,'Enter current HUD reading manually',self.enter_manual_reading)
         button(ol,'Review manual observations and priorities',self.review_manual_readings)
         button(ol,'Screenshot history and trends',lambda:show_history(self,self.hud_history),False)
-        button(ol,'Clear manual readings and screenshot history',self.clear_manual_readings)
+        button(ol,'Clear current readings and selected history',self.clear_manual_readings)
         self.manual_alerts=QCheckBox('Announce newly entered condition warnings (session only)');ol.addWidget(self.manual_alerts)
         self.journal_enabled=QCheckBox('Record new recognized game events in local journal (session only)'); self.journal_enabled.setChecked(False);self.journal_enabled.setEnabled(False);ol.addWidget(self.journal_enabled)
         button(ol,'Show session journal',lambda:self.run_command('/journal'))
@@ -1418,6 +1420,30 @@ class Window(QWidget):
                                 'Local knowledge and manual HUD readings. ') +
                                'Voice example: report shields 40 percent. Live game telemetry is disabled.')
 
+    def choose_history_ship(self):
+        from .hud_history import HudHistory,ShipStore
+        path=DATA/'hud-history.sqlite3'
+        try:
+            names=ShipStore(path).ships()
+            if self.hud_history.ship and self.hud_history.ship not in names:
+                names.append(self.hud_history.ship)
+            choices=['']+names
+            name,ok=QInputDialog.getItem(self,'Screenshot history ship',
+                'Select or type a unique ship nickname to save the last 100 reviews locally.\n'
+                'Leave blank for session only. Switching clears current HUD readings and stops folder monitoring.',
+                choices,choices.index(self.hud_history.ship),True)
+            if not ok:return
+            name=' '.join(name.split())
+            if name.casefold()==self.hud_history.ship.casefold():return
+            history=HudHistory(path,name)
+        except (ValueError,OSError) as exc:
+            QMessageBox.warning(self,'Ship history',str(exc))
+            return
+        self.stop_screenshot_watch()
+        self.manual_awareness.clear()
+        self.hud_history=history if name else self.session_history
+        self.ship_button.setText('History ship · '+(name.replace('&','&&') or 'Session only'))
+
     def discard_background_review(self):
         if self.background_review is not None:
             self.background_review.discard()
@@ -1496,7 +1522,9 @@ class Window(QWidget):
         if not values or self.closing or self.operating_mode.currentIndex()!=1:return
         now=time.monotonic()
         for field,value in values.items():self.manual_awareness.update(field,value,now)
-        self.hud_history.record(values)
+        try:self.hud_history.record(values)
+        except OSError:
+            QMessageBox.warning(self,'History unavailable','Current readings updated. This review could not be saved to disk.')
         self.review_manual_readings()
 
     def enter_manual_reading(self):
@@ -1521,7 +1549,14 @@ class Window(QWidget):
     def review_manual_readings(self):
         self.tabs.setCurrentIndex(0);self.output.appendPlainText(self.manual_awareness.report(time.monotonic()))
     def clear_manual_readings(self):
-        self.hud_history.clear()
+        if self.hud_history.ship and QMessageBox.question(self,'Clear ship history?',
+                'Delete all saved reviews for the selected ship and clear current HUD readings?',
+                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+                QMessageBox.StandardButton.No)!=QMessageBox.StandardButton.Yes:return
+        try:self.hud_history.clear()
+        except OSError as exc:
+            QMessageBox.warning(self,'History unavailable',str(exc))
+            return
         self.manual_awareness.clear()
         self.output.appendPlainText('Manual HUD observations and screenshot history cleared.')
     def review_decision_support(self):
@@ -3101,7 +3136,7 @@ class Window(QWidget):
             self.voice_status.setText('Stop telemetry monitoring before clearing memory.');return
         if self.worker is not None or self.voice_worker is not None or self.recorder.stream is not None or self.reminder_worker is not None:
             self.voice_status.setText('Finish active operations before clearing memory.');return
-        if QMessageBox.question(self,"Clear memory?","Delete local conversations, player preferences, saved gameplay context presets, operational lessons, in-memory monitoring debrief and voice training results, wake test statistics, ambient baseline, selected vocabulary and saved voice profiles? Hangar, inventory and separately recorded telemetry history are retained. Existing backups are unaffected.") != QMessageBox.StandardButton.Yes:return
+        if QMessageBox.question(self,"Clear memory?","Delete local conversations, player preferences, saved gameplay context presets, operational lessons, in-memory monitoring debrief and voice training results, wake test statistics, ambient baseline, selected vocabulary and saved voice profiles? Hangar, inventory, saved ship HUD history and separately recorded telemetry history are retained. Existing backups are unaffected.") != QMessageBox.StandardButton.Yes:return
         if self.live_worker is not None or self.worker is not None or self.voice_worker is not None or self.recorder.stream is not None or self.reminder_worker is not None:
             self.voice_status.setText('Operation started during confirmation; memory unchanged.');return
         from .memory_state import clear_personal

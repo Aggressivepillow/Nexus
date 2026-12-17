@@ -217,7 +217,8 @@ def review(parent,path,*,auto_profiles=False):
 def prepare_review(parent,path,*,auto_profiles=True):
     image=load_image(path)
     dialog=QDialog(parent)
-    dialog.setWindowTitle('Review a screenshot locally — '+Path(path).name)
+    ship=getattr(getattr(parent,'hud_history',None),'ship','')
+    dialog.setWindowTitle('HUD review — '+(ship or 'Session only')+' — '+Path(path).name)
     dialog.resize(900,680)
     layout=QVBoxLayout(dialog)
     info=QLabel('Enter only readings you can confirm are still current. Blank fields leave prior readings unchanged. Confirmed values expire after 120 seconds.')
