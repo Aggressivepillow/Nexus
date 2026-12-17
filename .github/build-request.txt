@@ -124,3 +124,5 @@ Verify ship warning presets, edited values, switching, and shared fallback.
 Validate local voice preset changes, recognition gates and ship-specific reports.
 
 Check saved ship voice selection, ambiguity, recognition gates and profile isolation.
+
+Verify local ship callsigns, duplicate protection, status lookup and selection.

@@ -3,13 +3,15 @@ from .game_input_policy import normalized
 from .manual_awareness import LABELS
 from .hud_history import FIELDS, HudHistory, ShipStore
 from .hud_profiles import Profiles
-from .ship_aliases import aliases
+from . import ship_callsigns
 from .manual_awareness import load_limits
 from . import warning_presets as presets
 
 
 def parse(text):
     phrase = normalized(text)
+    if phrase in ('list callsigns', 'list ship callsigns', 'list call signs', 'list ship call signs'):
+        return 'callsigns', ''
     if phrase in ('list saved ships', 'list ship profiles'):
         return 'list', ''
     if phrase in ('which ship is selected', 'report selected ship'):
@@ -38,9 +40,12 @@ def parse(text):
     return None
 
 
-def ship_names(data, settings, current=''):
+def ship_names(data, settings, current='', callsigns=None):
+    if callsigns is None:
+        callsigns = ship_callsigns.read(data)
     saved = (Profiles.ships(data/'hud-profiles.sqlite3')
-             + ShipStore(data/'hud-history.sqlite3').ships() + presets.ships(settings))
+             + ShipStore(data/'hud-history.sqlite3').ships() + (presets.ships(settings) if settings is not None else []))
+    saved.extend(ship for _, ship in callsigns.values())
     if current:
         saved.append(current)
     return sorted({name.casefold(): name for name in saved}.values(), key=str.casefold)
@@ -66,13 +71,20 @@ def selection_response(owner, data, settings, command):
     if action == 'current':
         return f'Selected ship is {current}.' if current else 'Session only. No ship selected.'
     try:
-        names = ship_names(data, settings, current)
+        callsigns = ship_callsigns.read(data)
+        if action == 'callsigns':
+            entries = [f'{label} for {ship}' for label,ship in callsigns.values()]
+            if not entries:
+                return 'No callsigns saved. Open Ship callsigns in Operations.'
+            extra = f' and {len(entries)-10} more' if len(entries)>10 else ''
+            return 'Ship callsigns. '+', '.join(entries[:10])+extra+'.'
+        names = ship_names(data, settings, current, callsigns)
         if action == 'list':
             if not names:
                 return 'No saved ships. Choose a HUD ship and save a profile, preset or reading first.'
             extra = f' and {len(names)-10} more in the HUD ship menu' if len(names)>10 else ''
             return 'Available ships include '+', '.join(names[:10])+extra+'.'
-        matches = aliases(names).get(name, set())
+        matches = ship_callsigns.matches(names, callsigns, name)
         if not matches:
             return 'No matching saved ship. Say “list saved ships” to hear available names.'
         if len(matches)>1:
@@ -104,6 +116,18 @@ def current_status(store, ship, now):
 def respond(command, store, ship, settings, history_path, now):
     action, name = command
     if action == 'status':
+        if name:
+            try:
+                data = history_path.parent
+                callsigns = ship_callsigns.read(data)
+                if name in callsigns:
+                    names = ship_names(data, settings, ship, callsigns)
+                    matches = ship_callsigns.matches(names, callsigns, name)
+                    if len(matches)!=1:
+                        return 'Multiple ships match. Use a full ship name or edit your callsigns.'
+                    name = next(iter(matches)).casefold()
+            except (ValueError,OSError):
+                return 'Saved ship profiles are unavailable.'
         if not name or name == ship.casefold():
             return current_status(store,ship,now)
         try:

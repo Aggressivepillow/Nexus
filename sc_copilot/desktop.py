@@ -284,6 +284,7 @@ class Window(QWidget):
         self.session_history=HudHistory()
         self.hud_history=self.session_history
         self.ship_button=button(ol,'HUD ship · Session only',self.choose_history_ship,False)
+        button(ol,'Ship callsigns',self.edit_ship_callsigns,False)
         self.manual_awareness=ManualAwareness(load_limits(
             QSettings(str(DATA/'ship-status.ini'),QSettings.Format.IniFormat)))
         ol.addWidget(QLabel('Operating mode (this session)'))
@@ -1433,6 +1434,30 @@ class Window(QWidget):
         self.ship_status.showNormal()
         self.ship_status.raise_()
         self.ship_status.activateWindow()
+
+    def edit_ship_callsigns(self):
+        from .ship_voice import ship_names
+        from . import ship_callsigns
+        ship=self.hud_history.ship
+        if not ship:
+            QMessageBox.information(self,'Ship callsigns','Select a named HUD ship first.')
+            return
+        settings=QSettings(str(DATA/'ship-status.ini'),QSettings.Format.IniFormat)
+        try:
+            saved=ship_callsigns.read(DATA)
+            draft='\n'.join(label for label,target in saved.values() if target.casefold()==ship.casefold())
+            while True:
+                draft,ok=QInputDialog.getMultiLineText(self,'Ship callsigns — '+ship,
+                    'One callsign per line. Remove a line to delete it. Leave blank to clear this ship.\n'
+                    'Try “select ship Raven”, “report ship status for Raven” or “list callsigns”.',draft)
+                if not ok:return
+                try:
+                    ship_callsigns.replace(DATA,ship,draft,ship_names(DATA,settings,ship))
+                    return
+                except ValueError as exc:
+                    QMessageBox.warning(self,'Check callsigns',str(exc))
+        except OSError:
+            QMessageBox.warning(self,'Ship callsigns','Cannot access local ship profiles. Changes were not saved.')
 
     def choose_history_ship(self):
         from .ship_voice import ship_names,switch_ship
@@ -2590,7 +2615,7 @@ class Window(QWidget):
         if command[0] in ('set','select') and QApplication.activeModalWidget() is not None:
             return 'Close the open dialog before changing ships or warning presets.'
         settings=QSettings(str(DATA/'ship-status.ini'),QSettings.Format.IniFormat)
-        if command[0] in ('current','list','select'):
+        if command[0] in ('current','list','select','callsigns'):
             return selection_response(self,DATA,settings,command)
         return respond(command,self.manual_awareness,self.hud_history.ship,settings,
                        DATA/'hud-history.sqlite3',time.monotonic())
