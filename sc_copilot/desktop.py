@@ -279,6 +279,8 @@ class Window(QWidget):
         self.notice_speech_gate=NoticeSpeechGate()
         self.local_reminders.toggled.connect(self.toggle_local_reminders)
         from .manual_awareness import ManualAwareness
+        from .hud_history import HudHistory, show_history
+        self.hud_history=HudHistory()
         self.manual_awareness=ManualAwareness()
         ol.addWidget(QLabel('Operating mode (this session)'))
         self.operating_mode=PageComboBox()
@@ -304,7 +306,8 @@ class Window(QWidget):
         self.update_operating_mode()
         button(ol,'Enter current HUD reading manually',self.enter_manual_reading)
         button(ol,'Review manual observations and priorities',self.review_manual_readings)
-        button(ol,'Clear manual readings',self.clear_manual_readings)
+        button(ol,'Screenshot history and trends',lambda:show_history(self,self.hud_history),False)
+        button(ol,'Clear manual readings and screenshot history',self.clear_manual_readings)
         self.manual_alerts=QCheckBox('Announce newly entered condition warnings (session only)');ol.addWidget(self.manual_alerts)
         self.journal_enabled=QCheckBox('Record new recognized game events in local journal (session only)'); self.journal_enabled.setChecked(False);self.journal_enabled.setEnabled(False);ol.addWidget(self.journal_enabled)
         button(ol,'Show session journal',lambda:self.run_command('/journal'))
@@ -1493,6 +1496,7 @@ class Window(QWidget):
         if not values or self.closing or self.operating_mode.currentIndex()!=1:return
         now=time.monotonic()
         for field,value in values.items():self.manual_awareness.update(field,value,now)
+        self.hud_history.record(values)
         self.review_manual_readings()
 
     def enter_manual_reading(self):
@@ -1517,7 +1521,9 @@ class Window(QWidget):
     def review_manual_readings(self):
         self.tabs.setCurrentIndex(0);self.output.appendPlainText(self.manual_awareness.report(time.monotonic()))
     def clear_manual_readings(self):
-        self.manual_awareness.clear();self.output.appendPlainText('Manual HUD observations cleared.')
+        self.hud_history.clear()
+        self.manual_awareness.clear()
+        self.output.appendPlainText('Manual HUD observations and screenshot history cleared.')
     def review_decision_support(self):
         from .decision_support import report
         self.tabs.setCurrentIndex(0)
