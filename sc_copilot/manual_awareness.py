@@ -3,6 +3,7 @@ import math
 import re
 from .fuel_advisor import FIELDS,band,guidance
 from .fuel_trend import FuelTrend
+from .hud_decline import ConditionTrend
 from .condition_events import THRESHOLDS
 
 TTL=120
@@ -16,12 +17,14 @@ class ManualAwareness:
     def clear(self):
         self.values={};self.announced=set()
         self.trends={key:FuelTrend() for key in FIELDS}
+        self.conditions={key:ConditionTrend(limit) for key,limit in THRESHOLDS.items()}
     def update(self,field,value,now):
         valid_time(now)
         if field not in LABELS:raise ValueError('Unknown reading.')
         if value is None:
             self.values.pop(field,None)
             if field in self.trends:self.trends[field]=FuelTrend()
+            if field in self.conditions:self.conditions[field]=ConditionTrend(THRESHOLDS[field])
             self.announced={k for k in self.announced if k[0]!=field}
             return
         if field=='environment_breathable':
@@ -32,6 +35,7 @@ class ManualAwareness:
         if previous is None or not 0<=now-previous[1]<=TTL:
             self.announced={k for k in self.announced if k[0]!=field}
         if field in self.trends:self.trends[field].add(now,value,TTL)
+        if field in self.conditions:self.conditions[field].add(now,value)
         self.values[field]=(value,now)
         active={(f,level) for _,f,level,_ in self.warnings(now)}
         self.announced.intersection_update(active)
@@ -39,6 +43,8 @@ class ManualAwareness:
         valid_time(now)
         return {k:(v,now-t) for k,(v,t) in self.values.items() if 0<=now-t<=TTL}
     def estimate(self,field,now):
+        if field in self.conditions:
+            return self.conditions[field].estimate(now)
         if field in self.trends and field in self.fresh(now):
             return self.trends[field].estimate()
         return None
@@ -55,9 +61,14 @@ class ManualAwareness:
                 else:
                     forecast=self.estimate(field,now)
                     if forecast and forecast.approaching:
-                        result.append((5,field,'forecast',forecast.describe(LABELS[field])))
+                        result.append((7,field,'forecast',forecast.describe(LABELS[field])))
             elif field in THRESHOLDS and value<=THRESHOLDS[field]:
                 result.append((2 if field=='hull_pct' else 4,field,'low','Verify condition and consider repair or recovery before continuing.'))
+            elif field in THRESHOLDS:
+                forecast=self.estimate(field,now)
+                if forecast and forecast.approaching:
+                    priority=5 if field=='hull_pct' else 6
+                    result.append((priority,field,'forecast',forecast.describe(LABELS[field])))
         return tuple(sorted(result))
     def message(self,row,now):
         _,field,level,advice=row
@@ -80,7 +91,7 @@ class ManualAwareness:
                 v,age=fresh[field]
                 reading=('breathable' if v else 'non-breathable') if field=='environment_breathable' else f'{v:g}%'
                 lines.append(f'{label}: {reading}; entered {age:.0f}s ago.')
-        for field in FIELDS:
+        for field in (*THRESHOLDS,*FIELDS):
             forecast=self.estimate(field,now)
             if forecast and not forecast.approaching:
                 lines.append(forecast.describe(LABELS[field]))
