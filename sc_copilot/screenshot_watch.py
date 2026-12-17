@@ -9,7 +9,8 @@ def signature(info):
     if (not stat.S_ISREG(info.st_mode) or getattr(info, 'st_file_attributes', 0) & 0x400
             or not 0 < info.st_size <= 32 * 1024**2):
         return None
-    return info.st_mtime_ns, info.st_size, info.st_ino
+    # Windows directory entries can report inode 0 while lstat returns a file ID.
+    return info.st_mtime_ns, info.st_size, (0 if os.name == "nt" else info.st_ino)
 
 
 class ScreenshotWatch:

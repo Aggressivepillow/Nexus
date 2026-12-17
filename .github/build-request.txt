@@ -94,3 +94,5 @@ Validate local HUD profile persistence, resolution isolation and profile control
 Verify multi-region HUD scanning, conflict handling, cancellation and partial failures.
 
 Validate opt-in HUD screenshot monitoring, file stability, focus and session shutdown.
+
+Check Windows directory entry and lstat signature compatibility.
