@@ -10,6 +10,8 @@ from . import warning_presets as presets
 
 def parse(text):
     phrase = normalized(text)
+    if phrase in ('report ship performance', 'report ship performance summary'):
+        return 'performance', ''
     if phrase in ('list callsigns', 'list ship callsigns', 'list call signs', 'list ship call signs'):
         return 'callsigns', ''
     if phrase in ('list saved ships', 'list ship profiles'):
@@ -60,6 +62,7 @@ def switch_ship(owner, data, settings, name):
     owner.stop_screenshot_watch()
     owner.manual_awareness.clear()
     owner.manual_awareness.set_limits(limits)
+    if not name:history.start_session()
     owner.hud_history = history
     owner.ship_button.setText('HUD ship · '+(name.replace('&','&&') or 'Session only'))
     return True
@@ -68,6 +71,8 @@ def switch_ship(owner, data, settings, name):
 def selection_response(owner, data, settings, command):
     action, name = command
     current = owner.hud_history.ship
+    if action == 'performance':
+        return (current or 'Current session')+'. '+owner.hud_history.performance().replace(' pp',' percentage points')
     if action == 'current':
         return f'Selected ship is {current}.' if current else 'Session only. No ship selected.'
     try:

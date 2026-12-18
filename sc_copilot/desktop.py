@@ -2615,7 +2615,7 @@ class Window(QWidget):
         if command[0] in ('set','select') and QApplication.activeModalWidget() is not None:
             return 'Close the open dialog before changing ships or warning presets.'
         settings=QSettings(str(DATA/'ship-status.ini'),QSettings.Format.IniFormat)
-        if command[0] in ('current','list','select','callsigns'):
+        if command[0] in ('current','list','select','callsigns','performance'):
             return selection_response(self,DATA,settings,command)
         return respond(command,self.manual_awareness,self.hud_history.ship,settings,
                        DATA/'hud-history.sqlite3',time.monotonic())

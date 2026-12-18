@@ -127,6 +127,9 @@ class ShipStatus(QDialog):
         self.caption = label()
         body.addWidget(self.caption)
         self.full_only.append(self.caption)
+        self.performance = label()
+        body.addWidget(self.performance)
+        self.full_only.append(self.performance)
         self.atmosphere = label()
         body.addWidget(self.atmosphere)
         self.rates = label()
@@ -392,6 +395,8 @@ class ShipStatus(QDialog):
             if len(known)>1:
                 change += f' → {known[-1]}% ({known[-1]-known[0]:+d} pp)'
             delta.setText(change)
+        if not self.compact:
+            self.performance.setText(history.performance())
         self.caption.setText(f'{len(history.entries)} confirmed screenshot reviews · 0–100% by review order · '
                              'Gaps mean no reading. Changes are in percentage points (pp).')
         atmosphere = fresh.get('environment_breathable')

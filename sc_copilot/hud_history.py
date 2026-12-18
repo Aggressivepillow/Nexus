@@ -1,5 +1,6 @@
 """Session or ship-specific local history of explicitly confirmed screenshot percentages."""
 import sqlite3
+from uuid import uuid4
 from contextlib import closing, contextmanager
 from collections import deque
 from datetime import datetime
@@ -21,7 +22,9 @@ class ShipStore:
                 db.execute("""CREATE TABLE IF NOT EXISTS reviews (
                     id INTEGER PRIMARY KEY, ship TEXT NOT NULL, label TEXT NOT NULL,
                     confirmed TEXT NOT NULL, shield INTEGER, hull INTEGER,
-                    hydrogen INTEGER, quantum INTEGER)""")
+                    hydrogen INTEGER, quantum INTEGER, session_id TEXT)""")
+                if 'session_id' not in {row[1] for row in db.execute('PRAGMA table_info(reviews)')}:
+                    db.execute('ALTER TABLE reviews ADD COLUMN session_id TEXT')
                 db.execute('CREATE INDEX IF NOT EXISTS by_ship ON reviews(ship,id)')
                 yield db
         except (sqlite3.Error, OSError, ValueError, TypeError) as exc:
@@ -35,16 +38,19 @@ class ShipStore:
                 'SELECT label FROM reviews WHERE id IN (SELECT max(id) FROM reviews GROUP BY ship) ORDER BY ship')]
 
     def load(self, name):
-        with self.connection() as db:
-            rows = db.execute("""SELECT confirmed,shield,hull,hydrogen,quantum FROM reviews
-                WHERE ship=? ORDER BY id DESC LIMIT ?""", (name.casefold(), LIMIT)).fetchall()
-            return [(datetime.fromisoformat(stamp), tuple(values)) for stamp,*values in reversed(rows)]
+        return [(stamp, values) for stamp, values, _ in self.load_sessions(name)]
 
-    def append(self, name, stamp, readings):
+    def load_sessions(self, name):
+        with self.connection() as db:
+            rows = db.execute("""SELECT session_id,confirmed,shield,hull,hydrogen,quantum FROM reviews
+                WHERE ship=? ORDER BY id DESC LIMIT ?""", (name.casefold(), LIMIT)).fetchall()
+            return [(datetime.fromisoformat(stamp), tuple(values), session) for session,stamp,*values in reversed(rows)]
+
+    def append(self, name, stamp, readings, session=None):
         key = name.casefold()
         with self.connection() as db:
-            db.execute("""INSERT INTO reviews(ship,label,confirmed,shield,hull,hydrogen,quantum)
-                VALUES(?,?,?,?,?,?,?)""", (key, name, stamp.isoformat(), *readings))
+            db.execute("""INSERT INTO reviews(ship,label,confirmed,shield,hull,hydrogen,quantum,session_id)
+                VALUES(?,?,?,?,?,?,?,?)""", (key, name, stamp.isoformat(), *readings, session))
             db.execute("""DELETE FROM reviews WHERE ship=? AND id NOT IN
                 (SELECT id FROM reviews WHERE ship=? ORDER BY id DESC LIMIT ?)""", (key,key,LIMIT))
 
@@ -61,12 +67,19 @@ class HudHistory:
         self.store = ShipStore(path) if self.ship else None
         if self.ship and path is None:
             raise ValueError('Ship history requires local storage.')
-        self.entries = deque(self.store.load(self.ship) if self.store else (), maxlen=LIMIT)
+        saved = self.store.load_sessions(self.ship) if self.store else []
+        self.entries = deque(((t,v) for t,v,_ in saved), maxlen=LIMIT)
+        self.sessions = deque((key for _,_,key in saved), maxlen=LIMIT)
+        self.start_session()
+
+    def start_session(self):
+        self.session = uuid4().hex
 
     def clear(self):
         if self.store:
             self.store.clear(self.ship)
         self.entries.clear()
+        self.sessions.clear()
 
     def record(self, values):
         readings = tuple(values.get(key) for key in FIELDS)
@@ -75,9 +88,12 @@ class HudHistory:
         if any(v is not None and (type(v) is not int or not 0 <= v <= 100) for v in readings):
             raise ValueError('Invalid HUD percentage.')
         stamp = datetime.now()
+        if self.entries and not 0 <= (stamp-self.entries[-1][0]).total_seconds() <= 1800:
+            self.start_session()
         if self.store:
-            self.store.append(self.ship, stamp, readings)
+            self.store.append(self.ship, stamp, readings, self.session)
         self.entries.append((stamp, readings))
+        self.sessions.append(self.session)
 
     def rows(self):
         previous = [None] * len(FIELDS)
@@ -93,6 +109,39 @@ class HudHistory:
                 previous[i] = value
             result.append(row)
         return result[::-1]
+
+    def performance(self):
+        """Summarize decreases only between adjacent confirmations in a session."""
+        groups = []
+        previous = None
+        for session, (stamp, values) in zip(self.sessions, self.entries):
+            if not session:
+                previous = None
+                continue
+            if previous is None or previous[0] != session:
+                groups.append([[], [], [], []])
+            else:
+                for i, (before, after) in enumerate(zip(previous[1], values)):
+                    if before is not None and after is not None:
+                        groups[-1][i].append(max(0, before-after))
+            previous = session, values
+        if not any(any(group) for group in groups):
+            return 'Confirm the same gauge in consecutive reviews this session to see performance.'
+        def describe(group):
+            result = []
+            for i, drops in enumerate(group):
+                if drops:
+                    amount = max(drops) if i < 2 else sum(drops)
+                    result.append(f'{LABELS[FIELDS[i]]} {amount} pp')
+            return ' · '.join(result) or 'No comparable readings'
+        combined = [[drop for group in groups for drop in group[i]] for i in range(4)]
+        lines = ['Largest shield and hull drops • Total observed fuel decreases (percentage points)',
+                 'Latest session — '+describe(groups[-1])]
+        if len(groups)>1:
+            lines.extend(['Previous session — '+describe(groups[-2]),
+                          f'Across {len(groups)} sessions — '+describe(combined)])
+        lines.append('Based on consecutive reviews. Increases and gaps are excluded. Drops cannot establish damage cause or exact consumption.')
+        return '\n'.join(lines)
 
     def summary(self):
         parts = []
@@ -114,7 +163,7 @@ def show_history(parent, history):
     note = QLabel(f'Last {LIMIT} confirmed screenshot reviews {scope}, newest first. '
                   'Times show local confirmation time. Changes compare each field with its previous '
                   'reading in percentage points (pp). Gaps mean no reading. These are historical observations. '
-                  'Only confirmed percentages and confirmation times are tracked for each ship.')
+                  'Ship changes, app restarts and gaps over 30 minutes start a new session. Older records without session IDs only contribute to raw trends.')
     note.setWordWrap(True)
     layout.addWidget(note)
     heading = QLabel('Net change from first to last recorded value')
@@ -125,6 +174,9 @@ def show_history(parent, history):
     summary = QLabel(history.summary())
     summary.setWordWrap(True)
     layout.addWidget(summary)
+    performance = QLabel(history.performance())
+    performance.setWordWrap(True)
+    layout.addWidget(performance)
     rows = history.rows()
     table = QTableWidget(len(rows), len(FIELDS)+1)
     table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
@@ -153,6 +205,7 @@ def show_history(parent, history):
                 return
             table.setRowCount(0)
             summary.setText(history.summary())
+            performance.setText(history.performance())
             clear.setEnabled(False)
 
     clear.clicked.connect(reset)
