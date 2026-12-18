@@ -1523,7 +1523,12 @@ class Window(QWidget):
         self.tabs.setCurrentIndex(0);self.output.appendPlainText(self.live_state.travel_report())
 
     def review_situation(self):
-        self.tabs.setCurrentIndex(0);self.output.appendPlainText(self.live_ship_line()+self.live_state.situation())
+        import sqlite3
+        from .contract_intel import report
+        text=self.live_ship_line()+self.live_state.situation()
+        try:extra=report(self.kb,self.live_state.snapshot()[1])
+        except (sqlite3.Error,OSError):extra=[]
+        self.tabs.setCurrentIndex(0);self.output.appendPlainText(text+('\n'+'\n'.join(extra) if extra else ''))
 
     def live_trade_command(self,text):
         """Fill /trade-here's location (and a 'balance' budget) from fresh telemetry. Other text is returned unchanged."""
