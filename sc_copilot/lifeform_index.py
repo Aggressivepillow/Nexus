@@ -164,7 +164,10 @@ def lookup(kb,category,query):
         if lore:lines.append('Lore (Galactapedia): '+lore+' Use /lore for the full article.')
         return '\n'.join(lines)
     rows=kb.search(query,limit=10,category=category)
-    if not rows:return 'No matching local '+category+' records. Install the offline starter or import a reviewed Wiki index; no live spawn inferred.'
+    if not rows:
+        from .lore import excerpt,lookup as lore_lookup
+        if excerpt(kb,query.strip()):return 'No wiki '+category+' entry; Galactapedia article found.\n'+lore_lookup(kb,query.strip())
+        return 'No matching local '+category+' records. Install the offline starter or import a reviewed Wiki index; no live spawn inferred.'
     lines=['Creature / NPC knowledge results — community archive and local records; current spawn, availability and stats require in-game verification.']
     for _,name,snippet,source,version in rows:
         lines.append(f'{name} [{version}] — {source[:300]}')

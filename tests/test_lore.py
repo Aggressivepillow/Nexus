@@ -84,6 +84,7 @@ class LoreTests(unittest.TestCase):
         with self.kb.connect() as db:
             db.execute('INSERT INTO records VALUES (?,?,?,?,?)',('creatures','Kopion',json.dumps(creature),'fixture','Unknown'))
         self.assertIn('Lore (Galactapedia): Kopions are pack predators',command(self.kb,'/creature Kopion'))
+        self.assertIn('Galactapedia article found',command(self.kb,'/npc Banu'))
 
     def test_rolling_sync_uses_bulk_listing_for_large_gaps(self):
         from sc_copilot.knowledge_sync import detail_update
@@ -95,6 +96,35 @@ class LoreTests(unittest.TestCase):
         with patch('sc_copilot.lore.fetch_all',return_value=bulk):
             self.assertIn('20 added',detail_update(self.kb,'galactapedia_details',''))
         self.assertEqual(len(self.rows()),20)
+
+
+
+class OrderedPassTests(unittest.TestCase):
+    """The provider's offset pagination can repeat one tied row and skip another."""
+    def opener(self,orders):
+        class Opener:
+            def __init__(inner):inner.sorts=[]
+            def open(inner,request,timeout):
+                q=parse_qs(urlsplit(request.full_url).query);sort=q['sort'][0];n=int(q['page[number]'][0])
+                inner.sorts.append(sort)
+                rows=orders[sort][n-1]
+                return io.BytesIO(json.dumps({'data':rows,'meta':{'current_page':n,'last_page':len(orders[sort]),'total':3}}).encode())
+        return Opener()
+    def row(self,uid):return {'uuid':uid,'name':'Same name','version':'v1'}
+    def test_union_of_ordered_passes_reaches_total(self):
+        from sc_copilot.wiki_refresh import fetch_category
+        a,b,c=self.row('a'),self.row('b'),self.row('c')
+        opener=self.opener({'name':[[a,b],[b]],'-name':[[c,b],[a]]})
+        self.assertEqual({r['uuid'] for r in fetch_category('locations','v1',opener=opener,pause=0)},{'a','b','c'})
+        self.assertEqual(opener.sorts,['name','name','-name','-name'])
+    def test_conflicting_repeat_or_unconverged_union_rejected(self):
+        from sc_copilot.wiki_refresh import fetch_category
+        a,b=self.row('a'),self.row('b')
+        with self.assertRaisesRegex(ValueError,'Incomplete collection'):
+            fetch_category('locations','v1',opener=self.opener({s:[[a,b],[b]] for s in ('name','-name')}),pause=0,max_passes=2)
+        changed={**b,'name':'Changed'}
+        with self.assertRaises(ValueError):
+            fetch_category('locations','v1',opener=self.opener({'name':[[a,b],[changed]]}),pause=0,max_passes=1)
 
 
 if __name__=='__main__':unittest.main()
