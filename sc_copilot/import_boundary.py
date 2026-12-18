@@ -67,6 +67,10 @@ def record_fields(row):
         if not isinstance(value,(str,int)) or type(value) is bool:
             raise ValueError('Invalid knowledge record metadata.')
         value=str(value)
+        if keys[0]=='name':
+            # Index label only (body keeps the provider text): providers occasionally
+            # put line breaks in titles, which would otherwise reject the whole category.
+            value=' '.join(part.strip() for part in re.split(r'[\t\r\n]+',value) if part.strip()) or default
         if len(value)>limit or any(ord(c)<32 or ord(c)==127 for c in value):
             raise ValueError('Invalid knowledge record metadata length or control character.')
         fields.append(value)

@@ -128,3 +128,12 @@ class OrderedPassTests(unittest.TestCase):
 
 
 if __name__=='__main__':unittest.main()
+
+
+class RecordLabelTests(unittest.TestCase):
+    def test_line_breaks_in_provider_titles_become_spaces_in_index_label_only(self):
+        from sc_copilot.import_boundary import record_fields
+        name,body,_,_=record_fields({'title':'Courier\nLocal\r\n Delivery','uuid':'x'})
+        self.assertEqual(name,'Courier Local Delivery')
+        self.assertIn('Courier\\nLocal',body)
+        with self.assertRaises(ValueError):record_fields({'name':'bad\x01'})
