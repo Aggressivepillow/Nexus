@@ -181,3 +181,4 @@ Test achievement persistence, mission credits, synthesized chimes, opt-in kill f
 Test official telemetry connect with passphrase, alerts incl. missile warning, Geiger via official stream, /actions and confirmed v_invoke_ping.
 Test that the new Tests workflow passes on Windows, including the System.Speech WAV render.
 Combat watch: tick it, connect telemetry, take a fight; expect missile and shield-face callouts and an after-action once quiet.
+Trade from here: connect telemetry at a landing zone, run /trade-here <patch> | <SCU> | balance | 0 | 120; check the situation readout.

@@ -91,6 +91,8 @@ class Forwarder:
     def __init__(self,state,*,history=None,digest=None,clock=time.monotonic):
         self.state=state;self.history=history;self.digest=digest;self.clock=clock
         self.sequence=None;self.progress=None;self.forwarded=None;self.events=[];self.frames=0;self.frozen=False
+        from .actor_situation import Contracts
+        self.contracts=Contracts();self.contract={}
 
     def handle(self,frame):
         from .live_telemetry import present,project
@@ -105,8 +107,10 @@ class Forwarder:
         self.sequence=sequence;self.progress=now;self.frozen=False;self.frames+=1
         for kind in project_events(frame,present):
             if kind not in self.events and len(self.events)<64:self.events.append(kind)
+        # Contract details arrive once per revision, so read every frame, not only forwarded ones.
+        self.contract=self.contracts.update(frame,present)
         if self.forwarded is not None and now-self.forwarded<FORWARD_INTERVAL:return False
-        values=project(frame)
+        values=project(frame);values.update(self.contract)
         self.state.update(values,now,events=tuple(self.events));self.events=[];self.forwarded=now
         if hasattr(self.state,'update_sections'):
             from google.protobuf.json_format import MessageToDict

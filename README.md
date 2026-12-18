@@ -27,7 +27,11 @@ for conversation (no paid AI API), and deterministic offline advisors that work 
 - **Official game telemetry (opt-in):** read-only connection to CIG's Star Citizen 5.0 telemetry API on this computer,
   feeding shield/hull, low-fuel, engineering warning panel (including incoming missile and hit indicators), atmosphere
   and gameplay event alerts, plus an opt-in combat watch (missile and shield-face callouts, engagement end,
-  after-action summary and post-combat systems check).
+  after-action summary and post-combat systems check), and a situation readout (location, jurisdiction, armistice,
+  CrimeStat, quantum travel ETA, tracked contract progress and time left).
+- **Trade from here:** `/trade-here 4.5 | 96 | balance | 0 | 120` ranks cached UEX trades that buy at your current
+  location first, then on the same planet or moon, then in the same system. With official telemetry connected, the
+  location and `balance` come from the game; otherwise type the location as a sixth field.
 - **Confirmed game actions (opt-in):** voice, typed or button requests for actions the game allows (landing gear,
   scanner ping, lights and similar), each sent only after a separate confirmation. Never combat, weapon or targeting
   actions, never automated.

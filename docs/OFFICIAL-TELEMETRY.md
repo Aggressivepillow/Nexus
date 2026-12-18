@@ -13,6 +13,8 @@ for the SDK 5.0.4 schema. Nexus is an unofficial fan project, and CIG/RSI have n
 | Stream | `TelemetryStream` frames (about 20 a second). Repeated frames are dropped. If the sequence stalls for 3 s, the state is marked frozen. Advisors get at most 4 frames a second. The connection retries with backoff (1 s to 15 s) while the game is unreachable. A rejected passphrase stops it. |
 | Alerts | The existing session trackers, now selectable before you connect: shield/hull change, low fuel, engineering warning panel (power, weapons, thrusters, shields, cooling, quantum, radar, proximity, **incoming hit**, **incoming missile**), atmosphere/survival, gameplay events (spawn, death, seat entry/exit, respawn, downed), and optional local history. |
 | Combat watch | Opt-in. Treats incoming-hit or missile lights, or a fast shield or hull loss (10 shield points in 3 s), as an engagement on your own ship. Speaks "Missile warning" with the flares and chaff the game reports, calls out a weak shield face (25% or lower with another face 40 points stronger: "Turn your front side toward the threat"), and after 30 s without warnings or losses announces the end of the engagement and posts an after-action summary (duration, lowest shields and hull, hull lost, warning-light onsets, countermeasures used, weakest faces) with a post-combat systems check (repair, shield recovery, countermeasure restock, warning lights still on, fuel). **Review combat watch and after-action** shows the session's engagements. Session only; it never sends anything to the game. |
+| Situation | **Review current location, quantum travel and contract** shows the star-map location and jurisdiction, armistice zone, CrimeStat, quantum travel destination, ETA and distance, and the tracked contract's title, next objective, objectives done and time left. Contract details arrive once per revision, so every frame is read for them even when advisors are rate-limited. Kept in memory only; never recorded to history or logged. |
+| Trade from here | `/trade-here exact patch \| cargo SCU \| budget or balance \| fees \| max source age min` fills the location (and `balance`) from the latest frame, then ranks cached UEX buys at your location, on the same planet or moon, then in the same system, and flags sells in another system. UEX location names are now kept in the price cache; caches fetched before this version match terminal names only. |
 | Flight warnings | **Use official game telemetry** in the Flight warnings window feeds the Geiger ticks (`actor.environment.ambient_radiation_rate`) and the altitude, sink and gear callouts from the official stream, with no Telemetry Deck token. |
 | Glance line | The large amber line under the header shows ship, shields, hull, H2 and QT fuel and any lit warning (for example `WARN: MISSILE`), sized for a second monitor. Spoken notices use the existing alert voice when voice input is idle. |
 | Actions | `ListTriggerableActions` and `TriggerGameAction`, only through the confirmation gate below. |
@@ -73,12 +75,16 @@ passphrase. The alert choices are locked while you are connected. Disconnect to 
   - Combat watch with synthetic frames: engagement start and end, missile and shield-face callouts with cooldowns,
     stale callouts dropped, gaps and ship changes, the systems check, voice priority, and shield faces projected
     from an official message.
+  - Location, law, quantum travel and contract projection from official messages, contract details kept across
+    rate-limited frames, and the trade-from-here tiers on cached reports with and without UEX location names.
 - **Not tested:**
   - Against a running Star Citizen 5.0 client.
   - On Windows hardware.
   - With real voice input.
   - Combat watch thresholds in real fights. The 10-point shield drop, 30 s quiet period and face thresholds are
     first guesses to tune after playing.
+  - That UEX location names match the game's star-map display names in every case (spacing and case are ignored;
+    different spellings will fall back to the next tier or not match).
   - That the defaults match the game's live action ids. They come from CIG's SDK docs and samples.
 
 CIG states that the API may change between releases without backward compatibility. When CIG publishes a new SDK,

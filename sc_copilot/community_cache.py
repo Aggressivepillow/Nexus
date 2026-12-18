@@ -20,6 +20,7 @@ def save_quotes(kb,commodity,rows,now=None):
     if type(now) not in (int,float) or not math.isfinite(now) or now<=0:raise ValueError('Invalid retrieval timestamp.')
     if not isinstance(rows,list) or not 1<=len(rows)<=500:raise ValueError('Expected 1–500 commodity reports.')
     allowed=('commodity_name','terminal_name','game_version','price_buy','price_sell','scu_buy','scu_sell','date_modified')
+    places=('star_system_name','planet_name','orbit_name','moon_name','space_station_name','outpost_name','city_name')
     normalized=[]
     for r in rows:
         if not isinstance(r,dict) or not isinstance(r.get('commodity_name'),str) or r['commodity_name'].casefold()!=commodity.casefold():continue
@@ -28,6 +29,10 @@ def save_quotes(kb,commodity,rows,now=None):
         for field in allowed[3:]:
             v=entry[field]
             if not numeric(v) or v<0:entry[field]=None
+        for field in places:
+            # Optional UEX location names; kept only when clean so the trade-from-here filter can match them.
+            v=r.get(field)
+            if isinstance(v,str) and 1<=len(v.strip())<=100 and not any(ord(c)<32 for c in v):entry[field]=v.strip()
         normalized.append(entry)
     if not normalized:raise ValueError('No matching versioned commodity reports; prior cache retained.')
     with kb.connect() as db:

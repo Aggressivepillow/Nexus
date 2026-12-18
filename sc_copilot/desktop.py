@@ -362,6 +362,7 @@ class Window(QWidget):
         self.combat_alerts=QCheckBox('Combat watch: missile and shield-face callouts, engagement end, after-action (session only)');self.combat_alerts.setChecked(False);ol.addWidget(self.combat_alerts)
         self.gameplay_events=QCheckBox('Track experimental gameplay event receipts (session only)');self.gameplay_events.setChecked(False);ol.addWidget(self.gameplay_events)
         button(ol,'Review combat watch and after-action',self.review_combat_watch)
+        button(ol,'Review current location, quantum travel and contract',self.review_situation)
         button(ol,'Review gameplay event receipts',self.review_gameplay_events)
         button(ol,'Clear gameplay event receipts',self.clear_gameplay_events)
         button(ol,'Review proposed session lessons',self.review_session_lessons)
@@ -1489,6 +1490,16 @@ class Window(QWidget):
         self.live_timer.stop();self.set_live_options(True)
         self.refresh_observation_overlay()
         return True
+
+    def review_situation(self):
+        self.tabs.setCurrentIndex(0);self.output.appendPlainText(self.live_state.situation())
+
+    def live_trade_command(self,text):
+        """Fill /trade-here's location (and a 'balance' budget) from fresh telemetry. Other text is returned unchanged."""
+        from .trade_here import fill
+        if not text.startswith('/trade-here'):return text
+        values=self.live_state.snapshot()[1] if self.live_worker is not None else {}
+        return fill(text,values)
 
     def review_combat_watch(self):
         self.tabs.setCurrentIndex(0);self.output.appendPlainText(self.live_state.combat_report())
@@ -3222,7 +3233,7 @@ class Window(QWidget):
     def ask(self):
         if self.worker is not None or self.recorder.stream is not None or self.voice_worker is not None:
             self.voice_status.setText('Another operation is active; your question is retained.');return
-        q=self.question.text().strip()
+        q=self.live_trade_command(self.question.text().strip())
         if not q: return
         from .game_input_policy import preview
         command_preview=self.game_action_command(q,'typed')

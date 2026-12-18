@@ -60,6 +60,8 @@ def project(frame):
     values.update(project_equipment(frame,present))
     from .actor_fields import project as project_actor
     values.update(project_actor(frame,present))
+    from .actor_situation import project as project_situation
+    values.update(project_situation(frame,present))
     return values
 
 
@@ -243,6 +245,13 @@ class LiveState:
                 if isinstance(values.get('warning_'+name),str) and ('_MAJOR_' in values['warning_'+name] or '_MINOR_' in values['warning_'+name])]
         if lights:parts.append('WARN: '+', '.join(lights))
         return '  ·  '.join(p for p in parts if p)
+
+    def situation(self,now=None):
+        """Location, law, quantum travel and tracked contract from the latest fresh frame."""
+        from .actor_situation import describe
+        status,values,fresh=self.snapshot(now)
+        if not fresh or not values:return 'Telemetry: '+status
+        return '\n'.join(describe(values) or ['No location or contract reported in the latest frame.'])
 
     def describe(self,now=None):
         status,values,fresh=self.snapshot(now)
