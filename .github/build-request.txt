@@ -164,3 +164,5 @@ Verify automatic offline loadout gap prompts, quantity parsing, ambiguous catalo
 Verify offline equipment purchase quotes, version and age filters, shop leads and upgrade totals.
 
 Verify directed shopping round trips, terminal consolidation, travel costs and dialog.
+
+Verify automatic directed shopping routes, distance entry, ship speeds and measured-time precedence.

@@ -9,7 +9,7 @@ from .planning import ports
 
 KINDS = ('WeaponGun', 'Shield', 'Cooler', 'PowerPlant', 'QuantumDrive', 'WeaponMining', 'SalvageHead', 'Turret', 'MissileLauncher', 'BombLauncher')
 HELP = ('/resources ship; /check-fit ship | port | component type | component name; '
-        '/leg-set origin | destination | minutes; /leg-remove origin | destination; /legs; /navigate origin | destination; '
+        '/leg-set origin | destination | minutes; /leg-set origin | destination | km | scm or quantum; /leg-remove origin | destination | distance; /leg-remove origin | destination; /legs; /navigate origin | destination; '
         '/task-set name | minutes | net UEC | prerequisite (optional); /task-remove name; /tasks; /itinerary minutes; '
         '/crew-set role | player; /crew; /crew-remove role; /explore location')
 
@@ -127,6 +127,22 @@ def tables(db):
 def manual_plan(kb, verb, args):
     with kb.connect() as db:
         tables(db)
+        if (verb == '/leg-set' and len(args)==4) or (verb == '/leg-remove' and len(args)==3 and args[2]=='distance'):
+            left, right = (named(kb,'locations',label(n)) for n in args[:2])
+            if not exact_patch(left) or not exact_patch(right) or left['version'] != right['version']:
+                raise ValueError('Choose two locations from the same recorded patch.')
+            key = left['version'],left['name'],right['name']
+            if key[1] == key[2]:
+                raise ValueError('Choose different locations.')
+            db.execute('CREATE TABLE IF NOT EXISTS plan_distances (version TEXT, origin TEXT, destination TEXT, mode TEXT, km REAL, PRIMARY KEY(version,origin,destination))')
+            if verb == '/leg-remove':
+                db.execute('DELETE FROM plan_distances WHERE version=? AND origin=? AND destination=?',key)
+                return 'Removed matching directed distance if present.'
+            mode = args[3].strip().lower()
+            if mode not in ('scm','quantum'):
+                raise ValueError('Choose scm or quantum.')
+            db.execute('INSERT OR REPLACE INTO plan_distances VALUES (?,?,?,?,?)', (*key,mode,number(args[2],0.001,1e12)))
+            return 'Saved directed shopping distance. Estimates require a matching ship speed. Saved times take priority.'
         if verb == '/leg-set' and len(args)==3:
             a,b=map(label,args[:2]); m=number(args[2],0.01,1440)
             if a==b: raise ValueError('Origin and destination must differ.')
@@ -141,7 +157,13 @@ def manual_plan(kb, verb, args):
             db.execute('DELETE FROM plan_legs WHERE origin=? COLLATE NOCASE AND destination=? COLLATE NOCASE',tuple(map(label,args))); return 'Matching directed leg removed.'
         if verb in ('/legs','/navigate'):
             edges=db.execute('SELECT origin,destination,minutes FROM plan_legs ORDER BY origin,destination').fetchall()
-            if verb=='/legs' and not args: return 'Player-entered legs (not game verified):\n'+'\n'.join(f'{a} → {b}: {m:g} min' for a,b,m in edges)
+            if verb=='/legs' and not args:
+                lines = ['Player-entered legs (not game verified):']
+                lines.extend(f'{a} → {b}: {m:g} min' for a,b,m in edges)
+                if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='plan_distances'").fetchone():
+                    lines.extend(f'{a} → {b}: {km:g} km · {mode} · {version} · shopping'
+                                 for version,a,b,mode,km in db.execute('SELECT * FROM plan_distances ORDER BY version,origin,destination'))
+                return '\n'.join(lines)
             if verb=='/navigate' and len(args)==2:
                 a,b=(named(kb,'locations',label(n))['name'] for n in args)
                 result=shortest_path(edges,a,b)

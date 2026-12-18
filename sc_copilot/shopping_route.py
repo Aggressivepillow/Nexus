@@ -36,7 +36,7 @@ def offers_for(kb, ship, row, parts):
     return offers
 
 
-def route(edges, origin, offers, locations, parts, rate, cheapest=False):
+def route(edges, origin, offers, locations, parts, rate, cheapest=False, sources=None):
     # Each state tracks location and purchased types. Nonnegative costs allow
     # the first completed round trip popped from the heap to settle the result.
     if not parts or len(parts) > 5:
@@ -84,7 +84,8 @@ def route(edges, origin, offers, locations, parts, rate, cheapest=False):
                               f'Parts {goods:,.2f} + travel {travel:,.2f} = {goods+travel:,.2f} aUEC',
                               *reversed(steps), 'One per selected type. Verify fit, prices and stock in game.'])
         for dest, duration in graph[node]:
-            push((dest, mask), minutes+duration, stops, goods, state, f'Fly to {dest} · {duration:f} min')
+            source = (sources or {}).get((node,dest), 'saved time')
+            push((dest, mask), minutes+duration, stops, goods, state, f'Fly to {dest} · {duration:f} min · {source}')
         shop = shops.get(node, {})
         subset = available = sum(bits[p] for p in shop) & ~mask
         while subset:
@@ -120,9 +121,10 @@ def open_route(parent):
         parts = sorted(reported | possible)
         if not parts:
             raise ValueError('No equipment gaps for supported professions. Check Mission preferences and Installed loadout.')
-        edges = travel_legs(kb)
+        from .travel_estimates import network
+        edges, sources = network(kb, ship, travel_legs(kb))
         if not edges:
-            raise ValueError('Save travel times in both directions using /leg-set origin | destination | minutes.')
+            raise ValueError('No usable routes. Save each direction using /leg-set origin | destination | minutes or /leg-set origin | destination | km | scm or quantum.')
         offers = offers_for(kb, ship, row, parts)
         if not offers:
             raise ValueError('No compatible parts with matching local purchase quotes from the last 30 days.')
@@ -134,6 +136,8 @@ def open_route(parent):
     layout = QVBoxLayout(dialog)
     note = QLabel('Select one unit per type. Match terminals to saved locations. Blank locations are skipped. '
                   'Quotes cover the last 30 days. Travel time excludes shopping time.')
+    if any(source.startswith('estimated') for source in sources.values()):
+        note.setText(note.text() + ' Stock speed estimates omit acceleration, spooling and landing. Verify fuel and access.')
     note.setWordWrap(True)
     layout.addWidget(note)
     scroll = QScrollArea()
@@ -193,7 +197,7 @@ def open_route(parent):
             result = route(edges, origin.currentText(), offers,
                            {k: box.currentText() for k, box in mapping.items()},
                            {p for p, box in checks.items() if box.isChecked()},
-                           parse_amount(rate.text()), cheapest.isChecked())
+                           parse_amount(rate.text()), cheapest.isChecked(), sources)
         except ValueError as exc:
             result = str(exc)
         output.setPlainText(result)
