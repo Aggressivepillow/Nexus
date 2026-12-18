@@ -341,7 +341,7 @@ class Window(QWidget):
         self.journal_enabled=QCheckBox('Record new recognized game events in local journal (session only)'); self.journal_enabled.setChecked(False);self.journal_enabled.setEnabled(False);ol.addWidget(self.journal_enabled)
         button(ol,'Show session journal',lambda:self.run_command('/journal'))
         self.legacy_overlay_opacity=settings['overlay_opacity']  # preserve old setting without creating a window
-        button(ol,'Import normalized hangar JSON',self.import_hangar_file)
+        button(ol,'Import hangar (HangarXPLOR shiplist.json/.csv or normalized JSON)',self.import_hangar_file)
         button(ol,'Export session journal (JSON)',self.export_session_file)
         button(ol,'Replay historical log',self.replay_log)
         button(ol,'Review structured observation replay (JSON)',self.replay_observations)
@@ -2009,7 +2009,7 @@ class Window(QWidget):
         self.run_job(lambda:refresh_plan(self.kb,discover_default_version()),self.diagnostics.setPlainText)
     def import_hangar_file(self):
         from .player_tools import import_hangar
-        path,_=QFileDialog.getOpenFileName(self,'Select normalized hangar export','','JSON (*.json)')
+        path,_=QFileDialog.getOpenFileName(self,'Select a HangarXPLOR shiplist or normalized hangar export','','Hangar exports (*.json *.csv)')
         if path:
             try: self.output.appendPlainText(import_hangar(self.kb,path))
             except (OSError,ValueError) as exc: QMessageBox.warning(self,'Import failed',str(exc))

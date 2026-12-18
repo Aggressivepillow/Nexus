@@ -1,0 +1,60 @@
+[
+  {
+    "ship_code": "DRAK_Cutlass_Black",
+    "ship_name": "Night Owl",
+    "manufacturer_code": "DRAK",
+    "manufacturer_name": "Drake Interplanetary",
+    "lti": true,
+    "name": "Cutlass Black",
+    "warbond": false,
+    "entity_type": "ship",
+    "pledge_id": "10000001",
+    "pledge_name": "Package - Cutlass Black LTI",
+    "pledge_date": "November 3, 2026",
+    "pledge_cost": "$110.00 USD"
+  },
+  {
+    "ship_code": "RSI_Aurora_MR",
+    "ship_name": "Aurora MR",
+    "manufacturer_code": "RSI",
+    "manufacturer_name": "Roberts Space Industries",
+    "lti": false,
+    "name": "Aurora MR",
+    "warbond": true,
+    "entity_type": "ship",
+    "pledge_id": "10000002",
+    "pledge_name": "Standalone Ship - Aurora MR Warbond",
+    "pledge_date": "December 1, 2026",
+    "pledge_cost": "$25.00 USD"
+  },
+  {
+    "ship_code": "RSI_Aurora_MR",
+    "ship_name": "Aurora MR",
+    "manufacturer_code": "RSI",
+    "manufacturer_name": "Roberts Space Industries",
+    "lti": false,
+    "name": "Aurora MR",
+    "warbond": false,
+    "entity_type": "ship",
+    "pledge_id": "10000003",
+    "pledge_name": "Standalone Ship - Aurora MR",
+    "pledge_date": "December 2, 2026",
+    "pledge_cost": "$30.00 USD"
+  },
+  {
+    "unidentified": "Please report this ship to the plugin developers at https://github.com/dolkensp/HangarXPLOR/issues",
+    "ship_code": "XNAA_Mystery_Hull",
+    "manufacturer_name": "Xi'an",
+    "lookup": "mystery hull",
+    "manufacturer_code": "XNAA",
+    "lti": false,
+    "name": "Mystery Hull",
+    "warbond": false,
+    "entity_type": "ship",
+    "ship_name": "Mystery Hull",
+    "pledge_id": "10000004",
+    "pledge_name": "Standalone Ship - Mystery Hull",
+    "pledge_date": "December 3, 2026",
+    "pledge_cost": "$90.00 USD"
+  }
+]
