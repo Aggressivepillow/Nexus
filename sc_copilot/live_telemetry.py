@@ -52,6 +52,8 @@ def project(frame):
         value=present(frame,path)
         if type(value) in (int,float) and math.isfinite(value) and 0<=value<=1:
             values[key]=round(value*100,4)
+    from .combat_watch import faces
+    values.update(faces(list(present(frame,'vehicle.state.shields.faces') or ())))
     from .flight_fields import project as project_flight
     values.update(project_flight(frame,present))
     from .equipment_fields import project as project_equipment
@@ -81,7 +83,7 @@ def sample(path,*,seconds=5):
 
 class LiveState:
     """Thread-safe session-only latest frame, never combines distinct observations."""
-    def __init__(self,*,condition_alerts=False,fuel_alerts=False,engineering_alerts=False,survival_alerts=False,gameplay_events=False):
+    def __init__(self,*,condition_alerts=False,fuel_alerts=False,engineering_alerts=False,survival_alerts=False,gameplay_events=False,combat_alerts=False):
         import threading
         from .condition_events import Detector
         self.lock=threading.Lock()
@@ -98,6 +100,8 @@ class LiveState:
         self.survival_tracker=SurvivalTracker() if survival_alerts else None
         from .gameplay_events import Tracker as EventTracker
         self.event_tracker=EventTracker() if gameplay_events else None
+        from .combat_watch import Tracker as CombatTracker
+        self.combat_tracker=CombatTracker() if combat_alerts else None
         self.condition_pending={};self.condition_last={}
         self.values={};self.received=None;self.status='Not connected'
         self.sections_value=None   # Latest official vehicle/actor sections for Flight warnings (session only).
@@ -112,6 +116,7 @@ class LiveState:
             if self.fuel_tracker is not None:self.fuel_tracker.update(self.values,self.received)
             if self.engineering_tracker is not None:self.engineering_tracker.update(self.values,self.received)
             if self.survival_tracker is not None:self.survival_tracker.update(self.values,self.received)
+            if self.combat_tracker is not None:self.combat_tracker.update(self.values,self.received)
             if self.detector is not None:
                 # A discontinuity invalidates queued comparisons even between identical classes.
                 previous_ship,previous_stamp=self.detector.ship,self.detector.received
@@ -162,6 +167,14 @@ class LiveState:
             if self.survival_tracker is None:return ()
             return self.survival_tracker.drain(self.values,self.received,time.monotonic() if now is None else now)
 
+    def drain_combat_notices(self,now=None):
+        with self.lock:
+            return self.combat_tracker.drain(time.monotonic() if now is None else now) if self.combat_tracker is not None else ()
+
+    def combat_report(self,now=None):
+        with self.lock:
+            return self.combat_tracker.report(time.monotonic() if now is None else now) if self.combat_tracker is not None else 'Combat watch is off for this session. Tick it before connecting telemetry.'
+
     def drain_gameplay_events(self,now=None):
         with self.lock:
             return self.event_tracker.drain(time.monotonic() if now is None else now) if self.event_tracker is not None else ()
@@ -184,6 +197,7 @@ class LiveState:
             if self.fuel_tracker is not None:self.fuel_tracker.reset()
             if self.engineering_tracker is not None:self.engineering_tracker.reset()
             if self.survival_tracker is not None:self.survival_tracker.reset()
+            if self.combat_tracker is not None:self.combat_tracker.reset()
 
     def snapshot(self,now=None):
         now=time.monotonic() if now is None else now

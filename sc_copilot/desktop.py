@@ -359,7 +359,9 @@ class Window(QWidget):
         self.fuel_alerts=QCheckBox('Experimental low-fuel alerts (session only)');self.fuel_alerts.setChecked(False);ol.addWidget(self.fuel_alerts)
         self.engineering_alerts=QCheckBox('Experimental engineering warning alerts (session only)');self.engineering_alerts.setChecked(False);ol.addWidget(self.engineering_alerts)
         self.survival_alerts=QCheckBox('Experimental atmosphere warning alerts (session only)');self.survival_alerts.setChecked(False);ol.addWidget(self.survival_alerts)
+        self.combat_alerts=QCheckBox('Combat watch: missile and shield-face callouts, engagement end, after-action (session only)');self.combat_alerts.setChecked(False);ol.addWidget(self.combat_alerts)
         self.gameplay_events=QCheckBox('Track experimental gameplay event receipts (session only)');self.gameplay_events.setChecked(False);ol.addWidget(self.gameplay_events)
+        button(ol,'Review combat watch and after-action',self.review_combat_watch)
         button(ol,'Review gameplay event receipts',self.review_gameplay_events)
         button(ol,'Clear gameplay event receipts',self.clear_gameplay_events)
         button(ol,'Review proposed session lessons',self.review_session_lessons)
@@ -1323,7 +1325,7 @@ class Window(QWidget):
             self.tabs.setCurrentIndex(0); self.run_job(lambda:replay_file(path))
     def set_live_options(self,editable):
         # Alert choices configure the session's trackers, so they are fixed while connected.
-        for box in (self.live_record,self.condition_alerts,self.fuel_alerts,self.engineering_alerts,self.survival_alerts,self.gameplay_events):box.setEnabled(editable)
+        for box in (self.live_record,self.condition_alerts,self.fuel_alerts,self.engineering_alerts,self.survival_alerts,self.combat_alerts,self.gameplay_events):box.setEnabled(editable)
 
     def ask_telemetry_passphrase(self):
         from .official_telemetry import valid_passphrase
@@ -1344,7 +1346,7 @@ class Window(QWidget):
         from .telemetry_history import History
         self.live_state=LiveState(condition_alerts=self.condition_alerts.isChecked(),fuel_alerts=self.fuel_alerts.isChecked(),
                                   engineering_alerts=self.engineering_alerts.isChecked(),survival_alerts=self.survival_alerts.isChecked(),
-                                  gameplay_events=self.gameplay_events.isChecked())
+                                  gameplay_events=self.gameplay_events.isChecked(),combat_alerts=self.combat_alerts.isChecked())
         history=History(self.kb) if self.live_record.isChecked() and not self.private_conversation.isChecked() else None
         stop=threading.Event();state=self.live_state;self.telemetry_failure=None
         def work():
@@ -1467,8 +1469,10 @@ class Window(QWidget):
             for _,message in engineering_notices:self.output.appendPlainText('Engineering notice: '+message)
             survival_notices=self.live_state.drain_survival_notices()
             for message in survival_notices:self.output.appendPlainText('Survival notice: '+message)
+            combat_notices=self.live_state.drain_combat_notices()
+            for _,message in combat_notices:self.output.appendPlainText('Combat watch: '+message)
             from .notice_priority import select_voice
-            spoken=select_voice(survival=survival_notices,engineering=engineering_notices,
+            spoken=select_voice(combat=combat_notices,survival=survival_notices,engineering=engineering_notices,
                                 fuel=fuel_notices,assessment=assessment,events=events)
             if spoken and self.can_speak_notice():self.speak(spoken)
         self.live_status.setText('Stopping experimental telemetry…' if self.live_stop.is_set() else self.live_state.describe());self.live_deck_status.setText(self.live_state.glance())
@@ -1485,6 +1489,9 @@ class Window(QWidget):
         self.live_timer.stop();self.set_live_options(True)
         self.refresh_observation_overlay()
         return True
+
+    def review_combat_watch(self):
+        self.tabs.setCurrentIndex(0);self.output.appendPlainText(self.live_state.combat_report())
 
     def review_gameplay_events(self):
         self.tabs.setCurrentIndex(0);self.output.appendPlainText(self.live_state.review_gameplay_events())

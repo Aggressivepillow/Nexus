@@ -12,6 +12,7 @@ for the SDK 5.0.4 schema. Nexus is an unofficial fan project, and CIG/RSI have n
 | Auth | `authorization: Bearer <passphrase>` on each call. The passphrase is typed into a password field, kept in memory only, never saved or logged, and forgotten when the game rejects it or Nexus closes. |
 | Stream | `TelemetryStream` frames (about 20 a second). Repeated frames are dropped. If the sequence stalls for 3 s, the state is marked frozen. Advisors get at most 4 frames a second. The connection retries with backoff (1 s to 15 s) while the game is unreachable. A rejected passphrase stops it. |
 | Alerts | The existing session trackers, now selectable before you connect: shield/hull change, low fuel, engineering warning panel (power, weapons, thrusters, shields, cooling, quantum, radar, proximity, **incoming hit**, **incoming missile**), atmosphere/survival, gameplay events (spawn, death, seat entry/exit, respawn, downed), and optional local history. |
+| Combat watch | Opt-in. Treats incoming-hit or missile lights, or a fast shield or hull loss (10 shield points in 3 s), as an engagement on your own ship. Speaks "Missile warning" with the flares and chaff the game reports, calls out a weak shield face (25% or lower with another face 40 points stronger: "Turn your front side toward the threat"), and after 30 s without warnings or losses announces the end of the engagement and posts an after-action summary (duration, lowest shields and hull, hull lost, warning-light onsets, countermeasures used, weakest faces) with a post-combat systems check (repair, shield recovery, countermeasure restock, warning lights still on, fuel). **Review combat watch and after-action** shows the session's engagements. Session only; it never sends anything to the game. |
 | Flight warnings | **Use official game telemetry** in the Flight warnings window feeds the Geiger ticks (`actor.environment.ambient_radiation_rate`) and the altitude, sink and gear callouts from the official stream, with no Telemetry Deck token. |
 | Glance line | The large amber line under the header shows ship, shields, hull, H2 and QT fuel and any lit warning (for example `WARN: MISSILE`), sized for a second monitor. Spoken notices use the existing alert voice when voice input is idle. |
 | Actions | `ListTriggerableActions` and `TriggerGameAction`, only through the confirmation gate below. |
@@ -69,10 +70,15 @@ passphrase. The alert choices are locked while you are connected. Disconnect to 
   - The confirmation gate covers TTL, single use, replacement, rate limits and blocked ids.
   - The `source_security.py` exception is checked to be narrow.
   - The desktop proposal and confirm flow is tested offscreen.
+  - Combat watch with synthetic frames: engagement start and end, missile and shield-face callouts with cooldowns,
+    stale callouts dropped, gaps and ship changes, the systems check, voice priority, and shield faces projected
+    from an official message.
 - **Not tested:**
   - Against a running Star Citizen 5.0 client.
   - On Windows hardware.
   - With real voice input.
+  - Combat watch thresholds in real fights. The 10-point shield drop, 30 s quiet period and face thresholds are
+    first guesses to tune after playing.
   - That the defaults match the game's live action ids. They come from CIG's SDK docs and samples.
 
 CIG states that the API may change between releases without backward compatibility. When CIG publishes a new SDK,

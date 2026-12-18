@@ -26,7 +26,8 @@ for conversation (no paid AI API), and deterministic offline advisors that work 
   `Game.log` lines while enabled.
 - **Official game telemetry (opt-in):** read-only connection to CIG's Star Citizen 5.0 telemetry API on this computer,
   feeding shield/hull, low-fuel, engineering warning panel (including incoming missile and hit indicators), atmosphere
-  and gameplay event alerts.
+  and gameplay event alerts, plus an opt-in combat watch (missile and shield-face callouts, engagement end,
+  after-action summary and post-combat systems check).
 - **Confirmed game actions (opt-in):** voice, typed or button requests for actions the game allows (landing gear,
   scanner ping, lights and similar), each sent only after a separate confirmation. Never combat, weapon or targeting
   actions, never automated.
