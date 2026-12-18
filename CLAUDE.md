@@ -91,9 +91,15 @@ python -m compileall -q sc_copilot tests scripts launch.py
 These are enforced by `scripts/source_security.py`, tests, or `docs/THREAT-MODEL.md`:
 
 - **No** `eval`/`exec`, `os.system`/`os.popen`, `pickle`/`marshal` loads, `yaml.unsafe_load`, raw
-  `socket` APIs, or `grpc` channels/servers. No `subprocess(..., shell=True)`. No `verify=False`.
-- **No game input.** The app never sends keystrokes or actions to the game, never reads game memory, and
-  never injects overlays. `game_input_policy.py` is recognition only.
+  `socket` APIs, or `grpc` channels/servers. Sole exception: `grpc.insecure_channel(TARGET)` in
+  `sc_copilot/official_telemetry.py` with module constant `TARGET='127.0.0.1:2942'` (checked by `source_security.py`). No `subprocess(..., shell=True)`. No `verify=False`.
+- **No game input except confirmed official actions.** The app never sends keystrokes, never reads game memory and
+  never injects overlays (`game_input_policy.py` is recognition only). The only path to the game is
+  `game_actions.Gate` -> `official_telemetry.trigger`: one action per explicit user request plus a separate
+  confirmation, only actions the game lists, combat/targeting/destructive ids blocked, client rate limits. Never call
+  it from timers, telemetry handlers or model output.
+- Official telemetry schema: regenerate `sc_copilot/official_schema.py` with `scripts/build_official_schema.py`
+  (needs `grpcio-tools`) after updating the vendored protos in `third_party/`. Keep the CIG licence alongside them.
 - **Local inference only.** Ollama is reached over loopback with no proxy and no redirects (`core.NoRedirect`);
   cloud-labelled model names are rejected. Model output is untrusted and cannot trigger mutations. Changes
   happen only through explicit slash commands from the user.

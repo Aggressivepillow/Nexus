@@ -7,10 +7,25 @@ BANNED={'eval','exec','builtins.eval','builtins.exec','os.system','os.popen',
         'yaml.unsafe_load','yaml.unsafe_load_all',
         'socket.create_connection','socket.create_server','socket.socket',
         'grpc.insecure_channel','grpc.secure_channel','grpc.server'}
+# The one sanctioned gRPC client: CIG's official loopback telemetry API (owner decision 2026-12-18).
+# Only this module, only grpc.insecure_channel, only with its module constant TARGET='127.0.0.1:2942'.
+OFFICIAL_TELEMETRY='sc_copilot/official_telemetry.py'
+OFFICIAL_TARGET='127.0.0.1:2942'
 SUBPROCESS={'subprocess.Popen','subprocess.run','subprocess.call','subprocess.check_call','subprocess.check_output'}
 
 
-def findings(source):
+def official_channel(tree,call,target,module):
+    if module!=OFFICIAL_TELEMETRY or target!='grpc.insecure_channel' or not call.args:return False
+    arg=call.args[0]
+    if not isinstance(arg,ast.Name) or arg.id!='TARGET':return False
+    assigned=[n for n in tree.body if isinstance(n,ast.Assign) and any(isinstance(t,ast.Name) and t.id=='TARGET' for t in n.targets)]
+    rebound=[n for n in ast.walk(tree) if isinstance(n,(ast.Assign,ast.AugAssign,ast.AnnAssign,ast.NamedExpr)) and n not in assigned
+             and any(isinstance(t,ast.Name) and t.id=='TARGET' for t in getattr(n,'targets',[getattr(n,'target',None)]))]
+    return (len(assigned)==1 and not rebound and isinstance(assigned[0].value,ast.Constant)
+            and assigned[0].value.value==OFFICIAL_TARGET)
+
+
+def findings(source,module=None):
     tree=ast.parse(source);aliases={};result=[]
     for n in ast.walk(tree):
         if isinstance(n,ast.Import):
@@ -26,7 +41,7 @@ def findings(source):
     for n in ast.walk(tree):
         if not isinstance(n,ast.Call):continue
         target=dotted(n.func)
-        if target in BANNED:
+        if target in BANNED and not official_channel(tree,n,target,module):
             result.append((n.lineno,'Disallowed execution/deserialization or direct socket API: '+target))
         if target in SUBPROCESS and any(k.arg=='shell' and isinstance(k.value,ast.Constant) and k.value.value is True for k in n.keywords):
             result.append((n.lineno,'Explicit shell=True: '+target))
@@ -40,7 +55,7 @@ def main():
     if not files:raise SystemExit('No source files found.')
     count=0
     for path in files:
-        for line,message in findings(path.read_text(encoding='utf-8-sig')):
+        for line,message in findings(path.read_text(encoding='utf-8-sig'),path.relative_to(root).as_posix()):
             print(f'{path.relative_to(root)}:{line}: {message}');count+=1
     print(f'Focused source policy: {len(files)} Python files; {count} findings. Not an exhaustive security audit.')
     return 1 if count else 0

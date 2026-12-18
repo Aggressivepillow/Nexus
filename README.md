@@ -24,9 +24,15 @@ for conversation (no paid AI API), and deterministic offline advisors that work 
   Voice never auto-executes commands; you review the draft first.
 - **Achievements and sounds:** local achievements and an opt-in kill-feedback sound that reads new
   `Game.log` lines while enabled.
-- **Flight warnings and incident review:** optional altitude, sink-rate, gear and radiation callouts through the
-  local [SC Telemetry Deck](https://github.com/Sokren/sc-telemetry-deck) web app, and manual review of a selected
-  `Game.log` or crash log.
+- **Official game telemetry (opt-in):** read-only connection to CIG's Star Citizen 5.0 telemetry API on this computer,
+  feeding shield/hull, low-fuel, engineering warning panel (including incoming missile and hit indicators), atmosphere
+  and gameplay event alerts.
+- **Confirmed game actions (opt-in):** voice, typed or button requests for actions the game allows (landing gear,
+  scanner ping, lights and similar), each sent only after a separate confirmation. Never combat, weapon or targeting
+  actions, never automated.
+- **Flight warnings and incident review:** optional altitude, sink-rate, gear and radiation (Geiger) callouts from the
+  official telemetry or the local [SC Telemetry Deck](https://github.com/Sokren/sc-telemetry-deck) web app, and
+  manual review of a selected `Game.log` or crash log.
 - **Knowledge updates (opt-in):** public Star Citizen Wiki and UEX data, with version checks and rollback.
 
 Detailed instructions for each feature are in the [User guide](docs/USER-GUIDE.md).
@@ -57,21 +63,31 @@ availability, and prices don't guarantee stock.
 
 Star Citizen 5.0 adds an official local telemetry API from CIG (gRPC on `127.0.0.1:2942`, passphrase protected, with
 an optional action API). See the [official telemetry documentation](https://developers.robertsspaceindustries.com/sc/sdk/5.0.0/telemetry/).
-Nexus does not connect to it directly yet. Today, live readings come only through the optional SC Telemetry Deck
-bridge, which uses a read-only token held in memory for the session. Planned: a direct read-only connection to the
-official API, plus allowed game actions triggered by voice or button with your confirmation (never automated, no
-combat actions).
+Nexus connects to it directly, using the SDK 5.0.4 schema vendored in `third_party/starcitizen-sdk-5.0.4`.
+See [Official game telemetry and actions](docs/OFFICIAL-TELEMETRY.md) for setup, limits and what was tested.
+In short:
+
+- **Read-only stream.** In the game, set Game Telemetry to Yes, keep Local Services Access on Local Only and copy
+  the Game Telemetry Passphrase. In Nexus, choose alerts under **Operations**, then **Connect official game
+  telemetry**. The passphrase stays in memory only and goes only to `127.0.0.1:2942`.
+- **Game actions.** Also set Game Telemetry Actions to Yes. **List game actions the game allows**, then type
+  `/action v_invoke_ping` or say a bound phrase such as "toggle landing gear". Nexus shows the pending action; it
+  is sent only when you say "confirm action" or press **Confirm pending game action** within 15 seconds.
+  Combat, weapon, targeting and destructive actions are refused even if the game lists them.
+- The official stream has no kill events, so the achievements kill counter still reads `Game.log`. The stream
+  reports incoming missile and hit warning lights, but not who is targeting you.
+
+The SC Telemetry Deck bridge still works as an alternative source for Flight warnings.
 
 ## Current scope and retired features
 
 This is a single-user build. These earlier features are retired from the supported app:
 
 - Peer sharing, LAN crew exchange, network listeners and remote reporting.
-- Direct game telemetry connections and game endpoint probes.
+- Unofficial game telemetry adapters and game endpoint probes (only CIG's official API is used, see above).
 - Automatic background `Game.log` monitoring (log reads now happen only in specific opt-in panels).
-- Overlays and any game input, keypress or macro execution.
-
-Direct telemetry and confirmed game actions are planned to return through the official 5.0 API only (see above).
+- Overlays, keystroke injection and macros. Game actions go only through the official action API, one
+  confirmed action at a time.
 
 ## Privacy and security
 

@@ -24,3 +24,14 @@ class SourceSecurityTests(unittest.TestCase):
     def test_direct_peer_and_game_transport_rejected(self):
         source='import socket as net\nimport grpc\nnet.create_connection(("127.0.0.1",2942))\nnet.socket()\ngrpc.insecure_channel("127.0.0.1:2942")\n'
         self.assertEqual([line for line,_ in findings(source)],[3,4,5])
+
+    def test_official_telemetry_exception_is_narrow(self):
+        ok='import grpc\nTARGET=\'127.0.0.1:2942\'\ngrpc.insecure_channel(TARGET)\n'
+        module='sc_copilot/official_telemetry.py'
+        self.assertEqual(findings(ok,module),[])
+        self.assertEqual([l for l,_ in findings(ok,'sc_copilot/other.py')],[3])
+        self.assertEqual([l for l,_ in findings(ok)],[3])
+        self.assertEqual([l for l,_ in findings(ok.replace('127.0.0.1','0.0.0.0'),module)],[3])
+        self.assertEqual([l for l,_ in findings(ok+'TARGET=\'x\'\n',module)],[3])
+        self.assertEqual([l for l,_ in findings('import grpc\ngrpc.insecure_channel(\'127.0.0.1:2942\')\n',module)],[2])
+        self.assertEqual([l for l,_ in findings(ok+'grpc.server(None)\ngrpc.secure_channel(TARGET,None)\n',module)],[4,5])

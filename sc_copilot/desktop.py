@@ -192,6 +192,10 @@ class Window(QWidget):
         self.transition_timer=QTimer(self);self.transition_timer.setInterval(1000);self.transition_timer.timeout.connect(self.track_game_transitions)
         from .live_telemetry import LiveState
         self.live_state=LiveState();self.live_worker=None;self.live_stop=None
+        # Official CIG telemetry: passphrase in memory only, never saved or logged.
+        from .game_actions import Gate,load_bindings
+        self.telemetry_passphrase=None;self.action_gate=Gate();self.action_catalog=();self.action_worker=None
+        self.action_bindings=load_bindings()
         self.live_timer=QTimer(self);self.live_timer.setInterval(1000);self.live_timer.timeout.connect(self.refresh_live_status)
         self.worker = None
         from .resource_monitor import SessionMonitor
@@ -240,6 +244,8 @@ class Window(QWidget):
         layout.addWidget(QLabel('Unofficial fan project • Read-only game integration • Local AI'))
         self.status = QLabel(self.context); self.status.setWordWrap(True); layout.addWidget(self.status)
         self.live_deck_status=QLabel('Experimental telemetry disabled.');self.live_deck_status.setWordWrap(True);layout.addWidget(self.live_deck_status)
+        # Large one-line readout, readable at a glance from a second monitor.
+        self.live_deck_status.setStyleSheet('font-size:18px; font-weight:bold; color:#ffce85;')
         tabs=ClickTabWidget(); layout.addWidget(tabs)
         chat=QWidget(); tabs.addTab(chat,'Command deck'); cl=QVBoxLayout(chat)
         self.output = BoundedOutput(); self.output.setReadOnly(True); cl.addWidget(self.output)
@@ -345,19 +351,26 @@ class Window(QWidget):
         button(ol,'Inspect trusted telemetry descriptor (offline)',self.inspect_live_schema)
         from .flight_watch_qt import show_watch
         button(ol,'Flight warnings and incident review',lambda:show_watch(self),False)
-        ol.addWidget(WrappedNote('Optional read-only SC Telemetry Deck bridge. Kill tracking is a separate opt-in under Achievements and sounds.'))
-        self.live_record=QCheckBox('Record recognized telemetry locally for this session (up to 10,000 retained observations)');self.live_record.setChecked(False);self.live_record.setEnabled(False);ol.addWidget(self.live_record)
-        self.condition_alerts=QCheckBox('Experimental shield/hull change alerts and assessments (session only)');self.condition_alerts.setChecked(False);self.condition_alerts.setEnabled(False);ol.addWidget(self.condition_alerts)
-        self.fuel_alerts=QCheckBox('Experimental low-fuel alerts (session only)');self.fuel_alerts.setChecked(False);self.fuel_alerts.setEnabled(False);ol.addWidget(self.fuel_alerts)
-        self.engineering_alerts=QCheckBox('Experimental engineering warning alerts (session only)');self.engineering_alerts.setChecked(False);self.engineering_alerts.setEnabled(False);ol.addWidget(self.engineering_alerts)
-        self.survival_alerts=QCheckBox('Experimental atmosphere warning alerts (session only)');self.survival_alerts.setChecked(False);self.survival_alerts.setEnabled(False);ol.addWidget(self.survival_alerts)
-        self.gameplay_events=QCheckBox('Track experimental gameplay event receipts (session only)');self.gameplay_events.setChecked(False);self.gameplay_events.setEnabled(False);ol.addWidget(self.gameplay_events)
+        ol.addWidget(WrappedNote("Official game telemetry (CIG SDK 5.0.4 API, this computer only). In Star Citizen set Game Telemetry to Yes, keep Local Services Access on Local Only, and copy the Game Telemetry Passphrase. Choose alerts below before connecting. Read-only; the SC Telemetry Deck bridge remains under Flight warnings. Kill tracking is a separate opt-in under Achievements and sounds."))
+        button(ol,'Connect official game telemetry',self.start_live_telemetry,False)
+        button(ol,'Stop official game telemetry',self.stop_live_telemetry,False)
+        self.live_record=QCheckBox('Record recognized telemetry locally for this session (up to 10,000 retained observations)');self.live_record.setChecked(False);ol.addWidget(self.live_record)
+        self.condition_alerts=QCheckBox('Experimental shield/hull change alerts and assessments (session only)');self.condition_alerts.setChecked(False);ol.addWidget(self.condition_alerts)
+        self.fuel_alerts=QCheckBox('Experimental low-fuel alerts (session only)');self.fuel_alerts.setChecked(False);ol.addWidget(self.fuel_alerts)
+        self.engineering_alerts=QCheckBox('Experimental engineering warning alerts (session only)');self.engineering_alerts.setChecked(False);ol.addWidget(self.engineering_alerts)
+        self.survival_alerts=QCheckBox('Experimental atmosphere warning alerts (session only)');self.survival_alerts.setChecked(False);ol.addWidget(self.survival_alerts)
+        self.gameplay_events=QCheckBox('Track experimental gameplay event receipts (session only)');self.gameplay_events.setChecked(False);ol.addWidget(self.gameplay_events)
         button(ol,'Review gameplay event receipts',self.review_gameplay_events)
         button(ol,'Clear gameplay event receipts',self.clear_gameplay_events)
         button(ol,'Review proposed session lessons',self.review_session_lessons)
         button(ol,'Review experimental observation history',self.review_live_history)
         button(ol,'Clear experimental observation history',self.clear_live_history)
         self.live_status=QLabel('Experimental telemetry disabled.');self.live_status.setWordWrap(True);ol.addWidget(self.live_status)
+        ol.addWidget(WrappedNote('Game actions (optional): also set Game Telemetry Actions to Yes in the game. Nexus sends one action only after you confirm it, never combat, weapon or targeting actions, and never on its own.'))
+        button(ol,'List game actions the game allows',self.list_game_actions,False)
+        button(ol,'Bind a voice phrase to a game action',self.bind_game_action,False)
+        button(ol,'Confirm pending game action',self.confirm_game_action,False)
+        button(ol,'Cancel pending game action',self.cancel_game_action,False)
         button(ol,'Synthetic replay demo',lambda:self.run_command('/demo'))
         button(ol,'Daily briefing',lambda:self.run_command('/daily-briefing'))
         ol.addStretch()
@@ -1308,8 +1321,124 @@ class Window(QWidget):
         path,_=QFileDialog.getOpenFileName(self,'Select historical log excerpt (no live alerts)','','Logs (*.log *.txt)')
         if path:
             self.tabs.setCurrentIndex(0); self.run_job(lambda:replay_file(path))
+    def set_live_options(self,editable):
+        # Alert choices configure the session's trackers, so they are fixed while connected.
+        for box in (self.live_record,self.condition_alerts,self.fuel_alerts,self.engineering_alerts,self.survival_alerts,self.gameplay_events):box.setEnabled(editable)
+
+    def ask_telemetry_passphrase(self):
+        from .official_telemetry import valid_passphrase
+        if self.telemetry_passphrase:return self.telemetry_passphrase
+        text,ok=QInputDialog.getText(self,'Game Telemetry Passphrase','Paste the Game Telemetry Passphrase from Star Citizen (Options). Kept in memory only:',QLineEdit.EchoMode.Password)
+        text=text.strip() if ok else ''
+        if not valid_passphrase(text):
+            if ok:self.live_status.setText('That is not a valid passphrase (1 to 128 printable characters).')
+            return None
+        self.telemetry_passphrase=text;return text
+
     def start_live_telemetry(self):
-        self.integration_policy()
+        if self.closing or self.live_worker is not None:return
+        passphrase=self.ask_telemetry_passphrase()
+        if not passphrase:return
+        from .live_telemetry import LiveState
+        from .official_telemetry import monitor
+        from .telemetry_history import History
+        self.live_state=LiveState(condition_alerts=self.condition_alerts.isChecked(),fuel_alerts=self.fuel_alerts.isChecked(),
+                                  engineering_alerts=self.engineering_alerts.isChecked(),survival_alerts=self.survival_alerts.isChecked(),
+                                  gameplay_events=self.gameplay_events.isChecked())
+        history=History(self.kb) if self.live_record.isChecked() and not self.private_conversation.isChecked() else None
+        stop=threading.Event();state=self.live_state;self.telemetry_failure=None
+        def work():
+            result=monitor(passphrase,stop,state,history=history)
+            if 'rejected the passphrase' in result:self.telemetry_failure=result
+            return result
+        self.live_stop=stop;self.live_worker=Worker(work);self.set_live_options(False)
+        self.live_worker.done.connect(self.telemetry_finished)
+        self.live_worker.start();self.live_timer.start()
+        self.live_status.setText('Connecting to game telemetry on this computer…');self.live_deck_status.setText(self.live_status.text())
+
+    def telemetry_finished(self,text):
+        # A rejected passphrase must be pasted again; a stale one is never retried.
+        if 'rejected the passphrase' in text:self.telemetry_passphrase=None
+
+    def game_action_command(self,text,origin):
+        """Typed or spoken action requests only. Returns a reply, or None if the text is not an action request."""
+        from .game_actions import parse
+        result=parse(text,self.action_catalog,self.action_bindings)
+        if result is None:return None
+        kind,detail=result
+        if kind=='confirm':self.confirm_game_action();return 'Confirmation received.'
+        if kind=='cancel':return 'Pending game action cancelled. Nothing sent.' if self.action_gate.cancel() else 'No pending game action.'
+        if kind=='list':self.list_game_actions();return 'Asking the game which actions it allows…'
+        if kind=='refuse':return detail
+        action,hold=detail
+        try:proposal=self.action_gate.propose(action,hold_ms=hold,origin=origin)
+        except (PermissionError,ValueError) as exc:return str(exc)
+        return proposal.describe()
+
+    def list_game_actions(self):
+        if self.action_worker is not None:return
+        passphrase=self.ask_telemetry_passphrase()
+        if not passphrase:return
+        from .official_telemetry import list_actions
+        from .game_actions import catalog_report
+        def work():
+            try:catalog=list_actions(passphrase)
+            except ConnectionError as exc:return 'ERROR\n'+str(exc)
+            self.action_catalog=catalog
+            return catalog_report(catalog)
+        self.start_action_worker(work)
+
+    def start_action_worker(self,work):
+        self.action_worker=Worker(work)
+        def finished(text):
+            self.tabs.setCurrentIndex(0)
+            if text.startswith('ERROR\n'):
+                text=text[6:]
+                if 'rejected the passphrase' in text:self.telemetry_passphrase=None
+            self.output.appendPlainText(text)
+        self.action_worker.done.connect(finished)
+        self.action_worker.finished.connect(self.action_worker_done)
+        self.action_worker.start()
+
+    def action_worker_done(self):
+        worker,self.action_worker=self.action_worker,None
+        if worker is not None:worker.deleteLater()
+
+    def confirm_game_action(self):
+        if self.action_worker is not None:
+            self.output.appendPlainText('A game action request is still in progress. Nothing new sent.');return
+        try:proposal=self.action_gate.confirm()
+        except (LookupError,TimeoutError,PermissionError) as exc:
+            self.output.appendPlainText(str(exc));return
+        passphrase=self.telemetry_passphrase
+        if not passphrase:
+            self.output.appendPlainText('Connect game telemetry first. Nothing sent.');return
+        from .official_telemetry import trigger
+        def work():
+            status,message=trigger(passphrase,proposal.action,proposal.hold_ms)
+            return ('ERROR\n' if status=='ERROR' else '')+f'Game action {proposal.action}: {message}'
+        self.start_action_worker(work)
+
+    def cancel_game_action(self):
+        self.output.appendPlainText('Pending game action cancelled. Nothing sent.' if self.action_gate.cancel() else 'No pending game action.')
+
+    def bind_game_action(self):
+        from .game_actions import allowed_actions,clean_bindings,save_bindings,normalized
+        choices=sorted(a.name for a in allowed_actions(self.action_catalog))
+        if not choices:
+            self.output.appendPlainText('List game actions first, with telemetry and Game Telemetry Actions enabled.');return
+        action,ok=QInputDialog.getItem(self,'Bind game action','Action the game allows:',choices,0,False)
+        if not ok or action not in choices:return
+        phrase,ok=QInputDialog.getText(self,'Voice phrase','Phrase to say or type (for example “deploy gear”):')
+        phrase=normalized(phrase) if ok else ''
+        cleaned=clean_bindings({**self.action_bindings,phrase:action})
+        if phrase not in cleaned:
+            self.output.appendPlainText('That phrase cannot be used.');return
+        try:save_bindings(cleaned)
+        except OSError as exc:
+            self.output.appendPlainText('Could not save bindings ('+type(exc).__name__+').');return
+        self.action_bindings=cleaned
+        self.output.appendPlainText(f'Bound “{phrase}” to {action}. Saying it proposes the action; you still confirm each time.')
 
     def refresh_live_status(self):
         if self.live_worker is None:return
@@ -1317,8 +1446,8 @@ class Window(QWidget):
             self.live_status.setText(self.live_state.describe());self.live_deck_status.setText(self.live_status.text())
             self.output.appendPlainText(self.live_state.session_debrief())
             self.live_timer.stop();self.live_worker.deleteLater();self.live_worker=None;self.live_stop=None
-            self.live_record.setChecked(False);self.live_record.setEnabled(False)
-            self.condition_alerts.setChecked(False);self.condition_alerts.setEnabled(False);self.fuel_alerts.setChecked(False);self.fuel_alerts.setEnabled(False);self.engineering_alerts.setChecked(False);self.engineering_alerts.setEnabled(False);self.survival_alerts.setChecked(False);self.survival_alerts.setEnabled(False);self.gameplay_events.setChecked(False);self.gameplay_events.setEnabled(False)
+            self.set_live_options(True)
+            if self.telemetry_failure:self.output.appendPlainText(self.telemetry_failure)
             self.refresh_observation_overlay()
             return
         self.refresh_observation_overlay()
@@ -1342,7 +1471,7 @@ class Window(QWidget):
             spoken=select_voice(survival=survival_notices,engineering=engineering_notices,
                                 fuel=fuel_notices,assessment=assessment,events=events)
             if spoken and self.can_speak_notice():self.speak(spoken)
-        self.live_status.setText('Stopping experimental telemetry…' if self.live_stop.is_set() else self.live_state.describe());self.live_deck_status.setText(self.live_status.text())
+        self.live_status.setText('Stopping experimental telemetry…' if self.live_stop.is_set() else self.live_state.describe());self.live_deck_status.setText(self.live_state.glance())
 
     def stop_live_telemetry(self):
         if self.live_stop is not None:self.live_stop.set()
@@ -1353,8 +1482,7 @@ class Window(QWidget):
                 self.live_status.setText('Telemetry still stopping; try again.');self.live_deck_status.setText(self.live_status.text());return False
             self.output.appendPlainText(self.live_state.session_debrief())
             self.live_worker.deleteLater();self.live_worker=None;self.live_stop=None
-        self.live_timer.stop();self.live_record.setChecked(False);self.live_record.setEnabled(False)
-        self.condition_alerts.setChecked(False);self.condition_alerts.setEnabled(False);self.fuel_alerts.setChecked(False);self.fuel_alerts.setEnabled(False);self.engineering_alerts.setChecked(False);self.engineering_alerts.setEnabled(False);self.survival_alerts.setChecked(False);self.survival_alerts.setEnabled(False);self.gameplay_events.setChecked(False);self.gameplay_events.setEnabled(False)
+        self.live_timer.stop();self.set_live_options(True)
         self.refresh_observation_overlay()
         return True
 
@@ -2678,6 +2806,10 @@ class Window(QWidget):
         from .voice_followup import question_allowed,reference
         previous=self.followup_capture_question;self.followup_capture_question=None
         if origin=='followup' and not question_allowed(text):return
+        if origin!='followup' and not self.closing and self.background_authorized(origin):
+            action_reply=self.game_action_command(text,'voice')
+            if action_reply is not None:
+                self.output.appendPlainText('Voice command: '+text+'\n'+action_reply);self.speak(action_reply);return
         if self.closing or not self.background_authorized(origin) or self.worker is not None or self.question.text().strip() or not background_allowed(text,(),assisted=False):return
         keys={phrase:field.text() for phrase,field in self.voice_command_keys.items()}
         result=self.hud_command(text) if origin!='followup' else None
@@ -3086,7 +3218,8 @@ class Window(QWidget):
         q=self.question.text().strip()
         if not q: return
         from .game_input_policy import preview
-        command_preview=self.hud_command(q)
+        command_preview=self.game_action_command(q,'typed')
+        if command_preview is None:command_preview=self.hud_command(q)
         if command_preview is None:command_preview=preview(q,{phrase:field.text() for phrase,field in self.voice_command_keys.items()})
         if command_preview is not None:
             self.question.clear();self.output.appendPlainText('\nYou: '+q);self.show_reply(command_preview);return
@@ -3272,6 +3405,7 @@ class Window(QWidget):
             self.price_alert_session+=1;self.price_alert_config=None;self.price_alert_seen=set()
             self.resource_epoch+=1;self.reminder_session+=1
             if self.live_stop is not None:self.live_stop.set()
+            self.telemetry_passphrase=None;self.action_gate.cancel()
             if self.watcher is not None:self.watcher.requestInterruption()
             try:self.global_voice.disable()
             except OSError:pass
@@ -3280,7 +3414,7 @@ class Window(QWidget):
         if self.live_worker is not None and not self.live_worker.isRunning():self.stop_live_telemetry()
         if self.watcher is not None and not self.watcher.isRunning():self.stop_watch()
         busy=any(w is not None for w in (self.worker,self.voice_worker,self.reminder_worker,
-                                         self.resource_worker,self.live_worker,self.watcher))
+                                         self.resource_worker,self.live_worker,self.watcher,self.action_worker))
         audio_busy=self.wake.state()!=QProcess.ProcessState.NotRunning or self.speech.state()!=QProcess.ProcessState.NotRunning or (self.neural is not None and self.neural.process.state()!=QProcess.ProcessState.NotRunning)
         if busy or audio_busy:
             self.voice_status.setText('Closing safely; waiting for active operations.')

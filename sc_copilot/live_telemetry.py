@@ -100,6 +100,7 @@ class LiveState:
         self.event_tracker=EventTracker() if gameplay_events else None
         self.condition_pending={};self.condition_last={}
         self.values={};self.received=None;self.status='Not connected'
+        self.sections_value=None   # Latest official vehicle/actor sections for Flight warnings (session only).
 
     def update(self,values,now=None,*,events=()):
         with self.lock:
@@ -120,6 +121,17 @@ class LiveState:
                     self.condition_pending.clear()
                 for field in tuple(self.condition_pending):
                     if field not in self.detector.previous:self.condition_pending.pop(field,None)
+
+    def update_sections(self,vehicle,actor,now):
+        with self.lock:self.sections_value=(vehicle,actor,now)
+
+    def sections(self,now=None):
+        """(vehicle, actor) dicts if received within 1.5 s, else None. Same shape as the Telemetry Deck sections."""
+        with self.lock:
+            if self.sections_value is None:return None
+            vehicle,actor,stamp=self.sections_value
+            now=time.monotonic() if now is None else now
+            return (vehicle,actor) if 0<=now-stamp<=1.5 else None
 
     def condition_batch(self,now=None):
         """Drain admitted events and copy the corresponding latest frame atomically."""
@@ -164,7 +176,7 @@ class LiveState:
 
     def clear(self,status):
         with self.lock:
-            self.values={};self.received=None;self.status=status
+            self.values={};self.received=None;self.status=status;self.sections_value=None
             self.condition_pending.clear()
             self.trend_tracker.reset()
             if self.event_tracker is not None:self.event_tracker.reset_stream()
@@ -204,6 +216,19 @@ class LiveState:
     def trend_report(self,now=None):
         with self.lock:
             return self.trend_tracker.report(time.monotonic() if now is None else now)
+
+    def glance(self,now=None):
+        """One short line for a second monitor: ship, shields, hull, fuel and active warning lights."""
+        status,values,fresh=self.snapshot(now)
+        if not fresh or not values:return 'Telemetry: '+status
+        pct=lambda key,label:f'{label} {values[key]:.0f}%' if key in values else None
+        parts=[values.get('ship_class','On foot' if not any(k.startswith(('shield','hull','hydrogen')) for k in values) else 'Ship'),
+               pct('shield_pct','Shields'),pct('hull_pct','Hull'),pct('hydrogen_fuel_pct','H2'),pct('quantum_fuel_pct','QT')]
+        from .flight_fields import ANNUNCIATORS
+        lights=[name.replace('_',' ').upper() for name in ANNUNCIATORS.values()
+                if isinstance(values.get('warning_'+name),str) and ('_MAJOR_' in values['warning_'+name] or '_MINOR_' in values['warning_'+name])]
+        if lights:parts.append('WARN: '+', '.join(lights))
+        return '  ·  '.join(p for p in parts if p)
 
     def describe(self,now=None):
         status,values,fresh=self.snapshot(now)
