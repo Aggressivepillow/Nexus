@@ -7,6 +7,7 @@ from PySide6.QtWidgets import (QDialog, QDialogButtonBox, QFormLayout, QMessageB
                                QPushButton, QMenu, QScrollArea, QVBoxLayout, QWidget)
 
 from .hud_history import FIELDS, show_history
+from .flight_advice import recommend
 from .manual_awareness import LABELS, TTL, load_limits, MIN_LIMITS
 from .fuel_advisor import CRITICAL
 from .theme import COLORS
@@ -101,6 +102,11 @@ class ShipStatus(QDialog):
         self.alerts = label()
         body.addWidget(self.alert_title)
         body.addWidget(self.alerts)
+        advice_title = label('Flight advice · Say “Report flight advice”', True)
+        self.advice = label()
+        body.addWidget(advice_title)
+        body.addWidget(self.advice)
+        self.full_only.extend([advice_title, self.advice])
         grid = self.grid = QGridLayout()
         grid.setHorizontalSpacing(16)
         grid.setVerticalSpacing(10)
@@ -370,6 +376,7 @@ class ShipStatus(QDialog):
         else:
             self.alerts.setToolTip('')
             self.alerts.setText(details)
+            self.advice.setText(recommend(store, history, now))
         rates = []
         for index, field in enumerate(FIELDS):
             bar, age, trace, delta = self.rows[field]

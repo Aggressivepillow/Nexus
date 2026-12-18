@@ -10,6 +10,8 @@ from . import warning_presets as presets
 
 def parse(text):
     phrase = normalized(text)
+    if phrase in ('report flight advice', 'give me flight advice', 'report flight recommendations'):
+        return 'advice', ''
     if phrase in ('report ship performance', 'report ship performance summary'):
         return 'performance', ''
     if phrase in ('list callsigns', 'list ship callsigns', 'list call signs', 'list ship call signs'):

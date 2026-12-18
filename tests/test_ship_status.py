@@ -34,6 +34,7 @@ class ShipStatusTests(unittest.TestCase):
                 app.processEvents()
                 self.assertTrue(panel.timer.isActive())
                 self.assertIn('Atmosphere',panel.alerts.text())
+                self.assertIn('oxygen',panel.advice.text())
                 self.assertIn('could reach 25%',panel.alerts.text())
                 self.assertEqual(len(store.new_warnings(10)),3)
                 bar,age,chart,delta=panel.rows['shield_pct']

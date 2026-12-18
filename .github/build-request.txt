@@ -128,3 +128,5 @@ Check saved ship voice selection, ambiguity, recognition gates and profile isola
 Verify local ship callsigns, duplicate protection, status lookup and selection.
 
 Verify local performance summaries, legacy history upgrades and session boundaries.
+
+Verify selected ship flight guidance, threshold priorities, stale readings and session separation.

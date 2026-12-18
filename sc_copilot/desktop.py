@@ -2612,6 +2612,10 @@ class Window(QWidget):
         command=parse(text)
         if command is None:
             return voice_response(self.manual_awareness,text,time.monotonic())
+        if command[0]=='advice':
+            from .flight_advice import recommend
+            return (self.hud_history.ship or 'Current session')+'. '+recommend(
+                self.manual_awareness,self.hud_history,time.monotonic())
         if command[0] in ('set','select') and QApplication.activeModalWidget() is not None:
             return 'Close the open dialog before changing ships or warning presets.'
         settings=QSettings(str(DATA/'ship-status.ini'),QSettings.Format.IniFormat)

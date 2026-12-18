@@ -110,7 +110,7 @@ class HudHistory:
             result.append(row)
         return result[::-1]
 
-    def performance(self):
+    def session_drops(self):
         """Summarize decreases only between adjacent confirmations in a session."""
         groups = []
         previous = None
@@ -125,6 +125,10 @@ class HudHistory:
                     if before is not None and after is not None:
                         groups[-1][i].append(max(0, before-after))
             previous = session, values
+        return groups
+
+    def performance(self):
+        groups = self.session_drops()
         if not any(any(group) for group in groups):
             return 'Confirm the same gauge in consecutive reviews this session to see performance.'
         def describe(group):
