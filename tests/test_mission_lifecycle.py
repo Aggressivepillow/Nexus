@@ -60,3 +60,19 @@ class LifecycleTests(unittest.TestCase):
         self.assertTrue(background_allowed('report departure',(),assisted=False))
         self.assertFalse(background_allowed('report departure',('uncertain',),assisted=False))
         self.assertFalse(background_allowed('report departure',(),assisted=True))
+
+
+    def test_uninitialized_owner_ledger(self):
+        from unittest.mock import Mock
+        from sc_copilot.mission_lifecycle import ledger_for
+        owner=Mock()
+        self.assertIsNone(ledger_for(owner).active)
+        self.assertIs(ledger_for(owner),owner.mission_ledger)
+
+    def test_switch_guard(self):
+        from sc_copilot.ship_voice import switch_ship
+        self.act('prepare mining mission')
+        self.assertFalse(switch_ship(self.owner,None,None,'Zeus One'))
+        with self.assertRaisesRegex(ValueError,'active mission'):
+            switch_ship(self.owner,None,None,'Titan')
+        self.assertEqual(self.owner.hud_history.ship,'Zeus One')

@@ -217,7 +217,7 @@ class MissionLedger:
 
 
 def ledger_for(owner):
-    if getattr(owner,'mission_ledger',None) is None:
+    if not isinstance(getattr(owner,'mission_ledger',None),MissionLedger):
         owner.mission_ledger = MissionLedger()
     return owner.mission_ledger
 

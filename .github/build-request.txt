@@ -146,3 +146,5 @@ Verify explicit mission outcomes, bounded manual aUEC totals, duration, archive 
 Verify weighted aUEC hourly profitability, profession and fleet comparisons, missing amounts/durations, negative net and private mode.
 
 Validate named-ship mission capabilities and preferences, sample-gated recommendations, profit/success goals, privacy, warning priority and exact voice routes.
+
+Fix missing dashboard and mock-owner ledger initialization regressions reported by build 262; preserve active-mission switch guard.
