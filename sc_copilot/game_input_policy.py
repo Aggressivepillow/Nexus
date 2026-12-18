@@ -60,4 +60,4 @@ def background_allowed(text,warnings,*,assisted):
     # Deliberate questions only. No slash commands, imperative or compound action requests.
     return bool(re.match(r'^(?:what|which|where|when|why|how|is|are|does|do|can|could|should|would)\s',phrase)) and not any(c in phrase for c in ('/',';','|'))
 def policy():
-    return 'Standalone mode: no overlay, injected input, live game telemetry or automatic Game.log monitoring. Voice commands are dry-run previews only. Manual observations and offline recommendation tools remain available. Live integration requires documented authorization and a future reviewed build.'
+    return 'Standalone mode: no overlay, injected input, direct game connection or automatic Game.log monitoring. Optional read-only flight warnings use the local SC Telemetry Deck web app. Voice commands are dry-run previews only. Manual observations and offline recommendation tools remain available. Direct integration remains disabled.'

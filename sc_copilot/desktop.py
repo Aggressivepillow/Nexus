@@ -339,7 +339,9 @@ class Window(QWidget):
         self.transition_enabled.toggled.connect(self.toggle_transitions)
         button(ol,'Review recent observation transitions',self.review_transitions)
         button(ol,'Inspect trusted telemetry descriptor (offline)',self.inspect_live_schema)
-        ol.addWidget(WrappedNote('Live game telemetry and automatic Game.log collection are held pending authorization. Manual context, historical replay and offline advice remain available.'))
+        from .flight_watch_qt import show_watch
+        button(ol,'Flight warnings and incident review',lambda:show_watch(self),False)
+        ol.addWidget(WrappedNote('Optional read-only SC Telemetry Deck bridge. Direct game connections and automatic log monitoring remain disabled.'))
         self.live_record=QCheckBox('Record recognized telemetry locally for this session (up to 10,000 retained observations)');self.live_record.setChecked(False);self.live_record.setEnabled(False);ol.addWidget(self.live_record)
         self.condition_alerts=QCheckBox('Experimental shield/hull change alerts and assessments (session only)');self.condition_alerts.setChecked(False);self.condition_alerts.setEnabled(False);ol.addWidget(self.condition_alerts)
         self.fuel_alerts=QCheckBox('Experimental low-fuel alerts (session only)');self.fuel_alerts.setChecked(False);self.fuel_alerts.setEnabled(False);ol.addWidget(self.fuel_alerts)
@@ -3144,7 +3146,7 @@ class Window(QWidget):
         from .game_input_policy import policy
         from .telemetry_provider import capability_report
         self.output.appendPlainText(policy()+'\n'+capability_report())
-        self.voice_status.setText('Unapproved game integrations are blocked.')
+        self.voice_status.setText('Direct connections disabled. Optional local bridge under Operations.')
     def find_log(self):
         self.integration_policy()
 
@@ -3246,6 +3248,7 @@ class Window(QWidget):
     def closeEvent(self,event):
         if not self.closing:
             self.closing=True
+            if getattr(self,'flight_watch',None) is not None:self.flight_watch.close()
             if self.ship_status is not None:self.ship_status.close()
             self.stop_screenshot_watch()
             self.cancel_generation()
