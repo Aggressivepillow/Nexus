@@ -11,7 +11,11 @@ from . import warning_presets as presets
 def parse(text):
     from .ship_preflight import parse_preflight
     from .ship_postflight import parse_postflight
+    from .mission_lifecycle import parse_mission
     phrase = normalized(text)
+    lifecycle = parse_mission(phrase)
+    if lifecycle:
+        return lifecycle
     postflight = parse_postflight(phrase)
     if postflight:
         return postflight
@@ -67,6 +71,9 @@ def switch_ship(owner, data, settings, name):
     """Load the destination before discarding any readings or pending scans."""
     if name.casefold() == owner.hud_history.ship.casefold():
         return False
+    from .mission_lifecycle import ledger_for
+    if ledger_for(owner).active:
+        raise ValueError('Close or abandon the active mission record before switching ships.')
     history = HudHistory(data/'hud-history.sqlite3', name) if name else owner.session_history
     limits = presets.selected(settings, name) or load_limits(settings)
     owner.stop_screenshot_watch()
@@ -107,6 +114,9 @@ def selection_response(owner, data, settings, command):
         if len(matches)>1:
             return 'Multiple ships match. Use a full name from '+', '.join(sorted(matches)[:5])+'.'
         target = next(iter(matches))
+        from .mission_lifecycle import ledger_for
+        if ledger_for(owner).active and target.casefold()!=current.casefold():
+            return 'Close or abandon the active mission record before switching ships.'
         if not switch_ship(owner, data, settings, target):
             return f'{target} is already selected.'
         return (f'Selected {target}. {presets.preset_name(owner.manual_awareness.limits)} warnings. '

@@ -8,7 +8,7 @@ from PySide6.QtWidgets import (QDialog, QDialogButtonBox, QFormLayout, QMessageB
 
 from .hud_history import FIELDS, show_history
 from .flight_advice import recommend
-from . import ship_preflight, ship_postflight
+from . import ship_preflight, ship_postflight, mission_lifecycle
 from .manual_awareness import LABELS, TTL, load_limits, MIN_LIMITS
 from .fuel_advisor import CRITICAL
 from .theme import COLORS
@@ -149,6 +149,25 @@ class ShipStatus(QDialog):
         self.mission.setToolTip('Select preparation advice without changing your ship warning limits.')
         self.mission.setAccessibleName('Preflight mission')
         self.mission_history = owner.hud_history
+        self.lifecycle_status = label()
+        lifecycle_panel = QWidget()
+        lifecycle_layout = QVBoxLayout(lifecycle_panel)
+        lifecycle_layout.setContentsMargins(0, 0, 0, 0)
+        lifecycle_layout.addWidget(label('Mission lifecycle · player-reported', True))
+        lifecycle_layout.addWidget(self.lifecycle_status)
+        self.lifecycle_result = label()
+        lifecycle_layout.addWidget(self.lifecycle_result)
+        self.lifecycle_buttons = {}
+        for action, title in (('prepare','Prepare mission'),('depart','Report departure'),
+                              ('arrive','Report arrival'),('complete','Close mission record'),
+                              ('abandon','Abandon record'),('history','Mission history')):
+            button = QPushButton(title)
+            button.setAutoDefault(False)
+            button.clicked.connect(lambda checked=False, name=action: self.lifecycle_action(name))
+            self.lifecycle_buttons[action] = button
+            lifecycle_layout.addWidget(button)
+        body.addWidget(lifecycle_panel)
+        self.full_only.append(lifecycle_panel)
         self.preflight = label()
         for widget in (title, self.mission, self.preflight):
             body.addWidget(widget)
@@ -412,7 +431,37 @@ class ShipStatus(QDialog):
             self.mission.blockSignals(True)
             self.mission.setCurrentIndex(0)
             self.mission.blockSignals(False)
-        return self.mission.currentData() or ''
+        return mission_lifecycle.active_kind(self.owner, self.mission.currentData() or '')
+
+    def lifecycle_action(self, action):
+        result = mission_lifecycle.command_response(self.owner,('mission-'+action,''),monotonic(),self.preflight_mission())
+        if action=='history':
+            dialog=QMessageBox(self)
+            dialog.setWindowTitle('Local mission history · latest five')
+            dialog.setTextFormat(Qt.TextFormat.PlainText)
+            dialog.setText(result)
+            dialog.exec()
+        else:
+            self.lifecycle_result.setText(result)
+        self.refresh()
+
+    def refresh_lifecycle(self):
+        ledger=mission_lifecycle.ledger_for(self.owner)
+        active=ledger.active
+        self.lifecycle_status.setText(ledger.status())
+        self.mission.setEnabled(active is None)
+        if active:
+            self.mission.blockSignals(True)
+            self.mission.setCurrentText(active.kind)
+            self.mission.blockSignals(False)
+        phase=active.phase if active else ''
+        for action, button in self.lifecycle_buttons.items():
+            button.setEnabled(action=='history' or
+                              (action=='prepare' and not active) or
+                              (action=='depart' and phase=='Preparation') or
+                              (action=='arrive' and phase=='Active') or
+                              (action=='complete' and phase=='Postflight') or
+                              (action=='abandon' and bool(active)))
 
     def checklist_mission(self):
         return ship_preflight.selected_mission(self.owner.manual_awareness, self.preflight_mission())
@@ -480,6 +529,7 @@ class ShipStatus(QDialog):
             self.alerts.setToolTip('')
             self.alerts.setText(details)
             self.advice.setText(recommend(store, history, now))
+            self.refresh_lifecycle()
             self.preflight.setText(ship_preflight.review(store, now, self.preflight_mission()))
             self.refresh_checklist()
             self.refresh_postflight(now)

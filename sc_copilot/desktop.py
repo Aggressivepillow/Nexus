@@ -281,6 +281,8 @@ class Window(QWidget):
         from .manual_awareness import ManualAwareness,load_limits
         from .hud_history import HudHistory, show_history
         self.ship_status=None
+        from .mission_lifecycle import MissionLedger
+        self.mission_ledger=MissionLedger(DATA/'mission-history.sqlite3')
         self.session_history=HudHistory()
         self.hud_history=self.session_history
         self.ship_button=button(ol,'HUD ship · Session only',self.choose_history_ship,False)
@@ -547,6 +549,7 @@ class Window(QWidget):
         self.inference_tracking.setEnabled(not self.private_conversation.isChecked())
         self.inference_tracking.toggled.connect(self.inference_session.configure)
         self.private_conversation.toggled.connect(self.update_inference_privacy)
+        self.private_conversation.toggled.connect(lambda enabled: self.mission_ledger.privacy_on() if enabled else None)
         dl.addWidget(self.inference_tracking)
         button(dl,'Show session AI latency summary',self.show_inference_timings)
         button(dl,'Clear session AI timings',self.clear_inference_timings,False)
@@ -2612,21 +2615,27 @@ class Window(QWidget):
         command=parse(text)
         if command is None:
             return voice_response(self.manual_awareness,text,time.monotonic())
+        from .mission_lifecycle import active_kind, command_response as mission_response
+        default_mission=active_kind(self,self.ship_status.preflight_mission() if self.ship_status else '')
+        if command[0].startswith('mission-'):
+            if command[0] not in ('mission-status','mission-history') and QApplication.activeModalWidget() is not None:
+                return 'Close the open dialog before changing the mission record.'
+            return mission_response(self,command,time.monotonic(),default_mission)
         if command[0]=='preflight':
             from .ship_preflight import review, selected_mission, checklists_for
-            mission=selected_mission(self.manual_awareness,command[1] or (self.ship_status.preflight_mission() if self.ship_status else ''))
+            mission=selected_mission(self.manual_awareness,command[1] or default_mission)
             return (self.hud_history.ship or 'Current session')+'. '+review(self.manual_awareness,time.monotonic(),mission)+' '+checklists_for(self).summary(mission)
         if command[0].startswith('postflight-'):
             from .ship_postflight import command_response
             if command[0]!='postflight-report' and QApplication.activeModalWidget() is not None:
                 return 'Close the open dialog before changing postflight confirmations.'
-            mission=self.ship_status.preflight_mission() if self.ship_status else ''
+            mission=default_mission
             return (self.hud_history.ship or 'Current session')+'. '+command_response(self,command,time.monotonic(),mission)
         if command[0].startswith('checklist-'):
             from .ship_preflight import checklist_command
             if command[0]!='checklist-report' and QApplication.activeModalWidget() is not None:
                 return 'Close the open dialog before changing checklist confirmations.'
-            mission=self.ship_status.preflight_mission() if self.ship_status else ''
+            mission=default_mission
             return (self.hud_history.ship or 'Current session')+'. '+checklist_command(self,command,mission)
         if command[0]=='advice':
             from .flight_advice import recommend
