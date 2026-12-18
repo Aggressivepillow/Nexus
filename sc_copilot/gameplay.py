@@ -260,6 +260,10 @@ def command(kb, question):
             from .lifeform_index import lookup
             if len(args)!=1:raise ValueError('Use '+verb+' name or search terms.')
             return lookup(kb,'creatures' if verb=='/creature' else 'npcs',args[0])
+        if verb=='/lore':
+            from .lore import lookup as lore_lookup
+            if len(args)!=1:raise ValueError('Use /lore topic or exact Galactapedia title.')
+            return lore_lookup(kb,args[0])
         if verb=='/knowledge-search':
             if len(args)!=3:raise ValueError('Use /knowledge-search category | exact version | search terms')
             category,version,query=args

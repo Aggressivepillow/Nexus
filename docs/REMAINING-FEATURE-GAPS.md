@@ -18,11 +18,11 @@ P1 — improve local integration, bounded calculations and explicit unknowns; ac
 
 P2 — source schema, rights, actual patch coverage and redacted export fixtures. Do not promote on synthetic data alone.
 
-- F009: Absolute complete knowledge base builder (Wiki API)
+- F009: Absolute complete knowledge base builder (Wiki API) — initial acquisition now covers all item groups and the full Galactapedia; awaiting live-provider acceptance
 - F010: Full ships coverage (311 ships)
 - F011: Full starmap (2,034 locations)
 - F012: Full missions (1,832 missions)
-- F013: Full Galactapedia + Comm-Links lore
+- F013: Full Galactapedia + Comm-Links lore — Galactapedia bulk text implemented; Comm-Link bodies remain incremental
 - F015: Price & best deal finder (live UEX commodity prices)
 - F016: Ship analysis + live update function for new patches
 - F039: Live UEX public trade data integration

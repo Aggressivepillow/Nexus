@@ -892,7 +892,7 @@ class Window(QWidget):
         from .bootstrap_knowledge import acquire
         from .refresh_coordination import coordinated
         if QMessageBox.question(self,'Acquire knowledge?',
-                'Contact the public Star Citizen Wiki to collect ships, locations, missions, six equipment categories and creature/NPC indexes. Validated categories are applied individually with rollback history. Existing records are retained. No model or game access. This can take time; run again to retry failed categories.',
+                'Contact the public Star Citizen Wiki to collect ships, locations, missions, every item category, creature/NPC indexes and the full Galactapedia lore. Validated categories are applied individually with rollback history. Existing records are retained. No model or game access. This can take time; run again to retry failed categories.',
                 QMessageBox.StandardButton.Yes|QMessageBox.StandardButton.No,QMessageBox.StandardButton.No)!=QMessageBox.StandardButton.Yes:return
         self.run_job(lambda:coordinated(self.kb,lambda:acquire(self.kb)),self.diagnostics.setPlainText)
     def show_setup(self):

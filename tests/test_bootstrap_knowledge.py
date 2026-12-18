@@ -2,7 +2,7 @@ import tempfile
 import unittest
 from pathlib import Path
 from sc_copilot.core import Knowledge
-from sc_copilot.bootstrap_knowledge import acquire,TARGETS
+from sc_copilot.bootstrap_knowledge import acquire,TARGETS,ARCHIVES
 
 class BootstrapTests(unittest.TestCase):
     def test_empty_database_partial_failure_and_pinned_version(self):
@@ -15,14 +15,35 @@ class BootstrapTests(unittest.TestCase):
                 return 'fixture no changes'
             report=acquire(kb,discover=lambda:'v1',updater=update)
             self.assertEqual([c[0] for c in calls],list(TARGETS))
-            self.assertTrue(all(v==('' if t=='lifeforms' else 'v1') for t,v in calls))
+            self.assertTrue(all(v==('' if t in ARCHIVES else 'v1') for t,v in calls))
+            self.assertIn('group:armor',TARGETS)
+            self.assertIn('lore',TARGETS)
             self.assertIn('locations: failed',report)
-            self.assertIn('9/10 targets',report)
+            self.assertIn(f'{len(TARGETS)-1}/{len(TARGETS)} targets',report)
             self.assertIn('ships: 0 local rows',report)
-            self.assertIn('Coverage is partial',report)
+            self.assertIn('Galactapedia articles',report)
+            self.assertIn('item types',report)
     def test_discovery_failure_does_not_start_updates(self):
         with tempfile.TemporaryDirectory() as folder:
             kb=Knowledge(Path(folder)/'kb.sqlite')
             def fail():raise ValueError('fixture')
             with self.assertRaises(ValueError):
                 acquire(kb,discover=fail,updater=lambda *args:self.fail('unexpected update'))
+
+
+class BootstrapRoutingTests(unittest.TestCase):
+    def test_targets_route_to_verified_acquisition_paths(self):
+        from unittest.mock import patch
+        from sc_copilot.bootstrap_knowledge import update
+        with patch('sc_copilot.knowledge_sync.group_update',return_value='group') as group, \
+             patch('sc_copilot.knowledge_sync.index_update',return_value='index') as index, \
+             patch('sc_copilot.lore.update',return_value='lore') as lore, \
+             patch('sc_copilot.bootstrap_knowledge.refresh',return_value='refresh') as refresh:
+            self.assertEqual(update('kb','group:armor','v1'),'group')
+            group.assert_called_once_with('kb','armor','v1')
+            self.assertEqual(update('kb','galactapedia_index',''),'index')
+            index.assert_called_once_with('kb','galactapedia_index','')
+            self.assertEqual(update('kb','lore',''),'lore')
+            lore.assert_called_once_with('kb')
+            self.assertEqual(update('kb','lifeforms',''),'refresh')
+            refresh.assert_called_once_with('kb','lifeforms','')
