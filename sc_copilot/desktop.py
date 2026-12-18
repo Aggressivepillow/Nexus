@@ -2612,6 +2612,10 @@ class Window(QWidget):
         command=parse(text)
         if command is None:
             return voice_response(self.manual_awareness,text,time.monotonic())
+        if command[0]=='preflight':
+            from .ship_preflight import review
+            mission=command[1] or (self.ship_status.preflight_mission() if self.ship_status else '')
+            return (self.hud_history.ship or 'Current session')+'. '+review(self.manual_awareness,time.monotonic(),mission)
         if command[0]=='advice':
             from .flight_advice import recommend
             return (self.hud_history.ship or 'Current session')+'. '+recommend(

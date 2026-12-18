@@ -35,6 +35,8 @@ class ShipStatusTests(unittest.TestCase):
                 self.assertTrue(panel.timer.isActive())
                 self.assertIn('Atmosphere',panel.alerts.text())
                 self.assertIn('oxygen',panel.advice.text())
+                panel.mission.setCurrentText('Mining')
+                self.assertIn('refinery',panel.preflight.text())
                 self.assertIn('could reach 25%',panel.alerts.text())
                 self.assertEqual(len(store.new_warnings(10)),3)
                 bar,age,chart,delta=panel.rows['shield_pct']
@@ -55,6 +57,7 @@ class ShipStatusTests(unittest.TestCase):
                 store.clear()
                 panel.refresh()
                 self.assertEqual(panel.ship.text(),'New ship')
+                self.assertEqual(panel.mission.currentIndex(),0)
                 self.assertEqual(chart.values,())
                 self.assertEqual(bar.text(),'Unknown')
                 self.assertEqual(delta.text(),'—')

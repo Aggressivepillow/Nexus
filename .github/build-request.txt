@@ -130,3 +130,5 @@ Verify local ship callsigns, duplicate protection, status lookup and selection.
 Verify local performance summaries, legacy history upgrades and session boundaries.
 
 Verify selected ship flight guidance, threshold priorities, stale readings and session separation.
+
+Verify HUD preflight checks, mission selection, warning priority and expired data.

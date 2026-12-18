@@ -9,7 +9,11 @@ from . import warning_presets as presets
 
 
 def parse(text):
+    from .ship_preflight import parse_preflight
     phrase = normalized(text)
+    preflight = parse_preflight(phrase)
+    if preflight:
+        return preflight
     if phrase in ('report flight advice', 'give me flight advice', 'report flight recommendations'):
         return 'advice', ''
     if phrase in ('report ship performance', 'report ship performance summary'):

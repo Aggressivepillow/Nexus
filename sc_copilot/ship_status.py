@@ -8,6 +8,7 @@ from PySide6.QtWidgets import (QDialog, QDialogButtonBox, QFormLayout, QMessageB
 
 from .hud_history import FIELDS, show_history
 from .flight_advice import recommend
+from . import ship_preflight
 from .manual_awareness import LABELS, TTL, load_limits, MIN_LIMITS
 from .fuel_advisor import CRITICAL
 from .theme import COLORS
@@ -140,6 +141,19 @@ class ShipStatus(QDialog):
         body.addWidget(self.atmosphere)
         self.rates = label()
         body.addWidget(self.rates)
+        title = label('Preflight · Say “Run preflight”', True)
+        self.mission = PageComboBox()
+        self.mission.addItem('Follow warning preset (custom uses everyday flight)', '')
+        for name in ship_preflight.MISSIONS:
+            self.mission.addItem(name, name)
+        self.mission.setToolTip('Select preparation advice without changing your ship warning limits.')
+        self.mission.setAccessibleName('Preflight mission')
+        self.mission_history = owner.hud_history
+        self.preflight = label()
+        for widget in (title, self.mission, self.preflight):
+            body.addWidget(widget)
+            self.full_only.append(widget)
+        self.mission.currentIndexChanged.connect(self.refresh)
         body.addStretch()
         options = QHBoxLayout()
         layout.addLayout(options)
@@ -350,6 +364,14 @@ class ShipStatus(QDialog):
             self.remember()
         super().hideEvent(event)
 
+    def preflight_mission(self):
+        if self.mission_history is not self.owner.hud_history:
+            self.mission_history = self.owner.hud_history
+            self.mission.blockSignals(True)
+            self.mission.setCurrentIndex(0)
+            self.mission.blockSignals(False)
+        return self.mission.currentData() or ''
+
     def refresh(self):
         self.ensure_reachable()
         now = monotonic()
@@ -377,6 +399,7 @@ class ShipStatus(QDialog):
             self.alerts.setToolTip('')
             self.alerts.setText(details)
             self.advice.setText(recommend(store, history, now))
+            self.preflight.setText(ship_preflight.review(store, now, self.preflight_mission()))
         rates = []
         for index, field in enumerate(FIELDS):
             bar, age, trace, delta = self.rows[field]
