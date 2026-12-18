@@ -1,6 +1,12 @@
 # Krypt_Stalker — personal-only Windows preview
 
-**Current release scope (0.8.1 candidate):** single-user local companion. Peer sharing, network listeners, game endpoint probes, live log monitoring, direct game telemetry and overlay execution are retired. Manual observation, offline replay, local planning, voice, opt-in public knowledge updates and local Ollama remain supported. The original phase notes below are historical, not setup instructions. See [Personal-only release review](docs/PERSONAL-RELEASE-REVIEW.md) for the current gates. This candidate is not a published stable release; CI and personal hardware acceptance are required.
+**Current release scope (0.8.1 candidate):** single-user local companion. Peer sharing, network listeners, game endpoint probes, general log monitoring, direct game telemetry and overlay execution are retired. Manual observation, offline replay, local planning, voice, opt-in public knowledge updates and local Ollama remain supported. The original phase notes below are historical, not setup instructions. See [Personal-only release review](docs/PERSONAL-RELEASE-REVIEW.md) for the current gates. This candidate is not a published stable release; CI and personal hardware acceptance are required.
+
+### Achievements and sounds
+
+Open **Operations → Achievements and sounds** to see progress, preview both effects and adjust their volume. The achievement chime starts enabled and the short kill sound starts muted. Achievement counts and sound settings persist in the local achievements.sqlite3 database. Successful player-reported missions, positive profits on successful contracts and confirmed direct trips count. On first use, up to 1,000 retained mission records are credited silently. Repeated records do not earn duplicate awards.
+
+Kill tracking is opt-in for each session. Enter your exact character handle, choose the current Game.log, and leave Krypt_Stalker running. The panel can be closed. Tracking starts at the end of the file and counts new timestamped Actor Death records naming you as killer. It ignores self-kills, unrelated deaths and duplicate events. A game build that omits those records cannot provide kill feedback. Select the file again after rotation. A burst of kills in one poll plays one hit sound. The tracker retains event hashes and counts, with no raw log lines, file path or handle saved. Stop in the panel or enable private mode to end tracking.
 
 ### Flight warnings and incident review
 

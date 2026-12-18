@@ -222,6 +222,8 @@ class MissionLedger:
         pre.checklists_for(owner).reset(m.kind)
         post.checklists_for(owner).reset(m.kind)
         self.active = None
+        if action == 'complete' and not (m.private or private) and getattr(owner,'awards',None) is not None:
+            owner.awards.mission(record)
         return f"{record['outcome']}. {len(postchecks)}/{record['postflight_total']} postflight items reviewed. {result} Run a fresh preflight for the next mission."
 
 

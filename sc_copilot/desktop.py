@@ -270,6 +270,8 @@ class Window(QWidget):
         self.shortcut=QShortcut(QKeySequence('Ctrl+Return'),self); self.shortcut.activated.connect(self.toggle_recording)
         self.question.returnPressed.connect(self.ask)
         ops=QWidget(); ops_scroll=QScrollArea();ops_scroll.setWidgetResizable(True);ops_scroll.setWidget(ops);tabs.addTab(ops_scroll,'Operations'); ol=action_panel(ops)
+        achievement_button = QPushButton('Achievements and sounds')
+        ol.addWidget(achievement_button)
         from .location_inventory_qt import open_inventory
         button(ol,'Inventory by location',lambda:open_inventory(self))
         for label,fn in [('Game integration policy',self.integration_policy),('Import knowledge',self.import_kb),('Show hangar',lambda:self.run_command('/hangar')),('Show inventory',lambda:self.run_command('/inventory')),('Show profile',lambda:self.run_command('/profile')),('Clear memory',self.clear)]: button(ol,label,fn)
@@ -343,7 +345,7 @@ class Window(QWidget):
         button(ol,'Inspect trusted telemetry descriptor (offline)',self.inspect_live_schema)
         from .flight_watch_qt import show_watch
         button(ol,'Flight warnings and incident review',lambda:show_watch(self),False)
-        ol.addWidget(WrappedNote('Optional read-only SC Telemetry Deck bridge. Direct game connections and automatic log monitoring remain disabled.'))
+        ol.addWidget(WrappedNote('Optional read-only SC Telemetry Deck bridge. Kill tracking is a separate opt-in under Achievements and sounds.'))
         self.live_record=QCheckBox('Record recognized telemetry locally for this session (up to 10,000 retained observations)');self.live_record.setChecked(False);self.live_record.setEnabled(False);ol.addWidget(self.live_record)
         self.condition_alerts=QCheckBox('Experimental shield/hull change alerts and assessments (session only)');self.condition_alerts.setChecked(False);self.condition_alerts.setEnabled(False);ol.addWidget(self.condition_alerts)
         self.fuel_alerts=QCheckBox('Experimental low-fuel alerts (session only)');self.fuel_alerts.setChecked(False);self.fuel_alerts.setEnabled(False);ol.addWidget(self.fuel_alerts)
@@ -554,6 +556,8 @@ class Window(QWidget):
         self.inference_tracking.toggled.connect(self.inference_session.configure)
         self.private_conversation.toggled.connect(self.update_inference_privacy)
         self.private_conversation.toggled.connect(lambda enabled: self.mission_ledger.privacy_on() if enabled else None)
+        from .achievements_qt import Awards
+        self.awards = Awards(self, DATA/'achievements.sqlite3', achievement_button)
         dl.addWidget(self.inference_tracking)
         button(dl,'Show session AI latency summary',self.show_inference_timings)
         button(dl,'Clear session AI timings',self.clear_inference_timings,False)
@@ -3250,6 +3254,7 @@ class Window(QWidget):
     def closeEvent(self,event):
         if not self.closing:
             self.closing=True
+            self.awards.stop()
             if getattr(self,'flight_watch',None) is not None:self.flight_watch.close()
             if self.ship_status is not None:self.ship_status.close()
             self.stop_screenshot_watch()

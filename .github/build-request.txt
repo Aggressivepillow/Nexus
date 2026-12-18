@@ -176,3 +176,5 @@ Verify read-only local Deck alerts, Geiger waveform, landing warnings, privacy a
 Verify offline location inventory, legacy counts, atomic transfers, natural language search and desktop editor.
 
 Verify All locations, nested ship compartments, locker search and grouped stock.
+
+Test achievement persistence, mission credits, synthesized chimes, opt-in kill feedback and private mode.
