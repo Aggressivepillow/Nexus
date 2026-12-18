@@ -368,9 +368,11 @@ class Window(QWidget):
         self.engineering_alerts=QCheckBox('Experimental engineering warning alerts (session only)');self.engineering_alerts.setChecked(False);ol.addWidget(self.engineering_alerts)
         self.survival_alerts=QCheckBox('Experimental atmosphere warning alerts (session only)');self.survival_alerts.setChecked(False);ol.addWidget(self.survival_alerts)
         self.combat_alerts=QCheckBox('Combat watch: missile and shield-face callouts, engagement end, after-action (session only)');self.combat_alerts.setChecked(False);ol.addWidget(self.combat_alerts)
+        self.travel_alerts=QCheckBox('Travel watch: quantum fuel per jump and range, armistice and CrimeStat changes, your threat reports on arrival (session only)');self.travel_alerts.setChecked(False);ol.addWidget(self.travel_alerts)
         self.gameplay_events=QCheckBox('Track experimental gameplay event receipts (session only)');self.gameplay_events.setChecked(False);ol.addWidget(self.gameplay_events)
         button(ol,'Review combat watch and after-action',self.review_combat_watch)
         button(ol,'Review current location, quantum travel and contract',self.review_situation)
+        button(ol,'Review quantum fuel use and range',self.review_travel)
         button(ol,'Review gameplay event receipts',self.review_gameplay_events)
         button(ol,'Clear gameplay event receipts',self.clear_gameplay_events)
         button(ol,'Review proposed session lessons',self.review_session_lessons)
@@ -1335,7 +1337,7 @@ class Window(QWidget):
             self.tabs.setCurrentIndex(0); self.run_job(lambda:replay_file(path))
     def set_live_options(self,editable):
         # Alert choices configure the session's trackers, so they are fixed while connected.
-        for box in (self.live_record,self.condition_alerts,self.fuel_alerts,self.engineering_alerts,self.survival_alerts,self.combat_alerts,self.gameplay_events):box.setEnabled(editable)
+        for box in (self.live_record,self.condition_alerts,self.fuel_alerts,self.engineering_alerts,self.survival_alerts,self.combat_alerts,self.travel_alerts,self.gameplay_events):box.setEnabled(editable)
 
     def ask_telemetry_passphrase(self):
         from .official_telemetry import valid_passphrase
@@ -1356,7 +1358,7 @@ class Window(QWidget):
         from .telemetry_history import History
         self.live_state=LiveState(condition_alerts=self.condition_alerts.isChecked(),fuel_alerts=self.fuel_alerts.isChecked(),
                                   engineering_alerts=self.engineering_alerts.isChecked(),survival_alerts=self.survival_alerts.isChecked(),
-                                  gameplay_events=self.gameplay_events.isChecked(),combat_alerts=self.combat_alerts.isChecked())
+                                  gameplay_events=self.gameplay_events.isChecked(),combat_alerts=self.combat_alerts.isChecked(),travel_alerts=self.travel_alerts.isChecked())
         history=History(self.kb) if self.live_record.isChecked() and not self.private_conversation.isChecked() else None
         stop=threading.Event();state=self.live_state;self.telemetry_failure=None
         def work():
@@ -1481,8 +1483,9 @@ class Window(QWidget):
             for message in survival_notices:self.output.appendPlainText('Survival notice: '+message)
             combat_notices=self.live_state.drain_combat_notices()
             for _,message in combat_notices:self.output.appendPlainText('Combat watch: '+message)
+            travel_notices=self.travel_notices()
             from .notice_priority import select_voice
-            spoken=select_voice(combat=combat_notices,survival=survival_notices,engineering=engineering_notices,
+            spoken=select_voice(combat=combat_notices,travel=travel_notices,survival=survival_notices,engineering=engineering_notices,
                                 fuel=fuel_notices,assessment=assessment,events=events)
             if spoken and self.can_speak_notice():self.speak(spoken)
         self.live_status.setText('Stopping experimental telemetry…' if self.live_stop.is_set() else self.live_state.describe());self.update_glance()
@@ -1499,6 +1502,23 @@ class Window(QWidget):
         self.live_timer.stop();self.set_live_options(True)
         self.refresh_observation_overlay()
         return True
+
+    def travel_notices(self):
+        """Show travel notices; an arrival becomes a notice only when you saved a threat report for that place."""
+        from .travel_watch import PLACE,threats_here
+        result=[]
+        for notice in self.live_state.drain_travel_notices():
+            if notice.level==PLACE:
+                import sqlite3
+                try:reports=threats_here(self.kb,notice.place)
+                except (sqlite3.Error,OSError) as exc:reports=[];self.output.appendPlainText('Threat report lookup failed ('+type(exc).__name__+').')
+                for message in reports:self.output.appendPlainText('Travel watch: '+message);result.append((2,message))
+                continue
+            self.output.appendPlainText('Travel watch: '+notice.message);result.append((notice.level,notice.message))
+        return tuple(result)
+
+    def review_travel(self):
+        self.tabs.setCurrentIndex(0);self.output.appendPlainText(self.live_state.travel_report())
 
     def review_situation(self):
         self.tabs.setCurrentIndex(0);self.output.appendPlainText(self.live_state.situation())

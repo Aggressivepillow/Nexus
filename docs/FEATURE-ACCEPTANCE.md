@@ -90,7 +90,7 @@ Current reconciliation (2026-12-18, Nexus 0.8.4): main at `409dd50` passed Linux
 | F063 | Buyback / CCU awareness | Partial | Manual pledge/buyback history, same-currency CCU calculator and graphical confirmed-path cash/credit optimizer; actual quote and redemption rules unverified. |
 | F064 | Shopping list generator | Implemented | Persistent shopping list with explicit quantities. |
 | F065 | Signature calculator | Partial | Recorded stock IR/EM shield/quantum states and axial cross-section values; stock-relative component emission proxy; real detection physics unavailable. |
-| F066 | Fuel / quantum range estimator | Partial | User-entered fuel/rate/reserve range estimate; no live quantum data. |
+| F066 | Fuel / quantum range estimator | Partial | User-entered fuel/rate/reserve range estimate. Opt-in travel watch learns quantum fuel per Gm from completed jumps in official telemetry and reports range left and per-jump shortfall warnings (synthetic frames only; not tested in game). |
 | F067 | Simple web UI | Desktop equivalent | Native Qt app replaces web UI. |
 | F068 | Voice input in web UI | Desktop equivalent | Native local Whisper replaces browser input. |
 | F069 | Voice speed slider in web UI | Desktop equivalent | Native speech speed settings replace browser slider. |
@@ -109,7 +109,7 @@ Current reconciliation (2026-12-18, Nexus 0.8.4): main at `409dd50` passed Linux
 | F082 | Loadout simulator | Partial | Saved loadouts, resource deltas, outage, shield recovery, graphical manual timeline and paired measurements; actual game topology and physics unverified. Shield stress comparison and manual dependency fault hypotheses extend scenario coverage. |
 | F083 | Mission board | Implemented | Persistent manual board, lifecycle and native add/state controls; Windows run #6 passed full suite including Qt smoke. Live contracts and payments are separate gaps; full personal UI acceptance pending. |
 | F084 | Rank tracker | Partial | Manual rank and numeric standing history plus mission outcomes; standing scale and RSI sync unverified. |
-| F085 | Threat warnings / threat levels by location | Partial | Expiring local reports, declared source history and prioritized reminders; no authenticated live/community threat feed. |
+| F085 | Threat warnings / threat levels by location | Partial | Expiring local reports, declared source history and prioritized reminders; travel watch reads matching reports on arrival from the telemetry location. No authenticated live/community threat feed. |
 | F086 | Repair reminders | Partial | Manual condition change history, thresholds, repair material planner and reminders; no live damage trigger. Conditional restoration impact ranks measured below-threshold components; no actual causal certainty. |
 | F087 | Claim timers | Implemented | Manual claim countdown with user-entered duration; no server sync. |
 | F088 | After-action summary / voice debrief | Partial | Automatic session-only monitoring debrief on completion, historical telemetry segment assessment and reviewed lesson proposals; manual activity and journal reviews remain. Combat watch adds an inferred engagement-end after-action (duration, lowest shields/hull, hull lost, warning onsets, countermeasures used); no game combat-end event, audio or game validation. |

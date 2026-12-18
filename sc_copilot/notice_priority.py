@@ -1,6 +1,6 @@
 """Select one spoken notice per batch; visual notices remain intact."""
 
-def select_voice(*,combat=(),survival=(),engineering=(),fuel=(),assessment='',events=()):
+def select_voice(*,combat=(),travel=(),survival=(),engineering=(),fuel=(),assessment='',events=()):
     candidates=[]
     def add(priority,message):
         if isinstance(message,str) and message.strip():
@@ -16,6 +16,12 @@ def select_voice(*,combat=(),survival=(),engineering=(),fuel=(),assessment='',ev
             add(1,message)
         elif severity==1:
             add(5,message)
+    for severity,message in travel:
+        # Quantum fuel shortfall and CrimeStat rises are worth hearing; arrivals and law changes only when nothing else is.
+        if severity==2:
+            add(2,message)
+        elif severity==1:
+            add(6,message)
     for message in fuel:
         if not isinstance(message,str):
             continue

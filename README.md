@@ -29,6 +29,8 @@ for conversation (no paid AI API), and deterministic offline advisors that work 
   and gameplay event alerts, plus an opt-in combat watch (missile and shield-face callouts, engagement end,
   after-action summary and post-combat systems check), and a situation readout (location, jurisdiction, armistice,
   CrimeStat, quantum travel ETA, tracked contract progress and time left).
+- **Travel watch (opt-in):** learns quantum fuel per jump from your own jumps, tells you the range left, warns when a
+  jump may be too long for the tank, and reads your saved threat reports when you arrive somewhere.
 - **Trade from here:** `/trade-here 4.5 | 96 | balance | 0 | 120` ranks cached UEX trades that buy at your current
   location first, then on the same planet or moon, then in the same system. With official telemetry connected, the
   location and `balance` come from the game; otherwise type the location as a sixth field.
