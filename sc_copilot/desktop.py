@@ -191,7 +191,9 @@ class Window(QWidget):
         self.transition_tracker=Tracker();self.transition_history=deque(maxlen=100)
         self.transition_timer=QTimer(self);self.transition_timer.setInterval(1000);self.transition_timer.timeout.connect(self.track_game_transitions)
         from .live_telemetry import LiveState
-        self.live_state=LiveState();self.live_worker=None;self.live_stop=None
+        from .bug_report import Recorder as BugRecorder
+        self.bug_recorder=BugRecorder()   # last ~2 min of sanitized telemetry for Report bug; session memory only
+        self.live_state=LiveState(recorder=self.bug_recorder);self.live_worker=None;self.live_stop=None
         # Official CIG telemetry: passphrase in memory only, never saved or logged.
         from .game_actions import Gate,load_bindings
         self.telemetry_passphrase=None;self.action_gate=Gate();self.action_catalog=();self.action_worker=None
@@ -252,6 +254,11 @@ class Window(QWidget):
         self.glance_view_button=QPushButton('Glance view (Ctrl+G)');self.glance_view_button.setCheckable(True)
         self.glance_view_button.setToolTip('Hide the tabs and enlarge the readout for an upper monitor. Ctrl+G toggles it.')
         self.glance_view_button.toggled.connect(self.set_glance_view);glance_row.addWidget(self.glance_view_button);glance_row.addStretch(1)
+        self.playtest_button=QPushButton('Play-test');self.playtest_button.setToolTip('In-game play-test checklist: record pass, fail or skip for each live feature.')
+        self.playtest_button.clicked.connect(self.open_playtest);glance_row.addWidget(self.playtest_button)
+        self.report_bug_button=QPushButton('Report bug (Ctrl+Shift+B)');self.report_bug_button.setToolTip('Save a scrubbed report with recent telemetry and diagnostics. The passphrase is never included.')
+        self.report_bug_button.clicked.connect(lambda:self.open_bug_report());glance_row.addWidget(self.report_bug_button)
+        self.report_bug_shortcut=QShortcut(QKeySequence('Ctrl+Shift+B'),self);self.report_bug_shortcut.activated.connect(lambda:self.open_bug_report())
         self.glance_shortcut=QShortcut(QKeySequence('Ctrl+G'),self);self.glance_shortcut.activated.connect(self.glance_view_button.toggle)
         tabs=ClickTabWidget(); layout.addWidget(tabs,1)
         self.glance_spacer=QWidget();self.glance_spacer.hide();layout.addWidget(self.glance_spacer,1)   # keeps glance view top-aligned
@@ -556,6 +563,8 @@ class Window(QWidget):
         self.diagnostics_splitter.setStretchFactor(0,3);self.diagnostics_splitter.setStretchFactor(1,2)
         self.diagnostics_splitter.setSizes([420,240])
         self.knowledge_dashboard=None
+        button(dl,'Play-test checklist (in game)',self.open_playtest)
+        button(dl,'Report bug (scrubbed report with recent telemetry)',lambda:self.open_bug_report())
         button(dl,'Knowledge dashboard',self.open_knowledge_dashboard)
         button(dl,'Guided setup / readiness checklist',self.show_setup)
         button(dl,'Acquire initial knowledge / refresh (internet)',self.bootstrap_knowledge)
@@ -1356,7 +1365,8 @@ class Window(QWidget):
         from .telemetry_history import History
         self.live_state=LiveState(condition_alerts=self.condition_alerts.isChecked(),fuel_alerts=self.fuel_alerts.isChecked(),
                                   engineering_alerts=self.engineering_alerts.isChecked(),survival_alerts=self.survival_alerts.isChecked(),
-                                  gameplay_events=self.gameplay_events.isChecked(),combat_alerts=self.combat_alerts.isChecked())
+                                  gameplay_events=self.gameplay_events.isChecked(),combat_alerts=self.combat_alerts.isChecked(),
+                                  recorder=self.bug_recorder)
         history=History(self.kb) if self.live_record.isChecked() and not self.private_conversation.isChecked() else None
         stop=threading.Event();state=self.live_state;self.telemetry_failure=None
         def work():
@@ -2930,6 +2940,12 @@ class Window(QWidget):
             except Exception:pass
             self.voice_status.setText("Recording discarded; microphone off.")
         if self.tray is not None:self.hide()
+    def open_playtest(self):
+        from .playtest_qt import open_playtest
+        self.playtest_dialog=open_playtest(self);return self.playtest_dialog
+    def open_bug_report(self,step=None):
+        from .bug_report_qt import open_report
+        self.bug_dialog=open_report(self,step);return self.bug_dialog
     def export_diagnostics(self):
         path,_=QFileDialog.getSaveFileName(self,'Save diagnostic report','SC-CoPilot-diagnostics.json','JSON (*.json)')
         if not path:return
