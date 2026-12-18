@@ -1,17 +1,38 @@
 """User-authorized, resumable-by-rerun first-run acquisition.
 
-Each category is an independent validated additive transaction. No snapshot,
+Each target is an independent validated additive transaction. No snapshot,
 arbitrary URL, model download, or game access is required.
+
+Coverage: ships, game locations, missions, every player-relevant item group
+(bucketed into items_TYPE categories), creatures and characters from the
+community wiki, and the full English Galactapedia (lore).
 """
 from .automatic_refresh import run as refresh
-from .wiki_refresh import discover_default_version
+from .wiki_refresh import discover_default_version, ITEM_GROUPS
 from .provider_retry import RateLimited
 
-TARGETS = ('ships', 'locations', 'missions', 'items_Shield', 'items_WeaponGun',
-           'items_PowerPlant', 'items_Cooler', 'items_QuantumDrive',
-           'items_WeaponMining', 'lifeforms')
+CORE_TARGETS = ('ships', 'locations', 'missions')
+ITEM_TARGETS = tuple('group:' + g for g in ITEM_GROUPS)
+ARCHIVE_TARGETS = ('lifeforms', 'galactapedia_index', 'lore')
+TARGETS = CORE_TARGETS + ITEM_TARGETS + ARCHIVE_TARGETS
+ARCHIVES = frozenset(ARCHIVE_TARGETS)
 
-def acquire(kb, *, discover=discover_default_version, updater=refresh):
+
+def update(kb, target, version):
+    """Route one bootstrap target to its existing verified acquisition path."""
+    if target.startswith('group:'):
+        from .knowledge_sync import group_update
+        return group_update(kb, target[6:], version)
+    if target == 'galactapedia_index':
+        from .knowledge_sync import index_update
+        return index_update(kb, target, '')
+    if target == 'lore':
+        from .lore import update as lore_update
+        return lore_update(kb)
+    return refresh(kb, target, version)
+
+
+def acquire(kb, *, discover=discover_default_version, updater=update):
     version = discover()
     from .reconciliation import validate_scope
     validate_scope('ships', version)
@@ -19,7 +40,7 @@ def acquire(kb, *, discover=discover_default_version, updater=refresh):
     successes = failures = 0
     for target in TARGETS:
         try:
-            result = updater(kb, target, '' if target == 'lifeforms' else version)
+            result = updater(kb, target, '' if target in ARCHIVES else version)
         except RateLimited:
             lines.append(f'{target}: provider rate limit; remaining targets deferred. Run again later.')
             failures += 1
@@ -34,9 +55,13 @@ def acquire(kb, *, discover=discover_default_version, updater=refresh):
         counts = dict(db.execute('SELECT category, count(*) FROM records GROUP BY category'))
     lines.append(f'Completed {successes}/{len(TARGETS)} targets; {failures} failed or deferred; '
                  f'{len(TARGETS)-successes-failures} not attempted.')
-    for target in TARGETS:
-        for category in (('creatures', 'npcs') if target == 'lifeforms' else (target,)):
-            lines.append(f'{category}: {counts.get(category, 0)} local rows (all versions).')
-    lines.append('Coverage is partial: additional item types, market, lore, patch notes, and gameplay guidance '
-                 'are not included in this bootstrap. Rerun to retry; successful categories are retained.')
+    for category in CORE_TARGETS + ('creatures', 'npcs'):
+        lines.append(f'{category}: {counts.get(category, 0)} local rows (all versions).')
+    item_types = {k: v for k, v in counts.items() if k.startswith('items_')}
+    lines.append(f'items: {sum(item_types.values())} local rows across {len(item_types)} item types (all versions).')
+    lines.append(f"lore: {counts.get('galactapedia_details', 0)} Galactapedia articles with text; "
+                 f"{counts.get('galactapedia_index', 0)} indexed.")
+    lines.append('Community sources (Star Citizen Wiki API, starcitizen.tools) can lag a patch or omit entries; '
+                 'counts do not prove completeness. Market prices, Comm-Link bodies and patch notes are separate '
+                 'opt-in syncs. Rerun to retry; successful targets are retained.')
     return '\n'.join(lines)

@@ -88,6 +88,10 @@ def index_update(kb,target,version):
 
 def detail_update(kb,target,version,*,offset=0,probe=False):
     coverage=detail_coverage(kb,target,version,offset=offset)
+    if target=='galactapedia_details' and not probe and coverage['missing']>8:
+        # The listing endpoint carries full English text: fill large gaps in one pass.
+        from .lore import update as bulk_lore
+        return bulk_lore(kb)
     ids=coverage['next_ids'][:1 if probe else 8]
     _,key,_,versioned=DETAILS[target]
     def identity(row):return (str(row[key]),row.get('requested_version','') if versioned else '')
