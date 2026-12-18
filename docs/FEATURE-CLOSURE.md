@@ -1,6 +1,6 @@
 # Feature closure — acceptance criteria and validation plan
 
-Verified baseline: Windows Build #7, source `4a6cbe4baa764e87773718f672b635732c92f5a1`, 229 tests passed, strict dependency audit passed, frozen smoke and installer passed. This pass preserves the original 95 requirement identifiers and classifications. The following criteria are additional acceptance gates for each of the 51 partial rows and eight deferred rows. Passing one local criterion is not closure of the whole requirement. Current changes have not been Windows-built. External data and actual model/hardware checks remain blocked or deferred; no game input automation is enabled.
+Verified baseline: Windows Build #7, source `4a6cbe4baa764e87773718f672b635732c92f5a1`, 229 tests passed, strict dependency audit passed, frozen smoke and installer passed. This pass preserves the original 95 requirement identifiers and classifications. The following criteria are additional acceptance gates for each open (partial or gated) row; see the 2026-12-18 reconciliation below for current totals. Passing one local criterion is not closure of the whole requirement. Current changes have not been Windows-built. External data and actual model/hardware checks remain blocked or deferred; no game input automation is enabled.
 
 ## Ten-phase evidence
 
@@ -22,7 +22,7 @@ Verified baseline: Windows Build #7, source `4a6cbe4baa764e87773718f672b635732c9
 | ID | Acceptance criterion beyond present implementation | Required evidence |
 |---|---|---|
 | F003 | Persona consistently communicates snapshot limits and never invents awareness | Actual local model evaluation, adversarial and normal prompts |
-| F004 | Native companion reliably displays fictional visor/mobiGlas framing without claiming game HUD access | Windows overlay focus/visibility test; user acceptance |
+| F004 | Persona keeps the fictional visor/mobiGlas framing and the glance line stays readable on a second monitor, without claiming game HUD access | Actual local model check and a look at the target monitor; user acceptance |
 | F009 | Enumerate supported licensed Wiki categories, fetch full authorized records, stage deltas, validate counts and rollback without destroying player data | Direct provider response fixtures, full refresh reconciliation, terms review |
 | F010 | Match ship identity and version against authorized current source; distinguish duplicates, variants, missing and retired ships | Versioned provider inventory and collision reconciliation |
 | F011 | Match location identities and build verified navigable links separately from location counts | Versioned provider data and measured route/availability fixtures |
@@ -45,6 +45,7 @@ Verified baseline: Windows Build #7, source `4a6cbe4baa764e87773718f672b635732c9
 | F032 | Power and cooling model matches observed resource allocation behavior including failure | Measured game engineering states and network topology |
 | F033 | Warning and countermeasure guidance corresponds to verified game mechanics and trigger | Sanitized game event and current-patch observation |
 | F034 | Distinguish actual observed signatures from calculated proxies and verify resource tradeoffs | Recorded game signatures under controlled states |
+| F036 | Lights change only through an official action the game lists, after a separate confirmation | Live `/actions` output naming the lights action and one confirmed toggle in game |
 | F038 | Trigger systems review only on a confirmed supported post-combat event, no false or repeated triggers | Actual sanitized event sequence and negative fixtures |
 | F039 | Validate UEX interface, attribution, throttling, schema and cache expiry | Direct provider integration tests |
 | F040 | Combine verified trade quotes with feasible navigation, cargo and stock/demand limits | Dated provider reports and route fixtures |
@@ -52,24 +53,24 @@ Verified baseline: Windows Build #7, source `4a6cbe4baa764e87773718f672b635732c9
 | F042 | Plan feasible actual contracts with confirmed prerequisites, execution durations and costs | Live or sanitized player-confirmed contract chain |
 | F043 | Compare actual faction standing and contract requirements with accurate scale, eligibility and missing bounds | Player-provided standing and contract examples |
 | F044 | Combine mission and commodity execution costs, cargo, demand, time and verified legs | Measured joint scenario and current quotes |
-| F046 | Parse each requested real log marker accurately with rotation, stale-state and replay protection | Sanitized real Game.log samples per supported event; never fabricate |
-| F047 | Validate recognized live fields, units and freshness against permitted actual game observations; unsupported fields remain unknown | Matching trusted descriptor and sanitized game fixtures; negative and reconnect tests |
-| F050 | Confirm permitted read-only local gRPC protocol, actual availability and schema compatibility | Supported protocol documentation, real loopback session and interruption tests |
+| F046 | Opt-in log readers (achievement kills, incident review, replay) recognize their markers on a real build, with rotation and stale-state handling | Sanitized real Game.log and crash log samples per supported marker; never fabricate |
+| F047 | Official stream fields, units and freshness match what the live game shows; fields the schema lacks stay unknown | Live session on a 5.0 build with the official API, stall and reconnect observations |
+| F050 | Official client connects to a live 5.0 game with the passphrase, survives game restarts and stops on a rejected passphrase | Real loopback session with the game, interruption and wrong-passphrase tests |
 | F051 | Proactive voice alerts are opt-in, deduplicated, accurate and stop cleanly | Windows audio plus event/reminder fixtures |
+| F053 | Every action the game lists is shown minus blocked ids; each confirmed request sends exactly one action and respects rate limits | Live `/actions` output, confirmed landing gear and scanner ping tests in game, refusal of a blocked id |
 | F060 | Import supported actual Open Hangar/Hangar Sync format without credentials; preserve duplicates and validate identities | Sanitized authorized export examples and schema docs |
 | F061 | Distinguish owned, available, unavailable and unknown using actual player-confirmed state | Player-confirmed hangar availability examples |
 | F062 | Track player-confirmed faction/org roles and provenance, persistence and updates | Authorized manual/export data; no credential scraping |
 | F063 | Validate pledge/buyback/CCU status and same-currency calculations against player-entered verified quotes | Sanitized authorized account exports/quotes, not live account access |
 | F065 | Validate recorded IR/EM/CS and compare detection proxy against actual supported observations | Measured signature states; no fabricated detection distances |
 | F066 | Compare range estimates with measured consumption/reserve under specific game conditions | Game-measured route, ship and fuel data |
-| F072 | One-click monitor start/stop and correct log discovery in real Windows install | Windows file paths, permissions, game launch/exit, shutdown |
 | F081 | Optimize compatible complete configurations under realistic resource, cost, ownership and availability constraints | Full-catalog fixture, in-game fit and budget validation |
 | F082 | Simulate resource/failure/recharge behavior with verified game rules and report unsupported fields | Game engineering and weapon measurements; model comparison |
 | F084 | Track ranks and progression with verified standing scale and mission outcomes | Player-confirmed progression examples |
 | F085 | Expiring location reports identify provenance and do not imply unverified live threats | Player report and expiry tests; authorized feed if available |
 | F086 | Repair reminders reflect accurate condition data, opt-in and no repeated alerts | Player condition examples and supported damage event fixtures |
 | F088 | Trigger after-action debrief only from confirmed supported end event; include sourced journal and optional voice | Game event fixture and Windows playback |
-| F089 | Authenticate pinned peers and reject replay; test delivery acknowledgement semantics, expiry, cancellation and two-machine operation | Physical Windows LAN, trust model and protocol tests |
+| F089 | Local crew roles, objectives and contingencies stay consistent; shared state stays retired and old peer rows never affect planning | Synthetic crew scenarios and negative isolation tests |
 | F090 | Explain repair/RMC/wear using current verified mechanics and measured condition | Versioned sources and in-game practice |
 | F091 | Validate each listed profession and gameplay mechanic as released, announced or unavailable; supply accurate examples | Current-patch source review and practical acceptance per feature |
 | F092 | Validate listed FPS, quantum, economy, systems, org, patch and market use cases separately | Evidence per subsystem, not generic retrieval alone |
@@ -79,12 +80,16 @@ Verified baseline: Windows Build #7, source `4a6cbe4baa764e87773718f672b635732c9
 
 | ID | Gate / decision |
 |---|---|
-| F036 | Manual ship lights reference only; no automatic input without explicit permission and project scope approval. |
-| F037 | Manual self-destruct confirmation/cancel information only; no automated initiation. |
-| F053 | Advisor commands only; no game control unless separately approved and permitted. |
-| F054 | No keypress injection in supported runtime. |
-| F057 | Voice advisor review only; no automatic game-action macros. |
-| F058 | Archived execution stub excluded; no supported control execution. |
+| F037 | Manual self-destruct confirmation/cancel information only; destructive action ids are blocked and never sent. |
+| F057 | One voice phrase maps to one confirmed official action; multi-step voice macros stay off by design. |
+
+## Retired requirements
+
+Retired in the personal-only build and kept here only for traceability; they have no closure criteria. F048 (overlay), F052 (background Game.log watcher), F054 (keypress injection), F058 (keybind execution stub), F072 (one-click log monitor) and F078 (overlay mode). See FEATURE-ACCEPTANCE.md.
+
+## 2026-12-18 reconciliation
+
+Nexus 0.8.4 at `409dd50` (Windows build #282, 1,099 tests). The personal-only scope and the official telemetry decision moved six rows to Retired, F036 and F053 from gated to partial (official confirmed actions), and F072 out of the partial list. Totals: 25 implemented, 8 desktop equivalents, 54 partial, 2 gated, 6 retired; 56 open IDs have closure criteria above. Nothing below this section has been re-verified in the live game.
 
 ## Local validation
 

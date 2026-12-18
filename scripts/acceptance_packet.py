@@ -6,7 +6,7 @@ import re
 from collections import Counter
 from pathlib import Path
 
-EXPECTED={'Implemented':27,'Desktop equivalent':9,'Partial':53,'Gated / deferred':6}
+EXPECTED={'Implemented':25,'Desktop equivalent':8,'Partial':54,'Gated / deferred':2,'Retired':6}
 IDS=[f'F{i:03d}' for i in range(1,96)]
 
 # Cross-cutting checks are separate from the original 95 feature IDs.
@@ -17,7 +17,7 @@ SYSTEM_GATES=(
     ('S04','Local model and prompt trust','Run synthetic quality/retrieval diagnostics and adversarial evidence cases using the actual installed model; verify unsupported data stays unknown.','Model name, configuration, diagnostic results and redacted failures.'),
     ('S05','Privacy and recovery','Use a synthetic profile to test private mode, new session, clear, backup and restore; confirm no stale answer is retained.','Before/after database counts, privacy state and restoration evidence.'),
     ('S06','Live provider acquisition','Verify permitted Wiki and UEX responses, patch scope, quotas, error handling, data rights and rollback with reviewed sources.','Dated source evidence, schema, attribution and rollback results.'),
-    ('S07','Standalone game integration boundary','Confirm no game endpoint probe, live log monitor, telemetry connection, overlay or input execution. Test manual observations and offline replay only.','Negative connection tests and manual/replay evidence; no live integration required.'),
+    ('S07','Official game integration boundary','Confirm no game endpoint probe, background log monitor, overlay, keystroke or memory access. Telemetry connects only to 127.0.0.1:2942 with the in-memory passphrase; each game action needs a separate confirmation and blocked ids are refused.','Negative connection tests, a live official telemetry session and confirmed/refused action observations.'),
     ('S08','Personal-only isolation','Confirm peer modules, board exchange, identities and network listeners are absent. Old received rows cannot affect local planning.','Single-machine isolation and local record preservation evidence.'),
     ('S09','Dual GPU and performance','Follow DUAL-AMD-ACCEPTANCE.md; compare idle, Light and Balanced gameplay; verify server adapter mapping independently.','Measured FPS/frame time, RAM, adapter counters, model latency and residency.'),
     ('S10','Resource and shutdown behavior','Exercise bounded display, retention limits, pending maintenance, shutdown during active work and recovery using synthetic data.','Observed responsiveness, cleanup, timings and retained records.'),
@@ -49,11 +49,11 @@ def make_packet(matrix,closure,commit,run):
         gate=gates.get(ident)
         entries.append({'id':ident,'requirement':requirement,'implementation_status':status,
                         'source_evidence_and_limits':evidence,
-                        'acceptance_criterion':gate[0] if gate else 'Exercise the documented supported behavior on the intended Windows system; verify expected output and record limitations.',
+                        'acceptance_criterion':gate[0] if gate else ('Confirm the retired feature is absent from the supported runtime.' if status=='Retired' else 'Exercise the documented supported behavior on the intended Windows system; verify expected output and record limitations.'),
                         'required_evidence':gate[1] if gate and len(gate)==2 else 'Record actual observations and applicable blockers; do not exercise deferred game controls.',
-                        'result':'deferred' if status=='Gated / deferred' else 'not_run',
+                        'result':{'Gated / deferred':'deferred','Retired':'retired'}.get(status,'not_run'),
                         'observations':'','evidence_reference':''})
-    return {'format':'sc-copilot-personal-acceptance-v1','scope_override':'Historical feature classifications are retained for traceability. Live game monitoring, overlays and multi-user sharing are retired from the personal-only release. S07/S08 replace the corresponding historical acceptance exercises.','commit':commit,'workflow_run':run,
+    return {'format':'sc-copilot-personal-acceptance-v1','scope_override':'Historical feature classifications are retained for traceability. Background log monitoring, overlays, keypress injection and multi-user sharing are retired from the personal-only release (status Retired). Game access is only through the official CIG telemetry API with confirmed actions. S07/S08 replace the corresponding historical acceptance exercises.','commit':commit,'workflow_run':run,
             'matrix_sha256':hashlib.sha256(matrix.encode('utf-8')).hexdigest(),
             'closure_sha256':hashlib.sha256(closure.encode('utf-8')).hexdigest(),
             'implementation_counts':dict(counts),'personal_acceptance_passed':0,
@@ -71,6 +71,7 @@ def main():
     packet=make_packet((root/'FEATURE-ACCEPTANCE.md').read_text(encoding='utf-8'),
                        (root/'FEATURE-CLOSURE.md').read_text(encoding='utf-8'),args.commit,args.run)
     with args.output.open('x',encoding='utf-8') as f:json.dump(packet,f,indent=2,ensure_ascii=False)
-    print('Acceptance worksheet: 95 requirements; 89 not run, 6 deferred; 11 separate system checks not run; no personal passes claimed.')
+    results=Counter(r['result'] for r in packet['requirements'])
+    print(f"Acceptance worksheet: 95 requirements; {results['not_run']} not run, {results['deferred']} deferred, {results['retired']} retired; 11 separate system checks not run; no personal passes claimed.")
 
 if __name__=='__main__':main()

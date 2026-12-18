@@ -84,6 +84,11 @@ In short:
 
 The SC Telemetry Deck bridge still works as an alternative source for Flight warnings.
 
+**Second monitor.** While connected, the glance strip under the header shows a level badge (OK, CAUTION,
+CRITICAL, NO SIGNAL) and large fixed tiles for shields, hull, fuel and warning lights. **Glance view** (Ctrl+G)
+hides the tabs for an upper monitor, and Nexus reopens where you last closed it (falling back to a connected screen).
+Rendered offscreen in CI only; not yet checked on real multi-monitor Windows hardware.
+
 ## Current scope and retired features
 
 This is a single-user build. These earlier features are retired from the supported app:

@@ -182,3 +182,4 @@ Test official telemetry connect with passphrase, alerts incl. missile warning, G
 Test that the new Tests workflow passes on Windows, including the System.Speech WAV render.
 Combat watch: tick it, connect telemetry, take a fight; expect missile and shield-face callouts and an after-action once quiet.
 Trade from here: connect telemetry at a landing zone, run /trade-here <patch> | <SCU> | balance | 0 | 120; check the situation readout.
+Glance strip and remembered window placement for the second monitor: check tiles, Ctrl+G glance view and reopening on the upper monitor.
