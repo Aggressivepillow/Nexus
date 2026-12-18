@@ -1498,6 +1498,8 @@ class Window(QWidget):
             if not self.live_worker.wait(6000):
                 self.live_status.setText('Telemetry still stopping; try again.');self.live_deck_status.setText(self.live_status.text());return False
             self.output.appendPlainText(self.live_state.session_debrief())
+            spoken=self.live_state.spoken_debrief()
+            if spoken and self.can_speak_notice():self.speak(spoken)
             self.live_worker.deleteLater();self.live_worker=None;self.live_stop=None
         self.live_timer.stop();self.set_live_options(True)
         self.refresh_observation_overlay()

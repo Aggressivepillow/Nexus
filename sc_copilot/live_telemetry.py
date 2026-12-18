@@ -239,7 +239,18 @@ class LiveState:
 
     def session_debrief(self):
         with self.lock:
-            return self.debrief.report()
+            text=self.debrief.report()
+            for tracker in (self.combat_tracker,self.travel_tracker):
+                lines,_=tracker.debrief() if tracker is not None else ([],'')
+                if lines:text+='\n'+'\n'.join(lines)
+            return text
+
+    def spoken_debrief(self):
+        """One short sentence for the voice debrief when monitoring stops, or '' when there is nothing to say."""
+        with self.lock:
+            parts=[tracker.debrief()[1] for tracker in (self.combat_tracker,self.travel_tracker) if tracker is not None]
+        parts=[p for p in parts if p]
+        return ('Session debrief. '+' '.join(parts)) if parts else ''
 
     def trend_report(self,now=None):
         with self.lock:

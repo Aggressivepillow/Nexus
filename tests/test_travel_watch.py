@@ -32,6 +32,13 @@ class QuantumTests(unittest.TestCase):
         self.assertIn('DRAK_Cutlass_Black: 0.20 percent per Gm (median of 1 jumps)',report)
         self.assertIn('about 250.0 Gm of range',report)
 
+    def test_debrief(self):
+        t=Tracker();self.assertEqual(t.debrief(),([],''))
+        end=jump(t,1,80,76,20e6);jump(t,end+1,76,74,10e6)
+        lines,spoken=t.debrief()
+        self.assertEqual(lines,['Travel: 2 measured quantum jumps, 30.0 Gm in total, 6.0 percent quantum fuel used.'])
+        self.assertEqual(spoken,'2 quantum jumps, 30.0 Gm.')
+
     def test_shortfall_warning_once(self):
         t=Tracker();end=jump(t,1,80,76,20e6);t.drain(end)    # 0.2 %/Gm learned.
         t.update(f(qt_state='traveling',quantum_fuel_pct=5,qt_remaining_km=40e6),end+1)

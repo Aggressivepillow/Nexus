@@ -47,7 +47,7 @@ class Jump:
 class Tracker:
     def __init__(self):
         self.rates={}   # ship class -> recent quantum fuel percent per Gm.
-        self.pending=deque(maxlen=16);self.last_law={}
+        self.pending=deque(maxlen=16);self.last_law={};self.jumps=deque(maxlen=50)
         self.reset()
 
     def reset(self):
@@ -104,6 +104,7 @@ class Tracker:
         rate=used/(travelled/1e6)
         if not math.isfinite(rate) or rate>100:return
         self.rates.setdefault(jump.ship,deque(maxlen=RATES_KEPT)).append(rate)
+        self.jumps.append((travelled,used))
         median=self.rate(jump.ship)
         message=f'Jump done: {gm(travelled)}'+(f' to {jump.destination}' if jump.destination else '')+f' used {used:.1f} percent quantum fuel.'
         if median and end>0:message+=f' About {gm(end/median*1e6)} of range left at this session\'s rate.'
@@ -130,6 +131,11 @@ class Tracker:
                 if crime>self.crime:self.notice(URGENT,f'CrimeStat now {crime}.',now=now)
                 elif crime==0:self.notice(INFO,'CrimeStat cleared.',now=now)
             self.crime=crime
+
+    def debrief(self):
+        if not self.jumps:return [],''
+        distance=sum(d for d,_ in self.jumps);used=sum(u for _,u in self.jumps)
+        return [f'Travel: {len(self.jumps)} measured quantum jumps, {gm(distance)} in total, {used:.1f} percent quantum fuel used.'],f'{len(self.jumps)} quantum jumps, {gm(distance)}.'
 
     def drain(self,now):
         """Pending notices. Urgent ones older than TTL are dropped."""

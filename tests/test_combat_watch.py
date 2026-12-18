@@ -131,6 +131,15 @@ class IntegrationTests(unittest.TestCase):
         msg.vehicle.state.shields.ClearField('faces');msg.vehicle.state.shields.faces.append(.6)
         self.assertNotIn('shield_front_pct',project(msg))
 
+    def test_session_debrief_includes_engagements(self):
+        s=LiveState(combat_alerts=True,travel_alerts=True)
+        self.assertEqual(s.spoken_debrief(),'')
+        s.update(frame(90,80,missile='MAJOR_ON'),1);s.update(frame(85,70,missile='NOMINAL'),2)
+        s.clear('stopped')
+        text=s.session_debrief()
+        self.assertIn('Combat: 1 engagement this session',text);self.assertIn('lowest 70%',text)
+        self.assertEqual(s.spoken_debrief(),'Session debrief. 1 engagement. Lowest hull 70 percent. 1 missile warnings.')
+
     def test_off_by_default(self):
         s=LiveState();s.update(frame(missile='MAJOR_ON'),1)
         self.assertEqual(s.drain_combat_notices(1),());self.assertIn('off for this session',s.combat_report())

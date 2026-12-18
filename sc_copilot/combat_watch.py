@@ -188,6 +188,17 @@ class Tracker:
         self.pending.clear()
         return result
 
+    def debrief(self):
+        """(text lines, one spoken sentence) for the end-of-session debrief. Empty when nothing happened."""
+        done=list(self.history)
+        if not done:return [],''
+        lines=[f'Combat: {len(done)} engagement'+('s' if len(done)!=1 else '')+' this session (most recent last).']
+        for e in done:lines.extend('  '+l for l in e.summary())
+        lowest=min((e.min_hull for e in done if e.min_hull is not None),default=None)
+        missiles=sum(e.missiles for e in done)
+        spoken=f'{len(done)} engagement'+('s' if len(done)!=1 else '')+'.'+(f' Lowest hull {lowest:.0f} percent.' if lowest is not None else '')+(f' {missiles} missile warnings.' if missiles else '')
+        return lines,spoken
+
     def report(self,now):
         lines=['Combat watch (official telemetry, session only; advisory, never acts in the game).']
         if self.current is not None:
