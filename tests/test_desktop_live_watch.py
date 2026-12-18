@@ -28,14 +28,16 @@ class DesktopLiveWatchTests(unittest.TestCase):
                 db.execute('CREATE TABLE IF NOT EXISTS threat_reports (location TEXT PRIMARY KEY COLLATE NOCASE, level TEXT, note TEXT, observed REAL, expires REAL)')
                 db.execute('INSERT INTO threat_reports VALUES (?,?,?,?,?)',('Grim HEX','high','Camped pads',now,now+600))
             w.live_state=LiveState(travel_alerts=True)
-            w.live_state.update({'ship_class':'X','location_names':here,'crime_stat':0})
-            w.live_state.update({'ship_class':'X','location_names':here,'crime_stat':0})
+            # Explicit receipt times: Windows' monotonic clock can return the same value for back-to-back calls.
+            t0=time.monotonic()-2
+            w.live_state.update({'ship_class':'X','location_names':here,'crime_stat':0},t0)
+            w.live_state.update({'ship_class':'X','location_names':here,'crime_stat':0},t0+0.5)
             notices=w.travel_notices()
             self.assertEqual(notices[0][0],2);self.assertIn('Grim HEX: high',notices[0][1])
             self.assertIn('Travel watch: Your threat report for Grim HEX',w.output.toPlainText())
             self.assertEqual(w.live_trade_command('/trade-here 4.5 | 10 | balance | 0 | 60'),'/trade-here 4.5 | 10 | balance | 0 | 60')
             w.live_worker=object()
-            w.live_state.update({'ship_class':'X','location_names':here,'actor_uec_balance':900})
+            w.live_state.update({'ship_class':'X','location_names':here,'actor_uec_balance':900},t0+1)
             self.assertEqual(w.live_trade_command('/trade-here 4.5 | 10 | balance | 0 | 60'),'/trade-here 4.5 | 10 | 900 | 0 | 60 | Stanton > Crusader > Grim HEX')
             self.assertEqual(w.live_trade_command('hello'),'hello')
             w.live_worker=None
