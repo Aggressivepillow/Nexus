@@ -91,8 +91,8 @@ def open_loadout(parent, owner, expected_ship=None):
     dialog = QDialog(parent)
     dialog.setWindowTitle(title + ' · ' + ship)
     layout = QVBoxLayout(dialog)
-    note = QLabel('Enter installed items, one per line. Include quantities and slots if useful. '
-                  'Check your current gear before accepting a contract.')
+    note = QLabel('Enter one catalog name or gear type per line, e.g. 2 × ship guns. '
+                  'Automatic checks are advisory. Only reported gaps exclude professions.')
     note.setWordWrap(True)
     layout.addWidget(note)
     layout.addWidget(QLabel('Last reported ' + row[0] if row else 'No loadout recorded.'))

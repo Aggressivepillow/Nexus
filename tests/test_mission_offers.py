@@ -63,6 +63,9 @@ class OfferTests(unittest.TestCase):
         app = QApplication.instance() or QApplication([])
         parent = QWidget()
         ledger = MissionLedger()
+        from sc_copilot.installed_loadout import save
+        from PySide6.QtWidgets import QLabel
+        save(ledger, 'Test', ('', 'Cooler', ''))
         parent.owner = SimpleNamespace(hud_history=SimpleNamespace(ship='Test'), mission_ledger=ledger)
         store_for(ledger).save('Test', Preferences(('Mining',)))
         from sc_copilot.mission_specs import Stock
@@ -71,6 +74,7 @@ class OfferTests(unittest.TestCase):
 
             open_comparison(parent)
         dialog = parent.findChild(QDialog)
+        self.assertEqual(sum('check Mining laser' in label.text() for label in dialog.findChildren(QLabel)), 2)
         fields = dialog.findChildren(QLineEdit)
         for box in dialog.findChildren(QComboBox):
             if box.accessibleName().endswith('equipment'):

@@ -96,13 +96,15 @@ def open_comparison(parent):
     ledger = ledger_for(owner)
     try:
         kinds = store_for(ledger).load(ship).supported
-        _, gaps = load(ledger, ship)
+        row, gaps = load(ledger, ship)
     except (OSError, ValueError) as exc:
         QMessageBox.warning(parent, title, str(exc))
         return
     if not kinds:
         QMessageBox.information(parent, title, 'Confirm supported professions in Mission preferences first.')
         return
+    from .mission_gear import analyze
+    hints = analyze(getattr(owner, 'kb', None), kinds, row, gaps)
     from .mission_specs import lookup
     from PySide6.QtCore import Qt
     stock = lookup(getattr(owner, 'kb', None), ship)
@@ -167,7 +169,11 @@ def open_comparison(parent):
         equipment.setAccessibleName(name + ' equipment')
         equipment.addItems(('Unconfirmed', 'Ready or unnecessary', 'Missing'))
         equipment.currentIndexChanged.connect(result.clear)
-        def reset_equipment(role, box=equipment):
+        hint = QLabel()
+        hint.setWordWrap(True)
+        grid.addWidget(hint, 15, col)
+        def reset_equipment(role, box=equipment, message=hint):
+            message.setText('Reported missing · ' + gaps[role] if role in gaps else hints.get(role, ''))
             box.setCurrentText('Missing' if role in gaps else 'Unconfirmed')
             box.setToolTip('Reported missing · ' + gaps[role] if role in gaps else '')
         kind.currentTextChanged.connect(reset_equipment)
