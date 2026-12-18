@@ -165,7 +165,8 @@ class ShipStatus(QDialog):
                               ('ship-profitability','Compare ships'),('profession-profitability','Compare professions'),
                               ('selected-profitability','Selected ship professions'),
                               ('preferences','Mission preferences'),('recommendation','Recommend mission'),
-                              ('loadout','Installed loadout'),('offers','Compare contracts')):
+                              ('loadout','Installed loadout'),('offers','Compare contracts'),
+                              ('shopping-route','Shopping route')):
             button = QPushButton(button_title)
             button.setAutoDefault(False)
             button.clicked.connect(lambda checked=False, name=action: self.lifecycle_action(name))
@@ -554,6 +555,10 @@ class ShipStatus(QDialog):
             from .installed_loadout import open_loadout
             open_loadout(self, self.owner)
             return
+        if action=='shopping-route':
+            from .shopping_route import open_route
+            open_route(self)
+            return
         if action=='offers':
             from .mission_offers import open_comparison
             open_comparison(self)
@@ -602,7 +607,7 @@ class ShipStatus(QDialog):
             self.mission.blockSignals(False)
         phase=active.phase if active else ''
         for action, button in self.lifecycle_buttons.items():
-            button.setEnabled(action in ('history','analytics','ship-profitability','profession-profitability','selected-profitability','recommendation','preferences','offers','loadout') or
+            button.setEnabled(action in ('history','analytics','ship-profitability','profession-profitability','selected-profitability','recommendation','preferences','offers','loadout','shopping-route') or
                               (action=='finances' and bool(active)) or
                               (action=='prepare' and not active) or
                               (action=='depart' and phase=='Preparation') or

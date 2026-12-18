@@ -18,7 +18,7 @@ def valid(value):
     return isinstance(value, str) and 0 < len(value) <= 120 and value.isprintable()
 
 
-def alternatives(kb, ship, kind, installed):
+def alternatives(kb, ship, kind, installed, limit=2):
     if kb is None or not kind:
         return []
     try:
@@ -43,7 +43,7 @@ def alternatives(kb, ship, kind, installed):
                 if not reasons and not unknown:
                     choices.append(candidate(item, port))
                     break
-        return sorted(choices, key=lambda choice: choice.order())[:2]
+        return sorted(choices, key=lambda choice: choice.order())[:limit]
     except (sqlite3.Error, OSError, ValueError, TypeError, AttributeError, RecursionError, OverflowError):
         return []
 

@@ -13,6 +13,7 @@ class Candidate:
     description: str
     price: Decimal | None
     source: str
+    quotes: tuple = ()
 
     def order(self):
         return self.price is None, self.price, self.description.casefold()
@@ -30,7 +31,7 @@ def candidate(item, port):
     if quotes:
         ident, terminal, price, stamp = quotes[0]
         source = f'{price:,.2f} aUEC at {terminal} (terminal {ident}, {stamp.date()})'
-        return Candidate(description, price, source)
+        return Candidate(description, price, source, tuple(quotes))
     shops = item.get('shops')
     if isinstance(shops, list):
         for shop in shops[:500]:
