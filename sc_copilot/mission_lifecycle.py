@@ -43,6 +43,7 @@ class Mission:
     departure_warnings: tuple = ()
     departure_missing: tuple = ()
     archive: bool = True
+    private: bool = False
 
 
 class MissionLedger:
@@ -93,6 +94,7 @@ class MissionLedger:
     def privacy_on(self):
         if self.active:
             self.active.archive = False
+            self.active.private = True
 
     def act(self, owner, action, now, mission='', private=False):
         m = self.active
@@ -109,7 +111,7 @@ class MissionLedger:
             kind = pre.selected_mission(owner.manual_awareness,mission)
             pre.checklists_for(owner).reset(kind)
             post.checklists_for(owner).reset(kind)
-            self.active = Mission(ship,kind,timestamp(),archive=bool(ship and not private))
+            self.active = Mission(ship,kind,timestamp(),archive=bool(ship and not private),private=private)
             return self.status()+' New checklists started.'
         if m is None:
             return 'No active mission record. Prepare a mission first.'
@@ -146,9 +148,7 @@ class MissionLedger:
                   'departure_missing':m.departure_missing,'preflight_total':len(pre.checklist_items(m.kind)),
                   'postflight_checks':postchecks,'postflight_total':len(post.checklist_items(m.kind))}
         try:
-            result = self.write(record,m.archive and not private) if not private and m.archive else 'Not saved (private or unnamed ship).'
-            if not private and not m.ship:
-                result = self.write(record,False)
+            result = 'Not saved (private mode).' if m.private or private else self.write(record,m.archive)
         except OSError as exc:
             return str(exc)
         pre.checklists_for(owner).reset(m.kind)

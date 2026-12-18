@@ -158,10 +158,10 @@ class ShipStatus(QDialog):
         self.lifecycle_result = label()
         lifecycle_layout.addWidget(self.lifecycle_result)
         self.lifecycle_buttons = {}
-        for action, title in (('prepare','Prepare mission'),('depart','Report departure'),
+        for action, button_title in (('prepare','Prepare mission'),('depart','Report departure'),
                               ('arrive','Report arrival'),('complete','Close mission record'),
                               ('abandon','Abandon record'),('history','Mission history')):
-            button = QPushButton(title)
+            button = QPushButton(button_title)
             button.setAutoDefault(False)
             button.clicked.connect(lambda checked=False, name=action: self.lifecycle_action(name))
             self.lifecycle_buttons[action] = button
