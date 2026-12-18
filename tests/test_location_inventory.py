@@ -7,7 +7,7 @@ import unittest
 from sc_copilot.core import Knowledge
 from sc_copilot.gameplay import command
 from sc_copilot.intelligence import route_question
-from sc_copilot.location_inventory import rows, save, LIMIT
+from sc_copilot.location_inventory import rows, save, LIMIT, storage_path
 from sc_copilot.desktop_tools import dashboard
 
 
@@ -50,6 +50,23 @@ class InventoryTests(unittest.TestCase):
             self.assertIn('Lorville',where)
             self.assertNotIn('Everus',where)
 
+    def test_ship_compartments(self):
+        rack = storage_path('Zeus','Weapon rack','Left')
+        suit = storage_path('Zeus','Suit locker','2')
+        save(self.kb,rack,'Rifle',2)
+        save(self.kb,suit,'Helmet',1)
+        save(self.kb,'Hurston / Lorville','Helmet',2)
+        save(self.kb,rack,'Rifle',1,'Hurston / Lorville')
+        self.kb = Knowledge(self.path)
+        aboard = route_question(self.kb,'What do I have aboard my Zeus?',{})
+        self.assertIn('Weapon rack',aboard)
+        self.assertIn('Suit locker',aboard)
+        self.assertNotIn('Hurston',aboard)
+        detail = route_question(self.kb,"What's in my Zeus weapon rack?",{})
+        self.assertIn('Rifle: 1',detail)
+        self.assertNotIn('Helmet',detail)
+        self.assertEqual(command(self.kb,'/inventory-find Helmet').count('Helmet:'),2)
+
     def test_atomic_moves(self):
         save(self.kb,'A','Item',4)
         save(self.kb,'B','Item',LIMIT)
@@ -79,5 +96,17 @@ class InventoryTests(unittest.TestCase):
         panel.location_filter.setText('ship')
         self.assertEqual(panel.grid.rowCount(),1)
         self.assertEqual(panel.grid.item(0,2).text(),'2')
+        save(self.kb,storage_path('Zeus','Suit locker'),'Armor',1)
+        save(self.kb,storage_path('Zeus','Weapon rack'),'Rifle',1)
+        panel.show_all()
+        panel.reload()
+        self.assertEqual(panel.grid.rowCount(),4)
+        ships = next(panel.root.child(i) for i in range(panel.root.childCount()) if panel.root.child(i).text(0)=='Ships')
+        panel.tree.setCurrentItem(ships.child(0))
+        self.assertEqual(panel.grid.rowCount(),2)
+        panel.tree.setCurrentItem(ships.child(0).child(0))
+        self.assertEqual(panel.grid.rowCount(),1)
+        panel.show_all()
+        self.assertEqual(panel.grid.rowCount(),4)
         panel.close()
         parent.close()

@@ -95,7 +95,7 @@ def command(kb, action, args):
     else:
         raise ValueError('Use /inventory [location] or /inventory-find item')
     with kb.connect() as db:
-        selected = [r for r in rows(db) if place.casefold() in r[0].casefold() and item.casefold() in r[1].casefold()]
+        selected = [r for r in rows(db) if matches_place(r[0],place) and item.casefold() in r[1].casefold()]
     if not selected:
         return 'No matching saved inventory.' if place or action=='find' else 'Inventory is empty for this selection.'
     lines = ['Saved inventory · manual counts']
@@ -108,3 +108,21 @@ def command(kb, action, args):
     if len(selected)>100:
         lines.append(f'Showing 100 of {len(selected)}. Narrow the search or open Inventory by location.')
     return '\n'.join(lines)
+
+
+def path_parts(place):
+    return tuple(part.strip() for part in place.split('/') if part.strip()) or (place,)
+
+
+def storage_path(ship, compartment, slot=''):
+    values = [label(ship),label(compartment)]
+    if slot.strip():
+        values.append(label(slot))
+    if any('/' in v for v in values):
+        raise ValueError('Use a separate ship, compartment and slot name without slashes.')
+    return label(' / '.join(['Ships', *values]))
+
+
+def matches_place(place, query):
+    normalized = ' '.join(path_parts(place)).casefold()
+    return all(token in normalized for token in query.casefold().replace('/',' ').split())
