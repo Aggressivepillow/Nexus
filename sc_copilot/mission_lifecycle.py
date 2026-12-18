@@ -54,6 +54,7 @@ class Mission:
     departure_clock: float | None = None
     duration_seconds: int | None = None
     direct_trip: tuple | None = None
+    trip_fuel: dict | None = None
 
 
 class MissionLedger:
@@ -127,6 +128,7 @@ class MissionLedger:
             self.active.archive = False
             self.active.private = True
             self.active.direct_trip = None
+            self.active.trip_fuel = None
 
     def act(self, owner, action, now, mission='', private=False):
         m = self.active
@@ -211,6 +213,8 @@ class MissionLedger:
                   'duration_seconds':m.duration_seconds}
         if action == 'complete' and m.direct_trip and m.result != 'Failed':
             record['direct_trip'] = m.direct_trip
+            if m.trip_fuel:
+                record['trip_fuel'] = m.trip_fuel
         try:
             result = 'Not saved (private mode).' if m.private or private else self.write(record,m.archive)
         except OSError as exc:

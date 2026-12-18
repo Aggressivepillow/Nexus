@@ -55,6 +55,14 @@ class TripTests(unittest.TestCase):
         self.assertEqual(len(records),4)
         self.assertEqual(samples(records,'Alpha'),{})
 
+    def test_fuel_persistence(self):
+        self.arrive(180)
+        self.ledger.active.direct_trip = ('A','B')
+        self.ledger.active.trip_fuel = {'Quantum': 12, 'Hydrogen': 0}
+        self.ledger.act(self.owner,'complete',200)
+        row = MissionLedger(self.path).records('Alpha')[0]
+        self.assertEqual(row['trip_fuel'], {'Quantum': 12, 'Hydrogen': 0})
+
     def test_recent_window_and_reverse(self):
         rows = [dict(id=str(i), ship='Alpha', direct_trip=['A','B'], outcome='Record closed',
                      departed='a', arrived='b', duration_seconds=i) for i in range(1,15)]
@@ -66,17 +74,19 @@ class TripTests(unittest.TestCase):
     @unittest.skipUnless(importlib.util.find_spec('PySide6'), 'Qt required')
     def test_dialog(self):
         os.environ.setdefault('QT_QPA_PLATFORM','offscreen')
-        from PySide6.QtWidgets import QApplication, QWidget, QDialog, QDialogButtonBox, QComboBox
+        from PySide6.QtWidgets import QApplication, QWidget, QDialog, QDialogButtonBox, QComboBox, QLineEdit
         app = QApplication.instance() or QApplication([])
         parent = QWidget()
         parent.owner = self.owner
         self.arrive(120)
         def tag(dialog):
             a,b = dialog.findChildren(QComboBox)
+            next(f for f in dialog.findChildren(QLineEdit) if f.accessibleName() == 'Quantum used').setText('17')
             a.setCurrentText('A')
             b.setCurrentText('B')
             dialog.findChild(QDialogButtonBox).button(QDialogButtonBox.StandardButton.Save).click()
         with patch.object(QDialog,'exec',tag):
             open_trips(parent)
         self.assertEqual(self.ledger.active.direct_trip,('A','B'))
+        self.assertEqual(self.ledger.active.trip_fuel, {'Quantum':17})
         parent.close()

@@ -1,6 +1,8 @@
 """Read-only contract comparisons using manual estimates and local history."""
 from fractions import Fraction
 
+from .trip_learning import learned
+from .trip_fuel import TANKS, round_trips, forecast
 from .mission_analytics import money, parse_amount, percentage
 from .mission_recommendations import MIN_SAMPLE, evidence, store_for
 from .mission_lifecycle import ledger_for, private_mode
@@ -31,25 +33,30 @@ def quantity(value, label, maximum=10**12):
     return int(value)
 
 
-def compare(offers, records, available):
-    fuel = quantity(available[0], 'available fuel (%)', 100)
+def compare(offers, records, available, plans=None, settings=None):
+    plans = plans or {}
+    fuel = None if all(name in plans for name in ('A','B')) else quantity(available[0], 'available fuel (%)', 100)
     space = quantity(available[1], 'free cargo space (SCU)')
     lines, rates = [], {}
     for name, (kind, values, equipment) in zip(('A', 'B'), offers, strict=True):
         try:
             reward, expenses, work, risk, loss, travel, cost, burn, cargo = values
             travel = quantity(travel, 'travel minutes')
-            cost = quantity(cost, 'fuel cost')
-            burn = quantity(burn, 'required fuel (%)', 100)
+            issues = []
+            if name in plans:
+                cost, issues, detail = forecast(plans[name], settings)
+                lines.append(f'{name} · Learned round trip · {detail}')
+            else:
+                cost = quantity(cost, 'fuel cost')
+                burn = quantity(burn, 'required fuel (%)', 100)
+                if burn > fuel:
+                    issues.append(f'fuel short by {burn - fuel} percentage points')
             cargo = quantity(cargo, 'required cargo space (SCU)')
             work = quantity(work, 'work minutes')
             success, failure, expected, hourly = estimate(
                 reward, expenses, str(work), risk, loss, travel, cost)
         except ValueError as exc:
             raise ValueError(f'Offer {name} · {exc}') from exc
-        issues = []
-        if burn > fuel:
-            issues.append(f'fuel short by {burn - fuel} percentage points')
         if cargo > space:
             issues.append(f'cargo space short by {cargo - space} SCU')
         if equipment != 'Ready or unnecessary':
@@ -97,6 +104,7 @@ def open_comparison(parent):
     try:
         kinds = store_for(ledger).load(ship).supported
         row, gaps = load(ledger, ship)
+        routes = round_trips(learned(ledger.records(ship), ship))
     except (OSError, ValueError) as exc:
         QMessageBox.warning(parent, title, str(exc))
         return
@@ -181,6 +189,39 @@ def open_comparison(parent):
         grid.addWidget(equipment, 14, col)
         columns.append((kind, fields, equipment))
 
+    selectors, tank_fields = {}, {}
+    if routes:
+        from .wheel_guard import PageComboBox
+        guide = QLabel('Learned fuel replaces the two fuel fields for that offer. Enter each tank’s '
+                       'current level, reserve and full refill price below. Include any work fuel in '
+                       'your reserve and other expenses. Verify range before departure.')
+        guide.setWordWrap(True)
+        grid.addWidget(guide, 16, 0, 1, 3)
+        grid.addWidget(QLabel('Round trip'), 17, 0)
+        for col, (key, (_, fields, _)) in enumerate(zip(('A','B'), columns), 1):
+            box = PageComboBox()
+            box.addItem('Manual fuel')
+            keys = sorted(routes)
+            box.addItems([f'{a} ↔ {b}' for a,b in keys])
+            def change(index, inputs=fields):
+                for field in inputs[6:8]:
+                    field.setEnabled(index == 0)
+                available[0].setEnabled(any(not pick.currentIndex() for pick in selectors.values()))
+                result.clear()
+            selectors[key] = box
+            box.currentIndexChanged.connect(change)
+            grid.addWidget(box, 17, col)
+        for i, label in enumerate(('Available (%)','Reserve (%)','Full tank (aUEC)'), 19):
+            grid.addWidget(QLabel(label), i, 0)
+        for col, tank in enumerate(TANKS, 1):
+            grid.addWidget(QLabel(tank), 18, col)
+            tank_fields[tank] = []
+            for i in range(19,22):
+                field = QLineEdit()
+                field.textChanged.connect(result.clear)
+                grid.addWidget(field, i, col)
+                tank_fields[tank].append(field)
+
     def evaluate():
         if private_mode(owner) or owner.hud_history.ship != ship:
             dialog.reject()
@@ -188,7 +229,14 @@ def open_comparison(parent):
         offers = [(kind.currentText(), [f.text() for f in fields], equipment.currentText())
                   for kind, fields, equipment in columns]
         try:
-            result.setPlainText(compare(offers, ledger.records(ship), [f.text() for f in available]))
+            plans = {k: routes[keys[box.currentIndex()-1]] for k,box in selectors.items() if box.currentIndex()>0}
+            settings = {}
+            if plans:
+                for tank,(current,reserve,price) in tank_fields.items():
+                    settings[tank] = (quantity(current.text(), tank+' available', 100),
+                                      quantity(reserve.text(), tank+' reserve', 100),
+                                      quantity(price.text(), tank+' refill cost'))
+            result.setPlainText(compare(offers, ledger.records(ship), [f.text() for f in available], plans, settings))
         except (ValueError, OSError) as exc:
             result.setPlainText(str(exc))
 

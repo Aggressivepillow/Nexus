@@ -168,3 +168,5 @@ Verify directed shopping round trips, terminal consolidation, travel costs and d
 Verify automatic directed shopping routes, distance entry, ship speeds and measured-time precedence.
 
 Test local direct trip learning, median filtering, privacy, routing priority and postflight UI.
+
+Check per-tank trip medians, fuel persistence, reserve limits, range and offer profitability.
