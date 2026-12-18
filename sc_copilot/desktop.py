@@ -270,6 +270,8 @@ class Window(QWidget):
         self.shortcut=QShortcut(QKeySequence('Ctrl+Return'),self); self.shortcut.activated.connect(self.toggle_recording)
         self.question.returnPressed.connect(self.ask)
         ops=QWidget(); ops_scroll=QScrollArea();ops_scroll.setWidgetResizable(True);ops_scroll.setWidget(ops);tabs.addTab(ops_scroll,'Operations'); ol=action_panel(ops)
+        from .location_inventory_qt import open_inventory
+        button(ol,'Inventory by location',lambda:open_inventory(self))
         for label,fn in [('Game integration policy',self.integration_policy),('Import knowledge',self.import_kb),('Show hangar',lambda:self.run_command('/hangar')),('Show inventory',lambda:self.run_command('/inventory')),('Show profile',lambda:self.run_command('/profile')),('Clear memory',self.clear)]: button(ol,label,fn)
         self.alerts=QCheckBox('Display new disconnect/build notifications'); self.alerts.setChecked(settings['alerts']); self.alerts.setChecked(False);self.alerts.setEnabled(False);ol.addWidget(self.alerts)
         self.local_reminders=QCheckBox('Local manual-record reminders (session only)'); ol.addWidget(self.local_reminders)

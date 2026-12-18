@@ -50,7 +50,10 @@ def dashboard(kb, section):
         if section=='Fleet':
             db.execute('CREATE TABLE IF NOT EXISTS hangar (id INTEGER PRIMARY KEY, name TEXT NOT NULL, location TEXT NOT NULL)')
             db.execute('CREATE TABLE IF NOT EXISTS inventory (name TEXT PRIMARY KEY COLLATE NOCASE, quantity INTEGER NOT NULL CHECK(quantity>0))')
-            return ('Kind','Name','Location / quantity'),db.execute("SELECT 'Ship',name,location FROM hangar UNION ALL SELECT 'Inventory',name,CAST(quantity AS TEXT) FROM inventory ORDER BY 1,2 LIMIT 1000").fetchall()
+            from .location_inventory import rows
+            fleet = db.execute("SELECT 'Ship',name,location FROM hangar ORDER BY name LIMIT 1000").fetchall()
+            fleet.extend(('Inventory',item,f'{place} · {qty}') for place,item,qty,_ in rows(db))
+            return ('Kind','Name','Location / quantity'),fleet[:1000]
         if section=='Loadout comparisons':
             import json
             from .joint_loadout import tables as joint_tables

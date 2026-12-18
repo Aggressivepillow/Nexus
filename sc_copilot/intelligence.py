@@ -135,6 +135,10 @@ def route_question(kb, question, profile):
         cmd='/practice-plan '+re.search(r'practice plan for (.+?)[?.]?$',q).group(1)
     elif re.fullmatch(r'(?:show|list|what is in|what.s in) (?:me )?(?:my )?hangar[?.]?',q): cmd='/hangar'
     elif re.fullmatch(r'(?:show|list|what is in|what.s in) (?:me )?(?:my )?inventory[?.]?',q): cmd='/inventory'
+    elif (match:=re.fullmatch(r"(?:what do i have|what have i left|show (?:my )?inventory|what.s in my inventory) (?:at|on|in) (.{1,160}?)[?.]?",q)):
+        cmd='/inventory '+match[1].strip()
+    elif (match:=re.fullmatch(r"(?:where (?:is|are) my|where did i leave (?:my )?|find (?:my )?inventory item)\s*(.{1,160}?)[?.]?",q)):
+        cmd='/inventory-find '+match[1].strip()
     else:
         names=ship_names(kb,question,profile)
         if any('|' in n or '\n' in n for n in names): return None

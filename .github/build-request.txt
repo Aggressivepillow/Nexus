@@ -172,3 +172,5 @@ Test local direct trip learning, median filtering, privacy, routing priority and
 Check per-tank trip medians, fuel persistence, reserve limits, range and offer profitability.
 
 Verify read-only local Deck alerts, Geiger waveform, landing warnings, privacy and incident review.
+
+Verify offline location inventory, legacy counts, atomic transfers, natural language search and desktop editor.

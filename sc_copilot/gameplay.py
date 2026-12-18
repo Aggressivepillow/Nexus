@@ -119,15 +119,9 @@ def route(kb, origin, destination):
 
 
 def inventory(kb, action, args):
-    with kb.connect() as db:
-        db.execute('CREATE TABLE IF NOT EXISTS inventory (name TEXT PRIMARY KEY COLLATE NOCASE, quantity INTEGER NOT NULL CHECK(quantity>0))')
-        if action=='set':
-            if len(args)!=2 or not args[0]: raise ValueError('Use /inventory-set item | quantity')
-            qty=int(args[1])
-            if not 0<=qty<=1000000000: raise ValueError('Quantity out of range.')
-            if qty: db.execute('INSERT INTO inventory VALUES (?,?) ON CONFLICT(name) DO UPDATE SET quantity=excluded.quantity',(args[0],qty))
-            else: db.execute('DELETE FROM inventory WHERE name=?',(args[0],))
-        return '\n'.join(f'{n}: {q}' for n,q in db.execute('SELECT name,quantity FROM inventory ORDER BY name')) or 'Inventory is empty.'
+    from .location_inventory import command
+    return command(kb, action, args)
+
 
 
 def hangar(kb, action, args):
@@ -148,7 +142,7 @@ def hangar(kb, action, args):
         return '\n'.join(f'{i}: {n} @ {l}' for i,n,l in db.execute('SELECT id,name,location FROM hangar ORDER BY id')) or 'Hangar is empty.'
 
 
-HELP = '/status; /briefing; /profile; /profile-set ship|location|goal|persona|performance (use one key then | value); /profile-clear; /ship name; /compare name | name; /loadout name; /rank weapon|shield|regen | size; /missions keyword; /mining size; /salvage size; /trade capacity | budget | buy | sell | fees; /hangar; /hangar-add ship | location; /hangar-remove ID; /inventory; /inventory-set item | quantity; /route origin | destination; /prices commodity (internet request to UEX); /fit ship | combat/sustain/stealth; /combat attacker | target; /efficiency keyword'
+HELP = '/status; /briefing; /profile; /profile-set ship|location|goal|persona|performance (use one key then | value); /profile-clear; /ship name; /compare name | name; /loadout name; /rank weapon|shield|regen | size; /missions keyword; /mining size; /salvage size; /trade capacity | budget | buy | sell | fees; /hangar; /hangar-add ship | location; /hangar-remove ID; /inventory [location]; /inventory-find item; /inventory-set item | quantity | optional location; /inventory-move item | quantity | from | to; /route origin | destination; /prices commodity (internet request to UEX); /fit ship | combat/sustain/stealth; /combat attacker | target; /efficiency keyword'
 
 
 # The final argument of these commands is JSON; literal pipes inside its strings
@@ -385,7 +379,7 @@ def command(kb, question):
         if verb=='/prices':
             from .market import prices
             return prices(tail.strip())
-        if verb in ('/inventory','/inventory-set'): return inventory(kb,verb.removeprefix('/inventory').strip('-'),args)
+        if verb in ('/inventory','/inventory-set','/inventory-find','/inventory-move'): return inventory(kb,verb.removeprefix('/inventory').strip('-'),args)
         if verb in ('/hangar','/hangar-add','/hangar-remove'): return hangar(kb,verb.removeprefix('/hangar').strip('-'),args)
         return HELP
     except (ValueError, ArithmeticError) as exc:
