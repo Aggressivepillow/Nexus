@@ -36,7 +36,7 @@ action confirmed by the user. It needs a narrow `source_security.py` exception, 
 | `sc_copilot/gameplay.py` | Core `/ship`, `/loadout`, `/rank`, `/trade`, `/hangar`, `/inventory` ... commands. |
 | `sc_copilot/planner_catalog.py` | Discovery catalog for the Planner tab (title, verb, example, category, effect). |
 | `sc_copilot/release.py` | `VERSION` (single source of truth; CI checks the installer name against it). |
-| `tests/` | ~200 `unittest` files, ~1,000 tests. |
+| `tests/` | ~200 `unittest` files, ~1,090 tests. |
 | `docs/` | Feature specs, acceptance matrix, release gates, threat model, user guide. |
 | `scripts/` | Release tooling: `source_security.py`, `artifact_manifest.py`, `acceptance_packet.py`, install/upgrade verifiers. |
 | `installer/SC-CoPilot.iss` | Inno Setup per-user installer. |
@@ -49,6 +49,7 @@ python -m pip install -r requirements-voice.txt    # + sounddevice, faster-whisp
 python launch.py                                   # run the desktop app (Windows target)
 
 python -m unittest discover -s tests -v            # full suite (run from repo root)
+python scripts/run_tests.py --max-skips 0          # CI runner: also fails on skipped tests (missing Qt/gRPC)
 python -m unittest tests.test_achievements -v      # one file; tests dir must be importable
 python scripts/source_security.py                  # AST policy gate, must report 0 findings
 python -m compileall -q sc_copilot tests scripts launch.py
@@ -62,6 +63,11 @@ python -m compileall -q sc_copilot tests scripts launch.py
 
 ## CI / builds
 
+- `.github/workflows/tests.yml` runs on every push and PR. Linux: compileall, `pip check`, `source_security.py`,
+  full suite with offscreen Qt under `coverage` (`--fail-under=85`, raise it as coverage grows), `SC_COPILOT_SMOKE`
+  and the synthetic old-schema `SC_COPILOT_UPGRADE_SMOKE`. Windows: full suite with voice deps and the smoke test.
+  Both use `run_tests.py --max-skips 0`; mark tests for another OS with a skip reason starting
+  `n/a on this platform` so they don't count as skips.
 - `.github/workflows/windows.yml` runs on `workflow_dispatch` or on pushes to `main` that touch
   `.github/build-request.txt` or the workflow. To request a Windows build with a change, append a short
   one-line test note to `.github/build-request.txt` (existing convention in every feature commit).
