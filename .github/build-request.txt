@@ -150,3 +150,5 @@ Validate named-ship mission capabilities and preferences, sample-gated recommend
 Fix missing dashboard and mock-owner ledger initialization regressions reported by build 262; preserve active-mission switch guard.
 
 Verify offline contract comparison, risk estimates, ship history and private mode.
+
+Validate contract fuel, travel, cargo and equipment checks before ranking offers.

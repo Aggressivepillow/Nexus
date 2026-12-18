@@ -6,29 +6,58 @@ from .mission_recommendations import MIN_SAMPLE, evidence, store_for
 from .mission_lifecycle import ledger_for, private_mode
 
 
-def estimate(reward, expenses, minutes, risk, loss):
+def estimate(reward, expenses, minutes, risk, loss, travel=0, fuel_cost=0):
     reward, expenses, loss = (parse_amount(value) for value in (reward, expenses, loss))
     if None in (reward, expenses, loss):
         raise ValueError('Enter all amounts. Use 0 for no expense or loss.')
     minutes, risk = parse_amount(minutes), parse_amount(risk)
+    if minutes is not None:
+        minutes += travel
     if not minutes:
         raise ValueError('Enter a positive duration in whole minutes.')
     if risk is None or risk > 100:
         raise ValueError('Enter a failure chance from 0 to 100%.')
+    expenses += fuel_cost
     success = reward - expenses
     failure = -expenses - loss
     expected = Fraction(success * (100 - risk) + failure * risk, 100)
     return success, failure, expected, expected * 60 / minutes
 
 
-def compare(offers, records):
-    lines, rates = [], []
-    for name, (kind, *values) in zip(('A', 'B'), offers, strict=True):
+def quantity(value, label, maximum=10**12):
+    value = value.strip()
+    if not (value.isascii() and value.isdecimal() and len(value) <= 13 and int(value) <= maximum):
+        raise ValueError(f'Enter {label} as a whole number from 0 to {maximum:,}.')
+    return int(value)
+
+
+def compare(offers, records, available):
+    fuel = quantity(available[0], 'available fuel (%)', 100)
+    space = quantity(available[1], 'free cargo space (SCU)')
+    lines, rates = [], {}
+    for name, (kind, values, equipment) in zip(('A', 'B'), offers, strict=True):
         try:
-            success, failure, expected, hourly = estimate(*values)
+            reward, expenses, work, risk, loss, travel, cost, burn, cargo = values
+            travel = quantity(travel, 'travel minutes')
+            cost = quantity(cost, 'fuel cost')
+            burn = quantity(burn, 'required fuel (%)', 100)
+            cargo = quantity(cargo, 'required cargo space (SCU)')
+            work = quantity(work, 'work minutes')
+            success, failure, expected, hourly = estimate(
+                reward, expenses, str(work), risk, loss, travel, cost)
         except ValueError as exc:
             raise ValueError(f'Offer {name} · {exc}') from exc
-        rates.append(hourly)
+        issues = []
+        if burn > fuel:
+            issues.append(f'fuel short by {burn - fuel} percentage points')
+        if cargo > space:
+            issues.append(f'cargo space short by {cargo - space} SCU')
+        if equipment != 'Ready or unnecessary':
+            issues.append('equipment missing' if equipment == 'Missing' else 'equipment unconfirmed')
+        if not issues:
+            rates[name] = hourly
+        status = ', '.join(issues) if issues else 'requirements met'
+        lines.append(f'{name} · {status} · {work + travel} min including travel · fuel cost {money(cost)}')
         past = evidence(records, kind)
         lines.extend([
             f'{name} · {kind} · Net on success {money(success)} · Net on failure {money(failure)}',
@@ -38,19 +67,22 @@ def compare(offers, records):
         rate = money(past['net_hour']) + '/h' if timed >= MIN_SAMPLE else 'too few timed records'
         wins = percentage(past['success_rate']) if known >= MIN_SAMPLE else 'too few outcomes'
         lines.append(f'Ship history · {rate} ({timed} timed) · Success {wins} ({known} outcomes)')
-    a, b = rates
-    if max(rates) <= 0:
-        summary = 'Neither offer has a positive expected return.'
-    elif a == b:
+    if not rates:
+        summary = 'No recommendation. Check both offers for unmet requirements.'
+    elif max(rates.values()) <= 0:
+        summary = 'No feasible offer has a positive expected return.'
+    elif len(rates) == 2 and rates['A'] == rates['B']:
         summary = 'Both offers have the same expected hourly return.'
     else:
-        summary = f'Offer {"A" if a > b else "B"} has the higher expected net per hour.'
+        winner = max(rates, key=rates.get)
+        summary = f'Offer {winner} is the only feasible choice.' if len(rates) == 1 else (
+            f'Offer {winner} has the higher expected net per hour.')
     return '\n'.join([summary, *lines])
 
 
 def open_comparison(parent):
     from PySide6.QtWidgets import (QComboBox, QDialog, QGridLayout, QLabel, QLineEdit,
-                                   QMessageBox, QPlainTextEdit, QPushButton)
+                                   QMessageBox, QPlainTextEdit, QPushButton, QScrollArea, QVBoxLayout, QWidget)
     owner = parent.owner
     title = 'Compare contracts'
     if private_mode(owner):
@@ -71,48 +103,72 @@ def open_comparison(parent):
         return
     dialog = QDialog(parent)
     dialog.setWindowTitle(title + ' · ' + ship)
-    grid = QGridLayout(dialog)
-    note = QLabel('Manual estimates in whole aUEC. Expenses and duration apply either way. '
-                  'Failure pays no reward and adds any extra loss. History is for reference only. '
-                  'Comparing does not save or accept a contract.')
+    layout = QVBoxLayout(dialog)
+    scroll = QScrollArea()
+    scroll.setWidgetResizable(True)
+    form = QWidget()
+    scroll.setWidget(form)
+    layout.addWidget(scroll, 2)
+    grid = QGridLayout(form)
+    note = QLabel('Use whole numbers. Count round-trip travel and fuel separately from work and other '
+                  'expenses. Include your reserve in fuel required, using the same tank for both offers. '
+                  'Confirm all required equipment for each offer. Failure pays nothing and adds the extra '
+                  'loss. Costs and time apply either way. Nothing is saved or accepted.')
     note.setWordWrap(True)
     grid.addWidget(note, 0, 0, 1, 3)
     result = QPlainTextEdit()
     result.setReadOnly(True)
     result.setPlaceholderText('Enter both offers and compare. Results round to the nearest aUEC.')
-    labels = ('Profession', 'Reward on success', 'Expenses', 'Total minutes',
-              'Failure chance (%)', 'Extra loss on failure')
-    for row, label in enumerate(labels, 2):
+    available = []
+    for col, label in enumerate(('Fuel available (%)', 'Free cargo (SCU)'), 1):
+        field = QLineEdit()
+        field.setAccessibleName(label)
+        field.textChanged.connect(result.clear)
+        grid.addWidget(QLabel(label), 1, col)
+        grid.addWidget(field, 2, col)
+        available.append(field)
+    labels = ('Profession', 'Reward (aUEC)', 'Other expenses (aUEC)', 'Work minutes',
+              'Failure chance (%)', 'Extra loss on failure (aUEC)', 'Travel minutes',
+              'Fuel cost (aUEC)', 'Fuel required (%)', 'Cargo required (SCU)')
+    grid.addWidget(QLabel('Required equipment'), 14, 0)
+    for row, label in enumerate(labels, 4):
         grid.addWidget(QLabel(label), row, 0)
     columns = []
     for col, name in enumerate(('Offer A', 'Offer B'), 1):
-        grid.addWidget(QLabel(name), 1, col)
+        grid.addWidget(QLabel(name), 3, col)
         kind = QComboBox()
         kind.addItems(kinds)
         kind.currentIndexChanged.connect(result.clear)
-        grid.addWidget(kind, 2, col)
+        grid.addWidget(kind, 4, col)
         fields = []
-        for row, label in enumerate(labels[1:], 3):
+        for row, label in enumerate(labels[1:], 5):
             field = QLineEdit()
             field.setAccessibleName(name + ' ' + label)
             field.textChanged.connect(result.clear)
             grid.addWidget(field, row, col)
             fields.append(field)
-        columns.append((kind, fields))
+        equipment = QComboBox()
+        equipment.setAccessibleName(name + ' equipment')
+        equipment.addItems(('Unconfirmed', 'Ready or unnecessary', 'Missing'))
+        equipment.currentIndexChanged.connect(result.clear)
+        kind.currentIndexChanged.connect(lambda index, box=equipment: box.setCurrentIndex(0))
+        grid.addWidget(equipment, 14, col)
+        columns.append((kind, fields, equipment))
 
     def evaluate():
         if private_mode(owner) or owner.hud_history.ship != ship:
             dialog.reject()
             return
-        offers = [(kind.currentText(), *(f.text() for f in fields)) for kind, fields in columns]
+        offers = [(kind.currentText(), [f.text() for f in fields], equipment.currentText())
+                  for kind, fields, equipment in columns]
         try:
-            result.setPlainText(compare(offers, ledger.records(ship)))
+            result.setPlainText(compare(offers, ledger.records(ship), [f.text() for f in available]))
         except (ValueError, OSError) as exc:
             result.setPlainText(str(exc))
 
     button = QPushButton('Compare expected returns')
     button.clicked.connect(evaluate)
-    grid.addWidget(button, 8, 0, 1, 3)
-    grid.addWidget(result, 9, 0, 1, 3)
-    dialog.resize(720, 540)
+    layout.addWidget(button)
+    layout.addWidget(result, 1)
+    dialog.resize(800, 720)
     dialog.exec()
