@@ -2613,9 +2613,15 @@ class Window(QWidget):
         if command is None:
             return voice_response(self.manual_awareness,text,time.monotonic())
         if command[0]=='preflight':
-            from .ship_preflight import review
-            mission=command[1] or (self.ship_status.preflight_mission() if self.ship_status else '')
-            return (self.hud_history.ship or 'Current session')+'. '+review(self.manual_awareness,time.monotonic(),mission)
+            from .ship_preflight import review, selected_mission, checklists_for
+            mission=selected_mission(self.manual_awareness,command[1] or (self.ship_status.preflight_mission() if self.ship_status else ''))
+            return (self.hud_history.ship or 'Current session')+'. '+review(self.manual_awareness,time.monotonic(),mission)+' '+checklists_for(self).summary(mission)
+        if command[0].startswith('checklist-'):
+            from .ship_preflight import checklist_command
+            if command[0]!='checklist-report' and QApplication.activeModalWidget() is not None:
+                return 'Close the open dialog before changing checklist confirmations.'
+            mission=self.ship_status.preflight_mission() if self.ship_status else ''
+            return (self.hud_history.ship or 'Current session')+'. '+checklist_command(self,command,mission)
         if command[0]=='advice':
             from .flight_advice import recommend
             return (self.hud_history.ship or 'Current session')+'. '+recommend(

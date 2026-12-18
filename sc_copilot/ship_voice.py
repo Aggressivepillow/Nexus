@@ -70,6 +70,7 @@ def switch_ship(owner, data, settings, name):
     owner.manual_awareness.set_limits(limits)
     if not name:history.start_session()
     owner.hud_history = history
+    owner._preflight_checklists = None
     owner.ship_button.setText('HUD ship · '+(name.replace('&','&&') or 'Session only'))
     return True
 

@@ -48,3 +48,45 @@ class PreflightTests(unittest.TestCase):
             self.assertTrue(background_allowed(text,(),assisted=False))
             self.assertFalse(background_allowed(text,('uncertain',),assisted=False))
         self.assertIsNone(parse('run mining preflight and launch'))
+
+
+
+class InteractiveChecklistTests(unittest.TestCase):
+    def setUp(self):
+        from types import SimpleNamespace
+        self.owner=SimpleNamespace(hud_history=object(),manual_awareness=ManualAwareness(PRESETS['Mining']))
+
+    def command(self, text):
+        from sc_copilot.ship_preflight import checklist_command
+        return checklist_command(self.owner,parse(text))
+
+    def test_confirmation_and_reset(self):
+        self.assertIn('0 of 9',self.command('report preflight checklist'))
+        self.assertIn('1 of 9',self.command('confirm preflight equipment'))
+        self.assertIn('1 of 9',self.command('confirm preflight equipment'))
+        self.assertIn('0 of 9',self.command('unconfirm preflight equipment'))
+        self.assertIn('not part',self.command('confirm preflight weapons'))
+        self.command('confirm preflight mining tools')
+        self.assertIn('0 of 9',self.command('reset preflight checklist'))
+
+    def test_mission_and_ship_isolation(self):
+        self.command('confirm mining preflight equipment')
+        self.assertIn('0 of 10',self.command('report combat preflight checklist'))
+        self.assertIn('1 of 9',self.command('report mining preflight checklist'))
+        self.owner.hud_history=object()
+        self.assertIn('0 of 9',self.command('report mining preflight checklist'))
+
+    def test_exact_voice_and_warning_gate(self):
+        self.assertIsNone(parse('confirm preflight equipment and launch'))
+        self.assertIsNone(parse('confirm preflight all'))
+        self.assertTrue(background_allowed('confirm preflight equipment',(),assisted=False))
+        self.assertFalse(background_allowed('confirm preflight equipment',('uncertain',),assisted=False))
+        self.assertFalse(background_allowed('confirm preflight equipment',(),assisted=True))
+
+    def test_confirmations_do_not_modify_hud(self):
+        from sc_copilot.ship_preflight import checklist_items
+        for item in checklist_items('Mining'):
+            self.command('confirm preflight '+item)
+        self.assertIn('9 of 9',self.command('report preflight checklist'))
+        self.assertIn('Preflight incomplete',review(self.owner.manual_awareness,10))
+        self.assertIn('Unknown or expired',review(self.owner.manual_awareness,10))

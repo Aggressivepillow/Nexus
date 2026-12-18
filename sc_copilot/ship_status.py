@@ -3,7 +3,7 @@ from time import monotonic
 
 from PySide6.QtCore import Qt, QPointF, QTimer, QSettings, QByteArray
 from PySide6.QtGui import QColor, QPainter, QPen, QGuiApplication
-from PySide6.QtWidgets import (QDialog, QDialogButtonBox, QFormLayout, QMessageBox, QGridLayout, QHBoxLayout, QLabel, QProgressBar,
+from PySide6.QtWidgets import (QDialog, QDialogButtonBox, QFormLayout, QMessageBox, QGridLayout, QHBoxLayout, QLabel, QProgressBar, QCheckBox,
                                QPushButton, QMenu, QScrollArea, QVBoxLayout, QWidget)
 
 from .hud_history import FIELDS, show_history
@@ -153,6 +153,27 @@ class ShipStatus(QDialog):
         for widget in (title, self.mission, self.preflight):
             body.addWidget(widget)
             self.full_only.append(widget)
+        checklist_panel = QWidget()
+        checklist_layout = QVBoxLayout(checklist_panel)
+        checklist_layout.setContentsMargins(0, 0, 0, 0)
+        checklist_layout.addWidget(label('Preparation checklist · player confirmations only', True))
+        checklist_layout.addWidget(label('Session only. Switching ships clears confirmations. Say “Confirm preflight equipment” or “Report preflight checklist”.'))
+        self.checklist_summary = label()
+        checklist_layout.addWidget(self.checklist_summary)
+        self.checklist_boxes = {}
+        for item in dict.fromkeys(ship_preflight.COMMON_ITEMS + tuple(
+                item for group in ship_preflight.MISSION_ITEMS.values() for item in group)):
+            box = QCheckBox(item.capitalize())
+            box.setToolTip('Confirm only after checking in game. This does not change HUD readings.')
+            box.toggled.connect(lambda checked, name=item: self.set_checklist_item(name, checked))
+            self.checklist_boxes[item] = box
+            checklist_layout.addWidget(box)
+        reset = QPushButton('Reset current mission checklist')
+        reset.setAutoDefault(False)
+        reset.clicked.connect(self.reset_checklist)
+        checklist_layout.addWidget(reset)
+        body.addWidget(checklist_panel)
+        self.full_only.append(checklist_panel)
         self.mission.currentIndexChanged.connect(self.refresh)
         body.addStretch()
         options = QHBoxLayout()
@@ -372,6 +393,27 @@ class ShipStatus(QDialog):
             self.mission.blockSignals(False)
         return self.mission.currentData() or ''
 
+    def checklist_mission(self):
+        return ship_preflight.selected_mission(self.owner.manual_awareness, self.preflight_mission())
+
+    def set_checklist_item(self, item, checked):
+        ship_preflight.checklists_for(self.owner).change(self.checklist_mission(), item, checked)
+        self.refresh()
+
+    def reset_checklist(self):
+        ship_preflight.checklists_for(self.owner).reset(self.checklist_mission())
+        self.refresh()
+
+    def refresh_checklist(self):
+        mission = self.checklist_mission()
+        state = ship_preflight.checklists_for(self.owner)
+        self.checklist_summary.setText(state.summary(mission))
+        for item, box in self.checklist_boxes.items():
+            box.blockSignals(True)
+            box.setChecked(item in state.confirmed[mission])
+            box.setVisible(item in ship_preflight.checklist_items(mission))
+            box.blockSignals(False)
+
     def refresh(self):
         self.ensure_reachable()
         now = monotonic()
@@ -400,6 +442,7 @@ class ShipStatus(QDialog):
             self.alerts.setText(details)
             self.advice.setText(recommend(store, history, now))
             self.preflight.setText(ship_preflight.review(store, now, self.preflight_mission()))
+            self.refresh_checklist()
         rates = []
         for index, field in enumerate(FIELDS):
             bar, age, trace, delta = self.rows[field]

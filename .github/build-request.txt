@@ -132,3 +132,5 @@ Verify local performance summaries, legacy history upgrades and session boundari
 Verify selected ship flight guidance, threshold priorities, stale readings and session separation.
 
 Verify HUD preflight checks, mission selection, warning priority and expired data.
+
+Validate interactive session-scoped mission checklists, voice confirmation, reset, HUD independence and ship isolation.
