@@ -1,5 +1,6 @@
 """Wiki page cache limits: size cap eviction, uncacheable requests and a broken cache file."""
 import io, sqlite3, tempfile, unittest
+from contextlib import closing
 from pathlib import Path
 from unittest.mock import Mock, patch
 from urllib.error import HTTPError
@@ -22,7 +23,8 @@ class CacheLimitTests(unittest.TestCase):
     def read(self,request):
         return RetryBudget().read(self.opener,request,timeout=1,limit=1000)
     def pages(self,state):
-        with sqlite3.connect(state['path']) as db: return db.execute('SELECT count(*),sum(length(body)) FROM pages').fetchone()
+        # closing(): a sqlite3 context manager only commits, and an open handle blocks temp cleanup on Windows
+        with closing(sqlite3.connect(state['path'])) as db: return db.execute('SELECT count(*),sum(length(body)) FROM pages').fetchone()
 
     def test_oldest_pages_evicted_past_cap(self):
         with patch.object(wiki_cache,'CAP',100), during_sync(self.kb) as state:
