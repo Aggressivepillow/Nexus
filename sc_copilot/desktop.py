@@ -393,6 +393,8 @@ class Window(QWidget):
         general_form,general_right=section('General');ai_form,ai_right=section('Local AI');hardware_form,hardware_right=section('Hardware');voice_form,voice_right=section('Voice');advanced_form,advanced_right=section('Advanced')
         form=ai_form
         self.model=QLineEdit(settings['model']);self.model.setMaxLength(128);form.addRow('Ollama model',self.model)
+        setup_ai=QPushButton('Set up local AI');setup_ai.clicked.connect(lambda:self.setup_local_ai());form.addRow(setup_ai);self.buttons.append(setup_ai)
+        form.addRow(WrappedNote('Checks Ollama and the model above, offers to download the model through Ollama, then sends one short test message. Asks before each step.'))
         self.installed_model=PageComboBox();self.installed_model.addItem('Refresh installed models first',None)
         self.installed_model.setEnabled(False);self.installed_model.activated.connect(self.select_installed_model)
         self.model.textChanged.connect(self.sync_installed_model_selection)
@@ -1387,6 +1389,27 @@ class Window(QWidget):
         except (PermissionError,ValueError) as exc:return str(exc)
         return proposal.describe()
 
+    def chat_action(self,text,origin):
+        """Plain-language action request ("turn on the lights") matched against the game's list. Proposal only."""
+        if not self.action_catalog:return None
+        from .action_intent import match,choose_reply
+        result=match(text,self.action_catalog)
+        if result is None or result[0]=='none':return None
+        kind,detail=result
+        if kind=='choose':return choose_reply(detail)
+        return self.propose_chat_action(detail,origin)
+
+    def propose_chat_action(self,action,origin):
+        try:return self.action_gate.propose(action,origin=origin).describe()
+        except (PermissionError,ValueError) as exc:return str(exc)
+
+    def model_action(self,text,provider,profile):
+        """Worker thread: let the local model pick one listed action for an instruction the matcher missed."""
+        catalog=self.action_catalog
+        if not catalog or profile.get('performance')=='offline':return None
+        from .action_intent import model_pick
+        return model_pick(provider,text,catalog)
+
     def list_game_actions(self):
         if self.action_worker is not None:return
         passphrase=self.ask_telemetry_passphrase()
@@ -2077,6 +2100,48 @@ class Window(QWidget):
         from .acquisition import model_readiness
         model=self.model.text().strip()
         self.run_job(lambda:model_readiness(model),self.diagnostics.setPlainText)
+    def setup_local_ai(self,*,quiet=False):
+        """Guided check. quiet=True (startup) prints only when something still needs doing."""
+        from .ai_setup import check
+        model=self.model.text().strip()
+        result=[]
+        def work():
+            result.append(check(model));return result[0].report()
+        def finished(text):
+            state=result[0] if result else None
+            if state is None:self.output.appendPlainText(text);return
+            if quiet and state.ready:return
+            self.tabs.setCurrentIndex(0)
+            self.output.appendPlainText('\n'+text+('\nSettings > Local AI > Set up local AI walks you through it.' if quiet else ''))
+            if quiet:return
+            if state.running and not state.model_installed and not state.error:QTimer.singleShot(0,lambda:self.offer_model_download(model))
+            elif state.ready:QTimer.singleShot(0,lambda:self.offer_test_reply(model))
+        self.run_job(work,finished)
+
+    def offer_model_download(self,model):
+        size=' (about 2 GB)' if model=='qwen2.5:3b' else ''
+        if QMessageBox.question(self,'Download model?',f'Ask Ollama to download {model}{size} now? Ollama fetches it from its model library. You can stop the download with Cancel generation.')!=QMessageBox.StandardButton.Yes:
+            self.output.appendPlainText('No download started. You can also run: ollama pull '+model);return
+        from .ai_setup import pull
+        from threading import Event
+        cancel=Event();status=['Starting download…']
+        def progress(text):status[0]=text
+        def work():
+            try:return pull(model,cancel,progress)
+            except (OSError,ValueError) as exc:return f'Download failed ({type(exc).__name__}). Check Ollama, or run: ollama pull {model}'
+        timer=QTimer(self);timer.setInterval(500);timer.timeout.connect(lambda:self.generation_progress.setText('Model download: '+status[0]))
+        def finished(text):
+            timer.stop();timer.deleteLater();self.generation_cancel=None;self.cancel_generation_button.setEnabled(False);self.generation_progress.clear()
+            self.output.appendPlainText(text)
+            if text.endswith('downloaded.'):QTimer.singleShot(0,lambda:self.offer_test_reply(model))
+        if self.run_job(work,finished):
+            self.generation_cancel=cancel;self.cancel_generation_button.setEnabled(True);timer.start()
+
+    def offer_test_reply(self,model):
+        if QMessageBox.question(self,'Test the local AI?',f'Send one short test message to {model}? It loads the model into memory for a few seconds. Best done outside gameplay.')!=QMessageBox.StandardButton.Yes:return
+        from .ai_setup import test_reply
+        self.run_job(lambda:test_reply(model)[1],self.output.appendPlainText)
+
     def copy_model_setup(self):
         from .core import validate_local_model
         model=self.model.text().strip()
@@ -2835,6 +2900,7 @@ class Window(QWidget):
         if origin=='followup' and not question_allowed(text):return
         if origin!='followup' and not self.closing and self.background_authorized(origin):
             action_reply=self.game_action_command(text,'voice')
+            if action_reply is None:action_reply=self.chat_action(text,'voice')
             if action_reply is not None:
                 self.output.appendPlainText('Voice command: '+text+'\n'+action_reply);self.speak(action_reply);return
         if self.closing or not self.background_authorized(origin) or self.worker is not None or self.question.text().strip() or not background_allowed(text,(),assisted=False):return
@@ -2849,13 +2915,18 @@ class Window(QWidget):
         monitor=self.resource_monitor if self.resource_monitor_enabled.isChecked() else None
         private=self.private_conversation.isChecked()
         timings=None if private else self.inference_session
+        picked=[]
         def work():
             profile=preferences(self.kb)
+            provider=Ollama(model,profile.get('performance','light'))
+            action=self.model_action(text,provider,profile) if origin!='followup' else None
+            if action is not None:picked.append(action);return ''
             anchor=reference(self.kb,previous[0],text) if origin=='followup' and previous and 0<=time.monotonic()-previous[1]<=60 and not private and profile.get('private')!='on' else None
-            return answer(text,self.kb,Ollama(model,profile.get('performance','light')),context,resource_monitor=monitor,voice_followup=origin=='followup',voice_reference=anchor,inference_session=timings)
+            return answer(text,self.kb,provider,context,resource_monitor=monitor,voice_followup=origin=='followup',voice_reference=anchor,inference_session=timings)
         generation=self.followup_generation
         def reply(value):
             from .voice_review import reply_for_speech
+            if picked:value=self.propose_chat_action(picked[0],'model')
             self.output.appendPlainText(value)
             if generation!=self.followup_generation or not self.background_authorized(origin):return
             # Only successful wake-origin playback earns one follow-up.
@@ -3246,6 +3317,7 @@ class Window(QWidget):
         if not q: return
         from .game_input_policy import preview
         command_preview=self.game_action_command(q,'typed')
+        if command_preview is None:command_preview=self.chat_action(q,'typed')
         if command_preview is None:command_preview=self.hud_command(q)
         if command_preview is None:command_preview=preview(q,{phrase:field.text() for phrase,field in self.voice_command_keys.items()})
         if command_preview is not None:
@@ -3257,15 +3329,20 @@ class Window(QWidget):
         cancel=Event()
         self.generation_chars=0
         def progress(size):self.generation_chars=size
+        picked=[]
         def work():
             profile=preferences(self.kb)
-            return answer(q,self.kb,Ollama(model,profile.get('performance','light')),context,resource_monitor=monitor,inference_session=timings,cancel=cancel,progress=progress)
+            provider=Ollama(model,profile.get('performance','light'))
+            action=self.model_action(q,provider,profile)
+            if action is not None:picked.append(action);return ''
+            return answer(q,self.kb,provider,context,resource_monitor=monitor,inference_session=timings,cancel=cancel,progress=progress)
         def finished(text):
             self.generation_timer.stop()
             self.generation_cancel=None
             self.cancel_generation_button.setEnabled(False)
             self.generation_progress.clear()
             if cancel.is_set():self.output.appendPlainText('Generation cancelled.')
+            elif picked:self.show_reply(self.propose_chat_action(picked[0],'model'))
             else:self.show_command_reply(q,text)
         if self.run_job(work,finished):
             self.generation_cancel=cancel
@@ -3489,8 +3566,10 @@ def main():
     marker=DATA/'setup-seen'
     if not marker.exists():
         QMessageBox.information(window,'Welcome — first-run checklist',
-            '1. Diagnostics: Acquire initial knowledge / refresh, or import a trusted snapshot.\n2. Install Ollama separately and pull qwen2.5:3b, or select Offline in Settings.\n3. Optional voice: select a complete local Whisper model folder.\n4. Optional background voice: review Settings > Voice. Live game integrations are blocked.\nNo microphone, monitoring, downloads or cloud AI start automatically.')
+            '1. Diagnostics: Acquire initial knowledge / refresh, or import a trusted snapshot.\n2. Install Ollama from ollama.com, then use Settings > Local AI > Set up local AI (or select Offline in Settings).\n3. Optional voice: select a complete local Whisper model folder.\n4. Optional background voice: review Settings > Voice. Live game integrations are blocked.\nNo microphone, monitoring, downloads or cloud AI start automatically.')
         window.show_setup()
         try:marker.write_text(VERSION,encoding='utf-8')
         except OSError:pass
+    # Loopback-only check of Ollama and the selected model; prints guidance only if something is missing.
+    QTimer.singleShot(1500,lambda:window.setup_local_ai(quiet=True))
     return app.exec()

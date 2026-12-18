@@ -102,7 +102,8 @@ These are enforced by `scripts/source_security.py`, tests, or `docs/THREAT-MODEL
   never injects overlays (`game_input_policy.py` is recognition only). The only path to the game is
   `game_actions.Gate` -> `official_telemetry.trigger`: one action per explicit user request plus a separate
   confirmation, only actions the game lists, combat/targeting/destructive ids blocked, client rate limits. Never call
-  it from timers, telemetry handlers or model output.
+  it from timers or telemetry handlers. The local model may only pick one id from the allowed list for the player's own
+  instruction (`action_intent.model_pick`, origin `model`); that creates a proposal, never a confirmation or a send.
 - Official telemetry schema: regenerate `sc_copilot/official_schema.py` with `scripts/build_official_schema.py`
   (needs `grpcio-tools`) after updating the vendored protos in `third_party/`. Keep the CIG licence alongside them.
 - **Local inference only.** Ollama is reached over loopback with no proxy and no redirects (`core.NoRedirect`);

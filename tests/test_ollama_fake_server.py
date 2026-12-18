@@ -3,7 +3,7 @@
 Exercises the actual HTTP path (no proxy, no redirects, JSON and NDJSON
 streaming) that the desktop uses, without needing Ollama installed.
 """
-import json,socket,tempfile,threading,unittest
+import json,socket,sys,tempfile,threading,unittest
 import urllib.request
 from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
 from pathlib import Path
@@ -23,6 +23,7 @@ class FakeOllama(BaseHTTPRequestHandler):
         self.send_response(code);self.send_header('Content-Type','application/json')
         self.send_header('Content-Length',str(len(raw)));self.end_headers();self.wfile.write(raw)
     def do_GET(self):
+        if self.path=='/api/version':self.send_json(200,{'version':'0.13.0'});return
         if self.path=='/api/tags':self.send_json(200,{'models':[{'name':n,'size':2*1024**3} for n in self.models]})
         else:self.send_json(404,{'error':'not found'})
     def do_POST(self):
@@ -30,8 +31,21 @@ class FakeOllama(BaseHTTPRequestHandler):
         type(self).requests.append((self.path,body))
         if self.mode=='redirect':
             self.send_response(302);self.send_header('Location','http://example.com/');self.send_header('Content-Length','0');self.end_headers();return
+        if self.path=='/api/pull':
+            self.send_response(200);self.send_header('Content-Type','application/x-ndjson');self.end_headers()
+            rows=[{'status':'pulling manifest'},{'status':'pulling abc','total':100,'completed':50},{'status':'pulling abc','total':100,'completed':100}]
+            rows.append({'error':'pull model manifest: file does not exist'} if self.mode=='pull-error' else {'status':'success'})
+            for row in rows:self.wfile.write(json.dumps(row).encode()+b'\n')
+            if self.mode!='pull-error':type(self).models=self.models+[body['model']]
+            return
         if body.get('model') not in self.models:
             self.send_json(404,{'error':f"model '{body.get('model')}' not found"});return
+        if self.path=='/api/show':
+            self.send_json(200,{'capabilities':['completion','thinking'] if 'qwen3' in body['model'] else ['completion']});return
+        if self.mode=='thinking-only':
+            self.send_json(200,{'model':body['model'],'message':{'role':'assistant','content':'','thinking':'Let me think...'},'done':True});return
+        if self.mode=='think-tags':
+            self.send_json(200,{'model':body['model'],'message':{'role':'assistant','content':'<think>hmm</think>\nGladius has no cargo grid [1].'},'done':True});return
         reply='Gladius has no cargo grid [1].'
         if body.get('stream'):
             self.send_response(200);self.send_header('Content-Type','application/x-ndjson');self.end_headers()
@@ -43,17 +57,27 @@ class FakeOllama(BaseHTTPRequestHandler):
         self.send_json(200,{'model':body['model'],'message':{'role':'assistant','content':reply},'done':True,'eval_count':12,'eval_duration':120000000})
 
 
+class FakeServer(ThreadingHTTPServer):
+    # Reuse a port left in TIME_WAIT by an earlier run on Linux. Not on Windows, where SO_REUSEADDR could
+    # bind over a running Ollama.
+    allow_reuse_address=sys.platform!='win32'
+    daemon_threads=True
+
+
 def port_free():
+    """True when nothing is listening on the Ollama port (so a real Ollama is never shadowed)."""
     with socket.socket() as s:
-        try:s.bind(ADDRESS);return True
-        except OSError:return False
+        s.settimeout(1)
+        try:s.connect(ADDRESS)
+        except OSError:return True
+        return False
 
 
 @unittest.skipUnless(port_free(),'n/a on this platform: a real Ollama server already listens on 127.0.0.1:11434')
 class FakeOllamaServerTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.server=ThreadingHTTPServer(ADDRESS,FakeOllama)
+        cls.server=FakeServer(ADDRESS,FakeOllama)
         cls.thread=threading.Thread(target=cls.server.serve_forever,daemon=True);cls.thread.start()
     @classmethod
     def tearDownClass(cls):
@@ -116,6 +140,20 @@ class FakeOllamaServerTests(unittest.TestCase):
         self.assertEqual(selectable_models(),['qwen2.5:3b'])
         self.assertIn('installed',model_readiness('qwen2.5:3b'))
         self.assertIn('ollama pull qwen2.5:7b',model_readiness('qwen2.5:7b'))
+
+    def test_sends_think_false_so_reasoning_models_answer(self):
+        answer('Explain Gladius cargo',self.kb,Ollama())
+        self.assertIs(self.chat_body()['think'],False)
+
+    def test_reasoning_model_that_only_thinks_gets_clear_message(self):
+        FakeOllama.mode='thinking-only'
+        result=answer('Explain Gladius cargo',self.kb,Ollama())
+        self.assertIn('reasoning model',result);self.assertIn('Offline search results',result)
+
+    def test_leaked_think_tags_are_removed(self):
+        FakeOllama.mode='think-tags'
+        result=answer('Explain Gladius cargo',self.kb,Ollama())
+        self.assertNotIn('<think>',result);self.assertIn('Gladius has no cargo grid [1].',result)
 
     def test_ignores_system_proxy(self):
         with patch.dict('os.environ',{'HTTP_PROXY':'http://10.255.255.1:9','http_proxy':'http://10.255.255.1:9'}):

@@ -99,6 +99,15 @@ def validate_local_model(model):
     return model
 
 
+THINKING_ONLY='Model used its reply budget on reasoning'
+THINK_BLOCK=re.compile(r'\A\s*<think>.*?(?:</think>|\Z)',re.S)
+
+
+def strip_thinking(content):
+    """Drop a leading <think>...</think> block that some model templates still put in content."""
+    return THINK_BLOCK.sub('',content,count=1).lstrip() if isinstance(content,str) else content
+
+
 class Ollama:
     def __init__(self, model='qwen2.5:3b', performance='light', *, cpu_threads=None, gpu_layers=None):
         from .intelligence import PROFILES
@@ -129,7 +138,9 @@ class Ollama:
         if not ctx: raise OSError('Knowledge-only mode')
         validate_local_model(self.model)
         messages = bounded_prompt(messages,ctx,predict)
-        body = json.dumps({'model': self.model, 'messages': messages, 'stream': cancel is not None, 'options': {'num_ctx':ctx,'num_predict':predict,'temperature':self.temperature,**self.options}, 'keep_alive':keep}).encode()
+        body = json.dumps({'model': self.model, 'messages': messages, 'stream': cancel is not None, 'options': {'num_ctx':ctx,'num_predict':predict,'temperature':self.temperature,**self.options}, 'keep_alive':keep,'think':False}).encode()
+        # think=False: Ollama otherwise lets thinking models (qwen3, deepseek-r1) reason first, which can use the
+        # whole num_predict budget and leave no answer. Non-thinking models accept False; old servers ignore it.
         req = urllib.request.Request('http://127.0.0.1:11434/api/chat', data=body, headers={'Content-Type':'application/json'})
         opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirect())
         with opener.open(req, timeout=180) as response:
@@ -143,8 +154,9 @@ class Ollama:
             if len(raw)>2*1024*1024: raise ValueError('Local model response too large')
             payload=strict_small_json(raw.decode("utf-8"))
             if not isinstance(payload,dict) or not isinstance(payload.get('message'),dict): raise ValueError('Malformed model response')
-            content=payload['message'].get('content')
+            content=strip_thinking(payload['message'].get('content'))
             from .resource_limits import MAX_MODEL_CHARS
+            if isinstance(content,str) and not content.strip() and payload['message'].get('thinking'):raise ValueError(THINKING_ONLY)
             if not isinstance(content,str) or len(content)>MAX_MODEL_CHARS or not content.strip(): raise ValueError('Invalid model response content')
             from .inference_metrics import parse_metrics
             self.last_metrics=parse_metrics(payload)
@@ -581,6 +593,7 @@ def answer(question, knowledge, provider, context='', *, resource_monitor=None,v
         if cancel is not None and cancel.is_set():return "Generation cancelled."
         if profile.get('performance')=='offline' or (adaptive_notice and provider is None):status='Knowledge-only mode.'
         elif isinstance(exc,ValueError) and str(exc)=='Cloud-labelled models are disabled in this local-first preview.':status=str(exc)
+        elif isinstance(exc,ValueError) and str(exc)==THINKING_ONLY:status=f'{provider.model} is a reasoning model and spent its whole reply on thinking. Choose a non-reasoning model such as qwen2.5:3b, or a larger performance profile.'
         elif isinstance(exc,ValueError) and str(exc)=='Prompt exceeds conservative input budget':status='Local prompt exceeds the selected context budget; shorten the question or select a larger performance profile.'
         elif isinstance(exc,urllib.error.HTTPError) and exc.code==404 and isinstance(provider,Ollama):status=f'Local model {provider.model} is not installed in Ollama. Run: ollama pull {provider.model} (or pick an installed model in Settings).'
         elif isinstance(exc,urllib.error.URLError) and isinstance(getattr(exc,'reason',None),ConnectionRefusedError):status='Ollama is not running. Start Ollama, then ask again.'

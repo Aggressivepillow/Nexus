@@ -210,6 +210,14 @@ class DesktopTests(unittest.TestCase):
             self.assertIn('confirm action',w.game_action_command('/action v_invoke_ping','typed'))
             self.assertIn('never sends combat',w.game_action_command('/action v_weapon_fire_group_1','typed'))
             self.assertIsNone(w.game_action_command('what ship should I buy','typed'))
+            # Plain-language requests become proposals too; questions and combat do not.
+            w.action_catalog+=(Action('v_lights','lights',False),)
+            self.assertIn('Pending game action: v_lights',w.chat_action('turn on the lights','voice'))
+            self.assertIsNone(w.chat_action('how do the lights work?','typed'))
+            self.assertIsNone(w.chat_action('fire weapons','typed'))
+            self.assertIn('local AI picked',w.propose_chat_action(w.action_catalog[2],'model'))
+            self.assertIsNone(w.model_action('turn on the lights',None,{'performance':'offline'}))
+            w.action_gate.cancel()
             w.game_action_command('/action v_invoke_ping','typed')
             with patch('sc_copilot.official_telemetry.trigger') as sent:
                 w.telemetry_passphrase=None;w.confirm_game_action();sent.assert_not_called()
@@ -363,6 +371,30 @@ class DesktopTests(unittest.TestCase):
             poll.timeout.connect(lambda:loop.quit() if w.worker is None else None);poll.start();QTimer.singleShot(3000,loop.quit);loop.exec();poll.stop()
             self.assertIsNone(w.worker);self.assertEqual(results,['done'])
             w.close(); app.processEvents()
+
+    def test_setup_local_ai_flow(self):
+        os.environ.setdefault('QT_QPA_PLATFORM','offscreen')
+        from PySide6.QtWidgets import QApplication,QMessageBox
+        from sc_copilot import desktop,ai_setup
+        app=QApplication.instance() or QApplication([])
+        with tempfile.TemporaryDirectory() as d, patch.object(desktop,'DATA',Path(d)):
+            w=desktop.Window()
+            sync=lambda op,cb=None:(cb or w.output.appendPlainText)(op()) or True
+            missing=ai_setup.Check('qwen2.5:3b',running=True,steps=[(True,'Ollama is running.'),(False,'Download the model')])
+            ready=ai_setup.Check('qwen2.5:3b',running=True,model_installed=True,steps=[(True,'qwen2.5:3b is installed.')])
+            no=QMessageBox.StandardButton.No
+            with patch.object(w,'run_job',side_effect=sync),patch('sc_copilot.desktop.QMessageBox.question',return_value=no) as ask:
+                with patch('sc_copilot.ai_setup.check',return_value=ready):
+                    w.setup_local_ai(quiet=True);self.assertNotIn('Local AI setup',w.output.toPlainText())
+                with patch('sc_copilot.ai_setup.check',return_value=missing):
+                    w.setup_local_ai(quiet=True);self.assertIn('Set up local AI walks you through',w.output.toPlainText())
+                    with patch('sc_copilot.ai_setup.pull') as pull:
+                        w.offer_model_download('qwen2.5:3b');pull.assert_not_called()
+                    self.assertIn('No download started',w.output.toPlainText())
+                with patch('sc_copilot.ai_setup.test_reply') as reply:
+                    w.offer_test_reply('qwen2.5:3b');reply.assert_not_called()
+                self.assertEqual(ask.call_count,2)
+            w.close();app.processEvents()
 
     def test_voice_review_cancelled_during_dialog(self):
         os.environ.setdefault('QT_QPA_PLATFORM','offscreen')

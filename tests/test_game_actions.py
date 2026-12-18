@@ -20,7 +20,7 @@ CATALOG=(Action('v_toggle_landing_system','spaceship_general',False),Action('v_i
 class BlockTests(unittest.TestCase):
     def test_combat_targeting_and_destructive_blocked(self):
         for name in ('v_weapon_fire_group_1','v_target_cycle_hostile_fwd','v_launch_missile','v_self_destruct','v_eject',
-                     'v_countermeasure_decoy_launch','v_gimbal_lock','v_lock_target','Bad','v_'+'x'*90):
+                     'v_countermeasure_decoy_launch','v_gimbal_lock','v_lock_target','v_attack1','v_attack2','v_weapon2_fire','Bad','v_'+'x'*90):
             self.assertTrue(ga.blocked(name),name)
         for name in ('v_toggle_landing_system','v_invoke_ping','v_lights_toggle','v_master_mode_set_scm','v_door_lock_all'):
             self.assertFalse(ga.blocked(name),name)
@@ -82,7 +82,11 @@ class GateTests(unittest.TestCase):
         with self.assertRaises(PermissionError):self.gate.propose(CATALOG[2])
         with self.assertRaises(ValueError):self.gate.propose(CATALOG[0],hold_ms=100)
         with self.assertRaises(ValueError):self.gate.propose(self.ping,hold_ms=10001)
-        with self.assertRaises(ValueError):self.gate.propose(self.ping,origin='model')
+        with self.assertRaises(ValueError):self.gate.propose(self.ping,origin='timer')
+        # The local model may only propose; the player still confirms, and it is told the AI picked it.
+        proposal=self.gate.propose(self.ping,origin='model');self.assertIn('local AI picked',proposal.describe())
+        with self.assertRaises(PermissionError):self.gate.propose(CATALOG[2],origin='model')
+        self.gate.cancel()
         self.assertIn('confirm action',self.gate.propose(self.ping,hold_ms=1500).describe())
 
     def test_cancel(self):
