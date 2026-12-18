@@ -152,3 +152,5 @@ Fix missing dashboard and mock-owner ledger initialization regressions reported 
 Verify offline contract comparison, risk estimates, ship history and private mode.
 
 Validate contract fuel, travel, cargo and equipment checks before ranking offers.
+
+Check local ship specification lookup, stock suggestions and empty-hold cargo entry.

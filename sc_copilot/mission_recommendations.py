@@ -38,17 +38,17 @@ class PreferenceStore:
         self.path=path
         self.session={}
 
-    def load(self,ship):
+    def load(self,ship,default=Preferences()):
         key=profile_key(ship)
         if self.path is None:
-            return self.session.get(key,Preferences())
+            return self.session.get(key,default)
         if not self.path.exists():
-            return Preferences()
+            return default
         try:
             with closing(sqlite3.connect(self.path,timeout=0.5)) as db:
                 row=db.execute('SELECT profile FROM preferences WHERE ship=?',(key,)).fetchone()
             if not row:
-                return Preferences()
+                return default
             raw=json.loads(row[0])
             return Preferences(tuple(raw['supported']),tuple(raw['preferred']),raw['goal'])
         except (sqlite3.Error,OSError,ValueError,TypeError,KeyError,RecursionError) as exc:

@@ -101,6 +101,9 @@ def open_comparison(parent):
     if not kinds:
         QMessageBox.information(parent, title, 'Confirm supported professions in Mission preferences first.')
         return
+    from .mission_specs import lookup
+    from PySide6.QtCore import Qt
+    stock = lookup(getattr(owner, 'kb', None), ship)
     dialog = QDialog(parent)
     dialog.setWindowTitle(title + ' · ' + ship)
     layout = QVBoxLayout(dialog)
@@ -110,10 +113,11 @@ def open_comparison(parent):
     scroll.setWidget(form)
     layout.addWidget(scroll, 2)
     grid = QGridLayout(form)
-    note = QLabel('Use whole numbers. Count round-trip travel and fuel separately from work and other '
+    note = QLabel(stock.summary + '\nUse whole numbers. Count round-trip travel and fuel separately from work and other '
                   'expenses. Include your reserve in fuel required, using the same tank for both offers. '
                   'Confirm all required equipment for each offer. Failure pays nothing and adds the extra '
                   'loss. Costs and time apply either way. Nothing is saved or accepted.')
+    note.setTextFormat(Qt.TextFormat.PlainText)
     note.setWordWrap(True)
     grid.addWidget(note, 0, 0, 1, 3)
     result = QPlainTextEdit()
@@ -127,6 +131,12 @@ def open_comparison(parent):
         grid.addWidget(QLabel(label), 1, col)
         grid.addWidget(field, 2, col)
         available.append(field)
+    if stock.cargo is not None:
+        fill = QPushButton(f'Empty hold · use {stock.cargo} SCU')
+        fill.setAutoDefault(False)
+        fill.clicked.connect(lambda: available[1].setText(str(stock.cargo)))
+        grid.addWidget(fill, 2, 0)
+        available[1].setPlaceholderText(f'Stock capacity {stock.cargo} SCU')
     labels = ('Profession', 'Reward (aUEC)', 'Other expenses (aUEC)', 'Work minutes',
               'Failure chance (%)', 'Extra loss on failure (aUEC)', 'Travel minutes',
               'Fuel cost (aUEC)', 'Fuel required (%)', 'Cargo required (SCU)')

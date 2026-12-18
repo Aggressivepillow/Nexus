@@ -489,16 +489,19 @@ class ShipStatus(QDialog):
         if not ship:
             QMessageBox.information(self,'Mission preferences','Select a named HUD ship first.')
             return
+        from .mission_specs import lookup
+        stock = lookup(getattr(self.owner, 'kb', None), ship)
         store=store_for(mission_lifecycle.ledger_for(self.owner))
         try:
-            profile=store.load(ship)
+            profile=store.load(ship, default=Preferences(stock.suggestions))
         except (OSError,ValueError) as exc:
             QMessageBox.warning(self,'Mission preferences',str(exc))
             return
         dialog=QDialog(self)
         dialog.setWindowTitle('Mission preferences · '+ship)
         form=QFormLayout(dialog)
-        form.addRow(label('Confirm only professions this ship and its current equipment support. Preferred professions receive priority when comparable history exists. No capabilities are inferred from nicknames.'))
+        form.addRow(label(stock.summary))
+        form.addRow(label('New profiles start with stock suggestions. Check each profession against your current equipment before saving. Saved choices take priority.'))
         supported={}
         preferred={}
         for kind in ship_preflight.MISSIONS:

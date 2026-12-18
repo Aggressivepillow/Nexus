@@ -65,7 +65,10 @@ class OfferTests(unittest.TestCase):
         ledger = MissionLedger()
         parent.owner = SimpleNamespace(hud_history=SimpleNamespace(ship='Test'), mission_ledger=ledger)
         store_for(ledger).save('Test', Preferences(('Mining',)))
-        with patch.object(QDialog,'exec',return_value=0):
+        from sc_copilot.mission_specs import Stock
+        with patch.object(QDialog,'exec',return_value=0), patch(
+                'sc_copilot.mission_specs.lookup', return_value=Stock('Test', 12)):
+
             open_comparison(parent)
         dialog = parent.findChild(QDialog)
         fields = dialog.findChildren(QLineEdit)
@@ -75,7 +78,11 @@ class OfferTests(unittest.TestCase):
         inputs = ['50','10'] + ['100','0','20','0','0','10','0','50','10']*2
         for field, value in zip(fields, inputs, strict=True):
             field.setText(value)
-        dialog.findChild(QPushButton).click()
+        buttons = {b.text(): b for b in dialog.findChildren(QPushButton)}
+        buttons['Empty hold · use 12 SCU'].click()
+        self.assertEqual(fields[1].text(), '12')
+        self.assertEqual(fields[0].text(), '50')
+        buttons['Compare expected returns'].click()
         output = dialog.findChild(QPlainTextEdit)
         self.assertIn('200 aUEC/h', output.toPlainText())
         self.assertIn('same expected', output.toPlainText())
