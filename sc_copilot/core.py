@@ -3,6 +3,7 @@ import math
 import os
 import re
 import sqlite3
+import urllib.error
 import urllib.request
 import zipfile
 from pathlib import Path
@@ -581,6 +582,8 @@ def answer(question, knowledge, provider, context='', *, resource_monitor=None,v
         if profile.get('performance')=='offline' or (adaptive_notice and provider is None):status='Knowledge-only mode.'
         elif isinstance(exc,ValueError) and str(exc)=='Cloud-labelled models are disabled in this local-first preview.':status=str(exc)
         elif isinstance(exc,ValueError) and str(exc)=='Prompt exceeds conservative input budget':status='Local prompt exceeds the selected context budget; shorten the question or select a larger performance profile.'
+        elif isinstance(exc,urllib.error.HTTPError) and exc.code==404 and isinstance(provider,Ollama):status=f'Local model {provider.model} is not installed in Ollama. Run: ollama pull {provider.model} (or pick an installed model in Settings).'
+        elif isinstance(exc,urllib.error.URLError) and isinstance(getattr(exc,'reason',None),ConnectionRefusedError):status='Ollama is not running. Start Ollama, then ask again.'
         else:status=f'Local model unavailable ({type(exc).__name__}).'
         result = f'{status} Offline search results only:\n{evidence or "No matching records. Acquire knowledge in Diagnostics or import a trusted snapshot."}'
     if cancel is not None and cancel.is_set():return "Generation cancelled."

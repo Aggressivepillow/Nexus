@@ -121,7 +121,9 @@ python scripts/source_security.py         # source policy gate
 The Tests workflow runs on every push and pull request: the full suite with headless Qt and a coverage floor plus
 the desktop and old-data smoke tests on Linux, and the full suite plus the real Windows speech engine (rendered to
 a WAV file, since runners have no speakers) on Windows. Still manual: the live game, a real microphone and
-speakers, Piper, Ollama and the installed app on your own PC.
+speakers, Piper, a real Ollama model and the installed app on your own PC. The chat request path itself (prompt,
+streaming, missing-model and not-running messages, no proxy or redirects) is tested against a fake Ollama server on
+`127.0.0.1:11434`, so a real model's answer quality and speed are what remain unverified.
 
 The Windows workflow runs the tests with Qt, a strict dependency audit, PyInstaller packaging, a frozen-app smoke
 test, the Inno Setup installer and an upgrade check. It runs on manual dispatch or when a push to `main` changes
