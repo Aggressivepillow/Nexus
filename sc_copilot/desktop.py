@@ -216,6 +216,7 @@ class Window(QWidget):
         self.knowledge_sync_settings=QSettings(str(DATA/'knowledge-sync.ini'),QSettings.Format.IniFormat)
         self.knowledge_sync_timer=QTimer(self);self.knowledge_sync_timer.setInterval(60000);self.knowledge_sync_timer.timeout.connect(self.knowledge_sync_tick)
         self.release_settings=QSettings(str(DATA/'release-check.ini'),QSettings.Format.IniFormat)
+        self.window_settings=QSettings(str(DATA/'window.ini'),QSettings.Format.IniFormat)   # placement + glance view only
         self.release_timer=QTimer(self);self.release_timer.setInterval(60000);self.release_timer.timeout.connect(self.release_tick)
         self.settings_path = DATA/'desktop-settings.json'
         self.sync_settings_path=DATA/'sync-presets.json'
@@ -241,12 +242,19 @@ class Window(QWidget):
         self.setStyleSheet(self.base_style)
         layout = QVBoxLayout(self)
         header=QLabel('NEXUS     ·     LOCAL OPERATIONS'); header.setStyleSheet('font-size:22px; font-weight:bold; color:#c6b1e4;'); layout.addWidget(header)
-        layout.addWidget(QLabel('Unofficial fan project • Read-only game integration • Local AI'))
+        self.subtitle=QLabel('Unofficial fan project • Read-only game integration • Local AI');layout.addWidget(self.subtitle)
         self.status = QLabel(self.context); self.status.setWordWrap(True); layout.addWidget(self.status)
-        self.live_deck_status=QLabel('Experimental telemetry disabled.');self.live_deck_status.setWordWrap(True);layout.addWidget(self.live_deck_status)
-        # Large one-line readout, readable at a glance from a second monitor.
-        self.live_deck_status.setStyleSheet('font-size:18px; font-weight:bold; color:#ffce85;')
-        tabs=ClickTabWidget(); layout.addWidget(tabs)
+        # Second-monitor glance strip: alert banner plus fixed large tiles (glance.py / glance_qt.py).
+        from .glance_qt import GlanceStrip
+        self.glance=GlanceStrip();layout.addWidget(self.glance)
+        self.live_deck_status=self.glance.headline
+        glance_row=QHBoxLayout();layout.addLayout(glance_row)
+        self.glance_view_button=QPushButton('Glance view (Ctrl+G)');self.glance_view_button.setCheckable(True)
+        self.glance_view_button.setToolTip('Hide the tabs and enlarge the readout for an upper monitor. Ctrl+G toggles it.')
+        self.glance_view_button.toggled.connect(self.set_glance_view);glance_row.addWidget(self.glance_view_button);glance_row.addStretch(1)
+        self.glance_shortcut=QShortcut(QKeySequence('Ctrl+G'),self);self.glance_shortcut.activated.connect(self.glance_view_button.toggle)
+        tabs=ClickTabWidget(); layout.addWidget(tabs,1)
+        self.glance_spacer=QWidget();self.glance_spacer.hide();layout.addWidget(self.glance_spacer,1)   # keeps glance view top-aligned
         chat=QWidget(); tabs.addTab(chat,'Command deck'); cl=QVBoxLayout(chat)
         self.output = BoundedOutput(); self.output.setReadOnly(True); cl.addWidget(self.output)
         self.question = QLineEdit(); self.question.setMaxLength(33000); self.question.setPlaceholderText('Ask about Star Citizen…'); cl.addWidget(self.question)
@@ -770,6 +778,7 @@ class Window(QWidget):
             self.tray.setContextMenu(menu); self.tray.activated.connect(lambda reason:self.showNormal() if reason==QSystemTrayIcon.ActivationReason.Trigger else None); self.tray.show()
         if self.knowledge_sync_settings.value('enabled','no')=='yes':self.knowledge_sync_timer.start()
         if self.release_optin.isChecked():self.release_timer.start()
+        self.restore_window_placement()
         self.output.appendPlainText('Acquire initial knowledge in Diagnostics or import a trusted snapshot. Use Ollama or offline advisors. Voice is opt-in; select a local Whisper model folder under Settings. No audio is saved. /help lists commands.')
 
     def apply_ui_font(self,size):
@@ -1471,12 +1480,12 @@ class Window(QWidget):
             spoken=select_voice(survival=survival_notices,engineering=engineering_notices,
                                 fuel=fuel_notices,assessment=assessment,events=events)
             if spoken and self.can_speak_notice():self.speak(spoken)
-        self.live_status.setText('Stopping experimental telemetry…' if self.live_stop.is_set() else self.live_state.describe());self.live_deck_status.setText(self.live_state.glance())
+        self.live_status.setText('Stopping experimental telemetry…' if self.live_stop.is_set() else self.live_state.describe());self.update_glance()
 
     def stop_live_telemetry(self):
         if self.live_stop is not None:self.live_stop.set()
         self.live_state.clear('Monitoring stopped')
-        self.live_status.setText('Experimental telemetry disabled.');self.live_deck_status.setText(self.live_status.text())
+        self.live_status.setText('Experimental telemetry disabled.');self.update_glance()
         if self.live_worker is not None:
             if not self.live_worker.wait(6000):
                 self.live_status.setText('Telemetry still stopping; try again.');self.live_deck_status.setText(self.live_status.text());return False
@@ -3384,9 +3393,43 @@ class Window(QWidget):
         self.voice_profile_status.setText('Voice profiles and session rules cleared.')
         self.clear_noise_calibration();self.reset_wake_trials()
         self.disarm_conversation();self.stop_speech()
+    def update_glance(self,now=None):
+        from .glance import readout
+        self.glance.show_readout(readout(*self.live_state.snapshot(now),self.manual_awareness.limits))
+
+    def set_glance_view(self,on):
+        """Glance view hides the tabs and enlarges the readout; replies and the question box stay reachable."""
+        on=bool(on);self.tabs.setVisible(not on);self.subtitle.setVisible(not on);self.glance_spacer.setVisible(on);self.glance.set_large(on)
+        if self.glance_view_button.isChecked()!=on:self.glance_view_button.setChecked(on)
+        self.window_settings.setValue('glance_view','1' if on else '0')
+
+    def window_screens(self):
+        from PySide6.QtGui import QGuiApplication
+        rect=lambda r:(r.x(),r.y(),r.width(),r.height())
+        primary=QGuiApplication.primaryScreen()
+        return [rect(s.availableGeometry()) for s in QGuiApplication.screens()],rect(primary.availableGeometry()) if primary else None
+
+    def restore_window_placement(self):
+        """Reopen where Nexus was last closed; first run prefers a monitor above the game screen. Never off-screen."""
+        from .window_placement import parse,restore,first_run
+        screens,primary=self.window_screens()
+        saved=restore(parse(self.window_settings.value('geometry')),screens)
+        target=saved or first_run(screens,primary)
+        if target:self.setGeometry(*target)
+        if self.window_settings.value('maximized')=='1' and saved:self.setWindowState(self.windowState()|Qt.WindowState.WindowMaximized)
+        if self.window_settings.value('glance_view')=='1':self.glance_view_button.setChecked(True)
+
+    def save_window_placement(self):
+        from .window_placement import serialize,valid_rect
+        maximized=self.isMaximized();g=self.normalGeometry() if maximized or self.isFullScreen() else self.geometry()
+        rect=(g.x(),g.y(),g.width(),g.height())
+        if valid_rect(rect):self.window_settings.setValue('geometry',serialize(rect))
+        self.window_settings.setValue('maximized','1' if maximized else '0');self.window_settings.sync()
+
     def closeEvent(self,event):
         if not self.closing:
             self.closing=True
+            self.save_window_placement()
             self.awards.stop()
             if getattr(self,'flight_watch',None) is not None:self.flight_watch.close()
             if self.ship_status is not None:self.ship_status.close()

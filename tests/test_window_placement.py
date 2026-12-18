@@ -1,0 +1,78 @@
+import importlib.util
+import os
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+from sc_copilot.window_placement import first_run,fit,parse,preferred_screen,restore,serialize,valid_rect
+
+MAIN=(0,0,2560,1400);UPPER=(320,-1080,1920,1040);SIDE=(2560,0,1920,1040)
+
+class PlacementTests(unittest.TestCase):
+    def test_parse_and_serialize_validate(self):
+        self.assertEqual(parse(serialize((10,-1000,1200,800))),(10,-1000,1200,800))
+        self.assertEqual(parse(['10','-1000','1200','800']),(10,-1000,1200,800))
+        for raw in (None,'',[1,2,3],['a','1','1','1'],['1','1','0','5'],'1,1,1,99999999',[True,1,1,1],['１','1','1','1']):
+            with self.subTest(raw=raw):self.assertIsNone(parse(raw))
+        with self.assertRaises(ValueError):serialize((0,0,0,0))
+        self.assertFalse(valid_rect([0,0,1,1]))
+
+    def test_restore_keeps_spot_on_connected_monitor(self):
+        self.assertEqual(restore((400,-1000,1600,900),[MAIN,UPPER]),(400,-1000,1600,900))
+
+    def test_restore_rejects_unplugged_monitor(self):
+        self.assertIsNone(restore((400,-1000,1600,900),[MAIN]))
+        self.assertIsNone(restore((400,-1000,1600,900),[]))
+        self.assertIsNone(restore(None,[MAIN]))
+
+    def test_restore_fits_partly_visible_window(self):
+        x,y,w,h=restore((2400,100,1600,900),[MAIN])
+        self.assertEqual((x+w,w,h),(2560,1600,900))
+        self.assertEqual(fit((0,0,5000,5000),MAIN),MAIN)
+        self.assertEqual(fit((0,0,10,10),MAIN)[2:],(640,480))
+
+    def test_first_run_prefers_upper_monitor(self):
+        self.assertEqual(preferred_screen([MAIN,UPPER,SIDE],MAIN),UPPER)
+        self.assertEqual(preferred_screen([MAIN,SIDE],MAIN),SIDE)
+        self.assertEqual(preferred_screen([MAIN],MAIN),MAIN)
+        self.assertIsNone(preferred_screen([],MAIN))
+        x,y,w,h=first_run([MAIN,UPPER],MAIN)
+        self.assertEqual((w,h),(1728,936));self.assertTrue(UPPER[1]<=y and y+h<=UPPER[1]+UPPER[3])
+        self.assertIsNone(first_run([],None))
+
+@unittest.skipUnless(importlib.util.find_spec('PySide6'),'Qt not installed')
+class WindowPersistenceTests(unittest.TestCase):
+    def test_glance_view_and_geometry_survive_restart(self):
+        os.environ.setdefault('QT_QPA_PLATFORM','offscreen')
+        from PySide6.QtWidgets import QApplication
+        from sc_copilot import desktop
+        app=QApplication.instance() or QApplication([])
+        with tempfile.TemporaryDirectory() as d, patch.object(desktop,'DATA',Path(d)):
+            w=desktop.Window()
+            self.assertTrue(w.tabs.isVisibleTo(w));w.glance_view_button.setChecked(True)
+            self.assertFalse(w.tabs.isVisibleTo(w));self.assertTrue(w.glance.large)
+            w.setGeometry(40,50,900,600);w.save_window_placement()
+            w.set_glance_view(False);self.assertTrue(w.tabs.isVisibleTo(w));w.window_settings.setValue('glance_view','1');w.window_settings.sync()
+            w.close();app.processEvents()
+            again=desktop.Window()
+            self.assertTrue(again.glance_view_button.isChecked());self.assertFalse(again.tabs.isVisibleTo(again))
+            screens,_=again.window_screens()
+            from sc_copilot.window_placement import restore
+            g=again.geometry();self.assertEqual((g.x(),g.y(),g.width(),g.height()),restore((40,50,900,600),screens))
+            again.window_settings.setValue('geometry','garbage');again.restore_window_placement()
+            again.close();app.processEvents()
+
+    def test_live_glance_uses_snapshot(self):
+        os.environ.setdefault('QT_QPA_PLATFORM','offscreen')
+        from PySide6.QtWidgets import QApplication
+        from sc_copilot import desktop
+        app=QApplication.instance() or QApplication([])
+        with tempfile.TemporaryDirectory() as d, patch.object(desktop,'DATA',Path(d)):
+            w=desktop.Window()
+            w.live_state.update({'ship_class':'Aegis Gladius','shield_pct':10.0},now=100.0);w.update_glance(now=101.0)
+            self.assertEqual(w.glance.badge.text(),'CRITICAL');self.assertIn('Aegis Gladius',w.live_deck_status.text())
+            w.update_glance(now=110.0);self.assertEqual(w.glance.badge.text(),'NO SIGNAL')
+            w.stop_live_telemetry();self.assertEqual(w.glance.badge.text(),'OFF')
+            w.close();app.processEvents()
+
+if __name__=='__main__':unittest.main()

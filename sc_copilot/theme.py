@@ -4,7 +4,10 @@ COLORS={
     'text':'#e1dfe6','muted':'#b6b1c1','accent':'#c6b1e4',
     'border':'#575361','button':'#35323f','hover':'#443b50',
     'selected':'#53435f','disabled':'#96919f','focus':'#ad94cf',
-    'scroll':'#716779'
+    'scroll':'#716779',
+    # Glance alert states (second monitor). Each also has a word label, so colour is never the only signal.
+    'ok':'#9fd5ad','caution':'#ffce85','critical':'#ff8f8f','stale':'#b6b1c1','off':'#96919f',
+    'caution_bg':'#3d3426','critical_bg':'#4a2a31'
 }
 
 def stylesheet(size=15):
@@ -22,6 +25,7 @@ QLineEdit:focus, QPlainTextEdit:focus, QTextEdit:focus, QComboBox:focus, QSpinBo
 QPushButton {{ background: {c['button']}; border: 1px solid {c['border']}; padding: 7px; }}
 QPushButton:hover {{ background: {c['hover']}; }}
 QPushButton:pressed {{ background: {c['selected']}; }}
+QPushButton:checked {{ background: {c['selected']}; border: 1px solid {c['focus']}; }}
 QPushButton:disabled {{ color: {c['disabled']}; background: {c['surface']}; }}
 QTabWidget::pane {{ border: 1px solid {c['border']}; }}
 QTabBar::tab {{ padding: 10px; background: {c['surface']}; }}
@@ -44,3 +48,11 @@ QSplitter::handle:hover {{ background: {c['focus']}; }}
 QToolTip {{ background: {c['surface']}; color: {c['text']}; border: 1px solid {c['border']}; }}
 QMenu::item:selected {{ background: {c['selected']}; }}
 """
+
+
+def glance_stylesheet(level):
+    """Tile/banner colours for one alert level of `glance.LEVELS`."""
+    c=COLORS
+    if level not in ('off','stale','ok','caution','critical'):raise ValueError('Unknown alert level.')
+    bg={'caution':c['caution_bg'],'critical':c['critical_bg']}.get(level,c['surface'])
+    return f"background: {bg}; color: {c[level]}; border: 1px solid {c['border']}; border-left: 6px solid {c[level]};"

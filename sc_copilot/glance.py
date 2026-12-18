@@ -1,0 +1,91 @@
+"""Glanceable second-monitor readout: fixed tiles and one alert level from the latest telemetry frame.
+
+Pure logic (no Qt) so it is unit tested; `glance_qt.GlanceStrip` renders it. Levels are never colour-only:
+every tile and the banner also carry a word (OK, CAUTION, CRITICAL, NO SIGNAL, OFF).
+"""
+import math
+from dataclasses import dataclass
+from .condition_events import THRESHOLDS
+from .fuel_advisor import LOW as FUEL_LOW,CRITICAL as FUEL_CRITICAL
+from .flight_fields import ANNUNCIATORS
+
+LEVELS=('off','stale','ok','caution','critical')   # ascending severity for the banner
+WORDS={'off':'OFF','stale':'NO SIGNAL','ok':'OK','caution':'CAUTION','critical':'CRITICAL'}
+# Fixed tile order so the layout never jumps while the eye is on the game.
+TILES=(('shield_pct','Shields'),('hull_pct','Hull'),('hydrogen_fuel_pct','H2 fuel'),('quantum_fuel_pct','QT fuel'))
+DEFAULT_LIMITS={**THRESHOLDS,'hydrogen_fuel_pct':FUEL_LOW,'quantum_fuel_pct':FUEL_LOW}
+URGENT_LIGHTS=frozenset(('hit','missile','proximity'))   # incoming-fire and collision lights are always critical
+MAX_LIGHTS=4
+
+
+@dataclass(frozen=True)
+class Tile:
+    key:str
+    label:str
+    value:str
+    level:str
+
+
+@dataclass(frozen=True)
+class Readout:
+    level:str
+    headline:str
+    ship:str
+    tiles:tuple
+    warnings:tuple   # (name, level) for lit annunciators, most severe first
+
+    @property
+    def word(self):return WORDS[self.level]
+
+
+def worst(levels):
+    return max(levels,key=LEVELS.index,default='ok')
+
+
+def percent_level(key,value,limits):
+    """Caution at the user's warning limit; critical at half of it (shields/hull) or the fuel reserve."""
+    limit=limits.get(key,DEFAULT_LIMITS[key])
+    critical=FUEL_CRITICAL if key in ('hydrogen_fuel_pct','quantum_fuel_pct') else limit/2
+    if value<=critical:return 'critical'
+    if value<=limit:return 'caution'
+    return 'ok'
+
+
+def number(value):
+    return type(value) in (int,float) and math.isfinite(value) and 0<=value<=100
+
+
+def lit(values):
+    out=[]
+    for name in ANNUNCIATORS.values():
+        state=values.get('warning_'+name)
+        if not isinstance(state,str):continue
+        if '_MAJOR_' in state or name in URGENT_LIGHTS and '_MINOR_' in state:out.append((name,'critical'))
+        elif '_MINOR_' in state:out.append((name,'caution'))
+    out.sort(key=lambda item:-LEVELS.index(item[1]))
+    return tuple(out)
+
+
+def readout(status,values,fresh,limits=None):
+    """Build the readout from `LiveState.snapshot()`; `limits` are the user's HUD warning limits."""
+    limits=DEFAULT_LIMITS if limits is None else limits
+    status=status if isinstance(status,str) and status else 'Not connected'
+    if not fresh or not values:
+        receiving=status=='Receiving frames'
+        level='stale' if receiving else 'off'
+        headline='No fresh telemetry for 3 s; check the game is focused and telemetry is on.' if receiving else 'Telemetry: '+status[:120]
+        return Readout(level,headline,'',tuple(Tile(k,label,'—',level) for k,label in TILES),())
+    ship=values.get('ship_class')
+    on_foot=not any(isinstance(k,str) and k.startswith(('shield','hull','hydrogen','quantum')) for k in values)
+    ship=ship[:60] if isinstance(ship,str) and ship else 'On foot' if on_foot else 'Ship'
+    tiles=[]
+    for key,label in TILES:
+        value=values.get(key)
+        tiles.append(Tile(key,label,f'{value:.0f}%',percent_level(key,value,limits)) if number(value) else Tile(key,label,'—','off'))
+    warnings=lit(values)
+    level=worst([t.level for t in tiles if t.level!='off']+[lvl for _,lvl in warnings])
+    alerts=[f'{t.label} {t.value}' for t in tiles if t.level in ('caution','critical')]
+    alerts+=[name.replace('_',' ').upper() for name,_ in warnings[:MAX_LIGHTS]]
+    if len(warnings)>MAX_LIGHTS:alerts.append(f'+{len(warnings)-MAX_LIGHTS} more')
+    headline=ship+'  ·  '+(', '.join(alerts) if alerts else 'all monitored systems nominal')   # the badge carries the level word
+    return Readout(level,headline,ship,tuple(tiles),warnings)
