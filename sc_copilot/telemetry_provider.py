@@ -80,7 +80,8 @@ def provider_status():
     return (
         ProviderStatus('historical replay','replay',True,'User-selected historical observations; no live alerts.'),
         ProviderStatus('manual HUD reports','manual',True,'Player declarations with expiration; never verified game state.'),
-        ProviderStatus('live game telemetry','live',False,'No authorized live adapter installed in this build.'),
+        ProviderStatus('official game telemetry (CIG SDK 5.0.4 API)','official',True,'Opt-in read-only stream from the game on this computer, with your Game Telemetry Passphrase.'),
+        ProviderStatus('live game telemetry','live',False,'No other live adapter (community descriptors, memory or network) is authorized.'),
     )
 
 def open_provider(mode,frames=()):

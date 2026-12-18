@@ -29,7 +29,9 @@ class FlightWatch(QDialog):
             widget.clicked.connect(callback)
             layout.addWidget(widget)
             return widget
-        note('Experimental · SC Telemetry Deck web app on this PC. Use a Read external token with ship, character and telemetry access. Closing this window disconnects.')
+        note('Source: official game telemetry when it is connected under Operations (no token needed), otherwise the SC Telemetry Deck web app on this PC with a Read external token (ship, character and telemetry access). Closing this window disconnects.')
+        self.official = False
+        self.official_button = button('Use official game telemetry',self.use_official)
         self.key = QLineEdit()
         self.key.setEchoMode(QLineEdit.EchoMode.Password)
         self.key.setPlaceholderText('External token · session only')
@@ -94,12 +96,35 @@ class FlightWatch(QDialog):
         self.status.setText(message)
         self.readings.setText('No readings')
         self.pending = None
+        self.official = False
+        self.official_button.setEnabled(True)
         if self.pool:
             self.pool.shutdown(wait=False,cancel_futures=True)
             self.pool = None
 
+    def official_running(self):
+        worker = getattr(self.owner,'live_worker',None)
+        return worker is not None and worker.isRunning()
+
+    def use_official(self):
+        if self.pool or self.official:
+            self.stop()
+            return
+        if self.owner.private_conversation.isChecked():
+            return
+        if not self.official_running():
+            self.status.setText('Connect official game telemetry under Operations first.')
+            return
+        self.official = True
+        self.key.setEnabled(False)
+        self.connect_button.setText('Disconnect')
+        self.official_button.setEnabled(False)
+        self.status.setText('Using official game telemetry…')
+        self.watch = Watch()
+        self.timer.start(250)
+
     def toggle(self):
-        if self.pool:
+        if self.pool or self.official:
             self.stop()
             return
         if self.owner.private_conversation.isChecked():
@@ -146,6 +171,18 @@ class FlightWatch(QDialog):
             self.stop()
             return
         now = time.monotonic()
+        if self.official:
+            if not self.official_running():
+                self.stop('Official game telemetry stopped.')
+                return
+            sections = self.owner.live_state.sections(now)
+            if sections is None:
+                self.watch = Watch()
+                self.expiry = 0
+                self.readings.setText('Waiting for fresh data…')
+                return
+            self.present_readings(*sections, now, 'Official telemetry')
+            return
         if not self.pending.done():
             self.readings.setText('Waiting for fresh data…')
             return
@@ -165,7 +202,10 @@ class FlightWatch(QDialog):
             self.expiry = 0
             self.readings.setText('Delayed response discarded.')
             return
-        self.status.setText('Connected · vehicle ' + ('present' if vehicle else 'absent') +
+        self.present_readings(vehicle, actor, now, 'Connected')
+
+    def present_readings(self, vehicle, actor, now, label):
+        self.status.setText(label + ' · vehicle ' + ('present' if vehicle else 'absent') +
                             ' · actor ' + ('present' if actor else 'absent'))
         rad, height, sink, calls = self.watch.update(vehicle, actor, now)
         self.expiry = now + .65 if rad else 0
