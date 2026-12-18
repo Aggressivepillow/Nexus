@@ -160,3 +160,5 @@ Verify per-ship installed loadouts, persistence, private mode and planner review
 Verify mission exclusions, persisted missing parts, local fit candidates and manual contract overrides.
 
 Verify automatic offline loadout gap prompts, quantity parsing, ambiguous catalog entries and manual exclusions.
+
+Verify offline equipment purchase quotes, version and age filters, shop leads and upgrade totals.

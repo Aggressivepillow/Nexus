@@ -7,6 +7,7 @@ from .editor import editable_leaf
 from .gameplay import category_query, named, records
 from .operations import assess_records
 from .planning import ports
+from .mission_shopping import budget, candidate
 
 PARTS = {'Mining laser': 'WeaponMining', 'Ship gun': 'WeaponGun', 'Quantum drive': 'QuantumDrive',
          'Shield': 'Shield', 'Power plant': 'PowerPlant', 'Cooler': 'Cooler',
@@ -31,7 +32,7 @@ def alternatives(kb, ship, kind, installed):
         items = records(kb, 'items_' + kind)
         names = Counter(str(item.get('name')).casefold() for item in items)
         choices = []
-        for item in sorted(items, key=lambda row: str(row.get('name')).casefold()):
+        for item in items:
             name = item.get('name')
             if not valid(name) or names[name.casefold()] != 1 or item.get('ports'):
                 continue
@@ -40,11 +41,9 @@ def alternatives(kb, ship, kind, installed):
             for port in mounts:
                 reasons, unknown = assess_records(hull, port, kind, item)
                 if not reasons and not unknown:
-                    choices.append(f"{name} on {port['name']} ({hull['version']})")
+                    choices.append(candidate(item, port))
                     break
-            if len(choices) == 2:
-                break
-        return choices
+        return sorted(choices, key=lambda choice: choice.order())[:2]
     except (sqlite3.Error, OSError, ValueError, TypeError, AttributeError, RecursionError, OverflowError):
         return []
 
@@ -136,9 +135,11 @@ def review(kb, ship, supported, row, gaps):
         if part not in cache:
             cache[part] = alternatives(kb, ship, PARTS[part], installed)
         choices = cache[part]
-        detail = 'Snapshot candidates to verify · ' + ', '.join(choices) if choices else 'No verified local candidate.'
+        detail = 'Snapshot candidates to verify · ' + ' | '.join(choice.display() for choice in choices) if choices else 'No verified local candidate.'
         if role in hints:
             lines.append(hints[role] + (' ' + detail if choices else ''))
         else:
             lines.append(f'{role} excluded · missing {part}. {detail}')
+    reported = {gaps[role] for role in supported if role in gaps}
+    lines.extend(budget(cache, reported))
     return lines
