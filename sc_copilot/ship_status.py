@@ -159,7 +159,7 @@ class ShipStatus(QDialog):
         lifecycle_layout.addWidget(self.lifecycle_result)
         self.lifecycle_buttons = {}
         for action, button_title in (('prepare','Prepare mission'),('depart','Report departure'),
-                              ('arrive','Report arrival'),('complete','Close mission record'),
+                              ('arrive','Report arrival'),('trips','Direct trips'),('complete','Close mission record'),
                               ('abandon','Abandon record'),('history','Mission history'),
                               ('analytics','Mission analytics'),('finances','Enter mission totals'),
                               ('ship-profitability','Compare ships'),('profession-profitability','Compare professions'),
@@ -551,6 +551,11 @@ class ShipStatus(QDialog):
         self.refresh()
 
     def lifecycle_action(self, action):
+        if action=='trips':
+            from .trip_learning import open_trips
+            open_trips(self)
+            self.refresh()
+            return
         if action=='loadout':
             from .installed_loadout import open_loadout
             open_loadout(self, self.owner)
@@ -607,7 +612,7 @@ class ShipStatus(QDialog):
             self.mission.blockSignals(False)
         phase=active.phase if active else ''
         for action, button in self.lifecycle_buttons.items():
-            button.setEnabled(action in ('history','analytics','ship-profitability','profession-profitability','selected-profitability','recommendation','preferences','offers','loadout','shopping-route') or
+            button.setEnabled(action in ('history','analytics','ship-profitability','profession-profitability','selected-profitability','recommendation','preferences','offers','loadout','shopping-route','trips') or
                               (action=='finances' and bool(active)) or
                               (action=='prepare' and not active) or
                               (action=='depart' and phase=='Preparation') or

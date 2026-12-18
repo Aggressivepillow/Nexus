@@ -123,6 +123,11 @@ def open_route(parent):
             raise ValueError('No equipment gaps for supported professions. Check Mission preferences and Installed loadout.')
         from .travel_estimates import network
         edges, sources = network(kb, ship, travel_legs(kb))
+        from .trip_learning import adapt, samples
+        try:
+            edges, sources = adapt(edges, sources, samples(ledger.records(ship), ship))
+        except OSError:
+            pass  # Saved and stock travel times remain usable during a history outage.
         if not edges:
             raise ValueError('No usable routes. Save each direction using /leg-set origin | destination | minutes or /leg-set origin | destination | km | scm or quantum.')
         offers = offers_for(kb, ship, row, parts)

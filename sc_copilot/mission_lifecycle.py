@@ -53,6 +53,7 @@ class Mission:
     result: str = 'Unknown'
     departure_clock: float | None = None
     duration_seconds: int | None = None
+    direct_trip: tuple | None = None
 
 
 class MissionLedger:
@@ -118,12 +119,14 @@ class MissionLedger:
         m = self.active
         if m is None:
             return 'No active mission record. Prepare a mission to begin.'
-        return f"{m.ship or 'Session only'} · {m.kind} · {m.phase}. Player-reported record only."
+        trip = f' Direct trip · {m.direct_trip[0]} → {m.direct_trip[1]}.' if m.direct_trip else ''
+        return f"{m.ship or 'Session only'} · {m.kind} · {m.phase}. Player-reported record only.{trip}"
 
     def privacy_on(self):
         if self.active:
             self.active.archive = False
             self.active.private = True
+            self.active.direct_trip = None
 
     def act(self, owner, action, now, mission='', private=False):
         m = self.active
@@ -206,6 +209,8 @@ class MissionLedger:
                   'postflight_checks':postchecks,'postflight_total':len(post.checklist_items(m.kind)),
                   'revenue':m.revenue,'expenses':m.expenses,'result':'Abandoned' if action=='abandon' else m.result,
                   'duration_seconds':m.duration_seconds}
+        if action == 'complete' and m.direct_trip and m.result != 'Failed':
+            record['direct_trip'] = m.direct_trip
         try:
             result = 'Not saved (private mode).' if m.private or private else self.write(record,m.archive)
         except OSError as exc:
