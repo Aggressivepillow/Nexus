@@ -203,7 +203,21 @@ class DesktopTests(unittest.TestCase):
             w.disarm_conversation()
             self.assertIsNone(w.followup_playback)
             self.assertFalse(w.followup_pending)
-            self.assertFalse(w.live_record.isEnabled())
+            self.assertTrue(w.live_record.isEnabled());self.assertFalse(w.live_record.isChecked())
+            # Official game actions: proposal, then a separate confirmation; nothing sent without a passphrase.
+            from sc_copilot.official_telemetry import Action
+            w.action_catalog=(Action('v_invoke_ping','spaceship_general',True),Action('v_weapon_fire_group_1','combat',False))
+            self.assertIn('confirm action',w.game_action_command('/action v_invoke_ping','typed'))
+            self.assertIn('never sends combat',w.game_action_command('/action v_weapon_fire_group_1','typed'))
+            self.assertIsNone(w.game_action_command('what ship should I buy','typed'))
+            w.game_action_command('/action v_invoke_ping','typed')
+            with patch('sc_copilot.official_telemetry.trigger') as sent:
+                w.telemetry_passphrase=None;w.confirm_game_action();sent.assert_not_called()
+            self.assertIn('Connect game telemetry first',w.output.toPlainText())
+            self.assertIsNone(w.action_worker)
+            with patch('sc_copilot.desktop.QInputDialog.getText',return_value=('',False)):
+                w.start_live_telemetry()
+            self.assertIsNone(w.live_worker)
             self.assertIsNone(w.pending_delta)
             w.pending_delta=('not-used.json','0'*64)
             with patch.object(w,'run_job') as queue_run:

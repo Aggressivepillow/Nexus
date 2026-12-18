@@ -1,0 +1,86 @@
+# Official game telemetry and confirmed game actions
+
+Nexus can connect to CIG's official Star Citizen 5.0 telemetry API
+([CIG documentation](https://developers.robertsspaceindustries.com/sc/sdk/5.0.0/telemetry/)). The client is written
+for the SDK 5.0.4 schema. Nexus is an unofficial fan project, and CIG/RSI have not endorsed or reviewed it.
+
+## What it does
+
+| Part | Behaviour |
+|---|---|
+| Transport | gRPC (plaintext HTTP/2, the only kind CIG offers) to the fixed address `127.0.0.1:2942`. No proxy, no other host. |
+| Auth | `authorization: Bearer <passphrase>` on each call. The passphrase is typed into a password field, kept in memory only, never saved or logged, and forgotten when the game rejects it or Nexus closes. |
+| Stream | `TelemetryStream` frames (about 20 a second). Repeated frames are dropped. If the sequence stalls for 3 s, the state is marked frozen. Advisors get at most 4 frames a second. The connection retries with backoff (1 s to 15 s) while the game is unreachable. A rejected passphrase stops it. |
+| Alerts | The existing session trackers, now selectable before you connect: shield/hull change, low fuel, engineering warning panel (power, weapons, thrusters, shields, cooling, quantum, radar, proximity, **incoming hit**, **incoming missile**), atmosphere/survival, gameplay events (spawn, death, seat entry/exit, respawn, downed), and optional local history. |
+| Flight warnings | **Use official game telemetry** in the Flight warnings window feeds the Geiger ticks (`actor.environment.ambient_radiation_rate`) and the altitude, sink and gear callouts from the official stream, with no Telemetry Deck token. |
+| Glance line | The large amber line under the header shows ship, shields, hull, H2 and QT fuel and any lit warning (for example `WARN: MISSILE`), sized for a second monitor. Spoken notices use the existing alert voice when voice input is idle. |
+| Actions | `ListTriggerableActions` and `TriggerGameAction`, only through the confirmation gate below. |
+
+## Setup in the game
+
+1. Options: set **Game Telemetry** to Yes and keep **Local Services Access** on **Local Only**.
+2. Click **Game Telemetry Passphrase** to copy it.
+3. For actions, also set **Game Telemetry Actions** to Yes. These settings are off by default. You can also set them in
+   `user.cfg` (`server.game.telemetry.enabled`, `server.game.telemetry.trigger.actions.enabled`).
+
+In Nexus, open **Operations**, tick the alerts you want, then click **Connect official game telemetry** and paste the
+passphrase. The alert choices are locked while you are connected. Disconnect to change them.
+
+## Game actions
+
+- Click **List game actions the game allows**, or type `/actions`. Nexus shows what the running game offers, minus
+  everything it refuses.
+- Request an action:
+  - Type `/action <action_id>`, or `/action <action_id> hold <ms> ms` for holdable actions (10,000 ms at most).
+  - Or say or type a bound phrase. The defaults cover only action ids that CIG's SDK names:
+    - "toggle landing gear" sends `v_toggle_landing_system`.
+    - "lower landing gear" and "extend landing gear" send `v_deploy_landing_system`.
+    - "activate scanner ping" and "scanner ping" send `v_invoke_ping`.
+    - "reset g meter" sends `v_ifcs_reset_gmeter_max`.
+  - To add your own phrases, use **Bind a voice phrase to a game action**. Bindings are saved to
+    `game-action-bindings.json` in the data folder.
+- Nexus shows the pending action. It is sent **only** when you say "confirm action" or press **Confirm pending game
+  action** within 15 seconds. "cancel action" drops it. A new request replaces the pending one, and nothing queues.
+- Limits: one confirmation sends one action. The same action can't be sent again within 1 s, and no more than 10
+  actions go out per minute. The game adds its own 200 ms limit.
+- **Always refused:** any action whose id contains a combat, weapon, missile, countermeasure, targeting, turret,
+  gimbal, ejection or self-destruct token, even if a future game build lists it.
+- **Never:** loops, timers, macros, sequences, or actions triggered by telemetry, alerts or model output. This follows
+  CIG's Developer Terms section 4: "Send only documented commands that the player deliberately initiates… A display
+  may update automatically in response to telemetry. That update must never trigger a gameplay action."
+
+## What the API does not provide
+
+- **Kills.** The events feed has only spawn, death, seat entry/exit, respawn and downed. The achievements kill counter
+  still reads `Game.log`.
+- **Targets or missile locks.** The warning panel shows incoming missile and hit lights. It does not say who is
+  locking you, from where, or what you have targeted. CIG excludes combat actions, and its action categories do not
+  include targeting.
+- **Zero values.** Proto3 drops zero-valued scalars from the message. Nexus never treats a missing field as zero, so
+  a tank at exactly 0.0 shows as unknown rather than empty.
+
+## Tested and not tested
+
+- **Tested in Linux CI-style runs:**
+  - The schema loads and the existing field projections read official messages.
+  - Frames are deduplicated, rate-limited and checked for freezes.
+  - A fake gRPC game server on an ephemeral loopback port covers the auth header, a rejected passphrase, action
+    listing with validation, and trigger status and hold handling.
+  - The confirmation gate covers TTL, single use, replacement, rate limits and blocked ids.
+  - The `source_security.py` exception is checked to be narrow.
+  - The desktop proposal and confirm flow is tested offscreen.
+- **Not tested:**
+  - Against a running Star Citizen 5.0 client.
+  - On Windows hardware.
+  - With real voice input.
+  - That the defaults match the game's live action ids. They come from CIG's SDK docs and samples.
+
+CIG states that the API may change between releases without backward compatibility. When CIG publishes a new SDK,
+update `third_party/starcitizen-sdk-*` and run `python scripts/build_official_schema.py` (needs `grpcio-tools`).
+
+## Licence note
+
+The vendored proto files are unmodified copies from the Star Citizen SDK 5.0.4, under the Star Citizen Developer
+Terms and Licence (`third_party/starcitizen-sdk-5.0.4/LICENSE`). That licence permits free, non-commercial Star Citizen
+tools. Section 4 requires the developer who builds or distributes a connecting tool to be at least 18 and to accept
+those terms, and requires a player-facing explanation and a privacy contact before any public distribution.

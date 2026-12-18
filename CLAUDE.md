@@ -1,0 +1,123 @@
+# CLAUDE.md
+
+Guidance for Claude Code (and other contributors) working in this repository.
+
+## What this is
+
+**Nexus** (formerly Krypt_Stalker; repo, package and data folder still use SC Co-Pilot / `sc_copilot` /
+`SC-CoPilot`) is an unofficial, single-user, local-first Windows
+desktop companion for Star Citizen. It is a PySide6 (Qt) app backed by local SQLite, a local Ollama model for
+chat, optional faster-whisper / Windows System.Speech voice, and a set of deterministic offline advisors
+(ships, loadouts, missions, trade, fuel, inventory, crafting, etc.) driven by slash commands.
+
+Current scope is the **personal-only preview** (see `docs/PERSONAL-RELEASE-REVIEW.md`): peer sharing, network
+listeners, game endpoint probes, direct game telemetry, overlays and game input execution are retired. Do not
+reintroduce them without an explicit request. Decision (2026-12-18): the owner approved bringing back read-only telemetry plus
+user-confirmed voice/button game actions through CIG's official local telemetry API for 5.0 (gRPC `127.0.0.1:2942`, passphrase auth, rate-limited action API; acceptable
+use bans gameplay automation). Only via that official API: never automated, loops or timers, no combat actions, every
+action confirmed by the user. It needs a narrow `source_security.py` exception, since `grpc` channels are banned.
+
+## Naming
+
+- User-facing name is **Nexus**: window title, header, assistant persona (`core.py`, `conversation_intent.py`),
+  exe `Nexus.exe`, installer `Nexus-Setup-<version>.exe`.
+- Keep `AppId=SC-CoPilot-AI`, the install dir and the `SC-CoPilot` data dir unchanged so upgrades keep user data.
+  The installer deletes the old `SC-CoPilot.exe` / `Krypt_Stalker.exe` and shortcuts.
+
+## Layout
+
+| Path | What |
+|---|---|
+| `launch.py` | Desktop entrypoint, plus the packaged smoke tests (`SC_COPILOT_SMOKE=1`, `SC_COPILOT_UPGRADE_SMOKE=1`). |
+| `sc_copilot/desktop.py` | Main Qt `Window` (~3.3k lines). Builds the 7 tabs: Command deck, Operations, Settings, Diagnostics, Planner, Dashboards, Voice Training. |
+| `sc_copilot/*_qt.py` | Qt panels/dialogs opened from `desktop.py`. Logic lives in the matching non-`_qt` module. |
+| `sc_copilot/core.py` | `DATA` dir, `Knowledge` (SQLite + FTS), `Ollama` provider, bounded prompts, `answer()`. |
+| `sc_copilot/intelligence.py` | `route_question()`: routes natural language / slash commands to deterministic advisors. |
+| `sc_copilot/gameplay.py` | Core `/ship`, `/loadout`, `/rank`, `/trade`, `/hangar`, `/inventory` ... commands. |
+| `sc_copilot/planner_catalog.py` | Discovery catalog for the Planner tab (title, verb, example, category, effect). |
+| `sc_copilot/release.py` | `VERSION` (single source of truth; CI checks the installer name against it). |
+| `tests/` | ~200 `unittest` files, ~1,090 tests. |
+| `docs/` | Feature specs, acceptance matrix, release gates, threat model, user guide. |
+| `scripts/` | Release tooling: `source_security.py`, `artifact_manifest.py`, `acceptance_packet.py`, install/upgrade verifiers. |
+| `installer/SC-CoPilot.iss` | Inno Setup per-user installer. |
+
+## Commands
+
+```bash
+python -m pip install -r requirements.txt          # base (PySide6, grpcio, protobuf)
+python -m pip install -r requirements-voice.txt    # + sounddevice, faster-whisper
+python launch.py                                   # run the desktop app (Windows target)
+
+python -m unittest discover -s tests -v            # full suite (run from repo root)
+python scripts/run_tests.py --max-skips 0          # CI runner: also fails on skipped tests (missing Qt/gRPC)
+python -m unittest tests.test_achievements -v      # one file; tests dir must be importable
+python scripts/source_security.py                  # AST policy gate, must report 0 findings
+python -m compileall -q sc_copilot tests scripts launch.py
+```
+
+- Without PySide6 installed, Qt tests skip (`skipUnless(find_spec('PySide6'))`); ~47 skips is normal on Linux.
+  Qt tests set `QT_QPA_PLATFORM=offscreen`.
+- Some tests import sibling test modules (`from test_provider_details import Opener`), so run via
+  `discover -s tests` from the repo root.
+- Never point tests at real user data. Use a temp dir and set `SC_COPILOT_DATA`.
+
+## CI / builds
+
+- `.github/workflows/tests.yml` runs on every push and PR. Linux: compileall, `pip check`, `source_security.py`,
+  full suite with offscreen Qt under `coverage` (`--fail-under=85`, raise it as coverage grows), `SC_COPILOT_SMOKE`
+  and the synthetic old-schema `SC_COPILOT_UPGRADE_SMOKE`. Windows: full suite with voice deps and the smoke test.
+  Both use `run_tests.py --max-skips 0`; mark tests for another OS with a skip reason starting
+  `n/a on this platform` so they don't count as skips.
+- `.github/workflows/windows.yml` runs on `workflow_dispatch` or on pushes to `main` that touch
+  `.github/build-request.txt` or the workflow. To request a Windows build with a change, append a short
+  one-line test note to `.github/build-request.txt` (existing convention in every feature commit).
+- CI: compileall, `pip check`, full tests with Qt, `source_security.py`, `pip-audit --strict` + SBOM,
+  PyInstaller (`Nexus`), frozen smoke test, Inno Setup compile, install/uninstall and cross-version
+  upgrade verification, benchmarks, acceptance packet, artifact manifest.
+- If you add or rename a top-level tab, update the expected tab list in `launch.py` (smoke test) too.
+- If you bump `VERSION` in `sc_copilot/release.py`, the installer output name must still match.
+
+## Code conventions
+
+- Python 3.12 (CI). Standard library first: `sqlite3`, `json`, `urllib.request`, `dataclasses`. No new
+  third-party dependency without a clear reason; they pass through `pip-audit --strict`.
+- Match the existing dense style of the file you edit (compact one-liners and `;` are common). Keep new
+  modules small and focused; put logic in a plain module and Qt UI in a `*_qt.py` module, and unit test the
+  plain module.
+- Every feature commit ships with a `tests/test_<module>.py` and, for user-visible features, a README /
+  `docs/` update.
+- Some tests parse docs (e.g. `test_acceptance_packet.py` counts rows in `docs/FEATURE-ACCEPTANCE.md` and
+  `docs/FEATURE-CLOSURE.md`). Editing those tables can break tests.
+- Commit messages: one descriptive sentence in imperative mood, e.g.
+  "Group saved stock by location and ship compartment in a unified searchable inventory".
+
+## Security and privacy rules (non-negotiable)
+
+These are enforced by `scripts/source_security.py`, tests, or `docs/THREAT-MODEL.md`:
+
+- **No** `eval`/`exec`, `os.system`/`os.popen`, `pickle`/`marshal` loads, `yaml.unsafe_load`, raw
+  `socket` APIs, or `grpc` channels/servers. Sole exception: `grpc.insecure_channel(TARGET)` in
+  `sc_copilot/official_telemetry.py` with module constant `TARGET='127.0.0.1:2942'` (checked by `source_security.py`). No `subprocess(..., shell=True)`. No `verify=False`.
+- **No game input except confirmed official actions.** The app never sends keystrokes, never reads game memory and
+  never injects overlays (`game_input_policy.py` is recognition only). The only path to the game is
+  `game_actions.Gate` -> `official_telemetry.trigger`: one action per explicit user request plus a separate
+  confirmation, only actions the game lists, combat/targeting/destructive ids blocked, client rate limits. Never call
+  it from timers, telemetry handlers or model output.
+- Official telemetry schema: regenerate `sc_copilot/official_schema.py` with `scripts/build_official_schema.py`
+  (needs `grpcio-tools`) after updating the vendored protos in `third_party/`. Keep the CIG licence alongside them.
+- **Local inference only.** Ollama is reached over loopback with no proxy and no redirects (`core.NoRedirect`);
+  cloud-labelled model names are rejected. Model output is untrusted and cannot trigger mutations. Changes
+  happen only through explicit slash commands from the user.
+- **Network is opt-in and explicit** (e.g. `/prices` to UEX, knowledge updates). No background calls.
+- **Privacy:** don't log user data, raw `Game.log` lines, file paths, character handles, tokens or stack
+  traces (see `launch.py`, which records only the exception type). Respect private mode. Tokens are kept in
+  memory only. Keep reads bounded (size and line caps) and inputs validated.
+- Imported knowledge, provider responses, logs and model text are untrusted data. Validate, bound, and use
+  transactions for writes.
+- Never commit runtime data, snapshots (`sc_absolute_complete_kb.json`), `*.sqlite*`, `.env`, model weights,
+  or logs (see `.gitignore`).
+
+## Docs honesty
+
+README and docs deliberately avoid overclaiming: state what was tested and what was not (no live game, Ollama,
+audio or Windows hardware acceptance unless actually done). Keep that tone when documenting features.

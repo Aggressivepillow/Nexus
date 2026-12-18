@@ -1,80 +1,130 @@
-# Krypt_Stalker — personal-only Windows preview
+# Nexus
 
-**Current release scope (0.8.1 candidate):** single-user local companion. Peer sharing, network listeners, game endpoint probes, general log monitoring, direct game telemetry and overlay execution are retired. Manual observation, offline replay, local planning, voice, opt-in public knowledge updates and local Ollama remain supported. The original phase notes below are historical, not setup instructions. See [Personal-only release review](docs/PERSONAL-RELEASE-REVIEW.md) for the current gates. This candidate is not a published stable release; CI and personal hardware acceptance are required.
+A personal, local-first desktop companion for Star Citizen on Windows. Formerly named Krypt_Stalker (and before
+that, SC Co-Pilot). Unofficial fan project, not affiliated with or endorsed by Cloud Imperium Games.
 
-### Achievements and sounds
+> **Status: preview 0.8.4, unsigned, not a stable release.** CI builds and tests the app on Windows. No live game,
+> local AI, audio or GPU hardware acceptance, independent security audit, or signed release is claimed.
+> See [Personal-only release review](docs/PERSONAL-RELEASE-REVIEW.md) and [Release gates](docs/RELEASE-GATES.md).
 
-Open **Operations → Achievements and sounds** to see progress, preview both effects and adjust their volume. The achievement chime starts enabled and the short kill sound starts muted. Achievement counts and sound settings persist in the local achievements.sqlite3 database. Successful player-reported missions, positive profits on successful contracts and confirmed direct trips count. On first use, up to 1,000 retained mission records are credited silently. Repeated records do not earn duplicate awards.
+## What it does
 
-Kill tracking is opt-in for each session. Enter your exact character handle, choose the current Game.log, and leave Krypt_Stalker running. The panel can be closed. Tracking starts at the end of the file and counts new timestamped Actor Death records naming you as killer. It ignores self-kills, unrelated deaths and duplicate events. A game build that omits those records cannot provide kill feedback. Select the file again after rotation. A burst of kills in one poll plays one hit sound. The tracker retains event hashes and counts, with no raw log lines, file path or handle saved. Stop in the panel or enable private mode to end tracking.
+Nexus runs entirely on your PC. It uses a local SQLite knowledge base, a local [Ollama](https://ollama.com) model
+for conversation (no paid AI API), and deterministic offline advisors that work even with no model installed.
 
-### Flight warnings and incident review
+- **Ships and equipment:** stats, comparisons, loadouts, hardpoint fit candidates, weapon, shield and signature
+  advisors, CCU paths.
+- **Missions and economy:** player-reported mission history and aUEC analytics, contract comparison by net per
+  hour, mission gear checks, shopping routes, trade and fuel planning that learn from your confirmed trips.
+- **Fleet, hangar and inventory:** hangar availability, inventory by location and ship compartment, crafting and
+  material planning.
+- **Planner and dashboards:** a searchable catalog of 100+ local operations, expeditions, crew roles and
+  objectives (personal planning records only), after-action review.
+- **Voice (optional):** push-to-talk transcription with faster-whisper, Windows speech output, opt-in wake word.
+  Voice never auto-executes commands; you review the draft first.
+- **Achievements and sounds:** local achievements and an opt-in kill-feedback sound that reads new
+  `Game.log` lines while enabled.
+- **Official game telemetry (opt-in):** read-only connection to CIG's Star Citizen 5.0 telemetry API on this computer,
+  feeding shield/hull, low-fuel, engineering warning panel (including incoming missile and hit indicators), atmosphere
+  and gameplay event alerts.
+- **Confirmed game actions (opt-in):** voice, typed or button requests for actions the game allows (landing gear,
+  scanner ping, lights and similar), each sent only after a separate confirmation. Never combat, weapon or targeting
+  actions, never automated.
+- **Flight warnings and incident review:** optional altitude, sink-rate, gear and radiation (Geiger) callouts from the
+  official telemetry or the local [SC Telemetry Deck](https://github.com/Sokren/sc-telemetry-deck) web app, and
+  manual review of a selected `Game.log` or crash log.
+- **Knowledge updates (opt-in):** public Star Citizen Wiki and UEX data, with version checks and rollback.
 
-Open **Operations → Flight warnings and incident review**. Test Geiger ticks without a game connection. For actual readings, run the [SC Telemetry Deck web app](https://github.com/Sokren/sc-telemetry-deck) on the same PC with its game feed working. Use an external **Read** token with character, ship and raw telemetry permissions. Paste it only into the masked field. The app uses GET on the fixed loopback web API, keeps the token in memory for this session and disconnects on close or private mode. Never enter an admin token or game password.
+Detailed instructions for each feature are in the [User guide](docs/USER-GUIDE.md).
 
-- Enable speech in the panel for spoken callouts. Voice capture, wake listening or busy speech may suppress audio. Text remains available. No overlay.
-- Radar altitude is assumed to be meters. Terrain closure includes changing ground elevation. Descending callouts cross 500, 200, 100, 50, 30, 20, 10 and 5 m. Below 100 m, check gear unless deployment is confirmed. Sink warning starts at 8 m/s below 150 m. Pull up takes priority at 5 m/s or more with at most three seconds of clearance. These are experimental game cues. Verify instrument units in your build.
-- Positive ambient radiation triggers a relative click rate. Absent data means unknown. No real-world dose conversion.
-- Enter the exact character handle and select a Game.log or crash log. Review covers the last 8 MiB and displays up to 40 structured markers. A registration marker is historical. Client failures and character deaths are separate. Closing the panel clears the report. No automatic monitoring, log uploads or new files containing personal history.
+## Quick start (Windows)
 
+1. Install Python 3.12 and, if you want conversation, [Ollama](https://ollama.com). Then run `ollama pull qwen2.5:3b`.
+2. `python -m pip install -r requirements.txt` (add `-r requirements-voice.txt` for voice).
+3. `python launch.py`
+4. In **Diagnostics**, acquire initial knowledge or import your original knowledge ZIP.
+5. In **Command deck**, try `/help`, `/ship Gladius` or `/compare Gladius | Arrow`. Choose the `offline`
+   performance profile in **Settings** to use the advisors without a model.
 
-**Current verified preview baseline (December 13, 2026):** [Windows Build #6](https://github.com/Aggressivepillow/sc-co-pilot/actions/runs/49171686092), commit `14ec2dd`, passed all 222 tests, strict dependency audit, frozen startup and installer compilation. New consolidation source adds searchable Planner discovery across 118 operations and context/security corrections; it requires a fresh Windows build. Start with [User guide](docs/USER-GUIDE.md), [Consolidation](docs/CONSOLIDATION.md), [Acceptance matrix](docs/FEATURE-ACCEPTANCE.md) and [Release gates](docs/RELEASE-GATES.md). Historical phase notes below describe their original state, not the present release status. No live game/AI/audio hardware acceptance, independent security audit, or signed stable release is claimed.
-Unofficial fan project. No paid AI API required; local Ollama model by default.
-
-### Local AI configuration
-
-In **Settings → Local AI**, use **Refresh installed models** to read the local Ollama inventory (no download or inference). Select a listed model or type its exact identifier, then save. Manual selection does not override managed gameplay/desktop model admission. Cloud-labelled model names are excluded; disable Ollama cloud features separately because an installed name alone cannot attest the server configuration.
-
-The context and reply-token ceilings default to the selected performance profile. A smaller ceiling and temperature (0–100%, default 20% / 0.20) can be saved for typed and voice conversations. These settings cannot increase an admitted context/output budget or override knowledge-only and resource guard modes. Smaller contexts can omit optional evidence, and an overly small reply cap can truncate responses. Synthetic diagnostics and structured drafts keep their standard test/task budgets. No GPU placement is inferred from these values.
-
-### Installed-model fit recommendations
-
-In **Settings → Local AI**, select **Review installed model fit** to compare the current installed model sizes, effective context caps, and estimated RAM and selected GPU headroom after reservations. Results open in Diagnostics and use the unsaved draft settings. Managed gameplay and desktop recommendations use the same admission rules as the runtime, including pressure and the selected profile maximum. Existing resident models prevent a fresh recommendation until released. Custom installed models can be estimated for manual use but are not added to the managed allowlist.
-
-The estimate is a file-size heuristic: at least the previous tier floor and a 2 GiB margin, increasing to 3–4 GiB at 12K–16K context. Actual allocation depends on model architecture, KV cache, quantization and server settings. The report does not measure allocation, pool GPU memory, load or download a model, or save preferences. Memory fit does not establish model speed or answer quality.
-
-### AI latency and guarded benchmarking
-
-In **Diagnostics**, enable **Track final AI request timings** to collect up to 120 in-memory observations of typed and voice model requests. **Show session AI latency summary** displays median request and preparation-to-model-completion times, model load, prompt evaluation, generation and generated tokens per second where the local server reports them. Failed attempts are counted separately, and missing metrics remain unknown. Private mode, disabling tracking, clearing the history or exiting invalidates in-flight observations; no request or response text, timestamp, database record or automatic upload is added.
-
-Use **Benchmark admitted 3B / 7B / 14B / 32B models** from the Dashboard outside gameplay, with Ollama cloud disabled and no other inference clients. The benchmark uses the draft desktop resource reservations, profile maximum, context and output ceilings, and checks headroom and residency before each synthetic request. It requests release after each request and stops if idle cannot be confirmed. The fastest observed candidate must pass all four small synthetic exact-format checks; this is not a general accuracy, FPS or speed prediction. No automatic settings change or model download occurs. Measure on the actual PC before changing runtime limits.
-
-### Hardware selection and resource visibility
-
-In **Settings → Hardware**, refresh the Windows hardware readings to list each dedicated-memory adapter by name and DXGI LUID, with reported dedicated VRAM usage, physical capacity, estimated free memory, and busiest engine. Select the intended AI adapter deliberately; this updates the draft LUID and detected capacity but leaves memory reservations intact. Selection is not a change to Ollama device affinity. Verify local-only server configuration and device placement independently, recheck after reboot, then save.
-
-For dual-GPU gameplay, the hardware budget displays the draft RAM and selected-GPU headroom after configured reservations. The managed gameplay ceiling never exceeds Balanced or four CPU threads (two under CPU pressure), and actual admission may be lower or offline. Manual workload does not enforce managed limits. The optional session-only 30-second resource monitor updates the same cards when idle; no counters are invented, and a failed sample or missing reading is marked unavailable. GPU metering is system-wide, not proof of model placement or per-process usage. Use the explicit allocation probe outside gameplay to gather evidence before marking placement verified.
-
-
-
-## Windows quick start
-Install Python 3.12 and Ollama from their official sites. Run `ollama pull qwen2.5:3b`, then `python -m pip install -r requirements.txt` and `python launch.py`. Import the original knowledge ZIP via the desktop button. Select any installed Ollama chat model. `Game.log` access is optional, read-only and limited to recent text. The application does not execute game inputs. Chat history can be cleared; data remains in the local application data directory. For offline advisors enter `/help` (no LLM required).
+Prebuilt installers come from the [Windows workflow](.github/workflows/windows.yml) artifacts. Verify the SHA-256
+against the run's `SHA256SUMS.txt`. The installer is per-user and keeps your existing data across upgrades.
 
 ## Gameplay commands
-`/ship Gladius`, `/compare Gladius | Arrow`, `/loadout Gladius`, `/rank weapon | 3`, `/rank shield | 1`, `/rank regen | 1`, `/missions salvage`, `/mining 1`, `/salvage 2`, `/trade 100 | 50000 | 100 | 200 | 500`, `/hangar-add Gladius | Area18`, `/hangar`, `/hangar-remove 1`, `/inventory-set Medpen | 5`, `/inventory`, `/route Aberdeen | Hurston`, `/prices Gold` (explicit internet request to public UEX community endpoint; no live test). Values from the snapshot are versioned, not verified current. Size/hardpoint reports do not certify fit. Mission suggestions do not certify availability. Route endpoint lookup is not navigation. Prices do not guarantee stock or demand.
 
-## Tests and builds
-`python -m unittest discover -s tests -v`. Build on Windows with `python -m pip install pyinstaller`, then `pyinstaller --noconfirm --windowed --name SC-CoPilot launch.py`. Keep all of `dist/SC-CoPilot`. Ollama and model weights are external prerequisites. The manual Actions workflow is included but has not run. No signing, installer or actual Windows validation yet.
+`/ship Gladius`, `/compare Gladius | Arrow`, `/loadout Gladius`, `/rank weapon | 3`, `/missions salvage`,
+`/mining 1`, `/salvage 2`, `/trade 100 | 50000 | 100 | 200 | 500`, `/hangar-add Gladius | Area18`, `/hangar`,
+`/inventory-set Medpen | 5`, `/inventory`, `/route Aberdeen | Hurston`, `/profile`, `/prices Gold`.
 
-## Legacy prototype
-Original source supplied in separate ZIP; local migration copy has portable paths and loopback-only legacy web listeners. Legacy code remains isolated and is not supported for production use. Old launchers, telemetry, game input and unused dependencies remain unverified; the supported desktop code does not invoke them. Do not commit the large snapshot, runtime data, credentials or model weights. Review redistribution rights before public release of third-party assets.
+`/prices` makes an explicit request to the public UEX API. All other commands use local data. Snapshot values are
+versioned, not verified current. Fit reports don't certify compatibility, mission suggestions don't certify
+availability, and prices don't guarantee stock.
 
-## Validation and remaining work
-Core and gameplay regression tests pass in Linux. Full 19,139-record snapshot imported; representative ship, loadout, ranking, missions, mining, salvage and hangar commands exercised. No live Ollama, Qt/Windows or authenticated API test; no claims of anti-cheat approval. Full compatibility optimizer, mission chaining, route graph, combat simulation, structured telemetry, voice, overlay, multi-crew and update mechanisms remain open.
+## Game telemetry
 
-Data references: https://api.star-citizen.wiki/developers ; https://uexcorp.space/api/documentation/id/get_commodities_prices/
+Star Citizen 5.0 adds an official local telemetry API from CIG (gRPC on `127.0.0.1:2942`, passphrase protected, with
+an optional action API). See the [official telemetry documentation](https://developers.robertsspaceindustries.com/sc/sdk/5.0.0/telemetry/).
+Nexus connects to it directly, using the SDK 5.0.4 schema vendored in `third_party/starcitizen-sdk-5.0.4`.
+See [Official game telemetry and actions](docs/OFFICIAL-TELEMETRY.md) for setup, limits and what was tested.
+In short:
 
-## Phase 3/4 — contextual AI and read-only monitoring
-- Natural language routes exact ship comparisons, statistics, hardpoints, fit candidates, selected equipment rankings, mission searches and inventory/hangar display to existing deterministic advisors. Complex queries use the local model with bounded retrieval and recent conversation history. The model cannot invoke actions; mutations and network market lookups require explicit slash commands.
-- `/profile` shows declared player context. `/profile-set ship | Gladius`, `/profile-set location | Area18`, `/profile-set goal | salvage`, `/profile-set persona | military`, `/profile-set performance | light`. Personality: balanced, military, technical, immersive. Performance: light, balanced, quality, offline (knowledge-only); these are initial context/output limits, not measured FPS guarantees. An empty value removes that field; `/profile-clear` removes all fields. Clear memory removes chat and player profile, not inventory/hangar.
-- Use **Find game log** (conventional Windows install locations, user selects channel) or **Select log** (custom path). Monitoring reads incrementally on a separate thread. Recognized build IDs, version identifiers, login markers and disconnect markers only; no raw log text is retained or passed to the model by the desktop app. Process presence is a separate Windows task-list check, not proof of an authenticated session. `/status` reports the current monitor summary and compares the observed build number with ship snapshot version tags when possible. Notifications are opt-in, rate limited and do not replay initial history. Monitor can stop at any time. No memory reading, game modifications, inputs or remote telemetry.
-- Current data gaps: no reliable shield, fuel, velocity, location, live ship or mission state from these log markers. gRPC protocol is not integrated; community reports describe build-dependent access and absent official schema documentation. No claim of CIG approval. Windows/Qt and actual Ollama runtime still require validation. Synthetic parser fixtures cover common historical markers; actual current game log samples are required to validate the parser.
-- Sources: https://support.robertsspaceindustries.com/hc/en-us/articles/360000065688-Send-In-Game-Files-for-RSI-Support ; https://robertsspaceindustries.com/en/eula ; https://github.com/Sokren/sc-telemetry-deck ; https://github.com/ollama/ollama/blob/main/docs/api.md
+- **Read-only stream.** In the game, set Game Telemetry to Yes, keep Local Services Access on Local Only and copy
+  the Game Telemetry Passphrase. In Nexus, choose alerts under **Operations**, then **Connect official game
+  telemetry**. The passphrase stays in memory only and goes only to `127.0.0.1:2942`.
+- **Game actions.** Also set Game Telemetry Actions to Yes. **List game actions the game allows**, then type
+  `/action v_invoke_ping` or say a bound phrase such as "toggle landing gear". Nexus shows the pending action; it
+  is sent only when you say "confirm action" or press **Confirm pending game action** within 15 seconds.
+  Combat, weapon, targeting and destructive actions are refused even if the game lists them.
+- The official stream has no kill events, so the achievements kill counter still reads `Game.log`. The stream
+  reports incoming missile and hit warning lights, but not who is targeting you.
 
-## Phase 5/6 — local voice and Windows desktop experience
-- Base desktop remains usable without audio packages (`pip install -r requirements.txt`). For voice use `pip install -r requirements-voice.txt`. Obtain a complete local CTranslate2 faster-whisper model directory (for example, a small English model from https://huggingface.co/Systran/faster-whisper-tiny.en) including `model.bin`, `config.json`, `tokenizer.json` and `preprocessor_config.json`. Model downloads are separate, manual setup steps; the app does not download weights during transcription. CPU INT8, two inference threads, English recognition, bounded 30-second mono recordings. Microphone device must support 16 kHz mono; unsupported hardware reports an error rather than resampling. No recording is saved or sent to a service.
-- **Hold to talk** or focused-app **Ctrl+Enter** toggle capture. After recording, review the transcribed draft and select Ask. No voice command auto-executes, including explicit slash commands. Wake listener is opt-in, one-shot (up to about 60 seconds, Windows System.Speech recognizer/default mic required); say the selected phrase, then speak after the capture indicator appears. Capture ends after 8 seconds. Disarm, closing or hiding to tray stops the listener. Not continuous background wake or a global keyboard shortcut.
-- Windows System.Speech local TTS uses the system default output device. Enter an exact installed desktop speech voice name or leave blank for the default. Test voice, rate, volume, stop speech, optional spoken replies and enabled notifications. Output device selection is via Windows audio settings. Speech and wake subprocesses use fixed PowerShell code and JSON stdin, never command interpolation. Voice quality and native speech engine compatibility require actual Windows tests.
-- Four workspace tabs: Command deck, Operations, Settings, Diagnostics. Operations exposes knowledge import, monitor controls, hangar/inventory/profile command shortcuts, an explicit memory deletion confirmation and optional always-on-top status window (not injected into the game). Settings include Ollama model, local voice model, input selection, voice settings, persona and performance profile. Settings JSON stored atomically in local application data. No auto-start of game monitoring or microphone. System tray supports show/hide/exit where available. Diagnostic checks include record count, local Ollama endpoint, dependency availability and monitor status.
-- Windows build workflow remains manually triggered and now installs voice dependencies. PyInstaller packaging of native libraries, Qt execution, actual Ollama/Whisper models, audio I/O, wake recognition, SAPI voices, tray and overlay behavior all need Windows verification. No installer, signed EXE, global PTT, per-personality voice mapping, high-quality neural TTS, live gRPC or update mechanism yet. No anti-cheat approval is claimed.
-- References: https://github.com/SYSTRAN/faster-whisper ; https://python-sounddevice.readthedocs.io/ ; https://learn.microsoft.com/en-us/dotnet/api/system.speech.synthesis.speechsynthesizer ; https://learn.microsoft.com/en-us/dotnet/api/system.speech.recognition.speechrecognitionengine
+The SC Telemetry Deck bridge still works as an alternative source for Flight warnings.
+
+## Current scope and retired features
+
+This is a single-user build. These earlier features are retired from the supported app:
+
+- Peer sharing, LAN crew exchange, network listeners and remote reporting.
+- Unofficial game telemetry adapters and game endpoint probes (only CIG's official API is used, see above).
+- Automatic background `Game.log` monitoring (log reads now happen only in specific opt-in panels).
+- Overlays, keystroke injection and macros. Game actions go only through the official action API, one
+  confirmed action at a time.
+
+## Privacy and security
+
+- Local inference only: Ollama over loopback, no proxy, no redirects; cloud-labelled model names are rejected.
+- No background network calls. Knowledge updates and price lookups happen only when you ask, or when you enable
+  persistent knowledge sync.
+- No game memory reading, game modification or input injection.
+- No raw log lines, file paths, handles or tokens are stored. Private mode stops tracking and history.
+- Local data is stored unencrypted in `%LOCALAPPDATA%\SC-CoPilot`. Use Windows disk encryption.
+
+See the [Threat model](docs/THREAT-MODEL.md).
+
+## Development
+
+```bash
+python -m unittest discover -s tests -v   # ~1,090 tests; Qt tests skip without PySide6
+python scripts/run_tests.py --max-skips 0 # what CI runs: fails if Qt or gRPC tests would be skipped
+python scripts/source_security.py         # source policy gate
+```
+
+The Tests workflow runs on every push and pull request: the full suite with headless Qt and a coverage floor plus
+the desktop and old-data smoke tests on Linux, and the full suite plus the real Windows speech engine (rendered to
+a WAV file, since runners have no speakers) on Windows. Still manual: the live game, a real microphone and
+speakers, Piper, Ollama and the installed app on your own PC.
+
+The Windows workflow runs the tests with Qt, a strict dependency audit, PyInstaller packaging, a frozen-app smoke
+test, the Inno Setup installer and an upgrade check. It runs on manual dispatch or when a push to `main` changes
+`.github/build-request.txt`. See [CLAUDE.md](CLAUDE.md) for conventions.
+
+## More documentation
+
+- [User guide](docs/USER-GUIDE.md)
+- [Feature acceptance matrix](docs/FEATURE-ACCEPTANCE.md) and [Remaining gaps](docs/REMAINING-FEATURE-GAPS.md)
+- [Technical review](docs/TECHNICAL-REVIEW.md)
+- [Historical phase notes](docs/PHASE-NOTES.md)
+
+The original prototype scripts (`legacy/`) were removed in December 2026 and remain in git history.
+
+Data references: [Star Citizen Wiki API](https://api.star-citizen.wiki/developers),
+[UEX API](https://uexcorp.space/api/documentation/id/get_commodities_prices/).
