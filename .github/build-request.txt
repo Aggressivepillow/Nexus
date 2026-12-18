@@ -154,3 +154,5 @@ Verify offline contract comparison, risk estimates, ship history and private mod
 Validate contract fuel, travel, cargo and equipment checks before ranking offers.
 
 Check local ship specification lookup, stock suggestions and empty-hold cargo entry.
+
+Verify per-ship installed loadouts, persistence, private mode and planner review.

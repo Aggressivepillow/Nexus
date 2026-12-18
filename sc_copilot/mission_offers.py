@@ -120,6 +120,11 @@ def open_comparison(parent):
     note.setTextFormat(Qt.TextFormat.PlainText)
     note.setWordWrap(True)
     grid.addWidget(note, 0, 0, 1, 3)
+    from .installed_loadout import open_loadout
+    gear = QPushButton('Review installed loadout')
+    gear.setAutoDefault(False)
+    gear.clicked.connect(lambda: open_loadout(dialog, owner, ship))
+    grid.addWidget(gear, 1, 0)
     result = QPlainTextEdit()
     result.setReadOnly(True)
     result.setPlaceholderText('Enter both offers and compare. Results round to the nearest aUEC.')
