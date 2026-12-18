@@ -180,3 +180,4 @@ Verify All locations, nested ship compartments, locker search and grouped stock.
 Test achievement persistence, mission credits, synthesized chimes, opt-in kill feedback and private mode.
 Test official telemetry connect with passphrase, alerts incl. missile warning, Geiger via official stream, /actions and confirmed v_invoke_ping.
 Test that the new Tests workflow passes on Windows, including the System.Speech WAV render.
+Glance strip and remembered window placement for the second monitor: check tiles, Ctrl+G glance view and reopening on the upper monitor.

@@ -19,6 +19,15 @@ This unofficial Windows preview is a local companion, not an in-game HUD or veri
 - Planner: search by operation title, slash command, category or operation type; choose a category to narrow results. Read the operation type (local advisor, changes local records, internet request, or internet + local cache) before running. Use the argument example as a format hint; no examples execute automatically. `/planner-help shield` searches the same catalog from Command deck. The graphical loadout editor checks snapshot compatibility separately from scenario optimization. Examples are not actual game prices or mechanics.
 - Dashboards: mission board (add/change state), engineering, fleet, pledges, knowledge, backup/restore, crew networking and application CPU/disk report.
 
+## Second monitor (glance strip and window placement)
+
+Nexus is laid out to sit on a monitor above or beside the game and be read with a quick glance.
+
+- **Glance strip** under the header: a badge with the overall level (OFF, NO SIGNAL, OK, CAUTION, CRITICAL), a one-line headline of what needs attention, and fixed tiles for shields, hull, H2 fuel, QT fuel and lit warning lights. Tiles never move, so the same spot always means the same reading. Thresholds follow your HUD warning limits; incoming missile, hit and proximity lights are always critical. NO SIGNAL means no frame for 3 seconds.
+- **Glance view** (button or Ctrl+G) hides the tabs and enlarges the numbers; press Ctrl+G again to get the tabs back. The choice is remembered.
+- **Window placement** is saved when Nexus closes and restored next launch, including maximized state. If that monitor is no longer connected, Nexus opens on a connected screen instead of off-screen. On first launch it prefers a monitor above the primary (game) display.
+- Only the window rectangle, maximized flag and glance-view choice are stored, in `window.ini` in the data folder.
+
 ## Common tasks
 
 - Declare context with `/profile-set ship | Gladius`, `/profile-set location | Area18`, `/profile-set goal | salvage`. `/profile` shows declared context, not automatic detection.
