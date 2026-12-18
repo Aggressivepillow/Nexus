@@ -8,7 +8,7 @@ from PySide6.QtWidgets import (QDialog, QDialogButtonBox, QFormLayout, QMessageB
 
 from .hud_history import FIELDS, show_history
 from .flight_advice import recommend
-from . import ship_preflight
+from . import ship_preflight, ship_postflight
 from .manual_awareness import LABELS, TTL, load_limits, MIN_LIMITS
 from .fuel_advisor import CRITICAL
 from .theme import COLORS
@@ -174,6 +174,27 @@ class ShipStatus(QDialog):
         checklist_layout.addWidget(reset)
         body.addWidget(checklist_panel)
         self.full_only.append(checklist_panel)
+        post_panel = QWidget()
+        post_layout = QVBoxLayout(post_panel)
+        post_layout.setContentsMargins(0, 0, 0, 0)
+        post_layout.addWidget(label('Postflight · turnaround checklist', True))
+        post_layout.addWidget(label('Confirm only after reviewing the task in game, including whether it is needed. These checks do not alter HUD readings or preflight confirmations. Say “Report postflight checklist”.'))
+        self.postflight_summary = label()
+        post_layout.addWidget(self.postflight_summary)
+        self.postflight_boxes = {}
+        for item in dict.fromkeys(ship_postflight.COMMON_ITEMS + tuple(
+                item for group in ship_postflight.MISSION_ITEMS.values() for item in group)):
+            box = QCheckBox(item.capitalize())
+            box.setToolTip('Player review only; verify in game before marking complete.')
+            box.toggled.connect(lambda checked, name=item: self.set_postflight_item(name, checked))
+            self.postflight_boxes[item] = box
+            post_layout.addWidget(box)
+        reset_post = QPushButton('Reset postflight checklist')
+        reset_post.setAutoDefault(False)
+        reset_post.clicked.connect(self.reset_postflight)
+        post_layout.addWidget(reset_post)
+        body.addWidget(post_panel)
+        self.full_only.append(post_panel)
         self.mission.currentIndexChanged.connect(self.refresh)
         body.addStretch()
         options = QHBoxLayout()
@@ -414,6 +435,24 @@ class ShipStatus(QDialog):
             box.setVisible(item in ship_preflight.checklist_items(mission))
             box.blockSignals(False)
 
+    def set_postflight_item(self, item, checked):
+        ship_postflight.checklists_for(self.owner).change(self.checklist_mission(), item, checked)
+        self.refresh()
+
+    def reset_postflight(self):
+        ship_postflight.checklists_for(self.owner).reset(self.checklist_mission())
+        self.refresh()
+
+    def refresh_postflight(self, now):
+        mission = self.checklist_mission()
+        state = ship_postflight.checklists_for(self.owner)
+        self.postflight_summary.setText(ship_postflight.review(self.owner, mission, now))
+        for item, box in self.postflight_boxes.items():
+            box.blockSignals(True)
+            box.setChecked(item in state.confirmed[mission])
+            box.setVisible(item in ship_postflight.checklist_items(mission))
+            box.blockSignals(False)
+
     def refresh(self):
         self.ensure_reachable()
         now = monotonic()
@@ -443,6 +482,7 @@ class ShipStatus(QDialog):
             self.advice.setText(recommend(store, history, now))
             self.preflight.setText(ship_preflight.review(store, now, self.preflight_mission()))
             self.refresh_checklist()
+            self.refresh_postflight(now)
         rates = []
         for index, field in enumerate(FIELDS):
             bar, age, trace, delta = self.rows[field]

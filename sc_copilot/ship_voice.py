@@ -10,7 +10,11 @@ from . import warning_presets as presets
 
 def parse(text):
     from .ship_preflight import parse_preflight
+    from .ship_postflight import parse_postflight
     phrase = normalized(text)
+    postflight = parse_postflight(phrase)
+    if postflight:
+        return postflight
     preflight = parse_preflight(phrase)
     if preflight:
         return preflight
@@ -71,6 +75,7 @@ def switch_ship(owner, data, settings, name):
     if not name:history.start_session()
     owner.hud_history = history
     owner._preflight_checklists = None
+    owner._postflight_checklists = None
     owner.ship_button.setText('HUD ship · '+(name.replace('&','&&') or 'Session only'))
     return True
 

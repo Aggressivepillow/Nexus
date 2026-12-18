@@ -2616,6 +2616,12 @@ class Window(QWidget):
             from .ship_preflight import review, selected_mission, checklists_for
             mission=selected_mission(self.manual_awareness,command[1] or (self.ship_status.preflight_mission() if self.ship_status else ''))
             return (self.hud_history.ship or 'Current session')+'. '+review(self.manual_awareness,time.monotonic(),mission)+' '+checklists_for(self).summary(mission)
+        if command[0].startswith('postflight-'):
+            from .ship_postflight import command_response
+            if command[0]!='postflight-report' and QApplication.activeModalWidget() is not None:
+                return 'Close the open dialog before changing postflight confirmations.'
+            mission=self.ship_status.preflight_mission() if self.ship_status else ''
+            return (self.hud_history.ship or 'Current session')+'. '+command_response(self,command,time.monotonic(),mission)
         if command[0].startswith('checklist-'):
             from .ship_preflight import checklist_command
             if command[0]!='checklist-report' and QApplication.activeModalWidget() is not None:

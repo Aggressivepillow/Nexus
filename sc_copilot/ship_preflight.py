@@ -37,8 +37,12 @@ class Checklists:
         self.history = history
         self.confirmed = {mission: set() for mission in MISSIONS}
 
+    items = staticmethod(checklist_items)
+    heading = 'checklist'
+    complete = 'All preparation items reported complete. '
+
     def change(self, mission, item, checked):
-        if item not in checklist_items(mission):
+        if item not in self.items(mission):
             return False
         if checked:
             self.confirmed[mission].add(item)
@@ -50,11 +54,11 @@ class Checklists:
         self.confirmed[mission].clear()
 
     def summary(self, mission):
-        items = checklist_items(mission)
+        items = self.items(mission)
         done = self.confirmed[mission]
         pending = [item for item in items if item not in done]
-        return (f'{mission} checklist: {len(done)} of {len(items)} player-confirmed. '
-                + ('Pending: '+', '.join(pending)+'. ' if pending else 'All preparation items reported complete. ')
+        return (f'{mission} {self.heading}: {len(done)} of {len(items)} player-confirmed. '
+                + ('Pending: '+', '.join(pending)+'. ' if pending else self.complete)
                 + 'Verify in game; confirmations do not establish current ship condition.')
 
 

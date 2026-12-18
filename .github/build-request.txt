@@ -134,3 +134,5 @@ Verify selected ship flight guidance, threshold priorities, stale readings and s
 Verify HUD preflight checks, mission selection, warning priority and expired data.
 
 Validate interactive session-scoped mission checklists, voice confirmation, reset, HUD independence and ship isolation.
+
+Validate independent postflight checklists, current warning preservation, mission and ship isolation, voice gates and dashboard controls.
