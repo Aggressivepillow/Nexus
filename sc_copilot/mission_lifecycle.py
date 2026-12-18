@@ -22,7 +22,9 @@ def parse_mission(phrase):
                 'report mission arrival': 'arrive', 'complete mission record': 'complete',
                 'abandon mission record': 'abandon', 'report mission status': 'status',
                 'report mission history': 'history', 'report mission analytics': 'analytics',
-                'report mission finances': 'finances'}
+                'report mission finances': 'finances', 'report ship profitability': 'ship-profitability',
+                'report profession profitability': 'profession-profitability',
+                'report selected ship profitability': 'selected-profitability'}
     if phrase in commands:
         return 'mission-'+commands[phrase], ''
     for mission in pre.MISSIONS:
@@ -87,6 +89,19 @@ class MissionLedger:
         records.sort(key=lambda r:r['closed'],reverse=True)
         return records[:LIMIT]
 
+    def fleet_records(self):
+        """Bound the fleet query; named and unnamed session records remain distinct."""
+        records = list(self.session_records)
+        if self.path is not None and self.path.exists():
+            try:
+                with closing(sqlite3.connect(self.path, timeout=0.5)) as db:
+                    rows = db.execute('SELECT record FROM missions ORDER BY id DESC LIMIT 1001').fetchall()
+                    records.extend(json.loads(row[0]) for row in rows)
+            except (sqlite3.Error,OSError,ValueError,TypeError) as exc:
+                raise OSError('Mission history unavailable.') from exc
+        records.sort(key=lambda r:r['closed'],reverse=True)
+        return records[:1000], len(records)>1000
+
     def history(self, ship, private=False):
         if private:
             return 'Mission history unavailable in private mode.'
@@ -116,6 +131,17 @@ class MissionLedger:
             self.privacy_on()
         if action == 'history':
             return self.history(ship,private)
+        if action in ('ship-profitability','profession-profitability','selected-profitability'):
+            if private:
+                return 'Mission profitability unavailable in private mode.'
+            from .mission_analytics import comparison
+            try:
+                if action=='selected-profitability':
+                    return comparison(self.records(ship),'kind')
+                records, truncated = self.fleet_records()
+                return comparison(records,'ship' if action=='ship-profitability' else 'kind',truncated=truncated)
+            except OSError as exc:
+                return str(exc)
         if action == 'analytics':
             if private:
                 return 'Mission analytics unavailable in private mode.'

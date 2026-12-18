@@ -161,7 +161,9 @@ class ShipStatus(QDialog):
         for action, button_title in (('prepare','Prepare mission'),('depart','Report departure'),
                               ('arrive','Report arrival'),('complete','Close mission record'),
                               ('abandon','Abandon record'),('history','Mission history'),
-                              ('analytics','Mission analytics'),('finances','Enter mission totals')):
+                              ('analytics','Mission analytics'),('finances','Enter mission totals'),
+                              ('ship-profitability','Compare ships'),('profession-profitability','Compare professions'),
+                              ('selected-profitability','Selected ship professions')):
             button = QPushButton(button_title)
             button.setAutoDefault(False)
             button.clicked.connect(lambda checked=False, name=action: self.lifecycle_action(name))
@@ -481,7 +483,23 @@ class ShipStatus(QDialog):
             self.edit_mission_totals()
             return
         result = mission_lifecycle.command_response(self.owner,('mission-'+action,''),monotonic(),self.preflight_mission())
-        if action in ('history','analytics'):
+        if action in ('ship-profitability','profession-profitability','selected-profitability'):
+            from PySide6.QtWidgets import QPlainTextEdit
+            dialog=QDialog(self)
+            dialog.setWindowTitle('Mission profitability · retained records')
+            dialog.resize(800,460)
+            layout=QVBoxLayout(dialog)
+            output=QPlainTextEdit(result)
+            output.setReadOnly(True)
+            layout.addWidget(output)
+            close=QDialogButtonBox(QDialogButtonBox.StandardButton.Close)
+            close.rejected.connect(dialog.reject)
+            layout.addWidget(close)
+            try:
+                dialog.exec()
+            finally:
+                dialog.deleteLater()
+        elif action in ('history','analytics'):
             dialog=QMessageBox(self)
             dialog.setWindowTitle('Local mission history · latest five' if action=='history' else 'Mission analytics · selected ship')
             dialog.setTextFormat(Qt.TextFormat.PlainText)
@@ -502,7 +520,7 @@ class ShipStatus(QDialog):
             self.mission.blockSignals(False)
         phase=active.phase if active else ''
         for action, button in self.lifecycle_buttons.items():
-            button.setEnabled(action in ('history','analytics') or
+            button.setEnabled(action in ('history','analytics','ship-profitability','profession-profitability','selected-profitability') or
                               (action=='finances' and bool(active)) or
                               (action=='prepare' and not active) or
                               (action=='depart' and phase=='Preparation') or

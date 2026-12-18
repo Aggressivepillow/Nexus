@@ -85,3 +85,46 @@ def summarize(records):
              f'Paired totals: revenue {money(revenue)}, expenses {money(expenses)}, net {money(revenue-expenses)}.' if paired else 'Net unknown; no complete financial totals.',
              'All values are player-reported. Missing data is excluded; record closure does not establish success.']
     return '\n'.join(lines)
+
+
+def profitability(records):
+    paired = [r for r in records if valid_amount(r.get('revenue')) and valid_amount(r.get('expenses'))]
+    timed = [(r,d) for r in paired if r.get('departed') and r.get('arrived')
+             and (d:=duration(r)) is not None and d>0]
+    seconds = sum(d for _,d in timed)
+    return {
+        'records':len(records), 'paired':len(paired), 'timed':len(timed), 'seconds':seconds,
+        'net':sum(r['revenue']-r['expenses'] for r in paired) if paired else None,
+        'gross_hour':round(3600*sum(r['revenue'] for r,_ in timed)/seconds) if seconds else None,
+        'net_hour':round(3600*sum(r['revenue']-r['expenses'] for r,_ in timed)/seconds) if seconds else None,
+    }
+
+
+def comparison(records, field, *, truncated=False):
+    if field not in ('ship','kind'):
+        raise ValueError('Invalid comparison dimension.')
+    if not records:
+        return 'No mission records in this comparison.'
+    groups = {}
+    labels = {}
+    for record in records:
+        label = record.get(field) or ('Session only' if field=='ship' else 'Unknown profession')
+        key = label.casefold()
+        groups.setdefault(key,[]).append(record)
+        labels.setdefault(key,label)
+    lines = [f'{"Ship" if field=="ship" else "Profession"} profitability · {len(records)} retained records.',
+             'Includes closed and abandoned records. Rates use the same records with both financial totals and positive departure-to-arrival duration.']
+    if truncated:
+        lines.append('Limited to the most recent 1,000 fleet records.')
+    ordered = sorted(groups, key=lambda key:(-len(groups[key]),key))
+    for key in ordered[:12]:
+        value = profitability(groups[key])
+        rate = ('gross '+money(value['gross_hour'])+'/h; net '+money(value['net_hour'])+'/h'
+                if value['seconds'] else 'hourly rates unknown')
+        lines.append(f"{labels[key]} — {value['records']} records; net {money(value['net'])} "
+                     f"({value['paired']} financial); {rate} "
+                     f"({value['timed']} timed, {value['seconds']/3600:.2f} h).")
+    if len(ordered)>12:
+        lines.append(f'{len(ordered)-12} additional groups omitted; showing 12 with most records.')
+    lines.append('No estimates for missing totals or time. Hours exclude preparation and turnaround; these are historical reports, not guaranteed earnings.')
+    return '\n'.join(lines)

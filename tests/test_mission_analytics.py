@@ -43,3 +43,50 @@ class AnalyticsTests(unittest.TestCase):
         self.assertIn('2.0 minutes',act('report mission analytics',141))
         self.assertIn('private mode',owner.mission_ledger.act(owner,'analytics',141,private=True))
         self.assertIsNone(parse('report mission analytics and launch'))
+
+
+    def test_weighted_profitability_and_missing_time(self):
+        from sc_copilot.mission_analytics import profitability, comparison
+        rows=[
+            dict(ship='Zeus',kind='Mining',revenue=1000,expenses=100,departed='a',arrived='b',duration_seconds=3600),
+            dict(ship='zeus',kind='Mining',revenue=800,expenses=200,departed='a',arrived='b',duration_seconds=1800),
+            dict(ship='Zeus',kind='Mining',revenue=10,expenses=100,departed='a',arrived='b',duration_seconds=0),
+            dict(ship='Zeus',kind='Mining',revenue=9999,expenses=None,departed='a',arrived='b',duration_seconds=3600),
+            dict(ship='Titan',kind='Combat',revenue=0,expenses=50)]
+        result=profitability(rows)
+        self.assertEqual(result['paired'],4)
+        self.assertEqual(result['timed'],2)
+        self.assertEqual(result['net'],1360)
+        self.assertEqual(result['net_hour'],1000)
+        self.assertEqual(result['gross_hour'],1200)
+        text=comparison(rows,'ship')
+        self.assertIn('Zeus — 4 records',text)
+        self.assertIn('Titan — 1 records; net -50 aUEC',text)
+        self.assertIn('hourly rates unknown',text)
+        self.assertIn('Mining — 4 records',comparison(rows,'kind'))
+
+    def test_fleet_and_selected_scope(self):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        with TemporaryDirectory() as d:
+            path=Path(d)/'missions.db'
+            owner=SimpleNamespace(hud_history=SimpleNamespace(ship='Zeus'),
+                                  manual_awareness=ManualAwareness(),mission_ledger=MissionLedger(path))
+            def act(text,now):
+                return command_response(owner,parse(text),now)
+            for ship,kind in (('Zeus','mining'),('Titan','combat')):
+                owner.hud_history=SimpleNamespace(ship=ship)
+                act('prepare '+kind+' mission',0)
+                act('report departure',10)
+                act('report mission arrival',3610)
+                update_finances(owner.mission_ledger.active,'1000','100','Successful')
+                act('complete mission record',3620)
+            owner.mission_ledger=MissionLedger(path)
+            fleet=act('report ship profitability',3621)
+            self.assertIn('Zeus',fleet)
+            self.assertIn('Titan',fleet)
+            self.assertIn('900 aUEC/h',fleet)
+            self.assertIn('Mining',act('report profession profitability',3621))
+            self.assertNotIn('Mining',act('report selected ship profitability',3621))
+            self.assertIn('private mode',owner.mission_ledger.act(owner,'ship-profitability',3621,private=True))
+            self.assertIsNone(parse('report ship profitability and launch'))

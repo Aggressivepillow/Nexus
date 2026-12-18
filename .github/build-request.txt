@@ -142,3 +142,5 @@ Verify mission preparation, departure snapshot, arrival, independent postflight 
 Check mission lifecycle dashboard label construction and private-mode session history exclusion.
 
 Verify explicit mission outcomes, bounded manual aUEC totals, duration, archive analytics, missing data, and private-mode controls.
+
+Verify weighted aUEC hourly profitability, profession and fleet comparisons, missing amounts/durations, negative net and private mode.
