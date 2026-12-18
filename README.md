@@ -58,7 +58,9 @@ availability, and prices don't guarantee stock.
 Star Citizen 5.0 adds an official local telemetry API from CIG (gRPC on `127.0.0.1:2942`, passphrase protected, with
 an optional action API). See the [official telemetry documentation](https://developers.robertsspaceindustries.com/sc/sdk/5.0.0/telemetry/).
 Nexus does not connect to it directly yet. Today, live readings come only through the optional SC Telemetry Deck
-bridge, which uses a read-only token held in memory for the session. Support for the official API is under review.
+bridge, which uses a read-only token held in memory for the session. Planned: a direct read-only connection to the
+official API, plus allowed game actions triggered by voice or button with your confirmation (never automated, no
+combat actions).
 
 ## Current scope and retired features
 
@@ -69,7 +71,7 @@ This is a single-user build. These earlier features are retired from the support
 - Automatic background `Game.log` monitoring (log reads now happen only in specific opt-in panels).
 - Overlays and any game input, keypress or macro execution.
 
-The retired list is being reviewed in light of the official 5.0 telemetry API.
+Direct telemetry and confirmed game actions are planned to return through the official 5.0 API only (see above).
 
 ## Privacy and security
 

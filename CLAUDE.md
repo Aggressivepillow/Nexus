@@ -12,10 +12,10 @@ chat, optional faster-whisper / Windows System.Speech voice, and a set of determ
 
 Current scope is the **personal-only preview** (see `docs/PERSONAL-RELEASE-REVIEW.md`): peer sharing, network
 listeners, game endpoint probes, direct game telemetry, overlays and game input execution are retired. Do not
-reintroduce them without an explicit request. The retired list is being re-reviewed now that CIG publishes an
-official local telemetry API for 5.0 (gRPC `127.0.0.1:2942`, passphrase auth, rate-limited action API; acceptable
-use bans gameplay automation). Any work there needs the owner's go-ahead and a `source_security.py` policy change,
-since `grpc` channels are currently banned.
+reintroduce them without an explicit request. Decision (2026-12-18): the owner approved bringing back read-only telemetry plus
+user-confirmed voice/button game actions through CIG's official local telemetry API for 5.0 (gRPC `127.0.0.1:2942`, passphrase auth, rate-limited action API; acceptable
+use bans gameplay automation). Only via that official API: never automated, loops or timers, no combat actions, every
+action confirmed by the user. It needs a narrow `source_security.py` exception, since `grpc` channels are banned.
 
 ## Naming
 
