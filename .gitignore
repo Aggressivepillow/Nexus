@@ -20,3 +20,8 @@ last_session.txt
 custom_keybinds.json
 reputation.json
 claim_timers.json
+
+# coverage.py
+.coverage
+.coverage.*
+htmlcov/
