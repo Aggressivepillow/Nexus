@@ -24,7 +24,8 @@ def parse_mission(phrase):
                 'report mission history': 'history', 'report mission analytics': 'analytics',
                 'report mission finances': 'finances', 'report ship profitability': 'ship-profitability',
                 'report profession profitability': 'profession-profitability',
-                'report selected ship profitability': 'selected-profitability'}
+                'report selected ship profitability': 'selected-profitability',
+                'recommend mission': 'recommendation', 'report mission recommendations': 'recommendation'}
     if phrase in commands:
         return 'mission-'+commands[phrase], ''
     for mission in pre.MISSIONS:
@@ -142,6 +143,9 @@ class MissionLedger:
                 return comparison(records,'ship' if action=='ship-profitability' else 'kind',truncated=truncated)
             except OSError as exc:
                 return str(exc)
+        if action == 'recommendation':
+            from .mission_recommendations import recommendation_report
+            return recommendation_report(owner,self,now,private)
         if action == 'analytics':
             if private:
                 return 'Mission analytics unavailable in private mode.'

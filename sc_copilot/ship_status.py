@@ -163,7 +163,8 @@ class ShipStatus(QDialog):
                               ('abandon','Abandon record'),('history','Mission history'),
                               ('analytics','Mission analytics'),('finances','Enter mission totals'),
                               ('ship-profitability','Compare ships'),('profession-profitability','Compare professions'),
-                              ('selected-profitability','Selected ship professions')):
+                              ('selected-profitability','Selected ship professions'),
+                              ('preferences','Mission preferences'),('recommendation','Recommend mission')):
             button = QPushButton(button_title)
             button.setAutoDefault(False)
             button.clicked.connect(lambda checked=False, name=action: self.lifecycle_action(name))
@@ -478,15 +479,84 @@ class ShipStatus(QDialog):
             dialog.deleteLater()
         self.refresh()
 
+    def edit_mission_preferences(self):
+        from .mission_recommendations import GOALS, Preferences, store_for
+        if mission_lifecycle.private_mode(self.owner):
+            QMessageBox.information(self,'Mission preferences','Unavailable in private mode.')
+            return
+        ship=self.owner.hud_history.ship
+        if not ship:
+            QMessageBox.information(self,'Mission preferences','Select a named HUD ship first.')
+            return
+        store=store_for(mission_lifecycle.ledger_for(self.owner))
+        try:
+            profile=store.load(ship)
+        except (OSError,ValueError) as exc:
+            QMessageBox.warning(self,'Mission preferences',str(exc))
+            return
+        dialog=QDialog(self)
+        dialog.setWindowTitle('Mission preferences · '+ship)
+        form=QFormLayout(dialog)
+        form.addRow(label('Confirm only professions this ship and its current equipment support. Preferred professions receive priority when comparable history exists. No capabilities are inferred from nicknames.'))
+        supported={}
+        preferred={}
+        for kind in ship_preflight.MISSIONS:
+            row=QWidget()
+            layout=QHBoxLayout(row)
+            layout.setContentsMargins(0,0,0,0)
+            yes=QCheckBox('Supported')
+            favorite=QCheckBox('Preferred')
+            yes.setChecked(kind in profile.supported)
+            favorite.setChecked(kind in profile.preferred)
+            favorite.setEnabled(yes.isChecked())
+            def change(checked, box=favorite):
+                if not checked:
+                    box.setChecked(False)
+                box.setEnabled(checked)
+            yes.toggled.connect(change)
+            layout.addWidget(yes)
+            layout.addWidget(favorite)
+            form.addRow(kind,row)
+            supported[kind]=yes
+            preferred[kind]=favorite
+        goal=PageComboBox()
+        goal.addItems(list(GOALS))
+        goal.setCurrentText(profile.goal)
+        form.addRow('Goal',goal)
+        buttons=QDialogButtonBox(QDialogButtonBox.StandardButton.Save | QDialogButtonBox.StandardButton.Cancel)
+        form.addRow(buttons)
+        buttons.rejected.connect(dialog.reject)
+        def save():
+            if self.owner.hud_history.ship!=ship or mission_lifecycle.private_mode(self.owner):
+                dialog.reject()
+                return
+            try:
+                store.save(ship,Preferences(tuple(k for k,v in supported.items() if v.isChecked()),
+                                            tuple(k for k,v in preferred.items() if v.isChecked()),
+                                            goal.currentText()))
+            except (OSError,ValueError) as exc:
+                QMessageBox.warning(dialog,'Mission preferences',str(exc))
+                return
+            dialog.accept()
+        buttons.accepted.connect(save)
+        try:
+            dialog.exec()
+        finally:
+            dialog.deleteLater()
+        self.refresh()
+
     def lifecycle_action(self, action):
+        if action=='preferences':
+            self.edit_mission_preferences()
+            return
         if action=='finances':
             self.edit_mission_totals()
             return
         result = mission_lifecycle.command_response(self.owner,('mission-'+action,''),monotonic(),self.preflight_mission())
-        if action in ('ship-profitability','profession-profitability','selected-profitability'):
+        if action in ('ship-profitability','profession-profitability','selected-profitability','recommendation'):
             from PySide6.QtWidgets import QPlainTextEdit
             dialog=QDialog(self)
-            dialog.setWindowTitle('Mission profitability · retained records')
+            dialog.setWindowTitle('Mission recommendations' if action=='recommendation' else 'Mission profitability · retained records')
             dialog.resize(800,460)
             layout=QVBoxLayout(dialog)
             output=QPlainTextEdit(result)
@@ -520,7 +590,7 @@ class ShipStatus(QDialog):
             self.mission.blockSignals(False)
         phase=active.phase if active else ''
         for action, button in self.lifecycle_buttons.items():
-            button.setEnabled(action in ('history','analytics','ship-profitability','profession-profitability','selected-profitability') or
+            button.setEnabled(action in ('history','analytics','ship-profitability','profession-profitability','selected-profitability','recommendation','preferences') or
                               (action=='finances' and bool(active)) or
                               (action=='prepare' and not active) or
                               (action=='depart' and phase=='Preparation') or

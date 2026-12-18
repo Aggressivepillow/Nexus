@@ -144,3 +144,5 @@ Check mission lifecycle dashboard label construction and private-mode session hi
 Verify explicit mission outcomes, bounded manual aUEC totals, duration, archive analytics, missing data, and private-mode controls.
 
 Verify weighted aUEC hourly profitability, profession and fleet comparisons, missing amounts/durations, negative net and private mode.
+
+Validate named-ship mission capabilities and preferences, sample-gated recommendations, profit/success goals, privacy, warning priority and exact voice routes.
