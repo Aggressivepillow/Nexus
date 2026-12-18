@@ -140,3 +140,5 @@ Validate independent postflight checklists, current warning preservation, missio
 Verify mission preparation, departure snapshot, arrival, independent postflight records, local archive, privacy and voice command gates.
 
 Check mission lifecycle dashboard label construction and private-mode session history exclusion.
+
+Verify explicit mission outcomes, bounded manual aUEC totals, duration, archive analytics, missing data, and private-mode controls.

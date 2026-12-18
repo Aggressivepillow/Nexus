@@ -160,7 +160,8 @@ class ShipStatus(QDialog):
         self.lifecycle_buttons = {}
         for action, button_title in (('prepare','Prepare mission'),('depart','Report departure'),
                               ('arrive','Report arrival'),('complete','Close mission record'),
-                              ('abandon','Abandon record'),('history','Mission history')):
+                              ('abandon','Abandon record'),('history','Mission history'),
+                              ('analytics','Mission analytics'),('finances','Enter mission totals')):
             button = QPushButton(button_title)
             button.setAutoDefault(False)
             button.clicked.connect(lambda checked=False, name=action: self.lifecycle_action(name))
@@ -433,11 +434,56 @@ class ShipStatus(QDialog):
             self.mission.blockSignals(False)
         return mission_lifecycle.active_kind(self.owner, self.mission.currentData() or '')
 
+    def edit_mission_totals(self):
+        from PySide6.QtWidgets import QLineEdit
+        from .mission_analytics import OUTCOMES, update_finances
+        ledger=mission_lifecycle.ledger_for(self.owner)
+        mission=ledger.active
+        if mission is None:
+            return
+        dialog=QDialog(self)
+        dialog.setWindowTitle('Mission totals · manual aUEC')
+        form=QFormLayout(dialog)
+        form.addRow(label('Enter total revenue and expenses, not increments. Blank means unknown; 0 means confirmed zero. Outcome is your own report.'))
+        revenue=QLineEdit('' if mission.revenue is None else str(mission.revenue))
+        expenses=QLineEdit('' if mission.expenses is None else str(mission.expenses))
+        revenue.setMaxLength(13)
+        expenses.setMaxLength(13)
+        outcome=PageComboBox()
+        outcome.addItems(list(OUTCOMES))
+        outcome.setCurrentText(mission.result)
+        form.addRow('Revenue (aUEC)',revenue)
+        form.addRow('Expenses (aUEC)',expenses)
+        form.addRow('Outcome',outcome)
+        buttons=QDialogButtonBox(QDialogButtonBox.StandardButton.Save | QDialogButtonBox.StandardButton.Cancel)
+        form.addRow(buttons)
+        buttons.rejected.connect(dialog.reject)
+        def save():
+            if ledger.active is not mission:
+                dialog.reject()
+                return
+            try:
+                update_finances(mission,revenue.text(),expenses.text(),outcome.currentText())
+            except ValueError as exc:
+                QMessageBox.warning(dialog,'Check mission totals',str(exc))
+                return
+            dialog.accept()
+        buttons.accepted.connect(save)
+        try:
+            if dialog.exec()==QDialog.DialogCode.Accepted:
+                self.lifecycle_result.setText(mission_lifecycle.command_response(self.owner,('mission-finances',''),monotonic()))
+        finally:
+            dialog.deleteLater()
+        self.refresh()
+
     def lifecycle_action(self, action):
+        if action=='finances':
+            self.edit_mission_totals()
+            return
         result = mission_lifecycle.command_response(self.owner,('mission-'+action,''),monotonic(),self.preflight_mission())
-        if action=='history':
+        if action in ('history','analytics'):
             dialog=QMessageBox(self)
-            dialog.setWindowTitle('Local mission history · latest five')
+            dialog.setWindowTitle('Local mission history · latest five' if action=='history' else 'Mission analytics · selected ship')
             dialog.setTextFormat(Qt.TextFormat.PlainText)
             dialog.setText(result)
             dialog.exec()
@@ -456,7 +502,8 @@ class ShipStatus(QDialog):
             self.mission.blockSignals(False)
         phase=active.phase if active else ''
         for action, button in self.lifecycle_buttons.items():
-            button.setEnabled(action=='history' or
+            button.setEnabled(action in ('history','analytics') or
+                              (action=='finances' and bool(active)) or
                               (action=='prepare' and not active) or
                               (action=='depart' and phase=='Preparation') or
                               (action=='arrive' and phase=='Active') or

@@ -21,7 +21,8 @@ def parse_mission(phrase):
     commands = {'prepare mission': 'prepare', 'report departure': 'depart',
                 'report mission arrival': 'arrive', 'complete mission record': 'complete',
                 'abandon mission record': 'abandon', 'report mission status': 'status',
-                'report mission history': 'history'}
+                'report mission history': 'history', 'report mission analytics': 'analytics',
+                'report mission finances': 'finances'}
     if phrase in commands:
         return 'mission-'+commands[phrase], ''
     for mission in pre.MISSIONS:
@@ -44,6 +45,11 @@ class Mission:
     departure_missing: tuple = ()
     archive: bool = True
     private: bool = False
+    revenue: int | None = None
+    expenses: int | None = None
+    result: str = 'Unknown'
+    departure_clock: float | None = None
+    duration_seconds: int | None = None
 
 
 class MissionLedger:
@@ -68,21 +74,28 @@ class MissionLedger:
         except (sqlite3.Error, OSError) as exc:
             raise OSError('Mission history unavailable. Active record retained; retry or abandon after resolving storage.') from exc
 
-    def history(self, ship, private=False):
-        if private:
-            return 'Mission history unavailable in private mode.'
+    def records(self, ship):
         records = [r for r in self.session_records if r['ship'].casefold()==ship.casefold()]
         if ship and self.path is not None and self.path.exists():
             try:
                 with closing(sqlite3.connect(self.path, timeout=0.5)) as db:
-                    rows = db.execute('SELECT record FROM missions WHERE ship=? ORDER BY id DESC LIMIT 5',
-                                      (ship.casefold(),)).fetchall()
+                    rows = db.execute('SELECT record FROM missions WHERE ship=? ORDER BY id DESC LIMIT ?',
+                                      (ship.casefold(), LIMIT)).fetchall()
                     records.extend(json.loads(row[0]) for row in rows)
             except (sqlite3.Error,OSError,ValueError,TypeError):
-                return 'Mission history unavailable.'
+                raise OSError('Mission history unavailable.')
+        records.sort(key=lambda r:r['closed'],reverse=True)
+        return records[:LIMIT]
+
+    def history(self, ship, private=False):
+        if private:
+            return 'Mission history unavailable in private mode.'
+        try:
+            records = self.records(ship)
+        except OSError as exc:
+            return str(exc)
         if not records:
             return 'No mission records for this ship.'
-        records.sort(key=lambda r:r['closed'],reverse=True)
         return '\n'.join(f"{r['kind']} · {r['outcome']} · {r['closed']} · departure checks {len(r['departure_checks'])}/{r['preflight_total']} · postflight reviews {len(r['postflight_checks'])}/{r['postflight_total']}" for r in records[:5])
 
     def status(self):
@@ -103,6 +116,17 @@ class MissionLedger:
             self.privacy_on()
         if action == 'history':
             return self.history(ship,private)
+        if action == 'analytics':
+            if private:
+                return 'Mission analytics unavailable in private mode.'
+            from .mission_analytics import summarize
+            try:
+                return summarize(self.records(ship))
+            except OSError as exc:
+                return str(exc)
+        if action == 'finances':
+            from .mission_analytics import finance_summary
+            return finance_summary(m) if m else 'No active mission record.'
         if action == 'status':
             return self.status()
         if action == 'prepare':
@@ -126,6 +150,7 @@ class MissionLedger:
             m.departure_warnings = tuple(store.message(row,now) for row in store.warnings(now))
             m.departure_missing = tuple(label for key,label in LABELS.items() if key not in store.fresh(now))
             m.departed = timestamp()
+            m.departure_clock = now
             m.phase = 'Active'
             post.checklists_for(owner).reset(m.kind)
             return self.status()+f' Departure snapshot: {len(m.departure_checks)}/{len(pre.checklist_items(m.kind))} checks, {len(m.departure_warnings)} warnings, {len(m.departure_missing)} missing readings. Not a readiness clearance.'
@@ -133,6 +158,8 @@ class MissionLedger:
             if m.phase != 'Active':
                 return 'Arrival can only be reported during an active mission.'
             m.arrived = timestamp()
+            if m.departure_clock is not None and now >= m.departure_clock:
+                m.duration_seconds = round(now-m.departure_clock)
             m.phase = 'Postflight'
             post.checklists_for(owner).reset(m.kind)
             return self.status()+' Review turnaround tasks.'
@@ -146,7 +173,9 @@ class MissionLedger:
                   'arrived':m.arrived,'closed':timestamp(),'outcome':'Record closed' if action=='complete' else 'Abandoned',
                   'departure_checks':m.departure_checks,'departure_warnings':m.departure_warnings,
                   'departure_missing':m.departure_missing,'preflight_total':len(pre.checklist_items(m.kind)),
-                  'postflight_checks':postchecks,'postflight_total':len(post.checklist_items(m.kind))}
+                  'postflight_checks':postchecks,'postflight_total':len(post.checklist_items(m.kind)),
+                  'revenue':m.revenue,'expenses':m.expenses,'result':'Abandoned' if action=='abandon' else m.result,
+                  'duration_seconds':m.duration_seconds}
         try:
             result = 'Not saved (private mode).' if m.private or private else self.write(record,m.archive)
         except OSError as exc:

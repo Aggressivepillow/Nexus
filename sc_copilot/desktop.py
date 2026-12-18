@@ -2618,7 +2618,7 @@ class Window(QWidget):
         from .mission_lifecycle import active_kind, command_response as mission_response
         default_mission=active_kind(self,self.ship_status.preflight_mission() if self.ship_status else '')
         if command[0].startswith('mission-'):
-            if command[0] not in ('mission-status','mission-history') and QApplication.activeModalWidget() is not None:
+            if command[0] not in ('mission-status','mission-history','mission-analytics','mission-finances') and QApplication.activeModalWidget() is not None:
                 return 'Close the open dialog before changing the mission record.'
             return mission_response(self,command,time.monotonic(),default_mission)
         if command[0]=='preflight':
