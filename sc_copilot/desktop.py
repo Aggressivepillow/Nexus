@@ -1523,7 +1523,7 @@ class Window(QWidget):
         self.tabs.setCurrentIndex(0);self.output.appendPlainText(self.live_state.travel_report())
 
     def review_situation(self):
-        self.tabs.setCurrentIndex(0);self.output.appendPlainText(self.live_state.situation())
+        self.tabs.setCurrentIndex(0);self.output.appendPlainText(self.live_ship_line()+self.live_state.situation())
 
     def live_trade_command(self,text):
         """Fill /trade-here's location (and a 'balance' budget) from fresh telemetry. Other text is returned unchanged."""
@@ -1532,8 +1532,18 @@ class Window(QWidget):
         values=self.live_state.snapshot()[1] if self.live_worker is not None else {}
         return fill(text,values)
 
+    def live_ship_line(self):
+        """Knowledge-base ship name and estimated shield/hull HP for the ship telemetry reports, or ''."""
+        import sqlite3
+        from .ship_catalog import live_line
+        values=self.live_state.snapshot()[1]
+        if not values:return ''
+        try:line=live_line(self.kb,values)
+        except (sqlite3.Error,OSError):line=None
+        return (line+'\n') if line else ''
+
     def review_combat_watch(self):
-        self.tabs.setCurrentIndex(0);self.output.appendPlainText(self.live_state.combat_report())
+        self.tabs.setCurrentIndex(0);self.output.appendPlainText(self.live_ship_line()+self.live_state.combat_report())
 
     def review_gameplay_events(self):
         self.tabs.setCurrentIndex(0);self.output.appendPlainText(self.live_state.review_gameplay_events())

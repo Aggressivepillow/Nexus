@@ -184,3 +184,4 @@ Combat watch: tick it, connect telemetry, take a fight; expect missile and shiel
 Trade from here: connect telemetry at a landing zone, run /trade-here <patch> | <SCU> | balance | 0 | 120; check the situation readout.
 Glance strip and remembered window placement for the second monitor: check tiles, Ctrl+G glance view and reopening on the upper monitor.
 Travel watch: tick it, make two quantum jumps; expect fuel used per jump, range left, and a threat report read on arrival.
+Hangar import: import a real HangarXPLOR shiplist.json, then /ccu-hangar <ship>; check the combat review shows shield HP for your ship.
