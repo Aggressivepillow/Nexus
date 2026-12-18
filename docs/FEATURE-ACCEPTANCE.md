@@ -1,18 +1,25 @@
 # Feature acceptance matrix — desktop-first
 
-Baseline: uploaded 95-line feature checklist; supported runtime only. Browser-specific duplicates are retired in favor of native desktop equivalents. An implemented status means code exists, not that real Windows/game/hardware acceptance has passed. Windows build #45 validated commit 4ccc6b2f680f39abc9a7899258730e01a8ce7056 (437 tests, focused source policy, strict dependency audit/SBOM, packaged and installed startup, same-version reinstall/uninstall, user-data marker, synthetic benchmark and 459-file manifest). Build #46 pending. See RELEASE-GATES.md for subsequent evidence.
+Baseline: the uploaded 95-line feature checklist, kept with its original IDs and wording for traceability. Browser-specific duplicates are replaced by native desktop equivalents. **Implemented** means code exists and is covered by automated tests, not that real Windows, game or hardware acceptance has passed.
 
-Current reconciliation: Build #156 completed successfully (run 49516414411, commit `027ac94422768759872451db8c8e638346029853`); Build #157 ran 711 tests with one test-fixture error, corrected in source. Build #158 passed regression and frozen startup at review; later gates not yet verified. All 95 original IDs and 59 open closure criteria reconciled, no status promotions or personal passes claimed. Historical notes retain their original counts.
+Current reconciliation (2026-12-18, Nexus 0.8.4): main at `409dd50` passed Linux and Windows CI (Tests run 10; Windows build #282, run 50396765724). The suite has 1,099 tests (77 skip locally without PySide6; CI runs with `--max-skips 0`). Since the previous reconciliation the personal-only scope retired background log monitoring, overlays, keypress injection and peer sharing, and the owner approved CIG's official 5.0 telemetry API with user-confirmed game actions. Those rows are reclassified below. Nothing has been tested in the live game, with a local model, or on audio hardware yet. Older build references in the historical notes keep their original counts.
 
-Current reconciliation: Build #175 (49551745543) passed full Windows CI on `2750ac59b7ed73d7489827575f8afacca75e985a`. All 95 IDs and 59 open closure criteria verified, classifications unchanged. 203 native planner operations; 793 expected regression tests before the integration-template batch. No personal acceptance or external validation claimed.
+## Status meanings
+
+- **Implemented:** code and automated tests exist.
+- **Partial:** works offline or in tests; part of the requirement is missing or unverified against the live game.
+- **Desktop equivalent:** a browser-era requirement met by a native desktop feature.
+- **Gated / deferred:** deliberately off by policy (CIG acceptable use, safety).
+- **Retired:** removed from the personal-only build on purpose; kept only so the original ID stays traceable.
 
 ## Coverage counts
 
-- Implemented: 27
-- Partial: 53
+- Implemented: 25
+- Partial: 54
+- Desktop equivalent: 8
+- Gated / deferred: 2
+- Retired: 6
 - Missing: 0
-- Desktop equivalent: 9
-- Gated / deferred: 6
 
 ## Individual requirements
 
@@ -21,16 +28,16 @@ Current reconciliation: Build #175 (49551745543) passed full Windows CI on `2750
 | F001 | Interactive CLI co-pilot (sc_ai_interactive.py) | Implemented | Optional python -m sc_copilot.cli; desktop remains primary. |
 | F002 | Conversational responses via make_natural() | Implemented | core.answer with local Ollama, offline fallback, bounded three-advisor selection, independently budgeted excerpts, contextual follow-ups and synthetic retrieval diagnostics. Actual model quality remains unverified. Prompt evidence serialization, read-only model advisor boundary and response-size limits added. |
 | F003 | Subtle AI self-awareness flavor ("From the data I have...") | Partial | Local companion limitations and fictional framing explicitly defined in prompt; actual LLM delivery unverified. |
-| F004 | mobiGlas / visor HUD / ship systems presence flavor | Partial | Native companion overlay and explicit fictional visor/mobiGlas framing; no in-game HUD injection. |
+| F004 | mobiGlas / visor HUD / ship systems presence flavor | Partial | Explicit fictional visor/mobiGlas framing in the persona prompt, plus the large glance line under the header for reading Nexus on a second monitor. No in-game HUD, overlay or injection (overlays retired). Actual model delivery unverified. |
 | F005 | Explore Mode (immersive rumor-style / partial-knowledge answers) | Implemented | Explore preference and sourced rumor prompt; actual LLM behavior unverified. |
 | F006 | Toggle for Explore Mode (explore on / explore off) | Implemented | explore on/off stored in player preferences. |
 | F007 | "What should I do right now?" mode | Implemented | Briefing aliases, manual preflight, active expedition steps, contextual recommendations and separate prioritized fresh experimental decision-support report. Live gameplay acceptance pending. Integrated operation-decision review combines manual readiness, fuel, maintenance, crew, stock margins and historical evidence. |
 | F008 | Daily briefing | Implemented | On-demand daily briefing alias; no scheduled delivery. |
-| F009 | Absolute complete knowledge base builder (Wiki API) | Partial | Version-pinned selected category updates, one-record provider compatibility probe, verified offline additive source reconciliation, quality audit and rollback. Legacy vehicle and category refresh exports now also retain historical versions and provider-absent rows; ambiguous UUID and contradictory version tags are rejected. Live complete acquisition and rights remain unverified. Scheduled provider retry budgets, persistent scheduled cooldowns, additive indexes and consolidated bounded quality report now available; external completeness remains unknown. |
+| F009 | Absolute complete knowledge base builder (Wiki API) | Partial | First-run acquisition now fills the database from the Star Citizen Wiki API and starcitizen.tools (N07); nothing is bundled. Version-pinned selected category updates, one-record provider compatibility probe, verified offline additive source reconciliation, quality audit and rollback. Legacy vehicle and category refresh exports now also retain historical versions and provider-absent rows; ambiguous UUID and contradictory version tags are rejected. Live complete acquisition and rights remain unverified. Scheduled provider retry budgets, persistent scheduled cooldowns, additive indexes and consolidated bounded quality report now available; external completeness remains unknown. |
 | F010 | Full ships coverage (311 ships) | Partial | 311 supplied ship rows; quality audit identifies 24 same-version name collision groups. Local cross-patch UUID comparison now identifies shared, renamed, unmatched and ambiguous entities without inferring retirement. Coverage of current game remains unverified. |
 | F011 | Full starmap (2,034 locations) | Partial | 2034 supplied location records, not a validated route graph. |
 | F012 | Full missions (1,832 missions) | Partial | 1,832 supplied mission rows; exact-version eligibility filters, ungrouped variant acquisition request, mission and expedition planners. Live contracts and completeness unverified. |
-| F013 | Full Galactapedia + Comm-Links lore | Partial | Supplied lore indexed; reviewed metadata/detail acquisition and local coverage report. No newly acquired records or validated complete/current rights. Additive lore index reconciliation preserves absent records; detail identity coverage included in quality report. |
+| F013 | Full Galactapedia + Comm-Links lore | Partial | Galactapedia articles can now be acquired in bulk with full text (`lore.py`, `/lore`, N06), plus reviewed metadata/detail acquisition and a local coverage report. Comm-Link completeness and redistribution rights are not validated; lore is cached for personal reference only. Additive lore index reconciliation preserves absent records; detail identity coverage included in quality report. |
 | F014 | Item finder (highest damage, best regen shields, stealth armor, etc.) | Partial | Numeric field discovery and exact-version ascending/descending rankings across imported item categories, including armor signature. Ranking checks indexed/body version consistency, ambiguous identity, missing values, declared unit consistency and stored source provenance. Unit labels are optional archive declarations, not verified source semantics; real data quality and units still require validation. |
 | F015 | Price & best deal finder (live UEX commodity prices) | Partial | UEX prices ranked per terminal; live endpoint unverified. Scheduled UEX retry deferral and cache preservation added. |
 | F016 | Ship analysis + live update function for new patches | Partial | Version-pinned additive reconciliation, provider compatibility probe, optional patch checks, local priority report and rollback. Actual live acquisition unverified. Persistent scheduled coordination and provider-specific cooldowns added; manual requests are outside this lock. |
@@ -53,8 +60,8 @@ Current reconciliation: Build #175 (49551745543) passed full Windows CI on `2750
 | F033 | Missile defense guidance | Partial | Missile warning and countermeasure checklist; patch-specific behavior unverified. |
 | F034 | Stealth mode (power management, low-signature advice, behavior tips) | Partial | Recorded stock signatures, constrained low-EM optimization and paired manual IR/EM trials; no actual detection prediction. |
 | F035 | "Go dark" / "lights out" stealth association | Implemented | Exact natural language stealth aliases route to read-only checklist. |
-| F036 | Ship lights on/off | Gated / deferred | Manual lighting guidance now available; no automated game controls. |
-| F037 | Self-destruct mode with confirmation protocol | Gated / deferred | Manual confirmation/cancel information; co-pilot never initiates self-destruct. |
+| F036 | Ship lights on/off | Partial | Lighting can be changed only through CIG's official action API, when the running game lists a lights action: `/actions`, then `/action <id>` or a bound phrase, each sent after a separate confirmation. Manual lighting guidance remains. No lights action id is confirmed yet and nothing was tested in the live game. |
+| F037 | Self-destruct mode with confirmation protocol | Gated / deferred | Manual confirmation/cancel information only. `game_actions.blocked` refuses self-destruct and other destructive action ids even if the game lists them; Nexus never initiates self-destruct. |
 | F038 | Automatic post-combat systems check | Partial | Manual systems review plus fresh adverse hull/shield assessments and engineering warning notices; no confirmed post-combat event or combat-end trigger. |
 | F039 | Live UEX public trade data integration | Partial | UEX explicit request implemented; live validation pending. |
 | F040 | UEX route optimizer | Partial | Patch-filtered reported terminal price spreads with stock/demand, budget, fees and capacity; combined top-15 cached trade and recorded fuel-route screening with explicit terminal mapping and hourly estimates. No verified live quotes, navigation, access, repositioning or return route. |
@@ -63,19 +70,19 @@ Current reconciliation: Build #175 (49551745543) passed full Windows CI on `2750
 | F043 | Reputation-aware mission recommendations | Partial | Exact-patch legal shortlist with declared numeric standing, crime stat, prerequisite, once-only and chain checks; unresolved eligibility explicit. Actual account standing and server availability unknown. |
 | F044 | Commodity + mission combo planner | Partial | Manual combined mission/trade estimates, graphical cargo basket optimization and a cached single-commodity versus mission-only round-trip comparison with upfront budget, fuel reserve and deadline checks. No verified live combined route or mission eligibility. |
 | F045 | Jobs / professions advisor (mining, salvage, bounty, hacking, medical, towing, hauling, exploration) | Implemented | Ten local profession checklists, not patch-verified mission mechanics. Expanded to 17 profession workflows with explicit readiness checks; availability still player-confirmed. |
-| F046 | Game.log parsing (quantum, cargo, weapons, power, missile locks, shields, etc.) | Partial | Build/login/disconnect markers and most recent session marker; clears stale session on rotation or unavailable log. Broader fields pending verified fixtures. |
-| F047 | Advanced telemetry parser (shield %, power pips, IR signature, fuel %, hull damage location, missile type, overheat, quantum state) | Partial | Experimental read-only typed local telemetry for shield/hull, fuel, flight, engineering annunciators, access, equipment, character and event fields; freshness, bounded trends, debrief and decision support. Exact build compatibility, units, power pips, signature, damage location, missile type and actual game observations remain unverified. |
-| F048 | Real-time web overlay | Desktop equivalent | Native always-on-top companion window replaces browser overlay. |
-| F049 | WebSocket streaming for live telemetry pushes | Desktop equivalent | Native Qt signal updates replace browser WebSocket transport; live data limits unchanged. |
-| F050 | gRPC telemetry client (Star Citizen 5.0+ local API) | Partial | Explicit bounded local gRPC sample and one-hour monitoring with trusted supplied descriptors, fixed loopback endpoint, reconnect backoff and opt-in recognized-field history. Actual supported protocol availability, permission and game-build interoperability remain unverified. |
-| F051 | Proactive voice warnings | Partial | Opt-in log, condition, fuel, engineering and atmosphere notices with bounded event admission, voice prioritization and manual reminders. Actual Windows audio and game event behavior pending. Shutdown and voice review gates strengthened; physical warning acceptance pending. |
-| F052 | Background Game.log watcher notes | Implemented | Background watcher and optional journal of recognized events. |
-| F053 | Full action/command system (50+ ship, combat, power, FPS, and UI commands) | Gated / deferred | No automatic game-control actions in supported runtime; legacy code archived. |
-| F054 | Real keypress execution via pyautogui | Gated / deferred | Real keypress injection disabled pending game terms/compatibility decision. |
+| F046 | Game.log parsing (quantum, cargo, weapons, power, missile locks, shields, etc.) | Partial | Game.log is read only in specific opt-in places: the achievements kill counter and kill sound (new lines while enabled), manual incident review of a selected log or crash log, and bounded historical replay. Fingerprints and structured findings only, no raw lines stored. Automatic background monitoring is retired. Broader fields need verified fixtures. |
+| F047 | Advanced telemetry parser (shield %, power pips, IR signature, fuel %, hull damage location, missile type, overheat, quantum state) | Partial | Read-only official 5.0 telemetry stream (CIG SDK 5.0.4 schema): shield/hull, H2 and QT fuel, flight, engineering warning panel including incoming hit and incoming missile lights, atmosphere/survival and gameplay events, with freshness/stall detection, bounded trends and debrief. The official schema has no power pips, signature, damage location, missile type or target data. Not yet tested against the live game. |
+| F048 | Real-time web overlay | Retired | Browser overlay and its native always-on-top replacement are both retired. Nexus is a normal window, designed for a second monitor. |
+| F049 | WebSocket streaming for live telemetry pushes | Desktop equivalent | Native Qt signals carry official telemetry frames (rate-limited to 4 a second for advisors) to the window; browser WebSocket transport retired. |
+| F050 | gRPC telemetry client (Star Citizen 5.0+ local API) | Partial | `official_telemetry.py`: gRPC to the fixed address 127.0.0.1:2942 only (the single source-gate exception), passphrase Bearer auth kept in memory only, stall detection, reconnect backoff and stop on rejected passphrase. Tested against a local loopback gRPC test server built from the vendored schema; not yet tested against a live game build. |
+| F051 | Proactive voice warnings | Partial | Opt-in shield/hull, low fuel, engineering panel (including incoming missile and hit), atmosphere and gameplay event notices from the official telemetry stream, plus Flight warnings altitude, sink, gear and Geiger callouts and manual reminders. Bounded admission and voice prioritization. Actual Windows audio and live game events untested. |
+| F052 | Background Game.log watcher notes | Retired | Automatic background Game.log monitoring is retired in the personal-only build (`awareness.LogMonitor` and `desktop.Watcher` refuse to start). Log reads happen only in the opt-in panels listed under F046. |
+| F053 | Full action/command system (50+ ship, combat, power, FPS, and UI commands) | Partial | Confirmed official actions: `/actions` lists what the running game allows, `/action <id>` (optional hold up to 10 s) or a bound voice/typed phrase proposes one action, and a separate confirmation sends it. Combat, weapon, targeting and destructive ids are blocked; client rate limits (1 s per action, 10 a minute); no loops, timers or model-triggered actions. Not 50+ commands, and action ids are unverified in the live game. |
+| F054 | Real keypress execution via pyautogui | Retired | Keypress injection (pyautogui or otherwise) is retired permanently. Game actions go only through the official action API (F053). |
 | F055 | Custom keybind profile | Implemented | Persistent read-only manual action/key reference; no game controls sent. |
 | F056 | Persistent custom keybinds | Implemented | Local SQLite keybind references can be saved, listed and removed. |
-| F057 | Voice macros | Gated / deferred | Voice game-action macros disabled; voice advisor commands supported through review. |
-| F058 | Local keybind execution stub | Gated / deferred | No execution stub in supported runtime; legacy archive is not a feature. |
+| F057 | Voice macros | Gated / deferred | A voice phrase can be bound to one official game action, sent only after a separate confirmation. Multi-step voice macros stay off by design (CIG acceptable use bans gameplay automation). |
+| F058 | Local keybind execution stub | Retired | No keybind execution stub in the supported runtime; the legacy prototype was deleted (kept only in git history). |
 | F059 | Persistent hangar & inventory system | Implemented | Local persistent hangar and inventory. |
 | F060 | RSI hangar import (Open Hangar / Hangar Sync JSON) | Partial | Strict normalized JSON importer with idempotent minimum declared quantities, no deletion; actual Open Hangar/Hangar Sync schemas unverified. |
 | F061 | Ship availability from hangar | Partial | Timestamped player-declared available/unavailable/unknown per hangar identity; expiry defaults to unknown, removal clears status, exact-patch availability-filtered comparison. Actual ownership, claim status and live availability remain unverified. |
@@ -89,14 +96,14 @@ Current reconciliation: Build #175 (49551745543) passed full Windows CI on `2750
 | F069 | Voice speed slider in web UI | Desktop equivalent | Native speech speed settings replace browser slider. |
 | F070 | localStorage persistence | Desktop equivalent | SQLite and local settings replace localStorage. |
 | F071 | All-in-one launcher | Implemented | Native launcher and installer. |
-| F072 | One-click background service starter | Partial | One-click controls for local log monitoring, no separate background service. Auto-discovery may require choosing a log; real Windows paths unverified. |
+| F072 | One-click background service starter | Retired | The one-click log monitor start/stop is retired with background log monitoring. Telemetry connects from Operations with an explicit button instead (F050). |
 | F073 | Windows launcher (.bat) | Desktop equivalent | Installer Start menu shortcut replaces .bat; original archived. |
-| F074 | EXE / installer support (PyInstaller + Inno Setup) | Implemented | Windows build #135 passed full regression, security and dependency gates, packaged/installed startup, installer lifecycle, pinned historical cross-build upgrade, synthetic preservation and artifact verification. Unsigned preview; personal installation pending. Build #156 also passed installed-payload comparison, cross-build preservation and artifact verification. |
+| F074 | EXE / installer support (PyInstaller + Inno Setup) | Implemented | PyInstaller `Nexus.exe` and Inno Setup `Nexus-Setup-<version>.exe`. Windows build #282 (run 50396765724, commit `409dd50`, 0.8.4) passed the Windows workflow: tests, security and dependency gates, frozen smoke, installer lifecycle, cross-version upgrade and artifact manifest. Unsigned preview; personal installation pending. |
 | F075 | Health check | Implemented | Diagnostics workspace and privacy-minimal report. |
 | F076 | Demo / log replay mode | Implemented | Native file picker for bounded historical marker replay and synthetic demo; no changes to live state. |
 | F077 | Session export | Implemented | Explicit session journal JSON export; excludes chat/raw game logs. |
-| F078 | Overlay mode notes | Implemented | Native independent overlay; docs and runtime check pending. |
-| F079 | Companion window notes | Implemented | Native companion window; no game injection. |
+| F078 | Overlay mode notes | Retired | Overlays are retired from the personal-only build; the overlay toggle only reports that it is removed. Nexus runs as a normal window on a second monitor instead. |
+| F079 | Companion window notes | Implemented | The Nexus window itself is the standalone companion, laid out for a second monitor with a large glance line; no game injection. |
 | F080 | Mining / salvage advisor | Implemented | Mining/salvage equipment ranking and manual profitability estimates. Multi-material industrial alternatives compare capacity, upfront costs, demand, recovery, elapsed/active earnings and equal crew shares. |
 | F081 | Loadout optimizer | Partial | Exact bounded joint leaf optimizer with declared spare quantities, candidate groups and recursive compatibility; full catalog fit, actual inventory reconciliation and installed configuration unverified. |
 | F082 | Loadout simulator | Partial | Saved loadouts, resource deltas, outage, shield recovery, graphical manual timeline and paired measurements; actual game topology and physics unverified. Shield stress comparison and manual dependency fault hypotheses extend scenario coverage. |
@@ -106,7 +113,7 @@ Current reconciliation: Build #175 (49551745543) passed full Windows CI on `2750
 | F086 | Repair reminders | Partial | Manual condition change history, thresholds, repair material planner and reminders; no live damage trigger. Conditional restoration impact ranks measured below-threshold components; no actual causal certainty. |
 | F087 | Claim timers | Implemented | Manual claim countdown with user-entered duration; no server sync. |
 | F088 | After-action summary / voice debrief | Partial | Automatic session-only monitoring debrief on completion, historical telemetry segment assessment and reviewed lesson proposals; manual activity and journal reviews remain. No confirmed combat-end trigger or actual audio/game validation. |
-| F089 | Multi-crew framework + shared state | Partial | Local crew objectives/readiness, signed encrypted LAN exchanges and bounded recurrence, delivery receipts, expiry, assignment and contingencies; aggregate local readiness in AI context. Actual multi-host and account identity unverified. Signed LAN v2 binds signature to protocol and group; all peers must update together. Fixed-window workload planner adds bounded exact scheduling and adjacent role handoff leads. |
+| F089 | Multi-crew framework + shared state | Partial | Local crew roles, objectives, readiness, assignment, contingencies and workload planning remain. Shared state is retired: LAN exchange, signed peer boards and listeners are removed, and old received rows are ignored by advisors. |
 | F090 | Maintenance systems knowledge (engineering terminals, RMC, component wear) | Partial | Engineering profiles, graphical timeline and repair forms with distinct material constraints; actual patch-specific wear, material use and repair mechanics unverified. Bounded one/two unknown-condition fault hypotheses and conditional restoration priorities added. |
 | F091 | Additional gameplay systems (racing, medical, data running, fuel, boarding, base building, insurance, group/org play, seasonal events) | Partial | Seventeen four-phase gameplay workflows with explicit player-confirmed readiness checks, extended activity tracking, crew and expedition planning, and engineering scenarios. Availability and patch-specific mechanics remain unverified. Seventeen profession workflows and historical context-filtered performance screening added. |
 | F092 | Less-explored areas (FPS combat depth, quantum precision, economy loops, ship systems interaction, org tools, patch automation, audio/visual cues, player-driven markets) | Partial | Dedicated manual weapon comparisons, fuel/deadline expeditions, resource diagnostics, crew allocation and historical economy reports. Coverage remains incomplete and actual mechanics unverified. Integrated operation decision, shield stress, multi-material industrial and crew workload comparisons added. |
@@ -116,11 +123,31 @@ Current reconciliation: Build #175 (49551745543) passed full Windows CI on `2750
 
 ## Acceptance gates
 
-- Validate each supported feature on a new Windows build; do not reuse the old installer.
-- Keep native interface; no Flask/WebSocket/browser implementation required.
-- Do not enable automated game inputs or claim unverified telemetry; first establish permitted integration and real fixtures.
+- Validate each supported feature on a new Windows build; do not reuse an old installer.
+- Keep the native interface; no Flask/WebSocket/browser implementation required.
+- Game access only through CIG's official telemetry API: read-only stream, plus one user-confirmed action at a time. No keystrokes, memory reads, overlays, automation or combat actions.
 - Treat live APIs, source completeness, model outputs, audio hardware and patch-specific behavior as unverified until exercised.
-- Revisit partial and missing items before declaring feature completion.
+- Revisit partial items before declaring feature completion.
+
+## Features added after the original checklist
+
+These are not part of the original 95 IDs, so they use N numbers and have no status total. None has passed live game, audio or hardware acceptance.
+
+| ID | Feature | Where | Evidence / remaining gap |
+|---|---|---|---|
+| N01 | Official game telemetry (read-only) | `official_telemetry.py`, Operations | Loopback test-server tests for streaming, passphrase rejection, action listing and single sends, plus stall and backoff tests. Live game not tested. See [OFFICIAL-TELEMETRY.md](OFFICIAL-TELEMETRY.md). |
+| N02 | Confirmed game actions | `game_actions.py`, `/actions`, `/action` | Gate tests for blocking, confirmation, expiry and rate limits. Action ids unverified in game. |
+| N03 | Achievements and kill-feedback sound | `achievements.py`, `achievements_qt.py` | Mission, trip, profit and kill milestones; kills read new Game.log lines while enabled (the official stream has no kill events). Fingerprints only. Log format untested on a live build. |
+| N04 | Flight warnings and Geiger ticks | `flight_watch.py`, `flight_watch_qt.py` | Altitude, sink, gear and ambient radiation callouts from the official stream or the local SC Telemetry Deck bridge. Audio untested on hardware. |
+| N05 | Second-monitor glance line | `desktop.py` | Large amber line with ship, shields, hull, fuel and lit warnings. Readability on the target monitor not yet checked. |
+| N06 | Galactapedia lore lookup | `lore.py`, `/lore` | Bulk lore acquisition from the Star Citizen Wiki API with offline search. Personal reference only, never bundled. |
+| N07 | Full first-run knowledge acquisition | `bootstrap_knowledge.py`, Diagnostics | Live acquisition from api.star-citizen.wiki and starcitizen.tools ran in development (about 6–7 minutes); per-target additive transactions. Provider completeness and rights unverified. |
+| N08 | Incident review | `incident_review.py` | Structured findings from the tail of a selected Game.log or crash log, never raw lines. Real crash logs untested. |
+| N09 | Location and compartment inventory, crafting plans | `location_inventory.py`, `crafting_plan.py` | Inventory grouped by location and ship compartment; batch material planning against declared stock. |
+
+## Historical batch notes
+
+The sections below record earlier batches as they were written. Their build numbers, test counts and status totals are historical; the table above is current.
 
 ## Priority batch evidence
 
