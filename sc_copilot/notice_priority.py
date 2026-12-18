@@ -1,12 +1,16 @@
 """Select one spoken notice per batch; visual notices remain intact."""
 
-def select_voice(*,survival=(),engineering=(),fuel=(),assessment='',events=()):
+def select_voice(*,combat=(),survival=(),engineering=(),fuel=(),assessment='',events=()):
     candidates=[]
     def add(priority,message):
         if isinstance(message,str) and message.strip():
             candidates.append((priority,message))
     for message in survival:
         add(0,message)
+    for severity,message in combat:
+        # Missile, shield-face and engagement-end callouts outrank engineering lights for the same warning.
+        if severity==2:
+            add(1,message)
     for severity,message in engineering:
         if severity==2:
             add(1,message)

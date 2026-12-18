@@ -25,7 +25,7 @@ def mission_standing(kb,term):
     return '\n'.join(['Snapshot standing comparison only. Enter values on the same scale as the reported bounds; dictionary tiers specify minimum reputation, not a maximum ceiling; prerequisites, rank, crime stat and availability are not established.']+[f"{r.get('title') or r.get('name')}: {f or 'unknown faction'} [{lo}, {hi}] {state}{provenance(r)}" for state,r,f,lo,hi in rows[:15]])
 
 
-def spread_candidates(rows,commodity,patch,capacity,budget,fees,*,now=None,max_age=None):
+def spread_candidates(rows,commodity,patch,capacity,budget,fees,*,now=None,max_age=None,origin=None,limit=10):
     from datetime import datetime, timezone
     if not isinstance(patch,str) or not patch.strip() or patch.casefold()=='unknown':
         raise ValueError('An explicit known patch is required.')
@@ -60,6 +60,7 @@ def spread_candidates(rows,commodity,patch,capacity,budget,fees,*,now=None,max_a
     results=[]
     for a in unique:
         buy=a.get('price_buy'); stock=a.get('scu_buy')
+        if origin is not None and not origin(a):continue
         if not numeric(buy) or buy<=0 or not numeric(stock) or stock<=0:continue
         for b in unique:
             sell=b.get('price_sell'); demand=b.get('scu_sell')
@@ -69,7 +70,7 @@ def spread_candidates(rows,commodity,patch,capacity,budget,fees,*,now=None,max_a
             net=units*(sell-buy)-fees
             if net>0 and math.isfinite(net):results.append((net,a['terminal_name'],b['terminal_name'],units,age(a),age(b)))
     results.sort(reverse=True)
-    return results[:10],conflicts
+    return results[:limit],conflicts
 
 
 def spread(rows,commodity,patch,capacity,budget,fees):
