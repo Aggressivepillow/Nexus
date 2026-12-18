@@ -4,14 +4,25 @@ Guidance for Claude Code (and other contributors) working in this repository.
 
 ## What this is
 
-**Krypt_Stalker** (repo and package name: SC Co-Pilot) is an unofficial, single-user, local-first Windows
+**Nexus** (formerly Krypt_Stalker; repo, package and data folder still use SC Co-Pilot / `sc_copilot` /
+`SC-CoPilot`) is an unofficial, single-user, local-first Windows
 desktop companion for Star Citizen. It is a PySide6 (Qt) app backed by local SQLite, a local Ollama model for
 chat, optional faster-whisper / Windows System.Speech voice, and a set of deterministic offline advisors
 (ships, loadouts, missions, trade, fuel, inventory, crafting, etc.) driven by slash commands.
 
 Current scope is the **personal-only preview** (see `docs/PERSONAL-RELEASE-REVIEW.md`): peer sharing, network
 listeners, game endpoint probes, direct game telemetry, overlays and game input execution are retired. Do not
-reintroduce them without an explicit request.
+reintroduce them without an explicit request. The retired list is being re-reviewed now that CIG publishes an
+official local telemetry API for 5.0 (gRPC `127.0.0.1:2942`, passphrase auth, rate-limited action API; acceptable
+use bans gameplay automation). Any work there needs the owner's go-ahead and a `source_security.py` policy change,
+since `grpc` channels are currently banned.
+
+## Naming
+
+- User-facing name is **Nexus**: window title, header, assistant persona (`core.py`, `conversation_intent.py`),
+  exe `Nexus.exe`, installer `Nexus-Setup-<version>.exe`.
+- Keep `AppId=SC-CoPilot-AI`, the install dir and the `SC-CoPilot` data dir unchanged so upgrades keep user data.
+  The installer deletes the old `SC-CoPilot.exe` / `Krypt_Stalker.exe` and shortcuts.
 
 ## Layout
 
@@ -56,7 +67,7 @@ python -m compileall -q sc_copilot tests scripts launch.py
   `.github/build-request.txt` or the workflow. To request a Windows build with a change, append a short
   one-line test note to `.github/build-request.txt` (existing convention in every feature commit).
 - CI: compileall, `pip check`, full tests with Qt, `source_security.py`, `pip-audit --strict` + SBOM,
-  PyInstaller (`Krypt_Stalker`), frozen smoke test, Inno Setup compile, install/uninstall and cross-version
+  PyInstaller (`Nexus`), frozen smoke test, Inno Setup compile, install/uninstall and cross-version
   upgrade verification, benchmarks, acceptance packet, artifact manifest.
 - If you add or rename a top-level tab, update the expected tab list in `launch.py` (smoke test) too.
 - If you bump `VERSION` in `sc_copilot/release.py`, the installer output name must still match.

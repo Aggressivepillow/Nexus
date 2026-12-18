@@ -174,7 +174,7 @@ class Window(QWidget):
         self.closing=False
         self.shutdown_timer=QTimer(self);self.shutdown_timer.setSingleShot(True);self.shutdown_timer.timeout.connect(self.close)
         self.foreground_callback=None
-        self.setWindowTitle('Krypt_Stalker | '+VERSION+' preview')
+        self.setWindowTitle('Nexus | '+VERSION+' preview')
         self.resize(980,720)
         self.kb = Knowledge(DATA/'knowledge.sqlite')
         self.watcher = None
@@ -236,7 +236,7 @@ class Window(QWidget):
         self.base_style=stylesheet(13)
         self.setStyleSheet(self.base_style)
         layout = QVBoxLayout(self)
-        header=QLabel('KRYPT_STALKER     ·     LOCAL OPERATIONS'); header.setStyleSheet('font-size:22px; font-weight:bold; color:#c6b1e4;'); layout.addWidget(header)
+        header=QLabel('NEXUS     ·     LOCAL OPERATIONS'); header.setStyleSheet('font-size:22px; font-weight:bold; color:#c6b1e4;'); layout.addWidget(header)
         layout.addWidget(QLabel('Unofficial fan project • Read-only game integration • Local AI'))
         self.status = QLabel(self.context); self.status.setWordWrap(True); layout.addWidget(self.status)
         self.live_deck_status=QLabel('Experimental telemetry disabled.');self.live_deck_status.setWordWrap(True);layout.addWidget(self.live_deck_status)

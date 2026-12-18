@@ -1,4 +1,4 @@
-# Krypt_Stalker 0.8.1 — personal release review
+# Nexus (formerly Krypt_Stalker) 0.8.1 — personal release review
 
 Scope: one Windows user, no account service, no peer transfer, no external LLM selected by the application. Public Wiki/UEX/GitHub requests and explicit trusted HTTPS snapshot download remain possible. No direct game integration. Historical documents and original 95-item feature classifications are retained for traceability, not claims about the current runtime.
 

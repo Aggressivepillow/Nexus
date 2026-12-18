@@ -8,7 +8,7 @@ from sc_copilot.prompt_boundary import untrusted
 
 class ResponsePathTests(unittest.TestCase):
     def test_social_replies_need_no_database(self):
-        for question in ('Thanks!', 'Thank you Krypt_Stalker.', 'Hello!', 'Who are you?'):
+        for question in ('Thanks!', 'Thank you Nexus.', 'Thank you Krypt_Stalker.', 'Hello!', 'Who are you?'):
             self.assertTrue(answer(question,None,None))
 
     def test_single_evidence_pass_and_player_context(self):

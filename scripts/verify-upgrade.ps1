@@ -5,7 +5,7 @@ if ($env:GITHUB_ACTIONS -ne 'true' -or -not $env:RUNNER_TEMP) { throw 'CI only.'
 python -m scripts.historical_installer $PriorRoot
 if ($LASTEXITCODE -ne 0) { throw 'Historical installer verification failed.' }
 $prior = @(Get-Item -LiteralPath (Join-Path $PriorRoot 'installer/SC-CoPilot-Setup-0.8.0.exe'))
-$current = @(Get-ChildItem 'dist/installer/Krypt_Stalker-Setup-*.exe')
+$current = @(Get-ChildItem 'dist/installer/Nexus-Setup-*.exe')
 if ($prior.Count -ne 1 -or $current.Count -ne 1) { throw 'Expected one installer per build.' }
 if ((Get-FileHash $prior[0].FullName).Hash -eq (Get-FileHash $current[0].FullName).Hash) { throw 'Expected distinct binaries.' }
 function Invoke-Checked {
@@ -22,7 +22,7 @@ $nonce=[Guid]::NewGuid().ToString('N')
 $target=Join-Path $env:RUNNER_TEMP ('sc-copilot-upgrade-install-'+$nonce)
 $data=Join-Path $env:RUNNER_TEMP ('sc-copilot-upgrade-data-'+$nonce)
 $oldExe=Join-Path $target 'SC-CoPilot.exe'
-$exe=Join-Path $target 'Krypt_Stalker.exe'
+$exe=Join-Path $target 'Nexus.exe'
 $uninstall=Join-Path $target 'unins000.exe'
 $argsInstall='/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR="'+$target+'"'
 $previousData=$env:SC_COPILOT_DATA
@@ -42,7 +42,7 @@ try {
     Invoke-Checked -File $current[0].FullName -Arguments $argsInstall
     if ((Test-Path -LiteralPath $oldExe) -or !(Test-Path -LiteralPath $exe)) {throw 'Legacy executable was not migrated.'}
     if ((Get-FileHash $exe).Hash -eq $oldHash) {throw 'Executable was not replaced.'}
-    python -m scripts.installed_payload 'dist/Krypt_Stalker' $target
+    python -m scripts.installed_payload 'dist/Nexus' $target
     if ($LASTEXITCODE -ne 0) { throw 'Upgraded payload verification failed.' }
     $env:SC_COPILOT_UPGRADE_SMOKE='1'
     Write-Host 'Checking successor against isolated synthetic fixture.'

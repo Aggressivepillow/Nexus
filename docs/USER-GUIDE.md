@@ -1,10 +1,10 @@
-# Star Citizen Co-Pilot AI — desktop preview user guide
+# Nexus — desktop preview user guide
 
 This unofficial Windows preview is a local companion, not an in-game HUD or verified sensor interface. Use the newest successful artifact only after deciding to begin acceptance testing. The current development source may be newer than the compiled preview.
 
 ## Setup and first launch
 
-1. Open the successful GitHub Actions run matching the intended commit, download the preview artifact, extract it, verify the installer SHA-256 using `Get-FileHash -Algorithm SHA256 .\Krypt_Stalker-Setup-0.8.0.exe` in the installer folder, and compare with the trusted run's `SHA256SUMS.txt`. The preview is unsigned; a hash is not a publisher signature. Keep Windows security protections enabled.
+1. Open the successful GitHub Actions run matching the intended commit, download the preview artifact, extract it, verify the installer SHA-256 using `Get-FileHash -Algorithm SHA256 .\Nexus-Setup-<version>.exe` in the installer folder, and compare with the trusted run's `SHA256SUMS.txt`. The preview is unsigned; a hash is not a publisher signature. Keep Windows security protections enabled.
 2. Install as a standard Windows user. Open the Start menu shortcut. Go to Diagnostics > Guided setup / readiness checklist. The installer includes the application Python runtime but not Ollama, model weights or the original knowledge ZIP.
 3. For an empty installation, select Diagnostics > Acquire initial knowledge / refresh (internet). Confirm the request; validated ship, location, mission, six equipment categories and creature/NPC indexes are committed independently. Review the final report and rerun if necessary. This is partial coverage, not the full legacy archive. Alternatively, import your original `Star_Citizen_AI_KnowledgeBase.zip` with Diagnostics > Import verified knowledge update and its trusted SHA-256. The original snapshot should yield 19,139 records. The snapshot version is not guaranteed current. Use a backup before full replacement; a full import invalidates category rollback history.
 4. In Settings choose `offline` performance to use deterministic advisors without a model; Save settings. For conversational AI, install Ollama separately from its official source, review the model setup command and download a supported local model yourself (default `ollama pull qwen2.5:3b`). Start Ollama, choose Light, save and select Diagnostics > Check selected local model. Availability does not prove inference quality. Start without optional model tools or older-memory retrieval.
@@ -350,10 +350,10 @@ Settings sections now organize related fields into two side-by-side stacks on wi
 The desktop now uses a muted charcoal and lilac palette with off-white text, distinct hover/selection/focus states, and visible scrollbars and diagnostic splitter. The in-app text size remains adjustable. Native Windows window chrome and system dialogs can retain OS colors. Contrast checks cover the core text/background color pairs; physical visual comfort is not established by CI.
 
 
-## Persistent knowledge synchronization (Krypt_Stalker)
+## Persistent knowledge synchronization
 Diagnostics > Enable persistent automatic knowledge sync authorizes public Wiki and UEX requests across restarts. Disable to revoke. The app processes one target while visible and idle, with a five-minute gap, a one-hour gap after a full cycle, and provider cooldowns. The cursor persists. Each cycle covers ships, locations, missions, creature/NPC archive indexes, all 12 documented player-relevant item groups (including shop relationships), three metadata indexes, bounded lore/commodity detail batches, and a rotating market batch. Coverage is not guaranteed; inspect diagnostics for failed targets. No requests when closed, hidden, or monitoring gameplay. Existing local records are retained; rollback history is bounded. No full gameplay guide or authoritative live server coverage is claimed.
 
-The installer retains the existing application ID, install directory, and local data directory for upgrade compatibility. It removes the old executable and replaces it with Krypt_Stalker.exe. Diagnostics > Review acquired patch-note references lists locally indexed title matches and indicates whether detail content has been acquired; it does not certify current official patch notes.
+The installer retains the existing application ID, install directory, and local data directory for upgrade compatibility. It removes the old executable and replaces it with Nexus.exe (formerly Krypt_Stalker.exe). Diagnostics > Review acquired patch-note references lists locally indexed title matches and indicates whether detail content has been acquired; it does not certify current official patch notes.
 
 Automatic detail acquisition rotates past failed batches and revisits missing IDs. Diagnostics reports target progress and local lore detail coverage. Conversational results without a selected observed-build match explicitly warn that local records may be historical. No authoritative live-game verification is implied.
 
@@ -438,8 +438,53 @@ An explicitly enabled background wake conversation may open one eight-second fol
 
 
 ### Personal-only edition (supersedes earlier crew sharing instructions)
-Krypt_Stalker is a single-user companion. Peer identity, LAN send/listen, recurring crew synchronization, encrypted and plaintext crew-board exchange, and remote reporting are removed. Local manually declared crew roles, readiness and objectives remain personal planning records. Existing databases and backups are not erased automatically; old peer records are ignored. Local Ollama and public game-knowledge refreshes remain available. Earlier documentation about peer sharing is historical, not supported functionality.
+Nexus is a single-user companion. Peer identity, LAN send/listen, recurring crew synchronization, encrypted and plaintext crew-board exchange, and remote reporting are removed. Local manually declared crew roles, readiness and objectives remain personal planning records. Existing databases and backups are not erased automatically; old peer records are ignored. Local Ollama and public game-knowledge refreshes remain available. Earlier documentation about peer sharing is historical, not supported functionality.
 
 
 ### Mouse-wheel navigation (0.8.2)
 Scrolling over a closed dropdown, numeric input or slider scrolls the surrounding form instead of changing the setting, even when that setting already has focus. Click to select or edit values; opened dropdown lists, diagnostic text, tables and normal page scrolling retain their usual behavior.
+
+
+## Recently added features (moved from the README)
+
+### Achievements and sounds
+
+Open **Operations → Achievements and sounds** to see progress, preview both effects and adjust their volume. The achievement chime starts enabled and the short kill sound starts muted. Achievement counts and sound settings persist in the local achievements.sqlite3 database. Successful player-reported missions, positive profits on successful contracts and confirmed direct trips count. On first use, up to 1,000 retained mission records are credited silently. Repeated records do not earn duplicate awards.
+
+Kill tracking is opt-in for each session. Enter your exact character handle, choose the current Game.log, and leave Nexus running. The panel can be closed. Tracking starts at the end of the file and counts new timestamped Actor Death records naming you as killer. It ignores self-kills, unrelated deaths and duplicate events. A game build that omits those records cannot provide kill feedback. Select the file again after rotation. A burst of kills in one poll plays one hit sound. The tracker retains event hashes and counts, with no raw log lines, file path or handle saved. Stop in the panel or enable private mode to end tracking.
+
+### Flight warnings and incident review
+
+Open **Operations → Flight warnings and incident review**. Test Geiger ticks without a game connection. For actual readings, run the [SC Telemetry Deck web app](https://github.com/Sokren/sc-telemetry-deck) on the same PC with its game feed working. Use an external **Read** token with character, ship and raw telemetry permissions. Paste it only into the masked field. The app uses GET on the fixed loopback web API, keeps the token in memory for this session and disconnects on close or private mode. Never enter an admin token or game password.
+
+- Enable speech in the panel for spoken callouts. Voice capture, wake listening or busy speech may suppress audio. Text remains available. No overlay.
+- Radar altitude is assumed to be meters. Terrain closure includes changing ground elevation. Descending callouts cross 500, 200, 100, 50, 30, 20, 10 and 5 m. Below 100 m, check gear unless deployment is confirmed. Sink warning starts at 8 m/s below 150 m. Pull up takes priority at 5 m/s or more with at most three seconds of clearance. These are experimental game cues. Verify instrument units in your build.
+- Positive ambient radiation triggers a relative click rate. Absent data means unknown. No real-world dose conversion.
+- Enter the exact character handle and select a Game.log or crash log. Review covers the last 8 MiB and displays up to 40 structured markers. A registration marker is historical. Client failures and character deaths are separate. Closing the panel clears the report. No automatic monitoring, log uploads or new files containing personal history.
+
+
+### Local AI configuration
+
+In **Settings → Local AI**, use **Refresh installed models** to read the local Ollama inventory (no download or inference). Select a listed model or type its exact identifier, then save. Manual selection does not override managed gameplay/desktop model admission. Cloud-labelled model names are excluded; disable Ollama cloud features separately because an installed name alone cannot attest the server configuration.
+
+The context and reply-token ceilings default to the selected performance profile. A smaller ceiling and temperature (0–100%, default 20% / 0.20) can be saved for typed and voice conversations. These settings cannot increase an admitted context/output budget or override knowledge-only and resource guard modes. Smaller contexts can omit optional evidence, and an overly small reply cap can truncate responses. Synthetic diagnostics and structured drafts keep their standard test/task budgets. No GPU placement is inferred from these values.
+
+### Installed-model fit recommendations
+
+In **Settings → Local AI**, select **Review installed model fit** to compare the current installed model sizes, effective context caps, and estimated RAM and selected GPU headroom after reservations. Results open in Diagnostics and use the unsaved draft settings. Managed gameplay and desktop recommendations use the same admission rules as the runtime, including pressure and the selected profile maximum. Existing resident models prevent a fresh recommendation until released. Custom installed models can be estimated for manual use but are not added to the managed allowlist.
+
+The estimate is a file-size heuristic: at least the previous tier floor and a 2 GiB margin, increasing to 3–4 GiB at 12K–16K context. Actual allocation depends on model architecture, KV cache, quantization and server settings. The report does not measure allocation, pool GPU memory, load or download a model, or save preferences. Memory fit does not establish model speed or answer quality.
+
+### AI latency and guarded benchmarking
+
+In **Diagnostics**, enable **Track final AI request timings** to collect up to 120 in-memory observations of typed and voice model requests. **Show session AI latency summary** displays median request and preparation-to-model-completion times, model load, prompt evaluation, generation and generated tokens per second where the local server reports them. Failed attempts are counted separately, and missing metrics remain unknown. Private mode, disabling tracking, clearing the history or exiting invalidates in-flight observations; no request or response text, timestamp, database record or automatic upload is added.
+
+Use **Benchmark admitted 3B / 7B / 14B / 32B models** from the Dashboard outside gameplay, with Ollama cloud disabled and no other inference clients. The benchmark uses the draft desktop resource reservations, profile maximum, context and output ceilings, and checks headroom and residency before each synthetic request. It requests release after each request and stops if idle cannot be confirmed. The fastest observed candidate must pass all four small synthetic exact-format checks; this is not a general accuracy, FPS or speed prediction. No automatic settings change or model download occurs. Measure on the actual PC before changing runtime limits.
+
+### Hardware selection and resource visibility
+
+In **Settings → Hardware**, refresh the Windows hardware readings to list each dedicated-memory adapter by name and DXGI LUID, with reported dedicated VRAM usage, physical capacity, estimated free memory, and busiest engine. Select the intended AI adapter deliberately; this updates the draft LUID and detected capacity but leaves memory reservations intact. Selection is not a change to Ollama device affinity. Verify local-only server configuration and device placement independently, recheck after reboot, then save.
+
+For dual-GPU gameplay, the hardware budget displays the draft RAM and selected-GPU headroom after configured reservations. The managed gameplay ceiling never exceeds Balanced or four CPU threads (two under CPU pressure), and actual admission may be lower or offline. Manual workload does not enforce managed limits. The optional session-only 30-second resource monitor updates the same cards when idle; no counters are invented, and a failed sample or missing reading is marked unavailable. GPU metering is system-wide, not proof of model placement or per-process usage. Use the explicit allocation probe outside gameplay to gather evidence before marking placement verified.
+
+
