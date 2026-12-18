@@ -40,7 +40,6 @@ action confirmed by the user. It needs a narrow `source_security.py` exception, 
 | `docs/` | Feature specs, acceptance matrix, release gates, threat model, user guide. |
 | `scripts/` | Release tooling: `source_security.py`, `artifact_manifest.py`, `acceptance_packet.py`, install/upgrade verifiers. |
 | `installer/SC-CoPilot.iss` | Inno Setup per-user installer. |
-| `legacy/` | Original prototype. Isolated, unsupported, never imported by `sc_copilot`. Don't edit or depend on it. |
 
 ## Commands
 

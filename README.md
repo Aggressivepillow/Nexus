@@ -102,7 +102,7 @@ test, the Inno Setup installer and an upgrade check. It runs on manual dispatch 
 - [Technical review](docs/TECHNICAL-REVIEW.md)
 - [Historical phase notes](docs/PHASE-NOTES.md)
 
-`legacy/` holds the original prototype scripts for reference. They are not packaged, imported or supported.
+The original prototype scripts (`legacy/`) were removed in December 2026 and remain in git history.
 
 Data references: [Star Citizen Wiki API](https://api.star-citizen.wiki/developers),
 [UEX API](https://uexcorp.space/api/documentation/id/get_commodities_prices/).
