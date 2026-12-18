@@ -135,7 +135,17 @@ def recommendation_report(owner,ledger,now,private=False):
         return 'A mission record is active. Close or abandon it before choosing the next mission.'
     try:
         profile=store_for(ledger).load(ship)
-        report=recommend(ledger.records(ship),profile)
+        from .installed_loadout import load
+        from .mission_gear import review
+        row, gaps = load(ledger, ship)
+        notes = review(getattr(owner, 'kb', None), ship, profile.supported, row, gaps)
+        available = tuple(role for role in profile.supported if role not in gaps)
+        preferred = tuple(role for role in profile.preferred if role in available)
+        if profile.supported and not available:
+            report = 'No recommendation. All supported professions have missing equipment.'
+        else:
+            report = recommend(ledger.records(ship), Preferences(available, preferred, profile.goal))
+        report = '\n'.join([*notes, report])
     except (OSError,ValueError) as exc:
         return str(exc)
     store=owner.manual_awareness

@@ -92,9 +92,11 @@ def open_comparison(parent):
     if not ship:
         QMessageBox.information(parent, title, 'Select a named HUD ship first.')
         return
+    from .installed_loadout import load, open_loadout
     ledger = ledger_for(owner)
     try:
         kinds = store_for(ledger).load(ship).supported
+        _, gaps = load(ledger, ship)
     except (OSError, ValueError) as exc:
         QMessageBox.warning(parent, title, str(exc))
         return
@@ -120,7 +122,6 @@ def open_comparison(parent):
     note.setTextFormat(Qt.TextFormat.PlainText)
     note.setWordWrap(True)
     grid.addWidget(note, 0, 0, 1, 3)
-    from .installed_loadout import open_loadout
     gear = QPushButton('Review installed loadout')
     gear.setAutoDefault(False)
     gear.clicked.connect(lambda: open_loadout(dialog, owner, ship))
@@ -166,7 +167,11 @@ def open_comparison(parent):
         equipment.setAccessibleName(name + ' equipment')
         equipment.addItems(('Unconfirmed', 'Ready or unnecessary', 'Missing'))
         equipment.currentIndexChanged.connect(result.clear)
-        kind.currentIndexChanged.connect(lambda index, box=equipment: box.setCurrentIndex(0))
+        def reset_equipment(role, box=equipment):
+            box.setCurrentText('Missing' if role in gaps else 'Unconfirmed')
+            box.setToolTip('Reported missing · ' + gaps[role] if role in gaps else '')
+        kind.currentTextChanged.connect(reset_equipment)
+        reset_equipment(kind.currentText())
         grid.addWidget(equipment, 14, col)
         columns.append((kind, fields, equipment))
 
