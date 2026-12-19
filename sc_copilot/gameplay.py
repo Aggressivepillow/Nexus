@@ -165,6 +165,9 @@ def command(kb, question):
     if verb=='/planner-help':
         from .planner_catalog import help_text
         return help_text(tail.strip())
+    if verb in ('/remind','/reminders','/remind-cancel','/remind-clear'):
+        from .timed_reminders import handle,shared
+        return handle(shared(),question.strip())
     try:
         if verb=='/material-discovery':
             from .material_discovery import report

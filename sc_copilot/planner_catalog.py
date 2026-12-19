@@ -87,6 +87,8 @@ ENTRIES = (
     Entry('Review location concern', '/threats', 'Aberdeen', 'Crew & player records', 'Local advisor'),
     Entry('Record component condition', '/condition-set', 'Gladius | Cooler | 90 | 50', 'Crew & player records', 'Changes local records'),
     Entry('Maintenance reminders', '/maintenance', 'Gladius', 'Crew & player records', 'Local advisor'),
+    Entry('Set a spoken reminder', '/remind', '20m check refinery', 'Crew & player records', 'Changes local records'),
+    Entry('List spoken reminders', '/reminders', '', 'Crew & player records', 'Local advisor'),
     Entry('Record crew readiness', '/crew-ready', 'Pilot | ready', 'Crew & player records', 'Changes local records'),
     Entry('Crew readiness board', '/crew-board', '', 'Crew & player records', 'Local advisor'),
     Entry('Combined route earnings', '/trip-estimate', 'Aberdeen | Hurston | 10000 | 1000 | 500 | 30', 'Trading & procurement', 'Local advisor'),

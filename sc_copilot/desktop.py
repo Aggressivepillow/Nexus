@@ -310,6 +310,12 @@ class Window(QWidget):
         from .notice_policy import NoticeSpeechGate
         self.notice_speech_gate=NoticeSpeechGate()
         self.local_reminders.toggled.connect(self.toggle_local_reminders)
+        # Player-requested timed reminders ("remind me in 20 minutes to check my refinery"): text + speech only, never game input.
+        from .timed_reminders import shared as shared_reminders
+        self.speak_timed_reminders=QCheckBox('Speak voice reminders when due');self.speak_timed_reminders.setChecked(True);ol.addWidget(self.speak_timed_reminders)
+        button(ol,'Show voice reminders',lambda:self.show_reply(self.timed_reminder_command('/reminders')))
+        self.timed_reminders=shared_reminders(DATA/'reminders.json',default=True);self.timed_reminder_speech=[]
+        self.timed_reminder_timer=QTimer(self);self.timed_reminder_timer.setInterval(1000);self.timed_reminder_timer.timeout.connect(self.check_timed_reminders);self.timed_reminder_timer.start()
         from .manual_awareness import ManualAwareness,load_limits
         from .hud_history import HudHistory, show_history
         self.ship_status=None
@@ -1411,6 +1417,39 @@ class Window(QWidget):
     def telemetry_finished(self,text):
         # A rejected passphrase must be pasted again; a stale one is never retried.
         if 'rejected the passphrase' in text:self.telemetry_passphrase=None
+
+    def timed_reminder_command(self,text):
+        """Typed or spoken reminder requests (set, list, cancel, clear). Returns a reply, or None if not about reminders."""
+        from .timed_reminders import handle
+        return handle(self.timed_reminders,text)
+
+    def check_timed_reminders(self):
+        """1-second tick: show due reminders at once, then speak them when voice is idle (kept up to 2 minutes)."""
+        if self.closing:return
+        from .timed_reminders import announcement
+        late=self.timed_reminders.missed;self.timed_reminders.missed=[]
+        due=[(r,True) for r in late]+[(r,False) for r in self.timed_reminders.due()]
+        now=time.monotonic()
+        for reminder,was_late in due:
+            text=announcement(reminder,was_late)
+            self.output.appendPlainText('\n'+text)
+            if self.tray is not None and self.tray_alerts.isChecked():self.tray.showMessage('Nexus reminder',text)
+            if self.speak_timed_reminders.isChecked():self.timed_reminder_speech.append((text,now+120))
+        self.timed_reminder_speech=[item for item in self.timed_reminder_speech if item[1]>now]
+        if not self.timed_reminder_speech or not self.speak_timed_reminders.isChecked():return
+        # The player asked for these, so the 30 s notice cooldown and a draft in the box don't block them,
+        # but they never talk over a recording, a transcription, a live conversation or other speech.
+        from .notice_policy import may_speak
+        listening_only=self.wake_armed and self.recorder.stream is None and not self.wake_capture and self.wake_trial is None
+        if not may_speak(enabled=True,visible=True,busy=False,recording=self.recorder.stream is not None,
+                         transcribing=self.voice_worker is not None,wake=self.wake_armed and not listening_only,
+                         conversation=self.followup_pending or self.background_capture,
+                         speech=self.speech.state()!=QProcess.ProcessState.NotRunning or bool(self.neural and self.neural.active),
+                         dialogue=bool(self.dialogue_queue)):return
+        # Pause a wake listener that is only waiting for the phrase; co-pilot mode re-arms it after speech ends.
+        if listening_only and not self.stop_wake():return
+        texts=[t for t,_ in self.timed_reminder_speech];self.timed_reminder_speech=[]
+        self.speak(' '.join(texts[:3])+(f' {len(texts)-3} more reminders are in the text output.' if len(texts)>3 else ''))
 
     def game_action_command(self,text,origin):
         """Typed or spoken action requests only. Returns a reply, or None if the text is not an action request."""
@@ -3025,7 +3064,8 @@ class Window(QWidget):
         previous=self.followup_capture_question;self.followup_capture_question=None
         if origin=='followup' and not question_allowed(text):return
         if origin!='followup' and not self.closing and self.background_authorized(origin):
-            action_reply=self.game_action_command(text,'voice')
+            action_reply=self.timed_reminder_command(text)
+            if action_reply is None:action_reply=self.game_action_command(text,'voice')
             if action_reply is None:action_reply=self.chat_action(text,'voice')
             if action_reply is None:
                 routed=self.copilot_route(text,'voice')
@@ -3479,7 +3519,8 @@ class Window(QWidget):
         q=self.live_trade_command(self.question.text().strip())
         if not q: return
         from .game_input_policy import preview
-        command_preview=self.game_action_command(q,'typed')
+        command_preview=self.timed_reminder_command(q)
+        if command_preview is None:command_preview=self.game_action_command(q,'typed')
         if command_preview is None:command_preview=self.chat_action(q,'typed')
         if command_preview is None:
             routed=self.copilot_route(q)
@@ -3703,7 +3744,7 @@ class Window(QWidget):
             self.setEnabled(False)
             for timer in (self.transition_timer,self.resource_timer,self.integrity_timer,self.delta_timer,
                           self.acquisition_timer,self.knowledge_sync_timer,self.release_timer,self.market_timer,self.trade_alert_timer,self.price_alert_timer,
-                          self.reminder_timer,self.patch_timer,self.live_timer):
+                          self.reminder_timer,self.patch_timer,self.live_timer,self.timed_reminder_timer):
                 timer.stop()
             self.pending_delta=None;self.pending_acquisition=None;self.acquisition_repeat=0
             self.market_schedule=None;self.market_cursor=0

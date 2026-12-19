@@ -88,6 +88,10 @@ against the run's `SHA256SUMS.txt`. The installer is per-user and keeps your exi
 `/mining 1`, `/salvage 2`, `/trade 100 | 50000 | 100 | 200 | 500`, `/hangar-add Gladius | Area18`, `/hangar`,
 `/inventory-set Medpen | 5`, `/inventory`, `/route Aberdeen | Hurston`, `/profile`, `/prices Gold`.
 
+Voice reminders: say or type "remind me in 20 minutes to check my refinery" (or `/remind 20m check refinery`,
+`/reminders`, `/remind-cancel 1`). Nexus shows and speaks the reminder when it is due, and keeps it across a
+restart. See [Voice reminders](docs/USER-GUIDE.md#voice-reminders).
+
 `/prices` makes an explicit request to the public UEX API. All other commands use local data. Snapshot values are
 versioned, not verified current. Fit reports don't certify compatibility, mission suggestions don't certify
 availability, and prices don't guarantee stock.
