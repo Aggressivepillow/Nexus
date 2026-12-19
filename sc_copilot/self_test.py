@@ -34,6 +34,22 @@ PLAYTEST={'offline_commands':'P03','telemetry_stream':'P08','game_actions':'P14'
           'report_redaction':'P31','chat_round_trip':'P32'}
 
 
+def unexpected(exc):
+    """An unexpected error, with enough to find it: type, message and where it was raised (file name, function, line).
+    Only the file's base name is kept; the report scrubber removes any path left in the message."""
+    import traceback
+    frames=traceback.extract_tb(exc.__traceback__) if exc.__traceback__ else []
+    where=''
+    if frames:
+        last=frames[-1];where=f' (in {Path(last.filename).name}:{last.lineno}, {last.name}'
+        ours=[f for f in frames if 'sc_copilot' in f.filename.replace('\\','/')]
+        if ours and ours[-1] is not last:where+=f'; called from {Path(ours[-1].filename).name}:{ours[-1].lineno}'
+        where+=')'
+    message=str(exc).replace('\n',' ').strip()[:200]
+    if any(c in message for c in '/\\') or '@' in message:message=''   # could be a path or account: leave it out
+    return f'{type(exc).__name__}'+(f': {message}' if message else '')+where+'.'
+
+
 @dataclass
 class Inputs:
     """Everything the checks need, captured on the UI thread before the test starts."""
@@ -90,7 +106,7 @@ class Runner:
         except Warn as exc:status,detail='warn',str(exc)
         except Exception as exc:  # one broken check must not stop the rest
             status,detail='fail',(str(exc) if isinstance(exc,(AssertionError,ValueError,ConnectionError)) and str(exc) else
-                                  f'{type(exc).__name__}.')
+                                  unexpected(exc))
         self.results.append(Result(id,title,status,round(perf_counter()-started,3),str(detail)[:DETAIL_LIMIT],data))
 
     def run(self):

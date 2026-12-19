@@ -83,7 +83,7 @@ class LocalChecksTests(Base):
     def test_one_crashing_check_does_not_stop_the_rest(self):
         r=self.runner()
         with patch.object(self_test.Runner,'knowledge',side_effect=RuntimeError('C:\\secret\\path')):results=r.run()
-        self.assertEqual(results[1].status,'fail');self.assertEqual(results[1].detail,'RuntimeError.')
+        self.assertEqual(results[1].status,'fail');self.assertTrue(results[1].detail.startswith('RuntimeError (in '),results[1].detail);self.assertNotIn('secret',results[1].detail)
         self.assertEqual(len(results),13)
 
     def test_cancel_skips_remaining_checks(self):
@@ -292,6 +292,15 @@ class DesktopGlueTests(Base):
         from sc_copilot import self_test_qt
         values=self_test_qt.inputs(self.window())
         self.assertEqual(values.busy,('a question or background job',));self.assertEqual(values.volume,70);self.assertFalse(values.telemetry_connected)
+
+    def test_unexpected_error_names_type_message_and_place(self):
+        from sc_copilot import self_test
+        def inner():raise TypeError("open() got an unexpected keyword argument 'metadata_errors'")
+        try:inner()
+        except TypeError as exc:text=self_test.unexpected(exc)
+        self.assertTrue(text.startswith("TypeError: open() got an unexpected keyword argument 'metadata_errors' (in test_self_test.py:"),text)
+        self.assertIn(', inner)',text);self.assertNotIn('/',text.split('(in ')[1])
+        self.assertEqual(self_test.unexpected(KeyError()),'KeyError.')
 
     def test_report_records_live_voice_session(self):
         from PySide6.QtWidgets import QCheckBox,QPushButton
