@@ -6,7 +6,7 @@ PERSONAS = {'balanced': 'Clear, friendly and practical.', 'military': 'Concise t
 PERSONAS.update({'abathur':'Clipped analytical science-fiction delivery, original wording.', 'cyberpunk':'Neon-noir technical tone, original wording.', 'casual':'Relaxed conversational delivery.', 'engineer':'Practical engineering specialist.', 'veteran':'Experienced pilot, restrained and practical.', 'netrunner':'Technical operations specialist, original wording.'})
 TRAITS = {'formality','humor','verbosity','confidence','role'}
 PROFILES = {'light': (4096, 350, '0'), 'balanced': (8192, 650, '1m'), 'quality': (12288, 1000, '3m'), 'deep': (16384, 1500, '3m'), 'offline': (0, 0, '0')}
-FIELDS = {'ship': 100, 'location': 100, 'goal': 300, 'persona': 20, 'performance': 20, 'explore': 3, 'tools':3, 'memory':3, 'semantic':3, 'adaptive':3, 'vector':3, 'gpu_guard':3, 'private':3, 'workload':8, 'ram_reserve':3, 'vram_reserve':3, 'vram_total':3, 'gpu_adapter':64, 'cpu_threads':2, 'gpu_layers':3, 'hybrid':3, 'gpu_bound':3, 'speech_verbosity':20, **{k:20 for k in TRAITS}}
+FIELDS = {'ship': 100, 'location': 100, 'goal': 300, 'persona': 20, 'performance': 20, 'explore': 3, 'tools':3, 'memory':3, 'semantic':3, 'adaptive':3, 'vector':3, 'gpu_guard':3, 'private':3, 'workload':8, 'ram_reserve':3, 'vram_reserve':3, 'vram_total':3, 'gpu_adapter':64, 'cpu_threads':2, 'gpu_layers':3, 'hybrid':3, 'gpu_bound':3, 'speech_verbosity':20, 'ai_gpu':10, **{k:20 for k in TRAITS}}
 
 
 from .inference_settings import DEFAULTS as INFERENCE_DEFAULTS
@@ -31,6 +31,7 @@ def preferences(kb, key=None, value=None):
                 if key=='role' and value and value not in ('pilot','engineer','gunner','medic','trader','explorer'): raise ValueError('Choose a supported role.')
                 if key=='performance' and value and value not in PROFILES: raise ValueError('Unknown performance mode.')
                 if key=='workload' and value and value not in ('manual','gameplay','desktop'):raise ValueError('Choose manual, gameplay or desktop.')
+                if key=='ai_gpu' and value and value not in ('shared','dedicated'):raise ValueError('Choose shared or dedicated.')
                 ranges={'ram_reserve':(2,128),'vram_reserve':(0,96),'vram_total':(1,128),'cpu_threads':(1,32),'gpu_layers':(-1,128)}
                 if key in ranges and value:
                     lo,hi=ranges[key]

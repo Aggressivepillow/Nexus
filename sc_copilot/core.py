@@ -100,6 +100,7 @@ def validate_local_model(model):
 
 
 THINKING_ONLY='Model used its reply budget on reasoning'
+DEDICATED_KEEP_ALIVE='30m'
 THINK_BLOCK=re.compile(r'\A\s*<think>.*?(?:</think>|\Z)',re.S)
 
 
@@ -436,10 +437,13 @@ def answer(question, knowledge, provider, context='', *, situation='', heads_up=
         from .intelligence import PROFILES
         selected=next((name for name,settings in PROFILES.items() if settings==provider.performance),'light')
         from .resources import system_cpu,cpu_cap,nvidia_gpus,gpu_cap
-        ram_mode=adaptive_mode(selected,available_memory_bytes())
-        effective=cpu_cap(ram_mode,system_cpu()) if ram_mode!='offline' else ram_mode
+        dedicated=profile.get('ai_gpu')=='dedicated'
+        available=available_memory_bytes()
+        # A model on its own GPU doesn't compete with the game for RAM or CPU; keep only the hard RAM floor.
+        ram_mode=('offline' if type(available) is int and available<2*1024**3 else selected) if dedicated else adaptive_mode(selected,available)
+        effective=cpu_cap(ram_mode,system_cpu()) if ram_mode!='offline' and not dedicated else ram_mode
         reason='available physical RAM' if effective==ram_mode else 'system CPU / available RAM'
-        if effective!='offline' and profile.get('gpu_guard')=='on':
+        if effective!='offline' and profile.get('gpu_guard')=='on' and not dedicated:
             gpu_mode=gpu_cap(effective,nvidia_gpus())
             if gpu_mode!=effective:reason+=' / NVIDIA GPU pressure'
             effective=gpu_mode
@@ -447,6 +451,10 @@ def answer(question, knowledge, provider, context='', *, situation='', heads_up=
             adaptive_notice=f'Resource guard: {selected} → {effective} for this request ({reason}).'
             provider=None if effective=='offline' else Ollama(provider.model,effective)
     if isinstance(provider,Ollama):provider=provider.configured(profile)
+    if isinstance(provider,Ollama) and profile.get('ai_gpu')=='dedicated' and not managed_notice:
+        # Its own GPU: keep the model loaded between questions instead of reloading it each time.
+        from copy import copy
+        provider=copy(provider);provider.performance=(*provider.performance[:2],DEDICATED_KEEP_ALIVE)
     from .sprint import model_evidence, relevant_history
     tool_results = '';advisor_blocks=[]
     recent = knowledge.recent_context() if provider is not None and profile.get('private')!='on' and not voice_followup else []

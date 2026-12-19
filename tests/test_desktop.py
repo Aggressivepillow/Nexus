@@ -380,12 +380,16 @@ class DesktopTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d, patch.object(desktop,'DATA',Path(d)):
             w=desktop.Window()
             sync=lambda op,cb=None:(cb or w.output.appendPlainText)(op()) or True
+            self.assertFalse(w.dedicated_gpu.isChecked())
+            seen=[]
+            def fake_check(model,dedicated=False):seen.append(dedicated);return ready
             missing=ai_setup.Check('qwen2.5:3b',running=True,steps=[(True,'Ollama is running.'),(False,'Download the model')])
             ready=ai_setup.Check('qwen2.5:3b',running=True,model_installed=True,steps=[(True,'qwen2.5:3b is installed.')])
             no=QMessageBox.StandardButton.No
             with patch.object(w,'run_job',side_effect=sync),patch('sc_copilot.desktop.QMessageBox.question',return_value=no) as ask:
-                with patch('sc_copilot.ai_setup.check',return_value=ready):
+                with patch('sc_copilot.ai_setup.check',side_effect=fake_check):
                     w.setup_local_ai(quiet=True);self.assertNotIn('Local AI setup',w.output.toPlainText())
+                    w.dedicated_gpu.setChecked(True);w.setup_local_ai(quiet=True);self.assertEqual(seen,[False,True])
                 with patch('sc_copilot.ai_setup.check',return_value=missing):
                     w.setup_local_ai(quiet=True);self.assertIn('Set up local AI walks you through',w.output.toPlainText())
                     with patch('sc_copilot.ai_setup.pull') as pull:

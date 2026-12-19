@@ -28,6 +28,17 @@ Nexus is laid out to sit on a monitor above or beside the game and be read with 
 - **Window placement** is saved when Nexus closes and restored next launch, including maximized state. If that monitor is no longer connected, Nexus opens on a connected screen instead of off-screen. On first launch it prefers a monitor above the primary (game) display.
 - Only the window rectangle, maximized flag and glance-view choice are stored, in `window.ini` in the data folder.
 
+## Running the AI on a second GPU
+
+If the game runs on one graphics card and Ollama on another (for example the game on an RX 9070 XT and the AI on an RX 6700 XT with 12 GB):
+
+1. Pin Ollama to the AI card. With AMD and Vulkan, set the Windows user variable `GGML_VK_VISIBLE_DEVICES` to that card's number (Ollama's server log lists each "inference compute" device), then restart Ollama from the tray. With NVIDIA use `CUDA_VISIBLE_DEVICES`. See [Ollama's GPU docs](https://docs.ollama.com/gpu).
+2. In Settings > Hardware, tick **AI runs on its own GPU**. Nexus then keeps the model loaded for 30 minutes between questions instead of reloading it, and the optional RAM/CPU protection no longer drops the model to Light while the game is busy (it still stops below 2 GiB free RAM). In the managed Gameplay policy, the system RAM reserve drops to at most 4 GiB, CPU load no longer caps the size, and Quality (14b) is allowed if the VRAM estimate for that card fits.
+3. In Settings > Local AI pick the model and profile. On 12 GB, `qwen2.5:7b` with Balanced (8K context, 650-token replies) has room to spare. `qwen2.5:14b` with Balanced fits but is close to the limit, and Quality (12K) may spill onto the CPU. Nexus sends its own context size, so Ollama's `OLLAMA_CONTEXT_LENGTH` doesn't change Nexus answers. **Reply token ceiling** under Local AI can lower the reply length; it can't go above the profile's.
+4. Run **Set up local AI**, ask one question, then run `ollama ps` in a terminal: PROCESSOR should say 100% GPU.
+
+Not tested on real hardware: Nexus can't see which GPU Ollama actually uses, so step 4 is the check.
+
 ## Co-pilot mode (hands-free)
 
 Press **Co-pilot mode** next to Glance view (or use the tray menu). After one confirmation it turns on, for this session only: the tray wake phrase (re-armed every 10 minutes until you turn the mode off), one follow-up question after a spoken answer, spoken replies and spoken alerts. Turning it off restores your previous voice settings and disarms the microphone. It needs a Whisper model folder (Settings > Voice) and the system tray; typed questions work without them.
