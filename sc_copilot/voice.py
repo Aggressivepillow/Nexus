@@ -58,6 +58,17 @@ def wav_bytes(pcm):
         f.setnchannels(1); f.setsampwidth(2); f.setframerate(RATE); f.writeframes(pcm)
     return out.getvalue()
 
+def model_audio(pcm):
+    """16 kHz mono int16 PCM as the float32 array faster-whisper takes directly.
+
+    Passing WAV bytes makes faster-whisper decode them with PyAV, and faster-whisper 1.2.1 calls
+    av.open(..., metadata_errors=...), which PyAV 19 rejects with a TypeError. An array skips PyAV entirely.
+    numpy always comes with faster-whisper; the WAV fallback only serves environments without it."""
+    data=wav_bytes(pcm)   # validates length and size
+    try:import numpy as np
+    except ImportError:return io.BytesIO(data)
+    return np.frombuffer(pcm,dtype='<i2').astype(np.float32)/32768.0
+
 class Transcriber:
     def __init__(self):
         self.model = None; self.path = None; self.threads = None
@@ -79,7 +90,7 @@ class Transcriber:
         from .voice_vocabulary import hint_text
         hints=hint_text(vocabulary)
         options={'hotwords':hints} if hints else {}
-        segments, _ = self.model.transcribe(io.BytesIO(wav_bytes(pcm)), beam_size=1, language='en', condition_on_previous_text=False, vad_filter=True, **options)
+        segments, _ = self.model.transcribe(model_audio(pcm), beam_size=1, language='en', condition_on_previous_text=False, vad_filter=True, **options)
         # Bound text while consuming the generator, even for malformed model output.
         from .voice_review import segment_warnings
         parts=[];remaining=4000;warnings=set()

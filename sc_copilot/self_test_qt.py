@@ -25,7 +25,26 @@ def inputs(window):
     return Inputs(kb=window.kb,model=window.model.text().strip(),voice=window.voice.text().strip(),rate=window.rate.value(),
                   volume=window.volume.value(),whisper_path=window.whisper_path.text().strip(),busy=busy_operations(window),
                   telemetry_connected=worker is not None and worker.isRunning(),live_state=getattr(window,'live_state',None),
-                  passphrase=getattr(window,'telemetry_passphrase',None),settings=settings)
+                  passphrase=getattr(window,'telemetry_passphrase',None),settings=settings,session=session(window))
+
+
+def session(window):
+    """Live voice/AI state on the UI thread. Never raises: a missing widget just leaves the key out."""
+    out={}
+    def put(key,read):
+        try:out[key]=read()
+        except Exception:pass
+    put('copilot_mode',lambda:window.copilot_button.isChecked())
+    put('speak_replies',lambda:window.speak_replies.isChecked())
+    put('speak_alerts',lambda:window.speak_alerts.isChecked())
+    put('wake_listening',lambda:bool(window.background_wake_active()))
+    put('whisper_selected',lambda:bool(window.whisper_path.text().strip()))
+    try:
+        from .intelligence import preferences
+        prefs=preferences(window.kb)
+        out.update(performance=prefs.get('performance','light'),workload=prefs.get('workload','manual'),ai_own_gpu=prefs.get('ai_gpu')=='dedicated')
+    except Exception:pass
+    return out
 
 
 def work(values,data_dir,progress=None,desktop=None,**kwargs):

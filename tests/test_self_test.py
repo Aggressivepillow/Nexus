@@ -83,7 +83,7 @@ class LocalChecksTests(Base):
     def test_one_crashing_check_does_not_stop_the_rest(self):
         r=self.runner()
         with patch.object(self_test.Runner,'knowledge',side_effect=RuntimeError('C:\\secret\\path')):results=r.run()
-        self.assertEqual(results[1].status,'fail');self.assertEqual(results[1].detail,'RuntimeError.')
+        self.assertEqual(results[1].status,'fail');self.assertTrue(results[1].detail.startswith('RuntimeError (in '),results[1].detail);self.assertNotIn('secret',results[1].detail)
         self.assertEqual(len(results),13)
 
     def test_cancel_skips_remaining_checks(self):
@@ -292,6 +292,26 @@ class DesktopGlueTests(Base):
         from sc_copilot import self_test_qt
         values=self_test_qt.inputs(self.window())
         self.assertEqual(values.busy,('a question or background job',));self.assertEqual(values.volume,70);self.assertFalse(values.telemetry_connected)
+
+    def test_unexpected_error_names_type_message_and_place(self):
+        from sc_copilot import self_test
+        def inner():raise TypeError("open() got an unexpected keyword argument 'metadata_errors'")
+        try:inner()
+        except TypeError as exc:text=self_test.unexpected(exc)
+        self.assertTrue(text.startswith("TypeError: open() got an unexpected keyword argument 'metadata_errors' (in test_self_test.py:"),text)
+        self.assertIn(', inner)',text);self.assertNotIn('/',text.split('(in ')[1])
+        self.assertEqual(self_test.unexpected(KeyError()),'KeyError.')
+
+    def test_report_records_live_voice_session(self):
+        from PySide6.QtWidgets import QCheckBox,QPushButton
+        from sc_copilot import self_test,self_test_qt
+        w=self.window();w.copilot_button=QPushButton();w.copilot_button.setCheckable(True);w.copilot_button.setChecked(True)
+        w.speak_replies=QCheckBox();w.speak_replies.setChecked(True);w.background_wake_active=lambda:True   # speak_alerts missing: left out
+        values=self_test_qt.inputs(w)
+        session=self_test.report([],values)['session']
+        self.assertEqual(session['copilot_mode'],True);self.assertTrue(session['speak_replies']);self.assertTrue(session['wake_listening'])
+        self.assertNotIn('speak_alerts',session);self.assertFalse(session['whisper_selected']);self.assertEqual(session['performance'],'light')
+        self.assertEqual(self_test.session_summary({'performance':'C:/secret','copilot_mode':'yes','speak_alerts':False}),{'speak_alerts':False})
 
     def test_work_saves_report_and_fills_playtest(self):
         from sc_copilot import self_test_qt

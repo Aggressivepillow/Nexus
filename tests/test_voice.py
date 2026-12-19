@@ -59,6 +59,11 @@ class VoiceTests(unittest.TestCase):
             with patch.dict('sys.modules',{'faster_whisper':lib}):
                 t=Transcriber(); self.assertEqual(t.transcribe(b'\0'*RATE,d),'hello'); self.assertEqual(t.transcribe(b'\0'*RATE,d),'hello')
             self.assertEqual(lib.WhisperModel.call_count,1); self.assertTrue(lib.WhisperModel.call_args.kwargs['local_files_only'])
+            audio=model.transcribe.call_args.args[0]
+            try:import numpy
+            except ImportError:numpy=None
+            if numpy is not None:   # PyAV 19 breaks faster-whisper's WAV decoding, so pass a float32 array
+                self.assertIsInstance(audio,numpy.ndarray);self.assertEqual(audio.dtype,numpy.float32);self.assertEqual(len(audio),RATE//2)
             with patch.dict('sys.modules',{'faster_whisper':lib}):
                 self.assertEqual(t.transcribe(b'\0'*RATE,d,cpu_threads=1),'hello')
                 self.assertEqual(t.transcribe(b'\0'*RATE,d,cpu_threads=1),'hello')

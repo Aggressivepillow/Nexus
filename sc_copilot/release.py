@@ -10,7 +10,7 @@ import urllib.request
 import urllib.error
 from pathlib import Path
 
-VERSION = '0.8.5'
+VERSION = '0.8.6'
 RELEASE_URL = 'https://api.github.com/repos/Aggressivepillow/sc-co-pilot/releases/latest'
 RELEASE_PAGE = 'https://github.com/Aggressivepillow/sc-co-pilot/releases'
 

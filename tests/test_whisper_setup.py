@@ -76,6 +76,12 @@ class WhisperSetupTest(unittest.TestCase):
         op=FakeOpener(files={k:v for k,v in FakeOpener().files.items() if k!='vocabulary.txt'})
         self.assertIn('HTTP 404',whisper_setup.run(self.data,'base.en',op))
 
+    def test_cancel_stops_and_cleans_up(self):
+        import threading
+        cancel=threading.Event();cancel.set()
+        self.assertIn('cancelled',whisper_setup.run(self.data,'base.en',FakeOpener(),cancel=cancel))
+        self.assertFalse((self.data/'whisper'/'base.en.partial').exists())
+
     def test_allowed_url(self):
         ok=('https://huggingface.co/x','https://cdn-lfs.huggingface.co/x','https://cas-bridge.xethub.hf.co/x','https://cdn-lfs-us-1.hf.co/x')
         bad=('http://huggingface.co/x','https://huggingface.co.evil.com/x','https://evilhf.co/x','https://huggingface.co:8443/x',

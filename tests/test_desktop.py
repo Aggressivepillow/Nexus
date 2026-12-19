@@ -404,6 +404,34 @@ class DesktopTests(unittest.TestCase):
                 self.assertEqual(ask.call_count,2)
             w.close();app.processEvents()
 
+    def test_auto_whisper_selects_or_downloads_base_en(self):
+        os.environ.setdefault('QT_QPA_PLATFORM','offscreen')
+        from PySide6.QtWidgets import QApplication
+        from sc_copilot import desktop,whisper_setup
+        from sc_copilot.settings import load
+        app=QApplication.instance() or QApplication([])
+        with tempfile.TemporaryDirectory() as d, patch.object(desktop,'DATA',Path(d)):
+            w=desktop.Window()
+            w.whisper_auto.setChecked(False);self.assertFalse(w.auto_whisper());w.whisper_auto.setChecked(True)
+            done=Path(d)/'downloaded';calls=[]
+            def fake_run(data,name,report=None,cancel=None):
+                calls.append((name,cancel is not None));report('Downloading Whisper base.en: 25 MB');return 'WHISPER_OK '+str(done)
+            with patch.object(whisper_setup,'run',fake_run):
+                self.assertTrue(w.auto_whisper());self.assertFalse(w.auto_whisper())   # one download at a time
+                self.assertTrue(w.whisper_worker.wait(5000))
+                for _ in range(20):app.processEvents()
+            self.assertEqual(calls,[('base.en',True)]);self.assertIsNone(w.whisper_worker)
+            self.assertEqual(w.whisper_path.text(),str(done));self.assertEqual(load(w.settings_path)['whisper_path'],str(done))
+            self.assertFalse(w.auto_whisper())   # a folder is set now
+            # Already downloaded: selected straight away, nothing fetched.
+            w.whisper_path.setText('');root=Path(d)/'whisper'/'base.en';root.mkdir(parents=True)
+            for n in ('model.bin','config.json','tokenizer.json'):(root/n).write_bytes(b'x')
+            with patch.object(whisper_setup,'run',side_effect=AssertionError('no download')):self.assertTrue(w.auto_whisper())
+            self.assertEqual(w.whisper_path.text(),str(root))
+            w.auto_whisper_done('Whisper download failed: HTTP 404. Nothing was changed.')
+            self.assertIn('Download Whisper model',w.output.toPlainText())
+            w.close()
+
     def test_copilot_mode_and_voice_shortcuts(self):
         os.environ.setdefault('QT_QPA_PLATFORM','offscreen')
         from PySide6.QtWidgets import QApplication,QMessageBox

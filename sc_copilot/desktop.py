@@ -201,7 +201,7 @@ class Window(QWidget):
         # Official CIG telemetry: passphrase in memory only, never saved or logged.
         from .game_actions import Gate,load_bindings
         self.telemetry_passphrase=None;self.action_gate=Gate();self.action_catalog=();self.action_worker=None
-        self.self_test_worker=None
+        self.self_test_worker=None;self.whisper_worker=None;self.whisper_cancel=None
         self.action_bindings=load_bindings()
         self.live_timer=QTimer(self);self.live_timer.setInterval(1000);self.live_timer.timeout.connect(self.refresh_live_status)
         self.worker = None;self.job_label=None;self.queued_question=None
@@ -437,6 +437,7 @@ class Window(QWidget):
         pick=QPushButton('Browse model folder'); pick.clicked.connect(self.select_model); form.addRow(pick)
         fetch_whisper=QPushButton('Download Whisper model (internet)');fetch_whisper.clicked.connect(self.download_whisper);form.addRow(fetch_whisper);self.buttons.append(fetch_whisper)
         form.addRow(WrappedNote('Downloads an English faster-whisper model from Hugging Face (Systran) into the Nexus data folder and selects it. Runs on the CPU, so it uses no GPU memory.'))
+        self.whisper_auto=QCheckBox('Download base.en automatically when Nexus opens and no Whisper folder is set (internet)');self.whisper_auto.setChecked(settings['whisper_auto_download']);form.addRow(self.whisper_auto)
         self.mic=PageComboBox(); self.mic.addItem('System default',None); form.addRow('Microphone',self.mic)
         refresh=QPushButton('Refresh microphones'); refresh.clicked.connect(self.refresh_mics); form.addRow(refresh)
         self.wake_phrase=QLineEdit(settings['wake_phrase']); form.addRow('Wake phrase',self.wake_phrase)
@@ -2376,7 +2377,7 @@ class Window(QWidget):
             validate_configuration(self.gpu_adapter.text().strip(),self.gpu_bound.isChecked(),self.resource_fields['vram_total'].value(),self.resource_fields['vram_reserve'].value())
             from .game_input_policy import validate_mappings
             command_keys=validate_mappings({phrase:field.text() for phrase,field in self.voice_command_keys.items()},strict=True)
-            save(self.settings_path,dict(voice_command_keys=command_keys,model=self.model.text().strip(),whisper_path=self.whisper_path.text().strip(),voice=self.voice.text().strip(),wake_phrase=self.wake_phrase.text().strip(),rate=self.rate.value(),volume=self.volume.value(),speak_replies=self.speak_replies.isChecked(),speak_alerts=self.speak_alerts.isChecked(),copilot_on_launch=self.copilot_on_launch.isChecked(),alerts=self.alerts.isChecked(),overlay_opacity=self.legacy_overlay_opacity,ui_font_size=self.ui_font_size.value(),piper_executable=self.piper_executable.text(),piper_model=self.piper_model.text(),**{'piper_'+name:field.text() for name,field in self.piper_personas.items()}))
+            save(self.settings_path,dict(voice_command_keys=command_keys,model=self.model.text().strip(),whisper_path=self.whisper_path.text().strip(),voice=self.voice.text().strip(),wake_phrase=self.wake_phrase.text().strip(),rate=self.rate.value(),volume=self.volume.value(),speak_replies=self.speak_replies.isChecked(),speak_alerts=self.speak_alerts.isChecked(),copilot_on_launch=self.copilot_on_launch.isChecked(),whisper_auto_download=self.whisper_auto.isChecked(),alerts=self.alerts.isChecked(),overlay_opacity=self.legacy_overlay_opacity,ui_font_size=self.ui_font_size.value(),piper_executable=self.piper_executable.text(),piper_model=self.piper_model.text(),**{'piper_'+name:field.text() for name,field in self.piper_personas.items()}))
             preferences(self.kb,'persona',self.persona.currentText()); preferences(self.kb,'performance',self.performance.currentText()); preferences(self.kb,'tools','on' if self.model_tools.isChecked() else 'off'); preferences(self.kb,'memory','on' if self.older_memory.isChecked() else 'off')
             for key,field in self.verbosity_fields.items():preferences(self.kb,key,field.currentText())
             for key,value in self.inference_preferences().items():preferences(self.kb,key,value)
@@ -2565,6 +2566,36 @@ class Window(QWidget):
         self.settings_message(f'Downloading Whisper {name}…')
         if not self.run_job(lambda report:whisper_setup.run(DATA,name,report=report),finished,progress=self.settings_message,label='Whisper download'):
             self.settings_message('Another operation is running. Try the Whisper download again when it finishes.')
+    def auto_whisper(self):
+        """Launch: select an already-downloaded base.en, or fetch it on its own worker (buttons stay usable)."""
+        if self.closing or self.whisper_path.text().strip() or not self.whisper_auto.isChecked() or self.whisper_worker is not None:return False
+        from . import whisper_setup
+        name=whisper_setup.DEFAULT
+        if name in whisper_setup.installed(DATA):
+            self.use_downloaded_whisper(str(whisper_setup.target(DATA,name)));return True
+        import threading
+        self.whisper_cancel=cancel=threading.Event()
+        worker=Worker(lambda report:whisper_setup.run(DATA,name,report=report,cancel=cancel),reports_progress=True)
+        worker.progress.connect(self.settings_message);worker.done.connect(self.auto_whisper_done)
+        def finished():
+            self.whisper_worker=None;self.whisper_cancel=None;worker.deleteLater()
+        worker.finished.connect(finished);self.whisper_worker=worker
+        self.settings_message(f'Downloading Whisper {name} (about {whisper_setup.MODELS[name]["size_mb"]} MB) for voice commands…')
+        worker.start();return True
+    def auto_whisper_done(self,text):
+        if self.closing:return
+        if text.startswith('WHISPER_OK '):self.use_downloaded_whisper(text[len('WHISPER_OK '):])
+        else:
+            self.settings_message(text[:300]);self.output.appendPlainText(text[:300]+' Try Settings > Voice > Download Whisper model.')
+    def use_downloaded_whisper(self,path):
+        """Select the model and save only whisper_path, so other unsaved edits in Settings stay drafts."""
+        if self.whisper_path.text().strip():return
+        self.whisper_path.setText(path)
+        try:
+            saved=load(self.settings_path);saved['whisper_path']=path;save(self.settings_path,saved)
+            self.settings_message('Whisper base.en is ready and selected for voice commands.')
+        except OSError as exc:self.settings_message(f'Whisper selected but not saved ({type(exc).__name__}). Click Save settings.')
+        self.output.appendPlainText('Whisper voice model ready. Say your wake phrase to talk to Nexus.')
     def select_piper(self):
         path,_=QFileDialog.getOpenFileName(self,'Select a trusted standalone Piper executable','','piper.exe (piper.exe)')
         if path:
@@ -3829,6 +3860,7 @@ class Window(QWidget):
             self.resource_epoch+=1;self.reminder_session+=1
             if self.live_stop is not None:self.live_stop.set()
             if getattr(self,'self_test_cancel',None) is not None:self.self_test_cancel.set()
+            if self.whisper_cancel is not None:self.whisper_cancel.set()
             self.telemetry_passphrase=None;self.action_gate.cancel()
             if self.watcher is not None:self.watcher.requestInterruption()
             try:self.global_voice.disable()
@@ -3838,7 +3870,7 @@ class Window(QWidget):
         if self.live_worker is not None and not self.live_worker.isRunning():self.stop_live_telemetry()
         if self.watcher is not None and not self.watcher.isRunning():self.stop_watch()
         busy=any(w is not None for w in (self.worker,self.voice_worker,self.reminder_worker,
-                                         self.resource_worker,self.live_worker,self.watcher,self.action_worker,self.self_test_worker))
+                                         self.resource_worker,self.live_worker,self.watcher,self.action_worker,self.self_test_worker,self.whisper_worker))
         audio_busy=self.wake.state()!=QProcess.ProcessState.NotRunning or self.speech.state()!=QProcess.ProcessState.NotRunning or (self.neural is not None and self.neural.process.state()!=QProcess.ProcessState.NotRunning)
         if busy or audio_busy:
             self.voice_status.setText('Closing safely; waiting for active operations.')
@@ -3852,11 +3884,12 @@ def main():
     marker=DATA/'setup-seen'
     if not marker.exists():
         QMessageBox.information(window,'Welcome — first-run checklist',
-            '1. Diagnostics: Acquire initial knowledge / refresh, or import a trusted snapshot.\n2. Install Ollama from ollama.com, then use Settings > Local AI > Set up local AI (or select Offline in Settings).\n3. Optional voice: select a complete local Whisper model folder.\n4. Optional background voice: review Settings > Voice. Live game integrations are blocked.\nCo-pilot mode (wake phrase listening, spoken replies and alerts) starts when Nexus opens; turn it off in Settings > Voice. No audio is saved, and no downloads or cloud AI start automatically.')
+            '1. Diagnostics: Acquire initial knowledge / refresh, or import a trusted snapshot.\n2. Install Ollama from ollama.com, then use Settings > Local AI > Set up local AI (or select Offline in Settings).\n3. Optional voice: select a complete local Whisper model folder.\n4. Optional background voice: review Settings > Voice. Live game integrations are blocked.\nCo-pilot mode (wake phrase listening, spoken replies and alerts) starts when Nexus opens; turn it off in Settings > Voice. If no Whisper folder is set, the base.en voice model (145 MB) downloads from Hugging Face; turn that off in Settings > Voice. No audio is saved and no cloud AI is used.')
         window.show_setup()
         try:marker.write_text(VERSION,encoding='utf-8')
         except OSError:pass
     # Loopback-only check of Ollama and the selected model; prints guidance only if something is missing.
     QTimer.singleShot(1500,lambda:window.setup_local_ai(quiet=True))
     QTimer.singleShot(4000,window.start_copilot_on_launch)
+    QTimer.singleShot(2500,window.auto_whisper)
     return app.exec()

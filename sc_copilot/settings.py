@@ -11,6 +11,8 @@ DEFAULTS['voice_command_keys']={}
 # Voice on by default (owner request 2026-12-19). Saved choices are kept on upgrade; older files lack copilot_on_launch, so
 # co-pilot mode (which speaks replies and alerts for the session) still starts at launch for them.
 DEFAULTS['copilot_on_launch']=True
+# Owner request 2026-12-19: fetch base.en at launch when no Whisper folder is set (whisper_setup, SHA-256 pinned).
+DEFAULTS['whisper_auto_download']=True
 VOICE_ON=('speak_replies','speak_alerts','copilot_on_launch')
 DEFAULTS.update({'piper_'+name:'' for name in ('abathur','cyberpunk','casual','engineer','veteran','netrunner')})
 

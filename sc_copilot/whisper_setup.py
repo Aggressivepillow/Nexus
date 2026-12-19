@@ -63,7 +63,7 @@ def target(data_dir,name):
     return Path(data_dir)/SUBDIR/name
 
 
-def _fetch(op,url,dest,limit,report=None,label=''):
+def _fetch(op,url,dest,limit,report=None,label='',cancel=None):
     """Stream one file to dest, following up to MAX_REDIRECTS redirects to allowed hosts. Returns (bytes, sha256)."""
     for _ in range(MAX_REDIRECTS+1):
         if not allowed_url(url):raise ValueError('Whisper download redirected to an unexpected host.')
@@ -79,6 +79,7 @@ def _fetch(op,url,dest,limit,report=None,label=''):
             while True:
                 chunk=response.read(CHUNK)
                 if not chunk:break
+                if cancel is not None and cancel.is_set():raise ValueError('Whisper download cancelled.')
                 total+=len(chunk)
                 if total>limit:raise ValueError(f'Whisper {label} is larger than expected.')
                 digest.update(chunk);out.write(chunk)
@@ -88,7 +89,7 @@ def _fetch(op,url,dest,limit,report=None,label=''):
     raise ValueError('Too many redirects for the Whisper download.')
 
 
-def download(data_dir,name=DEFAULT,op=None,report=None):
+def download(data_dir,name=DEFAULT,op=None,report=None,cancel=None):
     """Download one model into DATA/whisper/<name>. Returns the final folder path."""
     spec=MODELS.get(name)
     if spec is None:raise ValueError('Unknown Whisper model.')
@@ -98,7 +99,7 @@ def download(data_dir,name=DEFAULT,op=None,report=None):
     try:
         for file,limit in FILES:
             if report:report(f'Downloading Whisper {name}: {file}')
-            size,sha=_fetch(op,BASE_URL.format(repo=spec['repo'],name=file),partial/file,limit,report,file)
+            size,sha=_fetch(op,BASE_URL.format(repo=spec['repo'],name=file),partial/file,limit,report,file,cancel)
             if size==0:raise ValueError(f'Whisper {file} download was empty.')
             if file=='model.bin' and sha!=spec['sha256']:raise ValueError('Whisper model.bin failed its SHA-256 check.')
             if file in JSON_FILES:
@@ -128,9 +129,9 @@ def describe(name):
     spec=MODELS[name];return f"{name} ({spec['note']})"
 
 
-def run(data_dir,name=DEFAULT,op=None,report=None):
+def run(data_dir,name=DEFAULT,op=None,report=None,cancel=None):
     """Worker entry: returns a one-line result for the UI, never raises for expected failures."""
-    try:path=download(data_dir,name,op,report)
+    try:path=download(data_dir,name,op,report,cancel)
     except (OSError,ValueError) as exc:
         return f'Whisper download failed: {exc if isinstance(exc,ValueError) else type(exc).__name__}. Nothing was changed.'
     return f'WHISPER_OK {path}'
