@@ -1425,7 +1425,7 @@ class Window(QWidget):
         limits=self.manual_awareness.limits
         return {'situation':brief(values,fresh,self.kb,light=light,limits=limits),'heads_up':tuple(heads_up(values,fresh,limits))}
 
-    def copilot_route(self,text):
+    def copilot_route(self,text,origin='typed'):
         """Live status answers, recap and voice shortcuts. ('reply', text) | ('ask', slash command) | None."""
         from .copilot_voice import status_answer,route
         status,values,fresh=self.live_state.snapshot()
@@ -1433,8 +1433,8 @@ class Window(QWidget):
         if not connected:fresh,values=False,{}
         routed=route(text,values if fresh else None)
         if routed is not None and routed[0]=='recap':
-            spoken=getattr(self.live_state,'spoken_debrief',lambda:'')()
-            return 'reply',spoken or self.live_state.session_debrief()
+            # Spoken: the one-sentence combat/travel debrief; typed: the full report with combat and travel lines.
+            return 'reply',(self.live_state.spoken_debrief() or 'No combat or travel to report this session.') if origin=='voice' else self.live_state.session_debrief()
         if routed is not None:return routed
         answer_text=status_answer(text,values,fresh,status if connected else 'telemetry not connected')
         return ('reply',answer_text) if answer_text is not None else None
@@ -3005,7 +3005,7 @@ class Window(QWidget):
             action_reply=self.game_action_command(text,'voice')
             if action_reply is None:action_reply=self.chat_action(text,'voice')
             if action_reply is None:
-                routed=self.copilot_route(text)
+                routed=self.copilot_route(text,'voice')
                 # Voice shortcuts map only to deterministic local commands (briefing, rumor, explore mode); no model call.
                 if routed is not None:action_reply=answer(routed[1],self.kb,None,self.current_context()) if routed[0]=='ask' else routed[1]
             if action_reply is not None:
