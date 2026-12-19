@@ -408,6 +408,7 @@ class DesktopTests(unittest.TestCase):
             self.assertEqual(w.copilot_route('tell me a rumor about Aberdeen'),('ask','/rumor aberdeen'))
             self.assertEqual(w.copilot_route('session recap')[0],'reply')
             self.assertIsNone(w.copilot_route('what ship should I buy'))
+            self.assertEqual(w.situation_args(),{'situation':'','heads_up':()})
             before=[b.isChecked() for b in (w.speak_replies,w.speak_alerts,w.tray_wake,w.followup_voice)]
             with patch('sc_copilot.desktop.QMessageBox.question',return_value=QMessageBox.StandardButton.No):
                 w.copilot_button.setChecked(True)

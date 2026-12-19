@@ -41,6 +41,8 @@ What you can say or type:
 - **Session recap**: "session recap", "debrief me" or "what did I earn today" reads the monitoring debrief for this session.
 - Anything else goes to the advisors and the local AI as before. Settings > Local AI > **Allow up to 3 read-only advisors** lets the AI call advisors (ships, loadouts, navigation and others) for a question; it stays off when an observed game build is in context, because advisor data isn't version-matched.
 
+**Situation awareness.** Every AI answer, typed or spoken, also gets one short line about where you are right now, without you mentioning it: ship and shields, hull and fuel, location and jurisdiction, CrimeStat, quantum travel, the tracked contract with time left, balance, lit warning lights and the ships saved in your hangar. Urgent items (fuel, hull or shields below your HUD limits, CrimeStat, a contract with 10 minutes or less, warning lights) are added as a "Heads-up" at the end of the answer if the AI didn't already mention them. In the Light profile this line is kept to about 360 characters so it fits the small model's budget. It uses only telemetry and records already on this PC.
+
 Tested: the phrase matching, status answers and mode switch run in automated tests with synthetic telemetry. Not tested: a real microphone, the wake word or speech in a live game session.
 
 ## Common tasks

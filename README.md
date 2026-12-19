@@ -38,7 +38,8 @@ for conversation (no paid AI API), and deterministic offline advisors that work 
   weapon or targeting actions, never automated.
 - **Co-pilot mode:** one switch for hands-free play (wake word, spoken replies and alerts). Ask "status report",
   "how's my fuel", "where am I", "am I wanted", "turn on the lights", "what should I do next", "tell me a rumor" or
-  "session recap". Status answers come straight from live telemetry, not the AI. See the
+  "session recap". Status answers come straight from live telemetry, not the AI. Every AI answer also knows your
+  ship, location, law status, contract and hangar without being told, and ends with a heads-up for anything urgent. See the
   [User guide](docs/USER-GUIDE.md#co-pilot-mode-hands-free).
 - **Local AI setup:** Settings > Local AI > **Set up local AI** checks Ollama and the model, offers to download it
   through Ollama, and sends one test message, asking before each step. Reasoning models (qwen3, deepseek-r1) are asked

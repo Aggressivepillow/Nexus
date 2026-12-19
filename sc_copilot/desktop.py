@@ -1414,6 +1414,15 @@ class Window(QWidget):
         if kind=='choose':return choose_reply(detail)
         return self.propose_chat_action(detail,origin)
 
+    def situation_args(self):
+        """What the AI knows without being told: live telemetry, saved hangar and urgent heads-ups (glance limits)."""
+        from .situation_brief import brief,heads_up
+        status,values,fresh=self.live_state.snapshot()
+        if not (self.live_worker is not None and self.live_stop is not None and not self.live_stop.is_set()):values,fresh={},False
+        light=preferences(self.kb).get('performance','light') in ('light','offline')
+        limits=self.manual_awareness.limits
+        return {'situation':brief(values,fresh,self.kb,light=light,limits=limits),'heads_up':tuple(heads_up(values,fresh,limits))}
+
     def copilot_route(self,text):
         """Live status answers, recap and voice shortcuts. ('reply', text) | ('ask', slash command) | None."""
         from .copilot_voice import status_answer,route
@@ -2375,12 +2384,12 @@ class Window(QWidget):
         self.run_command(command)
     def run_command(self,command):
         self.tabs.setCurrentIndex(0)
-        model=self.model.text().strip(); context=self.current_context()
+        model=self.model.text().strip(); context=self.current_context();aware=self.situation_args()
         monitor=self.resource_monitor if self.resource_monitor_enabled.isChecked() else None
         timings=None if self.private_conversation.isChecked() else self.inference_session
         def work():
             profile=preferences(self.kb)
-            return answer(command,self.kb,Ollama(model,profile.get('performance','light')),context,resource_monitor=monitor,inference_session=timings)
+            return answer(command,self.kb,Ollama(model,profile.get('performance','light')),context,**aware,resource_monitor=monitor,inference_session=timings)
         if self.run_job(work,lambda text:self.show_command_reply(command,text)):self.output.appendPlainText('\nYou: '+command)
     def select_model(self):
         path=QFileDialog.getExistingDirectory(self,'Local faster-whisper model folder')
@@ -2972,7 +2981,7 @@ class Window(QWidget):
             self.output.appendPlainText('Voice command: '+text+'\n'+result)
             self.speak(result);return
         # No slash command or game control adapter is exposed to this path.
-        model=self.model.text().strip();context=self.current_context()
+        model=self.model.text().strip();context=self.current_context();aware=self.situation_args()
         monitor=self.resource_monitor if self.resource_monitor_enabled.isChecked() else None
         private=self.private_conversation.isChecked()
         timings=None if private else self.inference_session
@@ -2983,7 +2992,7 @@ class Window(QWidget):
             action=self.model_action(text,provider,profile) if origin!='followup' else None
             if action is not None:picked.append(action);return ''
             anchor=reference(self.kb,previous[0],text) if origin=='followup' and previous and 0<=time.monotonic()-previous[1]<=60 and not private and profile.get('private')!='on' else None
-            return answer(text,self.kb,provider,context,resource_monitor=monitor,voice_followup=origin=='followup',voice_reference=anchor,inference_session=timings)
+            return answer(text,self.kb,provider,context,**aware,resource_monitor=monitor,voice_followup=origin=='followup',voice_reference=anchor,inference_session=timings)
         generation=self.followup_generation
         def reply(value):
             from .voice_review import reply_for_speech
@@ -3393,7 +3402,7 @@ class Window(QWidget):
         if command_preview is None:command_preview=preview(q,{phrase:field.text() for phrase,field in self.voice_command_keys.items()})
         if command_preview is not None:
             self.question.clear();self.output.appendPlainText('\nYou: '+q);self.show_reply(command_preview);return
-        model=self.model.text().strip(); context=self.current_context()
+        model=self.model.text().strip(); context=self.current_context();aware=self.situation_args()
         monitor=self.resource_monitor if self.resource_monitor_enabled.isChecked() else None
         timings=None if self.private_conversation.isChecked() else self.inference_session
         from threading import Event
@@ -3406,7 +3415,7 @@ class Window(QWidget):
             provider=Ollama(model,profile.get('performance','light'))
             action=self.model_action(q,provider,profile)
             if action is not None:picked.append(action);return ''
-            return answer(q,self.kb,provider,context,resource_monitor=monitor,inference_session=timings,cancel=cancel,progress=progress)
+            return answer(q,self.kb,provider,context,**aware,resource_monitor=monitor,inference_session=timings,cancel=cancel,progress=progress)
         def finished(text):
             self.generation_timer.stop()
             self.generation_cancel=None

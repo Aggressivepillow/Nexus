@@ -147,6 +147,7 @@ These are not part of the original 95 IDs, so they use N numbers and have no sta
 | N10 | Co-pilot mode and voice status answers | `copilot_voice.py`, `desktop.py` | One session-only switch for wake word, spoken replies and alerts; status, law, quantum, contract and balance answers from fresh official telemetry; rumor, explore mode, briefing and recap shortcuts. Synthetic tests only; microphone and live game untested. |
 | N11 | Plain-language game action proposals | `action_intent.py`, `game_actions.py` | Word matching against game-listed, allowed actions; optional local model pick from the same list, labelled as AI-picked. Every action still needs a separate confirmation. Live action ids untested. |
 | N12 | Guided local AI setup | `ai_setup.py`, `core.py` | Ollama and model check, confirmed download through Ollama, test reply, reasoning-model handling. Tested against a fake Ollama server; a real model untested. |
+| N13 | Situation-aware AI answers | `situation_brief.py`, `core.answer` | Bounded live-situation line (ship, readings, location, law, quantum, contract, balance, lights, hangar) in the required prompt part; heads-up for urgent items using HUD limits, appended if the model skips it. Synthetic tests only. |
 
 ## Historical batch notes
 
