@@ -58,6 +58,23 @@ Voice requires a complete local faster-whisper folder: `model.bin`, `config.json
 
 Crew identities and group keys are secret material. Exchange individual public keys separately through a trusted channel, keep private and group keys private, and use only explicit private LAN or loopback sessions. Both endpoints can independently send/listen, with one pinned sender per listener. Stop crew sync ends the session; ten-minute sessions expire. Sent status is not a delivery acknowledgment. Remote boards are separate, names are declared, and readiness observations expire. There is no RSI account verification or discovery service. Do not expose the listener to the internet.
 
+## Play-test checklist and Report bug
+
+- **Play-test** (button under the glance strip, or Diagnostics > Play-test checklist) opens a 31-step walk through
+  every live feature, from window placement to combat watch and game actions. Each step says what to do and what you
+  should see. Press Pass, Fail or Skip (with an optional note) and it moves to the next step with no result. Results
+  are kept in `playtest-results.json` in the data folder until you press Start over. The same list is in
+  [PLAYTEST.md](PLAYTEST.md).
+- **Report bug** (button, Ctrl+Shift+B, or **Report bug for this step** in the checklist) previews and then saves one
+  JSON file: app version and platform, the telemetry connection log, about the last two minutes of telemetry samples
+  (one a second, kept in memory only), play-test results, the last 80 lines of the Diagnostics pane, the startup
+  error type, which settings are set (numbers and switches only), and your description.
+- Always left out: the telemetry passphrase, tokens, file paths, emails, your Windows user name and raw `Game.log`
+  lines. Location, quantum travel and contract fields, and the last 40 Command deck lines, are included only if you
+  tick them. The file is checked for the passphrase again before it is written, and an existing file is never
+  overwritten. Open it in a text editor before sending it if you want to check.
+- Tested with synthetic data and offscreen Qt only; not yet tried in the live game.
+
 ## Troubleshooting and protection
 
 - If local model unavailable, switch to offline and check local Ollama installation and selected model. Do not disable firewall/security protections.
