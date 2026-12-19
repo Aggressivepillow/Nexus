@@ -199,6 +199,7 @@ class Window(QWidget):
         # Official CIG telemetry: passphrase in memory only, never saved or logged.
         from .game_actions import Gate,load_bindings
         self.telemetry_passphrase=None;self.action_gate=Gate();self.action_catalog=();self.action_worker=None
+        self.self_test_worker=None
         self.action_bindings=load_bindings()
         self.live_timer=QTimer(self);self.live_timer.setInterval(1000);self.live_timer.timeout.connect(self.refresh_live_status)
         self.worker = None;self.job_label=None;self.queued_question=None
@@ -564,7 +565,7 @@ class Window(QWidget):
         settings_footer=QHBoxLayout();settings_layout.addLayout(settings_footer)
         footer_note=QLabel('Save applies all sections.');footer_note.setWordWrap(True);settings_footer.addWidget(footer_note,1)
         self.save_settings_button=QPushButton('Save settings');self.save_settings_button.clicked.connect(self.save_settings);settings_footer.addWidget(self.save_settings_button)
-        diagnostics_page=QWidget();tabs.addTab(diagnostics_page,'Diagnostics')
+        diagnostics_page=QWidget();tabs.addTab(diagnostics_page,'Diagnostics');self.diagnostics_page=diagnostics_page
         diagnostics_layout=QVBoxLayout(diagnostics_page)
         self.diagnostics_splitter=QSplitter(Qt.Orientation.Vertical);self.diagnostics_splitter.setChildrenCollapsible(False);self.diagnostics_splitter.setHandleWidth(10)
         diagnostics_layout.addWidget(self.diagnostics_splitter,1)
@@ -575,6 +576,8 @@ class Window(QWidget):
         self.diagnostics_splitter.setStretchFactor(0,3);self.diagnostics_splitter.setStretchFactor(1,2)
         self.diagnostics_splitter.setSizes([420,240])
         self.knowledge_dashboard=None
+        self.self_test_button=button(dl,'Run self-test (checks this PC, fills play-test steps, saves a report)',self.run_self_test,False)
+        self.self_test_button.setToolTip('Ollama and GPU, a real chat answer, knowledge database, speech, telemetry and actions. Pass or fail with timings. Works while other jobs run.')
         button(dl,'Play-test checklist (in game)',self.open_playtest)
         button(dl,'Report bug (scrubbed report with recent telemetry)',lambda:self.open_bug_report())
         button(dl,'Knowledge dashboard',self.open_knowledge_dashboard)
@@ -3126,6 +3129,9 @@ class Window(QWidget):
             except Exception:pass
             self.voice_status.setText("Recording discarded; microphone off.")
         if self.tray is not None:self.hide()
+    def run_self_test(self):
+        from .self_test_qt import start
+        return start(self)
     def open_playtest(self):
         from .playtest_qt import open_playtest
         self.playtest_dialog=open_playtest(self);return self.playtest_dialog
@@ -3703,6 +3709,7 @@ class Window(QWidget):
             self.price_alert_session+=1;self.price_alert_config=None;self.price_alert_seen=set()
             self.resource_epoch+=1;self.reminder_session+=1
             if self.live_stop is not None:self.live_stop.set()
+            if getattr(self,'self_test_cancel',None) is not None:self.self_test_cancel.set()
             self.telemetry_passphrase=None;self.action_gate.cancel()
             if self.watcher is not None:self.watcher.requestInterruption()
             try:self.global_voice.disable()
@@ -3712,7 +3719,7 @@ class Window(QWidget):
         if self.live_worker is not None and not self.live_worker.isRunning():self.stop_live_telemetry()
         if self.watcher is not None and not self.watcher.isRunning():self.stop_watch()
         busy=any(w is not None for w in (self.worker,self.voice_worker,self.reminder_worker,
-                                         self.resource_worker,self.live_worker,self.watcher,self.action_worker))
+                                         self.resource_worker,self.live_worker,self.watcher,self.action_worker,self.self_test_worker))
         audio_busy=self.wake.state()!=QProcess.ProcessState.NotRunning or self.speech.state()!=QProcess.ProcessState.NotRunning or (self.neural is not None and self.neural.process.state()!=QProcess.ProcessState.NotRunning)
         if busy or audio_busy:
             self.voice_status.setText('Closing safely; waiting for active operations.')

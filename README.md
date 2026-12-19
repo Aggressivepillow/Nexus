@@ -58,6 +58,10 @@ for conversation (no paid AI API), and deterministic offline advisors that work 
 - **Play-test checklist and Report bug:** a 31-step in-game walk through every live feature with pass/fail/skip and
   notes ([checklist](docs/PLAYTEST.md)), and a Report bug button (Ctrl+Shift+B) that saves one scrubbed JSON file
   with recent telemetry, connection status, diagnostics and play-test results. The passphrase is never included.
+- **Self-test:** Diagnostics > Run self-test checks this PC in one click: Ollama, how much of the model sits in GPU
+  memory, a real chat answer, the knowledge database, Windows speech (and Whisper, if set), the game telemetry port,
+  frames and action list. Each check shows pass, warn, fail or skip with its time, fills the play-test steps the code
+  can settle, and saves a scrubbed report to share.
 
 Detailed instructions for each feature are in the [User guide](docs/USER-GUIDE.md).
 

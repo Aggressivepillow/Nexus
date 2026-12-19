@@ -64,6 +64,16 @@ def open_channel():
         ('grpc.primary_user_agent','Nexus-companion')])
 
 
+def probe(timeout=1.5,*,channel_factory=open_channel):
+    """Whether the game's telemetry server accepts a connection. Sends no request and no passphrase (self-test only)."""
+    import grpc
+    channel=channel_factory()
+    try:
+        grpc.channel_ready_future(channel).result(timeout=timeout);return True
+    except grpc.FutureTimeoutError:return False
+    finally:channel.close()
+
+
 def metadata(passphrase):
     if not valid_passphrase(passphrase):raise ValueError('Paste the Game Telemetry Passphrase from the game (up to 128 printable characters).')
     return (('authorization','Bearer '+passphrase),)

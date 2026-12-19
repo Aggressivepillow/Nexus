@@ -19,6 +19,7 @@ for the SDK 5.0.4 schema. Nexus is an unofficial fan project, and CIG/RSI have n
 | Flight warnings | **Use official game telemetry** in the Flight warnings window feeds the Geiger ticks (`actor.environment.ambient_radiation_rate`) and the altitude, sink and gear callouts from the official stream, with no Telemetry Deck token. |
 | Glance strip | Under the header: a level badge (OFF, NO SIGNAL, OK, CAUTION, CRITICAL), a headline naming what is wrong, and fixed tiles for shields, hull, H2 fuel, QT fuel and lit warning lights. Caution starts at your HUD warning limits (ship-status settings; defaults shields 25%, hull 50%, fuel 20%), critical at half the shield/hull limit or 10% fuel. Incoming missile, hit and proximity lights are always critical. Every state has a word as well as a colour. **Glance view** (Ctrl+G) hides the tabs and enlarges the tiles. Spoken notices use the existing alert voice when voice input is idle. |
 | Actions | `ListTriggerableActions` and `TriggerGameAction`, only through the confirmation gate below. |
+| Self-test | **Diagnostics > Run self-test** (`official_telemetry.probe`) only opens the same fixed loopback channel to see whether the game is listening. It sends no request and no passphrase. When you are connected it also reads `ListTriggerableActions` once. It never triggers an action. |
 
 ## Setup in the game
 
