@@ -85,7 +85,7 @@ def sample(path,*,seconds=5):
 
 class LiveState:
     """Thread-safe session-only latest frame, never combines distinct observations."""
-    def __init__(self,*,condition_alerts=False,fuel_alerts=False,engineering_alerts=False,survival_alerts=False,gameplay_events=False,combat_alerts=False,travel_alerts=False):
+    def __init__(self,*,condition_alerts=False,fuel_alerts=False,engineering_alerts=False,survival_alerts=False,gameplay_events=False,combat_alerts=False,travel_alerts=False,recorder=None):
         import threading
         from .condition_events import Detector
         self.lock=threading.Lock()
@@ -109,11 +109,14 @@ class LiveState:
         self.condition_pending={};self.condition_last={}
         self.values={};self.received=None;self.status='Not connected'
         self.sections_value=None   # Latest official vehicle/actor sections for Flight warnings (session only).
+        from .bug_report import Recorder
+        self.recorder=recorder if recorder is not None else Recorder()   # Recent samples for Report bug (session only).
 
     def update(self,values,now=None,*,events=()):
         with self.lock:
             self.values=dict(values);self.received=time.monotonic() if now is None else now
             self.status='Receiving frames'
+            self.recorder.status(self.status,self.received);self.recorder.sample(self.values,self.received)
             self.trend_tracker.update(self.values,self.received)
             self.debrief.update(self.values,self.received)
             if self.event_tracker is not None:self.event_tracker.update(events,self.received)
@@ -203,6 +206,7 @@ class LiveState:
     def clear(self,status):
         with self.lock:
             self.values={};self.received=None;self.status=status;self.sections_value=None
+            self.recorder.status(status)
             self.condition_pending.clear()
             self.trend_tracker.reset()
             if self.event_tracker is not None:self.event_tracker.reset_stream()

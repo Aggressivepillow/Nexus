@@ -44,6 +44,9 @@ for conversation (no paid AI API), and deterministic offline advisors that work 
   official telemetry or the local [SC Telemetry Deck](https://github.com/Sokren/sc-telemetry-deck) web app, and
   manual review of a selected `Game.log` or crash log.
 - **Knowledge updates (opt-in):** public Star Citizen Wiki and UEX data, with version checks and rollback.
+- **Play-test checklist and Report bug:** a 31-step in-game walk through every live feature with pass/fail/skip and
+  notes ([checklist](docs/PLAYTEST.md)), and a Report bug button (Ctrl+Shift+B) that saves one scrubbed JSON file
+  with recent telemetry, connection status, diagnostics and play-test results. The passphrase is never included.
 
 Detailed instructions for each feature are in the [User guide](docs/USER-GUIDE.md).
 
@@ -135,6 +138,7 @@ test, the Inno Setup installer and an upgrade check. It runs on manual dispatch 
 ## More documentation
 
 - [User guide](docs/USER-GUIDE.md)
+- [In-game play-test checklist](docs/PLAYTEST.md)
 - [Feature acceptance matrix](docs/FEATURE-ACCEPTANCE.md) and [Remaining gaps](docs/REMAINING-FEATURE-GAPS.md)
 - [Technical review](docs/TECHNICAL-REVIEW.md)
 - [Historical phase notes](docs/PHASE-NOTES.md)
