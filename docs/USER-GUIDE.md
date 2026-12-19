@@ -156,6 +156,31 @@ and has to be updated after every game patch, or contracts show blank or missing
 Close Star Citizen before installing and restart it afterwards. Only LIVE is supported (StarStrings advises against
 using it on PTU). Tested with fake GitHub responses and a fake game folder; not yet run against a real install.
 
+## Ship controls cheat sheet
+
+**Operations > Ship controls cheat sheet** opens its own window, so you can drag it to the upper monitor. It shows the
+controls for your current ship, in large text and up to four columns, from your own keybind files. It never presses
+keys, never changes game settings and never opens `Data.p4k`.
+
+- **Where the bindings come from.** In game, Options > Keybindings > Advanced Controls Customization > Control Profiles >
+  save writes `LIVE\USER\Client\0\Controls\Mappings\layout_<name>_exported.xml` (RSI support article
+  360000183328). Nexus also reads the game's active `LIVE\USER\Client\0\Profiles\default\actionmaps.xml`. It
+  uses the newest of these, in the LIVE folder that StarStrings uses (auto-detected, or the one you chose).
+  **Choose keybind file** picks a specific file; **Use newest export** goes back to automatic.
+- **Your rebinds, not every default.** These files hold the bindings you changed. Actions you never rebound use the
+  game default, which lives inside `Data.p4k`, and the sheet says so. If you extract `defaultProfile.xml` yourself
+  (for example with unp4k and unforge, as text XML), choose it with **Choose defaults file** and the sheet shows every
+  default key too, with names from your `global.ini` where they can be matched. Binary CryXML files are refused.
+- **Which ship.** With **Follow live ship** on, it uses the ship class from official telemetry (checked every 5
+  seconds, local only). Otherwise it uses the ship typed at the top, then your declared ship (`/profile`). Mining
+  and salvage sections show only for ships that do that work (by name and knowledge record), or when no ship is known.
+- **Notes.** Manual references saved with `/keybind-set action | key` appear under Your notes.
+- In chat: `/keybind-sheet` or `/keybind-sheet Drake Vulture`, or say "show my ship controls".
+
+Files are size-capped (8 MB), DTDs and entities are refused, names and inputs are validated, and only the file name is
+shown. Tested with sample keybind and defaults files and a fake game folder; not yet checked against a real 5.0
+export, so action names come straight from your file and some may read as internal ids.
+
 ## Troubleshooting and protection
 
 - If you ask a question while a long job runs (for example **Acquire initial knowledge**, which can take several minutes), the Command deck shows "Waiting: … is still running" and sends the question automatically when the job finishes. Greyed-out buttons mean a job is running; its progress is on the Diagnostics tab.
