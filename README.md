@@ -73,6 +73,11 @@ for conversation (no paid AI API), and deterministic offline advisors that work 
   (with a separate yes before anything is deleted), updates StarStrings and refreshes the knowledge database in one
   run. Nexus also tells you in the Command deck when the game build has changed since the last run (local check, no
   network). See the [User guide](docs/USER-GUIDE.md#patch-day-helper).
+- **Ship controls cheat sheet:** Operations > Ship controls cheat sheet opens a window for the second monitor that
+  reads your exported Star Citizen keybinds and shows the ship controls grouped by the game's own sections, with
+  mining or salvage sections only for ships that do that work. It follows the ship in live telemetry. Read-only:
+  it never presses keys or changes game settings. Also `/keybind-sheet [ship]`. See the
+  [User guide](docs/USER-GUIDE.md#ship-controls-cheat-sheet).
 
 Detailed instructions for each feature are in the [User guide](docs/USER-GUIDE.md).
 
