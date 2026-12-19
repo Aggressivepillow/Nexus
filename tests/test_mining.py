@@ -11,8 +11,8 @@ class Book:
     def add(self,seconds,text,kind='reminder',now=None):
         if self.full:raise ValueError('full')
         self.added.append((seconds,text,kind))
-        return type('Reminder',(),{'id':f'r{len(self.added)}'})()
-    def cancel(self,ident):self.cancelled.append(ident)
+        return type('Reminder',(),{'id':len(self.added)})()
+    def cancel(self,ident):self.cancelled.append(ident);return True
 
 
 class MiningTests(unittest.TestCase):
@@ -37,12 +37,12 @@ class MiningTests(unittest.TestCase):
         book=Book()
         out=self.run_cmd('/refinery-add','ARC-L1','2h 15m','quantainium',book=book)
         self.assertIn('ready in 2h 15m',out);self.assertIn('Nexus will say',out)
-        self.assertEqual(book.added,[(8100,'Refinery job at ARC-L1 is ready to collect: quantainium.','refinery')])
+        self.assertEqual(book.added,[(8100,'Job at ARC-L1 is ready to collect: quantainium.','refinery')])
         board=self.run_cmd('/refinery',now=1000.0+60)
         self.assertIn('ARC-L1: 2h 14m left (quantainium)',board)
         self.assertIn('READY to collect',self.run_cmd('/refinery',now=1000.0+9000))
         job=mining.load(self.file)['jobs'][0]
-        self.assertEqual(job['reminder'],'r1')
+        self.assertEqual(job['reminder'],1)
 
     def test_done_cancels_reminders_and_all_ready(self):
         book=Book()
@@ -50,10 +50,10 @@ class MiningTests(unittest.TestCase):
         with self.assertRaises(ValueError):self.run_cmd('/refinery-done','all-ready',now=1100.0,book=book)
         out=self.run_cmd('/refinery-done','all-ready',now=1000.0+700,book=book)
         self.assertIn('Removed 1 refinery job: ',out);self.assertIn('CRU-L1',out)
-        self.assertEqual(book.cancelled,['r1'])
+        self.assertEqual(book.cancelled,[1])
         ident=mining.load(self.file)['jobs'][0]['id']
         self.run_cmd('/refinery-done',ident,book=book)
-        self.assertEqual(book.cancelled,['r1','r2'])
+        self.assertEqual(book.cancelled,[1,2])
         self.assertIn('No refinery jobs',self.run_cmd('/refinery'))
         with self.assertRaises(ValueError):self.run_cmd('/refinery-done','zzzzzz',book=book)
 
@@ -61,6 +61,13 @@ class MiningTests(unittest.TestCase):
         out=self.run_cmd('/refinery-add','ARC-L1','5m',book=Book(full=True))
         self.assertIn('No spoken reminder',out)
         self.assertEqual(len(mining.load(self.file)['jobs']),1)
+
+    def test_reminder_range_matches_timed_reminders(self):
+        book=Book()
+        self.assertIn('up to 24 hours',self.run_cmd('/refinery-add','ARC-L1','2d',book=book))
+        self.run_cmd('/refinery-add','ARC-L1','3s',book=book)
+        self.assertEqual([a[0] for a in book.added],[10])
+        self.assertEqual(len(mining.load(self.file)['jobs']),2)
 
     def test_job_limit_and_input_validation(self):
         data=mining.empty()

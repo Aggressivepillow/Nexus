@@ -68,8 +68,9 @@ Tested: the phrase matching, status answers and mode switch run in automated tes
 ## Mining and refinery
 
 - **Refinery timers:** after you start a work order at a refinery terminal, type `/refinery-add ARC-L1 | 2h 15m | quantainium`
-  with the time the terminal shows (`2h 15m`, `1:30:00` or plain minutes work). Nexus says "Refinery job at ARC-L1 is ready
-  to collect" when the time is up, through the shared timed reminders, and only while Nexus is running. Voice: "is my
+  with the time the terminal shows (`2h 15m`, `1:30:00` or plain minutes work). Nexus says "Refinery: Job at ARC-L1 is ready
+  to collect" when the time is up, through the shared timed reminders, and only while Nexus is running. Jobs
+  more than 24 hours out are listed but not announced. Voice: "is my
   refinery done?" or "show my refinery jobs" lists them with time left. `/refinery-done ID` or `/refinery-done all-ready`
   clears collected jobs and cancels their reminders. Up to 20 jobs; they are saved in `mining.json` in the data folder.
 - **Rock value:** save each ore once with `/ore-set Quantainium | refined aUEC per SCU | kg of raw ore per SCU`. Take the price

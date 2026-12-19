@@ -19,6 +19,7 @@ HELP=('/refinery-add location | time left (e.g. 2h 15m) | optional ores or note;
 FORMAT='nexus-mining-v1'
 MAX_JOBS=20; MAX_ORES=40; MAX_BYTES=65536
 MAX_SECONDS=14*86400
+REMINDER_MIN=10; REMINDER_MAX=24*3600  # range timed_reminders accepts
 INERT=('inert','inert material','inert materials')
 UNIT={'d':86400,'h':3600,'m':60,'s':1}
 
@@ -51,7 +52,7 @@ def load(file=None):
             ready=float(j['ready']);created=float(j['created'])
             if not (math.isfinite(ready) and math.isfinite(created)):continue
             jobs.append({'id':j['id'],'location':label(str(j['location'])),'note':str(j.get('note',''))[:200],
-                         'ready':ready,'created':created,'reminder':str(j.get('reminder',''))[:64]})
+                         'ready':ready,'created':created,'reminder':j.get('reminder') if type(j.get('reminder')) is int and j.get('reminder')>0 else None})
         except (KeyError,TypeError,ValueError):continue
     for name,v in (data.get('ores') if isinstance(data.get('ores'),dict) else {}).items():
         try:
@@ -101,7 +102,7 @@ def add_job(data,location,left,note='',*,now=None):
     if len(data['jobs'])>=MAX_JOBS:raise ValueError(f'Up to {MAX_JOBS} refinery jobs; clear collected ones with /refinery-done.')
     ids={j['id'] for j in data['jobs']}
     ident=next(i for i in iter(lambda:uuid.uuid4().hex[:6],None) if i not in ids)
-    job={'id':ident,'location':location,'note':note,'ready':now+duration(left),'created':now,'reminder':''}
+    job={'id':ident,'location':location,'note':note,'ready':now+duration(left),'created':now,'reminder':None}
     data['jobs'].append(job);return job
 
 
@@ -139,16 +140,16 @@ def schedule(job,book,*,now=None):
     if book is None:return False
     now=time.time() if now is None else now
     note=f": {job['note']}" if job['note'] else ''
-    try:reminder=book.add(max(1,job['ready']-now),f"Refinery job at {job['location']} is ready to collect{note}.",kind='refinery')
-    except ValueError:return False  # e.g. the reminder book is full; the job is still listed by /refinery
-    job['reminder']=str(getattr(reminder,'id',''))[:64];return True
+    left=job['ready']-now
+    if left>REMINDER_MAX:return False  # the reminder book only looks 24 hours ahead; /refinery still lists the job
+    try:reminder=book.add(max(REMINDER_MIN,left),f"Job at {job['location']} is ready to collect{note}.",kind='refinery')
+    except ValueError:return False  # e.g. the reminder book is full
+    ident=getattr(reminder,'id',None);job['reminder']=ident if type(ident) is int else None;return True
 
 
 def cancel(jobs,book):
     for j in jobs:
-        if book is not None and j.get('reminder'):
-            try:book.cancel(j['reminder'])
-            except (KeyError,ValueError):pass
+        if book is not None and j.get('reminder') is not None:book.cancel(j['reminder'])
 
 
 def set_ore(data,name,price,kg):
@@ -215,7 +216,7 @@ def command(kb,verb,args,*,file=None,now=None,book=None):
         spoken=schedule(job,book,now=now)
         save(data,file)
         return (f"Refinery job {job['id']} at {job['location']} saved: ready in {clock(job['ready']-(time.time() if now is None else now))}. "
-                +('Nexus will say when it is ready while it is running.' if spoken else 'No spoken reminder could be set (none available or the reminder list is full); check /refinery.'))
+                +('Nexus will say when it is ready while it is running.' if spoken else ('No spoken reminder: Nexus announces jobs up to 24 hours ahead; check /refinery.' if job['ready']-(time.time() if now is None else now)>REMINDER_MAX else 'No spoken reminder could be set (none available or the reminder list is full); check /refinery.')))
     if verb=='/refinery-done':
         if len(args)!=1:raise ValueError('Use /refinery-done ID or /refinery-done all-ready.')
         gone=remove_job(data,args[0],now=now);save(data,file)
