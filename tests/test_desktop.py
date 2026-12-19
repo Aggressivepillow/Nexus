@@ -362,7 +362,8 @@ class DesktopTests(unittest.TestCase):
             def work():
                 started.set();release.wait(2);return 'done'
             self.assertTrue(w.run_job(work,results.append));self.assertTrue(started.wait(1))
-            w.question.setText('keep this question');w.ask();self.assertEqual(w.question.text(),'keep this question')
+            w.question.setText('keep this question');w.ask();self.assertEqual(w.queued_question,'keep this question');self.assertEqual(w.question.text(),'')
+            w.queued_question=None;w.question.setText('keep this question')   # queued sending is covered in its own test
             self.assertFalse(w.run_job(lambda:'unexpected'))
             w.clear();self.assertIn('Finish active operations',w.voice_status.text())
             w.run_command('/help');self.assertEqual(w.question.text(),'keep this question')
@@ -421,6 +422,31 @@ class DesktopTests(unittest.TestCase):
             w.copilot_button.setChecked(False)
             self.assertEqual([b.isChecked() for b in (w.speak_replies,w.speak_alerts,w.tray_wake,w.followup_voice)],before)
             self.assertFalse(w.copilot_timer.isActive())
+            w.close();app.processEvents()
+
+    def test_question_during_long_job_is_queued_visibly_then_sent(self):
+        os.environ.setdefault('QT_QPA_PLATFORM','offscreen')
+        from unittest.mock import MagicMock
+        from PySide6.QtWidgets import QApplication
+        from sc_copilot import desktop
+        app=QApplication.instance() or QApplication([])
+        with tempfile.TemporaryDirectory() as d, patch.object(desktop,'DATA',Path(d)):
+            w=desktop.Window()
+            w.worker=MagicMock();w.job_label='Knowledge acquisition'
+            w.question.setText('what is a Gladius');w.ask()
+            text=w.output.toPlainText()
+            self.assertIn('You: what is a Gladius',text);self.assertIn('Waiting: Knowledge acquisition is still running',text)
+            self.assertEqual(w.question.text(),'');self.assertEqual(w.queued_question,'what is a Gladius')
+            w.question.setText('second');w.ask();self.assertIn('earlier queued question was replaced',w.output.toPlainText())
+            with patch.object(w,'ask') as asked:
+                w.enable();app.processEvents()
+                asked.assert_called_once();self.assertEqual(w.question.text(),'second')
+            self.assertIsNone(w.queued_question);self.assertIsNone(w.job_label)
+            # New text typed meanwhile wins over the queued one.
+            w.question.clear();w.worker=MagicMock();w.question.setText('queued');w.ask();w.question.setText('typed later')
+            with patch.object(w,'ask') as asked:
+                w.enable();app.processEvents();asked.assert_not_called()
+            self.assertIn('Queued question not sent',w.output.toPlainText())
             w.close();app.processEvents()
 
     def test_voice_review_cancelled_during_dialog(self):

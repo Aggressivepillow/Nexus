@@ -201,7 +201,7 @@ class Window(QWidget):
         self.telemetry_passphrase=None;self.action_gate=Gate();self.action_catalog=();self.action_worker=None
         self.action_bindings=load_bindings()
         self.live_timer=QTimer(self);self.live_timer.setInterval(1000);self.live_timer.timeout.connect(self.refresh_live_status)
-        self.worker = None
+        self.worker = None;self.job_label=None;self.queued_question=None
         from .resource_monitor import SessionMonitor
         self.resource_monitor=SessionMonitor();self.resource_worker=None;self.resource_epoch=0
         from .inference_metrics import InferenceSession
@@ -949,7 +949,7 @@ class Window(QWidget):
             self.diagnostics.setPlainText(f'Knowledge acquisition (started {started}) finished.\n'+report)
         self.diagnostics.setPlainText('')
         # Worker signals are queued to this thread, so the header below always precedes progress lines.
-        if self.run_job(lambda report:coordinated(self.kb,lambda:acquire(self.kb,progress=report)),finished,progress=progress):
+        if self.run_job(lambda report:coordinated(self.kb,lambda:acquire(self.kb,progress=report)),finished,progress=progress,label='Knowledge acquisition'):
             self.diagnostics.setPlainText(f'Knowledge acquisition started at {started}. This usually takes 5–10 minutes; '
                                           'each category is listed below as it finishes. Other buttons stay disabled until it completes.')
     def show_setup(self):
@@ -3407,7 +3407,7 @@ class Window(QWidget):
             except OSError:ollama='Unavailable'
             return f'Knowledge records: {count}\nOllama: {ollama}\nAudio capture dependency: {bool(importlib.util.find_spec("sounddevice"))}\nWhisper dependency: {bool(importlib.util.find_spec("faster_whisper"))}\nPlatform: {sys.platform}\nData: {DATA}\nGame monitor: {self.current_context()}'
         self.run_job(work,self.diagnostics.setPlainText)
-    def run_job(self, operation, callback=None, progress=None):
+    def run_job(self, operation, callback=None, progress=None, label=None):
         """Start one background job. With progress, operation receives a thread-safe report function."""
         if self.closing:return False
         if self.worker is not None or self.recorder.stream is not None or self.voice_worker is not None:
@@ -3416,6 +3416,7 @@ class Window(QWidget):
             return False
         self.stop_wake() if self.wake_armed else None
         for b in self.buttons: b.setEnabled(False)
+        self.job_label=label
         self.worker=Worker(operation,reports_progress=progress is not None)
         self.foreground_callback=callback or self.output.appendPlainText
         if progress is not None:self.worker.progress.connect(progress)
@@ -3427,10 +3428,19 @@ class Window(QWidget):
         if not self.closing and self.sender() is self.worker and self.foreground_callback is not None:
             self.foreground_callback(text)
     def enable(self):
-        worker=self.worker; self.worker=None;self.foreground_callback=None
+        worker=self.worker; self.worker=None;self.foreground_callback=None;self.job_label=None
         if worker is not None: worker.deleteLater()
         if not self.closing:
             for b in self.buttons: b.setEnabled(True)
+            queued,self.queued_question=self.queued_question,None
+            if queued:QTimer.singleShot(0,lambda:self.send_queued_question(queued))
+    def send_queued_question(self,text):
+        """Send a question typed while a long job ran, unless the player has started typing something else."""
+        if self.closing or self.question.text().strip():
+            if not self.closing:self.output.appendPlainText('Queued question not sent because the box has new text: '+text[:200])
+            return
+        self.output.appendPlainText('Sending your queued question now.')
+        self.question.setText(text);self.ask()
     def cancel_generation(self):
         if self.generation_cancel is not None:
             self.generation_cancel.set()
@@ -3442,8 +3452,18 @@ class Window(QWidget):
             self.generation_progress.setText(f'Generating answer — {self.generation_chars:,} characters received; checking final response.')
 
     def ask(self):
+        if self.worker is not None and self.recorder.stream is None and self.voice_worker is None and self.question.text().strip():
+            # Long jobs (knowledge acquisition can take minutes) used to swallow the question with only a small status note.
+            label=self.job_label or 'Another task'
+            replaced=bool(self.queued_question)
+            self.queued_question=self.question.text().strip()[:33000];self.question.clear()
+            self.output.appendPlainText(f'\nYou: {self.queued_question}\nWaiting: {label} is still running. '
+                                        +('Your earlier queued question was replaced. ' if replaced else '')
+                                        +'This question will be sent automatically when it finishes.')
+            self.voice_status.setText(label+' is running; your question is queued.');return
         if self.worker is not None or self.recorder.stream is not None or self.voice_worker is not None:
-            self.voice_status.setText('Another operation is active; your question is retained.');return
+            message='Voice capture or a voice reply is active; stop it first. Your question is still in the box.'
+            self.voice_status.setText(message);self.output.appendPlainText(message);return
         q=self.live_trade_command(self.question.text().strip())
         if not q: return
         from .game_input_policy import preview

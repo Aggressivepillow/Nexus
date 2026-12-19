@@ -79,6 +79,8 @@ Crew identities and group keys are secret material. Exchange individual public k
 
 ## Troubleshooting and protection
 
+- If you ask a question while a long job runs (for example **Acquire initial knowledge**, which can take several minutes), the Command deck shows "Waiting: … is still running" and sends the question automatically when the job finishes. Greyed-out buttons mean a job is running; its progress is on the Diagnostics tab.
+
 - If local model unavailable, switch to offline and check local Ollama installation and selected model. Do not disable firewall/security protections.
 - If voice fails, verify complete model files, Windows microphone permission, compatible 16 kHz mono input and selected voice. Stop and disarm before changing devices.
 - If the game log is unavailable, reselect the actual channel's `Game.log`; the watcher does not infer ship state, location or telemetry.
