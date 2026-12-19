@@ -117,6 +117,10 @@ class TelemetryChecksTests(Base):
         r.list_actions.assert_called_once_with('correct horse battery')
         self.assertEqual(result.status,'pass');self.assertEqual((result.data['listed'],result.data['allowed']),(3,2))
         self.assertNotIn('v_weapon_fire',result.data['allowed_ids']);self.assertIn('refused as combat',result.data['report'])
+        self.assertEqual(result.data['refused_ids'],['v_weapon_fire'])
+        from sc_copilot import self_test
+        cleaned=self_test.report([result],self_test.Inputs(kb=None))['results'][0]['data']
+        self.assertEqual(cleaned['refused_ids'],['v_weapon_fire']);self.assertIn('v_toggle_landing_system',cleaned['allowed_ids'])
         r=self.runner(passphrase='correct horse battery');r.list_actions=Mock(return_value=())
         r.check('game_actions','Actions',r.game_actions);self.assertEqual(r.results[0].status,'fail')
         r=self.runner(passphrase='x'*12);r.list_actions=Mock(side_effect=ConnectionError('The game rejected the passphrase.'))

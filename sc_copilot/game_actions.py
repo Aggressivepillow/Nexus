@@ -175,5 +175,7 @@ def catalog_report(catalog):
     for a in allowed:groups.setdefault(a.category or 'other',[]).append(a.name+(' (holdable)' if a.holdable else ''))
     lines=[f'Game actions offered by the game: {len(catalog)}. Nexus allows {len(allowed)}; {refused} refused as combat or destructive.']
     for category in sorted(groups):lines.append(category+': '+', '.join(sorted(groups[category])))
+    refused_ids=sorted({a.name for a in catalog}-{a.name for a in allowed})
+    if refused_ids:lines.append('Refused (combat, targeting or destructive): '+', '.join(refused_ids))
     lines.append('Use /action <action_id> or a bound voice phrase. Every action needs a separate confirmation.')
     return '\n'.join(lines)

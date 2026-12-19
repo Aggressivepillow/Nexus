@@ -303,7 +303,9 @@ class Runner:
         from .official_telemetry import list_actions
         self.catalog=(self.list_actions or list_actions)(self.inputs.passphrase)
         allowed=allowed_actions(self.catalog)
-        data.update(listed=len(self.catalog),allowed=len(allowed),allowed_ids=sorted(a.name for a in allowed)[:120],report=catalog_report(self.catalog))
+        names={a.name for a in allowed}
+        data.update(listed=len(self.catalog),allowed=len(allowed),refused_ids=sorted({a.name for a in self.catalog}-names)[:120],
+                    allowed_ids=sorted(names)[:200],report=catalog_report(self.catalog))
         if not self.catalog:raise AssertionError('The game listed no actions. Set Game Telemetry Actions = Yes in the game options.')
         return f'The game lists {len(self.catalog)} actions; Nexus allows {len(allowed)} and refuses {len(self.catalog)-len(allowed)} combat or destructive ones.'
 
@@ -362,7 +364,7 @@ def fill_playtest(path,results):
 
 def _clean(value,secrets,depth=0):
     from .bug_report import scrub
-    if depth>4:return None
+    if depth>6:return None   # results -> result -> data -> list -> item sits at depth 5
     if isinstance(value,str):return scrub(value,secrets,2000)
     if isinstance(value,bool) or value is None or isinstance(value,int):return value
     if isinstance(value,float):return round(value,4) if math.isfinite(value) else None
