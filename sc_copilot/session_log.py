@@ -1,0 +1,284 @@
+"""Session log: aUEC earned and spent, contracts finished and time played for each game session.
+
+Fed by LiveState with official telemetry values: `actor_uec_balance` and the tracked `contract_*` fields
+(see actor_situation.Contracts). These are observations, not a ledger. The game reports the wallet balance
+and the one contract the player tracks, so:
+- earned/spent are the sums of balance rises and drops between frames (trades, payouts, purchases, fines);
+- a contract counts as finished when all its visible objectives were seen complete, or when tracking it
+  stopped and the balance rose within PAYOUT_WINDOW seconds (that rise is recorded as its payout).
+  Untracked contracts and contracts that paid nothing on screen are not seen.
+- a balance of 0 is ignored, because it is also what the game sends before the wallet is known.
+Saved locally to DATA/session_log.json (bounded, no handle, no location). Nothing is saved in private mode.
+"""
+import json
+import math
+import os
+import threading
+import time
+from dataclasses import dataclass,field
+from pathlib import Path
+
+GAP=30.0            # Frame gaps longer than this (loading, reconnect) do not count as time played.
+LOGOFF_AFTER=120.0  # No frames for this long ends the session: the game closed or the player left.
+PAYOUT_WINDOW=60.0  # A balance rise this soon after a tracked contract stops counts as its payout.
+MIN_PLAY=60.0       # Shorter sessions with nothing earned, spent or finished are not kept.
+MAX_SESSIONS=200
+MAX_CONTRACTS=40
+MAX_TITLE=80
+MAX_FILE=1024*1024
+FORMAT='nexus-session-log-v1'
+
+
+def money(value):
+    return f'{value:,} aUEC'
+
+
+def duration(seconds,spoken=False):
+    minutes=int(max(0,seconds)//60);hours,minutes=divmod(minutes,60)
+    if spoken:
+        parts=([f'{hours} hour'+('s' if hours!=1 else '')] if hours else [])+([f'{minutes} minute'+('s' if minutes!=1 else '')] if minutes or not hours else [])
+        return ' '.join(parts)
+    return f'{hours} h {minutes:02d} min' if hours else f'{minutes} min'
+
+
+@dataclass
+class Session:
+    started:float                       # Wall clock (seconds since the epoch).
+    ended:float=0.0
+    played:float=0.0                    # Seconds with telemetry frames arriving.
+    start_balance:int|None=None
+    end_balance:int|None=None
+    earned:int=0
+    spent:int=0
+    contracts:list=field(default_factory=list)   # [{'title': str, 'payout': int}]
+
+    @property
+    def net(self):return self.earned-self.spent
+
+    def worth_keeping(self):
+        return self.played>=MIN_PLAY or bool(self.earned or self.spent or self.contracts)
+
+    def to_dict(self):
+        return {'started':round(self.started,3),'ended':round(self.ended,3),'played':round(self.played,1),
+                'start_balance':self.start_balance,'end_balance':self.end_balance,'earned':self.earned,'spent':self.spent,
+                'contracts':[{'title':c['title'],'payout':c['payout']} for c in self.contracts[:MAX_CONTRACTS]]}
+
+    @classmethod
+    def from_dict(cls,raw):
+        """A validated Session, or None for anything malformed (the file is untrusted input)."""
+        if not isinstance(raw,dict):return None
+        def number(key,low=0.0,high=1e11):
+            v=raw.get(key)
+            return float(v) if type(v) in (int,float) and math.isfinite(v) and low<=v<=high else None
+        def amount(key,optional=False):
+            v=raw.get(key)
+            if v is None and optional:return None
+            return v if type(v) is int and 0<=v<2**63 else False
+        started,ended,played=number('started'),number('ended'),number('played',0,30*86400)
+        earned,spent,first,last=amount('earned'),amount('spent'),amount('start_balance',True),amount('end_balance',True)
+        if any(v is None for v in (started,ended,played)) or any(v is False for v in (earned,spent,first,last)):return None
+        contracts=raw.get('contracts')
+        if not isinstance(contracts,list) or len(contracts)>MAX_CONTRACTS:return None
+        clean=[]
+        for c in contracts:
+            if not isinstance(c,dict) or not isinstance(c.get('title'),str) or type(c.get('payout')) is not int or not 0<=c['payout']<2**63:return None
+            clean.append({'title':title_text(c['title']) or 'Contract','payout':c['payout']})
+        return cls(started,ended,played,first,last,earned,spent,clean)
+
+
+def title_text(value):
+    if not isinstance(value,str):return ''
+    return ' '.join(''.join(ch for ch in value if ch.isprintable()).split())[:MAX_TITLE]
+
+
+class Tracker:
+    """Current session from telemetry frames. Shared by the window across telemetry reconnects; thread-safe."""
+    def __init__(self,*,clock=time.time):
+        self.lock=threading.Lock();self.clock=clock
+        self.session=None;self.last=None;self.balance=None
+        self.contract=None   # (key, title, index into session.contracts or None)
+        self.pending=None    # (key, title, index or None, stamp): tracking stopped, waiting for a payout
+        self.finished=[]     # Sessions ended by a long gap inside update(), waiting to be drained.
+
+    def update(self,values,stamp):
+        if type(stamp) not in (int,float) or not math.isfinite(stamp) or not isinstance(values,dict):return
+        with self.lock:
+            if self.last is not None and stamp<=self.last:return
+            if self.session is not None and self.last is not None and stamp-self.last>LOGOFF_AFTER:
+                ended=self._finish()
+                if ended is not None:self.finished.append(ended)
+            if self.session is None:self.session=Session(started=self.clock())
+            elif self.last is not None and stamp-self.last<=GAP:self.session.played+=stamp-self.last
+            self.last=stamp
+            self._contract(values,stamp)
+            self._balance(values.get('actor_uec_balance'),stamp)
+
+    def _balance(self,value,stamp):
+        if type(value) is not int or not 0<value<2**63:return
+        s=self.session
+        if s.start_balance is None:s.start_balance=value
+        elif self.balance is not None and value!=self.balance:
+            delta=value-self.balance
+            if delta<0:s.spent-=delta
+            else:
+                s.earned+=delta
+                if self.pending is not None and stamp-self.pending[3]<=PAYOUT_WINDOW:
+                    _,title,index,_=self.pending;self.pending=None
+                    if index is None and len(s.contracts)<MAX_CONTRACTS:s.contracts.append({'title':title,'payout':delta})
+                    elif index is not None:s.contracts[index]['payout']+=delta
+        self.balance=value;s.end_balance=value
+
+    def _contract(self,values,stamp):
+        if self.pending is not None and stamp-self.pending[3]>PAYOUT_WINDOW:self.pending=None
+        title=title_text(values.get('contract_title'));key=title_text(values.get('contract_id')) or title
+        if not key:
+            # Tracking stopped, or a new revision whose details have not arrived yet.
+            if self.contract is not None:self.pending=(*self.contract,stamp);self.contract=None
+            return
+        if self.contract is not None and self.contract[0]!=key:self.pending=(*self.contract,stamp);self.contract=None
+        if self.contract is None:
+            if self.pending is not None and self.pending[0]==key:
+                self.contract=self.pending[:3];self.pending=None   # Same contract back after a revision change.
+            else:self.contract=(key,title or 'Contract',None)
+        done,total=values.get('contract_done'),values.get('contract_total')
+        if type(done) is not int or type(total) is not int or total<=0:return
+        key,name,index=self.contract
+        if done>=total and index is None and len(self.session.contracts)<MAX_CONTRACTS:
+            self.session.contracts.append({'title':name,'payout':0});self.contract=(key,name,len(self.session.contracts)-1)
+        elif done<total and index is not None and self.session.contracts[index]['payout']==0:
+            self.session.contracts.pop(index);self.contract=(key,name,None)   # Objectives reopened before any payout.
+
+    def _finish(self):
+        s=self.session
+        if s is not None:s.ended=self.clock()
+        self.session=None;self.last=None;self.balance=None;self.contract=None;self.pending=None
+        return s if s is not None and s.worth_keeping() else None
+
+    def end(self):
+        """End the current session now (monitoring stopped). Returns ended sessions worth keeping, oldest first."""
+        with self.lock:
+            ended=self.finished;self.finished=[]
+            last=self._finish()
+            return ended+([last] if last is not None else [])
+
+    def check(self,now=None):
+        """End the session after LOGOFF_AFTER seconds without frames. Returns ended sessions, oldest first."""
+        now=time.monotonic() if now is None else now
+        with self.lock:
+            ended=self.finished;self.finished=[]
+            if self.session is not None and self.last is not None and now-self.last>LOGOFF_AFTER:
+                last=self._finish()
+                if last is not None:ended.append(last)
+            return ended
+
+    def current(self,now=None):
+        """A copy of the session in progress, or None."""
+        with self.lock:
+            s=self.session
+            if s is None:return None
+            return Session(s.started,0.0,s.played,s.start_balance,s.end_balance,s.earned,s.spent,[dict(c) for c in s.contracts])
+
+
+def report(s,in_progress=False):
+    """Typed multi-line summary of one session."""
+    when=time.strftime('%Y-%m-%d %H:%M',time.localtime(s.started))
+    lines=[('Session in progress since ' if in_progress else 'Session ')+when+': '+duration(s.played)+' played.']
+    if s.start_balance is None:lines.append('Wallet: balance not reported by the game yet.')
+    else:
+        sign='+' if s.net>=0 else '-'
+        lines.append(f'Earned {money(s.earned)}, spent {money(s.spent)}, net {sign}{money(abs(s.net))}'
+                     +(f' (balance {money(s.start_balance)} -> {money(s.end_balance)}).' if s.end_balance is not None else '.'))
+    if s.contracts:
+        paid=sum(c['payout'] for c in s.contracts)
+        lines.append(f'Contracts finished: {len(s.contracts)}'+(f', {money(paid)} paid on screen' if paid else '')+'.')
+        lines+=['  - '+c['title']+(f' ({money(c["payout"])})' if c['payout'] else '') for c in s.contracts]
+    else:lines.append('Contracts finished: none seen (only the tracked contract is reported).')
+    if s.played and s.net>0 and s.played>=600:lines.append(f'Rate: about {money(int(s.net/(s.played/3600)))} per hour.')
+    return '\n'.join(lines)
+
+
+def spoken(s):
+    """One or two short sentences for the voice recap at log-off."""
+    text='Session recap. You played '+duration(s.played,True)
+    if s.start_balance is None:text+='. Your balance was not reported.'
+    else:
+        text+=f', earned {s.earned:,} and spent {s.spent:,} aUEC, '+(f'net plus {s.net:,}.' if s.net>=0 else f'net minus {-s.net:,}.')
+    n=len(s.contracts)
+    if n:text+=f' {n} contract'+('s' if n!=1 else '')+' finished.'
+    return text
+
+
+def log_path():
+    from .core import DATA
+    return Path(DATA)/'session_log.json'
+
+
+def load(path=None):
+    """Saved sessions, oldest first. A missing, oversized or malformed file gives an empty list."""
+    path=Path(path or log_path())
+    try:
+        with path.open('rb') as stream:raw=stream.read(MAX_FILE+1)
+    except OSError:return []
+    if len(raw)>MAX_FILE:return []
+    try:
+        from .core import strict_small_json
+        data=strict_small_json(raw.decode('utf-8'))
+    except (ValueError,UnicodeDecodeError):return []
+    if not isinstance(data,dict) or data.get('format')!=FORMAT or not isinstance(data.get('sessions'),list):return []
+    return [s for s in (Session.from_dict(r) for r in data['sessions'][-MAX_SESSIONS:]) if s is not None]
+
+
+def save(sessions,path=None):
+    path=Path(path or log_path());path.parent.mkdir(parents=True,exist_ok=True)
+    temp=path.with_suffix('.tmp')
+    temp.write_text(json.dumps({'format':FORMAT,'sessions':[s.to_dict() for s in sessions[-MAX_SESSIONS:]]},indent=1),encoding='utf-8')
+    os.replace(temp,path)
+
+
+def record(ended,*,private=False,path=None):
+    """Append ended sessions to the log. Returns a short status note."""
+    if not ended:return ''
+    if private:return 'Session not saved (private mode).'
+    try:save(load(path)+list(ended),path)
+    except OSError as exc:return 'Could not save the session log ('+type(exc).__name__+').'
+    return 'Session saved to the session log.'
+
+
+def history(sessions,count=10):
+    """Recent sessions, newest first, plus totals."""
+    if not sessions:return 'Session log is empty. Sessions are recorded while game telemetry is connected.'
+    recent=sessions[-count:][::-1]
+    lines=[f'Last {len(recent)} of {len(sessions)} saved sessions (newest first):']
+    for s in recent:
+        when=time.strftime('%Y-%m-%d %H:%M',time.localtime(s.started))
+        net='balance not reported' if s.start_balance is None else ('net +' if s.net>=0 else 'net -')+money(abs(s.net))
+        lines.append(f'  {when}  {duration(s.played):>12}  {net}  ·  {len(s.contracts)} contract'+('s' if len(s.contracts)!=1 else ''))
+    played=sum(s.played for s in sessions);net=sum(s.net for s in sessions if s.start_balance is not None)
+    lines.append(f'All saved: {duration(played)} played, net {"+" if net>=0 else "-"}{money(abs(net))}, '
+                 f'{sum(len(s.contracts) for s in sessions)} contracts finished.')
+    return '\n'.join(lines)
+
+
+COMMANDS=('/session','/session-log','/session-end','/session-log-clear')
+HELP='Use /session (this session), /session-log (saved sessions), /session-end (end and save now) or /session-log-clear.'
+
+
+def command(text,tracker,*,private=False,path=None):
+    """(typed reply, spoken recap or '') for a session command, or None when text is not one."""
+    verb=text.strip().lower()
+    if verb not in COMMANDS:
+        return (HELP,'') if verb.startswith('/session') and verb.split()[0] in COMMANDS else None
+    if verb=='/session':
+        s=tracker.current()
+        return (report(s,True) if s is not None else 'No session in progress. Connect game telemetry to start one.'),''
+    if verb=='/session-log':
+        return history(load(path)),''
+    if verb=='/session-log-clear':
+        if private:return 'Session log unchanged (private mode).',''
+        try:save([],path)
+        except OSError as exc:return 'Could not clear the session log ('+type(exc).__name__+').',''
+        return 'Session log cleared. The session in progress, if any, continues.',''
+    ended=tracker.end()
+    if not ended:return 'No session to end (nothing earned, finished or played for a minute yet).',''
+    note=record(ended,private=private,path=path)
+    return '\n\n'.join(report(s) for s in ended)+'\n'+note,spoken(ended[-1])
