@@ -344,7 +344,8 @@ def command(kb, question):
         from .configurations import command as config_command, HELP as CONFIG_HELP
         from .config_report import command as report_command, HELP as REPORT_HELP
         from .mission_economy import command as economy_command, HELP as ECONOMY_HELP
-        for advisor in (economy_command,report_command,config_command,signature_command,weapon_command,redundancy_command,joint_command,ship_command,engineering_command,fuel_command,sprint_command,completion_command,cache_command,here_command,catalog_command):
+        from .keybinds import command as keybind_command, HELP as KEYBIND_HELP
+        for advisor in (keybind_command,economy_command,report_command,config_command,signature_command,weapon_command,redundancy_command,joint_command,ship_command,engineering_command,fuel_command,sprint_command,completion_command,cache_command,here_command,catalog_command):
             result=advisor(kb,verb,args)
             if result is not None:return result
         if verb=='/remote-crew':return 'Peer sharing has been removed from this personal-only build. Local crew planning remains available.'
@@ -356,7 +357,7 @@ def command(kb, question):
             if result is not None: return result
         player=player_command(kb,verb,args)
         if player is not None: return player
-        if verb=='/help': return '/material-discovery version | material; /patch-field-compare category | reference | target | name; /craft-plan version | item | batches | optional inventory JSON; /blueprint version | item; /item-shops version | item; /location-info version | name; /find-facility version | amenity | optional system; /guide [topic]; /patch-notes [patch] [LIVE|PTU|EPTU]; /planner-help [search terms] — searchable planner catalog; '+ECONOMY_HELP+'; '+REPORT_HELP+'; '+CONFIG_HELP+'; '+SIGNATURE_HELP+'; '+WEAPON_HELP+'; '+REDUNDANCY_HELP+'; '+JOINT_HELP+'; '+SHIP_HELP+'; '+ENGINEERING_HELP+'; '+SPRINT_HELP+'; /profile-set tools | on/off; /profile-set memory | on/off; '+COMPLETION_HELP+'; '+CACHE_HELP+'; '+HERE_HELP+'; '+CATALOG_HELP+'; '+FLEET_HELP+'; '+TRAIN_HELP+'; '+MISSION_HELP+'; /demo; '+PLAYER_HELP+'; '+HELP+'; '+PLAN_HELP+'; '+ADVANCED_HELP+'; /generation-plan ship | total power target | total cooling target'
+        if verb=='/help': return '/material-discovery version | material; /patch-field-compare category | reference | target | name; /craft-plan version | item | batches | optional inventory JSON; /blueprint version | item; /item-shops version | item; /location-info version | name; /find-facility version | amenity | optional system; /guide [topic]; /patch-notes [patch] [LIVE|PTU|EPTU]; /planner-help [search terms] — searchable planner catalog; '+ECONOMY_HELP+'; '+REPORT_HELP+'; '+CONFIG_HELP+'; '+SIGNATURE_HELP+'; '+WEAPON_HELP+'; '+REDUNDANCY_HELP+'; '+JOINT_HELP+'; '+SHIP_HELP+'; '+ENGINEERING_HELP+'; '+SPRINT_HELP+'; /profile-set tools | on/off; /profile-set memory | on/off; '+COMPLETION_HELP+'; '+CACHE_HELP+'; '+HERE_HELP+'; '+CATALOG_HELP+'; '+FLEET_HELP+'; '+TRAIN_HELP+'; '+KEYBIND_HELP+'; '+MISSION_HELP+'; /demo; '+PLAYER_HELP+'; '+HELP+'; '+PLAN_HELP+'; '+ADVANCED_HELP+'; /generation-plan ship | total power target | total cooling target'
         if verb=='/generation-plan':
             from .optimizer import generation_plan
             if len(args)!=3: raise ValueError('Use /generation-plan ship | power target | cooling target')
