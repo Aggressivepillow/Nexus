@@ -251,7 +251,11 @@ class Window(QWidget):
         glance_row=QHBoxLayout();layout.addLayout(glance_row)
         self.glance_view_button=QPushButton('Glance view (Ctrl+G)');self.glance_view_button.setCheckable(True)
         self.glance_view_button.setToolTip('Hide the tabs and enlarge the readout for an upper monitor. Ctrl+G toggles it.')
-        self.glance_view_button.toggled.connect(self.set_glance_view);glance_row.addWidget(self.glance_view_button);glance_row.addStretch(1)
+        self.glance_view_button.toggled.connect(self.set_glance_view);glance_row.addWidget(self.glance_view_button)
+        self.copilot_button=QPushButton('Co-pilot mode');self.copilot_button.setCheckable(True)
+        self.copilot_button.setToolTip('Hands-free: wake word, spoken replies and spoken alerts together. Game actions still need "confirm action".')
+        self.copilot_button.toggled.connect(self.set_copilot_mode);glance_row.addWidget(self.copilot_button);glance_row.addStretch(1)
+        self.copilot_saved=None;self.copilot_timer=QTimer(self);self.copilot_timer.setInterval(30000);self.copilot_timer.timeout.connect(self.copilot_tick)
         self.glance_shortcut=QShortcut(QKeySequence('Ctrl+G'),self);self.glance_shortcut.activated.connect(self.glance_view_button.toggle)
         tabs=ClickTabWidget(); layout.addWidget(tabs,1)
         self.glance_spacer=QWidget();self.glance_spacer.hide();layout.addWidget(self.glance_spacer,1)   # keeps glance view top-aligned
@@ -777,6 +781,7 @@ class Window(QWidget):
             menu=QMenu(self); self.tray_menu=menu; show=menu.addAction('Show co-pilot'); show.triggered.connect(self.showNormal)
             hide=menu.addAction('Hide to tray'); hide.triggered.connect(self.hide_to_tray)
             wake_voice=menu.addAction('Arm background wake conversation (10 min)');wake_voice.triggered.connect(self.start_background_conversation)
+            copilot=menu.addAction('Co-pilot mode');self.copilot_tray_action=copilot;copilot.setCheckable(True);copilot.toggled.connect(self.copilot_button.setChecked);self.copilot_button.toggled.connect(copilot.setChecked)
             stop_voice=menu.addAction('Disarm microphone');stop_voice.triggered.connect(self.disarm_conversation)
             stop_audio=menu.addAction('Interrupt AI speech');stop_audio.triggered.connect(self.interrupt_voice_reply)
             quit_action=menu.addAction('Exit'); quit_action.triggered.connect(self.close)
@@ -1398,6 +1403,48 @@ class Window(QWidget):
         kind,detail=result
         if kind=='choose':return choose_reply(detail)
         return self.propose_chat_action(detail,origin)
+
+    def copilot_route(self,text):
+        """Live status answers, recap and voice shortcuts. ('reply', text) | ('ask', slash command) | None."""
+        from .copilot_voice import status_answer,route
+        status,values,fresh=self.live_state.snapshot()
+        connected=self.live_worker is not None and self.live_stop is not None and not self.live_stop.is_set()
+        if not connected:fresh,values=False,{}
+        routed=route(text,values if fresh else None)
+        if routed is not None and routed[0]=='recap':
+            spoken=getattr(self.live_state,'spoken_debrief',lambda:'')()
+            return 'reply',spoken or self.live_state.session_debrief()
+        if routed is not None:return routed
+        answer_text=status_answer(text,values,fresh,status if connected else 'telemetry not connected')
+        return ('reply',answer_text) if answer_text is not None else None
+
+    def set_copilot_mode(self,on):
+        """One switch for hands-free play. Session only; restores the previous voice settings when turned off."""
+        boxes=(self.speak_replies,self.speak_alerts,self.tray_wake,self.followup_voice)
+        if on:
+            if self.copilot_saved is None and QMessageBox.question(self,'Turn on co-pilot mode?',
+                'Co-pilot mode listens for your wake phrase, speaks replies and alerts, and re-arms the wake word every 10 minutes '
+                'until you turn it off. Audio is not saved. Game actions still need you to say "confirm action". Continue?')!=QMessageBox.StandardButton.Yes:
+                self.copilot_button.blockSignals(True);self.copilot_button.setChecked(False);self.copilot_button.blockSignals(False)
+                if getattr(self,'copilot_tray_action',None) is not None:self.copilot_tray_action.setChecked(False)
+                return
+            self.copilot_saved=[b.isChecked() for b in boxes]
+            for b in boxes:b.setChecked(True)
+            self.copilot_timer.start();self.copilot_tick()
+            missing=[] if self.whisper_path.text().strip() else ['select a Whisper model folder in Settings > Voice for the wake word']
+            if self.tray is None:missing.append('the system tray is unavailable, so only typed questions work')
+            self.output.appendPlainText('Co-pilot mode on. Try: "status report", "how is my fuel", "where am I", "turn on the lights", '
+                                        '"what should I do next", "tell me a rumor", "session recap".'+(' To finish setup: '+'; '.join(missing)+'.' if missing else ''))
+        else:
+            self.copilot_timer.stop()
+            if self.copilot_saved is not None:
+                for b,value in zip(boxes,self.copilot_saved):b.setChecked(value)
+            self.copilot_saved=None;self.disarm_conversation()
+            self.output.appendPlainText('Co-pilot mode off. Voice settings restored.')
+
+    def copilot_tick(self):
+        if self.copilot_saved is None or self.closing or self.background_wake_active():return
+        self.start_background_conversation()
 
     def propose_chat_action(self,action,origin):
         try:return self.action_gate.propose(action,origin=origin).describe()
@@ -2901,6 +2948,10 @@ class Window(QWidget):
         if origin!='followup' and not self.closing and self.background_authorized(origin):
             action_reply=self.game_action_command(text,'voice')
             if action_reply is None:action_reply=self.chat_action(text,'voice')
+            if action_reply is None:
+                routed=self.copilot_route(text)
+                # Voice shortcuts map only to deterministic local commands (briefing, rumor, explore mode); no model call.
+                if routed is not None:action_reply=answer(routed[1],self.kb,None,self.current_context()) if routed[0]=='ask' else routed[1]
             if action_reply is not None:
                 self.output.appendPlainText('Voice command: '+text+'\n'+action_reply);self.speak(action_reply);return
         if self.closing or not self.background_authorized(origin) or self.worker is not None or self.question.text().strip() or not background_allowed(text,(),assisted=False):return
@@ -3318,6 +3369,10 @@ class Window(QWidget):
         from .game_input_policy import preview
         command_preview=self.game_action_command(q,'typed')
         if command_preview is None:command_preview=self.chat_action(q,'typed')
+        if command_preview is None:
+            routed=self.copilot_route(q)
+            if routed is not None and routed[0]=='ask':q=routed[1]
+            elif routed is not None:command_preview=routed[1]
         if command_preview is None:command_preview=self.hud_command(q)
         if command_preview is None:command_preview=preview(q,{phrase:field.text() for phrase,field in self.voice_command_keys.items()})
         if command_preview is not None:

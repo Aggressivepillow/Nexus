@@ -1,0 +1,105 @@
+"""Co-pilot mode: short spoken answers about the ship from live telemetry, plus voice shortcuts to existing advisors.
+
+Read-only. status_answer() answers from the latest fresh telemetry frame without the model, so it is quick and
+can't make numbers up. route() turns a few everyday phrases into the existing slash commands (briefing, rumor,
+explore mode, session recap). Nothing here sends game input.
+"""
+import re
+from .game_actions import normalized
+
+TOPICS=(
+    ('fuel',re.compile(r'\b(?:fuel|hydrogen|h2|gas)\b')),
+    ('quantum_fuel',re.compile(r'\bquantum fuel\b|\bqt fuel\b')),
+    ('shields',re.compile(r'\bshields?\b')),
+    ('hull',re.compile(r'\bhull\b|\bdamage\b')),
+    ('law',re.compile(r'\b(?:crime ?stat|wanted|armistice|jurisdiction|bounty on me)\b')),
+    ('quantum',re.compile(r'\b(?:eta|arrive|arrival|how long until|quantum travel)\b')),
+    ('contract',re.compile(r'\b(?:contract|objective|mission)\b')),
+    ('money',re.compile(r'\b(?:balance|how much money|auec|credits|wallet)\b')),
+    ('location',re.compile(r'\bwhere am i\b|\bwhere are we\b|\bcurrent location\b|\bmy location\b')),
+    ('status',re.compile(r'\b(?:status report|ship status|sitrep|how(?:\'s| is) (?:the|my) ship|systems check)\b')),
+)
+# Only short questions about the player's own ship or situation; not "what fuel does a Cutlass use".
+OWN=re.compile(r'\b(?:my|our|we|i|me|the ship|status|sitrep|eta|where am i|where are we)\b')
+GENERAL=re.compile(r'\b(?:best|which|compare|buy|recommend|price|cost|does a|do the|of a|for a)\b')
+
+
+def topic(text):
+    phrase=normalized(text)
+    if not phrase or len(phrase)>120 or phrase.startswith('/') or GENERAL.search(phrase) or not OWN.search(phrase):return None
+    for name,pattern in TOPICS:
+        if name=='fuel' and TOPICS[1][1].search(phrase):return 'quantum_fuel'
+        if pattern.search(phrase):return name
+    return None
+
+
+def pct(values,key):
+    value=values.get(key)
+    return f'{value:.0f} percent' if type(value) in (int,float) and 0<=value<=100 else None
+
+
+def status_answer(text,values,fresh,status='disconnected'):
+    """Short spoken answer, or None when text isn't a question about the player's own live state."""
+    name=topic(text)
+    if name is None:return None
+    if not fresh or not values:
+        return f'I have no live telemetry right now ({status}). Connect official game telemetry in Operations, then ask again.'
+    from .actor_situation import where,describe
+    def say(*parts):
+        parts=[p for p in parts if p]
+        return '. '.join(parts)+'.' if parts else 'The game is not reporting that right now.'
+    if name=='fuel':
+        return say(pct(values,'hydrogen_fuel_pct') and 'Hydrogen '+pct(values,'hydrogen_fuel_pct'),
+                   pct(values,'quantum_fuel_pct') and 'Quantum '+pct(values,'quantum_fuel_pct'))
+    if name=='quantum_fuel':return say(pct(values,'quantum_fuel_pct') and 'Quantum fuel '+pct(values,'quantum_fuel_pct'))
+    if name=='shields':return say(pct(values,'shield_pct') and 'Shields at '+pct(values,'shield_pct'))
+    if name=='hull':return say(pct(values,'hull_pct') and 'Hull at '+pct(values,'hull_pct'))
+    if name=='location':return say(where(values) and 'You are at '+where(values))
+    if name=='money':
+        balance=values.get('actor_uec_balance')
+        return say(f'Balance {balance:,} aUEC' if type(balance) is int and balance>=0 else None)
+    if name=='law':
+        crime=values.get('crime_stat')
+        parts=[f'CrimeStat {crime}. Avoid checkpoints and armistice landing zones' if type(crime) is int and crime>0 else
+               ('No CrimeStat' if type(crime) is int else None)]
+        if values.get('armistice_zone') is True:parts.append('You are in an armistice zone')
+        if values.get('jurisdiction'):parts.append('Jurisdiction '+str(values['jurisdiction']))
+        return say(*parts)
+    lines=describe(values)
+    if name=='quantum':
+        line=next((l for l in lines if l.startswith('Quantum ')),None)
+        return say(line or 'Not in quantum travel')
+    if name=='contract':
+        return say(*[l for l in lines if l.startswith(('Contract:','Next objective:'))] or ['No tracked contract'])
+    # status: the at-a-glance numbers, spoken.
+    lights=[k[8:].replace('_',' ') for k,v in values.items() if k.startswith('warning_') and isinstance(v,str) and ('_MAJOR_' in v or '_MINOR_' in v)]
+    return say(values.get('ship_class') if isinstance(values.get('ship_class'),str) else None,
+               pct(values,'shield_pct') and 'shields '+pct(values,'shield_pct'),pct(values,'hull_pct') and 'hull '+pct(values,'hull_pct'),
+               pct(values,'hydrogen_fuel_pct') and 'hydrogen '+pct(values,'hydrogen_fuel_pct'),
+               pct(values,'quantum_fuel_pct') and 'quantum '+pct(values,'quantum_fuel_pct'),
+               ('Warnings: '+', '.join(lights[:4])) if lights else 'No warning lights')
+
+
+RUMOR=re.compile(r'^(?:(?:tell me|give me|got|any|share)\s+)?(?:a\s+|any\s+)?rumou?rs?(?:\s+(?:about|for|on|at|near)\s+(?P<place>[a-z0-9][a-z0-9 \'\-]{1,60}))?$')
+EXPLORE=re.compile(r'^(?:turn\s+)?(?:rumou?r|explore)\s+mode\s+(?P<mode>on|off)$|^(?:turn|switch)\s+(?P<mode2>on|off)\s+(?:rumou?r|explore)\s+mode$')
+BRIEFING=re.compile(r'^(?:what should (?:i|we) do(?: next| now)?|what(?:\'s| is) next|give me a briefing|briefing|daily briefing)$')
+RECAP=re.compile(r'^(?:session (?:recap|debrief|summary)|debrief(?: me)?|recap|how did (?:i|we) do|what did (?:i|we) earn(?: today| this session)?)$')
+
+
+def route(text,values=None):
+    """('ask', slash command) | ('reply', text) | ('recap', None) | None. values: latest fresh telemetry, used for rumor location."""
+    phrase=normalized(text)
+    if not phrase or len(phrase)>120:return None
+    phrase=re.sub(r'^(?:(?:hey |ok |okay )?nexus[, ]+)?(?:please |can you |could you )*','',phrase,count=1)
+    match=EXPLORE.match(phrase)
+    if match:return 'ask','/explore-mode '+(match['mode'] or match['mode2'])
+    match=RUMOR.match(phrase)
+    if match:
+        place=match['place']
+        if not place and values:
+            names=values.get('location_names')
+            place=names[-1] if isinstance(names,tuple) and names and isinstance(names[-1],str) else None
+        return ('ask','/rumor '+place.strip()) if place else ('reply','Name a place, for example: tell me a rumor about Aberdeen.')
+    if BRIEFING.match(phrase):return 'ask','/briefing'
+    if RECAP.match(phrase):return 'recap',None
+    return None

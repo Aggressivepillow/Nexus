@@ -28,6 +28,21 @@ Nexus is laid out to sit on a monitor above or beside the game and be read with 
 - **Window placement** is saved when Nexus closes and restored next launch, including maximized state. If that monitor is no longer connected, Nexus opens on a connected screen instead of off-screen. On first launch it prefers a monitor above the primary (game) display.
 - Only the window rectangle, maximized flag and glance-view choice are stored, in `window.ini` in the data folder.
 
+## Co-pilot mode (hands-free)
+
+Press **Co-pilot mode** next to Glance view (or use the tray menu). After one confirmation it turns on, for this session only: the tray wake phrase (re-armed every 10 minutes until you turn the mode off), one follow-up question after a spoken answer, spoken replies and spoken alerts. Turning it off restores your previous voice settings and disarms the microphone. It needs a Whisper model folder (Settings > Voice) and the system tray; typed questions work without them.
+
+What you can say or type:
+
+- **Ship status from live telemetry** (needs official telemetry connected): "status report", "how's my fuel", "how are my shields", "hull status", "where am I", "am I wanted", "how long until we arrive", "what's my objective", "what's my balance". These answers are read from the latest frame without the AI, so they are quick and never invented. Without telemetry Nexus says so.
+- **Game actions in plain words**: "turn on the lights", "open the doors", "lower the gear", "flight ready". Nexus proposes the matching action the game listed; say "confirm action" to send it. See [Official game telemetry and actions](OFFICIAL-TELEMETRY.md).
+- **What next**: "what should I do next" gives the briefing.
+- **Rumor mode**: "tell me a rumor about Aberdeen" (or "any rumors" to use your current location from telemetry), and "rumor mode on" / "rumor mode off" to switch Explore framing for AI answers. Rumors are leads from imported location records, never invented discoveries.
+- **Session recap**: "session recap", "debrief me" or "what did I earn today" reads the monitoring debrief for this session.
+- Anything else goes to the advisors and the local AI as before. Settings > Local AI > **Allow up to 3 read-only advisors** lets the AI call advisors (ships, loadouts, navigation and others) for a question; it stays off when an observed game build is in context, because advisor data isn't version-matched.
+
+Tested: the phrase matching, status answers and mode switch run in automated tests with synthetic telemetry. Not tested: a real microphone, the wake word or speech in a live game session.
+
 ## Common tasks
 
 - Declare context with `/profile-set ship | Gladius`, `/profile-set location | Area18`, `/profile-set goal | salvage`. `/profile` shows declared context, not automatic detection.

@@ -36,6 +36,10 @@ for conversation (no paid AI API), and deterministic offline advisors that work 
   scanner ping, lights and similar), including plain words like "turn on the lights" in chat, each sent only after a
   separate confirmation. The local AI can suggest which listed action you meant, but never sends one. Never combat,
   weapon or targeting actions, never automated.
+- **Co-pilot mode:** one switch for hands-free play (wake word, spoken replies and alerts). Ask "status report",
+  "how's my fuel", "where am I", "am I wanted", "turn on the lights", "what should I do next", "tell me a rumor" or
+  "session recap". Status answers come straight from live telemetry, not the AI. See the
+  [User guide](docs/USER-GUIDE.md#co-pilot-mode-hands-free).
 - **Local AI setup:** Settings > Local AI > **Set up local AI** checks Ollama and the model, offers to download it
   through Ollama, and sends one test message, asking before each step. Reasoning models (qwen3, deepseek-r1) are asked
   not to think so their reply fits the budget.

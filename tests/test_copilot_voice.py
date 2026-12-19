@@ -1,0 +1,61 @@
+import unittest
+from sc_copilot.copilot_voice import status_answer,route,topic
+
+LIVE={'ship_class':'Cutlass Black','shield_pct':82.4,'hull_pct':100.0,'hydrogen_fuel_pct':35.0,'quantum_fuel_pct':61.0,
+      'location_names':('Stanton','Hurston','Lorville'),'jurisdiction':'Hurston Dynamics','armistice_zone':True,'crime_stat':0,
+      'actor_uec_balance':125000,'qt_state':'traveling','qt_destination':'ARC-L1','qt_eta_s':42.0,
+      'contract_title':'Deliver cargo','contract_total':3,'contract_done':1,'contract_objective':'Pick up 4 boxes',
+      'warning_engine':'WARNING_LIGHT_MINOR_ON'}
+
+
+class StatusTests(unittest.TestCase):
+    def ask(self,text):return status_answer(text,LIVE,True)
+
+    def test_spoken_answers(self):
+        self.assertEqual(self.ask("how's my fuel?"),'Hydrogen 35 percent. Quantum 61 percent.')
+        self.assertEqual(self.ask('what is my quantum fuel'),'Quantum fuel 61 percent.')
+        self.assertEqual(self.ask('how are my shields'),'Shields at 82 percent.')
+        self.assertEqual(self.ask('hull status on my ship'),'Hull at 100 percent.')
+        self.assertEqual(self.ask('where am I'),'You are at Stanton > Hurston > Lorville.')
+        self.assertIn('Balance 125,000 aUEC',self.ask("what's my balance"))
+        self.assertIn('No CrimeStat',self.ask('am I wanted'));self.assertIn('armistice zone',self.ask('am I wanted'))
+        self.assertIn('ETA 42s',self.ask('how long until we arrive'))
+        self.assertIn('Pick up 4 boxes',self.ask("what's my objective"))
+        report=self.ask('status report')
+        self.assertIn('Cutlass Black',report);self.assertIn('shields 82 percent',report);self.assertIn('Warnings: engine',report)
+
+    def test_general_questions_go_to_the_advisors_or_model(self):
+        for text in ('what fuel does a Cutlass use','which shields are best for a Gladius','compare hull of Arrow and Gladius','/ship Gladius','tell me about Lorville'):
+            with self.subTest(text=text):self.assertIsNone(self.ask(text))
+
+    def test_no_telemetry(self):
+        self.assertIn('no live telemetry',status_answer('how is my fuel',{},False,'telemetry not connected'))
+        self.assertIsNone(status_answer('tell me about Lorville',{},False))
+
+    def test_missing_values_and_crimestat(self):
+        self.assertEqual(status_answer('how are my shields',{'hull_pct':50.0},True),'The game is not reporting that right now.')
+        self.assertIn('CrimeStat 2',status_answer('am I wanted',{'crime_stat':2},True))
+        self.assertIn('Not in quantum travel',status_answer('what is our eta',{'hull_pct':50.0},True))
+
+    def test_topic_ignores_long_text(self):self.assertIsNone(topic('my fuel '*40))
+
+
+class RouteTests(unittest.TestCase):
+    def test_rumor_and_explore_mode(self):
+        self.assertEqual(route('tell me a rumor about Aberdeen'),('ask','/rumor aberdeen'))
+        self.assertEqual(route('Nexus, any rumors',LIVE),('ask','/rumor Lorville'))
+        self.assertEqual(route('rumor')[0],'reply')
+        self.assertEqual(route('rumor mode on'),('ask','/explore-mode on'))
+        self.assertEqual(route('turn off explore mode'),('ask','/explore-mode off'))
+
+    def test_briefing_and_recap(self):
+        self.assertEqual(route('what should I do next'),('ask','/briefing'))
+        self.assertEqual(route('session recap'),('recap',None))
+        self.assertEqual(route('what did I earn today'),('recap',None))
+
+    def test_other_text(self):
+        for text in ('how do rumors work in star citizen','/rumor x','turn on the lights',''):
+            with self.subTest(text=text):self.assertIsNone(route(text))
+
+
+if __name__=='__main__':unittest.main()

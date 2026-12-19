@@ -396,6 +396,31 @@ class DesktopTests(unittest.TestCase):
                 self.assertEqual(ask.call_count,2)
             w.close();app.processEvents()
 
+    def test_copilot_mode_and_voice_shortcuts(self):
+        os.environ.setdefault('QT_QPA_PLATFORM','offscreen')
+        from PySide6.QtWidgets import QApplication,QMessageBox
+        from sc_copilot import desktop
+        app=QApplication.instance() or QApplication([])
+        with tempfile.TemporaryDirectory() as d, patch.object(desktop,'DATA',Path(d)):
+            w=desktop.Window()
+            # Without telemetry, status questions say so; shortcuts still work.
+            self.assertIn('no live telemetry',w.copilot_route('how is my fuel')[1])
+            self.assertEqual(w.copilot_route('tell me a rumor about Aberdeen'),('ask','/rumor aberdeen'))
+            self.assertEqual(w.copilot_route('session recap')[0],'reply')
+            self.assertIsNone(w.copilot_route('what ship should I buy'))
+            before=[b.isChecked() for b in (w.speak_replies,w.speak_alerts,w.tray_wake,w.followup_voice)]
+            with patch('sc_copilot.desktop.QMessageBox.question',return_value=QMessageBox.StandardButton.No):
+                w.copilot_button.setChecked(True)
+            self.assertFalse(w.copilot_button.isChecked());self.assertIsNone(w.copilot_saved)
+            with patch('sc_copilot.desktop.QMessageBox.question',return_value=QMessageBox.StandardButton.Yes):
+                w.copilot_button.setChecked(True)
+            self.assertTrue(all(b.isChecked() for b in (w.speak_replies,w.speak_alerts,w.tray_wake,w.followup_voice)))
+            self.assertTrue(w.copilot_timer.isActive());self.assertIn('Co-pilot mode on',w.output.toPlainText())
+            w.copilot_button.setChecked(False)
+            self.assertEqual([b.isChecked() for b in (w.speak_replies,w.speak_alerts,w.tray_wake,w.followup_voice)],before)
+            self.assertFalse(w.copilot_timer.isActive())
+            w.close();app.processEvents()
+
     def test_voice_review_cancelled_during_dialog(self):
         os.environ.setdefault('QT_QPA_PLATFORM','offscreen')
         from PySide6.QtWidgets import QApplication
