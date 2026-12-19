@@ -3,11 +3,15 @@ import json
 import os
 import tempfile
 from pathlib import Path
-DEFAULTS = dict(model='qwen2.5:3b', whisper_path='', voice='', wake_phrase='hey copilot', rate=0, volume=80, speak_replies=False, speak_alerts=False, alerts=False, piper_executable='', piper_model='', piper_balanced='', piper_military='', piper_technical='', piper_immersive='')
+DEFAULTS = dict(model='qwen2.5:3b', whisper_path='', voice='', wake_phrase='hey copilot', rate=0, volume=80, speak_replies=True, speak_alerts=True, alerts=False, piper_executable='', piper_model='', piper_balanced='', piper_military='', piper_technical='', piper_immersive='')
 
 DEFAULTS['overlay_opacity']=100
 DEFAULTS['ui_font_size']=15
 DEFAULTS['voice_command_keys']={}
+# Voice on by default (owner request 2026-12-19). Files saved before voice_defaults existed are migrated once in load().
+DEFAULTS['copilot_on_launch']=True
+DEFAULTS['voice_defaults']=2
+VOICE_ON=('speak_replies','speak_alerts','copilot_on_launch')
 DEFAULTS.update({'piper_'+name:'' for name in ('abathur','cyberpunk','casual','engineer','veteran','netrunner')})
 
 def validate(raw):
@@ -34,7 +38,11 @@ def load(path):
             raw=stream.read(MAX_SETTINGS_BYTES+1)
         if len(raw)>MAX_SETTINGS_BYTES:return DEFAULTS.copy()
         from .core import strict_small_json
-        return validate(strict_small_json(raw.decode('utf-8')))
+        data=strict_small_json(raw.decode('utf-8'))
+        result=validate(data)
+        if isinstance(data,dict) and data.get('voice_defaults')!=DEFAULTS['voice_defaults']:
+            result.update({key:True for key in VOICE_ON})   # one-time: turn voice on for settings saved by older builds
+        return result
     except (OSError,ValueError,RecursionError): return DEFAULTS.copy()
 
 def save(path, raw):

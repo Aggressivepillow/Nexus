@@ -482,6 +482,7 @@ class Window(QWidget):
         self.volume=PageIntegerSpinBox(); self.volume.setRange(0,100); self.volume.setValue(settings['volume']); form.addRow('Volume',self.volume)
         self.speak_replies=QCheckBox('Speak AI/advisor replies'); self.speak_replies.setChecked(settings['speak_replies']); form.addRow(self.speak_replies)
         self.speak_alerts=QCheckBox('Speak advisory alerts (30s cooldown)'); self.speak_alerts.setChecked(settings['speak_alerts']); form.addRow(self.speak_alerts)
+        self.copilot_on_launch=QCheckBox('Start co-pilot mode when Nexus opens (listens for the wake phrase)');self.copilot_on_launch.setChecked(settings['copilot_on_launch']);form.addRow(self.copilot_on_launch)
         self.tray_alerts=QCheckBox('Allow spoken local reminders in tray (session only)');form.addRow(self.tray_alerts)
         diagnostic=QPushButton('Check voice configuration (no recording or playback)');diagnostic.clicked.connect(self.check_voice_configuration);form.addRow(diagnostic);self.buttons.append(diagnostic)
         test=QPushButton('Test voice'); test.clicked.connect(self.personality_sample); form.addRow(test)
@@ -1519,7 +1520,7 @@ class Window(QWidget):
         """One switch for hands-free play. Session only; restores the previous voice settings when turned off."""
         boxes=(self.speak_replies,self.speak_alerts,self.tray_wake,self.followup_voice)
         if on:
-            if self.copilot_saved is None and QMessageBox.question(self,'Turn on co-pilot mode?',
+            if self.copilot_saved is None and not getattr(self,'copilot_auto',False) and QMessageBox.question(self,'Turn on co-pilot mode?',
                 'Co-pilot mode listens for your wake phrase, speaks replies and alerts, and re-arms the wake word every 10 minutes '
                 'until you turn it off. Audio is not saved. Game actions still need you to say "confirm action". Continue?')!=QMessageBox.StandardButton.Yes:
                 self.copilot_button.blockSignals(True);self.copilot_button.setChecked(False);self.copilot_button.blockSignals(False)
@@ -1538,6 +1539,15 @@ class Window(QWidget):
                 for b,value in zip(boxes,self.copilot_saved):b.setChecked(value)
             self.copilot_saved=None;self.disarm_conversation()
             self.output.appendPlainText('Co-pilot mode off. Voice settings restored.')
+
+    def start_copilot_on_launch(self):
+        """Saved opt-out setting (on by default): turn co-pilot mode on at start-up without the confirmation dialog."""
+        if self.closing or not self.copilot_on_launch.isChecked() or self.copilot_button.isChecked():return False
+        self.copilot_auto=True
+        try:self.copilot_button.setChecked(True)
+        finally:self.copilot_auto=False
+        self.output.appendPlainText('Co-pilot mode started automatically. Turn this off in Settings > Voice.')
+        return True
 
     def copilot_tick(self):
         if self.copilot_saved is None or self.closing or self.background_wake_active():return
@@ -2363,7 +2373,7 @@ class Window(QWidget):
             validate_configuration(self.gpu_adapter.text().strip(),self.gpu_bound.isChecked(),self.resource_fields['vram_total'].value(),self.resource_fields['vram_reserve'].value())
             from .game_input_policy import validate_mappings
             command_keys=validate_mappings({phrase:field.text() for phrase,field in self.voice_command_keys.items()},strict=True)
-            save(self.settings_path,dict(voice_command_keys=command_keys,model=self.model.text().strip(),whisper_path=self.whisper_path.text().strip(),voice=self.voice.text().strip(),wake_phrase=self.wake_phrase.text().strip(),rate=self.rate.value(),volume=self.volume.value(),speak_replies=self.speak_replies.isChecked(),speak_alerts=self.speak_alerts.isChecked(),alerts=self.alerts.isChecked(),overlay_opacity=self.legacy_overlay_opacity,ui_font_size=self.ui_font_size.value(),piper_executable=self.piper_executable.text(),piper_model=self.piper_model.text(),**{'piper_'+name:field.text() for name,field in self.piper_personas.items()}))
+            save(self.settings_path,dict(voice_command_keys=command_keys,model=self.model.text().strip(),whisper_path=self.whisper_path.text().strip(),voice=self.voice.text().strip(),wake_phrase=self.wake_phrase.text().strip(),rate=self.rate.value(),volume=self.volume.value(),speak_replies=self.speak_replies.isChecked(),speak_alerts=self.speak_alerts.isChecked(),copilot_on_launch=self.copilot_on_launch.isChecked(),alerts=self.alerts.isChecked(),overlay_opacity=self.legacy_overlay_opacity,ui_font_size=self.ui_font_size.value(),piper_executable=self.piper_executable.text(),piper_model=self.piper_model.text(),**{'piper_'+name:field.text() for name,field in self.piper_personas.items()}))
             preferences(self.kb,'persona',self.persona.currentText()); preferences(self.kb,'performance',self.performance.currentText()); preferences(self.kb,'tools','on' if self.model_tools.isChecked() else 'off'); preferences(self.kb,'memory','on' if self.older_memory.isChecked() else 'off')
             for key,field in self.verbosity_fields.items():preferences(self.kb,key,field.currentText())
             for key,value in self.inference_preferences().items():preferences(self.kb,key,value)
@@ -3839,10 +3849,11 @@ def main():
     marker=DATA/'setup-seen'
     if not marker.exists():
         QMessageBox.information(window,'Welcome — first-run checklist',
-            '1. Diagnostics: Acquire initial knowledge / refresh, or import a trusted snapshot.\n2. Install Ollama from ollama.com, then use Settings > Local AI > Set up local AI (or select Offline in Settings).\n3. Optional voice: select a complete local Whisper model folder.\n4. Optional background voice: review Settings > Voice. Live game integrations are blocked.\nNo microphone, monitoring, downloads or cloud AI start automatically.')
+            '1. Diagnostics: Acquire initial knowledge / refresh, or import a trusted snapshot.\n2. Install Ollama from ollama.com, then use Settings > Local AI > Set up local AI (or select Offline in Settings).\n3. Optional voice: select a complete local Whisper model folder.\n4. Optional background voice: review Settings > Voice. Live game integrations are blocked.\nCo-pilot mode (wake phrase listening, spoken replies and alerts) starts when Nexus opens; turn it off in Settings > Voice. No audio is saved, and no downloads or cloud AI start automatically.')
         window.show_setup()
         try:marker.write_text(VERSION,encoding='utf-8')
         except OSError:pass
     # Loopback-only check of Ollama and the selected model; prints guidance only if something is missing.
     QTimer.singleShot(1500,lambda:window.setup_local_ai(quiet=True))
+    QTimer.singleShot(4000,window.start_copilot_on_launch)
     return app.exec()
