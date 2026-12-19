@@ -18,22 +18,23 @@ CATALOG=(Action('v_toggle_landing_system','spaceship_general',False),Action('v_i
 
 
 class BlockTests(unittest.TestCase):
-    def test_combat_targeting_and_destructive_blocked(self):
+    def test_combat_ids_allowed_and_only_malformed_blocked(self):
+        # Owner decision 2026-12-19: every well-formed id the game lists is allowed; confirmation still applies.
+        for name in ('Bad','v_'+'x'*90,'v-dash','',None,7,'v_ok\n'):
+            self.assertTrue(ga.blocked(name),repr(name))
         for name in ('v_weapon_fire_group_1','v_target_cycle_hostile_fwd','v_launch_missile','v_self_destruct','v_eject',
-                     'v_countermeasure_decoy_launch','v_gimbal_lock','v_lock_target','v_attack1','v_attack2','v_weapon2_fire','Bad','v_'+'x'*90):
-            self.assertTrue(ga.blocked(name),name)
-        for name in ('v_toggle_landing_system','v_invoke_ping','v_lights_toggle','v_master_mode_set_scm','v_door_lock_all'):
+                     'v_countermeasure_decoy_launch','v_gimbal_lock','v_lock_target','v_attack1','v_weapon2_fire',
+                     'v_toggle_landing_system','v_invoke_ping','v_lights_toggle','v_door_lock_all'):
             self.assertFalse(ga.blocked(name),name)
 
-    def test_report_lists_refused_separately(self):
+    def test_report_lists_everything_and_refused_only_when_malformed(self):
         report=ga.catalog_report(CATALOG)
-        self.assertIn('Nexus allows 3; 3 refused',report)
+        self.assertIn('Nexus allows 6.',report);self.assertNotIn('Refused',report);self.assertNotIn('refused',report)
+        for a in CATALOG:self.assertIn(a.name,report)
+        report=ga.catalog_report(CATALOG+(Action('Bad Id','x',False),))
+        self.assertIn('Nexus allows 6; 1 refused as malformed',report)
         refused=[l for l in report.splitlines() if l.startswith('Refused')]
-        self.assertEqual(len(refused),1)
-        other='\n'.join(l for l in report.splitlines() if not l.startswith('Refused'))
-        self.assertNotIn('weapon',other);self.assertNotIn('target',other)
-        for a in CATALOG:
-            if ga.blocked(a.name):self.assertIn(a.name,refused[0])
+        self.assertEqual(refused,['Refused (malformed id): Bad Id'])
         self.assertIn('Game Telemetry Actions',ga.catalog_report(()))
 
 
@@ -45,7 +46,9 @@ class ParseTests(unittest.TestCase):
         self.assertEqual((action.name,hold),('v_invoke_ping',2000))
 
     def test_refusals(self):
-        self.assertEqual(ga.parse('/action v_weapon_fire_group_1',CATALOG,{})[0],'refuse')
+        kind,(action,hold)=ga.parse('/action v_weapon_fire_group_1',CATALOG,{})
+        self.assertEqual((kind,action.name),('propose','v_weapon_fire_group_1'))
+        self.assertEqual(ga.parse('/action Bad-Id',CATALOG,{})[0],'refuse')
         self.assertIn('not offering',ga.parse('/action v_unknown_thing',CATALOG,{})[1])
         self.assertIn('holding',ga.parse('/action v_toggle_landing_system hold 500 ms',CATALOG,{})[1])
         self.assertIn('10000',ga.parse('/action v_invoke_ping hold 20000 ms',CATALOG,{})[1])
@@ -83,14 +86,17 @@ class GateTests(unittest.TestCase):
         with self.assertRaisesRegex(PermissionError,'10 per minute'):self.gate.confirm()
         self.clock.now+=61;self.gate.propose(self.ping);self.gate.confirm()
 
-    def test_blocked_and_hold_rules(self):
-        with self.assertRaises(PermissionError):self.gate.propose(CATALOG[2])
+    def test_malformed_combat_and_hold_rules(self):
+        with self.assertRaises(ValueError):self.gate.propose(Action('Bad Id','x',False))
+        # Combat ids are proposals like any other: nothing goes out until a separate confirmation.
+        self.assertEqual(self.gate.propose(CATALOG[2]).action,'v_weapon_fire_group_1');self.gate.cancel()
+        with self.assertRaises(LookupError):self.gate.confirm()
         with self.assertRaises(ValueError):self.gate.propose(CATALOG[0],hold_ms=100)
         with self.assertRaises(ValueError):self.gate.propose(self.ping,hold_ms=10001)
         with self.assertRaises(ValueError):self.gate.propose(self.ping,origin='timer')
         # The local model may only propose; the player still confirms, and it is told the AI picked it.
         proposal=self.gate.propose(self.ping,origin='model');self.assertIn('local AI picked',proposal.describe())
-        with self.assertRaises(PermissionError):self.gate.propose(CATALOG[2],origin='model')
+        self.assertIn('local AI picked',self.gate.propose(CATALOG[2],origin='model').describe())
         self.gate.cancel()
         self.assertIn('confirm action',self.gate.propose(self.ping,hold_ms=1500).describe())
 
@@ -100,9 +106,9 @@ class GateTests(unittest.TestCase):
 
 
 class BindingTests(unittest.TestCase):
-    def test_clean_drops_blocked_and_reserved(self):
+    def test_clean_drops_malformed_and_reserved(self):
         cleaned=ga.clean_bindings({'Deploy Gear':'v_deploy_landing_system','fire':'v_weapon_fire_group_1','confirm action':'v_invoke_ping','/x':'v_invoke_ping','ok':'Bad Name'})
-        self.assertEqual(cleaned,{'deploy gear':'v_deploy_landing_system'})
+        self.assertEqual(cleaned,{'deploy gear':'v_deploy_landing_system','fire':'v_weapon_fire_group_1'})
         self.assertEqual(ga.clean_bindings([]),{})
 
     def test_round_trip_and_fallback(self):

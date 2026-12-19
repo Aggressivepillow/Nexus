@@ -125,7 +125,7 @@ Current reconciliation (2026-12-18, Nexus 0.8.4): main at `409dd50` passed Linux
 
 - Validate each supported feature on a new Windows build; do not reuse an old installer.
 - Keep the native interface; no Flask/WebSocket/browser implementation required.
-- Game access only through CIG's official telemetry API: read-only stream, plus one user-confirmed action at a time. No keystrokes, memory reads, overlays, automation or combat actions.
+- Game access only through CIG's official telemetry API: read-only stream, plus one user-confirmed action at a time. Combat actions are allowed with the same per-action confirmation. No keystrokes, memory reads, overlays or automation.
 - Treat live APIs, source completeness, model outputs, audio hardware and patch-specific behavior as unverified until exercised.
 - Revisit partial items before declaring feature completion.
 

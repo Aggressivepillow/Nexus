@@ -53,9 +53,9 @@ for conversation (no paid AI API), and deterministic offline advisors that work 
   `/session-end` ends and saves one now. Only the tracked contract is visible to Nexus. See the
   [User guide](docs/USER-GUIDE.md#session-log-and-earnings).
 - **Confirmed game actions (opt-in):** voice, typed or button requests for actions the game allows (landing gear,
-  scanner ping, lights and similar), including plain words like "turn on the lights" in chat, each sent only after a
-  separate confirmation. The local AI can suggest which listed action you meant, but never sends one. Never combat,
-  weapon or targeting actions, never automated.
+  scanner ping, lights, countermeasures, target cycling and similar), including plain words like "turn on the lights" in chat, each sent only after a
+  separate confirmation. The local AI can suggest which listed action you meant, but never sends one. Combat actions
+  are allowed too, with the same confirmation; never automated.
 - **AI on a second GPU:** Settings > Hardware > **AI runs on its own GPU** keeps the model loaded and stops RAM/CPU
   protection from shrinking it while you play. See [Running the AI on a second GPU](docs/USER-GUIDE.md#running-the-ai-on-a-second-gpu).
 - **Co-pilot mode:** one switch for hands-free play (wake word, spoken replies and alerts). Ask "status report",
@@ -134,7 +134,7 @@ In short:
 - **Game actions.** Also set Game Telemetry Actions to Yes. **List game actions the game allows**, then type
   `/action v_invoke_ping` or say a bound phrase such as "toggle landing gear". Nexus shows the pending action; it
   is sent only when you say "confirm action" or press **Confirm pending game action** within 15 seconds.
-  Combat, weapon, targeting and destructive actions are refused even if the game lists them.
+  Every action the game lists is allowed, combat, targeting and self-destruct included, each with its own confirmation.
 - The official stream has no kill events, so the achievements kill counter still reads `Game.log`. The stream
   reports incoming missile and hit warning lights, but not who is targeting you.
 

@@ -1,8 +1,8 @@
 """Player-confirmed game actions through CIG's official telemetry action API.
 
-Rules (owner decision 2026-12-18, CIG Developer Terms section 4 and the SDK acceptable-use note):
-- Only actions that the running game lists in ListTriggerableActions, and never combat or destructive ones,
-  even if a future game build lists them.
+Rules (owner decisions 2026-12-18 and 2026-12-19, CIG Developer Terms section 4 and the SDK acceptable-use note):
+- Only actions that the running game lists in ListTriggerableActions. Since 2026-12-19 that includes combat,
+  targeting and destructive ids (the owner unblocked them); they get the same single-use confirmation as the rest.
 - Each action starts from a deliberate player input (typed command, voice phrase or button) and is sent only
   after a second, separate confirmation. One confirmation sends one action. Proposals expire.
 - No loops, timers, macros, sequences or telemetry-driven triggers. The local model may only pick one id from the
@@ -19,11 +19,6 @@ from dataclasses import dataclass
 from pathlib import Path
 
 ACTION_NAME=re.compile(r'[a-z][a-z0-9_]{0,79}\Z')
-# Token match on the underscore-separated action id. Conservative: blocks some harmless actions too.
-BLOCKED_TOKENS=frozenset('''weapon weapons fire firing shoot missile missiles torpedo torpedoes bomb bombs
-countermeasure countermeasures cm decoy chaff flare flares noise target targets targeting lock_target attack
-combat gun guns gunnery gunner turret turrets pip pips gimbal gimbals aim aiming emp interdict interdiction qed
-snare eject ejection destruct selfdestruct self_destruct'''.split())
 CONFIRM_PHRASES=('confirm action','confirm game action')
 CANCEL_PHRASES=('cancel action','cancel game action')
 PROPOSAL_TTL=15.0
@@ -43,11 +38,8 @@ DEFAULT_BINDINGS={
 
 
 def blocked(name):
-    """True for combat, weapon, targeting or destructive action ids, and for anything malformed."""
-    if not isinstance(name,str) or not ACTION_NAME.fullmatch(name):return True
-    # Strip trailing digits too: the game's primary fire is v_attack1.
-    tokens=name.split('_');tokens+=[t.rstrip('0123456789') for t in tokens]
-    return any(t in BLOCKED_TOKENS for t in tokens) or 'self_destruct' in name or 'lock_target' in name
+    """True for malformed action ids. Combat and destructive ids are allowed (owner decision 2026-12-19)."""
+    return not isinstance(name,str) or not ACTION_NAME.fullmatch(name)
 
 
 def normalized(text):
@@ -56,12 +48,12 @@ def normalized(text):
 
 
 def allowed_actions(catalog):
-    """The game's list minus everything this app refuses to send."""
+    """The game's list minus malformed ids."""
     return tuple(a for a in catalog if not blocked(a.name))
 
 
 def clean_bindings(raw):
-    """Phrase -> action id. Invalid entries are dropped; blocked actions can never be bound."""
+    """Phrase -> action id. Invalid entries are dropped."""
     if not isinstance(raw,dict):return {}
     result={}
     for phrase,name in list(raw.items())[:MAX_BINDINGS]:
@@ -117,7 +109,7 @@ class Gate:
         self.clock=clock;self.pending=None;self.last={};self.sent=deque()
 
     def propose(self,action,*,hold_ms=0,origin='typed'):
-        if blocked(action.name):raise PermissionError('Nexus never sends combat, weapon, targeting or destructive actions.')
+        if blocked(action.name):raise ValueError('Not a valid game action id.')
         if type(hold_ms) is not int or not 0<=hold_ms<=10000:raise ValueError('Hold must be 0 to 10000 ms.')
         if hold_ms and not action.holdable:raise ValueError('The game does not allow holding this action.')
         if origin not in ('typed','voice','button','model'):raise ValueError('Unknown input origin.')
@@ -161,7 +153,7 @@ def parse(text,catalog,bindings):
     elif phrase in bindings:
         name=bindings[phrase];hold=0
     else:return None
-    if blocked(name):return 'refuse','Nexus never sends combat, weapon, targeting or destructive actions.'
+    if blocked(name):return 'refuse','Not a valid game action id. Use /actions to list what the game offers.'
     if name not in by_name:return 'refuse',f'The game is not offering {name} right now. Connect telemetry with actions enabled, then use /actions.'
     if hold and not by_name[name].holdable:return 'refuse','The game does not allow holding this action.'
     if hold>10000:return 'refuse','Hold must be 10000 ms or less.'
@@ -173,9 +165,9 @@ def catalog_report(catalog):
     if not catalog:return 'The game listed no triggerable actions. Set Game Telemetry Actions to Yes in the game options.'
     groups={}
     for a in allowed:groups.setdefault(a.category or 'other',[]).append(a.name+(' (holdable)' if a.holdable else ''))
-    lines=[f'Game actions offered by the game: {len(catalog)}. Nexus allows {len(allowed)}; {refused} refused as combat or destructive.']
+    lines=[f'Game actions offered by the game: {len(catalog)}. Nexus allows {len(allowed)}'+(f'; {refused} refused as malformed.' if refused else '.')]
     for category in sorted(groups):lines.append(category+': '+', '.join(sorted(groups[category])))
     refused_ids=sorted({a.name for a in catalog}-{a.name for a in allowed})
-    if refused_ids:lines.append('Refused (combat, targeting or destructive): '+', '.join(refused_ids))
+    if refused_ids:lines.append('Refused (malformed id): '+', '.join(refused_ids))
     lines.append('Use /action <action_id> or a bound voice phrase. Every action needs a separate confirmation.')
     return '\n'.join(lines)

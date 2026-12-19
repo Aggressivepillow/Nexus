@@ -122,8 +122,8 @@ and it tells you when one is.
 | Speech understood by Whisper | If a Whisper folder is set, transcribes that WAV and compares the words. |
 | Game telemetry port | Whether the game is listening on 127.0.0.1:2942. Sends no passphrase. SKIP when the game is not running. |
 | Telemetry frames | When connected: fresh frames within 4 seconds, and the ship. |
-| Game action list | When connected: the `/actions` list, with the ids Nexus refuses (combat, targeting, destructive) on their own line. Sends no action. |
-| Combat refused, report redaction | Code checks that combat ids are refused and that a report drops the passphrase. |
+| Game action list | When connected: the `/actions` list of every action the game offers, all allowed with confirmation. Sends no action. |
+| Actions wait for confirmation, report redaction | Code checks that combat and normal ids only become proposals, that an expired or reused confirmation sends nothing, and that a report drops the passphrase. |
 
 It fills in play-test steps P03, P08, P14, P17, P31 and P32 when a check settles them (pass or fail), with a note
 starting "Self-test:". A result you recorded yourself is never changed. The report is saved as

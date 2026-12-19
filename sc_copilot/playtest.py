@@ -44,10 +44,10 @@ STEPS=(
     Step('P12','Ship','Flight warnings','Open Flight warnings, tick Use official game telemetry, and fly a landing approach with gear up, then lower it.','Altitude and sink callouts while descending, a gear-up warning near the ground, and silence once the gear is down.'),
     Step('P13','Ship','Glance readable from the game seat','From your normal seat, glance up at Nexus during flight.','You can read the badge word and the tiles without leaning in. CAUTION and CRITICAL stand out.'),
     # Game actions.
-    Step('P14','Game actions','List actions','Type /actions.','A list of actions the running game allows. Combat, weapon and targeting actions are not offered.'),
+    Step('P14','Game actions','List actions','Type /actions.','A list of every action the running game offers, combat and targeting actions included.'),
     Step('P15','Game actions','Confirmed landing gear','Say or type "toggle landing gear", then say "confirm action" (or press Confirm pending game action).','Nexus shows the pending action and sends nothing until you confirm. After confirming, the gear moves once.'),
     Step('P16','Game actions','Cancel and expiry','Request "toggle landing gear" and say "cancel action". Request it again and wait 20 seconds without confirming.','Nothing is sent in either case. The pending action is dropped after 15 seconds.'),
-    Step('P17','Game actions','Combat ids are refused','Type /action v_weapon_fire (any id containing weapon, missile or target will do).','Refused straight away, with no confirmation prompt.'),
+    Step('P17','Game actions','Combat ids still need confirmation','Type /action with a combat id from /actions (for example a countermeasure or target-cycle id), then wait 15 seconds without confirming.','A pending action prompt appears; nothing is sent, and the proposal expires after 15 seconds.'),
     # Travel and situation.
     Step('P18','Travel','Location and law','Operations > Review current location, quantum travel and contract, at a station and again in space.','Location and jurisdiction match the star map. Armistice zone is yes at the station and no outside it.'),
     Step('P19','Travel','Quantum travel','Set a quantum destination and jump. Review the situation again while traveling.','Destination, ETA and distance are shown and count down. The QT fuel tile drops after the jump.'),
