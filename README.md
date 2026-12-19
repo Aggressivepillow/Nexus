@@ -66,6 +66,10 @@ for conversation (no paid AI API), and deterministic offline advisors that work 
   [StarStrings](https://github.com/MrKraken/StarStrings) text pack from GitHub, backs up your `global.ini` and
   `user.cfg`, installs it into the LIVE folder and adds `g_language = english`. Optional update check (and
   auto-install) at start-up, and one-click restore. See the [User guide](docs/USER-GUIDE.md#starstrings-community-text-pack).
+- **Patch-day helper:** Diagnostics > Patch-day helper, after a game update, clears the Star Citizen shader cache
+  (with a separate yes before anything is deleted), updates StarStrings and refreshes the knowledge database in one
+  run. Nexus also tells you in the Command deck when the game build has changed since the last run (local check, no
+  network). See the [User guide](docs/USER-GUIDE.md#patch-day-helper).
 
 Detailed instructions for each feature are in the [User guide](docs/USER-GUIDE.md).
 
@@ -134,6 +138,8 @@ This is a single-user build. These earlier features are retired from the support
   persistent knowledge sync or the StarStrings start-up check.
 - No game memory reading or input injection. The only game files Nexus changes are the StarStrings `global.ini` and
   the `g_language` line in `user.cfg`, when you install StarStrings (backed up first).
+- The patch-day helper deletes only the build folders inside `%LOCALAPPDATA%\Star Citizen` (the shader cache),
+  after you confirm, and never follows links or touches anything outside that folder.
 - No raw log lines, file paths, handles or tokens are stored. Private mode stops tracking and history.
 - Local data is stored unencrypted in `%LOCALAPPDATA%\SC-CoPilot`. Use Windows disk encryption.
 
