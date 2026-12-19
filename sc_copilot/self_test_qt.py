@@ -1,4 +1,5 @@
 """Diagnostics > Run self-test: runs self_test on its own worker, so it can report what else is holding Nexus."""
+from pathlib import Path
 from PySide6.QtCore import QProcess
 
 
@@ -27,8 +28,9 @@ def inputs(window):
                   passphrase=getattr(window,'telemetry_passphrase',None),settings=settings)
 
 
-def work(values,data_dir,progress=None,**kwargs):
-    """Run every check, fill play-test steps, save the scrubbed report. Returns the text for the Diagnostics pane."""
+def work(values,data_dir,progress=None,desktop=None,**kwargs):
+    """Run every check, fill play-test steps, save the scrubbed report (and a copy on the Desktop when given).
+    Returns the text for the Diagnostics pane."""
     from . import bug_report,self_test
     results=self_test.run(values,progress=progress,**kwargs)
     try:filled=self_test.fill_playtest(data_dir/'playtest-results.json',results)
@@ -36,10 +38,16 @@ def work(values,data_dir,progress=None,**kwargs):
     text=self_test.summary(results,filled)
     try:
         body=self_test.render(self_test.report(results,values,filled),values.passphrase)
-        path=bug_report.save(body,data_dir/'reports'/self_test.default_name())
-        text+=f'\n\nReport saved: {path}\nDrop that file into the project chat. It has no passphrase, paths, chat or audio.'
+        name=self_test.default_name();path=bug_report.save(body,data_dir/'reports'/name)
+        text+=f'\n\nReport saved: {path}'
     except (OSError,ValueError) as exc:
-        text+=f'\n\nReport not saved ({type(exc).__name__}).'
+        return text+f'\n\nReport not saved ({type(exc).__name__}).'
+    if desktop:
+        try:
+            if not Path(desktop).is_dir():raise FileNotFoundError
+            text+=f'\nCopy on your Desktop: {bug_report.save(body,Path(desktop)/name)}'
+        except (OSError,ValueError) as exc:text+=f'\nDesktop copy not saved ({type(exc).__name__}).'
+    text+='\nDrop that file into the project chat. It has no passphrase, paths, chat or audio.'
     return text
 
 
@@ -54,7 +62,9 @@ def start(window):
                                     'loading the model can take a minute.')
     import threading
     window.self_test_cancel=cancel=threading.Event()  # set on close: remaining checks are skipped
-    worker=Worker(lambda progress:work(values,DATA,progress,cancel=cancel),reports_progress=True)
+    from PySide6.QtCore import QStandardPaths
+    desktop=QStandardPaths.writableLocation(QStandardPaths.StandardLocation.DesktopLocation)  # follows OneDrive redirection
+    worker=Worker(lambda progress:work(values,DATA,progress,desktop=desktop,cancel=cancel),reports_progress=True)
     worker.progress.connect(window.diagnostics.appendPlainText)
     worker.done.connect(lambda text:window.diagnostics.appendPlainText('\n'+text) if not window.closing else None)
     def finished():

@@ -302,10 +302,19 @@ class DesktopGlueTests(Base):
         self.assertEqual(json.loads(reports[0].read_text())['kind'],'nexus-self-test')
         self.assertEqual(playtest.load(self.dir/'playtest-results.json')['P03']['status'],'pass')
 
+    def test_work_copies_report_to_desktop(self):
+        from sc_copilot import self_test_qt
+        values=self_test_qt.inputs(self.window());desk=self.dir/'Desktop';desk.mkdir()
+        text=self_test_qt.work(values,self.dir,desktop=str(desk),probe=lambda:False,open_url=Mock(side_effect=OSError('down')))
+        copies=list(desk.glob('Nexus-self-test-*.json'));saved=list((self.dir/'reports').glob('Nexus-self-test-*.json'))
+        self.assertEqual(len(copies),1);self.assertEqual(copies[0].read_text(),saved[0].read_text());self.assertIn('Copy on your Desktop:',text)
+        text=self_test_qt.work(values,self.dir/'second',desktop=str(self.dir/'missing'),probe=lambda:False,open_url=Mock(side_effect=OSError('down')))
+        self.assertIn('Desktop copy not saved (FileNotFoundError)',text);self.assertIn('Report saved:',text)
+
     def test_start_runs_on_its_own_worker_even_while_another_job_runs(self):
         from sc_copilot import self_test_qt
         w=self.window()
-        with patch.object(self_test_qt,'work',lambda values,data,progress,cancel:(progress('Self-test: step…'),'Self-test: 1 pass')[1]):
+        with patch.object(self_test_qt,'work',lambda values,data,progress,cancel,**kw:(progress('Self-test: step…'),'Self-test: 1 pass')[1]):
             self.assertTrue(self_test_qt.start(w));self.assertFalse(self_test_qt.start(w))
             worker=w.self_test_worker;self.assertTrue(worker.wait(5000))
             for _ in range(20):self.app.processEvents()

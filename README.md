@@ -76,7 +76,7 @@ for conversation (no paid AI API), and deterministic offline advisors that work 
 - **Self-test:** Diagnostics > Run self-test checks this PC in one click: Ollama, how much of the model sits in GPU
   memory, a real chat answer, the knowledge database, Windows speech (and Whisper, if set), the game telemetry port,
   frames and action list. Each check shows pass, warn, fail or skip with its time, fills the play-test steps the code
-  can settle, and saves a scrubbed report to share.
+  can settle, and saves a scrubbed report to share (also copied to your Desktop).
 - **StarStrings installer:** Diagnostics > Install / update StarStrings fetches MrKraken's community
   [StarStrings](https://github.com/MrKraken/StarStrings) text pack from GitHub, backs up your `global.ini` and
   `user.cfg`, installs it into the LIVE folder and adds `g_language = english`. Optional update check (and

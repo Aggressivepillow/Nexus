@@ -127,7 +127,7 @@ and it tells you when one is.
 
 It fills in play-test steps P03, P08, P14, P17, P31 and P32 when a check settles them (pass or fail), with a note
 starting "Self-test:". A result you recorded yourself is never changed. The report is saved as
-`reports/Nexus-self-test-<date>-<time>.json` in the data folder (the path is shown), scrubbed with the Report bug
+`reports/Nexus-self-test-<date>-<time>.json` in the data folder, with a copy on your Windows Desktop (both paths are shown), scrubbed with the Report bug
 rules: no passphrase, tokens, paths, emails, user name, chat history or audio. Tested with fake Ollama, game and
 speech engines; not yet run on your PC.
 
