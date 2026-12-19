@@ -32,18 +32,26 @@ def update(kb, target, version):
     return refresh(kb, target, version)
 
 
-def acquire(kb, *, discover=discover_default_version, updater=update):
+def acquire(kb, *, discover=discover_default_version, updater=update, progress=None):
+    """Run every target; progress(line), when given, receives each line as it is produced."""
+    def report(line):
+        if progress is not None:
+            progress(line)
+    report('Contacting the Star Citizen Wiki for its current game version…')
     version = discover()
     from .reconciliation import validate_scope
     validate_scope('ships', version)
     lines = [f'Knowledge acquisition: Wiki provider default {version}; not verified player build.']
     successes = failures = 0
-    for target in TARGETS:
+    report(lines[0])
+    for index, target in enumerate(TARGETS, 1):
+        report(f'[{index}/{len(TARGETS)}] {target}: downloading…')
         try:
             result = updater(kb, target, '' if target in ARCHIVES else version)
         except RateLimited:
             lines.append(f'{target}: provider rate limit; remaining targets deferred. Run again later.')
             failures += 1
+            report(lines[-1])
             break
         except (ValueError, OSError) as exc:
             lines.append(f'{target}: failed ({type(exc).__name__}); previous records retained.')
@@ -51,6 +59,7 @@ def acquire(kb, *, discover=discover_default_version, updater=update):
         else:
             successes += 1
             lines.append(f'{target}: {result}')
+        report(f'[{index}/{len(TARGETS)}] ' + lines[-1].splitlines()[0][:300])
     with kb.connect() as db:
         counts = dict(db.execute('SELECT category, count(*) FROM records GROUP BY category'))
     lines.append(f'Completed {successes}/{len(TARGETS)} targets; {failures} failed or deferred; '

@@ -542,3 +542,35 @@ class DesktopTests(unittest.TestCase):
         self.assertTrue(view.toPlainText().endswith('latest'))
         view.close()
         app.processEvents()
+
+
+@unittest.skipUnless(importlib.util.find_spec('PySide6'), 'Qt not installed')
+class KnowledgeAcquisitionDisplayTests(unittest.TestCase):
+    def test_acquisition_shows_start_live_progress_and_final_report(self):
+        os.environ.setdefault('QT_QPA_PLATFORM','offscreen')
+        from PySide6.QtWidgets import QApplication,QMessageBox
+        from sc_copilot import desktop
+        app=QApplication.instance() or QApplication([])
+        with tempfile.TemporaryDirectory() as d, patch.object(desktop,'DATA',Path(d)):
+            w=desktop.Window()
+            try:
+                def acquire(kb,progress=None):
+                    progress('[1/2] ships: fixture ok')
+                    return 'Completed 2/2 targets'
+                with patch.object(QMessageBox,'question',return_value=QMessageBox.StandardButton.Yes), \
+                     patch('sc_copilot.bootstrap_knowledge.acquire',side_effect=acquire):
+                    w.bootstrap_knowledge()
+                    self.assertIn('Knowledge acquisition started',w.diagnostics.toPlainText())
+                    w.worker.wait(5000)
+                    for _ in range(20):app.processEvents()
+                text=w.diagnostics.toPlainText()
+                self.assertIn('finished',text)
+                self.assertIn('Completed 2/2 targets',text)
+                busy=desktop.Worker(lambda:None)
+                w.worker=busy
+                with patch.object(QMessageBox,'question',return_value=QMessageBox.StandardButton.Yes):
+                    w.bootstrap_knowledge()
+                self.assertIn('Another operation is still running',w.diagnostics.toPlainText())
+                w.worker=None
+            finally:
+                w.close()

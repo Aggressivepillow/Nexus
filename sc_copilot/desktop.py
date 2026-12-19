@@ -153,11 +153,13 @@ def action_panel(page):
 
 class Worker(QThread):
     done = Signal(str)
-    def __init__(self, operation):
+    progress = Signal(str)
+    def __init__(self, operation, reports_progress=False):
         super().__init__()
         self.operation = operation
+        self.reports_progress = reports_progress
     def run(self):
-        try: result=str(self.operation())
+        try: result=str(self.operation(self.progress.emit) if self.reports_progress else self.operation())
         except Exception as exc: result=f'Operation failed: {type(exc).__name__}'
         finally: self.operation=None
         self.done.emit(result)
@@ -937,7 +939,19 @@ class Window(QWidget):
         if QMessageBox.question(self,'Acquire knowledge?',
                 'Contact the public Star Citizen Wiki to collect ships, locations, missions, every item category, creature/NPC indexes and the full Galactapedia lore. Validated categories are applied individually with rollback history. Existing records are retained. No model or game access. This can take time; run again to retry failed categories.',
                 QMessageBox.StandardButton.Yes|QMessageBox.StandardButton.No,QMessageBox.StandardButton.No)!=QMessageBox.StandardButton.Yes:return
-        self.run_job(lambda:coordinated(self.kb,lambda:acquire(self.kb)),self.diagnostics.setPlainText)
+        started=time.strftime('%H:%M')
+        def progress(line):
+            if not self.closing:self.diagnostics.appendPlainText(line)
+        def finished(report):
+            if report.startswith('Operation failed:'):
+                report+=('\nNo knowledge was changed. Check that this PC can open https://api.star-citizen.wiki in a browser '
+                         '(firewall, VPN or antivirus HTTPS filtering can block it), then try again.')
+            self.diagnostics.setPlainText(f'Knowledge acquisition (started {started}) finished.\n'+report)
+        self.diagnostics.setPlainText('')
+        # Worker signals are queued to this thread, so the header below always precedes progress lines.
+        if self.run_job(lambda report:coordinated(self.kb,lambda:acquire(self.kb,progress=report)),finished,progress=progress):
+            self.diagnostics.setPlainText(f'Knowledge acquisition started at {started}. This usually takes 5–10 minutes; '
+                                          'each category is listed below as it finishes. Other buttons stay disabled until it completes.')
     def show_setup(self):
         from .setup import setup_steps
         from .release import VERSION
@@ -3393,14 +3407,18 @@ class Window(QWidget):
             except OSError:ollama='Unavailable'
             return f'Knowledge records: {count}\nOllama: {ollama}\nAudio capture dependency: {bool(importlib.util.find_spec("sounddevice"))}\nWhisper dependency: {bool(importlib.util.find_spec("faster_whisper"))}\nPlatform: {sys.platform}\nData: {DATA}\nGame monitor: {self.current_context()}'
         self.run_job(work,self.diagnostics.setPlainText)
-    def run_job(self, operation, callback=None):
+    def run_job(self, operation, callback=None, progress=None):
+        """Start one background job. With progress, operation receives a thread-safe report function."""
         if self.closing:return False
         if self.worker is not None or self.recorder.stream is not None or self.voice_worker is not None:
-            self.voice_status.setText('Another operation is active; try again when it finishes.'); return False
+            self.voice_status.setText('Another operation is active; try again when it finishes.')
+            if progress is not None:progress('Another operation is still running (a question, voice capture or automatic sync target). Try again when it finishes.')
+            return False
         self.stop_wake() if self.wake_armed else None
         for b in self.buttons: b.setEnabled(False)
-        self.worker=Worker(operation)
+        self.worker=Worker(operation,reports_progress=progress is not None)
         self.foreground_callback=callback or self.output.appendPlainText
+        if progress is not None:self.worker.progress.connect(progress)
         self.worker.done.connect(self.deliver_job)
         self.worker.finished.connect(self.enable)
         self.worker.start()

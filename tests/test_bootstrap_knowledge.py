@@ -47,3 +47,19 @@ class BootstrapRoutingTests(unittest.TestCase):
             lore.assert_called_once_with('kb')
             self.assertEqual(update('kb','lifeforms',''),'refresh')
             refresh.assert_called_once_with('kb','lifeforms','')
+
+
+class BootstrapProgressTests(unittest.TestCase):
+    def test_progress_reports_each_target_as_it_finishes(self):
+        with tempfile.TemporaryDirectory() as folder:
+            kb=Knowledge(Path(folder)/'kb.sqlite')
+            seen=[]
+            def update(kb,target,version):
+                if target=='missions':raise ValueError('fixture')
+                return 'fixture ok\nsecond line'
+            acquire(kb,discover=lambda:'v1',updater=update,progress=seen.append)
+            self.assertIn('Contacting',seen[0])
+            self.assertIn(f'[1/{len(TARGETS)}] ships: downloading…',seen)
+            self.assertIn(f'[1/{len(TARGETS)}] ships: fixture ok',seen)
+            self.assertIn(f'[3/{len(TARGETS)}] missions: failed (ValueError); previous records retained.',seen)
+            self.assertEqual(sum('downloading' in line for line in seen),len(TARGETS))
