@@ -155,7 +155,9 @@ def markdown():
            '**Play-test checklist**) to record pass, fail or skip with a short note per step; results stay in',
            '`playtest-results.json` in the data folder. When a step fails, press **Report bug for this step** so the report',
            'carries that step and the recent telemetry. **Report bug** (Ctrl+Shift+B) works any time; see the user guide.','',
-           'These steps record what you saw in the game. They are not automated and do not prove game mechanics. Skip anything',
+           '**Diagnostics > Run self-test** fills in P03, P08, P14, P17, P31 and P32 when its checks settle them (notes start',
+           '"Self-test:"), without changing results you recorded yourself.','',
+           'The other steps record what you saw in the game. They are not automated and do not prove game mechanics. Skip anything',
            'unsafe for your character or ship (P25 to P27 can cost you a ship).','']
     phase=None
     for step in STEPS:

@@ -35,6 +35,7 @@ action confirmed by the user. It needs a narrow `source_security.py` exception, 
 | `sc_copilot/intelligence.py` | `route_question()`: routes natural language / slash commands to deterministic advisors. |
 | `sc_copilot/gameplay.py` | Core `/ship`, `/loadout`, `/rank`, `/trade`, `/hangar`, `/inventory` ... commands. |
 | `sc_copilot/planner_catalog.py` | Discovery catalog for the Planner tab (title, verb, example, category, effect). |
+| `sc_copilot/self_test.py` | Diagnostics > Run self-test: checks with pass/warn/fail/skip and timings, play-test auto-fill (`PLAYTEST` map), scrubbed report. Qt glue in `self_test_qt.py` (own worker, not `run_job`). |
 | `sc_copilot/release.py` | `VERSION` (single source of truth; CI checks the installer name against it). |
 | `tests/` | ~200 `unittest` files, ~1,090 tests. |
 | `docs/` | Feature specs, acceptance matrix, release gates, threat model, user guide. |

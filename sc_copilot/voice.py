@@ -125,6 +125,22 @@ def speech_command():
     encoded=base64.b64encode(SPEAK_SCRIPT.encode('utf-16-le')).decode('ascii')
     return str(exe), ['-NoLogo','-NoProfile','-NonInteractive','-EncodedCommand',encoded]
 
+# Self-test variant: the same static script, writing 16 kHz mono 16-bit PCM to the WAV path given as JSON data.
+RENDER_SCRIPT = SPEAK_SCRIPT.replace('$s.SetOutputToDefaultAudioDevice()',
+    "$f = New-Object System.Speech.AudioFormat.SpeechAudioFormatInfo -ArgumentList 16000,([System.Speech.AudioFormat.AudioBitsPerSample]::Sixteen),([System.Speech.AudioFormat.AudioChannel]::Mono)\n"
+    "  $s.SetOutputToWaveFile([string]$p.output, $f)")
+
+def render_request(text, output, voice='', rate=0, volume=80):
+    data=json.loads(speech_request(text,voice,rate,volume))
+    output=Path(output)
+    if output.suffix.lower()!='.wav' or output.exists():raise ValueError('Expected a new WAV path')
+    data['output']=str(output)
+    return json.dumps(data,ensure_ascii=True).encode('ascii')
+
+def render_command():
+    exe,args=speech_command()
+    return exe,args[:-1]+[base64.b64encode(RENDER_SCRIPT.encode('utf-16-le')).decode('ascii')]
+
 # Optional one-shot local wake phrase via Windows desktop speech recognition.
 WAKE_SCRIPT = r'''
 $ErrorActionPreference = 'Stop'

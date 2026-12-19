@@ -101,6 +101,16 @@ class WindowsSpeechEngineTests(unittest.TestCase):
             with wave.open(str(wav),'rb') as audio:
                 self.assertGreater(audio.getnframes()/audio.getframerate(),0.5)
 
+    def test_self_test_render_script_writes_16k_mono_wav(self):
+        from sc_copilot.voice import render_command,render_request
+        with tempfile.TemporaryDirectory() as tmp:
+            wav=Path(tmp)/'render.wav';exe,args=render_command()
+            done=subprocess.run([exe,*args],input=render_request('Landing gear down.',wav),capture_output=True,timeout=90)
+            self.assertEqual(done.returncode,0,done.stderr.decode(errors='replace')[-500:])
+            with wave.open(str(wav),'rb') as audio:
+                self.assertEqual((audio.getnchannels(),audio.getsampwidth(),audio.getframerate()),(1,2,16000))
+                self.assertGreater(audio.getnframes(),8000)
+
     def test_unknown_voice_fails_closed(self):
         with tempfile.TemporaryDirectory() as tmp:
             script=SPEAK_SCRIPT.replace('$s.SetOutputToDefaultAudioDevice()',"$s.SetOutputToWaveFile('%s')"%(Path(tmp)/'x.wav'))

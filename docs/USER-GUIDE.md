@@ -77,6 +77,33 @@ Crew identities and group keys are secret material. Exchange individual public k
   overwritten. Open it in a text editor before sending it if you want to check.
 - Tested with synthetic data and offscreen Qt only; not yet tried in the live game.
 
+## Self-test
+
+**Diagnostics > Run self-test** runs these checks on your own PC and lists each as PASS, WARN, FAIL or SKIP with the
+seconds it took. It runs on its own, so it still works while another job (a question, a knowledge download) is busy,
+and it tells you when one is.
+
+| Check | What it does |
+|---|---|
+| Nothing holding Nexus | Names any question, voice or background job still running, and a scheduled knowledge sync holding its lock. Either makes new questions and downloads wait. |
+| Knowledge database | Integrity check and record counts per category. Fails when empty. |
+| Offline commands | Runs `/ship` (first ship in your database) and `/lore Hurston` without the model. |
+| Ollama reachable | Version, and whether your selected model is installed. Never downloads anything. |
+| Model on the GPU | Loads the model (kept for one minute), then reads `/api/ps`: PASS at 100% in GPU memory, WARN when part runs on the CPU, FAIL when it is all on the CPU. |
+| Chat round trip | One real question through the same path as the Command deck, with total and model time and tokens per second. The question and answer are kept in conversation history like any other. |
+| Windows speech | Renders a short phrase to a temporary WAV file with your voice, speed and volume. Speakers are not checked (P04). |
+| Speech understood by Whisper | If a Whisper folder is set, transcribes that WAV and compares the words. |
+| Game telemetry port | Whether the game is listening on 127.0.0.1:2942. Sends no passphrase. SKIP when the game is not running. |
+| Telemetry frames | When connected: fresh frames within 4 seconds, and the ship. |
+| Game action list | When connected: the `/actions` list, with how many Nexus refuses. Sends no action. |
+| Combat refused, report redaction | Code checks that combat ids are refused and that a report drops the passphrase. |
+
+It fills in play-test steps P03, P08, P14, P17, P31 and P32 when a check settles them (pass or fail), with a note
+starting "Self-test:". A result you recorded yourself is never changed. The report is saved as
+`reports/Nexus-self-test-<date>-<time>.json` in the data folder (the path is shown), scrubbed with the Report bug
+rules: no passphrase, tokens, paths, emails, user name, chat history or audio. Tested with fake Ollama, game and
+speech engines; not yet run on your PC.
+
 ## Troubleshooting and protection
 
 - If local model unavailable, switch to offline and check local Ollama installation and selected model. Do not disable firewall/security protections.
