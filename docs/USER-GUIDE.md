@@ -48,6 +48,7 @@ What you can say or type:
 - **Ship status from live telemetry** (needs official telemetry connected): "status report", "how's my fuel", "how are my shields", "hull status", "where am I", "am I wanted", "how long until we arrive", "what's my objective", "what's my balance". These answers are read from the latest frame without the AI, so they are quick and never invented. Without telemetry Nexus says so.
 - **Game actions in plain words**: "turn on the lights", "open the doors", "lower the gear", "flight ready". Nexus proposes the matching action the game listed; say "confirm action" to send it. See [Official game telemetry and actions](OFFICIAL-TELEMETRY.md).
 - **What next**: "what should I do next" gives the briefing.
+- **Voice reminders**: "remind me in 20 minutes to check my refinery", "remind me to sell cargo in an hour and a half", "remind me at 9:30 pm to log off". See [Voice reminders](#voice-reminders).
 - **Rumor mode**: "tell me a rumor about Aberdeen" (or "any rumors" to use your current location from telemetry), and "rumor mode on" / "rumor mode off" to switch Explore framing for AI answers. Rumors are leads from imported location records, never invented discoveries.
 - **Session recap**: "session recap", "debrief me" or "what did I earn today". Spoken, it gives time played, aUEC earned and spent, contracts finished, then the one-sentence combat and travel debrief; typed, the full session summary plus the monitoring debrief with combat and travel lines. See [Session log and earnings](#session-log-and-earnings).
 - Anything else goes to the advisors and the local AI as before. Settings > Local AI > **Allow up to 3 read-only advisors** lets the AI call advisors (ships, loadouts, navigation and others) for a question; it stays off when an observed game build is in context, because advisor data isn't version-matched.
@@ -474,6 +475,18 @@ In Planner choose Open engineering repair / cargo form. Select repair-plan, repa
 ### Expanded graphical planner forms
 
 The Planner button Open graphical planner form now also supports ccu-chain, cargo-risk and engineering-timeline. CCU editing includes declared ship values, currency, available credit, upgrade kind and explicit yes/no confirmation. Market risk editing uses separate named case and commodity input tables with shared capacity and budget. Timeline editing uses baseline systems in priority order, sequential stage rows, and condition overrides referenced by distinct exact stage names. Blank power/cooling stage overrides retain previous values. Deleting or renaming a stage requires updating its associated condition overrides. Duplicate stage labels or dependency labels containing semicolons require the JSON editor. All examples are synthetic. Acceptance validates the draft without running the optimizer or staged timeline; timeline validation performs one bounded baseline simulation. Execution remains separate and no purchase, game action, or player-record modification occurs.
+
+### Voice reminders
+
+Say or type a reminder and Nexus tells you when it is due:
+
+- Set: "remind me in 20 minutes to check my refinery", "remind me to check my refinery in 20 minutes", "remind me in 1 hour 30 minutes", "remind me in half an hour to eat", "remind me at 21:30 to log off", "set a timer for 15 minutes", or `/remind 20m check refinery` (also `/remind 1h30m ...`, `/remind at 9:30 pm ...`).
+- List: "what reminders do I have", "reminders" or `/reminders` (also Operations > Show voice reminders).
+- Cancel: "cancel reminder 2" or `/remind-cancel 2`; "cancel all reminders" or `/remind-clear`.
+
+When a reminder is due it appears in the Command deck output straight away (and as a tray notice if tray alerts are on) and is spoken as "Reminder: check your refinery." Spoken reminders are on by default (Operations > Speak voice reminders when due). Because you asked for them they don't wait for the 30-second alert cooldown, but they never talk over a recording, a transcription, a follow-up question or other speech; they wait up to two minutes for the voice to be free and then stay text only. In co-pilot mode Nexus briefly pauses the wake-word listener to speak and re-arms it afterwards.
+
+Reminders run from 10 seconds to 24 hours ahead, up to 20 at a time, 160 characters each. They are kept in `reminders.json` in the Nexus data folder so they survive a restart; one that came due while Nexus was closed (in the last 12 hours) is announced at the next start. They never send anything to the game. Refinery jobs can add their own reminders to the same list. Tested with unit and offscreen Qt tests only, not yet with a live microphone or in game.
 
 ### Proactive reminders and private advisor selection
 
