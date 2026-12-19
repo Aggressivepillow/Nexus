@@ -50,14 +50,15 @@ passphrase. The alert choices are locked while you are connected. Disconnect to 
     as `/action` commands instead of guessing. Questions ("how do I turn on the lights?") are never treated as
     requests.
   - If no words match and a local model is configured, the model may pick **one** id from the same allowed list.
-    The proposal then says the local AI picked it, so check it before you confirm. The model never sees blocked
-    actions, its answer is checked against the list, and it can't confirm or send anything.
+    The proposal then says the local AI picked it, so check it before you confirm. Its answer is checked against
+    the list, and it can't confirm or send anything.
 - Nexus shows the pending action. It is sent **only** when you say "confirm action" or press **Confirm pending game
   action** within 15 seconds. "cancel action" drops it. A new request replaces the pending one, and nothing queues.
 - Limits: one confirmation sends one action. The same action can't be sent again within 1 s, and no more than 10
   actions go out per minute. The game adds its own 200 ms limit.
-- **Always refused:** any action whose id contains a combat, weapon, missile, countermeasure, targeting, turret,
-  gimbal, ejection or self-destruct token, even if a future game build lists it.
+- **Combat actions:** since 2026-12-19 (owner decision) Nexus allows every action the game lists, including weapon,
+  missile, countermeasure, targeting, turret, gimbal, ejection and self-destruct ids. They need the same separate
+  confirmation as every other action and count against the same limits. Only malformed ids are refused.
 - **Never:** loops, timers, macros, sequences, or actions triggered by telemetry, alerts or a model on its own. The
   model's only role is the proposal step above, for a request you made; you still confirm every action. This follows
   CIG's Developer Terms section 4: "Send only documented commands that the player deliberately initiates… A display
@@ -68,8 +69,8 @@ passphrase. The alert choices are locked while you are connected. Disconnect to 
 - **Kills.** The events feed has only spawn, death, seat entry/exit, respawn and downed. The achievements kill counter
   still reads `Game.log`.
 - **Targets or missile locks.** The warning panel shows incoming missile and hit lights. It does not say who is
-  locking you, from where, or what you have targeted. CIG excludes combat actions, and its action categories do not
-  include targeting.
+  locking you, from where, or what you have targeted. Target-cycling actions can be sent (with confirmation) but
+  the stream does not report the result.
 - **Zero values.** Proto3 drops zero-valued scalars from the message. Nexus never treats a missing field as zero, so
   a tank at exactly 0.0 shows as unknown rather than empty.
 

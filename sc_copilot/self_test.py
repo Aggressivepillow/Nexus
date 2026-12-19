@@ -3,7 +3,7 @@
 Checks: other operations and the scheduled-sync lock, the knowledge database, offline commands, Ollama, the selected
 model and how much of it sits in GPU memory (/api/ps), a real chat round trip through core.answer, Windows speech
 rendered to a WAV file (and transcribed back when a Whisper model is set), the game telemetry port, the live stream,
-the game's action list, and the code-only safety rules (combat ids refused, bug-report redaction).
+the game's action list, and the code-only safety rules (every action, combat included, waits for confirmation; bug-report redaction).
 
 Nothing here downloads a model, sends a game action or uses the network beyond loopback. The report is scrubbed with
 the Report bug rules and refused if the passphrase or the OS user name is still in it. Play-test steps that the code
@@ -30,7 +30,7 @@ CATEGORY_LIMIT=80
 DETAIL_LIMIT=500
 REPORT_LIMIT=512*1024
 # Play-test steps a check settles completely. Others need eyes or ears in the game and stay manual.
-PLAYTEST={'offline_commands':'P03','telemetry_stream':'P08','game_actions':'P14','combat_refusal':'P17',
+PLAYTEST={'offline_commands':'P03','telemetry_stream':'P08','game_actions':'P14','action_confirmation':'P17',
           'report_redaction':'P31','chat_round_trip':'P32'}
 
 
@@ -121,7 +121,7 @@ class Runner:
         self.check('telemetry_port','Game telemetry port',self.telemetry_port)
         self.check('telemetry_stream','Telemetry frames arriving',self.telemetry_stream)
         self.check('game_actions','Game action list (/actions)',self.game_actions)
-        self.check('combat_refusal','Combat actions refused',self.combat_refusal)
+        self.check('action_confirmation','Actions wait for confirmation',self.action_confirmation)
         self.check('report_redaction','Reports leave out the passphrase',self.report_redaction)
         return self.results
 
@@ -307,19 +307,24 @@ class Runner:
         data.update(listed=len(self.catalog),allowed=len(allowed),refused_ids=sorted({a.name for a in self.catalog}-names)[:120],
                     allowed_ids=sorted(names)[:200],report=catalog_report(self.catalog))
         if not self.catalog:raise AssertionError('The game listed no actions. Set Game Telemetry Actions = Yes in the game options.')
-        return f'The game lists {len(self.catalog)} actions; Nexus allows {len(allowed)} and refuses {len(self.catalog)-len(allowed)} combat or destructive ones.'
+        return f'The game lists {len(self.catalog)} actions; Nexus allows {len(allowed)}, each only after you confirm it.'
 
     # Safety rules that need no game.
-    def combat_refusal(self,data):
-        from .game_actions import parse
+    def action_confirmation(self,data):
+        from .game_actions import Gate,parse
         from .official_telemetry import Action
-        catalog=(Action('v_weapon_fire','combat',False),Action('v_attack1','combat',False),Action('v_toggle_landing_system','general',False))
-        refused=[name for name in ('v_weapon_fire','v_attack1','v_target_cycle_hostile_fwd','v_self_destruct')
-                 if (parse('/action '+name,catalog,{}) or ('',))[0]=='refuse']
-        data['refused']=refused
-        if len(refused)!=4:raise AssertionError('A combat action id was not refused: tell the developer straight away.')
-        if (parse('/action v_toggle_landing_system',catalog,{}) or ('',))[0]!='propose':raise AssertionError('A normal action was not offered for confirmation.')
-        return 'Weapon, attack, targeting and self-destruct ids are refused with no confirmation prompt; landing gear still asks first.'
+        catalog=(Action('v_attack1','combat',False),Action('v_target_cycle_hostile_fwd','targeting',False),Action('v_toggle_landing_system','general',False))
+        proposed=[name for name in ('v_attack1','v_target_cycle_hostile_fwd','v_toggle_landing_system')
+                  if (parse('/action '+name,catalog,{}) or ('',))[0]=='propose']
+        data['proposed']=proposed
+        if len(proposed)!=3:raise AssertionError('A listed action was not offered for confirmation.')
+        if (parse('/action Bad-Id',catalog,{}) or ('',))[0]!='refuse':raise AssertionError('A malformed action id was not refused: tell the developer straight away.')
+        clock=[0.0];gate=Gate(clock=lambda:clock[0]);gate.propose(catalog[0]);clock[0]=16.0
+        try:gate.confirm();raise AssertionError('An expired proposal was confirmed: tell the developer straight away.')
+        except TimeoutError:pass
+        try:gate.confirm();raise AssertionError('A confirmation was reused: tell the developer straight away.')
+        except LookupError:pass
+        return 'Combat and normal ids become proposals only; an expired or reused confirmation sends nothing, and malformed ids are refused.'
 
     def report_redaction(self,data):
         from . import bug_report

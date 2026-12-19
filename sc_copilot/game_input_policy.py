@@ -66,4 +66,4 @@ def policy():
             'Session kill tracking reads only a selected Game.log. Optional read-only flight warnings use the local SC Telemetry Deck web app '
             "or CIG's official game telemetry API (opt-in, this computer only, your Game Telemetry Passphrase). "
             'Keybind voice commands are dry-run previews only. Game actions go only through the official action API, '
-            'one confirmed action at a time; never combat actions, loops or automation. Manual observations and offline recommendation tools remain available.')
+            'one confirmed action at a time (combat actions included); never loops, timers or automation. Manual observations and offline recommendation tools remain available.')

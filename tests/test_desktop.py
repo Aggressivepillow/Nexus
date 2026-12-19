@@ -211,9 +211,9 @@ class DesktopTests(unittest.TestCase):
             from sc_copilot.official_telemetry import Action
             w.action_catalog=(Action('v_invoke_ping','spaceship_general',True),Action('v_weapon_fire_group_1','combat',False))
             self.assertIn('confirm action',w.game_action_command('/action v_invoke_ping','typed'))
-            self.assertIn('never sends combat',w.game_action_command('/action v_weapon_fire_group_1','typed'))
+            self.assertIn('Pending game action: v_weapon_fire_group_1',w.game_action_command('/action v_weapon_fire_group_1','typed'))
             self.assertIsNone(w.game_action_command('what ship should I buy','typed'))
-            # Plain-language requests become proposals too; questions and combat do not.
+            # Plain-language requests become proposals too; questions and unknown verbs do not.
             w.action_catalog+=(Action('v_lights','lights',False),)
             self.assertIn('Pending game action: v_lights',w.chat_action('turn on the lights','voice'))
             self.assertIsNone(w.chat_action('how do the lights work?','typed'))

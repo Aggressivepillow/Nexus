@@ -14,8 +14,9 @@ Current scope is the **personal-only preview** (see `docs/PERSONAL-RELEASE-REVIE
 listeners, game endpoint probes, direct game telemetry, overlays and game input execution are retired. Do not
 reintroduce them without an explicit request. Decision (2026-12-18): the owner approved bringing back read-only telemetry plus
 user-confirmed voice/button game actions through CIG's official local telemetry API for 5.0 (gRPC `127.0.0.1:2942`, passphrase auth, rate-limited action API; acceptable
-use bans gameplay automation). Only via that official API: never automated, loops or timers, no combat actions, every
-action confirmed by the user. It needs a narrow `source_security.py` exception, since `grpc` channels are banned.
+use bans gameplay automation). Only via that official API: never automated, loops or timers, every
+action confirmed by the user. Decision (2026-12-19): the owner unblocked combat, targeting and destructive actions;
+they are allowed only with the same single-use confirmation. It needs a narrow `source_security.py` exception, since `grpc` channels are banned.
 
 ## Naming
 
@@ -102,7 +103,7 @@ These are enforced by `scripts/source_security.py`, tests, or `docs/THREAT-MODEL
 - **No game input except confirmed official actions.** The app never sends keystrokes, never reads game memory and
   never injects overlays (`game_input_policy.py` is recognition only). The only path to the game is
   `game_actions.Gate` -> `official_telemetry.trigger`: one action per explicit user request plus a separate
-  confirmation, only actions the game lists, combat/targeting/destructive ids blocked, client rate limits. Never call
+  confirmation, only actions the game lists (combat ids included since 2026-12-19), client rate limits. Never call
   it from timers or telemetry handlers. The local model may only pick one id from the allowed list for the player's own
   instruction (`action_intent.model_pick`, origin `model`); that creates a proposal, never a confirmation or a send.
 - Official telemetry schema: regenerate `sc_copilot/official_schema.py` with `scripts/build_official_schema.py`

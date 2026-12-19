@@ -45,10 +45,10 @@ unsafe for your character or ship (P25 to P27 can cost you a ship).
 
 | Step | Check | Do | Expect |
 |---|---|---|---|
-| P14 | List actions | Type /actions. | A list of actions the running game allows. Combat, weapon and targeting actions are not offered. |
+| P14 | List actions | Type /actions. | A list of every action the running game offers, combat and targeting actions included. |
 | P15 | Confirmed landing gear | Say or type "toggle landing gear", then say "confirm action" (or press Confirm pending game action). | Nexus shows the pending action and sends nothing until you confirm. After confirming, the gear moves once. |
 | P16 | Cancel and expiry | Request "toggle landing gear" and say "cancel action". Request it again and wait 20 seconds without confirming. | Nothing is sent in either case. The pending action is dropped after 15 seconds. |
-| P17 | Combat ids are refused | Type /action v_weapon_fire (any id containing weapon, missile or target will do). | Refused straight away, with no confirmation prompt. |
+| P17 | Combat ids still need confirmation | Type /action with a combat id from /actions (for example a countermeasure or target-cycle id), then wait 15 seconds without confirming. | A pending action prompt appears; nothing is sent, and the proposal expires after 15 seconds. |
 
 ## Travel
 

@@ -31,9 +31,12 @@ class MatchTests(unittest.TestCase):
         for text in ('how do I turn on the lights?','what is the best trade route','Gladius','/ship Gladius','is my gear down','should I open the doors'):
             with self.subTest(text=text):self.assertIsNone(match(text,CATALOG))
 
-    def test_combat_and_destructive_never_proposed(self):
-        for text in ('fire missiles','toggle missile mode','self destruct','eject','activate weapons','start attack'):
-            with self.subTest(text=text):self.assertNotEqual((match(text,CATALOG) or ('none',))[0],'propose')
+    def test_combat_requests_become_proposals_only(self):
+        # Owner decision 2026-12-19: combat ids are matched like any other; Gate still needs a separate confirmation.
+        self.assertEqual(picked('toggle missile mode'),'v_toggle_missile_mode')
+        self.assertEqual(picked('start attack'),'v_attack1')
+        for text in ('fire missiles','self destruct','eject'):  # no command verb: not an instruction
+            with self.subTest(text=text):self.assertIsNone(match(text,CATALOG))
 
     def test_unknown_object_and_ambiguity(self):
         self.assertEqual(match('start a trade run',CATALOG),('none',None))
@@ -66,10 +69,13 @@ class ModelPickTests(unittest.TestCase):
         model=FakeModel('Sure: {"action": "v_toggle_qdrive_engagement"}')
         self.assertEqual(model_pick(model,'spool up the quantum',CATALOG).name,'v_toggle_qdrive_engagement')
         prompt=model.messages[1]['content']
-        self.assertIn('v_lights',prompt);self.assertNotIn('v_attack1',prompt);self.assertNotIn('v_self_destruct',prompt)
+        self.assertIn('v_lights',prompt);self.assertIn('v_attack1',prompt)
+
+    def test_combat_pick_is_only_a_proposal(self):
+        self.assertEqual(model_pick(FakeModel('{"action": "v_attack1"}'),'turn on the thing',CATALOG).name,'v_attack1')
 
     def test_rejects_unlisted_blocked_or_malformed_output(self):
-        for reply in ('{"action": "v_attack1"}','{"action": "v_self_destruct"}','{"action": "v_made_up"}','{"action": null}',
+        for reply in ('{"action": "v_made_up"}','{"action": "V Bad"}','{"action": null}',
                       'lights please','{"action": ["v_lights"]}','{bad json}',OSError('down'),'x'*3000):
             with self.subTest(reply=str(reply)[:30]):self.assertIsNone(model_pick(FakeModel(reply),'turn on the thing',CATALOG))
 

@@ -56,7 +56,7 @@ class LocalChecksTests(Base):
         self.assertEqual(r['knowledge'].status,'pass',r['knowledge'].detail)
         self.assertEqual(r['knowledge'].data['categories']['ships'],1)
         self.assertEqual(r['offline_commands'].status,'pass',r['offline_commands'].detail)
-        self.assertEqual((r['combat_refusal'].status,r['report_redaction'].status),('pass','pass'))
+        self.assertEqual((r['action_confirmation'].status,r['report_redaction'].status),('pass','pass'))
         self.assertEqual(r['busy'].status,'pass')
         for key in ('speech_render','speech_roundtrip','telemetry_port','telemetry_stream','game_actions'):
             self.assertEqual(r[key].status,'skip',key)
@@ -110,17 +110,17 @@ class TelemetryChecksTests(Base):
         r=self.runner(telemetry_connected=True,live_state=stale);r.check('telemetry_stream','Stream',r.telemetry_stream)
         self.assertEqual(r.results[0].status,'fail');self.assertIn('waiting for frames',r.results[0].detail)
 
-    def test_action_list_counts_refused_combat_ids(self):
-        catalog=(Action('v_toggle_landing_system','general',False),Action('v_weapon_fire','combat',False),Action('v_invoke_ping','general',True))
+    def test_action_list_allows_combat_ids_and_lists_malformed(self):
+        catalog=(Action('v_toggle_landing_system','general',False),Action('v_weapon_fire','combat',False),Action('Bad Id','x',False),Action('v_invoke_ping','general',True))
         r=self.runner(passphrase='correct horse battery');r.list_actions=Mock(return_value=catalog)
         r.check('game_actions','Actions',r.game_actions);result=r.results[0]
         r.list_actions.assert_called_once_with('correct horse battery')
-        self.assertEqual(result.status,'pass');self.assertEqual((result.data['listed'],result.data['allowed']),(3,2))
-        self.assertNotIn('v_weapon_fire',result.data['allowed_ids']);self.assertIn('refused as combat',result.data['report'])
-        self.assertEqual(result.data['refused_ids'],['v_weapon_fire'])
+        self.assertEqual(result.status,'pass');self.assertEqual((result.data['listed'],result.data['allowed']),(4,3))
+        self.assertIn('v_weapon_fire',result.data['allowed_ids']);self.assertIn('refused as malformed',result.data['report'])
+        self.assertEqual(result.data['refused_ids'],['Bad Id'])
         from sc_copilot import self_test
         cleaned=self_test.report([result],self_test.Inputs(kb=None))['results'][0]['data']
-        self.assertEqual(cleaned['refused_ids'],['v_weapon_fire']);self.assertIn('v_toggle_landing_system',cleaned['allowed_ids'])
+        self.assertEqual(cleaned['refused_ids'],['Bad Id']);self.assertIn('v_toggle_landing_system',cleaned['allowed_ids'])
         r=self.runner(passphrase='correct horse battery');r.list_actions=Mock(return_value=())
         r.check('game_actions','Actions',r.game_actions);self.assertEqual(r.results[0].status,'fail')
         r=self.runner(passphrase='x'*12);r.list_actions=Mock(side_effect=ConnectionError('The game rejected the passphrase.'))
@@ -228,7 +228,7 @@ class PlaytestAndReportTests(Base):
     def results(self):
         R=self_test.Result
         return [R('offline_commands','x','pass',.1,'answered'),R('telemetry_stream','x','fail',4,'no frames'),
-                R('game_actions','x','skip',0,'not connected'),R('combat_refusal','x','pass',0,'refused'),R('knowledge','x','pass',0,'ok')]
+                R('game_actions','x','skip',0,'not connected'),R('action_confirmation','x','pass',0,'confirmed'),R('knowledge','x','pass',0,'ok')]
 
     def test_fills_checked_steps_but_never_overwrites_manual_results(self):
         path=self.dir/'playtest-results.json'
