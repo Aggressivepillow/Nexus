@@ -189,4 +189,5 @@ Play-test checklist and Report bug: open Play-test, mark a few steps, then Repor
 Run Diagnostics > Run self-test with Ollama running and the game connected; share the saved report.
 StarStrings: Diagnostics > Install / update StarStrings, check global.ini and the g_language line in user.cfg, contracts show [BP] in game, then Restore.
 Mining: /refinery-add a station | 2m, wait for the spoken ready alert, then /ore-set two ores and check /rock against an in-game refinery quote.
+Ship controls cheat sheet: open Operations > Ship controls cheat sheet and check it lists your exported keybinds for the current ship.
 Session log: play 5 min with telemetry, earn some aUEC, close the game, wait 2 min, hear the recap; /session-log shows it.
