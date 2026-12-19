@@ -195,7 +195,9 @@ class Window(QWidget):
         from .live_telemetry import LiveState
         from .bug_report import Recorder as BugRecorder
         self.bug_recorder=BugRecorder()   # last ~2 min of sanitized telemetry for Report bug; session memory only
-        self.live_state=LiveState(recorder=self.bug_recorder);self.live_worker=None;self.live_stop=None
+        from .session_log import Tracker as SessionTracker
+        self.session_tracker=SessionTracker()   # aUEC, contracts and time played per game session; shared across reconnects
+        self.live_state=LiveState(recorder=self.bug_recorder,session=self.session_tracker);self.live_worker=None;self.live_stop=None
         # Official CIG telemetry: passphrase in memory only, never saved or logged.
         from .game_actions import Gate,load_bindings
         self.telemetry_passphrase=None;self.action_gate=Gate();self.action_catalog=();self.action_worker=None
@@ -1397,7 +1399,7 @@ class Window(QWidget):
         self.live_state=LiveState(condition_alerts=self.condition_alerts.isChecked(),fuel_alerts=self.fuel_alerts.isChecked(),
                                   engineering_alerts=self.engineering_alerts.isChecked(),survival_alerts=self.survival_alerts.isChecked(),
                                   gameplay_events=self.gameplay_events.isChecked(),combat_alerts=self.combat_alerts.isChecked(),travel_alerts=self.travel_alerts.isChecked(),
-                                  recorder=self.bug_recorder)
+                                  recorder=self.bug_recorder,session=self.session_tracker)
         history=History(self.kb) if self.live_record.isChecked() and not self.private_conversation.isChecked() else None
         stop=threading.Event();state=self.live_state;self.telemetry_failure=None
         def work():
@@ -1450,13 +1452,21 @@ class Window(QWidget):
     def copilot_route(self,text,origin='typed'):
         """Live status answers, recap and voice shortcuts. ('reply', text) | ('ask', slash command) | None."""
         from .copilot_voice import status_answer,route
+        from .session_log import command as session_command
+        handled=session_command(text,self.session_tracker,private=self.private_conversation.isChecked(),path=DATA/'session_log.json')
+        if handled is not None:return 'reply',(handled[1] or handled[0]) if origin=='voice' else handled[0]
         status,values,fresh=self.live_state.snapshot()
         connected=self.live_worker is not None and self.live_stop is not None and not self.live_stop.is_set()
         if not connected:fresh,values=False,{}
         routed=route(text,values if fresh else None)
         if routed is not None and routed[0]=='recap':
             # Spoken: the one-sentence combat/travel debrief; typed: the full report with combat and travel lines.
-            return 'reply',(self.live_state.spoken_debrief() or 'No combat or travel to report this session.') if origin=='voice' else self.live_state.session_debrief()
+            from .session_log import report,spoken
+            current=self.session_tracker.current()
+            if origin=='voice':
+                parts=[spoken(current) if current is not None else '',self.live_state.spoken_debrief()]
+                return 'reply',' '.join(p for p in parts if p) or 'No session, combat or travel to report yet.'
+            return 'reply',(report(current,True)+'\n' if current is not None else '')+self.live_state.session_debrief()
         if routed is not None:return routed
         answer_text=status_answer(text,values,fresh,status if connected else 'telemetry not connected')
         return ('reply',answer_text) if answer_text is not None else None
@@ -1570,6 +1580,7 @@ class Window(QWidget):
         if not self.live_worker.isRunning():
             self.live_status.setText(self.live_state.describe());self.live_deck_status.setText(self.live_status.text())
             self.output.appendPlainText(self.live_state.session_debrief())
+            self.finish_game_session(self.session_tracker.end())
             self.live_timer.stop();self.live_worker.deleteLater();self.live_worker=None;self.live_stop=None
             self.set_live_options(True)
             if self.telemetry_failure:self.output.appendPlainText(self.telemetry_failure)
@@ -1577,6 +1588,7 @@ class Window(QWidget):
             return
         self.refresh_observation_overlay()
         if not self.live_stop.is_set():
+            self.finish_game_session(self.session_tracker.check())   # Log-off: the game stopped sending frames.
             from .activity_advisor import event_advice
             receipts=self.live_state.drain_gameplay_events()
             for receipt in receipts:self.output.appendPlainText('Gameplay receipt: '+receipt.describe())
@@ -1609,12 +1621,24 @@ class Window(QWidget):
             if not self.live_worker.wait(6000):
                 self.live_status.setText('Telemetry still stopping; try again.');self.live_deck_status.setText(self.live_status.text());return False
             self.output.appendPlainText(self.live_state.session_debrief())
-            spoken=self.live_state.spoken_debrief()
+            recap=self.finish_game_session(self.session_tracker.end(),speak=False)
+            spoken=' '.join(p for p in (recap,self.live_state.spoken_debrief()) if p)
             if spoken and self.can_speak_notice():self.speak(spoken)
             self.live_worker.deleteLater();self.live_worker=None;self.live_stop=None
         self.live_timer.stop();self.set_live_options(True)
         self.refresh_observation_overlay()
         return True
+
+    def finish_game_session(self,ended,speak=True):
+        """Show, save and (optionally) speak the recap of game sessions that just ended. Returns the spoken recap or ''."""
+        if not ended:return ''
+        from .session_log import record,report,spoken
+        for session in ended:self.output.appendPlainText(report(session))
+        note=record(ended,private=self.private_conversation.isChecked(),path=DATA/'session_log.json')
+        if note:self.output.appendPlainText(note)
+        recap=spoken(ended[-1])
+        if speak and self.can_speak_notice():self.speak(recap)
+        return recap
 
     def travel_notices(self):
         """Show travel notices; an arrival becomes a notice only when you saved a threat report for that place."""
@@ -3707,6 +3731,7 @@ class Window(QWidget):
         if not self.closing:
             self.closing=True
             self.save_window_placement()
+            self.finish_game_session(self.session_tracker.end(),speak=False)   # Save the session in progress on exit.
             self.awards.stop()
             if getattr(self,'flight_watch',None) is not None:self.flight_watch.close()
             if self.ship_status is not None:self.ship_status.close()
