@@ -580,6 +580,8 @@ class Window(QWidget):
         self.self_test_button.setToolTip('Ollama and GPU, a real chat answer, knowledge database, speech, telemetry and actions. Pass or fail with timings. Works while other jobs run.')
         button(dl,'Play-test checklist (in game)',self.open_playtest)
         button(dl,'Report bug (scrubbed report with recent telemetry)',lambda:self.open_bug_report())
+        from .starstrings_qt import Controls as StarStringsControls
+        self.starstrings=StarStringsControls(self,dl,button)
         button(dl,'Knowledge dashboard',self.open_knowledge_dashboard)
         button(dl,'Guided setup / readiness checklist',self.show_setup)
         button(dl,'Acquire initial knowledge / refresh (internet)',self.bootstrap_knowledge)
