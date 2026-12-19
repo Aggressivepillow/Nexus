@@ -1645,11 +1645,21 @@ class Window(QWidget):
         self.tabs.setCurrentIndex(0);self.output.appendPlainText(text+('\n'+'\n'.join(extra) if extra else ''))
 
     def live_trade_command(self,text):
-        """Fill /trade-here's location (and a 'balance' budget) from fresh telemetry. Other text is returned unchanged."""
+        """Fill /trade-here and /trade-loop from fresh telemetry: location, a 'balance' budget and, for loops, 'live'
+        quantum fuel and 'ship' cargo from ship knowledge. Other text is returned unchanged."""
+        import sqlite3
         from .trade_here import fill
-        if not text.startswith('/trade-here'):return text
+        from .trade_loop import fill as loop_fill
+        if not text.startswith(('/trade-here','/trade-loop')):return text
         values=self.live_state.snapshot()[1] if self.live_worker is not None else {}
-        return fill(text,values)
+        if not text.startswith('/trade-loop'):return fill(text,values)
+        cargo=None
+        if values.get('ship_class'):
+            from .ship_catalog import by_class
+            try:row=by_class(self.kb,values.get('ship_class'))
+            except (sqlite3.Error,OSError):row=None
+            cargo=row.get('cargo_capacity') if row else None
+        return loop_fill(text,values,cargo)
 
     def live_ship_line(self):
         """Knowledge-base ship name and estimated shield/hull HP for the ship telemetry reports, or ''."""
