@@ -196,3 +196,4 @@ Session log: play 5 min with telemetry, earn some aUEC, close the game, wait 2 m
 Voice reminders: say "remind me in 1 minute to check my refinery", check it is spoken when due, then /reminders and /remind-cancel.
 Whisper download: Settings > Voice > Download Whisper model > base.en, click Save settings, then the self-test speech check passes.
 Self-test Desktop copy: run Diagnostics > Run self-test and check Nexus-self-test-<stamp>.json appears on the Desktop.
+0.8.5: window title shows 0.8.5; Settings > Save settings shows 'Settings saved locally at <time>' next to the button; self-test report app_version is 0.8.5.

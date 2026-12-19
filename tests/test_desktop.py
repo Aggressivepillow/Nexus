@@ -77,9 +77,12 @@ class DesktopTests(unittest.TestCase):
             w.model.setText('qwen2.5:3b')
             w.inference_fields['generation_cap'].setCurrentIndex(w.inference_fields['generation_cap'].findData(128))
             w.temperature.setValue(35)
+            w.performance.setCurrentText('balanced')
             w.save_settings()
+            self.assertIn('Settings saved locally at',w.settings_status.text())
             from sc_copilot.intelligence import preferences
-            self.assertEqual(preferences(w.kb)['generation_cap'],'128')
+            self.assertEqual(preferences(w.kb)['generation_cap'],'128');self.assertEqual(preferences(w.kb)['performance'],'balanced')
+            w.model.setText('');w.save_settings();self.assertTrue(w.settings_status.text().startswith('Settings not saved'));w.model.setText('qwen2.5:3b')
             self.assertEqual(preferences(w.kb)['temperature_percent'],'35')
             self.assertIn('128 generated tokens',w.inference_budget.text())
             preferences(w.kb,'temperature_percent','80')

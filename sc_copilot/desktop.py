@@ -574,7 +574,7 @@ class Window(QWidget):
         form=voice_right
         settings_note=WrappedNote('Windows speech uses the default device; optional neural speech supports selected output. Ctrl+Enter toggles recording within this app.');form.addRow(settings_note)
         settings_footer=QHBoxLayout();settings_layout.addLayout(settings_footer)
-        footer_note=QLabel('Save applies all sections.');footer_note.setWordWrap(True);settings_footer.addWidget(footer_note,1)
+        self.settings_status=footer_note=QLabel('Save applies all sections.');footer_note.setWordWrap(True);settings_footer.addWidget(footer_note,1)
         self.save_settings_button=QPushButton('Save settings');self.save_settings_button.clicked.connect(self.save_settings);settings_footer.addWidget(self.save_settings_button)
         diagnostics_page=QWidget();tabs.addTab(diagnostics_page,'Diagnostics');self.diagnostics_page=diagnostics_page
         diagnostics_layout=QVBoxLayout(diagnostics_page)
@@ -2355,7 +2355,7 @@ class Window(QWidget):
         self.voice_status.setText('Command copied. Install Ollama from its official site first; review and run in your terminal. No download started.')
     def save_settings(self):
         if self.worker is not None:
-            self.voice_status.setText('Finish the active operation before saving settings.');return
+            self.settings_message('Finish the active operation before saving settings.');return
         try:
             from .core import validate_local_model
             validate_local_model(self.model.text().strip())
@@ -2380,9 +2380,13 @@ class Window(QWidget):
                 if self.resource_monitor_enabled.isChecked():
                     self.set_resource_monitor_status('Saved policy changed; waiting for a fresh sample.')
                     self.sample_resources()
-            self.voice_status.setText('Settings saved locally.')
-        except ValueError as exc:self.voice_status.setText('Settings not saved: '+str(exc)[:240])
-        except Exception as exc: self.voice_status.setText('Settings not saved: '+type(exc).__name__)
+            self.settings_message('Settings saved locally at '+time.strftime('%H:%M:%S')+'.')
+        except ValueError as exc:self.settings_message('Settings not saved: '+str(exc)[:240])
+        except Exception as exc: self.settings_message('Settings not saved: '+type(exc).__name__)
+    def settings_message(self,text):
+        """Show save/download results on the Settings page itself (voice_status lives on the Command deck)."""
+        self.voice_status.setText(text)
+        if hasattr(self,'settings_status'):self.settings_status.setText(text)
     def show_operation_board(self):
         from .expedition_register import board
         from .completion import recommend
@@ -2543,10 +2547,11 @@ class Window(QWidget):
         def finished(text):
             if text.startswith('WHISPER_OK '):
                 self.whisper_path.setText(text[len('WHISPER_OK '):])
-                self.voice_status.setText(f'Whisper {name} downloaded and selected. Click Save settings to keep it.')
-            else:self.voice_status.setText(text[:300])
-        self.voice_status.setText(f'Downloading Whisper {name}…')
-        self.run_job(lambda report:whisper_setup.run(DATA,name,report=report),finished,progress=self.voice_status.setText,label='Whisper download')
+                self.settings_message(f'Whisper {name} downloaded and selected. Click Save settings to keep it.')
+            else:self.settings_message(text[:300])
+        self.settings_message(f'Downloading Whisper {name}…')
+        if not self.run_job(lambda report:whisper_setup.run(DATA,name,report=report),finished,progress=self.settings_message,label='Whisper download'):
+            self.settings_message('Another operation is running. Try the Whisper download again when it finishes.')
     def select_piper(self):
         path,_=QFileDialog.getOpenFileName(self,'Select a trusted standalone Piper executable','','piper.exe (piper.exe)')
         if path:
