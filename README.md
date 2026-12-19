@@ -20,7 +20,7 @@ for conversation (no paid AI API), and deterministic offline advisors that work 
   material planning.
 - **Planner and dashboards:** a searchable catalog of 100+ local operations, expeditions, crew roles and
   objectives (personal planning records only), after-action review.
-- **Voice (optional):** push-to-talk transcription with faster-whisper, Windows speech output, wake word. Since 0.8.5 voice is on by default: co-pilot mode (wake-phrase listening plus spoken replies and alerts) starts when Nexus opens, including after an upgrade. Turn it off in Settings > Voice > Start co-pilot mode when Nexus opens. Settings > Voice > **Download Whisper model** fetches an English model (`base.en`, 145 MB, or `small.en`, 484 MB) from Hugging Face after you confirm, checks its SHA-256 and selects it. Whisper runs on the CPU.
+- **Voice (optional):** push-to-talk transcription with faster-whisper, Windows speech output, wake word. Since 0.8.5 voice is on by default: co-pilot mode (wake-phrase listening plus spoken replies and alerts) starts when Nexus opens, including after an upgrade. Turn it off in Settings > Voice > Start co-pilot mode when Nexus opens. Settings > Voice > **Download Whisper model** fetches an English model (`base.en`, 145 MB, or `small.en`, 484 MB) from Hugging Face after you confirm, checks its SHA-256 and selects it. When no Whisper folder is set, Nexus downloads `base.en` this way when it opens (turn that off in Settings > Voice). Whisper runs on the CPU.
   Voice never auto-executes commands; you review the draft first.
 - **Achievements and sounds:** local achievements and an opt-in kill-feedback sound that reads new
   `Game.log` lines while enabled.

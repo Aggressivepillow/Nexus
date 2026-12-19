@@ -110,7 +110,7 @@ These are enforced by `scripts/source_security.py`, tests, or `docs/THREAT-MODEL
 - **Local inference only.** Ollama is reached over loopback with no proxy and no redirects (`core.NoRedirect`);
   cloud-labelled model names are rejected. Model output is untrusted and cannot trigger mutations. Changes
   happen only through explicit slash commands from the user.
-- **Network is opt-in and explicit** (e.g. `/prices` to UEX, knowledge updates). No background calls.
+- **Network is opt-in and explicit** (e.g. `/prices` to UEX, knowledge updates). No background calls. Sole exception (owner decision 2026-12-19): when no Whisper folder is set, `Window.auto_whisper` fetches `base.en` at launch via `whisper_setup` (pinned SHA-256, Hugging Face hosts only); Settings > Voice can turn it off.
 - **Privacy:** don't log user data, raw `Game.log` lines, file paths, character handles, tokens or stack
   traces (see `launch.py`, which records only the exception type). Respect private mode. Tokens are kept in
   memory only. Keep reads bounded (size and line caps) and inputs validated.
