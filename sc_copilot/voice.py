@@ -67,10 +67,11 @@ class Transcriber:
         if type(cpu_threads) is not int or not 1<=cpu_threads<=4:raise ValueError('Voice thread limit must be 1–4.')
         if len(pcm) < RATE: return ''  # less than half a second
         path = Path(model_path).expanduser().resolve()
-        # Upstream may fetch a tokenizer if absent. Refuse incomplete local bundles.
-        for name in ('model.bin','config.json','tokenizer.json','preprocessor_config.json'):
+        # Upstream may fetch a tokenizer if absent. Refuse incomplete local bundles (preprocessor config is optional).
+        from .setup import WHISPER_FILES
+        for name in WHISPER_FILES:
             if not (path / name).is_file():
-                raise ValueError('Select a complete local faster-whisper model directory (including tokenizer and preprocessor config).')
+                raise ValueError('Select a complete local faster-whisper model directory (model.bin, config.json and tokenizer.json).')
         if self.path != path or self.model is None or self.threads!=cpu_threads:
             from faster_whisper import WhisperModel
             model = WhisperModel(str(path), device='cpu', compute_type='int8', local_files_only=True, cpu_threads=cpu_threads)
