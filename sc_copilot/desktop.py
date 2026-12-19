@@ -302,6 +302,7 @@ class Window(QWidget):
         ol.addWidget(achievement_button)
         from .location_inventory_qt import open_inventory
         button(ol,'Inventory by location',lambda:open_inventory(self))
+        button(ol,'Ship controls cheat sheet (your keybinds, second monitor)',self.open_keybind_sheet,False)
         for label,fn in [('Game integration policy',self.integration_policy),('Import knowledge',self.import_kb),('Show hangar',lambda:self.run_command('/hangar')),('Show inventory',lambda:self.run_command('/inventory')),('Show profile',lambda:self.run_command('/profile')),('Clear memory',self.clear)]: button(ol,label,fn)
         self.alerts=QCheckBox('Display new disconnect/build notifications'); self.alerts.setChecked(settings['alerts']); self.alerts.setChecked(False);self.alerts.setEnabled(False);ol.addWidget(self.alerts)
         self.local_reminders=QCheckBox('Local manual-record reminders (session only)'); ol.addWidget(self.local_reminders)
@@ -3174,6 +3175,9 @@ class Window(QWidget):
     def run_self_test(self):
         from .self_test_qt import start
         return start(self)
+    def open_keybind_sheet(self):
+        from .keybinds_qt import open_sheet
+        return open_sheet(self)
     def open_playtest(self):
         from .playtest_qt import open_playtest
         self.playtest_dialog=open_playtest(self);return self.playtest_dialog
