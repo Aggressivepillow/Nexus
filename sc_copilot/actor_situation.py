@@ -10,7 +10,7 @@ MAX_LEVELS=8
 CONTROL=re.compile(r'[\x00-\x1f\x7f-\x9f]')
 QT_STATES={'QUANTUM_TRAVEL_STATE_'+s:s.lower() for s in ('OFF','IDLE','ALIGNING','TRAVELING','COOLDOWN')}
 KEYS=('location_names','jurisdiction','armistice_zone','crime_stat','qt_state','qt_destination','qt_eta_s','qt_remaining_km',
-      'contract_title','contract_objective','contract_done','contract_total','contract_ends_ms')
+      'contract_title','contract_id','contract_giver','contract_objective','contract_done','contract_total','contract_ends_ms')
 
 def text(value,limit=100):
     if not isinstance(value,str):return None
@@ -75,6 +75,10 @@ class Contracts:
         out={}
         title=text(present(details,'title'),120)
         if title:out['contract_title']=title
+        ident=text(present(details,'contract_id'),80)
+        if ident:out['contract_id']=ident
+        giver=text(present(details,'giver_name'),120)
+        if giver:out['contract_giver']=giver
         objective=text(present(details,'current_objective.text'),200)
         if objective:out['contract_objective']=objective
         done,total=present(details,'objectives_completed') or 0,present(details,'objectives_total') or 0

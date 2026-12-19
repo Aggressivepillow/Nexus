@@ -111,7 +111,13 @@ def import_hangar(kb, path):
     from collections import Counter
     with Path(path).open('rb') as source:raw=source.read(4*1024*1024+1)
     if len(raw)>4*1024*1024:raise ValueError('Hangar export exceeds 4 MiB.')
-    data=strict_small_json(raw.decode('utf-8-sig'))
+    text=raw.decode('utf-8-sig')
+    if Path(path).suffix.casefold()=='.csv':
+        from .hangar_formats import from_csv
+        return import_hangarxplor(kb,from_csv(text),'shiplist.csv')
+    data=strict_small_json(text)
+    from .hangar_formats import is_json_export,from_json
+    if is_json_export(data):return import_hangarxplor(kb,from_json(data),'shiplist.json')
     if not isinstance(data,dict) or not isinstance(data.get('ships'),list) or len(data['ships'])>1000:
         raise ValueError('Expected a normalized JSON object with a ships array (up to 1000).')
     v2=data.get('format')=='sc-copilot-hangar-v2'
@@ -141,6 +147,34 @@ def import_hangar(kb, path):
             db.executemany('INSERT INTO hangar(name,location) VALUES (?,?)',[(names[key],location)]*max(0,qty-existing[key]))
     if v2:return f'Imported {added} additional declared ship units. Existing higher counts retained; no deletion, availability or account verification.'
     return f'Imported {added} distinct ship names. Ownership, quantities, availability and native exporter compatibility are not verified.'
+
+
+def import_hangarxplor(kb, items, source):
+    """One hangar row per exported ship, matched to knowledge-base names. Re-importing the same file adds nothing."""
+    from collections import Counter
+    from .hangar_formats import resolve,save_pledges
+    location='Imported pledge; in-game location unknown'
+    resolved=[(resolve(kb,item),item) for item in items]
+    counts=Counter();names={};unmatched=[]
+    for name,item in resolved:
+        if name is None:unmatched.append(item.name);name=item.name
+        key=name.casefold();names.setdefault(key,name);counts[key]+=1
+    with kb.connect() as db:
+        db.execute('BEGIN IMMEDIATE')
+        db.execute('CREATE TABLE IF NOT EXISTS hangar (id INTEGER PRIMARY KEY, name TEXT NOT NULL, location TEXT NOT NULL)')
+        existing=Counter(n.casefold() for n, in db.execute('SELECT name FROM hangar WHERE location=?',(location,)))
+        added=sum(max(0,n-existing[k]) for k,n in counts.items())
+        if db.execute('SELECT count(*) FROM hangar').fetchone()[0]+added>1000:raise ValueError('Hangar limit of 1000 rows would be exceeded.')
+        for key,qty in counts.items():
+            db.executemany('INSERT INTO hangar(name,location) VALUES (?,?)',[(names[key],location)]*max(0,qty-existing[key]))
+        pledges=save_pledges(db,items)
+    lti=sum(item.lti for item in items);warbond=sum(item.warbond for item in items)
+    lines=[f'HangarXPLOR {source}: {len(items)} ships read, {added} added to your hangar (existing imported counts kept, nothing deleted), {pledges} pledge items recorded.',
+           f'{lti} with lifetime insurance, {warbond} from warbond pledges.']
+    if unmatched:lines.append('Not found in the knowledge base (kept under the export name; check spelling or refresh knowledge): '+', '.join(sorted(set(unmatched))[:20])+('…' if len(set(unmatched))>20 else ''))
+    if source.endswith('.csv'):lines.append('The CSV lists custom ship names where you set one; the JSON export keeps the model name and is more reliable.')
+    lines.append('Read from your exported file only. Ownership, location and claim status are not verified with RSI.')
+    return '\n'.join(lines)
 
 
 def export_session(kb, path):

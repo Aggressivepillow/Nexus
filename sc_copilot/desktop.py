@@ -348,7 +348,7 @@ class Window(QWidget):
         self.journal_enabled=QCheckBox('Record new recognized game events in local journal (session only)'); self.journal_enabled.setChecked(False);self.journal_enabled.setEnabled(False);ol.addWidget(self.journal_enabled)
         button(ol,'Show session journal',lambda:self.run_command('/journal'))
         self.legacy_overlay_opacity=settings['overlay_opacity']  # preserve old setting without creating a window
-        button(ol,'Import normalized hangar JSON',self.import_hangar_file)
+        button(ol,'Import hangar (HangarXPLOR shiplist.json/.csv or normalized JSON)',self.import_hangar_file)
         button(ol,'Export session journal (JSON)',self.export_session_file)
         button(ol,'Replay historical log',self.replay_log)
         button(ol,'Review structured observation replay (JSON)',self.replay_observations)
@@ -375,9 +375,11 @@ class Window(QWidget):
         self.engineering_alerts=QCheckBox('Experimental engineering warning alerts (session only)');self.engineering_alerts.setChecked(False);ol.addWidget(self.engineering_alerts)
         self.survival_alerts=QCheckBox('Experimental atmosphere warning alerts (session only)');self.survival_alerts.setChecked(False);ol.addWidget(self.survival_alerts)
         self.combat_alerts=QCheckBox('Combat watch: missile and shield-face callouts, engagement end, after-action (session only)');self.combat_alerts.setChecked(False);ol.addWidget(self.combat_alerts)
+        self.travel_alerts=QCheckBox('Travel watch: quantum fuel per jump and range, armistice and CrimeStat changes, your threat reports on arrival (session only)');self.travel_alerts.setChecked(False);ol.addWidget(self.travel_alerts)
         self.gameplay_events=QCheckBox('Track experimental gameplay event receipts (session only)');self.gameplay_events.setChecked(False);ol.addWidget(self.gameplay_events)
         button(ol,'Review combat watch and after-action',self.review_combat_watch)
         button(ol,'Review current location, quantum travel and contract',self.review_situation)
+        button(ol,'Review quantum fuel use and range',self.review_travel)
         button(ol,'Review gameplay event receipts',self.review_gameplay_events)
         button(ol,'Clear gameplay event receipts',self.clear_gameplay_events)
         button(ol,'Review proposed session lessons',self.review_session_lessons)
@@ -1344,7 +1346,7 @@ class Window(QWidget):
             self.tabs.setCurrentIndex(0); self.run_job(lambda:replay_file(path))
     def set_live_options(self,editable):
         # Alert choices configure the session's trackers, so they are fixed while connected.
-        for box in (self.live_record,self.condition_alerts,self.fuel_alerts,self.engineering_alerts,self.survival_alerts,self.combat_alerts,self.gameplay_events):box.setEnabled(editable)
+        for box in (self.live_record,self.condition_alerts,self.fuel_alerts,self.engineering_alerts,self.survival_alerts,self.combat_alerts,self.travel_alerts,self.gameplay_events):box.setEnabled(editable)
 
     def ask_telemetry_passphrase(self):
         from .official_telemetry import valid_passphrase
@@ -1365,7 +1367,7 @@ class Window(QWidget):
         from .telemetry_history import History
         self.live_state=LiveState(condition_alerts=self.condition_alerts.isChecked(),fuel_alerts=self.fuel_alerts.isChecked(),
                                   engineering_alerts=self.engineering_alerts.isChecked(),survival_alerts=self.survival_alerts.isChecked(),
-                                  gameplay_events=self.gameplay_events.isChecked(),combat_alerts=self.combat_alerts.isChecked(),
+                                  gameplay_events=self.gameplay_events.isChecked(),combat_alerts=self.combat_alerts.isChecked(),travel_alerts=self.travel_alerts.isChecked(),
                                   recorder=self.bug_recorder)
         history=History(self.kb) if self.live_record.isChecked() and not self.private_conversation.isChecked() else None
         stop=threading.Event();state=self.live_state;self.telemetry_failure=None
@@ -1491,8 +1493,9 @@ class Window(QWidget):
             for message in survival_notices:self.output.appendPlainText('Survival notice: '+message)
             combat_notices=self.live_state.drain_combat_notices()
             for _,message in combat_notices:self.output.appendPlainText('Combat watch: '+message)
+            travel_notices=self.travel_notices()
             from .notice_priority import select_voice
-            spoken=select_voice(combat=combat_notices,survival=survival_notices,engineering=engineering_notices,
+            spoken=select_voice(combat=combat_notices,travel=travel_notices,survival=survival_notices,engineering=engineering_notices,
                                 fuel=fuel_notices,assessment=assessment,events=events)
             if spoken and self.can_speak_notice():self.speak(spoken)
         self.live_status.setText('Stopping experimental telemetry…' if self.live_stop.is_set() else self.live_state.describe());self.update_glance()
@@ -1505,13 +1508,37 @@ class Window(QWidget):
             if not self.live_worker.wait(6000):
                 self.live_status.setText('Telemetry still stopping; try again.');self.live_deck_status.setText(self.live_status.text());return False
             self.output.appendPlainText(self.live_state.session_debrief())
+            spoken=self.live_state.spoken_debrief()
+            if spoken and self.can_speak_notice():self.speak(spoken)
             self.live_worker.deleteLater();self.live_worker=None;self.live_stop=None
         self.live_timer.stop();self.set_live_options(True)
         self.refresh_observation_overlay()
         return True
 
+    def travel_notices(self):
+        """Show travel notices; an arrival becomes a notice only when you saved a threat report for that place."""
+        from .travel_watch import PLACE,threats_here
+        result=[]
+        for notice in self.live_state.drain_travel_notices():
+            if notice.level==PLACE:
+                import sqlite3
+                try:reports=threats_here(self.kb,notice.place)
+                except (sqlite3.Error,OSError) as exc:reports=[];self.output.appendPlainText('Threat report lookup failed ('+type(exc).__name__+').')
+                for message in reports:self.output.appendPlainText('Travel watch: '+message);result.append((2,message))
+                continue
+            self.output.appendPlainText('Travel watch: '+notice.message);result.append((notice.level,notice.message))
+        return tuple(result)
+
+    def review_travel(self):
+        self.tabs.setCurrentIndex(0);self.output.appendPlainText(self.live_state.travel_report())
+
     def review_situation(self):
-        self.tabs.setCurrentIndex(0);self.output.appendPlainText(self.live_state.situation())
+        import sqlite3
+        from .contract_intel import report
+        text=self.live_ship_line()+self.live_state.situation()
+        try:extra=report(self.kb,self.live_state.snapshot()[1])
+        except (sqlite3.Error,OSError):extra=[]
+        self.tabs.setCurrentIndex(0);self.output.appendPlainText(text+('\n'+'\n'.join(extra) if extra else ''))
 
     def live_trade_command(self,text):
         """Fill /trade-here's location (and a 'balance' budget) from fresh telemetry. Other text is returned unchanged."""
@@ -1520,8 +1547,18 @@ class Window(QWidget):
         values=self.live_state.snapshot()[1] if self.live_worker is not None else {}
         return fill(text,values)
 
+    def live_ship_line(self):
+        """Knowledge-base ship name and estimated shield/hull HP for the ship telemetry reports, or ''."""
+        import sqlite3
+        from .ship_catalog import live_line
+        values=self.live_state.snapshot()[1]
+        if not values:return ''
+        try:line=live_line(self.kb,values)
+        except (sqlite3.Error,OSError):line=None
+        return (line+'\n') if line else ''
+
     def review_combat_watch(self):
-        self.tabs.setCurrentIndex(0);self.output.appendPlainText(self.live_state.combat_report())
+        self.tabs.setCurrentIndex(0);self.output.appendPlainText(self.live_ship_line()+self.live_state.combat_report())
 
     def review_gameplay_events(self):
         self.tabs.setCurrentIndex(0);self.output.appendPlainText(self.live_state.review_gameplay_events())
@@ -1999,7 +2036,7 @@ class Window(QWidget):
         self.run_job(lambda:refresh_plan(self.kb,discover_default_version()),self.diagnostics.setPlainText)
     def import_hangar_file(self):
         from .player_tools import import_hangar
-        path,_=QFileDialog.getOpenFileName(self,'Select normalized hangar export','','JSON (*.json)')
+        path,_=QFileDialog.getOpenFileName(self,'Select a HangarXPLOR shiplist or normalized hangar export','','Hangar exports (*.json *.csv)')
         if path:
             try: self.output.appendPlainText(import_hangar(self.kb,path))
             except (OSError,ValueError) as exc: QMessageBox.warning(self,'Import failed',str(exc))

@@ -85,7 +85,7 @@ def sample(path,*,seconds=5):
 
 class LiveState:
     """Thread-safe session-only latest frame, never combines distinct observations."""
-    def __init__(self,*,condition_alerts=False,fuel_alerts=False,engineering_alerts=False,survival_alerts=False,gameplay_events=False,combat_alerts=False,recorder=None):
+    def __init__(self,*,condition_alerts=False,fuel_alerts=False,engineering_alerts=False,survival_alerts=False,gameplay_events=False,combat_alerts=False,travel_alerts=False,recorder=None):
         import threading
         from .condition_events import Detector
         self.lock=threading.Lock()
@@ -104,6 +104,8 @@ class LiveState:
         self.event_tracker=EventTracker() if gameplay_events else None
         from .combat_watch import Tracker as CombatTracker
         self.combat_tracker=CombatTracker() if combat_alerts else None
+        from .travel_watch import Tracker as TravelTracker
+        self.travel_tracker=TravelTracker() if travel_alerts else None
         self.condition_pending={};self.condition_last={}
         self.values={};self.received=None;self.status='Not connected'
         self.sections_value=None   # Latest official vehicle/actor sections for Flight warnings (session only).
@@ -122,6 +124,7 @@ class LiveState:
             if self.engineering_tracker is not None:self.engineering_tracker.update(self.values,self.received)
             if self.survival_tracker is not None:self.survival_tracker.update(self.values,self.received)
             if self.combat_tracker is not None:self.combat_tracker.update(self.values,self.received)
+            if self.travel_tracker is not None:self.travel_tracker.update(self.values,self.received)
             if self.detector is not None:
                 # A discontinuity invalidates queued comparisons even between identical classes.
                 previous_ship,previous_stamp=self.detector.ship,self.detector.received
@@ -180,6 +183,14 @@ class LiveState:
         with self.lock:
             return self.combat_tracker.report(time.monotonic() if now is None else now) if self.combat_tracker is not None else 'Combat watch is off for this session. Tick it before connecting telemetry.'
 
+    def drain_travel_notices(self,now=None):
+        with self.lock:
+            return self.travel_tracker.drain(time.monotonic() if now is None else now) if self.travel_tracker is not None else ()
+
+    def travel_report(self):
+        with self.lock:
+            return self.travel_tracker.report(self.values) if self.travel_tracker is not None else 'Travel watch is off for this session. Tick it before connecting telemetry.'
+
     def drain_gameplay_events(self,now=None):
         with self.lock:
             return self.event_tracker.drain(time.monotonic() if now is None else now) if self.event_tracker is not None else ()
@@ -204,6 +215,7 @@ class LiveState:
             if self.engineering_tracker is not None:self.engineering_tracker.reset()
             if self.survival_tracker is not None:self.survival_tracker.reset()
             if self.combat_tracker is not None:self.combat_tracker.reset()
+            if self.travel_tracker is not None:self.travel_tracker.reset()
 
     def snapshot(self,now=None):
         now=time.monotonic() if now is None else now
@@ -231,7 +243,18 @@ class LiveState:
 
     def session_debrief(self):
         with self.lock:
-            return self.debrief.report()
+            text=self.debrief.report()
+            for tracker in (self.combat_tracker,self.travel_tracker):
+                lines,_=tracker.debrief() if tracker is not None else ([],'')
+                if lines:text+='\n'+'\n'.join(lines)
+            return text
+
+    def spoken_debrief(self):
+        """One short sentence for the voice debrief when monitoring stops, or '' when there is nothing to say."""
+        with self.lock:
+            parts=[tracker.debrief()[1] for tracker in (self.combat_tracker,self.travel_tracker) if tracker is not None]
+        parts=[p for p in parts if p]
+        return ('Session debrief. '+' '.join(parts)) if parts else ''
 
     def trend_report(self,now=None):
         with self.lock:

@@ -44,8 +44,9 @@ class ContractTests(unittest.TestCase):
     def test_details_kept_per_revision(self):
         c=Contracts();msg=message();tracked=msg.actor.state.tracked_contract
         tracked.revision=3;d=tracked.details;d.title='Deliver cargo';d.current_objective.text='Deliver 3/5 boxes to Area18'
-        d.objectives_completed=1;d.objectives_total=4;d.ends_at_unix_ms=1_000_000
+        d.objectives_completed=1;d.objectives_total=4;d.ends_at_unix_ms=1_000_000;d.contract_id='091ffb61';d.giver_name='Covalex'
         first=c.update(msg,present)
+        self.assertEqual((first['contract_id'],first['contract_giver']),('091ffb61','Covalex'))
         self.assertEqual(first['contract_title'],'Deliver cargo');self.assertEqual(first['contract_done'],1)
         msg.actor.state.tracked_contract.ClearField('details')
         self.assertEqual(c.update(msg,present),first)              # Same revision without details: keep.

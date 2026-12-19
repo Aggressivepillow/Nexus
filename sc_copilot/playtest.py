@@ -51,7 +51,7 @@ STEPS=(
     # Travel and situation.
     Step('P18','Travel','Location and law','Operations > Review current location, quantum travel and contract, at a station and again in space.','Location and jurisdiction match the star map. Armistice zone is yes at the station and no outside it.'),
     Step('P19','Travel','Quantum travel','Set a quantum destination and jump. Review the situation again while traveling.','Destination, ETA and distance are shown and count down. The QT fuel tile drops after the jump.'),
-    Step('P20','Travel','Travel watch','With travel watch ticked, make two or three jumps, leave an armistice zone, then review quantum fuel use and range.','After each jump it says how much fuel was used and the range left. Leaving the armistice zone is announced. (Needs the travel watch build.)'),
+    Step('P20','Travel','Travel watch','With travel watch ticked, make two or three jumps, leave an armistice zone, then review quantum fuel use and range.','After each jump it says how much fuel was used and the range left. Leaving the armistice zone is announced.'),
     Step('P21','Travel','Tracked contract','Accept a contract and track it. Review the situation.','The contract title, next objective and objectives done match the mobiGlas.'),
     Step('P22','Travel','Trade from here','At a trading terminal, with a recent /prices cache, type /trade-here <patch> | <cargo SCU> | balance | 0 | 120.','Buys at your current location are ranked first, then the same planet, then the same system.'),
     # Combat and hazards.
