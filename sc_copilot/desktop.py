@@ -1527,7 +1527,10 @@ class Window(QWidget):
                 if getattr(self,'copilot_tray_action',None) is not None:self.copilot_tray_action.setChecked(False)
                 return
             self.copilot_saved=[b.isChecked() for b in boxes]
-            for b in boxes:b.setChecked(True)
+            self.copilot_enabling=True   # the co-pilot confirmation (or the launch setting) covers the per-box listening prompts
+            try:
+                for b in boxes:b.setChecked(True)
+            finally:self.copilot_enabling=False
             self.copilot_timer.start();self.copilot_tick()
             missing=[] if self.whisper_path.text().strip() else ['select a Whisper model folder in Settings > Voice for the wake word']
             if self.tray is None:missing.append('the system tray is unavailable, so only typed questions work')
@@ -2620,13 +2623,13 @@ class Window(QWidget):
         elif not enabled:
             self.background_capture=False;self.background_pending=None;self.transcript_gate.cancel()
     def configure_tray_wake(self,enabled):
-        if enabled and QMessageBox.question(self,'Allow background wake listener?',
+        if enabled and not getattr(self,'copilot_enabling',False) and QMessageBox.question(self,'Allow background wake listener?',
                 'An explicitly armed session listens locally for your wake phrase for up to ten minutes, even while hidden. Only recognized, unassisted questions and exact preview commands are submitted. Disarm from the tray at any time. No game inputs are sent.',
                 QMessageBox.StandardButton.Yes|QMessageBox.StandardButton.No,QMessageBox.StandardButton.No)!=QMessageBox.StandardButton.Yes:
             self.tray_wake.blockSignals(True);self.tray_wake.setChecked(False);self.tray_wake.blockSignals(False)
         elif not enabled:self.disarm_conversation()
     def configure_followup_voice(self,enabled):
-        if enabled and QMessageBox.question(self,'Allow bounded follow-up listening?',
+        if enabled and not getattr(self,'copilot_enabling',False) and QMessageBox.question(self,'Allow bounded follow-up listening?',
                 'During an explicitly armed background wake session, after a spoken answer the microphone can open once for eight seconds without a new wake phrase. Uncertain speech is discarded. You can disarm from the tray. No game input is sent.',
                 QMessageBox.StandardButton.Yes|QMessageBox.StandardButton.No,QMessageBox.StandardButton.No)!=QMessageBox.StandardButton.Yes:
             self.followup_voice.blockSignals(True);self.followup_voice.setChecked(False);self.followup_voice.blockSignals(False)

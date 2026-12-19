@@ -8,9 +8,9 @@ DEFAULTS = dict(model='qwen2.5:3b', whisper_path='', voice='', wake_phrase='hey 
 DEFAULTS['overlay_opacity']=100
 DEFAULTS['ui_font_size']=15
 DEFAULTS['voice_command_keys']={}
-# Voice on by default (owner request 2026-12-19). Files saved before voice_defaults existed are migrated once in load().
+# Voice on by default (owner request 2026-12-19). Saved choices are kept on upgrade; older files lack copilot_on_launch, so
+# co-pilot mode (which speaks replies and alerts for the session) still starts at launch for them.
 DEFAULTS['copilot_on_launch']=True
-DEFAULTS['voice_defaults']=2
 VOICE_ON=('speak_replies','speak_alerts','copilot_on_launch')
 DEFAULTS.update({'piper_'+name:'' for name in ('abathur','cyberpunk','casual','engineer','veteran','netrunner')})
 
@@ -38,11 +38,7 @@ def load(path):
             raw=stream.read(MAX_SETTINGS_BYTES+1)
         if len(raw)>MAX_SETTINGS_BYTES:return DEFAULTS.copy()
         from .core import strict_small_json
-        data=strict_small_json(raw.decode('utf-8'))
-        result=validate(data)
-        if isinstance(data,dict) and data.get('voice_defaults')!=DEFAULTS['voice_defaults']:
-            result.update({key:True for key in VOICE_ON})   # one-time: turn voice on for settings saved by older builds
-        return result
+        return validate(strict_small_json(raw.decode('utf-8')))
     except (OSError,ValueError,RecursionError): return DEFAULTS.copy()
 
 def save(path, raw):

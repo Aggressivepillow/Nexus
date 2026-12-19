@@ -413,8 +413,9 @@ class DesktopTests(unittest.TestCase):
             w=desktop.Window()
             # Voice on by default: co-pilot mode starts without its confirmation dialog, and the setting can opt out.
             self.assertTrue(w.speak_replies.isChecked() and w.copilot_on_launch.isChecked())
-            with patch.object(QMessageBox,'question',side_effect=AssertionError('no dialog at launch')):
+            with patch.object(QMessageBox,'question',return_value=QMessageBox.StandardButton.No) as asked:
                 self.assertTrue(w.start_copilot_on_launch())
+            asked.assert_not_called();self.assertTrue(w.tray_wake.isChecked() and w.followup_voice.isChecked() and w.speak_alerts.isChecked())
             self.assertTrue(w.copilot_button.isChecked());self.assertIn('started automatically',w.output.toPlainText())
             self.assertFalse(w.start_copilot_on_launch())
             w.copilot_button.setChecked(False);w.copilot_on_launch.setChecked(False);self.assertFalse(w.start_copilot_on_launch())

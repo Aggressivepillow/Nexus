@@ -81,13 +81,13 @@ class VoiceTests(unittest.TestCase):
             self.assertEqual(data['model'],'foo'); self.assertEqual(data['volume'],80); self.assertFalse(data['speak_replies']); self.assertNotIn('api_key',data)
             p.write_text('{bad'); self.assertTrue(load(p)['speak_replies'])
 
-    def test_voice_on_by_default_and_old_files_migrate_once(self):
+    def test_voice_on_by_default_and_saved_choices_kept(self):
         with tempfile.TemporaryDirectory() as d:
             p=Path(d)/'settings.json'
             p.write_text(json.dumps({'model':'qwen2.5:14b','speak_replies':False,'speak_alerts':False}))   # saved by 0.8.4
-            data=load(p);self.assertTrue(data['speak_replies']);self.assertTrue(data['speak_alerts']);self.assertTrue(data['copilot_on_launch']);self.assertEqual(data['model'],'qwen2.5:14b')
-            save(p,{**data,'speak_alerts':False,'copilot_on_launch':False})   # the user turns some off again: that sticks
-            data=load(p);self.assertTrue(data['speak_replies']);self.assertFalse(data['speak_alerts']);self.assertFalse(data['copilot_on_launch'])
+            data=load(p);self.assertFalse(data['speak_replies']);self.assertTrue(data['copilot_on_launch']);self.assertEqual(data['model'],'qwen2.5:14b')
+            save(p,{**data,'copilot_on_launch':False});self.assertFalse(load(p)['copilot_on_launch'])
+            self.assertTrue(load(Path(d)/'new.json')['speak_alerts'])
 
     def test_recognition_segment_warnings(self):
         from types import SimpleNamespace
