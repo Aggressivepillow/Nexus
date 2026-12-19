@@ -194,3 +194,4 @@ Ship controls cheat sheet: open Operations > Ship controls cheat sheet and check
 Trade loop planner: /trade-loop <patch> | ship | balance | 0 | 120 | live | 10 at a terminal with a fresh /prices cache lists loops that fit quantum fuel.
 Session log: play 5 min with telemetry, earn some aUEC, close the game, wait 2 min, hear the recap; /session-log shows it.
 Voice reminders: say "remind me in 1 minute to check my refinery", check it is spoken when due, then /reminders and /remind-cancel.
+Whisper download: Settings > Voice > Download Whisper model > base.en, click Save settings, then the self-test speech check passes.

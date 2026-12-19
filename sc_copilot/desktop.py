@@ -435,6 +435,8 @@ class Window(QWidget):
         form=voice_form
         self.whisper_path=QLineEdit(settings['whisper_path']); form.addRow('Local Whisper folder',self.whisper_path)
         pick=QPushButton('Browse model folder'); pick.clicked.connect(self.select_model); form.addRow(pick)
+        fetch_whisper=QPushButton('Download Whisper model (internet)');fetch_whisper.clicked.connect(self.download_whisper);form.addRow(fetch_whisper);self.buttons.append(fetch_whisper)
+        form.addRow(WrappedNote('Downloads an English faster-whisper model from Hugging Face (Systran) into the Nexus data folder and selects it. Runs on the CPU, so it uses no GPU memory.'))
         self.mic=PageComboBox(); self.mic.addItem('System default',None); form.addRow('Microphone',self.mic)
         refresh=QPushButton('Refresh microphones'); refresh.clicked.connect(self.refresh_mics); form.addRow(refresh)
         self.wake_phrase=QLineEdit(settings['wake_phrase']); form.addRow('Wake phrase',self.wake_phrase)
@@ -526,7 +528,7 @@ class Window(QWidget):
         from .model_policy import DEFAULTS as policy_defaults
         self.workload=PageComboBox();self.workload.addItems(['manual','gameplay','desktop']);self.workload.setCurrentText(profile.get('workload','manual'));form.addRow('Model selection policy',self.workload)
         self.dedicated_gpu=QCheckBox('AI runs on its own GPU (not the one the game uses)');self.dedicated_gpu.setChecked(profile.get('ai_gpu')=='dedicated');form.addRow(self.dedicated_gpu)
-        form.addRow(WrappedNote('Keeps the model loaded between questions, and RAM/CPU protection no longer downgrades it while you play. Pin Ollama to that GPU first (see Set up local AI).'))
+        form.addRow(WrappedNote('Keeps the model loaded between questions, and RAM/CPU protection no longer downgrades it while you play. Pin Ollama to that GPU first (see Set up local AI). Choose the light/balanced/quality profile under Local AI > Performance ceiling / manual mode.'))
         self.resource_fields={}
         for key,caption,lo,hi in [('ram_reserve','Reserve available RAM (GiB)',2,128),('vram_total','Selected GPU nominal VRAM (GiB)',1,128),('vram_reserve','Reserve GPU memory (GiB)',0,96),('cpu_threads','Managed inference CPU threads',1,32),('gpu_layers','GPU layers (-1 automatic, 0 CPU only)',-1,128)]:
             field=PageIntegerSpinBox();field.setRange(lo,hi);field.setValue(int(profile.get(key,policy_defaults[key])));form.addRow(caption,field);self.resource_fields[key]=field
@@ -2531,6 +2533,20 @@ class Window(QWidget):
     def select_model(self):
         path=QFileDialog.getExistingDirectory(self,'Local faster-whisper model folder')
         if path:self.whisper_path.setText(path)
+    def download_whisper(self):
+        from . import whisper_setup
+        names=list(whisper_setup.MODELS);labels=[whisper_setup.describe(n) for n in names]
+        choice,ok=QInputDialog.getItem(self,'Download Whisper model','Model (English only):',labels,names.index(whisper_setup.DEFAULT),False)
+        if not ok:return
+        name=names[labels.index(choice)];spec=whisper_setup.MODELS[name]
+        if QMessageBox.question(self,'Download Whisper model',f"Download {name} (about {spec['size_mb']} MB) from huggingface.co ({spec['repo']}) into the Nexus data folder? The model file is checked against a pinned SHA-256 before it is used.")!=QMessageBox.StandardButton.Yes:return
+        def finished(text):
+            if text.startswith('WHISPER_OK '):
+                self.whisper_path.setText(text[len('WHISPER_OK '):])
+                self.voice_status.setText(f'Whisper {name} downloaded and selected. Click Save settings to keep it.')
+            else:self.voice_status.setText(text[:300])
+        self.voice_status.setText(f'Downloading Whisper {name}…')
+        self.run_job(lambda report:whisper_setup.run(DATA,name,report=report),finished,progress=self.voice_status.setText,label='Whisper download')
     def select_piper(self):
         path,_=QFileDialog.getOpenFileName(self,'Select a trusted standalone Piper executable','','piper.exe (piper.exe)')
         if path:

@@ -25,7 +25,8 @@ def readiness(kb, model, performance, whisper_path, monitor_active):
             ('Privacy', 'No automatic downloads, audio capture, game controls or cloud AI during setup.')]
 
 
-WHISPER_FILES=('model.bin','config.json','tokenizer.json','preprocessor_config.json')
+# preprocessor_config.json is optional: faster-whisper uses its 80-mel defaults without it (base/small ship none).
+WHISPER_FILES=('model.bin','config.json','tokenizer.json')
 
 def voice_files(path):
     if not path:return 'No local model folder selected; text input still works.'

@@ -20,7 +20,7 @@ for conversation (no paid AI API), and deterministic offline advisors that work 
   material planning.
 - **Planner and dashboards:** a searchable catalog of 100+ local operations, expeditions, crew roles and
   objectives (personal planning records only), after-action review.
-- **Voice (optional):** push-to-talk transcription with faster-whisper, Windows speech output, opt-in wake word.
+- **Voice (optional):** push-to-talk transcription with faster-whisper, Windows speech output, opt-in wake word. Settings > Voice > **Download Whisper model** fetches an English model (`base.en`, 145 MB, or `small.en`, 484 MB) from Hugging Face after you confirm, checks its SHA-256 and selects it. Whisper runs on the CPU.
   Voice never auto-executes commands; you review the draft first.
 - **Achievements and sounds:** local achievements and an opt-in kill-feedback sound that reads new
   `Game.log` lines while enabled.
