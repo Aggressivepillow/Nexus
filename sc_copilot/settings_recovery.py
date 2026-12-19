@@ -3,7 +3,7 @@ import hashlib
 import json
 import re
 from pathlib import Path
-from .settings import DEFAULTS,MAX_SETTINGS_BYTES,validate
+from .settings import DEFAULTS,MAX_SETTINGS_BYTES,VOICE_ON,validate
 from .core import strict_small_json,validate_local_model
 
 KEYS=('model','rate','volume','overlay_opacity')
@@ -44,6 +44,6 @@ def recover(source,expected,destination,*,protected=None):
     obj=strict_small_json(raw.decode('utf-8'))
     if not isinstance(obj,dict) or set(obj)!={'format','settings'} or obj['format']!=FORMAT:raise ValueError('Unsupported portable settings format.')
     values=checked(obj['settings'])
-    output={**DEFAULTS,**values}
+    output={**DEFAULTS,**{k:False for k in VOICE_ON},**values}   # recovery never turns audio on
     write_new(dest,json.dumps(output,indent=2).encode('utf-8'))
     return 'Created separate recovered desktop settings file. Local paths and voice activation reset to defaults. Active configuration unchanged; close the app before manually replacing desktop-settings.json.'

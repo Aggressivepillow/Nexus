@@ -3,11 +3,15 @@ import json
 import os
 import tempfile
 from pathlib import Path
-DEFAULTS = dict(model='qwen2.5:3b', whisper_path='', voice='', wake_phrase='hey copilot', rate=0, volume=80, speak_replies=False, speak_alerts=False, alerts=False, piper_executable='', piper_model='', piper_balanced='', piper_military='', piper_technical='', piper_immersive='')
+DEFAULTS = dict(model='qwen2.5:3b', whisper_path='', voice='', wake_phrase='hey copilot', rate=0, volume=80, speak_replies=True, speak_alerts=True, alerts=False, piper_executable='', piper_model='', piper_balanced='', piper_military='', piper_technical='', piper_immersive='')
 
 DEFAULTS['overlay_opacity']=100
 DEFAULTS['ui_font_size']=15
 DEFAULTS['voice_command_keys']={}
+# Voice on by default (owner request 2026-12-19). Saved choices are kept on upgrade; older files lack copilot_on_launch, so
+# co-pilot mode (which speaks replies and alerts for the session) still starts at launch for them.
+DEFAULTS['copilot_on_launch']=True
+VOICE_ON=('speak_replies','speak_alerts','copilot_on_launch')
 DEFAULTS.update({'piper_'+name:'' for name in ('abathur','cyberpunk','casual','engineer','veteran','netrunner')})
 
 def validate(raw):

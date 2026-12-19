@@ -3,7 +3,7 @@
 A personal, local-first desktop companion for Star Citizen on Windows. Formerly named Krypt_Stalker (and before
 that, SC Co-Pilot). Unofficial fan project, not affiliated with or endorsed by Cloud Imperium Games.
 
-> **Status: preview 0.8.4, unsigned, not a stable release.** CI builds and tests the app on Windows. No live game,
+> **Status: preview 0.8.5, unsigned, not a stable release.** CI builds and tests the app on Windows. No live game,
 > local AI, audio or GPU hardware acceptance, independent security audit, or signed release is claimed.
 > See [Personal-only release review](docs/PERSONAL-RELEASE-REVIEW.md) and [Release gates](docs/RELEASE-GATES.md).
 
@@ -20,7 +20,7 @@ for conversation (no paid AI API), and deterministic offline advisors that work 
   material planning.
 - **Planner and dashboards:** a searchable catalog of 100+ local operations, expeditions, crew roles and
   objectives (personal planning records only), after-action review.
-- **Voice (optional):** push-to-talk transcription with faster-whisper, Windows speech output, opt-in wake word. Settings > Voice > **Download Whisper model** fetches an English model (`base.en`, 145 MB, or `small.en`, 484 MB) from Hugging Face after you confirm, checks its SHA-256 and selects it. Whisper runs on the CPU.
+- **Voice (optional):** push-to-talk transcription with faster-whisper, Windows speech output, wake word. Since 0.8.5 voice is on by default: co-pilot mode (wake-phrase listening plus spoken replies and alerts) starts when Nexus opens, including after an upgrade. Turn it off in Settings > Voice > Start co-pilot mode when Nexus opens. Settings > Voice > **Download Whisper model** fetches an English model (`base.en`, 145 MB, or `small.en`, 484 MB) from Hugging Face after you confirm, checks its SHA-256 and selects it. Whisper runs on the CPU.
   Voice never auto-executes commands; you review the draft first.
 - **Achievements and sounds:** local achievements and an opt-in kill-feedback sound that reads new
   `Game.log` lines while enabled.

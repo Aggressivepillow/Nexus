@@ -77,9 +77,12 @@ class DesktopTests(unittest.TestCase):
             w.model.setText('qwen2.5:3b')
             w.inference_fields['generation_cap'].setCurrentIndex(w.inference_fields['generation_cap'].findData(128))
             w.temperature.setValue(35)
+            w.performance.setCurrentText('balanced')
             w.save_settings()
+            self.assertIn('Settings saved locally at',w.settings_status.text())
             from sc_copilot.intelligence import preferences
-            self.assertEqual(preferences(w.kb)['generation_cap'],'128')
+            self.assertEqual(preferences(w.kb)['generation_cap'],'128');self.assertEqual(preferences(w.kb)['performance'],'balanced')
+            w.model.setText('');w.save_settings();self.assertTrue(w.settings_status.text().startswith('Settings not saved'));w.model.setText('qwen2.5:3b')
             self.assertEqual(preferences(w.kb)['temperature_percent'],'35')
             self.assertIn('128 generated tokens',w.inference_budget.text())
             preferences(w.kb,'temperature_percent','80')
@@ -90,9 +93,9 @@ class DesktopTests(unittest.TestCase):
             w.show_command_reply('/profile-clear','fixture')
             self.assertEqual(w.temperature.value(),20)
             self.assertEqual(w.inference_fields['generation_cap'].currentData(),0)
-            self.assertFalse(w.speak_replies.isChecked())
-            self.assertFalse(w.speak_alerts.isChecked())
-            self.assertIsNone(w.recorder.stream)
+            self.assertTrue(w.speak_replies.isChecked())   # voice output on by default since 0.8.5
+            self.assertTrue(w.speak_alerts.isChecked())
+            self.assertIsNone(w.recorder.stream)   # but nothing records until co-pilot mode starts from main()
             self.assertIsNone(w.watcher)
             self.assertIsNone(w.live_worker)
             self.assertFalse(w.live_timer.isActive())
@@ -408,6 +411,14 @@ class DesktopTests(unittest.TestCase):
         app=QApplication.instance() or QApplication([])
         with tempfile.TemporaryDirectory() as d, patch.object(desktop,'DATA',Path(d)):
             w=desktop.Window()
+            # Voice on by default: co-pilot mode starts without its confirmation dialog, and the setting can opt out.
+            self.assertTrue(w.speak_replies.isChecked() and w.copilot_on_launch.isChecked())
+            with patch.object(QMessageBox,'question',return_value=QMessageBox.StandardButton.No) as asked:
+                self.assertTrue(w.start_copilot_on_launch())
+            asked.assert_not_called();self.assertTrue(w.tray_wake.isChecked() and w.followup_voice.isChecked() and w.speak_alerts.isChecked())
+            self.assertTrue(w.copilot_button.isChecked());self.assertIn('started automatically',w.output.toPlainText())
+            self.assertFalse(w.start_copilot_on_launch())
+            w.copilot_button.setChecked(False);w.copilot_on_launch.setChecked(False);self.assertFalse(w.start_copilot_on_launch())
             # Without telemetry, status questions say so; shortcuts still work.
             self.assertIn('no live telemetry',w.copilot_route('how is my fuel')[1])
             self.assertEqual(w.copilot_route('tell me a rumor about Aberdeen'),('ask','/rumor aberdeen'))

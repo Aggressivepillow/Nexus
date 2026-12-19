@@ -482,6 +482,7 @@ class Window(QWidget):
         self.volume=PageIntegerSpinBox(); self.volume.setRange(0,100); self.volume.setValue(settings['volume']); form.addRow('Volume',self.volume)
         self.speak_replies=QCheckBox('Speak AI/advisor replies'); self.speak_replies.setChecked(settings['speak_replies']); form.addRow(self.speak_replies)
         self.speak_alerts=QCheckBox('Speak advisory alerts (30s cooldown)'); self.speak_alerts.setChecked(settings['speak_alerts']); form.addRow(self.speak_alerts)
+        self.copilot_on_launch=QCheckBox('Start co-pilot mode when Nexus opens (listens for the wake phrase)');self.copilot_on_launch.setChecked(settings['copilot_on_launch']);form.addRow(self.copilot_on_launch)
         self.tray_alerts=QCheckBox('Allow spoken local reminders in tray (session only)');form.addRow(self.tray_alerts)
         diagnostic=QPushButton('Check voice configuration (no recording or playback)');diagnostic.clicked.connect(self.check_voice_configuration);form.addRow(diagnostic);self.buttons.append(diagnostic)
         test=QPushButton('Test voice'); test.clicked.connect(self.personality_sample); form.addRow(test)
@@ -574,7 +575,7 @@ class Window(QWidget):
         form=voice_right
         settings_note=WrappedNote('Windows speech uses the default device; optional neural speech supports selected output. Ctrl+Enter toggles recording within this app.');form.addRow(settings_note)
         settings_footer=QHBoxLayout();settings_layout.addLayout(settings_footer)
-        footer_note=QLabel('Save applies all sections.');footer_note.setWordWrap(True);settings_footer.addWidget(footer_note,1)
+        self.settings_status=footer_note=QLabel('Save applies all sections.');footer_note.setWordWrap(True);settings_footer.addWidget(footer_note,1)
         self.save_settings_button=QPushButton('Save settings');self.save_settings_button.clicked.connect(self.save_settings);settings_footer.addWidget(self.save_settings_button)
         diagnostics_page=QWidget();tabs.addTab(diagnostics_page,'Diagnostics');self.diagnostics_page=diagnostics_page
         diagnostics_layout=QVBoxLayout(diagnostics_page)
@@ -1519,14 +1520,17 @@ class Window(QWidget):
         """One switch for hands-free play. Session only; restores the previous voice settings when turned off."""
         boxes=(self.speak_replies,self.speak_alerts,self.tray_wake,self.followup_voice)
         if on:
-            if self.copilot_saved is None and QMessageBox.question(self,'Turn on co-pilot mode?',
+            if self.copilot_saved is None and not getattr(self,'copilot_auto',False) and QMessageBox.question(self,'Turn on co-pilot mode?',
                 'Co-pilot mode listens for your wake phrase, speaks replies and alerts, and re-arms the wake word every 10 minutes '
                 'until you turn it off. Audio is not saved. Game actions still need you to say "confirm action". Continue?')!=QMessageBox.StandardButton.Yes:
                 self.copilot_button.blockSignals(True);self.copilot_button.setChecked(False);self.copilot_button.blockSignals(False)
                 if getattr(self,'copilot_tray_action',None) is not None:self.copilot_tray_action.setChecked(False)
                 return
             self.copilot_saved=[b.isChecked() for b in boxes]
-            for b in boxes:b.setChecked(True)
+            self.copilot_enabling=True   # the co-pilot confirmation (or the launch setting) covers the per-box listening prompts
+            try:
+                for b in boxes:b.setChecked(True)
+            finally:self.copilot_enabling=False
             self.copilot_timer.start();self.copilot_tick()
             missing=[] if self.whisper_path.text().strip() else ['select a Whisper model folder in Settings > Voice for the wake word']
             if self.tray is None:missing.append('the system tray is unavailable, so only typed questions work')
@@ -1538,6 +1542,15 @@ class Window(QWidget):
                 for b,value in zip(boxes,self.copilot_saved):b.setChecked(value)
             self.copilot_saved=None;self.disarm_conversation()
             self.output.appendPlainText('Co-pilot mode off. Voice settings restored.')
+
+    def start_copilot_on_launch(self):
+        """Saved opt-out setting (on by default): turn co-pilot mode on at start-up without the confirmation dialog."""
+        if self.closing or not self.copilot_on_launch.isChecked() or self.copilot_button.isChecked():return False
+        self.copilot_auto=True
+        try:self.copilot_button.setChecked(True)
+        finally:self.copilot_auto=False
+        self.output.appendPlainText('Co-pilot mode started automatically. Turn this off in Settings > Voice.')
+        return True
 
     def copilot_tick(self):
         if self.copilot_saved is None or self.closing or self.background_wake_active():return
@@ -2355,7 +2368,7 @@ class Window(QWidget):
         self.voice_status.setText('Command copied. Install Ollama from its official site first; review and run in your terminal. No download started.')
     def save_settings(self):
         if self.worker is not None:
-            self.voice_status.setText('Finish the active operation before saving settings.');return
+            self.settings_message('Finish the active operation before saving settings.');return
         try:
             from .core import validate_local_model
             validate_local_model(self.model.text().strip())
@@ -2363,7 +2376,7 @@ class Window(QWidget):
             validate_configuration(self.gpu_adapter.text().strip(),self.gpu_bound.isChecked(),self.resource_fields['vram_total'].value(),self.resource_fields['vram_reserve'].value())
             from .game_input_policy import validate_mappings
             command_keys=validate_mappings({phrase:field.text() for phrase,field in self.voice_command_keys.items()},strict=True)
-            save(self.settings_path,dict(voice_command_keys=command_keys,model=self.model.text().strip(),whisper_path=self.whisper_path.text().strip(),voice=self.voice.text().strip(),wake_phrase=self.wake_phrase.text().strip(),rate=self.rate.value(),volume=self.volume.value(),speak_replies=self.speak_replies.isChecked(),speak_alerts=self.speak_alerts.isChecked(),alerts=self.alerts.isChecked(),overlay_opacity=self.legacy_overlay_opacity,ui_font_size=self.ui_font_size.value(),piper_executable=self.piper_executable.text(),piper_model=self.piper_model.text(),**{'piper_'+name:field.text() for name,field in self.piper_personas.items()}))
+            save(self.settings_path,dict(voice_command_keys=command_keys,model=self.model.text().strip(),whisper_path=self.whisper_path.text().strip(),voice=self.voice.text().strip(),wake_phrase=self.wake_phrase.text().strip(),rate=self.rate.value(),volume=self.volume.value(),speak_replies=self.speak_replies.isChecked(),speak_alerts=self.speak_alerts.isChecked(),copilot_on_launch=self.copilot_on_launch.isChecked(),alerts=self.alerts.isChecked(),overlay_opacity=self.legacy_overlay_opacity,ui_font_size=self.ui_font_size.value(),piper_executable=self.piper_executable.text(),piper_model=self.piper_model.text(),**{'piper_'+name:field.text() for name,field in self.piper_personas.items()}))
             preferences(self.kb,'persona',self.persona.currentText()); preferences(self.kb,'performance',self.performance.currentText()); preferences(self.kb,'tools','on' if self.model_tools.isChecked() else 'off'); preferences(self.kb,'memory','on' if self.older_memory.isChecked() else 'off')
             for key,field in self.verbosity_fields.items():preferences(self.kb,key,field.currentText())
             for key,value in self.inference_preferences().items():preferences(self.kb,key,value)
@@ -2380,9 +2393,13 @@ class Window(QWidget):
                 if self.resource_monitor_enabled.isChecked():
                     self.set_resource_monitor_status('Saved policy changed; waiting for a fresh sample.')
                     self.sample_resources()
-            self.voice_status.setText('Settings saved locally.')
-        except ValueError as exc:self.voice_status.setText('Settings not saved: '+str(exc)[:240])
-        except Exception as exc: self.voice_status.setText('Settings not saved: '+type(exc).__name__)
+            self.settings_message('Settings saved locally at '+time.strftime('%H:%M:%S')+'.')
+        except ValueError as exc:self.settings_message('Settings not saved: '+str(exc)[:240])
+        except Exception as exc: self.settings_message('Settings not saved: '+type(exc).__name__)
+    def settings_message(self,text):
+        """Show save/download results on the Settings page itself (voice_status lives on the Command deck)."""
+        self.voice_status.setText(text)
+        if hasattr(self,'settings_status'):self.settings_status.setText(text)
     def show_operation_board(self):
         from .expedition_register import board
         from .completion import recommend
@@ -2543,10 +2560,11 @@ class Window(QWidget):
         def finished(text):
             if text.startswith('WHISPER_OK '):
                 self.whisper_path.setText(text[len('WHISPER_OK '):])
-                self.voice_status.setText(f'Whisper {name} downloaded and selected. Click Save settings to keep it.')
-            else:self.voice_status.setText(text[:300])
-        self.voice_status.setText(f'Downloading Whisper {name}…')
-        self.run_job(lambda report:whisper_setup.run(DATA,name,report=report),finished,progress=self.voice_status.setText,label='Whisper download')
+                self.settings_message(f'Whisper {name} downloaded and selected. Click Save settings to keep it.')
+            else:self.settings_message(text[:300])
+        self.settings_message(f'Downloading Whisper {name}…')
+        if not self.run_job(lambda report:whisper_setup.run(DATA,name,report=report),finished,progress=self.settings_message,label='Whisper download'):
+            self.settings_message('Another operation is running. Try the Whisper download again when it finishes.')
     def select_piper(self):
         path,_=QFileDialog.getOpenFileName(self,'Select a trusted standalone Piper executable','','piper.exe (piper.exe)')
         if path:
@@ -2605,13 +2623,13 @@ class Window(QWidget):
         elif not enabled:
             self.background_capture=False;self.background_pending=None;self.transcript_gate.cancel()
     def configure_tray_wake(self,enabled):
-        if enabled and QMessageBox.question(self,'Allow background wake listener?',
+        if enabled and not getattr(self,'copilot_enabling',False) and QMessageBox.question(self,'Allow background wake listener?',
                 'An explicitly armed session listens locally for your wake phrase for up to ten minutes, even while hidden. Only recognized, unassisted questions and exact preview commands are submitted. Disarm from the tray at any time. No game inputs are sent.',
                 QMessageBox.StandardButton.Yes|QMessageBox.StandardButton.No,QMessageBox.StandardButton.No)!=QMessageBox.StandardButton.Yes:
             self.tray_wake.blockSignals(True);self.tray_wake.setChecked(False);self.tray_wake.blockSignals(False)
         elif not enabled:self.disarm_conversation()
     def configure_followup_voice(self,enabled):
-        if enabled and QMessageBox.question(self,'Allow bounded follow-up listening?',
+        if enabled and not getattr(self,'copilot_enabling',False) and QMessageBox.question(self,'Allow bounded follow-up listening?',
                 'During an explicitly armed background wake session, after a spoken answer the microphone can open once for eight seconds without a new wake phrase. Uncertain speech is discarded. You can disarm from the tray. No game input is sent.',
                 QMessageBox.StandardButton.Yes|QMessageBox.StandardButton.No,QMessageBox.StandardButton.No)!=QMessageBox.StandardButton.Yes:
             self.followup_voice.blockSignals(True);self.followup_voice.setChecked(False);self.followup_voice.blockSignals(False)
@@ -3834,10 +3852,11 @@ def main():
     marker=DATA/'setup-seen'
     if not marker.exists():
         QMessageBox.information(window,'Welcome — first-run checklist',
-            '1. Diagnostics: Acquire initial knowledge / refresh, or import a trusted snapshot.\n2. Install Ollama from ollama.com, then use Settings > Local AI > Set up local AI (or select Offline in Settings).\n3. Optional voice: select a complete local Whisper model folder.\n4. Optional background voice: review Settings > Voice. Live game integrations are blocked.\nNo microphone, monitoring, downloads or cloud AI start automatically.')
+            '1. Diagnostics: Acquire initial knowledge / refresh, or import a trusted snapshot.\n2. Install Ollama from ollama.com, then use Settings > Local AI > Set up local AI (or select Offline in Settings).\n3. Optional voice: select a complete local Whisper model folder.\n4. Optional background voice: review Settings > Voice. Live game integrations are blocked.\nCo-pilot mode (wake phrase listening, spoken replies and alerts) starts when Nexus opens; turn it off in Settings > Voice. No audio is saved, and no downloads or cloud AI start automatically.')
         window.show_setup()
         try:marker.write_text(VERSION,encoding='utf-8')
         except OSError:pass
     # Loopback-only check of Ollama and the selected model; prints guidance only if something is missing.
     QTimer.singleShot(1500,lambda:window.setup_local_ai(quiet=True))
+    QTimer.singleShot(4000,window.start_copilot_on_launch)
     return app.exec()
