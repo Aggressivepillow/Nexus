@@ -20,7 +20,8 @@ def pressure(sample,profile):
     """A busy gaming GPU alone is expected, not a reason to stop dedicated inference."""
     from .resource_view import integer,percent
     ram=integer(sample.get('ram_bytes'),0,2**50);cpu=percent(sample.get('cpu_percent'))
-    reserve=int(profile.get('ram_reserve','16'))*GIB
+    from .model_policy import ram_reserve
+    reserve=ram_reserve(profile)*GIB
     reasons=[];level=0
     if ram is not None:
         if ram<=reserve:level=2;reasons.append('RAM below reservation')

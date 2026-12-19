@@ -513,6 +513,8 @@ class Window(QWidget):
         form=hardware_form
         from .model_policy import DEFAULTS as policy_defaults
         self.workload=PageComboBox();self.workload.addItems(['manual','gameplay','desktop']);self.workload.setCurrentText(profile.get('workload','manual'));form.addRow('Model selection policy',self.workload)
+        self.dedicated_gpu=QCheckBox('AI runs on its own GPU (not the one the game uses)');self.dedicated_gpu.setChecked(profile.get('ai_gpu')=='dedicated');form.addRow(self.dedicated_gpu)
+        form.addRow(WrappedNote('Keeps the model loaded between questions, and RAM/CPU protection no longer downgrades it while you play. Pin Ollama to that GPU first (see Set up local AI).'))
         self.resource_fields={}
         for key,caption,lo,hi in [('ram_reserve','Reserve available RAM (GiB)',2,128),('vram_total','Selected GPU nominal VRAM (GiB)',1,128),('vram_reserve','Reserve GPU memory (GiB)',0,96),('cpu_threads','Managed inference CPU threads',1,32),('gpu_layers','GPU layers (-1 automatic, 0 CPU only)',-1,128)]:
             field=PageIntegerSpinBox();field.setRange(lo,hi);field.setValue(int(profile.get(key,policy_defaults[key])));form.addRow(caption,field);self.resource_fields[key]=field
@@ -2208,8 +2210,9 @@ class Window(QWidget):
         from .ai_setup import check
         model=self.model.text().strip()
         result=[]
+        dedicated=self.dedicated_gpu.isChecked()
         def work():
-            result.append(check(model));return result[0].report()
+            result.append(check(model,dedicated=dedicated));return result[0].report()
         def finished(text):
             state=result[0] if result else None
             if state is None:self.output.appendPlainText(text);return
@@ -2269,6 +2272,7 @@ class Window(QWidget):
             preferences(self.kb,'private','on' if self.private_conversation.isChecked() else 'off')
             previous_hardware=preferences(self.kb)
             preferences(self.kb,'workload',self.workload.currentText());preferences(self.kb,'gpu_adapter',self.gpu_adapter.text().strip());preferences(self.kb,'hybrid','on' if self.hybrid.isChecked() else 'off');preferences(self.kb,'gpu_bound','on' if self.gpu_bound.isChecked() else 'off')
+            preferences(self.kb,'ai_gpu','dedicated' if self.dedicated_gpu.isChecked() else 'shared')
             for key,field in self.resource_fields.items():preferences(self.kb,key,str(field.value()))
             for key,field in self.advanced_preferences.items():preferences(self.kb,key,'on' if field.isChecked() else 'off')
             from .model_policy import DEFAULTS as policy_defaults
@@ -3485,6 +3489,7 @@ class Window(QWidget):
                 if cleared or key==pref:field.setCurrentIndex(field.findData(saved[pref]))
             if cleared or key=='temperature_percent':self.temperature.setValue(saved['temperature_percent'])
             if cleared or key=='workload':self.workload.setCurrentText(p.get('workload','manual'))
+            if cleared or key=='ai_gpu':self.dedicated_gpu.setChecked(p.get('ai_gpu')=='dedicated')
             for pref,field in [('tools',self.model_tools),('memory',self.older_memory),('hybrid',self.hybrid),*self.advanced_preferences.items()]:
                 if cleared or key==pref:field.setChecked(p.get(pref)=='on')
             from .model_policy import DEFAULTS
@@ -3596,7 +3601,7 @@ class Window(QWidget):
         for field in self.advanced_preferences.values():field.setChecked(False)
         self.private_conversation.setChecked(preferences(self.kb).get('private')=='on')
         from .model_policy import DEFAULTS as policy_defaults
-        self.workload.setCurrentText('manual');self.gpu_adapter.clear();self.hybrid.setChecked(False);self.gpu_bound.setChecked(False)
+        self.workload.setCurrentText('manual');self.gpu_adapter.clear();self.hybrid.setChecked(False);self.gpu_bound.setChecked(False);self.dedicated_gpu.setChecked(False)
         for key,field in self.resource_fields.items():field.setValue(int(policy_defaults[key]))
         self.reminder_session+=1;self.reminder_seen.clear()
         self.transition_tracker.reset();self.transition_history.clear();self.live_state.clear_gameplay_events();self.live_state.clear_debrief()

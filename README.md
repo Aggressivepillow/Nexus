@@ -41,6 +41,8 @@ for conversation (no paid AI API), and deterministic offline advisors that work 
   scanner ping, lights and similar), including plain words like "turn on the lights" in chat, each sent only after a
   separate confirmation. The local AI can suggest which listed action you meant, but never sends one. Never combat,
   weapon or targeting actions, never automated.
+- **AI on a second GPU:** Settings > Hardware > **AI runs on its own GPU** keeps the model loaded and stops RAM/CPU
+  protection from shrinking it while you play. See [Running the AI on a second GPU](docs/USER-GUIDE.md#running-the-ai-on-a-second-gpu).
 - **Co-pilot mode:** one switch for hands-free play (wake word, spoken replies and alerts). Ask "status report",
   "how's my fuel", "where am I", "am I wanted", "turn on the lights", "what should I do next", "tell me a rumor" or
   "session recap". Status answers come straight from live telemetry, not the AI. Every AI answer also knows your

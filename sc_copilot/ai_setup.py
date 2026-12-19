@@ -38,6 +38,19 @@ def installed_name(model,names):
     return None
 
 
+def dedicated_steps(model):
+    """Guidance when the AI has its own GPU. Nexus can't see which GPU Ollama picked, so these stay to-dos."""
+    steps=[(False,'Pin Ollama to the AI GPU: on AMD with Vulkan set the Windows user variable GGML_VK_VISIBLE_DEVICES to that '
+            'GPU\'s number from Ollama\'s server log (NVIDIA: CUDA_VISIBLE_DEVICES), then quit and restart Ollama from the tray. '
+            'Otherwise Ollama may split the model across both GPUs, including the game\'s.'),
+           (False,'Check it: ask one question, then run  ollama ps  in a terminal. PROCESSOR should say 100% GPU. If it shows a CPU share, '
+            'the model plus context is too big for the card: use the Balanced profile (8K) rather than Quality (12K), or a smaller model.')]
+    if model in ('qwen2.5:3b','qwen2.5:3b-instruct'):
+        steps.append((False,'A 12 GB AI GPU can run a bigger model: qwen2.5:7b with the Balanced profile (8K context) has room to spare, '
+                      'and qwen2.5:14b with Balanced fits but is close to 12 GB. Pick one in Settings > Local AI, then Set up local AI again to download it.'))
+    return steps
+
+
 @dataclass
 class Check:
     model:str
@@ -61,7 +74,7 @@ class Check:
         return '\n'.join(lines)
 
 
-def check(model,*,open_url=None):
+def check(model,*,dedicated=False,open_url=None):
     """Inspect the local Ollama server. Never downloads anything."""
     result=Check(model)
     try:validate_local_model(model)
@@ -98,6 +111,7 @@ def check(model,*,open_url=None):
     result.steps.append((result.embed_installed,'Optional: semantic search uses nomic-embed-text'+
                          (' (installed).' if result.embed_installed else ' (ollama pull nomic-embed-text). Not required.')))
     result.steps.append((True,'In Ollama settings, keep cloud models turned off. Nexus refuses cloud model names.'))
+    if dedicated:result.steps.extend(dedicated_steps(model))
     return result
 
 

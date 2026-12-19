@@ -5,6 +5,13 @@ from .core import NoRedirect,strict_small_json
 import urllib.request
 
 GIB=1024**3
+DEDICATED_RAM_RESERVE=4   # GiB kept free for the system when the model lives in a second GPU's VRAM
+
+
+def ram_reserve(profile):
+    """System RAM to keep free. With the AI on its own GPU the model sits in VRAM, so the game-sized default is too strict."""
+    reserve=int(profile.get('ram_reserve',DEFAULTS['ram_reserve']))
+    return min(reserve,DEDICATED_RAM_RESERVE) if profile.get('ai_gpu')=='dedicated' else reserve
 MODELS={'light':('qwen2.5:3b',4),'balanced':('qwen2.5:7b',7),
         'quality':('qwen2.5:14b',12),'deep':('qwen2.5:32b',24)}
 MODES=('offline','light','balanced','quality','deep')
@@ -47,12 +54,15 @@ def choose(profile,available,devices,models,cpu=None):
     p={**DEFAULTS,**profile}
     workload=p['workload'];maximum=p.get('performance','light')
     if workload not in ('gameplay','desktop') or maximum not in MODES:raise ValueError('Invalid managed workload')
-    cap=min(MODES.index(maximum),2 if workload=='gameplay' else 4)
+    own_gpu=p.get('ai_gpu')=='dedicated'
+    # Its own GPU doesn't share VRAM with the game, so gameplay may use Quality (14b) if the VRAM estimate fits.
+    cap=min(MODES.index(maximum),(3 if own_gpu else 2) if workload=='gameplay' else 4)
     if cpu is not None:
         if type(cpu) not in (int,float) or not math.isfinite(cpu) or not 0<=cpu<=100:return None,'invalid CPU sample'
-        if cpu>=95:cap=min(cap,1)
-        elif cpu>=85:cap=min(cap,2)
-    reserve=int(p['ram_reserve'])*GIB
+        if not own_gpu:
+            if cpu>=95:cap=min(cap,1)
+            elif cpu>=85:cap=min(cap,2)
+    reserve=ram_reserve(p)*GIB
     vram=int(p['vram_total'])*GIB
     vreserve=int(p['vram_reserve'])*GIB
     adapter=p['gpu_adapter'].lower()
@@ -89,7 +99,9 @@ def choose(profile,available,devices,models,cpu=None):
         if name not in models or type(models[name]) is not int or not 0<models[name]<=2**44:continue
         from .model_estimates import estimate_memory
         need=estimate_memory(models[name],mode,p,estimate)['estimate_bytes']
-        if need>ram_free:continue
+        dedicated=p.get('ai_gpu')=='dedicated' and gpu_free is not None and layers!=0
+        # On a dedicated AI GPU the weights and KV cache go to VRAM; system RAM only needs the reserve above.
+        if need>ram_free and not dedicated:continue
         if gpu_free is not None and need<=gpu_free and layers!=0:
             return (name,mode,threads,layers),f'estimated {need/GIB:.2f} GiB within RAM and dedicated GPU headroom'
         # A layer count alone does not establish memory placement or KV-cache size.
