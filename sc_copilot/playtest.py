@@ -65,6 +65,12 @@ STEPS=(
     Step('P29','Wrap-up','Frame rate','Note the game\'s frame rate in one spot with Nexus connected, then with it disconnected.','No noticeable difference, and no stutter while Nexus speaks.'),
     Step('P30','Wrap-up','Stop telemetry','Operations > Stop official game telemetry.','The badge says OFF, alerts stop, and nothing more is spoken.'),
     Step('P31','Wrap-up','Bug report','Click Report bug, describe anything that failed, and save the report. Open the file in a text editor and search it for your passphrase.','The file saves, lists your play-test results, and does not contain your passphrase.'),
+    # Co-pilot and local AI (any time; the AI steps work without the game).
+    Step('P32','Co-pilot and local AI','Local AI setup','Settings > Local AI > Set up local AI. Accept the download if offered, then the test message.','Each step asks first. It ends with "Test reply received" and how long it took. Note the time.'),
+    Step('P33','Co-pilot and local AI','Chat answer speed','Ask a plain question, for example "what is a good starter ship for cargo". Repeat once during flight.','An answer with numbered sources. Note how long it took outside and during flight, and whether the game stuttered.'),
+    Step('P34','Co-pilot and local AI','Co-pilot mode','Press Co-pilot mode and accept. Say your wake phrase, then "status report", "how is my fuel" and "where am I".','Spoken answers that match the glance tiles and your location. Turning the mode off restores your voice settings.'),
+    Step('P35','Co-pilot and local AI','Plain-language actions','With actions listed, say "turn on the lights", then "confirm action". Try "lower the gear" and say "cancel action".','Each request shows a pending action first. The lights change only after "confirm action"; the gear does not move after cancel.'),
+    Step('P36','Co-pilot and local AI','Rumor, briefing and recap','Say "tell me a rumor", "what should I do next" and "session recap".','A rumor-style lead for your location (or a request to name a place), the briefing, and the session debrief.'),
 )
 IDS=tuple(step.id for step in STEPS)
 BY_ID={step.id:step for step in STEPS}

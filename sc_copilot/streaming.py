@@ -6,7 +6,7 @@ class GenerationCancelled(OSError):
 
 def read_stream(response,cancel,progress=None):
     from .core import strict_small_json
-    parts=[];size=0;total=0;last=0
+    parts=[];size=0;total=0;last=0;thought=False
     while True:
         if cancel.is_set():raise GenerationCancelled()
         raw=response.readline(2*1024*1024+1)
@@ -22,7 +22,9 @@ def read_stream(response,cancel,progress=None):
         parts.append(content)
         if progress and (size-last>=256 or (size and not last)):
             progress(size);last=size
+        thought=thought or bool(row['message'].get('thinking'))
         if row.get('done') is True:
-            text=''.join(parts)
-            if not text.strip():raise ValueError('Empty stream')
+            from .core import strip_thinking,THINKING_ONLY
+            text=strip_thinking(''.join(parts))
+            if not text.strip():raise ValueError(THINKING_ONLY if thought else 'Empty stream')
             return text,row

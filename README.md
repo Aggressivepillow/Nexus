@@ -38,8 +38,17 @@ for conversation (no paid AI API), and deterministic offline advisors that work 
   location first, then on the same planet or moon, then in the same system. With official telemetry connected, the
   location and `balance` come from the game; otherwise type the location as a sixth field.
 - **Confirmed game actions (opt-in):** voice, typed or button requests for actions the game allows (landing gear,
-  scanner ping, lights and similar), each sent only after a separate confirmation. Never combat, weapon or targeting
-  actions, never automated.
+  scanner ping, lights and similar), including plain words like "turn on the lights" in chat, each sent only after a
+  separate confirmation. The local AI can suggest which listed action you meant, but never sends one. Never combat,
+  weapon or targeting actions, never automated.
+- **Co-pilot mode:** one switch for hands-free play (wake word, spoken replies and alerts). Ask "status report",
+  "how's my fuel", "where am I", "am I wanted", "turn on the lights", "what should I do next", "tell me a rumor" or
+  "session recap". Status answers come straight from live telemetry, not the AI. Every AI answer also knows your
+  ship, location, law status, contract and hangar without being told, and ends with a heads-up for anything urgent. See the
+  [User guide](docs/USER-GUIDE.md#co-pilot-mode-hands-free).
+- **Local AI setup:** Settings > Local AI > **Set up local AI** checks Ollama and the model, offers to download it
+  through Ollama, and sends one test message, asking before each step. Reasoning models (qwen3, deepseek-r1) are asked
+  not to think so their reply fits the budget.
 - **Flight warnings and incident review:** optional altitude, sink-rate, gear and radiation (Geiger) callouts from the
   official telemetry or the local [SC Telemetry Deck](https://github.com/Sokren/sc-telemetry-deck) web app, and
   manual review of a selected `Game.log` or crash log.
@@ -52,7 +61,8 @@ Detailed instructions for each feature are in the [User guide](docs/USER-GUIDE.m
 
 ## Quick start (Windows)
 
-1. Install Python 3.12 and, if you want conversation, [Ollama](https://ollama.com). Then run `ollama pull qwen2.5:3b`.
+1. Install Python 3.12 and, if you want conversation, [Ollama](https://ollama.com). Then use Settings > Local AI > Set up
+   local AI, or run `ollama pull qwen2.5:3b` yourself.
 2. `python -m pip install -r requirements.txt` (add `-r requirements-voice.txt` for voice).
 3. `python launch.py`
 4. In **Diagnostics**, acquire initial knowledge or import your original knowledge ZIP.
@@ -129,7 +139,9 @@ python scripts/source_security.py         # source policy gate
 The Tests workflow runs on every push and pull request: the full suite with headless Qt and a coverage floor plus
 the desktop and old-data smoke tests on Linux, and the full suite plus the real Windows speech engine (rendered to
 a WAV file, since runners have no speakers) on Windows. Still manual: the live game, a real microphone and
-speakers, Piper, Ollama and the installed app on your own PC.
+speakers, Piper, a real Ollama model and the installed app on your own PC. The chat request path itself (prompt,
+streaming, missing-model and not-running messages, no proxy or redirects) is tested against a fake Ollama server on
+`127.0.0.1:11434`, so a real model's answer quality and speed are what remain unverified.
 
 The Windows workflow runs the tests with Qt, a strict dependency audit, PyInstaller packaging, a frozen-app smoke
 test, the Inno Setup installer and an upgrade check. It runs on manual dispatch or when a push to `main` changes

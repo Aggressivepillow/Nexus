@@ -43,13 +43,21 @@ passphrase. The alert choices are locked while you are connected. Disconnect to 
     - "reset g meter" sends `v_ifcs_reset_gmeter_max`.
   - To add your own phrases, use **Bind a voice phrase to a game action**. Bindings are saved to
     `game-action-bindings.json` in the data folder.
+  - Or just say or type it in plain words: "turn on the lights", "open the doors", "lower the gear", "flight ready".
+    Nexus matches your words against the actions the game listed (after `/actions`). If several fit, it lists them
+    as `/action` commands instead of guessing. Questions ("how do I turn on the lights?") are never treated as
+    requests.
+  - If no words match and a local model is configured, the model may pick **one** id from the same allowed list.
+    The proposal then says the local AI picked it, so check it before you confirm. The model never sees blocked
+    actions, its answer is checked against the list, and it can't confirm or send anything.
 - Nexus shows the pending action. It is sent **only** when you say "confirm action" or press **Confirm pending game
   action** within 15 seconds. "cancel action" drops it. A new request replaces the pending one, and nothing queues.
 - Limits: one confirmation sends one action. The same action can't be sent again within 1 s, and no more than 10
   actions go out per minute. The game adds its own 200 ms limit.
 - **Always refused:** any action whose id contains a combat, weapon, missile, countermeasure, targeting, turret,
   gimbal, ejection or self-destruct token, even if a future game build lists it.
-- **Never:** loops, timers, macros, sequences, or actions triggered by telemetry, alerts or model output. This follows
+- **Never:** loops, timers, macros, sequences, or actions triggered by telemetry, alerts or a model on its own. The
+  model's only role is the proposal step above, for a request you made; you still confirm every action. This follows
   CIG's Developer Terms section 4: "Send only documented commands that the player deliberately initiates… A display
   may update automatically in response to telemetry. That update must never trigger a gameplay action."
 

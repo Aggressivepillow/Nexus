@@ -5,7 +5,8 @@ Rules (owner decision 2026-12-18, CIG Developer Terms section 4 and the SDK acce
   even if a future game build lists them.
 - Each action starts from a deliberate player input (typed command, voice phrase or button) and is sent only
   after a second, separate confirmation. One confirmation sends one action. Proposals expire.
-- No loops, timers, macros, sequences or telemetry-driven triggers. Model output never reaches this module.
+- No loops, timers, macros, sequences or telemetry-driven triggers. The local model may only pick one id from the
+  allowed list to create a proposal (origin 'model', action_intent.model_pick); it can never confirm or send.
 """
 import json
 import math
@@ -44,7 +45,8 @@ DEFAULT_BINDINGS={
 def blocked(name):
     """True for combat, weapon, targeting or destructive action ids, and for anything malformed."""
     if not isinstance(name,str) or not ACTION_NAME.fullmatch(name):return True
-    tokens=name.split('_')
+    # Strip trailing digits too: the game's primary fire is v_attack1.
+    tokens=name.split('_');tokens+=[t.rstrip('0123456789') for t in tokens]
     return any(t in BLOCKED_TOKENS for t in tokens) or 'self_destruct' in name or 'lock_target' in name
 
 
@@ -105,7 +107,8 @@ class Proposal:
     created:float
     def describe(self):
         hold=f', held for {self.hold_ms/1000:g} s' if self.hold_ms else ''
-        return f'Pending game action: {self.action} ({self.category or "uncategorised"}{hold}). Say "confirm action" or press Confirm within {PROPOSAL_TTL:g} seconds. Say "cancel action" to drop it.'
+        picked='The local AI picked this from the game\'s action list; check it is what you meant. ' if self.origin=='model' else ''
+        return picked+f'Pending game action: {self.action} ({self.category or "uncategorised"}{hold}). Say "confirm action" or press Confirm within {PROPOSAL_TTL:g} seconds. Say "cancel action" to drop it.'
 
 
 class Gate:
@@ -117,7 +120,7 @@ class Gate:
         if blocked(action.name):raise PermissionError('Nexus never sends combat, weapon, targeting or destructive actions.')
         if type(hold_ms) is not int or not 0<=hold_ms<=10000:raise ValueError('Hold must be 0 to 10000 ms.')
         if hold_ms and not action.holdable:raise ValueError('The game does not allow holding this action.')
-        if origin not in ('typed','voice','button'):raise ValueError('Unknown input origin.')
+        if origin not in ('typed','voice','button','model'):raise ValueError('Unknown input origin.')
         # A new proposal replaces the old one; nothing queues.
         self.pending=Proposal(secrets.token_hex(8),action.name,action.category,hold_ms,origin,self.clock())
         return self.pending
