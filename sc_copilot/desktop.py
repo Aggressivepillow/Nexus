@@ -585,6 +585,9 @@ class Window(QWidget):
         button(dl,'Report bug (scrubbed report with recent telemetry)',lambda:self.open_bug_report())
         from .starstrings_qt import Controls as StarStringsControls
         self.starstrings=StarStringsControls(self,dl,button)
+        from . import patch_day_qt
+        button(dl,'Patch-day helper (after a game update: shader cache, StarStrings, knowledge)',lambda:patch_day_qt.open_helper(self))
+        patch_day_qt.schedule_notice(self)
         button(dl,'Knowledge dashboard',self.open_knowledge_dashboard)
         button(dl,'Guided setup / readiness checklist',self.show_setup)
         button(dl,'Acquire initial knowledge / refresh (internet)',self.bootstrap_knowledge)

@@ -156,6 +156,29 @@ and has to be updated after every game patch, or contracts show blank or missing
 Close Star Citizen before installing and restart it afterwards. Only LIVE is supported (StarStrings advises against
 using it on PTU). Tested with fake GitHub responses and a fake game folder; not yet run against a real install.
 
+## Patch-day helper
+
+After a Star Citizen update, **Diagnostics > Patch-day helper** does the usual chores in one run. Close Star Citizen
+and the RSI Launcher first. The dialog shows the game build, the shader cache size, the StarStrings state and what
+each step will do; untick anything you don't want, then press **Start**.
+
+- **Clear the shader cache.** Star Citizen keeps compiled shaders in `%LOCALAPPDATA%\Star Citizen`, one folder per
+  game build (names starting `sc-alpha`, `sc-` or `starcitizen`). Nexus asks a separate yes/no (default No) listing
+  the folders before deleting them. Only those folders are removed: files, other folders, links and junctions are left
+  alone, and nothing outside that folder is touched. The game rebuilds the cache, so the first start is slower.
+- **Install / update StarStrings.** The same download, checks and backup as the StarStrings button above. Ticked by
+  default only if you have installed StarStrings through Nexus before.
+- **Refresh the knowledge database.** The same as **Acquire initial knowledge / refresh** (5-10 minutes).
+
+Steps run in that order; if one fails, the report says so and the next still runs. Progress shows in Diagnostics.
+
+About 8 seconds after start-up Nexus reads the LIVE folder's `build_manifest.id` (local only, no network). When the
+build differs from the one recorded at your last patch-day run, the Command deck says so. The first build it sees is
+recorded quietly.
+
+Tested with a fake shader folder, fake game folder and fake downloads on Linux; the folder names under
+`%LOCALAPPDATA%\Star Citizen` and the `build_manifest.id` format have not been checked on a real Windows install.
+
 ## Ship controls cheat sheet
 
 **Operations > Ship controls cheat sheet** opens its own window, so you can drag it to the upper monitor. It shows the
