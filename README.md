@@ -3,7 +3,7 @@
 A personal, local-first desktop companion for Star Citizen on Windows. Formerly named Krypt_Stalker (and before
 that, SC Co-Pilot). Unofficial fan project, not affiliated with or endorsed by Cloud Imperium Games.
 
-> **Status: preview 0.8.5, unsigned, not a stable release.** CI builds and tests the app on Windows. No live game,
+> **Status: preview 0.8.6, unsigned, not a stable release.** CI builds and tests the app on Windows. No live game,
 > local AI, audio or GPU hardware acceptance, independent security audit, or signed release is claimed.
 > See [Personal-only release review](docs/PERSONAL-RELEASE-REVIEW.md) and [Release gates](docs/RELEASE-GATES.md).
 

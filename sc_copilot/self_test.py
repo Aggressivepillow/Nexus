@@ -48,6 +48,7 @@ class Inputs:
     live_state:object=None
     passphrase:str|None=None       # memory only: used for the action list and to redact the report
     settings:dict=field(default_factory=dict)
+    session:dict=field(default_factory=dict)   # live UI state (booleans and the saved profile), not saved settings
 
 
 @dataclass
@@ -354,6 +355,19 @@ def _clean(value,secrets,depth=0):
     return None
 
 
+SESSION_KEYS=('copilot_mode','speak_replies','speak_alerts','wake_listening','whisper_selected','performance','workload','ai_own_gpu')
+SESSION_WORDS=('light','balanced','quality','deep','offline','manual','gameplay','desktop')
+
+
+def session_summary(session):
+    """What is on right now, which can differ from saved settings (co-pilot mode turns voice on for the session)."""
+    out={}
+    for key in SESSION_KEYS:
+        value=(session or {}).get(key)
+        if isinstance(value,bool) or (isinstance(value,str) and value in SESSION_WORDS):out[key]=value
+    return out
+
+
 def report(results,inputs,filled=()):
     """The report as a dict, scrubbed with the Report bug rules."""
     from .bug_report import known_secrets,settings_summary
@@ -364,7 +378,7 @@ def report(results,inputs,filled=()):
     body={'kind':'nexus-self-test','format':1,'app_version':VERSION,'created_utc':time.strftime('%Y-%m-%dT%H:%M:%SZ',time.gmtime()),
           'counts':counts(results),'total_seconds':round(sum(r.seconds for r in results),2),
           'results':[{'id':r.id,'title':r.title,'status':r.status,'seconds':r.seconds,'detail':r.detail,'data':r.data} for r in results],
-          'playtest_filled':list(filled),'environment':environment,'settings':settings_summary(inputs.settings),
+          'playtest_filled':list(filled),'environment':environment,'settings':settings_summary(inputs.settings),'session':session_summary(inputs.session),
           'privacy':'Passphrase, tokens, file paths, emails and the OS user name are removed. No chat history, Game.log lines or audio.'}
     return _clean(body,secrets)
 

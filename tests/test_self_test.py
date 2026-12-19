@@ -293,6 +293,17 @@ class DesktopGlueTests(Base):
         values=self_test_qt.inputs(self.window())
         self.assertEqual(values.busy,('a question or background job',));self.assertEqual(values.volume,70);self.assertFalse(values.telemetry_connected)
 
+    def test_report_records_live_voice_session(self):
+        from PySide6.QtWidgets import QCheckBox,QPushButton
+        from sc_copilot import self_test,self_test_qt
+        w=self.window();w.copilot_button=QPushButton();w.copilot_button.setCheckable(True);w.copilot_button.setChecked(True)
+        w.speak_replies=QCheckBox();w.speak_replies.setChecked(True);w.background_wake_active=lambda:True   # speak_alerts missing: left out
+        values=self_test_qt.inputs(w)
+        session=self_test.report([],values)['session']
+        self.assertEqual(session['copilot_mode'],True);self.assertTrue(session['speak_replies']);self.assertTrue(session['wake_listening'])
+        self.assertNotIn('speak_alerts',session);self.assertFalse(session['whisper_selected']);self.assertEqual(session['performance'],'light')
+        self.assertEqual(self_test.session_summary({'performance':'C:/secret','copilot_mode':'yes','speak_alerts':False}),{'speak_alerts':False})
+
     def test_work_saves_report_and_fills_playtest(self):
         from sc_copilot import self_test_qt
         values=self_test_qt.inputs(self.window())
