@@ -65,6 +65,20 @@ Tested: the phrase matching, status answers and mode switch run in automated tes
 - `/industry-cycle mining | 20 | 70 | 1000 | 2000 | 30 | 20 | 60` models a hypothetical industrial cycle. For engineering profiles see ENGINEERING-SCENARIOS.md. Prices, compatibility and resource topology are not guaranteed.
 - Use explicit UEX requests only when desired; the provider cache may be historical. Compare exact patch tags and timestamps. Use provider diagnostics before any claim of live compatibility.
 
+## Mining and refinery
+
+- **Refinery timers:** after you start a work order at a refinery terminal, type `/refinery-add ARC-L1 | 2h 15m | quantainium`
+  with the time the terminal shows (`2h 15m`, `1:30:00` or plain minutes work). Nexus says "Refinery job at ARC-L1 is ready
+  to collect" when the time is up, through the shared timed reminders, and only while Nexus is running. Voice: "is my
+  refinery done?" or "show my refinery jobs" lists them with time left. `/refinery-done ID` or `/refinery-done all-ready`
+  clears collected jobs and cancels their reminders. Up to 20 jobs; they are saved in `mining.json` in the data folder.
+- **Rock value:** save each ore once with `/ore-set Quantainium | refined aUEC per SCU | kg of raw ore per SCU`. Take the price
+  from a recent sell terminal or `/prices`, and the kg per SCU from your own haul (mined kg divided by the SCU shown in
+  cargo). Nexus ships no ore prices or densities. Then `/rock 12000 | quantainium 18, agricium 12, inert 70 | 80` uses the
+  scanner's mass and composition and your refinery method's yield percent to estimate the refined SCU and aUEC per ore.
+  Inert is skipped, ores without a saved value are listed by kg. It is an estimate, not a refinery quote.
+- Not tested in the live game yet. Timer accuracy depends on the time you type; Nexus does not read the refinery terminal.
+
 ## Voice and crew
 
 Voice requires a complete local faster-whisper folder: `model.bin`, `config.json`, `tokenizer.json`, `preprocessor_config.json`. Select it in Settings, choose a microphone, save and use Hold to talk; review the transcript. Windows speech uses the default device, and optional trusted Piper voice bundles use the selected neural output. Test speed, volume and Stop speech. Enable a session-only hotkey or wake/conversation mode only if desired; use Disarm when done. No recorded audio is saved by the recorder; transcripts sent to chat can be retained as conversation history.

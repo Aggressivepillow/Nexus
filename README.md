@@ -34,6 +34,9 @@ for conversation (no paid AI API), and deterministic offline advisors that work 
 - **Hangar and CCUs:** import a HangarXPLOR `shiplist.json` or `.csv` (one row per ship, pledge LTI and warbond
   kept locally), then `/ccu-value Aurora MR | Cutlass Black` or `/ccu-hangar Cutlass Black` for standard CCU costs
   from the knowledge base's pledge prices.
+- **Mining and refinery:** `/refinery-add ARC-L1 | 2h 15m` starts a refinery job timer that Nexus announces when it is
+  done; `/rock mass | ore percent, ... | yield` estimates a rock's value from ore prices and kg per SCU you save with
+  `/ore-set`. See the user guide.
 - **Trade from here:** `/trade-here 4.5 | 96 | balance | 0 | 120` ranks cached UEX trades that buy at your current
   location first, then on the same planet or moon, then in the same system. With official telemetry connected, the
   location and `balance` come from the game; otherwise type the location as a sixth field.
