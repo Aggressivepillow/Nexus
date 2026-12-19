@@ -201,3 +201,4 @@ Voice on: start Nexus, co-pilot mode turns on by itself after a few seconds with
 0.8.6: run the self-test with co-pilot mode on; the report's session block shows copilot_mode true and speak_replies true.
 Whisper auto: clear the Whisper folder, Save settings, restart Nexus; base.en downloads by itself and voice commands work.
 Whisper TypeError fix: self-test 'Speech understood by Whisper' passes with base.en selected.
+Refused actions: /actions ends with a 'Refused (combat, targeting or destructive):' line naming each blocked id.

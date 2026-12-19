@@ -25,10 +25,15 @@ class BlockTests(unittest.TestCase):
         for name in ('v_toggle_landing_system','v_invoke_ping','v_lights_toggle','v_master_mode_set_scm','v_door_lock_all'):
             self.assertFalse(ga.blocked(name),name)
 
-    def test_report_hides_refused(self):
+    def test_report_lists_refused_separately(self):
         report=ga.catalog_report(CATALOG)
         self.assertIn('Nexus allows 3; 3 refused',report)
-        self.assertNotIn('weapon',report);self.assertNotIn('target',report)
+        refused=[l for l in report.splitlines() if l.startswith('Refused')]
+        self.assertEqual(len(refused),1)
+        other='\n'.join(l for l in report.splitlines() if not l.startswith('Refused'))
+        self.assertNotIn('weapon',other);self.assertNotIn('target',other)
+        for a in CATALOG:
+            if ga.blocked(a.name):self.assertIn(a.name,refused[0])
         self.assertIn('Game Telemetry Actions',ga.catalog_report(()))
 
 
