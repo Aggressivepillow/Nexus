@@ -134,6 +134,7 @@ def route_question(kb, question, profile):
         cmd='/profession-workflow '+job
     elif re.fullmatch(r'(?:show |give me )?(?:a )?practice plan for (engineering|hauling|mining|salvage|medical|exploration|combat|racing|towing|data running|base building)[?.]?',q):
         cmd='/practice-plan '+re.search(r'practice plan for (.+?)[?.]?$',q).group(1)
+    elif re.fullmatch(r"(?:show |check |list )?(?:me )?(?:my )?refinery(?: jobs?| timers?| orders?| status)?[?.]?|(?:how long (?:on|until|for) (?:my )?refinery(?: jobs?)?|is my refinery(?: job)? (?:done|ready))[?.]?",q): cmd='/refinery'
     elif re.fullmatch(r'(?:show|list|what is in|what.s in) (?:me )?(?:my )?hangar[?.]?',q): cmd='/hangar'
     elif re.fullmatch(r'(?:show|list|what is in|what.s in) (?:me )?(?:my )?inventory[?.]?',q): cmd='/inventory'
     elif (match:=re.fullmatch(r"(?:what is|what.s) in (?:my )?(.{1,120} (?:weapon rack|weapon locker|suit locker|cargo hold|storage|gun rack))(?:[?.])?",q)):
