@@ -187,3 +187,4 @@ Travel watch: tick it, make two quantum jumps; expect fuel used per jump, range 
 Hangar import: import a real HangarXPLOR shiplist.json, then /ccu-hangar <ship>; check the combat review shows shield HP for your ship.
 Play-test checklist and Report bug: open Play-test, mark a few steps, then Report bug (Ctrl+Shift+B) and check the saved file has no passphrase.
 Run Diagnostics > Run self-test with Ollama running and the game connected; share the saved report.
+StarStrings: Diagnostics > Install / update StarStrings, check global.ini and the g_language line in user.cfg, contracts show [BP] in game, then Restore.

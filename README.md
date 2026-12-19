@@ -62,6 +62,10 @@ for conversation (no paid AI API), and deterministic offline advisors that work 
   memory, a real chat answer, the knowledge database, Windows speech (and Whisper, if set), the game telemetry port,
   frames and action list. Each check shows pass, warn, fail or skip with its time, fills the play-test steps the code
   can settle, and saves a scrubbed report to share.
+- **StarStrings installer:** Diagnostics > Install / update StarStrings fetches MrKraken's community
+  [StarStrings](https://github.com/MrKraken/StarStrings) text pack from GitHub, backs up your `global.ini` and
+  `user.cfg`, installs it into the LIVE folder and adds `g_language = english`. Optional update check (and
+  auto-install) at start-up, and one-click restore. See the [User guide](docs/USER-GUIDE.md#starstrings-community-text-pack).
 
 Detailed instructions for each feature are in the [User guide](docs/USER-GUIDE.md).
 
@@ -127,8 +131,9 @@ This is a single-user build. These earlier features are retired from the support
 
 - Local inference only: Ollama over loopback, no proxy, no redirects; cloud-labelled model names are rejected.
 - No background network calls. Knowledge updates and price lookups happen only when you ask, or when you enable
-  persistent knowledge sync.
-- No game memory reading, game modification or input injection.
+  persistent knowledge sync or the StarStrings start-up check.
+- No game memory reading or input injection. The only game files Nexus changes are the StarStrings `global.ini` and
+  the `g_language` line in `user.cfg`, when you install StarStrings (backed up first).
 - No raw log lines, file paths, handles or tokens are stored. Private mode stops tracking and history.
 - Local data is stored unencrypted in `%LOCALAPPDATA%\SC-CoPilot`. Use Windows disk encryption.
 

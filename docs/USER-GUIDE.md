@@ -115,6 +115,32 @@ starting "Self-test:". A result you recorded yourself is never changed. The repo
 rules: no passphrase, tokens, paths, emails, user name, chat history or audio. Tested with fake Ollama, game and
 speech engines; not yet run on your PC.
 
+## StarStrings (community text pack)
+
+[StarStrings](https://github.com/MrKraken/StarStrings) by MrKraken is a community English `global.ini` that adds
+blueprint pools, reputation, hauling routes and component grades to in-game text. It is not made or endorsed by CIG
+and has to be updated after every game patch, or contracts show blank or missing text. Nexus can install and update it:
+
+- **Diagnostics > Install / update StarStrings** downloads the `StarStrings-LIVE.zip` asset from the release tagged
+  `latest` on GitHub (checking its size and the SHA-256 GitHub reports), reads only
+  `Data/Localization/english/global.ini` from it, and writes it to `LIVE\data\Localization\english\global.ini`.
+  It adds `g_language = english` to your existing `user.cfg` and leaves every other line alone, as the StarStrings
+  README asks. If `user.cfg` set another language, that one line is changed to English and the report says so.
+- Before changing anything it copies the current `global.ini` and `user.cfg` to `starstrings-backups\<date-time>` in
+  the Nexus data folder (the last 5 are kept). **Restore files from before last StarStrings install** puts them back.
+- Nexus finds the LIVE folder in the usual RSI Launcher places on every drive (`Program Files\Roberts Space
+  Industries\StarCitizen\LIVE`, `<drive>:\Roberts Space Industries\StarCitizen\LIVE` and similar). If yours is
+  elsewhere, use **Choose Star Citizen folder for StarStrings**.
+- **Check StarStrings version** compares the installed release with GitHub, shows the game build the pack was made
+  for, and warns when your game's `build_manifest.id` names a different build (that file's format is read best effort).
+- Optional: **Check for a StarStrings update when Nexus starts** makes one GitHub request about 20 seconds after
+  start-up and tells you in the Command deck when there is a new release. **Install StarStrings updates
+  automatically** (only with the check on) also installs it, with the same backup, once you have installed StarStrings
+  through Nexus at least once. Both are off by default.
+
+Close Star Citizen before installing and restart it afterwards. Only LIVE is supported (StarStrings advises against
+using it on PTU). Tested with fake GitHub responses and a fake game folder; not yet run against a real install.
+
 ## Troubleshooting and protection
 
 - If you ask a question while a long job runs (for example **Acquire initial knowledge**, which can take several minutes), the Command deck shows "Waiting: … is still running" and sends the question automatically when the job finishes. Greyed-out buttons mean a job is running; its progress is on the Diagnostics tab.
