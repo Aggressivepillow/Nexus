@@ -188,3 +188,4 @@ Hangar import: import a real HangarXPLOR shiplist.json, then /ccu-hangar <ship>;
 Play-test checklist and Report bug: open Play-test, mark a few steps, then Report bug (Ctrl+Shift+B) and check the saved file has no passphrase.
 Run Diagnostics > Run self-test with Ollama running and the game connected; share the saved report.
 StarStrings: Diagnostics > Install / update StarStrings, check global.ini and the g_language line in user.cfg, contracts show [BP] in game, then Restore.
+Session log: play 5 min with telemetry, earn some aUEC, close the game, wait 2 min, hear the recap; /session-log shows it.

@@ -412,7 +412,14 @@ class DesktopTests(unittest.TestCase):
             self.assertIn('no live telemetry',w.copilot_route('how is my fuel')[1])
             self.assertEqual(w.copilot_route('tell me a rumor about Aberdeen'),('ask','/rumor aberdeen'))
             self.assertIn('debrief',w.copilot_route('session recap')[1].lower())
-            self.assertEqual(w.copilot_route('session recap','voice'),('reply','No combat or travel to report this session.'))
+            self.assertEqual(w.copilot_route('session recap','voice'),('reply','No session, combat or travel to report yet.'))
+            self.assertIn('No session in progress',w.copilot_route('/session')[1])
+            w.live_state.update({'actor_uec_balance':1000},100.0);w.live_state.update({'actor_uec_balance':1500},101.0)
+            self.assertIn('Earned 500 aUEC',w.copilot_route('session recap')[1])
+            self.assertTrue(w.copilot_route('session recap','voice')[1].startswith('Session recap. You played 0 minutes, earned 500'))
+            reply=w.copilot_route('/session-end','voice')[1]
+            self.assertTrue(reply.startswith('Session recap.'));self.assertTrue((Path(d)/'session_log.json').exists())
+            self.assertIn('1 saved sessions',w.copilot_route('/session-log')[1])
             self.assertIsNone(w.copilot_route('what ship should I buy'))
             self.assertEqual(w.situation_args(),{'situation':'','heads_up':()})
             before=[b.isChecked() for b in (w.speak_replies,w.speak_alerts,w.tray_wake,w.followup_voice)]

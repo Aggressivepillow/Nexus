@@ -37,6 +37,11 @@ for conversation (no paid AI API), and deterministic offline advisors that work 
 - **Trade from here:** `/trade-here 4.5 | 96 | balance | 0 | 120` ranks cached UEX trades that buy at your current
   location first, then on the same planet or moon, then in the same system. With official telemetry connected, the
   location and `balance` come from the game; otherwise type the location as a sixth field.
+- **Session log and earnings:** while official telemetry is connected, Nexus tracks time played, aUEC earned and
+  spent (from your wallet balance) and contracts finished, and speaks a short recap when you log off (no frames for
+  2 minutes), stop monitoring or close Nexus. `/session` shows the session so far, `/session-log` your saved sessions,
+  `/session-end` ends and saves one now. Only the tracked contract is visible to Nexus. See the
+  [User guide](docs/USER-GUIDE.md#session-log-and-earnings).
 - **Confirmed game actions (opt-in):** voice, typed or button requests for actions the game allows (landing gear,
   scanner ping, lights and similar), including plain words like "turn on the lights" in chat, each sent only after a
   separate confirmation. The local AI can suggest which listed action you meant, but never sends one. Never combat,
