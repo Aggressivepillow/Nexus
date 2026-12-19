@@ -37,6 +37,13 @@ for conversation (no paid AI API), and deterministic offline advisors that work 
 - **Trade from here:** `/trade-here 4.5 | 96 | balance | 0 | 120` ranks cached UEX trades that buy at your current
   location first, then on the same planet or moon, then in the same system. With official telemetry connected, the
   location and `balance` come from the game; otherwise type the location as a sixth field.
+- **Trade loops from here:** `/trade-loop 4.5 | ship | balance | 0 | 120 | live | 10` pairs a cached UEX trade that
+  buys near you with a return trade that sells back at your location (or an empty run home), sized to your cargo, and
+  ranks loops that fit your quantum fuel (keeping a 20% reserve) by aUEC per jump. UEX gives no distances, so jumps are
+  counted from location names (same place 0, same planet or moon 0.5, another body 1, another system 3) and the seventh
+  field is your own estimate of QT fuel % per jump. With official telemetry, `ship` (cargo from ship knowledge), `balance`,
+  `live` quantum fuel and the location come from the game; otherwise type numbers and the location as an eighth field.
+  Not tested against the live game or real UEX data yet.
 - **Confirmed game actions (opt-in):** voice, typed or button requests for actions the game allows (landing gear,
   scanner ping, lights and similar), including plain words like "turn on the lights" in chat, each sent only after a
   separate confirmation. The local AI can suggest which listed action you meant, but never sends one. Never combat,

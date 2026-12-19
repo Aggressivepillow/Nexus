@@ -188,3 +188,4 @@ Hangar import: import a real HangarXPLOR shiplist.json, then /ccu-hangar <ship>;
 Play-test checklist and Report bug: open Play-test, mark a few steps, then Report bug (Ctrl+Shift+B) and check the saved file has no passphrase.
 Run Diagnostics > Run self-test with Ollama running and the game connected; share the saved report.
 StarStrings: Diagnostics > Install / update StarStrings, check global.ini and the g_language line in user.cfg, contracts show [BP] in game, then Restore.
+Trade loop planner: /trade-loop <patch> | ship | balance | 0 | 120 | live | 10 at a terminal with a fresh /prices cache lists loops that fit quantum fuel.
