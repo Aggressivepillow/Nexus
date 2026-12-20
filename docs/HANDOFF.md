@@ -5,7 +5,7 @@ conversations. [`CLAUDE.md`](../CLAUDE.md) holds the rules; this file holds the 
 
 ## Where things stand
 
-- Version **0.8.8** (`sc_copilot/release.py`). `main` has every pull request through #31 merged.
+- Version **0.8.9** (`sc_copilot/release.py`). `main` has every pull request through #31 merged; 0.8.8 is draft PR #32 and 0.8.9 builds on it.
 - Star Citizen 5.0 is out and the owner is play-testing on Windows. Live results go in
   [`PLAYTEST-RESULTS.md`](PLAYTEST-RESULTS.md).
 - Live-confirmed so far: on 0.8.5 telemetry connected and the game listed 190 actions, but Whisper failed with a PyAV 19
@@ -37,6 +37,18 @@ with `GGML_VK_VISIBLE_DEVICES`. Settings > Hardware has the "AI on its own GPU" 
 
 ## Open work
 
+00. **0.8.9 faster, natural voice (owner request 2026-12-20, not yet live-tested).** Goal: sound and respond like the AI in
+    the owner's reference video. Delay found in code: a fixed 8 s capture after the wake word, the full reply generated
+    before any speech, a new PowerShell + old SAPI voice per reply, Whisper on 2 threads. Changes:
+    `voice_endpoint.Endpointer` (energy end-of-speech, 700 ms default, 8 s ceiling kept) polled by `Window.check_endpoint`;
+    `core.answer(spoken=True, on_text=...)` adds `SPOKEN_STYLE` and caps `num_predict` at `SPOKEN_PREDICT` (220) and
+    streams deltas; `speech_stream.SentenceStream` cuts them into sentences; `kokoro_voice.Speaker` / `kokoro_qt` speak them
+    with Kokoro-82M (`kokoro_setup` download, explicit button, pinned SHA-256, GitHub hosts); `voice_latency` timings in
+    Diagnostics; co-pilot start pre-loads Kokoro and, with "AI on its own GPU", the Ollama model (30 m keep-alive);
+    Whisper threads 2/4 (gameplay/desktop). Kokoro needs `kokoro-onnx` (phonemizer and espeak-ng, GPL-3.0; fine for this
+    personal build, note it before any public release). Whisper stays on the CPU: CTranslate2 GPU is CUDA-only.
+    Live check: Diagnostics > Voice timings after a few wake-word questions; aim for under 3 s from end of speech to
+    first word.
 0. **0.8.8 (this branch, not yet live-tested):** wake-word speech now reaches the deterministic co-pilot handlers
    (`copilot_voice.wake_command`) instead of being dropped by `game_input_policy.background_allowed`; dropped speech
    is explained in the output; co-pilot mode speaks alerts and replies while the listener only waits for the phrase

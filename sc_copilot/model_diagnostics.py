@@ -69,14 +69,15 @@ def run_local(model,performance='balanced'):
     return evaluate(Ollama(model,performance))
 
 
-def lifecycle(model,load,*,opener=None,inventory=None):
+def lifecycle(model,load,*,opener=None,inventory=None,keep_alive='1m'):
     """Explicit load/unload for a named installed model only."""
     from .model_policy import installed
     validate_local_model(model)
     if type(load) is not bool:raise ValueError('Invalid lifecycle action.')
+    if keep_alive not in ('1m','30m'):raise ValueError('Invalid keep-alive.')
     if model not in (installed() if inventory is None else inventory):
         raise ValueError('Select an exact installed model name; no automatic download.')
-    body=json.dumps({'model':model,'prompt':'','stream':False,'keep_alive':'1m' if load else 0}).encode()
+    body=json.dumps({'model':model,'prompt':'','stream':False,'keep_alive':keep_alive if load else 0}).encode()
     request=urllib.request.Request('http://127.0.0.1:11434/api/generate',data=body,headers={'Content-Type':'application/json'})
     opener=opener or urllib.request.build_opener(urllib.request.ProxyHandler({}),NoRedirect())
     with opener.open(request,timeout=120 if load else 15) as response:
