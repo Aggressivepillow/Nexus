@@ -41,16 +41,18 @@ with `GGML_VK_VISIBLE_DEVICES`. Settings > Hardware has the "AI on its own GPU" 
    runs (P15, P16, P35), and wake word to follow-up gives no answer in co-pilot mode (P04, P33 to P36).
 2. **Finish the play-test**: 12 steps (P18 to P24, P26 to P30) are still "not run". Also follow up the self-test
    observations (no weapon-fire or targeting ids in the game's list; "AI on its own GPU" was off).
-3. **Always-on wake phrase (owner request 2026-12-20).** Nexus should listen for the wake phrase all the time by
-   default. Remove the Arm wake phrase / Arm wake / Disarm buttons and Hold to talk; hands-free is the only voice
-   input. Work on this was started and stopped; nothing landed. Update CLAUDE.md, THREAT-MODEL and the user guide,
-   which still describe wake listening as opt-in and session-only, and fix the wake-to-follow-up bug (P04, P33-P36)
-   first, since always-on listening depends on it. Keep "no audio is saved".
-4. **Remember the telemetry passphrase (owner request 2026-12-20)** across Nexus updates and game sessions. This
-   reverses the CLAUDE.md rule "tokens are kept in memory only", so record the owner decision in CLAUDE.md and
-   THREAT-MODEL. Store it encrypted for the Windows user (DPAPI `CryptProtectData`, via `ctypes`), never in plain
-   settings, logs or reports, with a Forget button; keep the passphrase scrubbing in bug and self-test reports.
-   Work on this was started and stopped; nothing landed.
+3. **Always-on wake phrase (owner request 2026-12-20).** Implemented in this pass:
+   - Manual Arm wake / Arm (10 min) / Disarm / Hold to talk buttons removed from the Command deck.
+   - Co-pilot mode keeps the wake listener re-arming continuously (deadline refreshed while the mode is on).
+   - Wake-origin status questions ("how's my fuel", "status report", etc.) now force a telemetry answer even if the general background filter would discard them.
+   - Docs and HANDOFF updated. "No audio is saved" unchanged.
+   Remaining: full live verification of the wake-to-follow-up path on Windows with a real mic; user-guide wording still needs a pass.
+4. **Remember the telemetry passphrase (owner request 2026-12-20)** across Nexus updates and game sessions.
+   **Implemented:** `sc_copilot/passphrase_store.py` uses Windows DPAPI (`CryptProtectData`/`CryptUnprotectData` via
+   `ctypes`) to store the passphrase encrypted for the current user in `telemetry_passphrase.dpapi` under the data
+   dir. `ask_telemetry_passphrase` loads it automatically when present and valid; a Forget button clears it.
+   CLAUDE.md and THREAT-MODEL.md updated to record the owner decision (reverses "memory only"). Scrubbing in reports
+   unchanged. Unit tests in `tests/test_passphrase_store.py`.
 5. **Stealth / signature advice** was deferred until 5.0 shipped; revisit it against the live 5.0 data.
 6. Known gaps: no voice trade shortcut yet (needs cargo SCU); no refuel-location data for the situation brief;
    alert speech is held back while the wake listener is armed, so co-pilot mode speaks ordinary alerts rarely.

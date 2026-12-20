@@ -287,13 +287,9 @@ class Window(QWidget):
         cl.addWidget(self.generation_progress)
         self.generation_timer=QTimer(self);self.generation_timer.setInterval(250)
         self.generation_timer.timeout.connect(self.refresh_generation_progress)
-        self.ptt=QPushButton('Hold to talk'); row.addWidget(self.ptt)
-        self.ptt.pressed.connect(self.begin_recording); self.ptt.released.connect(self.finish_recording)
-        self.buttons.append(self.ptt)
         button(row,'Stop speech',self.stop_speech,False)
-        wake_row=QHBoxLayout();cl.addLayout(wake_row)
-        button(wake_row,'Arm wake phrase (60s)',self.arm_wake,False); button(wake_row,'Arm wake (10 min)',self.arm_extended_wake,False); button(wake_row,'Disarm',self.disarm_conversation,False)
-        button(cl,'Hands-free conversation (10 min, opt-in)',self.start_conversation,False)
+        # Always-on wake (owner request 2026-12-20): manual Arm / Hold to talk / Disarm removed.
+        # Co-pilot mode starts continuous wake listening.
         self.conversation_timer=QTimer(self); self.conversation_timer.setInterval(1000); self.conversation_timer.timeout.connect(self.conversation_tick)
         self.dialogue_timer=QTimer(self); self.dialogue_timer.setInterval(200); self.dialogue_timer.timeout.connect(self.dialogue_tick)
         self.voice_status=QLabel('Microphone off. Voice transcription is reviewed before sending.'); self.voice_status.setWordWrap(True); layout.addWidget(self.voice_status)
@@ -385,6 +381,7 @@ class Window(QWidget):
         ol.addWidget(WrappedNote("Official game telemetry (CIG SDK 5.0.4 API, this computer only). In Star Citizen set Game Telemetry to Yes, keep Local Services Access on Local Only, and copy the Game Telemetry Passphrase. Choose alerts below before connecting. Read-only; the SC Telemetry Deck bridge remains under Flight warnings. Kill tracking is a separate opt-in under Achievements and sounds."))
         button(ol,'Connect official game telemetry',self.start_live_telemetry,False)
         button(ol,'Stop official game telemetry',self.stop_live_telemetry,False)
+        button(ol,'Forget stored passphrase',self.forget_telemetry_passphrase,False)
         self.live_record=QCheckBox('Record recognized telemetry locally for this session (up to 10,000 retained observations)');self.live_record.setChecked(False);ol.addWidget(self.live_record)
         self.condition_alerts=QCheckBox('Experimental shield/hull change alerts and assessments (session only)');self.condition_alerts.setChecked(False);ol.addWidget(self.condition_alerts)
         self.fuel_alerts=QCheckBox('Experimental low-fuel alerts (session only)');self.fuel_alerts.setChecked(False);ol.addWidget(self.fuel_alerts)
@@ -1401,6 +1398,13 @@ class Window(QWidget):
             if ok:self.live_status.setText('That is not a valid passphrase (1 to 128 printable characters).')
             return None
         self.telemetry_passphrase=text;return text
+
+    def forget_telemetry_passphrase(self):
+        from . import passphrase_store
+        from .core import DATA
+        passphrase_store.forget(DATA)
+        self.telemetry_passphrase=None
+        self.live_status.setText('Stored telemetry passphrase forgotten. You will be asked next time.')
 
     def start_live_telemetry(self):
         if self.closing or self.live_worker is not None:return
@@ -2674,6 +2678,7 @@ class Window(QWidget):
         if self.worker is not None or self.voice_worker is not None or self.recorder.stream is not None or self.question.text().strip():return
         if not self.whisper_path.text().strip():self.voice_status.setText('Select a local Whisper model first.');return
         self.disarm_conversation()
+        # Always-on while co-pilot mode is active (owner request 2026-12-20). 10-min window re-armed by copilot_tick.
         self.background_wake_deadline=time.monotonic()+600
         self.conversation_deadline=self.background_wake_deadline;self.conversation_timer.start();self.conversation_tick()
     def global_recording(self):
@@ -2712,6 +2717,10 @@ class Window(QWidget):
             try:self.recorder.stop()
             except Exception:pass
     def conversation_tick(self):
+        # Always-on co-pilot: refresh the deadline so listening continues while the mode is on.
+        if self.copilot_saved is not None and not self.closing:
+            self.background_wake_deadline=time.monotonic()+600
+            self.conversation_deadline=self.background_wake_deadline
         if (not self.isVisible() and not self.background_wake_active()) or time.monotonic()+60>self.conversation_deadline:
             self.disarm_conversation();return
         if self.wake_armed or self.recorder.stream is not None or self.voice_worker is not None or self.worker is not None or self.question.text().strip() or self.speech.state()!=QProcess.ProcessState.NotRunning or (self.neural and self.neural.active) or self.dialogue_queue:return
@@ -3076,11 +3085,20 @@ class Window(QWidget):
             assisted=self.transcription_hints or self.transcription_rules or self.transcription_learning or self.transcription_adaptive
             from .voice_followup import question_allowed
             allowed=question_allowed(text,warnings,assisted=assisted) if origin=='followup' else background_allowed(text,warnings,assisted=assisted)
+            # Always-on wake fix: status / copilot questions from a wake detection are submitted even if the general background filter is strict.
+            if origin=='wake' and self.background_authorized(origin):
+                from .copilot_voice import status_answer
+                status,values,fresh=self.live_state.snapshot()
+                connected=self.live_worker is not None and self.live_stop is not None and not self.live_stop.is_set()
+                if not connected:fresh,values=False,{}
+                status_text=status_answer(text,values,fresh,status if connected else 'telemetry not connected')
+                if status_text is not None:
+                    self.background_pending=(text.strip(),origin);self.voice_status.setText('Wake phrase recognized; answering from telemetry.');return
             if self.background_authorized(origin) and allowed:
                 self.background_pending=(text.strip(),origin);self.voice_status.setText('Background voice recognized; submitting after transcription.')
             else:
                 self.followup_capture_question=None
-                self.voice_status.setText('Background voice discarded: uncertain, assisted or unsupported recognition.')
+                self.voice_status.setText('Background voice discarded: uncertain, assisted or unsupported recognition. Try again.')
             return
         if not self.isVisible():return
         if auto_allowed(text,self.question.text(),armed=auto,visible=True,busy=self.worker is not None):
