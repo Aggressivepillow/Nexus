@@ -271,6 +271,10 @@ class Window(QWidget):
         self.glance_view_button=QPushButton('Glance view (Ctrl+G)');self.glance_view_button.setCheckable(True)
         self.glance_view_button.setToolTip('Hide the tabs and enlarge the readout for an upper monitor. Ctrl+G toggles it.')
         self.glance_view_button.toggled.connect(self.set_glance_view);glance_row.addWidget(self.glance_view_button)
+        # P13: glance tiles grow with the window width; Smaller/Larger (Ctrl+- / Ctrl+=) step the size, saved in window.ini.
+        self.glance_smaller=QPushButton('A−');self.glance_smaller.setToolTip('Smaller glance tiles (Ctrl+-)');self.glance_smaller.clicked.connect(lambda:self.step_glance_size(-1))
+        self.glance_larger=QPushButton('A+');self.glance_larger.setToolTip('Larger glance tiles (Ctrl+=)');self.glance_larger.clicked.connect(lambda:self.step_glance_size(1))
+        for b in (self.glance_smaller,self.glance_larger):b.setVisible(False);glance_row.addWidget(b)
         self.copilot_button=QPushButton('Co-pilot mode');self.copilot_button.setCheckable(True)
         self.copilot_button.setToolTip('Hands-free: wake word, spoken replies and spoken alerts together. Game actions you ask for run at once; self-destruct still needs "confirm action".')
         self.copilot_button.toggled.connect(self.set_copilot_mode);glance_row.addWidget(self.copilot_button);glance_row.addStretch(1)
@@ -281,6 +285,8 @@ class Window(QWidget):
         self.report_bug_button.clicked.connect(lambda:self.open_bug_report());glance_row.addWidget(self.report_bug_button)
         self.report_bug_shortcut=QShortcut(QKeySequence('Ctrl+Shift+B'),self);self.report_bug_shortcut.activated.connect(lambda:self.open_bug_report())
         self.glance_shortcut=QShortcut(QKeySequence('Ctrl+G'),self);self.glance_shortcut.activated.connect(self.glance_view_button.toggle)
+        self.glance_larger_shortcut=QShortcut(QKeySequence('Ctrl+='),self);self.glance_larger_shortcut.activated.connect(lambda:self.step_glance_size(1))
+        self.glance_smaller_shortcut=QShortcut(QKeySequence('Ctrl+-'),self);self.glance_smaller_shortcut.activated.connect(lambda:self.step_glance_size(-1))
         tabs=ClickTabWidget(); layout.addWidget(tabs,1)
         self.glance_spacer=QWidget();self.glance_spacer.hide();layout.addWidget(self.glance_spacer,1)   # keeps glance view top-aligned
         chat=QWidget(); tabs.addTab(chat,'Command deck'); cl=QVBoxLayout(chat)
@@ -1988,6 +1994,14 @@ class Window(QWidget):
         self.tabs.setCurrentIndex(0);self.output.appendPlainText(self.live_ship_line()+self.live_state.combat_report())
 
     def review_gameplay_events(self):
+        # P11: when tracking was not ticked, say so here on Operations and turn it on instead of jumping to the deck.
+        if not self.live_state.gameplay_events_enabled():
+            self.gameplay_events.setChecked(True)
+            if self.live_worker is not None:
+                self.live_state.enable_gameplay_events()
+                self.live_status.setText('Gameplay event tracking was off for this connection. It is on now: leave and re-enter your seat, then press Review gameplay event receipts again.')
+            else:self.live_status.setText('Gameplay event tracking was off. It is ticked now: connect official game telemetry, leave and re-enter your seat, then press Review gameplay event receipts again.')
+            return
         self.tabs.setCurrentIndex(0);self.output.appendPlainText(self.live_state.review_gameplay_events())
 
     def clear_gameplay_events(self):
@@ -4248,8 +4262,15 @@ class Window(QWidget):
     def set_glance_view(self,on):
         """Glance view hides the tabs and enlarges the readout; replies and the question box stay reachable."""
         on=bool(on);self.tabs.setVisible(not on);self.subtitle.setVisible(not on);self.glance_spacer.setVisible(on);self.glance.set_large(on)
+        self.glance_smaller.setVisible(on);self.glance_larger.setVisible(on)
         if self.glance_view_button.isChecked()!=on:self.glance_view_button.setChecked(on)
         self.window_settings.setValue('glance_view','1' if on else '0')
+
+    def step_glance_size(self,direction):
+        """One size step for the glance-view tiles (applies in glance view); remembered in window.ini."""
+        from .glance import step_scale
+        scale=step_scale(self.glance.scale,direction);self.glance.set_scale(scale)
+        self.window_settings.setValue('glance_scale',str(scale))
 
     def window_screens(self):
         from PySide6.QtGui import QGuiApplication
@@ -4265,6 +4286,10 @@ class Window(QWidget):
         target=saved or first_run(screens,primary)
         if target:self.setGeometry(*target)
         if self.window_settings.value('maximized')=='1' and saved:self.setWindowState(self.windowState()|Qt.WindowState.WindowMaximized)
+        from .glance import SCALES
+        try:scale=float(self.window_settings.value('glance_scale') or 1.0)
+        except (TypeError,ValueError):scale=1.0
+        if scale in SCALES:self.glance.set_scale(scale)
         if self.window_settings.value('glance_view')=='1':self.glance_view_button.setChecked(True)
 
     def save_window_placement(self):
