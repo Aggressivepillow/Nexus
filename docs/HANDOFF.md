@@ -37,6 +37,11 @@ with `GGML_VK_VISIBLE_DEVICES`. Settings > Hardware has the "AI on its own GPU" 
 
 ## Open work
 
+000. **Proactive tips phase 2 (owner request 2026-12-20, not yet live-tested).** `anticipation.py` adds landing approach
+    callouts (gear up, sink rate, fast; units from SDK proto comments, unmeasured), an idle nudge after 15 quiet minutes,
+    reputation check-ins (`reputation.py`, player-stated ranks saved in `reputation.json`, none in private mode) and
+    "stop suggesting that" / "resume tips" (`conversation.tip_request`, setting `proactive_muted`). See
+    [`PROACTIVE-TIPS.md`](PROACTIVE-TIPS.md). Live check: land with gear up from 300 m; say "stop suggesting that".
 00. **0.8.9 faster, natural voice (owner request 2026-12-20, not yet live-tested).** Goal: sound and respond like the AI in
     the owner's reference video. Delay found in code: a fixed 8 s capture after the wake word, the full reply generated
     before any speech, a new PowerShell + old SAPI voice per reply, Whisper on 2 threads. Changes:
