@@ -14,6 +14,8 @@ Live in-game results, one row per step in [`PLAYTEST.md`](PLAYTEST.md). Fill thi
 | Date | 2026-12-19 (self-test 23:47 UTC) |
 | Nexus version | 0.8.7 |
 | Star Citizen build | 5.0 (exact build not recorded) |
+| Result counts | 13 pass, 11 fail, 0 skip, 12 not run (bug report 2026-12-19 23:58 UTC) |
+| Ship used | Aegis Sabre Raven |
 | Ollama model | qwen2.5:14b on Ollama 0.40.24 |
 | Whisper model | set (name not in the scrubbed report; auto-download on) |
 
@@ -21,23 +23,23 @@ Live in-game results, one row per step in [`PLAYTEST.md`](PLAYTEST.md). Fill thi
 
 | Step | Phase | Check | Status | Note |
 |---|---|---|---|---|
-| P01 | Before the game | Window on the upper monitor | not run | |
-| P02 | Before the game | Glance view | not run | |
-| P03 | Before the game | Offline knowledge | pass | Self-test: /ship X1 and /lore Hurston answered from the local database (19,797 records, 72 categories). |
-| P04 | Before the game | Spoken output | not run | |
-| P05 | Before the game | Voice input | not run | |
-| P06 | Connect | Game telemetry settings | not run | |
-| P07 | Connect | Wrong passphrase is refused | not run | |
-| P08 | Connect | Connect and receive frames | pass | Self-test: connected, fresh frames with 21 fields (not in a pilot seat, so no ship fields yet). |
-| P09 | Ship | Shields and hull tiles | not run | |
-| P10 | Ship | Fuel tiles | not run | |
-| P11 | Ship | Seat and gameplay events | not run | |
-| P12 | Ship | Flight warnings | not run | |
-| P13 | Ship | Glance readable from the game seat | not run | |
-| P14 | Game actions | List actions | pass | Self-test: the game lists 190 actions and Nexus allows all 190, each behind confirmation. |
-| P15 | Game actions | Confirmed landing gear | not run | |
-| P16 | Game actions | Cancel and expiry | not run | |
-| P17 | Game actions | Combat ids still need confirmation | pass | Self-test: v_attack1 and v_target_cycle_hostile_fwd became proposals only; expired or reused confirmations sent nothing. Uses synthetic ids: the game's list has no weapon-fire or targeting ids. |
+| P01 | Before the game | Window on the upper monitor | pass | — |
+| P02 | Before the game | Glance view | pass | Owner: "works but window has to be focused" |
+| P03 | Before the game | Offline knowledge | pass | Self-test: /ship X1 and /lore Hurston both answered from the local database. |
+| P04 | Before the game | Spoken output | fail | Owner: "when hands free convo is on, wake word works but nothing happens after" |
+| P05 | Before the game | Voice input | pass | — |
+| P06 | Connect | Game telemetry settings | pass | — |
+| P07 | Connect | Wrong passphrase is refused | pass | — |
+| P08 | Connect | Connect and receive frames | pass | Self-test: Fresh frames with 21 fields (no ship: sit in a pilot seat to see ship fields). |
+| P09 | Ship | Shields and hull tiles | pass | — |
+| P10 | Ship | Fuel tiles | pass | — |
+| P11 | Ship | Seat and gameplay events | fail | Owner: "i clicked it and it took me to the command deck" |
+| P12 | Ship | Flight warnings | fail | Owner: "no audio or warnings" |
+| P13 | Ship | Glance readable from the game seat | fail | Owner: "COULD BE BIGGER" |
+| P14 | Game actions | List actions | pass | Self-test: The game lists 190 actions; Nexus allows 190, each only after you confirm it. |
+| P15 | Game actions | Confirmed landing gear | fail | Owner: "showing speech failed, verify installed voice and audio device" |
+| P16 | Game actions | Cancel and expiry | fail | Owner: "says the game is not offering that right now. i need to connect telemrtry with actions enabled" |
+| P17 | Game actions | Combat ids still need confirmation | pass | Self-test: Combat and normal ids become proposals only; an expired or reused confirmation sends nothing, and malformed ids are refused. |
 | P18 | Travel | Location and law | not run | |
 | P19 | Travel | Quantum travel | not run | |
 | P20 | Travel | Travel watch | not run | |
@@ -45,18 +47,18 @@ Live in-game results, one row per step in [`PLAYTEST.md`](PLAYTEST.md). Fill thi
 | P22 | Travel | Trade from here | not run | |
 | P23 | Combat and hazards | Combat watch | not run | |
 | P24 | Combat and hazards | After-action | not run | |
-| P25 | Combat and hazards | Low shield and hull levels | not run | |
+| P25 | Combat and hazards | Low shield and hull levels | fail | Owner: "it says caution and is yellow for shiuelds which are at 100%, hull is at 76%" |
 | P26 | Combat and hazards | Atmosphere and radiation | not run | |
 | P27 | Combat and hazards | Death and respawn | not run | |
 | P28 | Wrap-up | Game closed and reopened | not run | |
 | P29 | Wrap-up | Frame rate | not run | |
 | P30 | Wrap-up | Stop telemetry | not run | |
-| P31 | Wrap-up | Bug report | pass | Self-test: a report built with the passphrase, a Bearer token and a file path left all three out. |
-| P32 | Co-pilot and local AI | Local AI setup | pass | Self-test: qwen2.5:14b loaded 100% on GPU (9.6 GB, 10.2 s), test answer in 14.9 s at 29 tokens/s (light profile). |
-| P33 | Co-pilot and local AI | Chat answer speed | not run | |
-| P34 | Co-pilot and local AI | Co-pilot mode | not run | |
-| P35 | Co-pilot and local AI | Plain-language actions | not run | |
-| P36 | Co-pilot and local AI | Rumor, briefing and recap | not run | |
+| P31 | Wrap-up | Bug report | pass | Owner: the "Save report…" file dialog did not open, so the report was pasted as text. Fixed in PR 29: Save report now writes to the Desktop and the data folder without a dialog. Self-test: A bug report built with the passphrase, a Bearer <redacted> and a file path leaves all three out. |
+| P32 | Co-pilot and local AI | Local AI setup | pass | Self-test: Answer in 14.9 s (14.8 s in the model, 29 tokens/s, light profile). |
+| P33 | Co-pilot and local AI | Chat answer speed | fail | Owner: "says transcribing locally then no ouput" |
+| P34 | Co-pilot and local AI | Co-pilot mode | fail | Owner: "nothing happened" |
+| P35 | Co-pilot and local AI | Plain-language actions | fail | Owner: "says it hears wake word but no ouput or aknwloedgement" |
+| P36 | Co-pilot and local AI | Rumor, briefing and recap | fail | Owner: "phrase detected but no ouput" |
 
 ## Self-test, 0.8.7 (2026-12-19 23:47 UTC)
 
@@ -90,6 +92,24 @@ Observations from the report (inferences to check, not failures):
   session only. If spoken alerts should survive without co-pilot mode, turn them on in Settings.
 - Light profile with `qwen2.5:14b` took 14.9 s for one answer. P33 (answer speed during flight) will show whether that
   is acceptable or a smaller model / Balanced profile is better.
+
+## Failures: triage leads for the next fix
+
+From the owner's bug report (play-test results, telemetry log, Command deck). These are leads read from the report and
+the code, not confirmed root causes. Fix, then re-run the step in game.
+
+| Steps | Symptom | Lead |
+|---|---|---|
+| P15, P16, P35 | "The game is not offering v_toggle_landing_system right now", even though the self-test listed 190 actions. | The report shows `game_actions_listed: 0`: the window's `action_catalog` is filled only by a plain `/actions` (`desktop.list_game_actions`); the self-test lists actions on its own and does not fill it. The owner typed `/actions toggle landing gear`, which printed the help list instead. Fix: list actions automatically after telemetry connects (and after the self-test), or have the "not offering" message say "run /actions first". |
+| P04, P33, P34, P35, P36 | Wake word is detected ("phrase detected", "transcribing locally") but nothing follows: no answer, no speech. | Whisper itself works (self-test 0.8 s). Look at the wake-to-follow-up path in co-pilot mode (`copilot_voice.py`, the wake listener and the follow-up recording/transcript hand-off in `desktop.py`/`voice.py`): the follow-up transcript seems empty or dropped. A typed "Status report" did answer. |
+| P12 | No audio and no warnings in flight. | Saved `speak_alerts` is off and only co-pilot mode turns it on for the session; also known gap: alert speech (`can_speak_notice`) is held back while the wake listener is armed, which is always in co-pilot mode. |
+| P15 | "Speech failed, verify installed voice and audio device". | Saved `voice` is empty (default Windows voice); the self-test renders speech to WAV but does not play it. Check playback on the default device. |
+| P25 | CAUTION and yellow shield tile with shields 100% and hull 76%. | `/status` said "Warnings: weapons, shields", so the tile may follow the game's warning lights rather than the percentage, or hull 76% may cross the caution limit taken from the HUD limits in `ship-status.ini` (`glance.py`). Make the badge name the reason. |
+| P11 | "Review gameplay event receipts" jumped to the Command deck; chat said "Gameplay event tracking not enabled for this session". | The gameplay-events alert box was probably not ticked when connecting (P08); the button should explain that in place instead of only switching tabs. |
+| P02 | Ctrl+G works only when Nexus has focus. | Expected for a window shortcut; the game holds focus. A global hotkey or a voice command ("glance view") would fix it. |
+| P13 | Glance tiles "could be bigger" from the game seat. | Raise the glance-view tile font size or add a size setting. |
+| P31 | The Save report file dialog never appeared. | Fixed in PR 29: **Save report** saves straight to `reports/` in the data folder plus a Desktop copy; **Save as…** keeps the dialog. |
+| Telemetry | The connection log alternates "Connected; waiting for frames" and "not reachable" 25 times (about every 15 s), with the last frames about 11 minutes before the report. | Probably the game was closed or out of a session, and `official_telemetry.monitor` kept retrying (by design, capped at 15 s). Check whether it also happens with the game running. |
 
 ## Extra checks
 

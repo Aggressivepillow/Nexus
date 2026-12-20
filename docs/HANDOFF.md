@@ -11,7 +11,8 @@ conversations. [`CLAUDE.md`](../CLAUDE.md) holds the rules; this file holds the 
 - Live-confirmed so far: on 0.8.5 telemetry connected and the game listed 190 actions, but Whisper failed with a PyAV 19
   `TypeError`. The **0.8.7 self-test on the owner's PC (2026-12-19) passed 13 of 13 checks**, confirming the Whisper fix,
   GPU model loading (`qwen2.5:14b`, 100% GPU, 29 tokens/s), telemetry frames and all 190 actions behind confirmation.
-  It auto-filled P03, P08, P14, P17, P31 and P32 as pass. Details and observations are in `PLAYTEST-RESULTS.md`.
+  The owner's manual play-test the same evening: 13 pass, 11 fail, 12 not run. Results, owner notes and triage leads
+  are in `PLAYTEST-RESULTS.md`.
 - Everything else is tested only in CI and the Linux container: no live game, real Ollama model, microphone or
   speaker acceptance unless `PLAYTEST-RESULTS.md` says otherwise. Keep the docs honest about that.
 
@@ -35,10 +36,11 @@ with `GGML_VK_VISIBLE_DEVICES`. Settings > Hardware has the "AI on its own GPU" 
 
 ## Open work
 
-1. **Play-test 0.8.7 in game**: the 30 manual steps in `PLAYTEST-RESULTS.md` are still "not run". Fix what fails.
-2. **Follow up the self-test observations** in `PLAYTEST-RESULTS.md`: the game lists no weapon-fire or targeting
-   actions (so voice "fire"/"target" can't work yet), "AI on its own GPU" was off, and saved spoken-alert settings
-   are off outside co-pilot mode.
+1. **Fix the 11 failed play-test steps** (P04, P11, P12, P13, P15, P16, P25, P33 to P36). Each has the owner's note and a
+   triage lead in `PLAYTEST-RESULTS.md`. Most likely first: the window's action list is empty until a plain `/actions`
+   runs (P15, P16, P35), and wake word to follow-up gives no answer in co-pilot mode (P04, P33 to P36).
+2. **Finish the play-test**: 12 steps (P18 to P24, P26 to P30) are still "not run". Also follow up the self-test
+   observations (no weapon-fire or targeting ids in the game's list; "AI on its own GPU" was off).
 3. **Stealth / signature advice** was deferred until 5.0 shipped; revisit it against the live 5.0 data.
 4. Known gaps: no voice trade shortcut yet (needs cargo SCU); no refuel-location data for the situation brief;
    alert speech is held back while the wake listener is armed, so co-pilot mode speaks ordinary alerts rarely.
