@@ -30,7 +30,7 @@ STEPS=(
     # Before launching the game.
     Step('P01','Before the game','Window on the upper monitor','Start Nexus, move it to the upper monitor, close it and start it again.','It reopens on the upper monitor at the same size. The glance strip says OFF and "Not connected".'),
     Step('P02','Before the game','Glance view','Press Ctrl+G, then Ctrl+G again. Restart Nexus once while glance view is on.','Tabs hide and the tiles get bigger, then come back. Glance view is still on after the restart.'),
-    Step('P03','Before the game','Offline knowledge','Type /ship Gladius (or a ship you own) and /lore Hurston in the Command deck.','Both answer from the local database with no internet request. If the database is empty, run Diagnostics > Acquire initial knowledge first.'),
+    Step('P03','Before the game','Offline knowledge','Type /ship Gladius (or a ship you own) and /lore Hurston in the Command deck.','Both answer from the local database with no internet request. If the database is empty, run Knowledge > Acquire initial knowledge first.'),
     Step('P04','Before the game','Spoken output','Ask any question with speech on, then press Stop speech while it is talking.','You hear the reply on the right device, and Stop speech cuts it off at once.'),
     Step('P05','Before the game','Voice input','Hold to talk (or Ctrl+Enter) and say "what is a Gladius".','The transcript matches what you said and waits for you to send it. Nothing runs on its own.'),
     # Connecting.

@@ -89,7 +89,7 @@ for conversation (no paid AI API), and deterministic offline advisors that work 
   manual review of a selected `Game.log` or crash log.
 - **Knowledge updates:** public Star Citizen Wiki data downloads at first launch. Later launches make one version
   request and fetch only what can have changed (game data after a new Wiki game version or weekly, lore weekly) and
-  write only new or changed entries; off switch in Diagnostics. UEX prices and persistent sync stay opt-in.
+  write only new or changed entries; off switch in the Knowledge tab. UEX prices and persistent sync stay opt-in.
   Version checks and rollback apply to both.
 - **Play-test checklist and Report bug:** a 31-step in-game walk through every live feature with pass/fail/skip and
   notes ([checklist](docs/PLAYTEST.md)), and a Report bug button (Ctrl+Shift+B) that saves one scrubbed JSON file
@@ -121,7 +121,7 @@ Detailed instructions for each feature are in the [User guide](docs/USER-GUIDE.m
 2. `python -m pip install -r requirements.txt` (add `-r requirements-voice.txt` for voice).
 3. `python launch.py`
 4. The knowledge base downloads in the background the first time Nexus opens (about 5–10 minutes) and refreshes at
-   later launches. To do it by hand, or import your original knowledge ZIP, use **Diagnostics**.
+   later launches. To do it by hand, or import your original knowledge ZIP, use the **Knowledge** tab.
 5. In **Command deck**, try `/help`, `/ship Gladius` or `/compare Gladius | Arrow`. Choose the `offline`
    performance profile in **Settings** to use the advisors without a model.
 
@@ -169,7 +169,13 @@ CRITICAL, NO SIGNAL) and large fixed tiles for shields, hull, fuel and warning l
 hides the tabs for an upper monitor, and Nexus reopens where you last closed it (falling back to a connected screen).
 Rendered offscreen in CI only; not yet checked on real multi-monitor Windows hardware.
 
-**Live displays** (button or Ctrl+L) opens a separate window with four tabs, drawn in Nexus's own style:
+**Tabs (owner request 2026-12-20):** the main screen keeps the header, glance strip, Glance view and
+Co-pilot mode; Play-test and Report bug (Ctrl+Shift+B still works) moved to **Diagnostics**. Knowledge downloads,
+automatic sync, Wiki/UEX schedules, deltas and rollback moved from Diagnostics to their own **Knowledge** tab. Both
+tabs share one results log and progress bar, which moves to whichever of the two you open.
+
+**Live displays** are built into the **Command deck**, above the chat (drag the bar between them to resize).
+**Pop out** (or Ctrl+L) also opens them in a separate window for a second monitor. Five tabs, drawn in Nexus's own style:
 **Ship** (a plan view of your ship inside a compass ring that turns with your real heading, shield arcs per face,
 hull and shield bars, gear, lights, doors, boost and warning chips), **Quantum** (spool and calibration rings, then a
 tunnel with time and distance left, then an arrival flash), **Body** (a figure tinted by overall health, a heartbeat
@@ -208,7 +214,7 @@ This is a single-user build. These earlier features are retired from the support
 - Local inference only: Ollama over loopback, no proxy, no redirects; cloud-labelled model names are rejected.
 - No background network calls except these launch checks, each with an off switch: the knowledge base downloads from
   the Star Citizen Wiki if it is empty, and at later launches fetches only what can have changed: game data after a
-  new Wiki game version (or weekly), lore weekly (Diagnostics), and Whisper `base.en` downloads if no voice model is set (Settings > Voice). Price lookups
+  new Wiki game version (or weekly), lore weekly (Knowledge tab), and Whisper `base.en` downloads if no voice model is set (Settings > Voice). Price lookups
   happen only when you ask, or when you enable persistent knowledge sync or the StarStrings start-up check.
 - No game memory reading or input injection. The only game files Nexus changes are the StarStrings `global.ini` and
   the `g_language` line in `user.cfg`, when you install StarStrings (backed up first).
