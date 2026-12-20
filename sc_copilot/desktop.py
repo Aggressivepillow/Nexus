@@ -402,6 +402,8 @@ class Window(QWidget):
         button(ol,'Connect official game telemetry',self.start_live_telemetry,False)
         button(ol,'Stop official game telemetry',self.stop_live_telemetry,False)
         button(ol,'Forget stored passphrase',self.forget_telemetry_passphrase,False)
+        self.telemetry_launch=QCheckBox('Connect game telemetry when Nexus opens (uses the stored passphrase; waits for the game)')
+        self.telemetry_launch.setChecked(settings['telemetry_on_launch']);self.telemetry_launch.toggled.connect(self.configure_telemetry_launch);ol.addWidget(self.telemetry_launch)
         self.live_record=QCheckBox('Record recognized telemetry locally for this session (up to 10,000 retained observations)');self.live_record.setChecked(False);ol.addWidget(self.live_record)
         self.condition_alerts=QCheckBox('Experimental shield/hull change alerts and assessments (session only)');self.condition_alerts.setChecked(False);ol.addWidget(self.condition_alerts)
         self.fuel_alerts=QCheckBox('Experimental low-fuel alerts (session only)');self.fuel_alerts.setChecked(False);ol.addWidget(self.fuel_alerts)
@@ -870,7 +872,8 @@ class Window(QWidget):
             stop_audio=menu.addAction('Interrupt AI speech');stop_audio.triggered.connect(self.interrupt_voice_reply)
             quit_action=menu.addAction('Exit'); quit_action.triggered.connect(self.close)
             self.tray.setContextMenu(menu); self.tray.activated.connect(lambda reason:self.showNormal() if reason==QSystemTrayIcon.ActivationReason.Trigger else None); self.tray.show()
-        if self.knowledge_sync_settings.value('enabled','no')=='yes':self.knowledge_sync_timer.start()
+        self.apply_sync_default()
+        if self.sync_enabled():self.knowledge_sync_timer.start()
         if self.release_optin.isChecked():self.release_timer.start()
         self.restore_window_placement()
         self.output.appendPlainText('The knowledge base downloads if missing and updates when Nexus opens (turn off in Diagnostics). Use Ollama or offline advisors. Voice is opt-in; select a local Whisper model folder under Settings. No audio is saved. /help lists commands.')
@@ -922,7 +925,7 @@ class Window(QWidget):
 
     def knowledge_sync_status(self):
         from .knowledge_sync import status,TARGETS,next_target,cadence,freshness_label
-        enabled=self.knowledge_sync_settings.value('enabled','no')=='yes'
+        enabled=self.sync_enabled()
         cursor=self.sync_number('cursor')%len(TARGETS)
         now=int(time.time());deadlines={target:self.sync_number('due/'+target) for target in TARGETS}
         selected=next_target(deadlines,now,cursor)
@@ -944,7 +947,7 @@ class Window(QWidget):
         except (TypeError,ValueError):return 0
     def enable_knowledge_sync(self):
         if QMessageBox.question(self,'Enable persistent synchronization?',
-                'While this app is visible and idle, periodically contact public Wiki and UEX sources. Import validated records, lore detail batches and market reports. Consent persists across app restarts until disabled. No game or audio access. Continue?',
+                'While Nexus is open and not answering a question, periodically contact public Wiki and UEX sources. Import validated records, lore detail batches and market reports. Consent persists across app restarts until disabled. No game or audio access. Continue?',
                 QMessageBox.StandardButton.Yes|QMessageBox.StandardButton.No,QMessageBox.StandardButton.No)!=QMessageBox.StandardButton.Yes:return
         self.knowledge_sync_settings.setValue('enabled','yes')
         self.knowledge_sync_settings.setValue('due',0)
@@ -956,21 +959,34 @@ class Window(QWidget):
         self.knowledge_sync_settings.sync()
         self.knowledge_sync_timer.stop()
         self.diagnostics.setPlainText('Automatic sync disabled. A running target will finish safely.')
+    def sync_enabled(self):
+        return self.knowledge_sync_settings.value('enabled','yes')=='yes'
+    def apply_sync_default(self):
+        """Owner request 2026-12-20: persistent automatic knowledge sync is on by default. Applied once, so an earlier
+        "no" (the old default) turns on, while turning it off afterwards with the Disable button is kept."""
+        if self.knowledge_sync_settings.value('sync_default_applied','no')=='yes':return
+        self.knowledge_sync_settings.setValue('enabled','yes');self.knowledge_sync_settings.setValue('sync_default_applied','yes')
+        self.knowledge_sync_settings.sync()
+    def knowledge_sync_ready(self):
+        """A sync target runs on its own worker (like the launch update), so co-pilot listening, telemetry and
+        hiding to the tray do not hold it back; it waits only for a question, a recording or another knowledge job."""
+        return not (self.closing or self.worker is not None or self.knowledge_worker is not None or self.pending_delta is not None
+                    or self.recorder.stream is not None or self.voice_worker is not None)
     def knowledge_sync_tick(self):
-        if not self.idle_for_maintenance() or self.pending_delta is not None:return
-        if self.knowledge_sync_settings.value('enabled','no')!='yes' or time.time()<self.sync_number('due'):return
+        if not self.knowledge_sync_ready():return False
+        if not self.sync_enabled() or time.time()<self.sync_number('due'):return False
         from .knowledge_sync import TARGETS,step,DETAILS,detail_recovery,next_target,outcome_delay,outcome_kind,versioned_targets
         from .refresh_coordination import coordinated
         cursor=self.sync_number('cursor')%len(TARGETS)
         market_cursor=self.sync_number('market_cursor')
         selected=next_target({t:self.sync_number('due/'+t) for t in TARGETS},int(time.time()),cursor)
-        if selected is None:return
+        if selected is None:return False
         cursor,target=selected
         result_cursor=[market_cursor]
         observed=['']
         detail_offset=self.sync_number('detail_offset/'+target)
         detail_probe=self.knowledge_sync_settings.value('detail_probe/'+target,'no')=='yes'
-        self.diagnostics.setPlainText(f'Automatic knowledge sync: acquiring {target} ({cursor+1}/{len(TARGETS)}). Existing data remains available after validation.');
+        self.diagnostics.appendPlainText(f'Automatic knowledge sync: acquiring {target} ({cursor+1}/{len(TARGETS)}). Existing data remains available after validation.')
         def work():
             def perform():
                 report,result_cursor[0]=step(self.kb,target,market_cursor,detail_offset=detail_offset,detail_probe=detail_probe,version_observed=lambda version:observed.__setitem__(0,version))
@@ -1002,8 +1018,13 @@ class Window(QWidget):
             self.knowledge_sync_settings.setValue('due/'+target,int(time.time())+outcome_delay(target,report))
             self.knowledge_sync_settings.setValue('due',int(time.time())+60)
             self.knowledge_sync_settings.sync()
-            self.diagnostics.setPlainText(f'Automatic sync target {target}:\n'+report)
-        self.run_job(work,finished)
+            self.diagnostics.appendPlainText(f'Automatic sync target {target}:\n'+report[:4000])
+        worker=Worker(work)
+        worker.done.connect(lambda text:None if self.closing else finished(text))
+        def ended():
+            self.knowledge_worker=None;worker.deleteLater()
+        worker.finished.connect(ended);self.knowledge_worker=worker
+        worker.start();return True
     def configure_knowledge_launch(self,enabled):
         self.knowledge_sync_settings.setValue('launch_update','yes' if enabled else 'no');self.knowledge_sync_settings.sync()
     def auto_knowledge(self):
@@ -1044,7 +1065,7 @@ class Window(QWidget):
         from .bootstrap_knowledge import acquire
         from .refresh_coordination import coordinated
         if self.knowledge_worker is not None:
-            self.diagnostics.setPlainText('The launch knowledge update is still running; its progress is listed here. Try again when it finishes.');return
+            self.diagnostics.setPlainText('A knowledge update (at launch or automatic sync) is still running; its progress is listed here. Try again when it finishes.');return
         if QMessageBox.question(self,'Acquire knowledge?',
                 'Contact the public Star Citizen Wiki to collect ships, locations, missions, every item category, creature/NPC indexes and the full Galactapedia lore. Validated categories are applied individually with rollback history. Existing records are retained. No model or game access. This can take time; run again to retry failed categories.',
                 QMessageBox.StandardButton.Yes|QMessageBox.StandardButton.No,QMessageBox.StandardButton.No)!=QMessageBox.StandardButton.Yes:return
@@ -1508,6 +1529,26 @@ class Window(QWidget):
         passphrase_store.forget(DATA)
         self.telemetry_passphrase=None
         self.live_status.setText('Stored telemetry passphrase forgotten. You will be asked next time.')
+
+    def configure_telemetry_launch(self,enabled):
+        from .settings import load,save
+        saved=load(self.settings_path);saved['telemetry_on_launch']=bool(enabled)
+        try:save(self.settings_path,saved)
+        except OSError:pass
+    def start_telemetry_on_launch(self):
+        """Owner request 2026-12-20: reconnect at launch with the stored (DPAPI) passphrase, never asking for one.
+        Read-only telemetry; official_telemetry.monitor waits and retries until the game is running."""
+        if self.closing or not self.telemetry_launch.isChecked() or self.live_worker is not None:return False
+        from . import passphrase_store
+        from .official_telemetry import valid_passphrase
+        if not self.telemetry_passphrase:
+            try:stored=passphrase_store.load(DATA)
+            except (OSError,ValueError):stored=None
+            if not stored or not valid_passphrase(stored):return False
+        self.start_live_telemetry()
+        if self.live_worker is None:return False
+        self.output.appendPlainText('Game telemetry connecting with your saved passphrase (it waits for Star Citizen). Turn this off under Operations.')
+        return True
 
     def start_live_telemetry(self):
         if self.closing or self.live_worker is not None:return
@@ -2625,7 +2666,7 @@ class Window(QWidget):
             validate_configuration(self.gpu_adapter.text().strip(),self.gpu_bound.isChecked(),self.resource_fields['vram_total'].value(),self.resource_fields['vram_reserve'].value())
             from .game_input_policy import validate_mappings
             command_keys=validate_mappings({phrase:field.text() for phrase,field in self.voice_command_keys.items()},strict=True)
-            save(self.settings_path,dict(voice_command_keys=command_keys,model=self.model.text().strip(),whisper_path=self.whisper_path.text().strip(),voice=self.voice.text().strip(),wake_phrase=self.wake_phrase.text().strip(),rate=self.rate.value(),volume=self.volume.value(),speak_replies=self.speak_replies.isChecked(),speak_alerts=self.speak_alerts.isChecked(),proactive_level=self.proactive_level.currentData(),copilot_on_launch=self.copilot_on_launch.isChecked(),action_confirm=self.action_confirm.currentData(),whisper_auto_download=self.whisper_auto.isChecked(),alerts=self.alerts.isChecked(),overlay_opacity=self.legacy_overlay_opacity,ui_font_size=self.ui_font_size.value(),piper_executable=self.piper_executable.text(),piper_model=self.piper_model.text(),kokoro_enabled=self.kokoro_enabled.isChecked(),kokoro_voice=self.kokoro_voice.currentData() or 'af_heart',endpoint_ms=self.endpoint_value(),**{'piper_'+name:field.text() for name,field in self.piper_personas.items()}))
+            save(self.settings_path,dict(voice_command_keys=command_keys,model=self.model.text().strip(),whisper_path=self.whisper_path.text().strip(),voice=self.voice.text().strip(),wake_phrase=self.wake_phrase.text().strip(),wake_copilot_applied=True,telemetry_on_launch=self.telemetry_launch.isChecked(),rate=self.rate.value(),volume=self.volume.value(),speak_replies=self.speak_replies.isChecked(),speak_alerts=self.speak_alerts.isChecked(),proactive_level=self.proactive_level.currentData(),copilot_on_launch=self.copilot_on_launch.isChecked(),action_confirm=self.action_confirm.currentData(),whisper_auto_download=self.whisper_auto.isChecked(),alerts=self.alerts.isChecked(),overlay_opacity=self.legacy_overlay_opacity,ui_font_size=self.ui_font_size.value(),piper_executable=self.piper_executable.text(),piper_model=self.piper_model.text(),kokoro_enabled=self.kokoro_enabled.isChecked(),kokoro_voice=self.kokoro_voice.currentData() or 'af_heart',endpoint_ms=self.endpoint_value(),**{'piper_'+name:field.text() for name,field in self.piper_personas.items()}))
             preferences(self.kb,'callsign',self.callsign.text().strip())
             preferences(self.kb,'persona',self.persona.currentText()); preferences(self.kb,'performance',self.performance.currentText()); preferences(self.kb,'tools','on' if self.model_tools.isChecked() else 'off'); preferences(self.kb,'memory','on' if self.older_memory.isChecked() else 'off')
             for key,field in self.verbosity_fields.items():preferences(self.kb,key,field.currentText())
@@ -4357,4 +4398,5 @@ def main():
     QTimer.singleShot(4000,window.start_copilot_on_launch)
     QTimer.singleShot(2500,window.auto_whisper)
     QTimer.singleShot(3000,window.auto_knowledge)
+    QTimer.singleShot(5000,window.start_telemetry_on_launch)
     return app.exec()

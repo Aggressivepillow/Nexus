@@ -82,7 +82,11 @@ def run(kb,selection,version,*,exporter=None,discover=None):
         path=Path(folder)/'proposal.json'
         report=exporter(kb,','.join(categories),resolved,path)
         if automatic and discover()!=resolved:raise ValueError('Provider default changed during acquisition; no update applied.')
-        if not path.exists():return f'Automatic refresh [{resolved or "archive"}]: no changes.'
+        if not path.exists():
+            # The Wiki publishes data per game version and can lag a new patch by days; say what was compared.
+            return (f'Automatic refresh [{resolved}]: no changes; local records already match the Star Citizen Wiki data for {resolved}, '
+                    'the newest game version the Wiki has published. Nexus switches when the Wiki adds a newer one.') if resolved else \
+                   'Automatic refresh [archive]: no changes.'
         with path.open('rb') as stream:raw=stream.read(LIMIT+1)
         if len(raw)>LIMIT:raise ValueError('Automatic proposal exceeds limit.')
         digest=hashlib.sha256(raw).hexdigest()
