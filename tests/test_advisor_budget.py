@@ -59,7 +59,7 @@ class AdvisorBudgetTests(unittest.TestCase):
                 super().__init__(performance='light');self.messages=[]
             def chat(self,messages):
                 self.messages=messages;return 'Fixture answer'
-        preferences(self.kb,'tools','on')
+        preferences(self.kb,'tools','on');preferences(self.kb,'ai_gpu','shared')   # shared: provider isn't copied, so Fake sees the messages
         p=Fake()
         with patch('sc_copilot.sprint.model_evidence',return_value=['/ship Example\n'+'界'*1400,'/resources Example\nshort result']):
             result=answer('Explain a hypothetical ship scenario',self.kb,p)

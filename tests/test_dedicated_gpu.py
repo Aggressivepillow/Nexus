@@ -19,12 +19,14 @@ def devices():
 
 
 def profile(**updates):
-    return {'workload':'gameplay','performance':'balanced','gpu_adapter':AI,'gpu_bound':'on','vram_total':'12','vram_reserve':'1',**updates}
+    # Baseline is the shared-GPU setup; tests opt in to 'dedicated' explicitly.
+    return {'workload':'gameplay','performance':'balanced','gpu_adapter':AI,'gpu_bound':'on','vram_total':'12','vram_reserve':'1','ai_gpu':'shared',**updates}
 
 
 class PolicyTests(unittest.TestCase):
     def test_ram_reserve(self):
-        self.assertEqual(ram_reserve({}),16);self.assertEqual(ram_reserve({'ai_gpu':'dedicated'}),4)
+        self.assertEqual(ram_reserve({'ai_gpu':'shared'}),16);self.assertEqual(ram_reserve({'ai_gpu':'dedicated'}),4)
+        self.assertEqual(ram_reserve({}),4)   # no saved choice: AI on its own GPU by default
         self.assertEqual(ram_reserve({'ai_gpu':'dedicated','ram_reserve':'2'}),2)
 
     def test_game_using_most_ram_no_longer_blocks_7b_on_dedicated_gpu(self):
@@ -51,6 +53,27 @@ class PolicyTests(unittest.TestCase):
         self.assertEqual(pressure(sample,profile())[0],2)
         self.assertEqual(pressure(sample,profile(ai_gpu='dedicated'))[0],0)
 
+    def test_on_by_default_until_turned_off(self):
+        from sc_copilot.intelligence import ai_own_gpu
+        self.assertTrue(ai_own_gpu({}));self.assertTrue(ai_own_gpu(None));self.assertTrue(ai_own_gpu({'ai_gpu':'dedicated'}))
+        self.assertFalse(ai_own_gpu({'ai_gpu':'shared'}))
+        with tempfile.TemporaryDirectory() as d:
+            kb=Knowledge(Path(d)/'kb.sqlite')
+            self.assertTrue(ai_own_gpu(preferences(kb)))
+            preferences(kb,'ai_gpu','shared');self.assertFalse(ai_own_gpu(preferences(kb)))
+            preferences(kb,'ai_gpu','');self.assertTrue(ai_own_gpu(preferences(kb)))
+
+    def test_upgrade_resets_old_saved_off_once(self):
+        from sc_copilot.intelligence import ai_own_gpu,apply_own_gpu_default
+        from sc_copilot.settings import load,save
+        with tempfile.TemporaryDirectory() as d:
+            kb=Knowledge(Path(d)/'kb.sqlite');preferences(kb,'ai_gpu','shared')
+            apply_own_gpu_default(kb);self.assertTrue(ai_own_gpu(preferences(kb)))
+            preferences(kb,'ai_gpu','dedicated');apply_own_gpu_default(kb);self.assertEqual(preferences(kb)['ai_gpu'],'dedicated')
+            path=Path(d)/'s.json'
+            self.assertFalse(load(path)['ai_gpu_default_applied'])
+            save(path,dict(ai_gpu_default_applied=True));self.assertTrue(load(path)['ai_gpu_default_applied'])
+
     def test_preference_validation(self):
         with tempfile.TemporaryDirectory() as d:
             kb=Knowledge(Path(d)/'kb.sqlite');preferences(kb,'ai_gpu','dedicated')
@@ -71,12 +94,14 @@ class AnswerTests(unittest.TestCase):
         return seen[0]
 
     def test_keeps_model_loaded_on_dedicated_gpu(self):
+        self.assertEqual(self.sent(),(8192,650,DEDICATED_KEEP_ALIVE))   # default: own GPU
+        preferences(self.kb,'ai_gpu','shared')
         self.assertEqual(self.sent()[2],'1m')
         preferences(self.kb,'ai_gpu','dedicated')
         self.assertEqual(self.sent(),(8192,650,DEDICATED_KEEP_ALIVE))
 
     def test_adaptive_protection_does_not_downgrade_dedicated_gpu(self):
-        preferences(self.kb,'adaptive','on')
+        preferences(self.kb,'adaptive','on');preferences(self.kb,'ai_gpu','shared')
         with patch('sc_copilot.core.available_memory_bytes',return_value=3*GIB),patch('sc_copilot.resources.system_cpu',return_value=97.0):
             self.assertEqual(self.sent()[0],4096)          # shared GPU: RAM/CPU guard drops to Light
             preferences(self.kb,'ai_gpu','dedicated')

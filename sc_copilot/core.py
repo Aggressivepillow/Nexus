@@ -395,7 +395,7 @@ def answer(question, knowledge, provider, context='', *, situation='', heads_up=
     started=perf_counter()
     timing_ticket=inference_session.ticket() if inference_session is not None else None
     from .gameplay import command
-    from .intelligence import control, preferences, route_question, PERSONAS
+    from .intelligence import control, preferences, route_question, PERSONAS, ai_own_gpu
     from .awareness import snapshot_match
     from .prompt_boundary import untrusted
     if not isinstance(question,str) or len(question)>33000:return 'Request exceeds the 33,000-character input limit.'
@@ -441,7 +441,7 @@ def answer(question, knowledge, provider, context='', *, situation='', heads_up=
         from .intelligence import PROFILES
         selected=next((name for name,settings in PROFILES.items() if settings==provider.performance),'light')
         from .resources import system_cpu,cpu_cap,nvidia_gpus,gpu_cap
-        dedicated=profile.get('ai_gpu')=='dedicated'
+        dedicated=ai_own_gpu(profile)
         available=available_memory_bytes()
         # A model on its own GPU doesn't compete with the game for RAM or CPU; keep only the hard RAM floor.
         ram_mode=('offline' if type(available) is int and available<2*1024**3 else selected) if dedicated else adaptive_mode(selected,available)
@@ -459,7 +459,7 @@ def answer(question, knowledge, provider, context='', *, situation='', heads_up=
         # Read aloud mid-flight: a short reply starts sooner and finishes sooner.
         from copy import copy
         provider=copy(provider);provider.performance=(provider.performance[0],min(provider.performance[1],SPOKEN_PREDICT),provider.performance[2])
-    if isinstance(provider,Ollama) and profile.get('ai_gpu')=='dedicated' and not managed_notice:
+    if isinstance(provider,Ollama) and ai_own_gpu(profile) and not managed_notice:
         # Its own GPU: keep the model loaded between questions instead of reloading it each time.
         from copy import copy
         provider=copy(provider);provider.performance=(*provider.performance[:2],DEDICATED_KEEP_ALIVE)

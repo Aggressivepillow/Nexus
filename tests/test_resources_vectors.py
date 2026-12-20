@@ -48,7 +48,7 @@ class ResourceVectorTests(unittest.TestCase):
 
     def test_optional_resource_guard(self):
         preferences(self.kb,'adaptive','on')
-        preferences(self.kb,'gpu_guard','on')
+        preferences(self.kb,'gpu_guard','on');preferences(self.kb,'ai_gpu','shared')
         provider=Ollama(performance='quality')
         with patch('sc_copilot.core.available_memory_bytes',return_value=32*1024**3), \
              patch('sc_copilot.resources.system_cpu',return_value=90), \

@@ -78,10 +78,15 @@ class DesktopTests(unittest.TestCase):
             w.inference_fields['generation_cap'].setCurrentIndex(w.inference_fields['generation_cap'].findData(128))
             w.temperature.setValue(35)
             w.performance.setCurrentText('balanced')
+            w.dedicated_gpu.setChecked(False)
             w.save_settings()
             self.assertIn('Settings saved locally at',w.settings_status.text())
+            # A deliberate untick + Save keeps the upgrade marker, so the one-time reset never undoes it.
+            from sc_copilot.settings import load as load_settings
+            self.assertTrue(load_settings(w.settings_path)['ai_gpu_default_applied'])
             from sc_copilot.intelligence import preferences
             self.assertEqual(preferences(w.kb)['generation_cap'],'128');self.assertEqual(preferences(w.kb)['performance'],'balanced')
+            self.assertEqual(preferences(w.kb)['ai_gpu'],'shared')
             w.model.setText('');w.save_settings();self.assertTrue(w.settings_status.text().startswith('Settings not saved'));w.model.setText('qwen2.5:3b')
             self.assertEqual(preferences(w.kb)['temperature_percent'],'35')
             self.assertIn('128 generated tokens',w.inference_budget.text())
@@ -396,7 +401,10 @@ class DesktopTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d, patch.object(desktop,'DATA',Path(d)):
             w=desktop.Window()
             sync=lambda op,cb=None:(cb or w.output.appendPlainText)(op()) or True
-            self.assertFalse(w.dedicated_gpu.isChecked())
+            self.assertTrue(w.dedicated_gpu.isChecked())   # on by default (owner request 2026-12-20)
+            from sc_copilot.settings import load
+            self.assertTrue(load(Path(d)/'desktop-settings.json')['ai_gpu_default_applied'])
+            w.dedicated_gpu.setChecked(False)
             seen=[]
             def fake_check(model,dedicated=False):seen.append(dedicated);return ready
             missing=ai_setup.Check('qwen2.5:3b',running=True,steps=[(True,'Ollama is running.'),(False,'Download the model')])

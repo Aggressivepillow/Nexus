@@ -101,7 +101,7 @@ class FakeOllamaServerTests(unittest.TestCase):
         body=self.chat_body()
         self.assertEqual(body['model'],'qwen2.5:3b');self.assertFalse(body['stream'])
         self.assertEqual(body['options']['num_ctx'],4096);self.assertEqual(body['options']['num_predict'],350)
-        self.assertEqual(body['keep_alive'],'0')
+        self.assertEqual(body['keep_alive'],'30m')   # AI on its own GPU by default: model stays loaded
         system,user=body['messages']
         self.assertEqual(system['role'],'system');self.assertIn('Nexus',system['content'])
         self.assertIn('Gladius',user['content']);self.assertIn('Shields 80%',user['content'])

@@ -6,7 +6,7 @@ from sc_copilot.model_policy import choose, choose_sample
 
 AI = 'luid_0x00000000_0x00000002'
 GAME = 'luid_0x00000000_0x00000001'
-PROFILE = {'workload':'desktop','performance':'deep','gpu_adapter':AI,'gpu_bound':'on',
+PROFILE = {'ai_gpu':'shared','workload':'desktop','performance':'deep','gpu_adapter':AI,'gpu_bound':'on',
            'vram_total':'16','vram_reserve':'2','ram_reserve':'16','cpu_threads':'8'}
 MODELS = {'qwen2.5:3b':2*GIB,'qwen2.5:7b':5*GIB,'qwen2.5:14b':10*GIB}
 SAMPLE = {'ram_bytes':48*GIB,'cpu_percent':20,'adapters':[

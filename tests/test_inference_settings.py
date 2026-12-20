@@ -53,7 +53,7 @@ class InferenceSettingsTests(unittest.TestCase):
     def test_manual_adaptive_and_managed_caps(self):
         with tempfile.TemporaryDirectory() as temp:
             kb=Knowledge(Path(temp)/'test.sqlite')
-            for key,value in [('performance','deep'),('context_cap','4096'),('generation_cap','128'),('temperature_percent','45')]:
+            for key,value in [('ai_gpu','shared'),('performance','deep'),('context_cap','4096'),('generation_cap','128'),('temperature_percent','45')]:
                 preferences(kb,key,value)
             seen=[]
             def chat(provider,messages):
@@ -62,7 +62,7 @@ class InferenceSettingsTests(unittest.TestCase):
             provider=Ollama(performance='deep')
             with patch.object(Ollama,'chat',chat):
                 answer('Explain shield mechanics',kb,provider)
-                preferences(kb,'adaptive','on')
+                preferences(kb,'adaptive','on');preferences(kb,'ai_gpu','shared')
                 with patch('sc_copilot.core.available_memory_bytes',return_value=5*GIB),patch('sc_copilot.resources.system_cpu',return_value=0):
                     result=answer('Explain shield mechanics',kb,provider)
                     self.assertIn('deep → balanced',result)

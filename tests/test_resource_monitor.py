@@ -5,7 +5,7 @@ from sc_copilot.model_policy import resolve
 
 AI='luid_0x00000000_0x00000002'
 GAME='luid_0x00000000_0x00000001'
-PROFILE={'workload':'gameplay','performance':'balanced','gpu_adapter':AI,'gpu_bound':'on',
+PROFILE={'ai_gpu':'shared','workload':'gameplay','performance':'balanced','gpu_adapter':AI,'gpu_bound':'on',
          'vram_total':'12','vram_reserve':'2','ram_reserve':'16'}
 MODELS={'qwen2.5:3b':2*GIB,'qwen2.5:7b':5*GIB}
 

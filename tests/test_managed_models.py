@@ -22,7 +22,7 @@ def devices():
 
 def profile(**updates):
     return {'workload':'gameplay','performance':'deep','gpu_adapter':B,'gpu_bound':'on',
-            'vram_total':'12','vram_reserve':'2',**updates}
+            'vram_total':'12','vram_reserve':'2','ai_gpu':'shared',**updates}
 
 
 class ManagedModelTests(unittest.TestCase):

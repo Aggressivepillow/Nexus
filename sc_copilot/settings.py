@@ -22,6 +22,8 @@ DEFAULTS['kokoro_voice']='af_heart'
 DEFAULTS['endpoint_ms']=700          # stop listening after this pause; 0 keeps the fixed 8 s capture
 # Owner decision 2026-12-20: game actions run without a second "confirm action", except self-destruct.
 DEFAULTS['action_confirm']='risky'
+# Owner request 2026-12-20: "AI runs on its own GPU" on by default. False until the one-time reset of an old saved 'off' ran.
+DEFAULTS['ai_gpu_default_applied']=False
 # Owner request 2026-12-20: wake phrase "copilot" by default. A file saved before this (no wake_copilot_applied key)
 # that still holds the old default "hey copilot" moves to "copilot" once; a phrase the player chose is kept.
 DEFAULTS['wake_copilot_applied']=True
