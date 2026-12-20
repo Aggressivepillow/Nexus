@@ -88,8 +88,10 @@ class PackagingTests(unittest.TestCase):
 
     def test_windows_build_audits_and_leaves_out_pyav(self):
         yml=(ROOT/'.github/workflows/windows.yml').read_text(encoding='utf-8')
-        self.assertIn('scripts/licence_audit.py --notices dist/licenses/THIRD-PARTY-NOTICES.txt',yml)
+        self.assertIn('scripts/licence_audit.py --strict --notices dist/licenses/THIRD-PARTY-NOTICES.txt',yml)
         self.assertIn('--exclude-module av',yml);self.assertIn("'cudnn*.dll'",yml)
+        for gone in ('kokoro_onnx','phonemizer','espeakng_loader'):self.assertNotIn('--collect-all '+gone,yml)
+        self.assertEqual(la.ACCEPTED,{})
         self.assertLess(yml.index('licence_audit.py'),yml.index('pyinstaller --noconfirm'))
 
 

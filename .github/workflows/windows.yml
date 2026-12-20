@@ -44,15 +44,20 @@ jobs:
           if ($sbom.bomFormat -ne 'CycloneDX' -or @($sbom.components).Count -lt 1) { throw 'Invalid build-environment SBOM' }
           Write-Host 'Strict dependency audit passed; build-environment SBOM generated.'
       - name: Licence audit and third-party notices (release gate)
-        run: python scripts/licence_audit.py --notices dist/licenses/THIRD-PARTY-NOTICES.txt
+        run: python scripts/licence_audit.py --strict --notices dist/licenses/THIRD-PARTY-NOTICES.txt
       - name: Package desktop app
         shell: pwsh
         run: |
-          pyinstaller --noconfirm --windowed --name Nexus --exclude-module av --collect-all faster_whisper --collect-all ctranslate2 --collect-all sounddevice --collect-all _sounddevice_data --collect-all kokoro_onnx --collect-all espeakng_loader --collect-all phonemizer --collect-all onnxruntime launch.py
+          $num2words = python -c "import num2words, os; print(os.path.dirname(num2words.__file__))"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          # num2words is LGPL-2.1: keep it out of the compiled archive as plain .py files a user can replace.
+          pyinstaller --noconfirm --windowed --name Nexus --exclude-module av --exclude-module num2words --add-data "${num2words}:num2words" --hidden-import docopt --collect-all faster_whisper --collect-all ctranslate2 --collect-all sounddevice --collect-all _sounddevice_data --collect-data misaki --hidden-import misaki.en --collect-all onnxruntime launch.py
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           # Whisper runs on the CPU only; the NVIDIA cuDNN loader that ships in the ctranslate2 wheel is never used.
           Get-ChildItem dist/Nexus -Recurse -Filter 'cudnn*.dll' | Remove-Item
           if (Get-ChildItem dist/Nexus -Recurse -Include 'av', 'avcodec*.dll', 'libx264*.dll', 'libx265*.dll') { throw 'PyAV/FFmpeg must not be bundled' }
+          if (Get-ChildItem dist/Nexus -Recurse -Include 'phonemizer', 'espeakng_loader', '*espeak*.dll') { throw 'GPL phonemizer/espeak-ng must not be bundled' }
+          if (!(Test-Path dist/Nexus/_internal/num2words/__init__.py)) { throw 'num2words must ship as replaceable source' }
       - name: Smoke-test frozen app
         shell: pwsh
         run: |
