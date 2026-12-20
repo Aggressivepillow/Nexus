@@ -171,6 +171,18 @@ class NeuralPlaybackTests(unittest.TestCase):
         self.player.media_status(QMediaPlayer.MediaStatus.EndOfMedia)
         self.assertEqual(self.done,[True]); self.assertFalse(self.player.active); self.assertFalse(folder.exists())
 
+    def test_held_wav_folder_is_retried_until_released(self):
+        from sc_copilot.neural_qt import remove_temp
+        class Held:
+            calls=0
+            def cleanup(self):
+                Held.calls+=1
+                if Held.calls<3:raise PermissionError('in use')
+        self.assertTrue(remove_temp(Held()));self.assertEqual(Held.calls,3)
+        class Stuck:
+            def cleanup(self):raise PermissionError('in use')
+        self.assertFalse(remove_temp(Stuck(),tries=2))   # gives up quickly and schedules one later retry
+
     def test_engine_failure_truncated_wav_timeout_and_start_error(self):
         from PySide6.QtCore import QProcess
         cases=[(lambda:self.player.finished(1,QProcess.ExitStatus.NormalExit),'Neural speech failed'),

@@ -6,6 +6,19 @@ from PySide6.QtMultimedia import QAudioOutput, QMediaDevices, QMediaPlayer
 from .neural import invocation, validate_wav
 
 
+def remove_temp(temp,tries=6):
+    """Delete the generated speech folder. On Windows the media backend can hold the WAV for a moment after
+    setSource(QUrl()), so let Qt release it (bounded, ~0.3 s), then retry once more later instead of leaking it."""
+    import time
+    from PySide6.QtCore import QCoreApplication
+    for attempt in range(tries):
+        try:temp.cleanup();return True
+        except OSError:
+            if attempt+1<tries:QCoreApplication.processEvents();time.sleep(0.05)
+    QTimer.singleShot(2000,lambda:remove_temp(temp,1))
+    return False
+
+
 class NeuralPlayback(QObject):
     status = Signal(str)
     completed = Signal(bool)
@@ -57,8 +70,6 @@ class NeuralPlayback(QObject):
         if self.process.state()!=QProcess.ProcessState.NotRunning:
             self.process.kill(); self.process.waitForFinished(1500)
         self.player.stop(); self.player.setSource(QUrl())
-        if self.temp:
-            try:self.temp.cleanup()
-            except OSError: pass  # OS/media handle may briefly retain generated output
+        if self.temp:remove_temp(self.temp)
         self.temp=None; self.path=None
         if was_active:self.completed.emit(success)
