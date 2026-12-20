@@ -37,6 +37,13 @@ with `GGML_VK_VISIBLE_DEVICES`. Settings > Hardware has the "AI on its own GPU" 
 
 ## Open work
 
+000. **Public-release prep (2026-12-20, branch `claude/release-licence-audit`).** `scripts/licence_audit.py` audits the
+    bundled dependency closure and writes `licenses/THIRD-PARTY-NOTICES.txt` (Windows build runs it before PyInstaller;
+    `--strict` is the public-release gate and fails while phonemizer/espeakng-loader are bundled). The build now leaves
+    out PyAV (FFmpeg linked with GPL x264/x265; `voice.whisper_model_class` stubs it) and NVIDIA's `cudnn64_9.dll`. The
+    installer shows `installer/INSTALL-NOTICE.txt` first (CIG terms section 4) and installs the licences. Findings and
+    open owner decisions (Kokoro G2P option, a licence for Nexus itself, StarStrings vs CIG "no game file changes") are
+    in [`THIRD-PARTY-LICENCES.md`](THIRD-PARTY-LICENCES.md). Not yet built on Windows.
 000. **Faster answers (owner request 2026-12-20, branch `claude/faster-chat-answers`).** Measured on the owner's PC (Ollama 0.40.25, qwen2.5:14b, Light, `scripts/measure_chat_latency.ps1`): Ollama loads a model warmed with no options at ctx 8192, so the first 4096-context chat reloaded it (~9.8 s of the 14 s); any later num_ctx switch reloads again. With a steady context a 725-token prompt takes 1.4 to 2.2 s fresh, ~30 ms when repeated, and replies stream at ~29 tok/s. Fixes: `lifecycle(num_ctx=)` for `warm_model` and the Diagnostics load button, the self-test load uses the chat context, `action_intent.model_pick` keeps the answer's context, `sprint.model_evidence` caps planning at `PLAN_PREDICT` (160). Typed replies stream into `BoundedOutput` (`beginLive`/`appendLive`/`endLive`, negative `live_token`) and, with Speak replies + Kokoro, into the same `SentenceStream` path as voice (`Window.typed_speech_stream`). Written replies get `core.WRITTEN_LEAD` (answer first). Self-test now reports first-words time and load/prompt/writing split. Still possible: the Resource guard (adaptive) can switch profiles and so context sizes, which reloads the model.
 000. **Proactive tips phase 2 (owner request 2026-12-20, not yet live-tested).** `anticipation.py` adds landing approach
     callouts (gear up, sink rate, fast; units from SDK proto comments, unmeasured), an idle nudge after 15 quiet minutes,

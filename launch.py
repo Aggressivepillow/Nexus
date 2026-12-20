@@ -28,6 +28,10 @@ def launch():
             editor=LoadoutEditor(window.kb,window)
             editor.close()
             assert diagnostic_report(window.kb)['database_ok']
+            import importlib.util
+            if importlib.util.find_spec('faster_whisper'):  # Windows build leaves out PyAV; the import must still work
+                from sc_copilot.voice import whisper_model_class
+                assert whisper_model_class().__name__=='WhisperModel'
             window.close(); app.processEvents()
         return 0
     from sc_copilot.desktop import main
