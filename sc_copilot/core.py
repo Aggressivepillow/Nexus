@@ -101,6 +101,10 @@ def validate_local_model(model):
 
 THINKING_ONLY='Model used its reply budget on reasoning'
 DEDICATED_KEEP_ALIVE='30m'
+# Voice replies (wake word / follow-up): capped length and a speech-first style. Text output keeps the same reply.
+SPOKEN_PREDICT=220
+SPOKEN_STYLE=('This reply is read aloud to a pilot who is flying: start with the direct answer in one short sentence, '
+              'then at most two more short sentences. Plain spoken words; no lists, tables, headings or Markdown.')
 THINK_BLOCK=re.compile(r'\A\s*<think>.*?(?:</think>|\Z)',re.S)
 
 
@@ -133,7 +137,7 @@ class Ollama:
         return provider
     def chat(self, messages):
         return self._chat(messages)
-    def _chat(self, messages, cancel=None, progress=None):
+    def _chat(self, messages, cancel=None, progress=None, on_text=None):
         self.last_metrics=None
         ctx, predict, keep = self.performance
         if not ctx: raise OSError('Knowledge-only mode')
@@ -147,7 +151,7 @@ class Ollama:
         with opener.open(req, timeout=180) as response:
             if cancel is not None:
                 from .streaming import read_stream
-                content,payload=read_stream(response,cancel,progress)
+                content,payload=read_stream(response,cancel,progress,on_text)
                 from .inference_metrics import parse_metrics
                 self.last_metrics=parse_metrics(payload)
                 return content
@@ -386,7 +390,7 @@ def citation_warning(text,allowed):
     return 'Citation warning: model referenced unavailable evidence '+', '.join(f'[{i}]' for i in sorted(invalid)[:20])+'. Do not rely on those references.'
 
 
-def answer(question, knowledge, provider, context='', *, situation='', heads_up=(), resource_monitor=None,voice_followup=False,voice_reference=None,inference_session=None,cancel=None,progress=None):
+def answer(question, knowledge, provider, context='', *, situation='', heads_up=(), resource_monitor=None,voice_followup=False,voice_reference=None,inference_session=None,cancel=None,progress=None,spoken=False,on_text=None,on_metrics=None):
     from time import perf_counter
     started=perf_counter()
     timing_ticket=inference_session.ticket() if inference_session is not None else None
@@ -451,6 +455,10 @@ def answer(question, knowledge, provider, context='', *, situation='', heads_up=
             adaptive_notice=f'Resource guard: {selected} → {effective} for this request ({reason}).'
             provider=None if effective=='offline' else Ollama(provider.model,effective)
     if isinstance(provider,Ollama):provider=provider.configured(profile)
+    if isinstance(provider,Ollama) and spoken:
+        # Read aloud mid-flight: a short reply starts sooner and finishes sooner.
+        from copy import copy
+        provider=copy(provider);provider.performance=(provider.performance[0],min(provider.performance[1],SPOKEN_PREDICT),provider.performance[2])
     if isinstance(provider,Ollama) and profile.get('ai_gpu')=='dedicated' and not managed_notice:
         # Its own GPU: keep the model loaded between questions instead of reloading it each time.
         from copy import copy
@@ -517,6 +525,7 @@ def answer(question, knowledge, provider, context='', *, situation='', heads_up=
     if profile.get('explore')=='on': messages[0]['content'] += ' Explore mode: use tentative rumor framing for sourced leads, explicitly distinguish unknowns; never invent secrets or discoveries.'
     traits = {k:profile[k] for k in ('formality','humor','verbosity','confidence','role') if k in profile}
     messages[0]['content'] += ' '+{'low':'Keep the written response concise; prioritize essential findings and material uncertainty.','medium':'Use balanced explanations and practical next steps.','high':'Provide detailed written explanations, assumptions, evidence limitations and practical context within the output budget.'}.get(profile.get('verbosity'),'Use balanced explanations and practical next steps.')
+    if spoken:messages[0]['content'] += ' '+SPOKEN_STYLE
     if situation:messages[0]['content'] += ' The player situation line is current context: use it when relevant without being asked. If it lists a Heads-up the question does not cover, end with one short line about it.'
     if traits: messages[0]['content'] += ' Presentation preferences only (confidence never changes evidence certainty): '+json.dumps(traits)
     prior=relevant_history(knowledge,question) if provider is not None and profile.get('memory')=='on' and profile.get('private')!='on' and not voice_followup else []
@@ -574,7 +583,7 @@ def answer(question, knowledge, provider, context='', *, situation='', heads_up=
         try:
             from .streaming import GenerationCancelled
             if cancel is not None and cancel.is_set():raise GenerationCancelled()
-            result = provider._chat(messages,cancel,progress) if cancel is not None and isinstance(provider,Ollama) else provider.chat(messages)
+            result = provider._chat(messages,cancel,progress,on_text) if cancel is not None and isinstance(provider,Ollama) else provider.chat(messages)
             if cancel is not None and cancel.is_set():raise GenerationCancelled()
             completed=isinstance(result,str) and bool(result.strip()) and len(result)<=MAX_MODEL_CHARS
         finally:
@@ -587,6 +596,7 @@ def answer(question, knowledge, provider, context='', *, situation='', heads_up=
                                                  (ended-started)*1000,provider.last_metrics if completed else None)
                 except (ValueError,TypeError,OSError,sqlite3.Error):
                     pass
+        if on_metrics is not None and isinstance(provider,Ollama) and completed:on_metrics(provider.last_metrics)
         if not isinstance(result,str) or len(result)>MAX_MODEL_CHARS or not result.strip(): raise ValueError('Empty or oversized model response')
         allowed={i for i in used if type(i) is int} if isinstance(provider,Ollama) else set(range(1,len(hits)+1))
         # Source URLs belong to the application-generated evidence footer.

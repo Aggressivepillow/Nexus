@@ -13,6 +13,11 @@ DEFAULTS['voice_command_keys']={}
 DEFAULTS['copilot_on_launch']=True
 # Owner request 2026-12-19: fetch base.en at launch when no Whisper folder is set (whisper_setup, SHA-256 pinned).
 DEFAULTS['whisper_auto_download']=True
+# Natural local voice and hands-free end of speech (2026-12-20). Kokoro needs its files (Settings > Voice download);
+# without them speech falls back to Piper or the Windows voice.
+DEFAULTS['kokoro_enabled']=True
+DEFAULTS['kokoro_voice']='af_heart'
+DEFAULTS['endpoint_ms']=700          # stop listening after this pause; 0 keeps the fixed 8 s capture
 VOICE_ON=('speak_replies','speak_alerts','copilot_on_launch')
 DEFAULTS.update({'piper_'+name:'' for name in ('abathur','cyberpunk','casual','engineer','veteran','netrunner')})
 
@@ -28,6 +33,10 @@ def validate(raw):
             if key=='volume' and not 0<=val<=100: continue
             if key=='overlay_opacity' and not 30<=val<=100:continue
             if key=='ui_font_size' and not 13<=val<=22:continue
+            if key=='endpoint_ms' and not (val==0 or 300<=val<=2000):continue
+            if key=='kokoro_voice':
+                from .kokoro_voice import VOICES
+                if val not in VOICES:continue
             result[key]=validate_mappings(val) if key=='voice_command_keys' else val
     return result
 

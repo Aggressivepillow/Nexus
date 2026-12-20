@@ -1,3 +1,5 @@
 -r requirements.txt
 sounddevice>=0.5,<1
 faster-whisper>=1.1,<2
+# Natural local voice (Kokoro-82M on the CPU via onnxruntime, which faster-whisper already needs).
+kokoro-onnx>=0.6,<0.7
