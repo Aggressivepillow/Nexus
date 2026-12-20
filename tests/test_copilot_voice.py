@@ -59,3 +59,34 @@ class RouteTests(unittest.TestCase):
 
 
 if __name__=='__main__':unittest.main()
+
+
+class WakeCommandTests(unittest.TestCase):
+    """Words after the wake phrase that go to local co-pilot handlers instead of the strict question filter."""
+    def test_advertised_copilot_phrases_are_accepted(self):
+        from sc_copilot.copilot_voice import wake_command
+        cases={'Status report.':'status','How is my fuel?':'status','Tell me a rumor about Lorville.':'shortcut',
+               'Session recap':'shortcut','What should I do next?':'shortcut','Turn on the lights.':'instruction',
+               'Toggle landing gear':'instruction','Lower the gear':'instruction','Confirm action':'confirm','cancel action':'confirm',
+               'remind me in 20 minutes to check my refinery':'reminder'}
+        for text,kind in cases.items():
+            with self.subTest(text=text):self.assertEqual(wake_command(text),kind)
+
+    def test_bound_phrase_is_an_action(self):
+        from sc_copilot.copilot_voice import wake_command
+        from sc_copilot.official_telemetry import Action
+        catalog=(Action('v_toggle_landing_system','vehicle',False),)
+        self.assertEqual(wake_command('deploy gear',catalog=catalog,bindings={'deploy gear':'v_toggle_landing_system'}),'action')
+
+    def test_chatter_and_bad_input_are_not_commands(self):
+        from sc_copilot.copilot_voice import wake_command
+        for text in ('I like pizza','hello there','',None,'x'*300,'what fuel does a Cutlass use'):
+            with self.subTest(text=text):self.assertIsNone(wake_command(text))
+
+    def test_uncertain_speech_never_confirms_or_changes_reminders(self):
+        from sc_copilot.copilot_voice import wake_command
+        warn=('low confidence',)
+        self.assertEqual(wake_command('status report',warn),'status')
+        self.assertEqual(wake_command('turn on the lights',warn),'instruction')   # still only a proposal
+        for text in ('confirm action','cancel action','clear reminders','remind me in 5 minutes to eat'):
+            with self.subTest(text=text):self.assertIsNone(wake_command(text,warn))

@@ -154,6 +154,7 @@ def parse(text,catalog,bindings):
         name=bindings[phrase];hold=0
     else:return None
     if blocked(name):return 'refuse','Not a valid game action id. Use /actions to list what the game offers.'
+    if not by_name:return 'refuse','Nexus has no game action list yet. It loads when telemetry connects with Game Telemetry Actions on; or use /actions.'
     if name not in by_name:return 'refuse',f'The game is not offering {name} right now. Connect telemetry with actions enabled, then use /actions.'
     if hold and not by_name[name].holdable:return 'refuse','The game does not allow holding this action.'
     if hold>10000:return 'refuse','Hold must be 10000 ms or less.'

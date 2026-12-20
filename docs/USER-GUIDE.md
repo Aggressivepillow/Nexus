@@ -55,7 +55,13 @@ What you can say or type:
 
 **Situation awareness.** Every AI answer, typed or spoken, also gets one short line about where you are right now, without you mentioning it: ship and shields, hull and fuel, location and jurisdiction, CrimeStat, quantum travel, the tracked contract with time left, balance, lit warning lights and the ships saved in your hangar. Urgent items (fuel, hull or shields below your HUD limits, CrimeStat, a contract with 10 minutes or less, warning lights) are added as a "Heads-up" at the end of the answer if the AI didn't already mention them. In the Light profile this line is kept to about 360 characters so it fits the small model's budget. It uses only telemetry and records already on this PC.
 
-Tested: the phrase matching, status answers and mode switch run in automated tests with synthetic telemetry. Not tested: a real microphone, the wake word or speech in a live game session.
+**What happens after the wake phrase (0.8.8).** The phrases above are answered by Nexus itself, so they work even though they are not questions. Other speech is sent to the AI only when it is a clear question ("how", "what", "where" and so on). If Nexus hears you but does not send what you said, the output says what it heard and why (not a question, uncertain recognition, or voice hints turned on). "Confirm action" and reminder changes are never accepted from uncertain speech.
+
+**Spoken alerts in co-pilot mode.** While Nexus is only waiting for the wake phrase, an alert or reply pauses the listener, speaks, and listening resumes afterwards. Alerts still wait while you are speaking, while Nexus is transcribing, and during a follow-up question.
+
+**Game actions load on connect.** When telemetry starts receiving frames, Nexus asks the game once for its action list, so "turn on the lights" or "toggle landing gear" work without typing `/actions` first. This only reads the list; every action is still proposed and sent only after "confirm action".
+
+Tested: the phrase matching, the wake-to-answer hand-off, alert admission, status answers and mode switch run in automated tests with synthetic telemetry. Not tested: a real microphone, the wake word or speech in a live game session.
 
 ## Common tasks
 

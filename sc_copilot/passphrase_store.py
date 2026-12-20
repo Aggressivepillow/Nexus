@@ -66,6 +66,8 @@ def load(data_dir: Path) -> str | None:
     if not path.is_file():
         return None
     try:
+        if path.stat().st_size > 4096:
+            return None   # bounded read: a DPAPI blob for a 128-character passphrase is far smaller
         protected = path.read_bytes()
         return unprotect(protected).decode('utf-8')
     except (OSError, UnicodeDecodeError):

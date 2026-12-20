@@ -200,7 +200,7 @@ class Window(QWidget):
         self.live_state=LiveState(recorder=self.bug_recorder,session=self.session_tracker);self.live_worker=None;self.live_stop=None
         # Official CIG telemetry: passphrase in memory only, never saved or logged.
         from .game_actions import Gate,load_bindings
-        self.telemetry_passphrase=None;self.action_gate=Gate();self.action_catalog=();self.action_worker=None
+        self.telemetry_passphrase=None;self.action_gate=Gate();self.action_catalog=();self.action_worker=None;self.actions_auto_tried=False
         self.self_test_worker=None;self.whisper_worker=None;self.whisper_cancel=None
         self.action_bindings=load_bindings()
         self.live_timer=QTimer(self);self.live_timer.setInterval(1000);self.live_timer.timeout.connect(self.refresh_live_status)
@@ -1391,13 +1391,27 @@ class Window(QWidget):
 
     def ask_telemetry_passphrase(self):
         from .official_telemetry import valid_passphrase
+        from . import passphrase_store
         if self.telemetry_passphrase:return self.telemetry_passphrase
-        text,ok=QInputDialog.getText(self,'Game Telemetry Passphrase','Paste the Game Telemetry Passphrase from Star Citizen (Options). Kept in memory only:',QLineEdit.EchoMode.Password)
+        # Owner decision 2026-12-20: remembered across sessions, encrypted with Windows DPAPI for this user only.
+        stored=passphrase_store.load(DATA)
+        if stored and valid_passphrase(stored):
+            self.telemetry_passphrase=stored;return stored
+        text,ok=QInputDialog.getText(self,'Game Telemetry Passphrase','Paste the Game Telemetry Passphrase from Star Citizen (Options). '
+                                     'Saved encrypted for your Windows account; Operations > Forget stored passphrase removes it:',QLineEdit.EchoMode.Password)
         text=text.strip() if ok else ''
         if not valid_passphrase(text):
             if ok:self.live_status.setText('That is not a valid passphrase (1 to 128 printable characters).')
             return None
+        try:passphrase_store.save(DATA,text)
+        except (OSError,ValueError):pass   # not Windows or DPAPI refused: kept in memory for this session only
         self.telemetry_passphrase=text;return text
+    def drop_rejected_passphrase(self):
+        """The game rejected the passphrase: never retry it, in memory or on disk."""
+        from . import passphrase_store
+        self.telemetry_passphrase=None
+        try:passphrase_store.forget(DATA)
+        except OSError:pass
 
     def forget_telemetry_passphrase(self):
         from . import passphrase_store
@@ -1418,7 +1432,7 @@ class Window(QWidget):
                                   gameplay_events=self.gameplay_events.isChecked(),combat_alerts=self.combat_alerts.isChecked(),travel_alerts=self.travel_alerts.isChecked(),
                                   recorder=self.bug_recorder,session=self.session_tracker)
         history=History(self.kb) if self.live_record.isChecked() and not self.private_conversation.isChecked() else None
-        stop=threading.Event();state=self.live_state;self.telemetry_failure=None
+        stop=threading.Event();state=self.live_state;self.telemetry_failure=None;self.actions_auto_tried=False
         def work():
             result=monitor(passphrase,stop,state,history=history)
             if 'rejected the passphrase' in result:self.telemetry_failure=result
@@ -1430,7 +1444,7 @@ class Window(QWidget):
 
     def telemetry_finished(self,text):
         # A rejected passphrase must be pasted again; a stale one is never retried.
-        if 'rejected the passphrase' in text:self.telemetry_passphrase=None
+        if 'rejected the passphrase' in text:self.drop_rejected_passphrase()
 
     def timed_reminder_command(self,text):
         """Typed or spoken reminder requests (set, list, cancel, clear). Returns a reply, or None if not about reminders."""
@@ -1454,7 +1468,7 @@ class Window(QWidget):
         # The player asked for these, so the 30 s notice cooldown and a draft in the box don't block them,
         # but they never talk over a recording, a transcription, a live conversation or other speech.
         from .notice_policy import may_speak
-        listening_only=self.wake_armed and self.recorder.stream is None and not self.wake_capture and self.wake_trial is None
+        listening_only=self.wake_listening_only()
         if not may_speak(enabled=True,visible=True,busy=False,recording=self.recorder.stream is not None,
                          transcribing=self.voice_worker is not None,wake=self.wake_armed and not listening_only,
                          conversation=self.followup_pending or self.background_capture,
@@ -1585,13 +1599,28 @@ class Window(QWidget):
             return catalog_report(catalog)
         self.start_action_worker(work)
 
-    def start_action_worker(self,work):
+    def auto_list_actions(self):
+        """Read-only and once per connection: fetch the game's action list when frames first arrive, so spoken and typed
+        actions work without a manual /actions. Lists only; every action is still proposed and confirmed one at a time."""
+        if self.closing or self.action_catalog or self.action_worker is not None or self.actions_auto_tried or not self.telemetry_passphrase:return
+        if self.live_state.snapshot()[0]!='Receiving frames':return
+        self.actions_auto_tried=True;passphrase=self.telemetry_passphrase
+        from .official_telemetry import list_actions
+        from .game_actions import allowed_actions
+        def work():
+            try:catalog=list_actions(passphrase)
+            except ConnectionError as exc:return 'ERROR\nCould not load the game action list: '+str(exc)+' Say "list game actions" or type /actions to retry.'
+            self.action_catalog=catalog
+            if not catalog:return 'The game listed no actions. Set Game Telemetry Actions to Yes in the game options, then type /actions.'
+            return f'Game actions ready: {len(allowed_actions(catalog))} listed by the game. Say one (for example "landing gear down"), then "confirm action".'
+        self.start_action_worker(work,switch=False)
+    def start_action_worker(self,work,switch=True):
         self.action_worker=Worker(work)
         def finished(text):
-            self.tabs.setCurrentIndex(0)
+            if switch:self.tabs.setCurrentIndex(0)
             if text.startswith('ERROR\n'):
                 text=text[6:]
-                if 'rejected the passphrase' in text:self.telemetry_passphrase=None
+                if 'rejected the passphrase' in text:self.drop_rejected_passphrase()
             self.output.appendPlainText(text)
         self.action_worker.done.connect(finished)
         self.action_worker.finished.connect(self.action_worker_done)
@@ -1650,6 +1679,7 @@ class Window(QWidget):
             return
         self.refresh_observation_overlay()
         if not self.live_stop.is_set():
+            self.auto_list_actions()
             self.finish_game_session(self.session_tracker.check())   # Log-off: the game stopped sending frames.
             from .activity_advisor import event_advice
             receipts=self.live_state.drain_gameplay_events()
@@ -3076,6 +3106,7 @@ class Window(QWidget):
         except (ValueError,TypeError):
             self.disarm_conversation();self.voice_status.setText('Invalid recognition result; please retry.');return
         if not text:
+            if self.background_capture and self.background_origin=='wake':self.output.appendPlainText('Wake phrase heard, but no question followed within 8 seconds.')
             self.background_capture=False;self.background_origin=None;self.followup_capture_question=None
             self.voice_status.setText('No speech detected.'); return
         auto=auto and not warnings
@@ -3085,20 +3116,23 @@ class Window(QWidget):
             assisted=self.transcription_hints or self.transcription_rules or self.transcription_learning or self.transcription_adaptive
             from .voice_followup import question_allowed
             allowed=question_allowed(text,warnings,assisted=assisted) if origin=='followup' else background_allowed(text,warnings,assisted=assisted)
-            # Always-on wake fix: status / copilot questions from a wake detection are submitted even if the general background filter is strict.
+            # Co-pilot phrases ("tell me a rumor", "landing gear down", "status report") are not questions, so the strict
+            # filter above drops them. They go to the deterministic local handlers instead; actions stay proposals.
             if origin=='wake' and self.background_authorized(origin):
-                from .copilot_voice import status_answer
-                status,values,fresh=self.live_state.snapshot()
-                connected=self.live_worker is not None and self.live_stop is not None and not self.live_stop.is_set()
-                if not connected:fresh,values=False,{}
-                status_text=status_answer(text,values,fresh,status if connected else 'telemetry not connected')
-                if status_text is not None:
-                    self.background_pending=(text.strip(),origin);self.voice_status.setText('Wake phrase recognized; answering from telemetry.');return
+                from .copilot_voice import wake_command
+                if wake_command(text,warnings,catalog=self.action_catalog,bindings=self.action_bindings) is not None:
+                    self.background_pending=(text.strip(),origin);self.voice_status.setText('Wake phrase recognized; answering.');return
             if self.background_authorized(origin) and allowed:
                 self.background_pending=(text.strip(),origin);self.voice_status.setText('Background voice recognized; submitting after transcription.')
             else:
                 self.followup_capture_question=None
-                self.voice_status.setText('Background voice discarded: uncertain, assisted or unsupported recognition. Try again.')
+                reason=('recognition was uncertain ('+', '.join(warnings)+')' if warnings else
+                        'voice hints, corrections or mic gain are on, which need a typed review' if assisted else
+                        'it is not a question or a co-pilot command' if self.background_authorized(origin) else 'hands-free listening had ended')
+                self.voice_status.setText('Voice not sent: '+reason+'.')
+                # The status line is overwritten when the listener re-arms, so the reason also goes to the output.
+                self.output.appendPlainText(f'Heard "{text.strip()[:120]}" but did not send it: {reason}. '
+                                            'Ask a question ("how is my fuel?") or a co-pilot phrase ("status report", "tell me a rumor about Lorville").')
             return
         if not self.isVisible():return
         if auto_allowed(text,self.question.text(),armed=auto,visible=True,busy=self.worker is not None):
@@ -3192,9 +3226,18 @@ class Window(QWidget):
                 routed=self.copilot_route(text,'voice')
                 # Voice shortcuts map only to deterministic local commands (briefing, rumor, explore mode); no model call.
                 if routed is not None:action_reply=answer(routed[1],self.kb,None,self.current_context()) if routed[0]=='ask' else routed[1]
+            if action_reply is None and not self.action_catalog:
+                from .action_intent import instruction
+                if instruction(text) is not None:
+                    action_reply=('I do not have the game action list yet. Connect game telemetry with Game Telemetry Actions on, '
+                                  'or say "list game actions", then ask again. Nothing was sent.')
             if action_reply is not None:
                 self.output.appendPlainText('Voice command: '+text+'\n'+action_reply);self.speak(action_reply);return
-        if self.closing or not self.background_authorized(origin) or self.worker is not None or self.question.text().strip() or not background_allowed(text,(),assisted=False):return
+        if self.closing or not self.background_authorized(origin):return
+        if self.worker is not None or self.question.text().strip() or not background_allowed(text,(),assisted=False):
+            why=('another answer is still running' if self.worker is not None else 'there is a draft in the question box' if self.question.text().strip()
+                 else 'it is not a question or a co-pilot command')
+            self.output.appendPlainText(f'Heard "{text.strip()[:120]}" but did not send it: {why}.');return
         keys={phrase:field.text() for phrase,field in self.voice_command_keys.items()}
         result=self.hud_command(text) if origin!='followup' else None
         if result is None and origin!='followup':result=preview(text,keys)
@@ -3234,6 +3277,8 @@ class Window(QWidget):
         return True
     def speak(self,text,persona=None,sequence=False,followup=False,followup_question=None):
         if self.closing:return
+        # Speech and microphone never overlap: pause a listener that is only waiting for the phrase.
+        if self.wake_listening_only() and not self.stop_wake():return
         if self.wake_armed or self.wake.state()!=QProcess.ProcessState.NotRunning or self.recorder.stream is not None or (self.voice_worker and self.voice_worker.isRunning()):return
         if not self.stop_speech(preserve_queue=sequence):return
         self.followup_question=followup_question if followup else None
@@ -3247,7 +3292,7 @@ class Window(QWidget):
                 self.neural.start(self.piper_executable.text(),model_for_persona(voices,persona or self.persona.currentText()),text,self.volume.value(),self.rate.value(),self.audio_output.currentData()); return
             program,args=speech_command(); self.speech_payload=speech_request(text,self.voice.text(),self.rate.value(),self.volume.value())
             if followup and text.strip() and self.volume.value()>0:self.followup_playback=('system',self.followup_generation)
-            self.speech.start(program,args)
+            self.speech_cancelled=False;self.speech.start(program,args)
         except Exception as exc:
             self.followup_playback=None;self.followup_question=None;self.voice_status.setText(str(exc))
     def send_speech(self):
@@ -3261,11 +3306,13 @@ class Window(QWidget):
         else:self.followup_question=None
     def speech_error(self,*_):
         self.complete_followup_playback('system',False)
-        self.voice_status.setText('Speech engine failed.')
+        if not getattr(self,'speech_cancelled',False):self.voice_status.setText('Speech engine failed.')
     def speech_finished(self,code,status):
         success=code==0 and status==QProcess.ExitStatus.NormalExit
         self.complete_followup_playback('system',success)
-        if not success:self.voice_status.setText('Speech failed; verify installed voice and audio device.')
+        cancelled=getattr(self,'speech_cancelled',False);self.speech_cancelled=False
+        # Nexus stopping its own speech (a newer reply, the microphone) is not a device failure.
+        if not success and not cancelled:self.voice_status.setText('Speech failed; verify installed voice and audio device.')
     def neural_speech_finished(self,success):
         self.complete_followup_playback('neural',success)
     def interrupt_voice_reply(self):
@@ -3276,7 +3323,7 @@ class Window(QWidget):
         if not preserve_queue:self.dialogue_queue.clear();self.dialogue_timer.stop()
         if self.neural: self.neural.stop()
         if self.speech.state()!=QProcess.ProcessState.NotRunning:
-            self.speech.kill(); self.speech.waitForFinished(1500)
+            self.speech_cancelled=True;self.speech.kill(); self.speech.waitForFinished(1500)
         return self.speech.state()==QProcess.ProcessState.NotRunning and (self.neural is None or self.neural.process.state()==QProcess.ProcessState.NotRunning)
     def toggle_overlay(self):
         self.voice_status.setText('Overlay removed from standalone companion.')
@@ -3770,11 +3817,19 @@ class Window(QWidget):
             self.output.appendPlainText('Local reminders (manual records):\n'+'\n'.join(fresh))
             if omitted:self.output.appendPlainText(f'{omitted} additional reminders omitted; review your records.')
             if self.can_speak_notice():self.speak(spoken_summary(fresh,omitted))
+    def wake_listening_only(self):
+        """The wake listener is only waiting for the phrase: nothing is being recorded, transcribed or tested."""
+        return self.wake_armed and self.recorder.stream is None and not self.wake_capture and self.wake_trial is None and self.voice_worker is None
+    def conversation_busy(self):
+        """A spoken exchange is in progress. In co-pilot mode the listening window is always open, so only an actual
+        capture or a pending follow-up counts; otherwise the whole hands-free window does (unchanged)."""
+        if self.copilot_saved is not None:return bool(self.followup_pending or self.background_capture or self.wake_capture)
+        return self.conversation_deadline>time.monotonic()
     def can_speak_notice(self):
         return self.notice_speech_gate.admit(time.monotonic(),enabled=self.speak_alerts.isChecked(),visible=self.isVisible() or (self.tray is not None and self.tray_alerts.isChecked()),
                          busy=self.worker is not None,recording=self.recorder.stream is not None,
-                         transcribing=self.voice_worker is not None,wake=self.wake_armed,
-                         conversation=self.conversation_deadline>time.monotonic(),
+                         transcribing=self.voice_worker is not None,wake=self.wake_armed and not self.wake_listening_only(),
+                         conversation=self.conversation_busy(),
                          speech=self.speech.state()!=QProcess.ProcessState.NotRunning or bool(self.neural and self.neural.active),
                          dialogue=bool(self.dialogue_queue),draft=bool(self.question.text().strip()))
     def show_alert(self,message):
