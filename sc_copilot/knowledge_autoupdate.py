@@ -113,7 +113,8 @@ def summary(result):
     """One short line for the chat output."""
     state, version = result['state'], result['version']
     if state == 'current':
-        return f'Knowledge base is up to date (Wiki game version {version}).'
+        return (f'Knowledge base is up to date with the Star Citizen Wiki (game data {version}, the newest version the Wiki '
+                'has published; it can lag a new patch by days and Nexus updates when it changes).')
     if state == 'updated':
         return f'Knowledge base checked: {_parts(result)} refreshed for Wiki game version {version}; only new or changed entries were written. Details in Diagnostics.'
     if state == 'partial':
