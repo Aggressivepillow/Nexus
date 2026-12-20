@@ -10,7 +10,7 @@ desktop companion for Star Citizen. It is a PySide6 (Qt) app backed by local SQL
 chat, optional faster-whisper / Windows System.Speech voice, and a set of deterministic offline advisors
 (ships, loadouts, missions, trade, fuel, inventory, crafting, etc.) driven by slash commands.
 
-Current scope is the **personal-only preview** (see `docs/PERSONAL-RELEASE-REVIEW.md`): peer sharing, network
+Current scope is the **personal-only preview** (always-on wake listening while co-pilot mode is active, owner decision 2026-12-20) (see `docs/PERSONAL-RELEASE-REVIEW.md`): peer sharing, network
 listeners, game endpoint probes, direct game telemetry, overlays and game input execution are retired. Do not
 reintroduce them without an explicit request. Decision (2026-12-18): the owner approved bringing back read-only telemetry plus
 user-confirmed voice/button game actions through CIG's official local telemetry API for 5.0 (gRPC `127.0.0.1:2942`, passphrase auth, rate-limited action API; acceptable
@@ -103,7 +103,7 @@ These are enforced by `scripts/source_security.py`, tests, or `docs/THREAT-MODEL
 - **No game input except confirmed official actions.** The app never sends keystrokes, never reads game memory and
   never injects overlays (`game_input_policy.py` is recognition only). The only path to the game is
   `game_actions.Gate` -> `official_telemetry.trigger`: one action per explicit user request plus a separate
-  confirmation, only actions the game lists (combat ids included since 2026-12-19), client rate limits. Never call
+  confirmation, only actions the game lists (combat/targeting/destructive ids allowed since 2026-12-19), client rate limits. Never call
   it from timers or telemetry handlers. The local model may only pick one id from the allowed list for the player's own
   instruction (`action_intent.model_pick`, origin `model`); that creates a proposal, never a confirmation or a send.
 - Official telemetry schema: regenerate `sc_copilot/official_schema.py` with `scripts/build_official_schema.py`
@@ -113,8 +113,10 @@ These are enforced by `scripts/source_security.py`, tests, or `docs/THREAT-MODEL
   happen only through explicit slash commands from the user.
 - **Network is opt-in and explicit** (e.g. `/prices` to UEX, knowledge updates). No background calls. Sole exception (owner decision 2026-12-19): when no Whisper folder is set, `Window.auto_whisper` fetches `base.en` at launch via `whisper_setup` (pinned SHA-256, Hugging Face hosts only); Settings > Voice can turn it off.
 - **Privacy:** don't log user data, raw `Game.log` lines, file paths, character handles, tokens or stack
-  traces (see `launch.py`, which records only the exception type). Respect private mode. Tokens are kept in
-  memory only. Keep reads bounded (size and line caps) and inputs validated.
+  traces (see `launch.py`, which records only the exception type). Respect private mode. The telemetry
+  passphrase may be stored encrypted with Windows DPAPI for the current user (owner decision 2026-12-20;
+  see `passphrase_store.py`); it is never written in plain text, logs or reports. Keep reads bounded
+  (size and line caps) and inputs validated.
 - Imported knowledge, provider responses, logs and model text are untrusted data. Validate, bound, and use
   transactions for writes.
 - Never commit runtime data, snapshots (`sc_absolute_complete_kb.json`), `*.sqlite*`, `.env`, model weights,
