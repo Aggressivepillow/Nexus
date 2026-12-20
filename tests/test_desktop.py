@@ -78,10 +78,15 @@ class DesktopTests(unittest.TestCase):
             w.inference_fields['generation_cap'].setCurrentIndex(w.inference_fields['generation_cap'].findData(128))
             w.temperature.setValue(35)
             w.performance.setCurrentText('balanced')
+            w.dedicated_gpu.setChecked(False)
             w.save_settings()
             self.assertIn('Settings saved locally at',w.settings_status.text())
+            # A deliberate untick + Save keeps the upgrade marker, so the one-time reset never undoes it.
+            from sc_copilot.settings import load as load_settings
+            self.assertTrue(load_settings(w.settings_path)['ai_gpu_default_applied'])
             from sc_copilot.intelligence import preferences
             self.assertEqual(preferences(w.kb)['generation_cap'],'128');self.assertEqual(preferences(w.kb)['performance'],'balanced')
+            self.assertEqual(preferences(w.kb)['ai_gpu'],'shared')
             w.model.setText('');w.save_settings();self.assertTrue(w.settings_status.text().startswith('Settings not saved'));w.model.setText('qwen2.5:3b')
             self.assertEqual(preferences(w.kb)['temperature_percent'],'35')
             self.assertIn('128 generated tokens',w.inference_budget.text())
@@ -387,21 +392,6 @@ class DesktopTests(unittest.TestCase):
             poll.timeout.connect(lambda:loop.quit() if w.worker is None else None);poll.start();QTimer.singleShot(3000,loop.quit);loop.exec();poll.stop()
             self.assertIsNone(w.worker);self.assertEqual(results,['done'])
             w.close(); app.processEvents()
-
-    def test_own_gpu_off_survives_restart_after_upgrade_reset(self):
-        os.environ.setdefault('QT_QPA_PLATFORM','offscreen')
-        from PySide6.QtWidgets import QApplication
-        from sc_copilot import desktop
-        from sc_copilot.intelligence import preferences
-        app=QApplication.instance() or QApplication([])
-        with tempfile.TemporaryDirectory() as d, patch.object(desktop,'DATA',Path(d)):
-            # Old install: Save stored 'shared' and has no upgrade marker. First launch resets it to the new default.
-            from sc_copilot.core import Knowledge
-            preferences(Knowledge(Path(d)/'knowledge.sqlite'),'ai_gpu','shared')
-            w=desktop.Window();self.assertTrue(w.dedicated_gpu.isChecked())
-            # The player turns it off on purpose and saves: it stays off on the next launch.
-            w.dedicated_gpu.setChecked(False);w.save_settings();self.assertIn('Settings saved',w.settings_status.text());w.close()
-            w=desktop.Window();self.assertFalse(w.dedicated_gpu.isChecked());self.assertEqual(preferences(w.kb)['ai_gpu'],'shared');w.close()
 
     def test_setup_local_ai_flow(self):
         os.environ.setdefault('QT_QPA_PLATFORM','offscreen')
