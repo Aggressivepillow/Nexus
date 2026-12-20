@@ -15,7 +15,7 @@ WEEK = 7 * DAY
 NOW = 100 * DAY
 
 
-def seed(kb, categories=auto.CORE):
+def seed(kb, categories=auto.CORE + ('blueprints_index',)):
     with kb.connect() as db:
         db.executemany("INSERT INTO records(category,name,body,source,version) VALUES (?,?,'fixture','test','v1')",
                        [(cat, f'{cat} {i}') for i, cat in enumerate(categories)])
@@ -73,7 +73,7 @@ class RunTests(unittest.TestCase):
                           discover=lambda: 'v1', acquire=acquire)
         self.assertEqual(calls, [('v1', TARGETS)])
         self.assertEqual((result['state'], result['game'], result['archive']), ('updated', True, True))
-        self.assertIn('missing ships, locations, missions', lines[0])
+        self.assertIn('missing ships, locations, missions', lines[1])   # lines[0]: version check, total 0%
         self.assertIn('game data and lore refreshed for Wiki game version v1', auto.summary(result))
 
     def test_current_knowledge_is_not_downloaded_again(self):
@@ -93,7 +93,7 @@ class RunTests(unittest.TestCase):
                           progress=lines.append, discover=lambda: 'v2', acquire=acquire)
         self.assertEqual(seen, [('v2', auto.GAME)])
         self.assertEqual((result['state'], result['game'], result['archive']), ('partial', True, False))
-        self.assertIn(f'{len(auto.GAME)} of {len(TARGETS)} categories', lines[0])
+        self.assertIn(f'{len(auto.GAME)} of {len(TARGETS)} categories', lines[1])
         self.assertIn('game data refreshed', auto.summary(result)); self.assertIn('2 of', auto.summary(result))
 
     def test_offline_keeps_knowledge_and_retries_next_launch(self):
@@ -145,7 +145,7 @@ class WindowTests(unittest.TestCase):
             self.assertTrue(w.knowledge_launch.isChecked())        # on by default
             calls = []
             def fake_run(kb, *, last, last_version, archive_last, cancel, progress):
-                calls.append((last, last_version, archive_last, cancel is not None)); progress('Updating knowledge base (missing ships)…')
+                calls.append((last, last_version, archive_last, cancel is not None)); progress('Updating knowledge base (missing ships)…'); progress('[2/5] ships: ok (total 40% complete)')
                 return dict(state='updated', version='v9', game=True, archive=True,
                             report='Knowledge update (missing ships):\n' + report(5, 0, 5))
             with patch.object(auto, 'run', fake_run):
@@ -158,6 +158,11 @@ class WindowTests(unittest.TestCase):
             self.assertGreater(w.sync_number('launch_last'), 0); self.assertGreater(w.sync_number('launch_archive_last'), 0)
             self.assertIn('refreshed for Wiki game version v9', w.output.toPlainText())
             self.assertIn('runs in the background', w.output.toPlainText())
+            self.assertEqual(w.knowledge_progress.value(), 40)                   # total % bar in Diagnostics
+            self.assertTrue(w.knowledge_progress.isHidden())                     # hidden again when the run ends
+            w.show_knowledge_progress(55, 'Automatic knowledge sync, checking ships')
+            self.assertFalse(w.knowledge_progress.isHidden()); self.assertIn('total %p% complete', w.knowledge_progress.format())
+            w.hide_knowledge_progress()
             w.knowledge_launch.setChecked(False)
             self.assertEqual(w.knowledge_sync_settings.value('launch_update'), 'no')
             with patch.object(auto, 'run', side_effect=AssertionError('no update')):

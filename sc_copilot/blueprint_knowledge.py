@@ -4,10 +4,18 @@ import math
 from .exploration import label,patch
 from .location_intelligence import name,text
 
+def fallback_name(record):
+    """A few Wiki blueprints (3 of 1,634 for 4.10.3) have no output name; one such record used to fail the whole
+    blueprint download. Name them from the output class or blueprint key instead, e.g. BP_CRAFT_RADR_RSI_S04_Polaris."""
+    output=record.get('output') if isinstance(record.get('output'),dict) else {}
+    raw=text(record.get('output_name')) or text(record.get('key')) or text(output.get('class')) or text(record.get('output_class'))
+    raw=raw[9:] if raw.upper().startswith('BP_CRAFT_') else raw
+    return text(raw.replace('_',' '))
+
 def normalize(record):
     if not isinstance(record,dict):raise ValueError('Invalid blueprint.')
     output=record.get('output')
-    title=name(output) or text(record.get('name'))
+    title=name(output) or text(record.get('name')) or fallback_name(record)
     if not title or not isinstance(record.get('uuid'),str) or not record['uuid'].strip():raise ValueError('Missing blueprint identity or output name.')
     for key in ('ingredients','dismantle_returns','missions','unlocking_missions','tiers'):
         if key in record and record[key] is not None and (not isinstance(record[key],list) or len(record[key])>500):
@@ -19,7 +27,7 @@ def relation(item):
     title=name(item.get('commodity')) or name(item.get('resource')) or name(item.get('item')) or name(item.get('mission')) or name(item)
     # Do not infer units from the numeric field.
     parts=[title or 'unnamed recorded relationship']
-    for key in ('quantity','amount','unit','quality','tier'):
+    for key in ('kind','quantity','quantity_scu','amount','unit','quality','tier'):
         v=item.get(key)
         if type(v) in (int,float) and math.isfinite(v):parts.append(f'{key}: {v:g}')
         elif text(v):parts.append(f'{key}: {v}')
@@ -42,13 +50,25 @@ def matching_records(kb,version,item):
             rows.append((title,r,source,bool(tags)))
     return rows
 
-def report(kb,version,item):
+def newest_version(kb,item):
+    """The most recently stored game version that has a blueprint named item, or None."""
+    item=label(item)
+    with kb.connect() as db:
+        row=db.execute("SELECT version FROM records WHERE category='blueprints_index' AND lower(name)=lower(?) AND version NOT IN ('','Unknown') ORDER BY rowid DESC LIMIT 1",(item,)).fetchone()
+    return row[0] if row else None
+
+def report(kb,version,item=None):
+    """report(kb, version, item), or report(kb, item) for the newest stored game version of that blueprint."""
+    if item is None:
+        item=version;version=newest_version(kb,item)
+        if version is None:return f'No local blueprint named {label(item)}. Blueprints download with the knowledge base (Diagnostics); check the exact crafted item name. No recipe inferred.'
     rows=matching_records(kb,version,item)
     lines=[f'{len(rows)} matching local blueprint records for {item}; requested patch {version}.']
     for title,r,source,confirmed in rows[:10]:
         lines.append(f'{title} | UUID {str(r.get("uuid","unknown"))[:100]} | source: {source[:160]} | '+('returned exact-version tag' if confirmed else 'requested version only; unverified'))
         t=r.get('craft_time_seconds')
         if type(t) in (int,float) and math.isfinite(t) and t>=0:lines.append(f'Recorded craft time: {t:g} seconds.')
+        if type(r.get('is_available_by_default')) is bool:lines.append('Available by default: '+('yes' if r['is_available_by_default'] else 'no, must be unlocked')+'.')
         for field in ('ingredients','dismantle_returns','missions','unlocking_missions','tiers'):
             values=r.get(field)
             lines.append(field.replace('_',' ').title()+':')
