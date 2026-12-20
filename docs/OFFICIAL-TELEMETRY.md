@@ -9,8 +9,8 @@ for the SDK 5.0.4 schema. Nexus is an unofficial fan project, and CIG/RSI have n
 | Part | Behaviour |
 |---|---|
 | Transport | gRPC (plaintext HTTP/2, the only kind CIG offers) to the fixed address `127.0.0.1:2942`. No proxy, no other host. |
-| Auth | `authorization: Bearer <passphrase>` on each call. The passphrase is typed into a password field, kept in memory only, never saved or logged, and forgotten when the game rejects it or Nexus closes. |
-| Stream | `TelemetryStream` frames (about 20 a second). Repeated frames are dropped. If the sequence stalls for 3 s, the state is marked frozen. Advisors get at most 4 frames a second. The connection retries with backoff (1 s to 15 s) while the game is unreachable. A rejected passphrase stops it. |
+| Auth | `authorization: Bearer <passphrase>` on each call. The passphrase is pasted into a password field (asked once at launch when none is stored), saved encrypted with Windows DPAPI for your account, never logged, and forgotten when the game rejects it; Nexus then asks for the current one (Cancel stops). |
+| Stream | `TelemetryStream` frames (about 20 a second). Repeated frames are dropped. If the sequence stalls for 3 s, the state is marked frozen. Advisors get at most 4 frames a second. The connection retries with backoff (1 s to 15 s) while the game is unreachable. A rejected passphrase stops it, and Nexus asks for the new one. |
 | Alerts | The existing session trackers, now selectable before you connect: shield/hull change, low fuel, engineering warning panel (power, weapons, thrusters, shields, cooling, quantum, radar, proximity, **incoming hit**, **incoming missile**), atmosphere/survival, gameplay events (spawn, death, seat entry/exit, respawn, downed), and optional local history. |
 | Combat watch | Opt-in. Treats incoming-hit or missile lights, or a fast shield or hull loss (10 shield points in 3 s), as an engagement on your own ship. Speaks "Missile warning" with the flares and chaff the game reports, calls out a weak shield face (25% or lower with another face 40 points stronger: "Turn your front side toward the threat"), and after 30 s without warnings or losses announces the end of the engagement and posts an after-action summary (duration, lowest shields and hull, hull lost, warning-light onsets, countermeasures used, weakest faces) with a post-combat systems check (repair, shield recovery, countermeasure restock, warning lights still on, fuel). **Review combat watch and after-action** shows the session's engagements. When telemetry stops, the session debrief lists every engagement and measured quantum jump, and speaks a one-line summary. Session only; it never sends anything to the game. |
 | Situation | **Review current location, quantum travel and contract** shows the star-map location and jurisdiction, armistice zone, CrimeStat, quantum travel destination, ETA and distance, and the tracked contract's title, next objective, objectives done and time left. It also looks the contract up in the knowledge base (by contract id, then title and giver) and shows reward, reputation, chain or one-time flags and typical time, warning when your CrimeStat breaks the contract's limits. Contract details arrive once per revision, so every frame is read for them even when advisors are rate-limited. Kept in memory only; never recorded to history or logged. |
@@ -30,7 +30,8 @@ for the SDK 5.0.4 schema. Nexus is an unofficial fan project, and CIG/RSI have n
    `user.cfg` (`server.game.telemetry.enabled`, `server.game.telemetry.trigger.actions.enabled`).
 
 In Nexus, open **Operations**, tick the alerts you want, then click **Connect official game telemetry** and paste the
-passphrase. The alert choices are locked while you are connected. Disconnect to change them.
+passphrase. With **Connect game telemetry when Nexus opens** on (the default), Nexus asks for it at launch the first
+time and reconnects on its own after that. The alert choices are locked while you are connected. Disconnect to change them.
 
 ## Game actions
 
