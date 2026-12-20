@@ -196,7 +196,7 @@ def lookup(kb, query):
         return '\n'.join(lines)
     hits = kb.search(query, limit=8, category=CATEGORY)
     if not hits:
-        return 'No matching local lore. Run "Acquire initial knowledge" in Diagnostics to download the Galactapedia.'
+        return 'No matching local lore. Run "Acquire initial knowledge" in the Knowledge tab to download the Galactapedia.'
     lines = ['Lore matches (Galactapedia, offline). Use /lore with an exact title for the full article.']
     for _, name, snippet, _, _ in hits:
         lines.append(f'{name} — {snippet[:300]}')

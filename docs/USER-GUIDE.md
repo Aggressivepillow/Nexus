@@ -30,7 +30,8 @@ Nexus is laid out to sit on a monitor above or beside the game and be read with 
 
 ### Live displays (Ctrl+L)
 
-**Live displays** (button or Ctrl+L) opens a separate window with four tabs, drawn in Nexus's own style:
+**Live displays** are built into the **Command deck**, above the chat (drag the bar between them to resize).
+**Pop out** (or Ctrl+L) also opens them in a separate window for a second monitor. Five tabs, drawn in Nexus's own style:
 **Ship** (a plan view of your ship inside a compass ring that turns with your real heading, shield arcs per face,
 hull and shield bars, gear, lights, doors, boost and warning chips), **Quantum** (spool and calibration rings, then a
 tunnel with time and distance left, then an arrival flash), **Body** (a figure tinted by overall health, a heartbeat

@@ -214,3 +214,4 @@ Defaults: wake phrase "copilot" (old saved "hey copilot" moves once), automatic 
 Live displays (Ctrl+L): Ship compass/shields, Quantum spool+tunnel, Body health/conditions, Status CrimeStat+performance; tabs follow activity.
 Tools tab: Prospector/Vulture lasers, modules, salvage heads, tractor beams with stats; Edit my fit saves per ship; tab opens on mining/salvage.
 Blueprints in launch knowledge download + total % bar in Diagnostics: open Nexus, watch Diagnostics bar, then /blueprint Omnisky III Cannon
+Live displays built into Command deck above chat (Pop out/Ctrl+L still opens window); Knowledge tab holds downloads/sync; Play-test and Report bug in Diagnostics.

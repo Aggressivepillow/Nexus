@@ -30,7 +30,7 @@ Decision (2026-12-20): a request runs at once, with no second confirmation, exce
 | Path | What |
 |---|---|
 | `launch.py` | Desktop entrypoint, plus the packaged smoke tests (`SC_COPILOT_SMOKE=1`, `SC_COPILOT_UPGRADE_SMOKE=1`). |
-| `sc_copilot/desktop.py` | Main Qt `Window` (~3.3k lines). Builds the 7 tabs: Command deck, Operations, Settings, Diagnostics, Planner, Dashboards, Voice Training. |
+| `sc_copilot/desktop.py` | Main Qt `Window` (~3.3k lines). Builds the 8 tabs: Command deck (live displays above the chat), Operations, Settings, Diagnostics, Knowledge, Planner, Dashboards, Voice Training. |
 | `sc_copilot/*_qt.py` | Qt panels/dialogs opened from `desktop.py`. Logic lives in the matching non-`_qt` module. |
 | `sc_copilot/core.py` | `DATA` dir, `Knowledge` (SQLite + FTS), `Ollama` provider, bounded prompts, `answer()`. |
 | `sc_copilot/intelligence.py` | `route_question()`: routes natural language / slash commands to deterministic advisors. |
