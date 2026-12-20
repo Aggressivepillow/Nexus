@@ -32,8 +32,14 @@ def update(kb, target, version):
     return refresh(kb, target, version)
 
 
-def acquire(kb, *, discover=discover_default_version, updater=update, progress=None):
-    """Run every target; progress(line), when given, receives each line as it is produced."""
+def acquire(kb, *, discover=discover_default_version, updater=update, progress=None, cancel=None, targets=TARGETS):
+    """Run every target; progress(line), when given, receives each line as it is produced.
+
+    cancel (a threading.Event), when set, stops before the next target; finished targets are kept.
+    targets, when given, is a subset of TARGETS to run (the launch update skips parts that cannot have changed)."""
+    targets = tuple(t for t in TARGETS if t in targets)
+    if not targets:
+        raise ValueError('No knowledge targets selected.')
     def report(line):
         if progress is not None:
             progress(line)
@@ -44,8 +50,12 @@ def acquire(kb, *, discover=discover_default_version, updater=update, progress=N
     lines = [f'Knowledge acquisition: Wiki provider default {version}; not verified player build.']
     successes = failures = 0
     report(lines[0])
-    for index, target in enumerate(TARGETS, 1):
-        report(f'[{index}/{len(TARGETS)}] {target}: downloading…')
+    for index, target in enumerate(targets, 1):
+        if cancel is not None and cancel.is_set():
+            lines.append('Stopped before ' + target + '; remaining targets deferred. Run again to continue.')
+            report(lines[-1])
+            break
+        report(f'[{index}/{len(targets)}] {target}: downloading…')
         try:
             result = updater(kb, target, '' if target in ARCHIVES else version)
         except RateLimited:
@@ -59,11 +69,11 @@ def acquire(kb, *, discover=discover_default_version, updater=update, progress=N
         else:
             successes += 1
             lines.append(f'{target}: {result}')
-        report(f'[{index}/{len(TARGETS)}] ' + lines[-1].splitlines()[0][:300])
+        report(f'[{index}/{len(targets)}] ' + lines[-1].splitlines()[0][:300])
     with kb.connect() as db:
         counts = dict(db.execute('SELECT category, count(*) FROM records GROUP BY category'))
-    lines.append(f'Completed {successes}/{len(TARGETS)} targets; {failures} failed or deferred; '
-                 f'{len(TARGETS)-successes-failures} not attempted.')
+    lines.append(f'Completed {successes}/{len(targets)} targets; {failures} failed or deferred; '
+                 f'{len(targets)-successes-failures} not attempted.')
     for category in CORE_TARGETS + ('creatures', 'npcs'):
         lines.append(f'{category}: {counts.get(category, 0)} local rows (all versions).')
     item_types = {k: v for k, v in counts.items() if k.startswith('items_')}
