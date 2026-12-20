@@ -213,3 +213,4 @@ Glance tiles scale with width plus A-/A+ size steps; minor weapons/shields light
 Defaults: wake phrase "copilot" (old saved "hey copilot" moves once), automatic knowledge sync on and runs while co-pilot/telemetry are active, telemetry reconnects at launch with the saved passphrase; "no changes" names the Wiki version compared.
 Live displays (Ctrl+L): Ship compass/shields, Quantum spool+tunnel, Body health/conditions, Status CrimeStat+performance; tabs follow activity.
 Tools tab: Prospector/Vulture lasers, modules, salvage heads, tractor beams with stats; Edit my fit saves per ship; tab opens on mining/salvage.
+Telemetry passphrase: asked once at launch when none is saved, then saved; if the game rejects it (regenerated), Nexus asks for the new one.

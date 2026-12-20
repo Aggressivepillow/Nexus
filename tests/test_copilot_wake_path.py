@@ -131,6 +131,24 @@ class CopilotWakePathTests(unittest.TestCase):
             w.telemetry_finished('The game rejected the passphrase.')
         forgot.assert_called_once(); self.assertIsNone(w.telemetry_passphrase)
 
+    def test_rejected_passphrase_asks_for_the_new_one(self):
+        w = self.w
+        class Done:
+            def isRunning(self): return False
+            def deleteLater(self): pass
+        w.live_worker = Done(); w.live_stop = None
+        w.telemetry_failure = 'The game rejected the passphrase, or it was regenerated.'
+        with patch.object(self.desktop.QTimer, 'singleShot', side_effect=lambda ms, fn: fn()), \
+             patch.object(w, 'start_live_telemetry') as start:
+            w.refresh_live_status()
+        start.assert_called_once(); self.assertIn('rejected the saved passphrase', start.call_args[0][0])
+        self.assertIsNone(w.live_worker)
+        # A normal end (game closed, no rejection) does not ask.
+        w.live_worker = Done(); w.telemetry_failure = None
+        with patch.object(w, 'start_live_telemetry') as start:
+            w.refresh_live_status()
+        start.assert_not_called()
+
     def test_empty_action_list_explains_itself(self):
         from sc_copilot.game_actions import parse
         kind, message = parse('/action v_toggle_landing_system', (), {})
