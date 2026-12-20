@@ -105,6 +105,8 @@ DEDICATED_KEEP_ALIVE='30m'
 SPOKEN_PREDICT=220
 SPOKEN_STYLE=('This reply is read aloud to a pilot who is flying: start with the direct answer in one short sentence, '
               'then at most two more short sentences. Plain spoken words; no lists, tables, headings or Markdown.')
+# Written replies stream onto the screen (and into speech): put the answer first so the first words are useful.
+WRITTEN_LEAD='Start with the direct answer in the first sentence, then add detail.'
 THINK_BLOCK=re.compile(r'\A\s*<think>.*?(?:</think>|\Z)',re.S)
 
 
@@ -529,7 +531,7 @@ def answer(question, knowledge, provider, context='', *, situation='', heads_up=
     if profile.get('explore')=='on': messages[0]['content'] += ' Explore mode: use tentative rumor framing for sourced leads, explicitly distinguish unknowns; never invent secrets or discoveries.'
     traits = {k:profile[k] for k in ('formality','humor','verbosity','confidence','role') if k in profile}
     messages[0]['content'] += ' '+{'low':'Keep the written response concise; prioritize essential findings and material uncertainty.','medium':'Use balanced explanations and practical next steps.','high':'Provide detailed written explanations, assumptions, evidence limitations and practical context within the output budget.'}.get(profile.get('verbosity'),'Use balanced explanations and practical next steps.')
-    if spoken:messages[0]['content'] += ' '+SPOKEN_STYLE
+    messages[0]['content'] += ' '+(SPOKEN_STYLE if spoken else WRITTEN_LEAD)
     if situation:messages[0]['content'] += ' The player situation line is current context: use it when relevant without being asked. If it lists a Heads-up the question does not cover, end with one short line about it.'
     if traits: messages[0]['content'] += ' Presentation preferences only (confidence never changes evidence certainty): '+json.dumps(traits)
     prior=relevant_history(knowledge,question) if provider is not None and profile.get('memory')=='on' and profile.get('private')!='on' and not voice_followup else []
