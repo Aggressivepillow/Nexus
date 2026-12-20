@@ -37,11 +37,13 @@ def friendly(action):
 
 class Voice:
     """Per-session phrasing. Rotates openers instead of random choice so tests are deterministic and repeats are rare."""
-    def __init__(self,style='balanced',callsign=''):
+    def __init__(self,style='balanced',callsign='',pack=''):
+        from .personality_packs import get
         self.style=style if isinstance(style,str) else 'balanced';self.callsign=callsign if valid_callsign(callsign) else '';self.count=0
+        self.pack=get(pack);self.pack_key=pack if isinstance(pack,str) else ''
 
     @property
-    def flavoured(self):return self.style in FLAVOURED
+    def flavoured(self):return self.pack is not None or self.style in FLAVOURED
 
     def name(self,always=False):
         """', Vega' every third reply (or always), else ''."""
@@ -50,7 +52,7 @@ class Voice:
 
     def _next(self,kind):
         self.count+=1
-        options=OPENERS.get(kind,('',))
+        options=(self.pack.openers if self.pack else OPENERS).get(kind) or OPENERS.get(kind,('',))
         return options[self.count%len(options)]
 
     def wrap(self,text,kind='status'):
@@ -70,7 +72,7 @@ class Voice:
         tokens=set(str(action).split('_'))
         line=f'Sending {friendly(action)}.'
         if not self.flavoured:return line
-        quip=next((q for words,q in QUIPS if words&tokens),'')
+        quip=next((q for words,q in ((self.pack.quips if self.pack else ()) or QUIPS) if words&tokens),'')
         name=self.name()
         return (line[:-1]+name+'.' if name else line)+(' '+quip if quip else '')
 
@@ -85,11 +87,13 @@ class Voice:
 
     def goodnight(self,summary):
         name=self.callsign.strip()
-        head=('Good night, '+name+'.') if name and self.flavoured else 'Good night.'
+        night=self.pack.goodnight if self.pack else 'Good night'
+        head=(night+', '+name+'.') if name and self.flavoured else night+'.'
         return head+(' '+summary if summary else '')
 
     def prompt_rule(self):
         """Extra system-prompt text for model answers."""
         rule=NO_AUDIENCE
+        if self.pack:rule+=' Character: '+self.pack.tone
         if self.callsign.strip():rule+=' The player\'s callsign is '+self.callsign.strip()+'; use it now and then, not in every reply.'
         return rule

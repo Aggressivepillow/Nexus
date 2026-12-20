@@ -13,11 +13,31 @@ from pathlib import Path
 VOICES={'af_heart':'Heart (US, female)','af_bella':'Bella (US, female)','af_nicole':'Nicole (US, female, soft)',
         'am_michael':'Michael (US, male)','am_fenrir':'Fenrir (US, male, deep)','am_puck':'Puck (US, male, bright)',
         'bf_emma':'Emma (UK, female)','bm_george':'George (UK, male)','bm_fable':'Fable (UK, male)'}
-DEFAULT_VOICE='bf_emma'   # owner choice 2026-12-20
+# Blends: a weighted mix of Kokoro style vectors gives a voice no stock Kokoro user has. The first part sets the accent
+# (British pronunciation when it is a UK voice). Parts must be in the v1.0 pack; weights add up to 1.
+BLENDS={'nexus_signature':(('bf_emma',0.7),('bf_isabella',0.3)),
+        'nexus_soft':(('bf_emma',0.6),('bf_lily',0.25),('af_nicole',0.15)),
+        'nexus_synthetic':(('bf_emma',0.7),('bf_alice',0.15),('bm_fable',0.15)),
+        'wingman':(('bm_george',0.7),('bm_lewis',0.3)),
+        'chief':(('bm_fable',0.6),('bm_daniel',0.4)),
+        'ghost':(('bf_lily',0.55),('af_nicole',0.45)),
+        'rook':(('af_bella',0.6),('af_sarah',0.4))}
+VOICES.update({'nexus_signature':'Nexus signature (Emma blend, UK)','nexus_soft':'Nexus soft (Emma blend, UK)',
+               'nexus_synthetic':'Nexus synthetic (Emma blend, UK)','wingman':'Wingman (George blend, UK, male)',
+               'chief':'Chief (Fable blend, UK, male)','ghost':'Ghost (Lily blend, UK, calm)','rook':'Rook (Bella blend, US)'})
+DEFAULT_VOICE='nexus_signature'   # owner asked for a more unique voice than stock Emma, 2026-12-20
+
+def parts(voice):
+    """(stock voice id, weight) pairs that make up a voice id."""
+    return BLENDS.get(voice,((voice,1.0),))
+
+def british(voice):
+    return parts(voice)[0][0].startswith('b')
 RATE=24000
 BLOCK=2400                    # 100 ms per write, so stop() is quick
 MAX_TEXT=600                  # one queued piece; longer text is split by the caller
 MAX_QUEUE=40
+CLOSE=object()                # queued after a reply's last sentence: plays the comms release burst
 
 def speed_for(rate):
     """Map the shared -10..10 speech speed setting to Kokoro's speed factor."""
@@ -81,17 +101,19 @@ class KokoroEngine:
         self.session=rt.InferenceSession(str(folder/MODEL),options,providers=['CPUExecutionProvider'])
         names={i.name for i in self.session.get_inputs()}
         self.input='input_ids' if 'input_ids' in names else 'tokens'
-        with np.load(str(folder/PACK),allow_pickle=False) as pack:self.styles={k:np.asarray(pack[k],dtype=np.float32) for k in VOICES if k in pack.files}
+        with np.load(str(folder/PACK),allow_pickle=False) as pack:
+            stock={k:np.asarray(pack[k],dtype=np.float32) for k in {part for v in VOICES for part,_ in parts(v)} if k in pack.files}
+        self.styles={v:sum(stock[k]*w for k,w in parts(v)).astype(np.float32) for v in VOICES if all(k in stock for k,_ in parts(v))}
         if voice not in self.styles:raise ValueError('Kokoro voice pack is missing the selected voice.')
         self.np=np;self.voice=voice;self.weights=folder/FALLBACK;self.phonemizers={}
         self.g2p=self.phonemizer_for(voice);self.fallback=self.g2p.neural is not None
     def phonemizer_for(self,voice):
         """British pronunciation for the UK voices (ids starting with b), American for the rest; built once each."""
-        british=voice.startswith('b')
-        if british not in self.phonemizers:
+        uk=british(voice)
+        if uk not in self.phonemizers:
             from .kokoro_g2p import Phonemizer
-            self.phonemizers[british]=Phonemizer(self.weights,british=british)
-        return self.phonemizers[british]
+            self.phonemizers[uk]=Phonemizer(self.weights,british=uk)
+        return self.phonemizers[uk]
     def synth(self,text,speed=1.0,voice=None):
         voice=voice or self.voice
         if voice not in VOICES or voice not in self.styles:raise ValueError('Unknown Kokoro voice.')
@@ -124,14 +146,17 @@ class Speaker:
         self.engine_factory=engine_factory;self.output_factory=output_factory;self.on_event=on_event or (lambda kind,gen:None)
         self.engine=None;self.lock=threading.Lock();self.generation=0;self.texts=queue.Queue();self.audio=queue.Queue()
         self.pending=0;self.started_gen=None;self.speed=1.0;self.volume=0.8;self.device=None;self.voice=None;self.error=None
+        self.effect='off';self.gen_effect={}
         self.threads=[threading.Thread(target=self._synth_loop,daemon=True,name='kokoro-synth'),
                       threading.Thread(target=self._play_loop,daemon=True,name='kokoro-play')]
         for thread in self.threads:thread.start()
 
-    def configure(self,*,rate=0,volume=80,device=None,voice=None):
+    def configure(self,*,rate=0,volume=80,device=None,voice=None,effect='off'):
+        from .voice_fx import EFFECTS
         if not 0<=volume<=100:raise ValueError('Invalid volume.')
         if voice is not None and voice not in VOICES:raise ValueError('Unknown Kokoro voice.')
-        self.speed=speed_for(rate);self.volume=volume/100;self.device=device;self.voice=voice
+        if effect not in EFFECTS:raise ValueError('Unknown comms effect.')
+        self.speed=speed_for(rate);self.volume=volume/100;self.device=device;self.voice=voice;self.effect=effect
 
     def warm(self):
         """Load the model in the background so the first reply does not pay for it."""
@@ -145,6 +170,14 @@ class Speaker:
             self.pending+=1;gen=self.generation
         self.texts.put((gen,text[:MAX_TEXT]))
         return gen
+
+    def close_reply(self):
+        """Queue the comms release burst after the sentences said so far. False (nothing queued) when the effect is off."""
+        if self.effect=='off':return False
+        with self.lock:
+            self.pending+=1;gen=self.generation
+        self.texts.put((gen,CLOSE))
+        return True
 
     def active(self):
         with self.lock:return self.pending>0
@@ -165,14 +198,30 @@ class Speaker:
             if gen!=self.generation:return False
             self.pending=max(0,self.pending-1);return self.pending==0
 
+    @staticmethod
+    def _with_squelch(samples,effect,closing):
+        """Radio key click before the first sentence and release burst after the last (ship and radio effects)."""
+        if effect=='off':return samples
+        import numpy as np
+        from .voice_fx import squelch
+        burst=squelch(effect,closing,RATE)
+        return np.concatenate((samples,burst) if closing else (burst,samples)) if len(burst) else samples
+
     def _synth_loop(self):
         while True:
             gen,text=self.texts.get()
             try:
                 if self.engine is None:self.engine=self.engine_factory()
                 if text is None or not self._current(gen):continue
+                effect=self.effect
+                if text is CLOSE:
+                    import numpy as np
+                    self.audio.put((gen,self._with_squelch(np.zeros(0,dtype=np.float32),effect,True),effect));continue
                 samples=self.engine.synth(text,self.speed,self.voice)
-                if self._current(gen):self.audio.put((gen,samples))
+                if effect!='off':
+                    from .voice_fx import apply
+                    samples=apply(samples,effect,RATE,seed=len(text))
+                if self._current(gen):self.audio.put((gen,samples,effect))
             except Exception as exc:  # engine/model failure: report the type only, never the text
                 self.error=type(exc).__name__
                 if text is not None and self._current(gen):self.stop();self.on_event('failed',gen)
@@ -180,7 +229,7 @@ class Speaker:
     def _play_loop(self):
         output=None
         while True:
-            try:gen,samples=self.audio.get(timeout=0.5 if output else None)
+            try:gen,samples,effect=self.audio.get(timeout=0.5 if output else None)
             except queue.Empty:
                 if output is not None:
                     try:output.close()
@@ -191,7 +240,9 @@ class Speaker:
             try:
                 if output is None:output=self.output_factory(self.device)
                 with self.lock:first=self.started_gen!=gen;self.started_gen=gen
-                if first:self.on_event('started',gen)
+                if first:
+                    self.on_event('started',gen)
+                    if len(samples):samples=self._with_squelch(samples,effect,False)
                 scaled=samples*self.volume
                 for start in range(0,len(scaled),BLOCK):
                     if not self._current(gen):break
