@@ -37,6 +37,13 @@ with `GGML_VK_VISIBLE_DEVICES`. Settings > Hardware has the "AI on its own GPU" 
 
 ## Open work
 
+000. **Public-release prep (2026-12-20, branch `claude/release-licence-audit`).** `scripts/licence_audit.py` audits the
+    bundled dependency closure and writes `licenses/THIRD-PARTY-NOTICES.txt` (Windows build runs it before PyInstaller;
+    `--strict` is the public-release gate and fails while phonemizer/espeakng-loader are bundled). The build now leaves
+    out PyAV (FFmpeg linked with GPL x264/x265; `voice.whisper_model_class` stubs it) and NVIDIA's `cudnn64_9.dll`. The
+    installer shows `installer/INSTALL-NOTICE.txt` first (CIG terms section 4) and installs the licences. Findings and
+    open owner decisions (Kokoro G2P option, a licence for Nexus itself, StarStrings vs CIG "no game file changes") are
+    in [`THIRD-PARTY-LICENCES.md`](THIRD-PARTY-LICENCES.md). Not yet built on Windows.
 00. **0.8.9 faster, natural voice (owner request 2026-12-20, not yet live-tested).** Goal: sound and respond like the AI in
     the owner's reference video. Delay found in code: a fixed 8 s capture after the wake word, the full reply generated
     before any speech, a new PowerShell + old SAPI voice per reply, Whisper on 2 threads. Changes:

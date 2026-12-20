@@ -11,6 +11,22 @@ RATE = 16000
 MAX_SECONDS = 30
 MAX_BYTES = RATE * 2 * MAX_SECONDS
 
+
+def whisper_model_class():
+    """Import faster_whisper.WhisperModel. The Windows build leaves out PyAV (``av``): faster-whisper only needs it to
+    decode audio files, Nexus always passes raw samples, and its FFmpeg build bundles GPL encoders (x264/x265). When
+    ``av`` is absent, a stub stands in so the import works; any attempt to decode a file fails with a clear error."""
+    import importlib.util
+    if 'av' not in sys.modules and importlib.util.find_spec('av') is None:
+        import types
+        stub=types.ModuleType('av');stub.__doc__='Stub: PyAV is not bundled with Nexus.'
+        def missing(name):
+            if name.startswith('__'):raise AttributeError(name)
+            raise RuntimeError('Audio file decoding is not included in Nexus; pass raw samples.')
+        stub.__getattr__=missing;sys.modules['av']=stub
+    from faster_whisper import WhisperModel
+    return WhisperModel
+
 class Recorder:
     def __init__(self):
         self.stream = None
@@ -88,7 +104,7 @@ class Transcriber:
             if not (path / name).is_file():
                 raise ValueError('Select a complete local faster-whisper model directory (model.bin, config.json and tokenizer.json).')
         if self.path != path or self.model is None or self.threads!=cpu_threads:
-            from faster_whisper import WhisperModel
+            WhisperModel = whisper_model_class()
             model = WhisperModel(str(path), device='cpu', compute_type='int8', local_files_only=True, cpu_threads=cpu_threads)
             self.model, self.path, self.threads = model, path, cpu_threads
         from .voice_vocabulary import hint_text
