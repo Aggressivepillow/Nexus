@@ -19,7 +19,7 @@ unsafe for your character or ship (P25 to P27 can cost you a ship).
 |---|---|---|---|
 | P01 | Window on the upper monitor | Start Nexus, move it to the upper monitor, close it and start it again. | It reopens on the upper monitor at the same size. The glance strip says OFF and "Not connected". |
 | P02 | Glance view | Press Ctrl+G, then Ctrl+G again. Restart Nexus once while glance view is on. | Tabs hide and the tiles get bigger, then come back. Glance view is still on after the restart. |
-| P03 | Offline knowledge | Type /ship Gladius (or a ship you own) and /lore Hurston in the Command deck. | Both answer from the local database with no internet request. If the database is empty, run Diagnostics > Acquire initial knowledge first. |
+| P03 | Offline knowledge | Type /ship Gladius (or a ship you own) and /lore Hurston in the Command deck. | Both answer from the local database with no internet request. If the database is empty, run Knowledge > Acquire initial knowledge first. |
 | P04 | Spoken output | Ask any question with speech on, then press Stop speech while it is talking. | You hear the reply on the right device, and Stop speech cuts it off at once. |
 | P05 | Voice input | Hold to talk (or Ctrl+Enter) and say "what is a Gladius". | The transcript matches what you said and waits for you to send it. Nothing runs on its own. |
 

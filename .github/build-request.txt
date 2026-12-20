@@ -216,3 +216,4 @@ Tools tab: Prospector/Vulture lasers, modules, salvage heads, tractor beams with
 Blueprints in launch knowledge download + total % bar in Diagnostics: open Nexus, watch Diagnostics bar, then /blueprint Omnisky III Cannon
 Telemetry passphrase: asked once at launch when none is saved, then saved; if the game rejects it (regenerated), Nexus asks for the new one.
 Mining gadget picker on Tools tab (Prospector: pick BoreMax, figures change, beacon on rock); /blueprint Omnisky III Cannon shows Unlocked by missions after a knowledge refresh.
+Live displays built into Command deck above chat (Pop out/Ctrl+L still opens window); Knowledge tab holds downloads/sync; Play-test and Report bug in Diagnostics.

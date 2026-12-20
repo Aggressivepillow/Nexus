@@ -14,7 +14,7 @@ Progress lines carry "(total N% complete)" for the Diagnostics progress bar (own
 Each category is still a validated, additive transaction that commits only added or changed rows (unchanged
 categories report "no changes"), so a failed category keeps its previous records. The Wiki API offers no
 "changed since" query that this code relies on, so a category that is due is downloaded whole and compared locally.
-Network use is visible (status lines in the app) and can be turned off in Diagnostics. No game access, no
+Network use is visible (status lines in the app) and can be turned off in the Knowledge tab. No game access, no
 credentials, no user data sent. Stores only timestamps and the Wiki version string.
 """
 import re
@@ -146,17 +146,17 @@ def summary(result):
         return (f'Knowledge base is up to date with the Star Citizen Wiki (game data {version}, the newest version the Wiki '
                 'has published; it can lag a new patch by days and Nexus updates when it changes).')
     if state == 'updated':
-        return f'Knowledge base checked: {_parts(result)} refreshed for Wiki game version {version}; only new or changed entries were written. Details in Diagnostics.'
+        return f'Knowledge base checked: {_parts(result)} refreshed for Wiki game version {version}; only new or changed entries were written. Details in the Knowledge tab.'
     if state == 'partial':
         counts = completed(result['report']) or (0, 0, 0)
         return (f'Knowledge base: {_parts(result)} refreshed for Wiki game version {version}; {counts[2]} of {counts[1]} '
-                'categories failed and kept their previous records. Details in Diagnostics.')
+                'categories failed and kept their previous records. Details in the Knowledge tab.')
     if state == 'deferred':
         return 'Knowledge update deferred (another update is running or the Wiki asked to wait); Nexus tries again next launch.'
     if state == 'stopped':
         return 'Knowledge update stopped because Nexus is closing; it continues next launch.'
     return result['report'].splitlines()[0][:300] if result['report'].startswith('Knowledge update skipped') else \
-        'Knowledge update failed; existing knowledge kept. Details in Diagnostics.'
+        'Knowledge update failed; existing knowledge kept. Details in the Knowledge tab.'
 
 
 def records(result, now):
