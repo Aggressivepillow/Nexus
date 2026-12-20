@@ -11,6 +11,7 @@ from PySide6.QtCore import QPointF,QRectF,Qt
 from PySide6.QtGui import QColor,QPainterPath,QPen,QPolygonF
 from PySide6.QtWidgets import QComboBox,QDialog,QDialogButtonBox,QFormLayout,QLabel,QPushButton,QScrollArea,QVBoxLayout,QWidget
 from .live_displays_qt import COLORS,Display,SEV_COLOR,text
+from .wheel_guard import PageComboBox
 from .tool_fit import Catalog,KIND_LABEL,beam_color,gadget_text,modifier_text,mounts,resolve
 
 SOURCE={'game':('GAME',SEV_COLOR['ok']),'yours':('YOUR FIT',COLORS['accent']),'stock':('STOCK',COLORS['muted'])}
@@ -29,7 +30,7 @@ class ToolsView(Display):
         super().__init__(parent);self.kb=kb;self.fits=fits;self.catalog=Catalog(kb);self.key=None;self.ship=None;self.fitted=[]
         self.edit=QPushButton('Edit my fit',self);self.edit.setToolTip('Pick the laser, head and modules you actually fitted on this ship.')
         self.edit.clicked.connect(self.open_editor);self.edit.hide()
-        self.gadget=None;self.gadget_box=QComboBox(self);self.gadget_box.addItem('No gadget',None)
+        self.gadget=None;self.gadget_box=PageComboBox(self);self.gadget_box.addItem('No gadget',None)   # Wheel-guarded: the tab sits in the scrolling main window.
         self.gadget_box.setToolTip('The mining gadget you placed on the rock. Its modifiers are added to your laser figures.\nOne gadget per rock: more can make the deposit explode.')
         self.gadget_box.currentIndexChanged.connect(self.pick_gadget);self.gadget_box.hide();self.gadget_names=()
 
