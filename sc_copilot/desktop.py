@@ -60,6 +60,31 @@ class BoundedOutput(QPlainTextEdit):
     def setPlainText(self,text):
         from .resource_limits import display_excerpt
         super().setPlainText(display_excerpt(text))
+    # Live draft of a reply that is still being written: shown as it streams, then replaced by the checked reply.
+    live_end=None;live_size=0
+    def beginLive(self):
+        self.endLive()
+        cursor=QTextCursor(self.document());cursor.movePosition(QTextCursor.MoveOperation.End);cursor.insertBlock()
+        # Lines others append while the draft streams go after it: they must not push the draft's end marker along.
+        cursor.setKeepPositionOnInsert(True)
+        self.live_end=cursor;self.live_size=0
+    def appendLive(self,delta):
+        from .resource_limits import MAX_DISPLAY_CHARS
+        cursor=self.live_end
+        if cursor is None or not isinstance(delta,str) or not delta:return
+        room=min(MAX_DISPLAY_CHARS//2,8000)-self.live_size
+        if room<=0:return
+        bar=self.verticalScrollBar();follow=bar.value()>=bar.maximum()-4
+        before=cursor.position();writer=QTextCursor(self.document());writer.setPosition(before);writer.insertText(delta[:room])
+        cursor.setPosition(writer.position());self.live_size+=writer.position()-before
+        if follow:bar.setValue(bar.maximum())
+    def endLive(self):
+        """Remove the live draft (and its line break); text appended after it by others stays."""
+        cursor,self.live_end=self.live_end,None
+        if cursor is None:return
+        end=cursor.position();start=max(0,end-self.live_size-1)
+        cut=QTextCursor(self.document());cut.setPosition(start);cut.setPosition(end,QTextCursor.MoveMode.KeepAnchor);cut.removeSelectedText()
+        self.live_size=0
 
 class WrappedNote(QLabel):
     """Keep all wrapped lines visible even in a height-constrained form."""
@@ -256,7 +281,7 @@ class Window(QWidget):
         self.neural = None
         # Kokoro natural voice (kokoro_qt), hands-free end-of-speech polling and per-exchange timings.
         self.kokoro=None;self.kokoro_key=None;self.voice_trace=None;self.voice_cancel=None
-        self.stream_token=0;self.stream_sentences=None;self.stream_speaking=False
+        self.stream_token=0;self.stream_sentences=None;self.stream_speaking=False;self.live_token=-1  # live (typed draft) tokens are negative, speech tokens are not
         self.speech_feed=SpeechFeed(self);self.speech_feed.text.connect(self.stream_text)
         self.endpoint_timer=QTimer(self);self.endpoint_timer.setInterval(100);self.endpoint_timer.timeout.connect(self.check_endpoint)
         self.wake=QProcess(self); self.wake.started.connect(self.send_wake); self.wake.finished.connect(self.wake_finished); self.wake.errorOccurred.connect(self.wake_error); self.wake_payload=b''; self.wake_armed=False
@@ -1420,7 +1445,10 @@ class Window(QWidget):
         from .model_diagnostics import lifecycle
         model=self.model.text().strip()
         if QMessageBox.question(self,'Confirm model operation?',('Load may consume significant RAM/VRAM. ' if load else 'Unloading may interrupt another Ollama client. ')+'Use only your intended local model; verify cloud disabled. Continue?')!=QMessageBox.StandardButton.Yes:return
-        self.run_job(lambda:json.dumps(lifecycle(model,load),indent=2),self.dashboard_status.setText)
+        profile=preferences(self.kb)
+        try:ctx=Ollama(model,profile.get('performance','light')).configured(profile).performance[0] or None
+        except (KeyError,ValueError):ctx=None
+        self.run_job(lambda:json.dumps(lifecycle(model,load,num_ctx=ctx),indent=2),self.dashboard_status.setText)
 
     def update_inference_privacy(self,private):
         if private:
@@ -3780,7 +3808,8 @@ class Window(QWidget):
         def load():
             try:
                 from .model_diagnostics import lifecycle
-                lifecycle(model,True,keep_alive=DEDICATED_KEEP_ALIVE)
+                ctx=Ollama(model,profile.get('performance','light')).configured(profile).performance[0]
+                lifecycle(model,True,keep_alive=DEDICATED_KEEP_ALIVE,num_ctx=ctx or None)
             except Exception:pass   # Ollama not running or model missing: the first answer reports it
         threading.Thread(target=load,daemon=True,name='model-warm').start()
     def download_kokoro(self):
@@ -3816,13 +3845,18 @@ class Window(QWidget):
         from .voice_latency import report
         self.diagnostics.setPlainText(report());self.tabs.setCurrentIndex(3)
     def stream_text(self,delta,token):
-        """Qt thread: streamed reply text for the current voice answer. Speaks whole sentences as they complete."""
-        if token!=self.stream_token or self.closing:return
+        """Qt thread: streamed reply text. A typed answer's draft is shown live; whole sentences are spoken as they complete."""
+        if self.closing:return
+        if token==self.live_token:
+            self.output.appendLive(delta);token=self.stream_token if self.stream_sentences is not None else -1
+        if token!=self.stream_token:return
         if self.voice_trace is not None:self.voice_trace.mark('first_text')
         if self.stream_sentences is None:return
         sentences=self.stream_sentences.feed(delta)
         if not sentences:return
         if not self.stream_speaking:
+            # Speech and microphone never overlap: pause a listener that is only waiting for the phrase (as speak() does).
+            if self.wake_listening_only():self.stop_wake()
             if self.kokoro is None or self.wake_armed or self.recorder.stream is not None:self.stream_sentences=None;return
             self.kokoro.begin();self.stream_speaking=True
         for sentence in sentences:self.kokoro.add(sentence)
@@ -4228,25 +4262,46 @@ class Window(QWidget):
         self.generation_chars=0
         def progress(size):self.generation_chars=size
         picked=[]
+        # Stream the reply: words appear as the model writes them, and with "Speak replies" on, Kokoro starts on the
+        # first sentence. The checked reply (citations, sources, warnings) replaces the draft when it is complete.
+        self.live_token-=1;live=self.live_token;feed=self.speech_feed
+        speak_stream=self.typed_speech_stream()
+        speech=self.stream_token
         def work():
             profile=preferences(self.kb)
             provider=Ollama(model,profile.get('performance','light'))
             action=self.model_action(q,provider,profile)
             if action is not None:picked.append(action);return ''
-            return answer(q,self.kb,provider,context,**aware,resource_monitor=monitor,inference_session=timings,cancel=cancel,progress=progress,session_notes=notes)
+            return answer(q,self.kb,provider,context,**aware,resource_monitor=monitor,inference_session=timings,cancel=cancel,progress=progress,session_notes=notes,
+                          on_text=lambda delta:feed.text.emit(delta,live))
         def finished(text):
             self.generation_timer.stop()
             self.generation_cancel=None
             self.cancel_generation_button.setEnabled(False)
             self.generation_progress.clear()
+            if self.live_token==live:self.live_token-=1;self.output.endLive()
+            spoke=bool(speak_stream) and not cancel.is_set() and not picked and self.stream_token==speech and self.end_stream_speech(text,False)
+            if speak_stream and not spoke and self.stream_token==speech:self.stream_sentences=None;self.stream_token+=1
             if cancel.is_set():self.output.appendPlainText('Generation cancelled.')
             elif picked:self.show_reply(self.propose_chat_action(picked[0],'model'))
+            elif spoke:self.output.appendReply(text)
             else:self.show_command_reply(q,text)
         if self.run_job(work,finished):
             self.generation_cancel=cancel
             self.cancel_generation_button.setEnabled(True)
             self.generation_timer.start()
-            self.question.clear(); self.output.appendPlainText('\nYou: '+q)
+            self.question.clear(); self.output.appendPlainText('\nYou: '+q);self.output.beginLive()
+        else:
+            self.live_token-=1
+            if speak_stream:self.stream_sentences=None;self.stream_token+=1
+    def typed_speech_stream(self):
+        """Typed question with "Speak replies" on: get Kokoro ready to speak sentences as they stream. False otherwise."""
+        if not self.speak_replies.isChecked() or not self.kokoro_enabled.isChecked() or self.voice_worker is not None:return False
+        if self.recorder.stream is not None or self.kokoro_playback() is None:return False
+        from .speech_stream import SentenceStream
+        self.stop_speech();self.stream_token+=1
+        self.stream_sentences=SentenceStream(self.verbosity_fields['speech_verbosity'].currentText())
+        return True
     def show_command_reply(self,question,text):
         if question=='/profile-clear' or question.startswith('/profile-set '):
             p=preferences(self.kb)
