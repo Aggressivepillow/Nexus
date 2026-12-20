@@ -3,7 +3,7 @@ import json
 import os
 import tempfile
 from pathlib import Path
-DEFAULTS = dict(model='qwen2.5:3b', whisper_path='', voice='', wake_phrase='hey copilot', rate=0, volume=80, speak_replies=True, speak_alerts=True, alerts=False, piper_executable='', piper_model='', piper_balanced='', piper_military='', piper_technical='', piper_immersive='')
+DEFAULTS = dict(model='qwen2.5:3b', whisper_path='', voice='', wake_phrase='copilot', rate=0, volume=80, speak_replies=True, speak_alerts=True, alerts=False, piper_executable='', piper_model='', piper_balanced='', piper_military='', piper_technical='', piper_immersive='')
 
 DEFAULTS['overlay_opacity']=100
 DEFAULTS['ui_font_size']=15
@@ -22,6 +22,12 @@ DEFAULTS['kokoro_voice']='af_heart'
 DEFAULTS['endpoint_ms']=700          # stop listening after this pause; 0 keeps the fixed 8 s capture
 # Owner decision 2026-12-20: game actions run without a second "confirm action", except self-destruct.
 DEFAULTS['action_confirm']='risky'
+# Owner request 2026-12-20: wake phrase "copilot" by default. A file saved before this (no wake_copilot_applied key)
+# that still holds the old default "hey copilot" moves to "copilot" once; a phrase the player chose is kept.
+DEFAULTS['wake_copilot_applied']=True
+OLD_WAKE='hey copilot'
+# Owner request 2026-12-20: reconnect official telemetry at launch when a passphrase is stored (DPAPI).
+DEFAULTS['telemetry_on_launch']=True
 VOICE_ON=('speak_replies','speak_alerts','copilot_on_launch')
 DEFAULTS.update({'piper_'+name:'' for name in ('abathur','cyberpunk','casual','engineer','veteran','netrunner')})
 
@@ -44,6 +50,8 @@ def validate(raw):
                 if val not in VOICES:continue
             if key=='action_confirm' and val not in ('risky','all','never'):continue
             result[key]=validate_mappings(val) if key=='voice_command_keys' else val
+    if raw.get('wake_copilot_applied') is not True and result['wake_phrase'].strip().casefold()==OLD_WAKE:
+        result['wake_phrase']=DEFAULTS['wake_phrase']
     return result
 
 MAX_SETTINGS_BYTES = 1024 * 1024
