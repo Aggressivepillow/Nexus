@@ -3,7 +3,7 @@
 A personal, local-first desktop companion for Star Citizen on Windows. Formerly named Krypt_Stalker (and before
 that, SC Co-Pilot). Unofficial fan project, not affiliated with or endorsed by Cloud Imperium Games.
 
-> **Status: preview 0.8.7, unsigned, not a stable release.** CI builds and tests the app on Windows. No live game,
+> **Status: preview 0.8.8, unsigned, not a stable release.** CI builds and tests the app on Windows. No live game,
 > local AI, audio or GPU hardware acceptance, independent security audit, or signed release is claimed.
 > See [Personal-only release review](docs/PERSONAL-RELEASE-REVIEW.md) and [Release gates](docs/RELEASE-GATES.md).
 
@@ -53,14 +53,17 @@ for conversation (no paid AI API), and deterministic offline advisors that work 
   `/session-end` ends and saves one now. Only the tracked contract is visible to Nexus. See the
   [User guide](docs/USER-GUIDE.md#session-log-and-earnings).
 - **Confirmed game actions (opt-in):** voice, typed or button requests for actions the game allows (landing gear,
-  scanner ping, lights, countermeasures, target cycling and similar), including plain words like "turn on the lights" in chat, each sent only after a
-  separate confirmation. The local AI can suggest which listed action you meant, but never sends one. Combat actions
+  scanner ping, lights, countermeasures, target cycling and similar), including plain words like "turn on the lights". Since
+  0.8.8 each request sends one action at once; self-destruct still asks for "confirm action" (configurable). The local AI
+  can suggest which listed action you meant, but you confirm its pick. Combat actions
   are allowed too, with the same confirmation; never automated.
 - **AI on a second GPU:** Settings > Hardware > **AI runs on its own GPU** keeps the model loaded and stops RAM/CPU
   protection from shrinking it while you play. See [Running the AI on a second GPU](docs/USER-GUIDE.md#running-the-ai-on-a-second-gpu).
 - **Co-pilot mode:** one switch for hands-free play (wake word, spoken replies and alerts). Ask "status report",
   "how's my fuel", "where am I", "am I wanted", "turn on the lights", "what should I do next", "tell me a rumor" or
-  "session recap". Status answers come straight from live telemetry, not the AI. Every AI answer also knows your
+  "session recap". Status answers come straight from live telemetry, not the AI. If Nexus hears you but drops what you
+  said, the output says why. Alerts are spoken while it waits for the wake phrase, and the game's action list loads
+  when telemetry connects. Every AI answer also knows your
   ship, location, law status, contract and hangar without being told, and ends with a heads-up for anything urgent. See the
   [User guide](docs/USER-GUIDE.md#co-pilot-mode-hands-free).
 - **Local AI setup:** Settings > Local AI > **Set up local AI** checks Ollama and the model, offers to download it

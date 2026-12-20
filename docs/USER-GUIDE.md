@@ -46,7 +46,7 @@ Press **Co-pilot mode** next to Glance view (or use the tray menu). After one co
 What you can say or type:
 
 - **Ship status from live telemetry** (needs official telemetry connected): "status report", "how's my fuel", "how are my shields", "hull status", "where am I", "am I wanted", "how long until we arrive", "what's my objective", "what's my balance". These answers are read from the latest frame without the AI, so they are quick and never invented. Without telemetry Nexus says so.
-- **Game actions in plain words**: "turn on the lights", "open the doors", "lower the gear", "flight ready". Nexus proposes the matching action the game listed; say "confirm action" to send it. See [Official game telemetry and actions](OFFICIAL-TELEMETRY.md).
+- **Game actions in plain words**: "turn on the lights", "open the doors", "lower the gear", "flight ready". Since 0.8.8 Nexus sends the matching action the game listed straight away. Self-destruct, and anything the local AI had to guess, still wait for "confirm action". Settings > Voice > **Game actions from voice or chat** changes this. See [Official game telemetry and actions](OFFICIAL-TELEMETRY.md).
 - **What next**: "what should I do next" gives the briefing.
 - **Voice reminders**: "remind me in 20 minutes to check my refinery", "remind me to sell cargo in an hour and a half", "remind me at 9:30 pm to log off". See [Voice reminders](#voice-reminders).
 - **Rumor mode**: "tell me a rumor about Aberdeen" (or "any rumors" to use your current location from telemetry), and "rumor mode on" / "rumor mode off" to switch Explore framing for AI answers. Rumors are leads from imported location records, never invented discoveries.
@@ -55,7 +55,13 @@ What you can say or type:
 
 **Situation awareness.** Every AI answer, typed or spoken, also gets one short line about where you are right now, without you mentioning it: ship and shields, hull and fuel, location and jurisdiction, CrimeStat, quantum travel, the tracked contract with time left, balance, lit warning lights and the ships saved in your hangar. Urgent items (fuel, hull or shields below your HUD limits, CrimeStat, a contract with 10 minutes or less, warning lights) are added as a "Heads-up" at the end of the answer if the AI didn't already mention them. In the Light profile this line is kept to about 360 characters so it fits the small model's budget. It uses only telemetry and records already on this PC.
 
-Tested: the phrase matching, status answers and mode switch run in automated tests with synthetic telemetry. Not tested: a real microphone, the wake word or speech in a live game session.
+**What happens after the wake phrase (0.8.8).** The phrases above are answered by Nexus itself, so they work even though they are not questions. Other speech is sent to the AI only when it is a clear question ("how", "what", "where" and so on). If Nexus hears you but does not send what you said, the output says what it heard and why (not a question, uncertain recognition, or voice hints turned on). "Confirm action" and reminder changes are never accepted from uncertain speech.
+
+**Spoken alerts in co-pilot mode.** While Nexus is only waiting for the wake phrase, an alert or reply pauses the listener, speaks, and listening resumes afterwards. Alerts still wait while you are speaking, while Nexus is transcribing, and during a follow-up question.
+
+**Game actions load on connect.** When telemetry starts receiving frames, Nexus asks the game once for its action list, so "turn on the lights" or "toggle landing gear" work without typing `/actions` first. This only reads the list; it does not send anything by itself.
+
+Tested: the phrase matching, the wake-to-answer hand-off, alert admission, status answers and mode switch run in automated tests with synthetic telemetry. Not tested: a real microphone, the wake word or speech in a live game session.
 
 ## Common tasks
 

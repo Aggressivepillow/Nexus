@@ -103,3 +103,31 @@ def route(text,values=None):
     if BRIEFING.match(phrase):return 'ask','/briefing'
     if RECAP.match(phrase):return 'recap',None
     return None
+
+
+READ_ONLY=('status','shortcut')   # uncertain speech never reaches a game action
+
+
+def wake_command(text,warnings=(),*,catalog=(),bindings=None):
+    """Kind of local co-pilot command the words after the wake phrase ask for, or None.
+
+    The strict background-question filter (game_input_policy.background_allowed) drops phrases such as
+    "tell me a rumor" or "landing gear down" because they are not questions. These are answered by
+    deterministic local handlers instead, and a game action only ever becomes a proposal that the player
+    confirms separately. Pure: nothing is proposed, sent or saved here. Uncertain recognition (warnings)
+    is accepted only for read-only kinds; it can never confirm an action or change reminders.
+    """
+    if not isinstance(text,str) or not normalized(text) or len(text)>240:return None
+    from .game_actions import parse as action_parse,CONFIRM_PHRASES,CANCEL_PHRASES
+    from .action_intent import instruction
+    from .timed_reminders import parse as reminder_parse
+    phrase=normalized(text)
+    if topic(text) is not None:kind='status'
+    elif route(text) is not None:kind='shortcut'
+    elif phrase in CONFIRM_PHRASES or phrase in CANCEL_PHRASES:kind='confirm'
+    elif action_parse(text,catalog or (),bindings or {}) is not None:kind='action'
+    elif reminder_parse(text) is not None:kind='reminder'
+    elif instruction(text) is not None:kind='instruction'
+    else:return None
+    if warnings and kind not in READ_ONLY:return None
+    return kind

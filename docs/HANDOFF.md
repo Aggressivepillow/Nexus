@@ -5,7 +5,7 @@ conversations. [`CLAUDE.md`](../CLAUDE.md) holds the rules; this file holds the 
 
 ## Where things stand
 
-- Version **0.8.7** (`sc_copilot/release.py`). `main` has every pull request through #28 merged; none are open.
+- Version **0.8.8** (`sc_copilot/release.py`). `main` has every pull request through #31 merged.
 - Star Citizen 5.0 is out and the owner is play-testing on Windows. Live results go in
   [`PLAYTEST-RESULTS.md`](PLAYTEST-RESULTS.md).
 - Live-confirmed so far: on 0.8.5 telemetry connected and the game listed 190 actions, but Whisper failed with a PyAV 19
@@ -24,6 +24,7 @@ conversations. [`CLAUDE.md`](../CLAUDE.md) holds the rules; this file holds the 
 | 2026-12-18 | Official CIG telemetry API (gRPC `127.0.0.1:2942`, passphrase) read-only, plus game actions the user asks for and then confirms. No automation, loops or timers. |
 | 2026-12-18 | The local model may *propose* one allowed action id from the player's own words; never confirm or send. |
 | 2026-12-19 | Combat, targeting and destructive actions unblocked, same single-use confirmation (PR #28). |
+| 2026-12-20 | Game actions run straight from the player's request, no second confirmation, except self-destruct and model-picked ids (PR #32, setting `action_confirm`). |
 | 2026-12-19 | Voice on by default; co-pilot mode starts at launch (Settings opt-out). Saved choices are never overwritten on upgrade. |
 | 2026-12-19 | `base.en` Whisper model downloads at launch when no Whisper folder is set (pinned SHA-256, Hugging Face hosts only). |
 | 2026-12-18 | Nexus runs on the upper (second) monitor while the game is on the main one: design for glanceable tiles and spoken alerts, no in-game overlay. |
@@ -36,6 +37,13 @@ with `GGML_VK_VISIBLE_DEVICES`. Settings > Hardware has the "AI on its own GPU" 
 
 ## Open work
 
+0. **0.8.8 (this branch, not yet live-tested):** wake-word speech now reaches the deterministic co-pilot handlers
+   (`copilot_voice.wake_command`) instead of being dropped by `game_input_policy.background_allowed`; dropped speech
+   is explained in the output; co-pilot mode speaks alerts and replies while the listener only waits for the phrase
+   (`Window.wake_listening_only`, `conversation_busy`); Nexus cutting off its own speech no longer shows "Speech failed";
+   the game action list loads once when telemetry frames arrive (`auto_list_actions`); and the DPAPI passphrase store
+   from PR #31 is now actually used by `ask_telemetry_passphrase` (it was added but never wired in). Re-run P04, P12,
+   P15, P16 and P33 to P36 in game.
 1. **Fix the 11 failed play-test steps** (P04, P11, P12, P13, P15, P16, P25, P33 to P36). Each has the owner's note and a
    triage lead in `PLAYTEST-RESULTS.md`. Most likely first: the window's action list is empty until a plain `/actions`
    runs (P15, P16, P35), and wake word to follow-up gives no answer in co-pilot mode (P04, P33 to P36).

@@ -3,8 +3,10 @@
 Rules (owner decisions 2026-12-18 and 2026-12-19, CIG Developer Terms section 4 and the SDK acceptable-use note):
 - Only actions that the running game lists in ListTriggerableActions. Since 2026-12-19 that includes combat,
   targeting and destructive ids (the owner unblocked them); they get the same single-use confirmation as the rest.
-- Each action starts from a deliberate player input (typed command, voice phrase or button) and is sent only
-  after a second, separate confirmation. One confirmation sends one action. Proposals expire.
+- Each action starts from a deliberate player input (typed command, voice phrase or button). One input sends at
+  most one action. Since 2026-12-20 (owner decision) actions run straight from that input, except self-destruct
+  (RISKY), which still needs a second, separate confirmation, as does anything the local model picked. The player can choose 'all' (always confirm) or 'never'
+  in Settings (needs_confirmation). Proposals expire.
 - No loops, timers, macros, sequences or telemetry-driven triggers. The local model may only pick one id from the
   allowed list to create a proposal (origin 'model', action_intent.model_pick); it can never confirm or send.
 """
@@ -134,6 +136,18 @@ class Gate:
         return proposal
 
 
+# Ids the owner wants confirmed in the default 'risky' mode (owner decision 2026-12-20: self-destruct only).
+RISKY=re.compile(r'(?:^|_)(?:self_destruct|destruct)(?:_|$)')
+CONFIRM_MODES=('risky','all','never')
+
+
+def needs_confirmation(name,mode='risky',origin='typed'):
+    """Whether a requested action must wait for "confirm action". An id the local model picked always does."""
+    if origin=='model' or mode=='all' or mode not in CONFIRM_MODES:return True
+    if mode=='never':return False
+    return not isinstance(name,str) or bool(RISKY.search(name))
+
+
 HOLD=re.compile(r'^(?P<name>[a-z][a-z0-9_]{0,79})(?:\s+hold\s+(?P<ms>\d{1,5})\s*ms)?$')
 
 
@@ -154,6 +168,7 @@ def parse(text,catalog,bindings):
         name=bindings[phrase];hold=0
     else:return None
     if blocked(name):return 'refuse','Not a valid game action id. Use /actions to list what the game offers.'
+    if not by_name:return 'refuse','Nexus has no game action list yet. It loads when telemetry connects with Game Telemetry Actions on; or use /actions.'
     if name not in by_name:return 'refuse',f'The game is not offering {name} right now. Connect telemetry with actions enabled, then use /actions.'
     if hold and not by_name[name].holdable:return 'refuse','The game does not allow holding this action.'
     if hold>10000:return 'refuse','Hold must be 10000 ms or less.'
