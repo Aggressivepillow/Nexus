@@ -194,7 +194,12 @@ the Ship tab's mining beam uses that colour. Parts come from, in order: names th
 (not yet confirmed to include mining or salvage heads), **Edit my fit** (your choice per mount, saved in
 `tool_fits.json` in the data folder), then the knowledge base's stock loadout. Stats are knowledge-base data; laser
 power with modules and summed modifiers are estimates, not the game's exact stacking. Salvage modules are shown one by
-one, not combined. Hand-placed mining gadgets are not covered yet.
+one, not combined. When the ship has a mining laser, a **Gadget** box picks the hand-placed mining gadget you put on the
+rock (BoreMax, Okunis, OptiMax, Sabir, Stalwart, Waveshift, from the knowledge base's mining items). Its modifiers are
+added to each laser's figures (an estimate, like the modules), it blinks on the drawn rock, and the footer repeats the
+game's warning: one gadget per rock. The pick is not saved; Nexus cannot see which gadget you placed. For 4.10.3 the
+Wiki's raw modifier numbers differ from the in-game description for some gadgets (for example OptiMax resistance -25%
+in the data, -30% in the text); Nexus shows the data values.
 Rendered offscreen in tests only; not yet checked in a live game.
 
 ## Current scope and retired features

@@ -116,7 +116,9 @@ def model_pick(provider,text,catalog):
     by_name={a.name:a for a in allowed}
     # Small, short-lived budget: one JSON object, and keep the model warm for the answer that may follow.
     from copy import copy
-    picker=copy(provider);picker.performance=(4096,40,'1m');picker.temperature=0
+    # Same context size as the answer that may follow: a different num_ctx makes Ollama reload the whole model.
+    ctx=getattr(provider,'performance',(4096,))[0]
+    picker=copy(provider);picker.performance=(ctx if type(ctx) is int and ctx>=4096 else 4096,40,'1m');picker.temperature=0
     try:raw=picker.chat(model_messages(text,list(by_name)))
     except (OSError,ValueError,KeyError):return None
     if not isinstance(raw,str) or len(raw)>2000:return None
