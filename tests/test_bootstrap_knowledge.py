@@ -59,7 +59,8 @@ class BootstrapProgressTests(unittest.TestCase):
                 return 'fixture ok\nsecond line'
             acquire(kb,discover=lambda:'v1',updater=update,progress=seen.append)
             self.assertIn('Contacting',seen[0])
-            self.assertIn(f'[1/{len(TARGETS)}] ships: downloading…',seen)
-            self.assertIn(f'[1/{len(TARGETS)}] ships: fixture ok',seen)
-            self.assertIn(f'[3/{len(TARGETS)}] missions: failed (ValueError); previous records retained.',seen)
+            n=len(TARGETS)
+            self.assertIn(f'[1/{n}] ships: downloading… (total 0% complete)',seen)
+            self.assertIn(f'[1/{n}] ships: fixture ok (total {round(100/n)}% complete)',seen)
+            self.assertIn(f'[3/{n}] missions: failed (ValueError); previous records retained. (total {round(300/n)}% complete)',seen)
             self.assertEqual(sum('downloading' in line for line in seen),len(TARGETS))
