@@ -62,6 +62,8 @@ def project(frame):
     values.update(project_actor(frame,present))
     from .actor_situation import project as project_situation
     values.update(project_situation(frame,present))
+    from .live_displays import project as project_displays
+    values.update(project_displays(frame,present))
     return values
 
 
@@ -108,6 +110,7 @@ class LiveState:
         self.travel_tracker=TravelTracker() if travel_alerts else None
         self.condition_pending={};self.condition_last={}
         self.values={};self.received=None;self.status='Not connected'
+        self.life=None   # 'downed' or 'dead' from the game's events until a spawn/respawn (Live displays).
         self.sections_value=None   # Latest official vehicle/actor sections for Flight warnings (session only).
         from .bug_report import Recorder
         self.recorder=recorder if recorder is not None else Recorder()   # Recent samples for Report bug (session only).
@@ -117,6 +120,8 @@ class LiveState:
         with self.lock:
             self.values=dict(values);self.received=time.monotonic() if now is None else now
             self.status='Receiving frames'
+            from .live_displays import life_after
+            self.life=life_after(self.life,events)
             self.recorder.status(self.status,self.received);self.recorder.sample(self.values,self.received)
             self.trend_tracker.update(self.values,self.received)
             self.debrief.update(self.values,self.received)
@@ -221,7 +226,7 @@ class LiveState:
 
     def clear(self,status):
         with self.lock:
-            self.values={};self.received=None;self.status=status;self.sections_value=None
+            self.values={};self.received=None;self.status=status;self.sections_value=None;self.life=None
             self.recorder.status(status)
             self.condition_pending.clear()
             self.trend_tracker.reset()
@@ -238,6 +243,13 @@ class LiveState:
         with self.lock:
             fresh=self.received is not None and 0<=now-self.received<=3
             return self.status,dict(self.values) if fresh else {},fresh
+
+    def live_view(self,now=None):
+        """What the Live displays window paints: the latest fresh frame plus downed/dead state."""
+        from .live_displays import view
+        status,values,fresh=self.snapshot(now)
+        with self.lock:life=self.life
+        return view(status,values,fresh,life)
 
     def observation(self):
         with self.lock:return self.status,dict(self.values),self.received

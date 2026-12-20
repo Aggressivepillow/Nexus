@@ -285,6 +285,10 @@ class Window(QWidget):
         self.copilot_button.setToolTip('Hands-free: wake word, spoken replies and spoken alerts together. Game actions you ask for run at once; self-destruct still needs "confirm action".')
         self.copilot_button.toggled.connect(self.set_copilot_mode);glance_row.addWidget(self.copilot_button);glance_row.addStretch(1)
         self.copilot_saved=None;self.copilot_timer=QTimer(self);self.copilot_timer.setInterval(30000);self.copilot_timer.timeout.connect(self.copilot_tick)
+        self.live_displays_button=QPushButton('Live displays (Ctrl+L)')
+        self.live_displays_button.setToolTip('Ship, Quantum, Body and Status displays that follow what you are doing. Best on a second monitor.')
+        self.live_displays_button.clicked.connect(self.open_live_displays);glance_row.addWidget(self.live_displays_button)
+        self.live_displays_shortcut=QShortcut(QKeySequence('Ctrl+L'),self);self.live_displays_shortcut.activated.connect(self.open_live_displays)
         self.playtest_button=QPushButton('Play-test');self.playtest_button.setToolTip('In-game play-test checklist: record pass, fail or skip for each live feature.')
         self.playtest_button.clicked.connect(self.open_playtest);glance_row.addWidget(self.playtest_button)
         self.report_bug_button=QPushButton('Report bug (Ctrl+Shift+B)');self.report_bug_button.setToolTip('Save a scrubbed report with recent telemetry and diagnostics. The passphrase is never included.')
@@ -3766,6 +3770,9 @@ class Window(QWidget):
     def open_keybind_sheet(self):
         from .keybinds_qt import open_sheet
         return open_sheet(self)
+    def open_live_displays(self):
+        from .live_displays_qt import open_live_displays
+        return open_live_displays(self)
     def open_playtest(self):
         from .playtest_qt import open_playtest
         self.playtest_dialog=open_playtest(self);return self.playtest_dialog
