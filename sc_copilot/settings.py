@@ -15,6 +15,8 @@ DEFAULTS['copilot_on_launch']=True
 DEFAULTS['whisper_auto_download']=True
 # Proactive co-pilot tips (anticipation.py): off, quiet, normal or chatty.
 DEFAULTS['proactive_level']='normal'
+# Tip kinds the player muted with "stop suggesting that" (anticipation.KINDS); "resume tips" clears them.
+DEFAULTS['proactive_muted']=[]
 # Natural local voice and hands-free end of speech (2026-12-20). Kokoro needs its files (Settings > Voice download);
 # without them speech falls back to Piper or the Windows voice.
 DEFAULTS['kokoro_enabled']=True
@@ -51,6 +53,9 @@ def validate(raw):
                 from .kokoro_voice import VOICES
                 if val not in VOICES:continue
             if key=='action_confirm' and val not in ('risky','all','never'):continue
+            if key=='proactive_muted':
+                from .anticipation import KINDS
+                val=sorted({k for k in val[:32] if isinstance(k,str) and k in KINDS})
             result[key]=validate_mappings(val) if key=='voice_command_keys' else val
     if raw.get('wake_copilot_applied') is not True and result['wake_phrase'].strip().casefold()==OLD_WAKE:
         result['wake_phrase']=DEFAULTS['wake_phrase']

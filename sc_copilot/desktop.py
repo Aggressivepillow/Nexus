@@ -362,7 +362,9 @@ class Window(QWidget):
         from .notice_policy import NoticeSpeechGate
         self.notice_speech_gate=NoticeSpeechGate()
         from .anticipation import Anticipator
-        self.anticipator=Anticipator(settings['proactive_level'])
+        from .reputation import Reputation
+        self.reputation=Reputation(DATA/'reputation.json')   # player-stated ranks; private mode keeps none (see below)
+        self.anticipator=Anticipator(settings['proactive_level'],muted=settings['proactive_muted'],reputation=self.reputation)
         self.local_reminders.toggled.connect(self.toggle_local_reminders)
         # Player-requested timed reminders ("remind me in 20 minutes to check my refinery"): text + speech only, never game input.
         from .timed_reminders import shared as shared_reminders
@@ -723,6 +725,8 @@ class Window(QWidget):
         self.inference_tracking.toggled.connect(self.inference_session.configure)
         self.private_conversation.toggled.connect(self.update_inference_privacy)
         self.private_conversation.toggled.connect(lambda enabled: self.session_memory.forget() if enabled else None)
+        self.reputation.private=self.private_conversation.isChecked()
+        self.private_conversation.toggled.connect(lambda enabled: setattr(self.reputation,'private',bool(enabled)))
         self.private_conversation.toggled.connect(lambda enabled: self.mission_ledger.privacy_on() if enabled else None)
         from .achievements_qt import Awards
         self.awards = Awards(self, DATA/'achievements.sqlite3', achievement_button)
@@ -1814,13 +1818,44 @@ class Window(QWidget):
         return self.clarify_words
 
     def session_notes(self):
-        return '' if self.private_conversation.isChecked() else self.session_memory.summary()
+        if self.private_conversation.isChecked():return ''
+        return ' '.join(p for p in (self.session_memory.summary(),self.reputation.summary()) if p)
+
+    def tip_command(self,text):
+        """"stop suggesting that", "resume tips" and "forget my reputation". Reply text, or None for other text."""
+        from .conversation import tip_request
+        request=tip_request(text)
+        if request=='stop':
+            kind,reply=self.anticipator.mute_last(time.monotonic())
+            if kind is not None:self.save_muted_tips()
+            return reply
+        if request=='resume':
+            reply=self.anticipator.resume();self.save_muted_tips();return reply
+        if request=='forget':
+            return 'Done. I\'ve forgotten the ranks you told me.' if self.reputation.forget() else 'I couldn\'t delete the saved ranks file.'
+        return None
+
+    def save_muted_tips(self):
+        try:
+            current=load(self.settings_path);current['proactive_muted']=sorted(self.anticipator.muted);save(self.settings_path,current)
+        except OSError as exc:self.output.appendPlainText('Could not save muted tips ('+type(exc).__name__+').')
+
+    def remember_ranks(self,before):
+        """Keep ranks the player just stated with an organisation (reputation.py); not in private mode."""
+        if self.private_conversation.isChecked():return
+        for org,rank in self.session_memory.ranks.items():
+            if org and before.get(org)!=rank:self.reputation.state(org,rank)
 
     def conversation_command(self,text,origin):
         """Conversation layer (conversation.handle). Returns (reply or None, text to run again or None)."""
         from .conversation import handle
+        self.anticipator.activity(time.monotonic())
+        reply=self.tip_command(text)
+        if reply is not None:return self.voice_lines().wrap(reply,'note'),None
+        before=dict(self.session_memory.ranks)
         result=handle(self.session_memory,text,kb=self.kb,catalog=self.action_catalog,words=self.conversation_words(),
                       voice=self.voice_lines(),private=self.private_conversation.isChecked(),profile_ship=preferences(self.kb).get('ship') or None)
+        self.remember_ranks(before)
         if result is None:return None,None
         kind,value=result
         if kind=='reply':return value,None
@@ -2033,8 +2068,9 @@ class Window(QWidget):
         now=time.monotonic()
         _,values,fresh=self.live_state.snapshot()
         values=values if fresh else {}
-        for tip in self.anticipator.update(values,now,rate=self.live_state.quantum_rate(values.get('ship_class'))):
-            self.output.appendPlainText('Co-pilot tip: '+tip.message)
+        goal=None if self.private_conversation.isChecked() else self.session_memory.goal
+        for tip in self.anticipator.update(values,now,rate=self.live_state.quantum_rate(values.get('ship_class')),goal=goal):
+            self.output.appendPlainText('Co-pilot tip: '+tip.message);self.anticipator.shown(tip,now)
         tip=self.anticipator.ready(now) if speak else None
         # Never talk over a game action that is waiting for the player's confirmation.
         if tip is not None and self.action_gate.pending is None and self.can_speak_notice(urgent=tip.safety):
@@ -2754,7 +2790,7 @@ class Window(QWidget):
             validate_configuration(self.gpu_adapter.text().strip(),self.gpu_bound.isChecked(),self.resource_fields['vram_total'].value(),self.resource_fields['vram_reserve'].value())
             from .game_input_policy import validate_mappings
             command_keys=validate_mappings({phrase:field.text() for phrase,field in self.voice_command_keys.items()},strict=True)
-            save(self.settings_path,dict(ai_gpu_default_applied=True,voice_command_keys=command_keys,model=self.model.text().strip(),whisper_path=self.whisper_path.text().strip(),voice=self.voice.text().strip(),wake_phrase=self.wake_phrase.text().strip(),wake_copilot_applied=True,telemetry_on_launch=self.telemetry_launch.isChecked(),rate=self.rate.value(),volume=self.volume.value(),speak_replies=self.speak_replies.isChecked(),speak_alerts=self.speak_alerts.isChecked(),proactive_level=self.proactive_level.currentData(),copilot_on_launch=self.copilot_on_launch.isChecked(),action_confirm=self.action_confirm.currentData(),whisper_auto_download=self.whisper_auto.isChecked(),alerts=self.alerts.isChecked(),overlay_opacity=self.legacy_overlay_opacity,ui_font_size=self.ui_font_size.value(),piper_executable=self.piper_executable.text(),piper_model=self.piper_model.text(),kokoro_enabled=self.kokoro_enabled.isChecked(),kokoro_voice=self.kokoro_voice.currentData() or 'af_heart',endpoint_ms=self.endpoint_value(),**{'piper_'+name:field.text() for name,field in self.piper_personas.items()}))
+            save(self.settings_path,dict(ai_gpu_default_applied=True,voice_command_keys=command_keys,model=self.model.text().strip(),whisper_path=self.whisper_path.text().strip(),voice=self.voice.text().strip(),wake_phrase=self.wake_phrase.text().strip(),wake_copilot_applied=True,telemetry_on_launch=self.telemetry_launch.isChecked(),rate=self.rate.value(),volume=self.volume.value(),speak_replies=self.speak_replies.isChecked(),speak_alerts=self.speak_alerts.isChecked(),proactive_level=self.proactive_level.currentData(),proactive_muted=sorted(self.anticipator.muted),copilot_on_launch=self.copilot_on_launch.isChecked(),action_confirm=self.action_confirm.currentData(),whisper_auto_download=self.whisper_auto.isChecked(),alerts=self.alerts.isChecked(),overlay_opacity=self.legacy_overlay_opacity,ui_font_size=self.ui_font_size.value(),piper_executable=self.piper_executable.text(),piper_model=self.piper_model.text(),kokoro_enabled=self.kokoro_enabled.isChecked(),kokoro_voice=self.kokoro_voice.currentData() or 'af_heart',endpoint_ms=self.endpoint_value(),**{'piper_'+name:field.text() for name,field in self.piper_personas.items()}))
             preferences(self.kb,'callsign',self.callsign.text().strip())
             preferences(self.kb,'persona',self.persona.currentText()); preferences(self.kb,'performance',self.performance.currentText()); preferences(self.kb,'tools','on' if self.model_tools.isChecked() else 'off'); preferences(self.kb,'memory','on' if self.older_memory.isChecked() else 'off')
             for key,field in self.verbosity_fields.items():preferences(self.kb,key,field.currentText())

@@ -35,6 +35,19 @@ def parts(text):
     return pieces if all(instruction(p) is not None for p in pieces) else None
 
 
+def tip_request(text):
+    """'stop' ("stop suggesting that"), 'resume' ("resume tips"), 'forget' ("forget my reputation") or None.
+    Handled by desktop.tip_command (anticipation.py mutes, reputation.py forgets)."""
+    from .anticipation import STOP,RESUME
+    from .reputation import FORGET as FORGET_RANKS
+    for phrase in (normalized(text),phrase_of(text)):
+        phrase=phrase.rstrip('.!')
+        if STOP.match(phrase):return 'stop'
+        if RESUME.match(phrase):return 'resume'
+        if FORGET_RANKS.match(phrase):return 'forget'
+    return None
+
+
 def kind(memory,text,catalog=()):
     """Which handler would take text, without side effects. Used to let wake-word phrases through the filter."""
     from .clarify import spelled
@@ -44,6 +57,7 @@ def kind(memory,text,catalog=()):
     if memory.expects() and (plain in YES or plain in NO or phrase in YES or phrase in NO or spelled(text) or memory.pending[0]=='slot'):return 'reply'
     if catalog and parts(text) is not None:return 'multi'
     if UNDO.match(phrase):return 'undo'
+    if tip_request(text):return 'tips'
     if GOODNIGHT.match(phrase):return 'recap'
     if FORGET.match(phrase) or WHAT_DID.match(phrase.rstrip('?')) or RECALL.match(phrase.rstrip('?')):return 'recall'
     if spelled(text):return 'spelling'

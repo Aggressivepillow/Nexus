@@ -218,3 +218,4 @@ Telemetry passphrase: asked once at launch when none is saved, then saved; if th
 Mining gadget picker on Tools tab (Prospector: pick BoreMax, figures change, beacon on rock); /blueprint Omnisky III Cannon shows Unlocked by missions after a knowledge refresh.
 Live displays built into Command deck above chat (Pop out/Ctrl+L still opens window); Knowledge tab holds downloads/sync; Play-test and Report bug in Diagnostics.
 Faster answers: typed reply appears word by word; with Speak replies + Kokoro it starts talking on sentence 1; Diagnostics self-test shows first-words time and no ~10 s reload.
+Proactive tips phase 2: land from 300 m with gear up (callout), then say 'stop suggesting that'; 'I'm junior with Covalex' then finish 3 Covalex contracts.

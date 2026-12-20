@@ -67,7 +67,10 @@ for conversation (no paid AI API), and deterministic offline advisors that work 
   watch is on). Settings > Voice > Proactive co-pilot tips: Off, Quiet, Normal (default) or Chatty (adds a departure
   check when you take the pilot seat). Tips come from fixed phrasings filled with telemetry numbers, never the AI, and
   never send anything to the game. Each fires once per situation, spoken tips are at most one a minute, and a tip that
-  misses its moment is dropped. Untested in a live game so far; timings may need tuning. See
+  misses its moment is dropped. Phase 2 adds landing approach callouts (gear still up, sink rate, fast approach), an
+  idle nudge after 15 quiet minutes, reputation check-ins from the rank you tell it ("I'm junior with Covalex"), and
+  "stop suggesting that" to mute a kind of tip ("resume tips" undoes it). Untested in a live game so far; timings
+  may need tuning. See
   [docs/PROACTIVE-TIPS.md](docs/PROACTIVE-TIPS.md).
 - **Co-pilot mode:** one switch for hands-free play (wake word, spoken replies and alerts). Ask "status report",
   "how's my fuel", "where am I", "am I wanted", "turn on the lights", "what should I do next", "tell me a rumor" or
