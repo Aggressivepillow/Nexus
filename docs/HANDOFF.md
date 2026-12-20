@@ -41,10 +41,20 @@ with `GGML_VK_VISIBLE_DEVICES`. Settings > Hardware has the "AI on its own GPU" 
    runs (P15, P16, P35), and wake word to follow-up gives no answer in co-pilot mode (P04, P33 to P36).
 2. **Finish the play-test**: 12 steps (P18 to P24, P26 to P30) are still "not run". Also follow up the self-test
    observations (no weapon-fire or targeting ids in the game's list; "AI on its own GPU" was off).
-3. **Stealth / signature advice** was deferred until 5.0 shipped; revisit it against the live 5.0 data.
-4. Known gaps: no voice trade shortcut yet (needs cargo SCU); no refuel-location data for the situation brief;
+3. **Always-on wake phrase (owner request 2026-12-20).** Nexus should listen for the wake phrase all the time by
+   default. Remove the Arm wake phrase / Arm wake / Disarm buttons and Hold to talk; hands-free is the only voice
+   input. Work on this was started and stopped; nothing landed. Update CLAUDE.md, THREAT-MODEL and the user guide,
+   which still describe wake listening as opt-in and session-only, and fix the wake-to-follow-up bug (P04, P33-P36)
+   first, since always-on listening depends on it. Keep "no audio is saved".
+4. **Remember the telemetry passphrase (owner request 2026-12-20)** across Nexus updates and game sessions. This
+   reverses the CLAUDE.md rule "tokens are kept in memory only", so record the owner decision in CLAUDE.md and
+   THREAT-MODEL. Store it encrypted for the Windows user (DPAPI `CryptProtectData`, via `ctypes`), never in plain
+   settings, logs or reports, with a Forget button; keep the passphrase scrubbing in bug and self-test reports.
+   Work on this was started and stopped; nothing landed.
+5. **Stealth / signature advice** was deferred until 5.0 shipped; revisit it against the live 5.0 data.
+6. Known gaps: no voice trade shortcut yet (needs cargo SCU); no refuel-location data for the situation brief;
    alert speech is held back while the wake listener is armed, so co-pilot mode speaks ordinary alerts rarely.
-5. The partial-feature backlog in [`REMAINING-FEATURE-GAPS.md`](REMAINING-FEATURE-GAPS.md) and
+7. The partial-feature backlog in [`REMAINING-FEATURE-GAPS.md`](REMAINING-FEATURE-GAPS.md) and
    [`FEATURE-CLOSURE.md`](FEATURE-CLOSURE.md).
 
 ## Gotchas not obvious from the code
