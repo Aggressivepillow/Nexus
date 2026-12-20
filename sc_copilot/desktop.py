@@ -1,7 +1,7 @@
 import sys
 import time
 import threading
-from PySide6.QtCore import QThread, Signal, Slot, QTimer, QProcess, Qt, QSettings, QUrl
+from PySide6.QtCore import QObject, QThread, Signal, Slot, QTimer, QProcess, Qt, QSettings, QUrl
 from PySide6.QtGui import QShortcut, QKeySequence, QTextCursor, QDesktopServices
 from PySide6.QtWidgets import (QApplication,QWidget,QVBoxLayout,QHBoxLayout,QBoxLayout,QGridLayout,QPlainTextEdit,QLineEdit,QPushButton,QLabel,QFileDialog,QInputDialog,QCheckBox,QTabWidget,QComboBox,QSpinBox,QFormLayout,QSystemTrayIcon,QMenu,QStyle,QMessageBox,QScrollArea,QTableWidget,QTableWidgetItem,QHeaderView,QSplitter,QSizePolicy,QProgressBar,QGroupBox)
 from .wheel_guard import PageComboBox, PageIntegerSpinBox, ClickTabWidget
@@ -164,6 +164,10 @@ class Worker(QThread):
         finally: self.operation=None
         self.done.emit(result)
 
+class SpeechFeed(QObject):
+    """Carries streamed reply text from the answer thread to the Qt thread (queued signal)."""
+    text = Signal(str,int)
+
 class Watcher(QThread):
     def __init__(self,*args,**kwargs):
         raise PermissionError('Live game log monitoring is not authorized in this build.')
@@ -241,6 +245,11 @@ class Window(QWidget):
         self.speech.finished.connect(self.speech_finished)
         self.speech_payload = b''
         self.neural = None
+        # Kokoro natural voice (kokoro_qt), hands-free end-of-speech polling and per-exchange timings.
+        self.kokoro=None;self.kokoro_key=None;self.voice_trace=None;self.voice_cancel=None
+        self.stream_token=0;self.stream_sentences=None;self.stream_speaking=False
+        self.speech_feed=SpeechFeed(self);self.speech_feed.text.connect(self.stream_text)
+        self.endpoint_timer=QTimer(self);self.endpoint_timer.setInterval(100);self.endpoint_timer.timeout.connect(self.check_endpoint)
         self.wake=QProcess(self); self.wake.started.connect(self.send_wake); self.wake.finished.connect(self.wake_finished); self.wake.errorOccurred.connect(self.wake_error); self.wake_payload=b''; self.wake_armed=False
         self.timer = QTimer(self); self.timer.setSingleShot(True); self.timer.timeout.connect(self.finish_recording)
         self.hold_timer=QTimer(self); self.hold_timer.setInterval(40); self.hold_timer.timeout.connect(self.check_global_hold)
@@ -480,6 +489,19 @@ class Window(QWidget):
         form=voice_right
         self.rate=PageIntegerSpinBox(); self.rate.setRange(-10,10); self.rate.setValue(settings['rate']); form.addRow('Speech speed',self.rate)
         self.volume=PageIntegerSpinBox(); self.volume.setRange(0,100); self.volume.setValue(settings['volume']); form.addRow('Volume',self.volume)
+        from .kokoro_voice import VOICES as KOKORO_VOICES
+        self.kokoro_enabled=QCheckBox('Natural voice: Kokoro (runs on this PC, recommended)');self.kokoro_enabled.setChecked(settings['kokoro_enabled']);form.addRow(self.kokoro_enabled)
+        self.kokoro_enabled.toggled.connect(lambda _:self.stop_speech())
+        self.kokoro_voice=PageComboBox()
+        for key,label in KOKORO_VOICES.items():self.kokoro_voice.addItem(label,key)
+        self.kokoro_voice.setCurrentIndex(max(0,self.kokoro_voice.findData(settings['kokoro_voice'])));form.addRow('Kokoro voice',self.kokoro_voice)
+        self.kokoro_voice.currentIndexChanged.connect(lambda _:self.stop_speech())
+        from .kokoro_setup import SIZE_MB as KOKORO_MB
+        kokoro_get=QPushButton(f'Download Kokoro voice (internet, about {KOKORO_MB} MB)');kokoro_get.clicked.connect(self.download_kokoro);form.addRow(kokoro_get);self.buttons.append(kokoro_get)
+        kokoro_try=QPushButton('Test Kokoro voice');kokoro_try.clicked.connect(lambda:self.speak('Nexus online. Quantum drive is spooled and the route is plotted.'));form.addRow(kokoro_try)
+        form.addRow(WrappedNote('Kokoro speaks each sentence as soon as the AI writes it. Without its files Nexus uses Piper (if enabled) or the Windows voice.'))
+        self.endpoint_ms=PageIntegerSpinBox();self.endpoint_ms.setRange(0,2000);self.endpoint_ms.setSingleStep(100);self.endpoint_ms.setValue(settings['endpoint_ms'])
+        self.endpoint_ms.setSuffix(' ms');self.endpoint_ms.setSpecialValueText('Off (always 8 s)');form.addRow('Stop listening after a pause of',self.endpoint_ms)
         self.speak_replies=QCheckBox('Speak AI/advisor replies'); self.speak_replies.setChecked(settings['speak_replies']); form.addRow(self.speak_replies)
         self.speak_alerts=QCheckBox('Speak advisory alerts (30s cooldown)'); self.speak_alerts.setChecked(settings['speak_alerts']); form.addRow(self.speak_alerts)
         self.proactive_level=PageComboBox()
@@ -602,6 +624,7 @@ class Window(QWidget):
         self.self_test_button=button(dl,'Run self-test (checks this PC, fills play-test steps, saves a report)',self.run_self_test,False)
         self.self_test_button.setToolTip('Ollama and GPU, a real chat answer, knowledge database, speech, telemetry and actions. Pass or fail with timings. Works while other jobs run.')
         button(dl,'Play-test checklist (in game)',self.open_playtest)
+        button(dl,'Voice timings (where the delay is, last 20 voice answers)',self.show_voice_timings,False)
         button(dl,'Report bug (scrubbed report with recent telemetry)',lambda:self.open_bug_report())
         from .starstrings_qt import Controls as StarStringsControls
         self.starstrings=StarStringsControls(self,dl,button)
@@ -1486,7 +1509,7 @@ class Window(QWidget):
         if not may_speak(enabled=True,visible=True,busy=False,recording=self.recorder.stream is not None,
                          transcribing=self.voice_worker is not None,wake=self.wake_armed and not listening_only,
                          conversation=self.followup_pending or self.background_capture,
-                         speech=self.speech.state()!=QProcess.ProcessState.NotRunning or bool(self.neural and self.neural.active),
+                         speech=self.speech.state()!=QProcess.ProcessState.NotRunning or bool(self.neural and self.neural.active or self.kokoro is not None and self.kokoro.active),
                          dialogue=bool(self.dialogue_queue)):return
         # Pause a wake listener that is only waiting for the phrase; co-pilot mode re-arms it after speech ends.
         if listening_only and not self.stop_wake():return
@@ -1565,6 +1588,7 @@ class Window(QWidget):
                 for b in boxes:b.setChecked(True)
             finally:self.copilot_enabling=False
             self.copilot_timer.start();self.copilot_tick()
+            self.warm_voice();self.warm_model()
             missing=[] if self.whisper_path.text().strip() else ['select a Whisper model folder in Settings > Voice for the wake word']
             if self.tray is None:missing.append('the system tray is unavailable, so only typed questions work')
             self.output.appendPlainText('Co-pilot mode on. Try: "status report", "how is my fuel", "where am I", "turn on the lights", '
@@ -2453,7 +2477,7 @@ class Window(QWidget):
             validate_configuration(self.gpu_adapter.text().strip(),self.gpu_bound.isChecked(),self.resource_fields['vram_total'].value(),self.resource_fields['vram_reserve'].value())
             from .game_input_policy import validate_mappings
             command_keys=validate_mappings({phrase:field.text() for phrase,field in self.voice_command_keys.items()},strict=True)
-            save(self.settings_path,dict(voice_command_keys=command_keys,model=self.model.text().strip(),whisper_path=self.whisper_path.text().strip(),voice=self.voice.text().strip(),wake_phrase=self.wake_phrase.text().strip(),rate=self.rate.value(),volume=self.volume.value(),speak_replies=self.speak_replies.isChecked(),speak_alerts=self.speak_alerts.isChecked(),proactive_level=self.proactive_level.currentData(),copilot_on_launch=self.copilot_on_launch.isChecked(),action_confirm=self.action_confirm.currentData(),whisper_auto_download=self.whisper_auto.isChecked(),alerts=self.alerts.isChecked(),overlay_opacity=self.legacy_overlay_opacity,ui_font_size=self.ui_font_size.value(),piper_executable=self.piper_executable.text(),piper_model=self.piper_model.text(),**{'piper_'+name:field.text() for name,field in self.piper_personas.items()}))
+            save(self.settings_path,dict(voice_command_keys=command_keys,model=self.model.text().strip(),whisper_path=self.whisper_path.text().strip(),voice=self.voice.text().strip(),wake_phrase=self.wake_phrase.text().strip(),rate=self.rate.value(),volume=self.volume.value(),speak_replies=self.speak_replies.isChecked(),speak_alerts=self.speak_alerts.isChecked(),proactive_level=self.proactive_level.currentData(),copilot_on_launch=self.copilot_on_launch.isChecked(),action_confirm=self.action_confirm.currentData(),whisper_auto_download=self.whisper_auto.isChecked(),alerts=self.alerts.isChecked(),overlay_opacity=self.legacy_overlay_opacity,ui_font_size=self.ui_font_size.value(),piper_executable=self.piper_executable.text(),piper_model=self.piper_model.text(),kokoro_enabled=self.kokoro_enabled.isChecked(),kokoro_voice=self.kokoro_voice.currentData() or 'af_heart',endpoint_ms=self.endpoint_value(),**{'piper_'+name:field.text() for name,field in self.piper_personas.items()}))
             preferences(self.kb,'persona',self.persona.currentText()); preferences(self.kb,'performance',self.performance.currentText()); preferences(self.kb,'tools','on' if self.model_tools.isChecked() else 'off'); preferences(self.kb,'memory','on' if self.older_memory.isChecked() else 'off')
             for key,field in self.verbosity_fields.items():preferences(self.kb,key,field.currentText())
             for key,value in self.inference_preferences().items():preferences(self.kb,key,value)
@@ -2689,7 +2713,7 @@ class Window(QWidget):
         except Exception as exc:self.voice_status.setText('Audio output enumeration failed: '+type(exc).__name__)
     def check_voice_configuration(self):
         from .voice_diagnostics import report
-        if not self.voice_profile_idle() or self.wake_armed or self.wake.state()!=QProcess.ProcessState.NotRunning or self.speech.state()!=QProcess.ProcessState.NotRunning or (self.neural and self.neural.active):
+        if not self.voice_profile_idle() or self.wake_armed or self.wake.state()!=QProcess.ProcessState.NotRunning or self.speech.state()!=QProcess.ProcessState.NotRunning or (self.neural and self.neural.active or self.kokoro is not None and self.kokoro.active):
             self.voice_status.setText('Stop voice capture, wake, playback and active operations before checking configuration.');return
         args=dict(device=self.mic.currentData(),whisper=self.whisper_path.text().strip(),phrase=self.wake_phrase.text(),neural=self.neural_enabled.isChecked(),executable=self.piper_executable.text().strip(),voices={'piper_model':self.piper_model.text(),**{'piper_'+name:field.text() for name,field in self.piper_personas.items()}},persona=self.persona.currentText(),volume=self.volume.value())
         if self.run_job(lambda:report(**args),self.diagnostics.setPlainText):self.tabs.setCurrentIndex(3)
@@ -2795,7 +2819,7 @@ class Window(QWidget):
             self.conversation_deadline=self.background_wake_deadline
         if (not self.isVisible() and not self.background_wake_active()) or time.monotonic()+60>self.conversation_deadline:
             self.disarm_conversation();return
-        if self.wake_armed or self.recorder.stream is not None or self.voice_worker is not None or self.worker is not None or self.question.text().strip() or self.speech.state()!=QProcess.ProcessState.NotRunning or (self.neural and self.neural.active) or self.dialogue_queue:return
+        if self.wake_armed or self.recorder.stream is not None or self.voice_worker is not None or self.worker is not None or self.question.text().strip() or self.speech.state()!=QProcess.ProcessState.NotRunning or (self.neural and self.neural.active or self.kokoro is not None and self.kokoro.active) or self.dialogue_queue:return
         if self.followup_pending:
             self.followup_pending=False
             if self.followup_voice.isChecked() and self.background_wake_active() and time.monotonic()<self.followup_expires:
@@ -2804,13 +2828,15 @@ class Window(QWidget):
                 if self.recorder.stream is not None:
                     self.followup_capture_question=(previous,time.monotonic()) if previous else None
                     self.background_capture=True;self.background_origin='followup';self.timer.start(8000)
-                    self.voice_status.setText('Follow-up microphone open for eight seconds.');return
+                    from .voice_latency import Trace
+                    self.voice_trace=Trace('follow-up');self.start_endpoint()
+                    self.voice_status.setText('Follow-up microphone open; it closes when you pause (eight seconds at most).');return
         self.arm_wake()
     def start_dialogue(self):
         if self.wake_armed or self.recorder.stream is not None or self.voice_worker is not None:return
         self.stop_speech();self.dialogue_queue=[('balanced','Pilot: Confirm ready for departure.'),('military','Gunner: Station check complete in this demonstration.'),('balanced','Pilot: Acknowledged. Verify actual crew readiness in game.')];self.dialogue_deadline=time.monotonic()+180;self.dialogue_timer.start();self.dialogue_tick()
     def start_crew_briefing(self):
-        if not self.isVisible() or self.worker is not None or self.wake_armed or self.recorder.stream is not None or self.voice_worker is not None or self.question.text().strip() or self.conversation_deadline>time.monotonic() or self.speech.state()!=QProcess.ProcessState.NotRunning or (self.neural and self.neural.active) or self.dialogue_queue:
+        if not self.isVisible() or self.worker is not None or self.wake_armed or self.recorder.stream is not None or self.voice_worker is not None or self.question.text().strip() or self.conversation_deadline>time.monotonic() or self.speech.state()!=QProcess.ProcessState.NotRunning or (self.neural and self.neural.active or self.kokoro is not None and self.kokoro.active) or self.dialogue_queue:
             self.voice_status.setText('Finish active conversation, draft or audio before starting a crew briefing.');return
         from .fleet_tools import crew_briefing
         try:lines=crew_briefing(self.kb)
@@ -2820,7 +2846,7 @@ class Window(QWidget):
     def dialogue_tick(self):
         if time.monotonic()>self.dialogue_deadline or not self.isVisible() or self.worker is not None or self.question.text().strip() or self.wake_armed or self.recorder.stream is not None or self.voice_worker is not None:
             self.stop_speech();return
-        if self.speech.state()!=QProcess.ProcessState.NotRunning or (self.neural and self.neural.active):return
+        if self.speech.state()!=QProcess.ProcessState.NotRunning or (self.neural and self.neural.active or self.kokoro is not None and self.kokoro.active):return
         if not self.dialogue_queue:self.dialogue_timer.stop();return
         persona,text=self.dialogue_queue.pop(0);self.speak(text,persona,sequence=True)
 
@@ -2866,10 +2892,11 @@ class Window(QWidget):
             else:self.wake_training_status.setText('Wake test failed; trial excluded. '+self.wake_trials.report())
             self.voice_status.setText('Wake test ended; microphone off. No question submitted.');return
         if armed and code==0 and status==QProcess.ExitStatus.NormalExit and hit and (self.isVisible() or self.background_wake_active()):
-            self.begin_recording(); self.wake_capture=self.recorder.stream is not None and time.monotonic()<self.conversation_deadline; self.voice_status.setText('Wake phrase detected. Speak now; recording ends in 8 seconds.') if self.recorder.stream is not None else None
+            self.begin_recording(); self.wake_capture=self.recorder.stream is not None and time.monotonic()<self.conversation_deadline; self.voice_status.setText('Wake phrase detected. Speak now; Nexus stops listening when you pause (8 seconds at most).') if self.recorder.stream is not None else None
             if self.recorder.stream is not None:
                 if self.background_wake_active():self.background_capture=True;self.background_origin='wake'
-                self.timer.start(8000)
+                from .voice_latency import Trace
+                self.voice_trace=Trace('wake');self.timer.start(8000);self.start_endpoint()
         elif armed and code==0 and status==QProcess.ExitStatus.NormalExit and time.monotonic()+60<=self.wake_deadline and (self.isVisible() or self.background_wake_active()):
             self.arm_wake()
         elif armed:
@@ -3052,7 +3079,7 @@ class Window(QWidget):
         if self.recorder.stream is not None or self.worker is not None or self.voice_worker is not None:return
         if not self.whisper_path.text().strip():
             self.voice_status.setText('Select a local Whisper model folder in Settings first.'); return
-        self.wake_capture=False;self.background_capture=False;self.background_origin=None;self.followup_capture_question=None
+        self.wake_capture=False;self.background_capture=False;self.background_origin=None;self.followup_capture_question=None;self.voice_trace=None
         if not self.stop_wake() or not self.stop_speech():
             self.voice_status.setText('Previous audio process still stopping; recording not started.');return
         self.transcript_gate.cancel()
@@ -3063,7 +3090,11 @@ class Window(QWidget):
     def finish_recording(self):
         self.hold_timer.stop()
         if self.recorder.stream is None:return
-        self.timer.stop()
+        self.timer.stop();self.endpoint_timer.stop()
+        if self.voice_trace is not None:
+            endpointer=self.recorder.endpointer
+            self.voice_trace.mark('speech_end')
+            if endpointer is not None and endpointer.reason=='no speech':self.voice_trace.note('No speech heard after the wake word.')
         reference=self.training_reference;self.training_reference=None
         noise=self.noise_capture;self.noise_capture=False
         try: pcm=self.recorder.stop()
@@ -3080,7 +3111,7 @@ class Window(QWidget):
             except ValueError as exc:self.noise_status.setText(str(exc))
             self.voice_status.setText('Ambient calibration ended. Microphone off.');return
         self.voice_status.setText('Transcribing locally…'); path=self.whisper_path.text().strip()
-        threads=1 if preferences(self.kb).get('workload')=='gameplay' else 2
+        threads=2 if preferences(self.kb).get('workload')=='gameplay' else 4
         self.transcription_generation=self.transcript_gate.generation
         from .voice_vocabulary import BASE
         terms=tuple(self.voice_terms)+BASE if self.voice_hints.isChecked() else ()
@@ -3141,6 +3172,7 @@ class Window(QWidget):
     def transcript(self,text):
         token=self.transcription_generation
         if not self.transcript_gate.current(token):return
+        if self.voice_trace is not None:self.voice_trace.mark('transcribed')
         auto=self.wake_capture and self.conversation_deadline>time.monotonic() and not self.transcription_hints and not self.transcription_rules and not self.transcription_learning and not self.transcription_adaptive;self.wake_capture=False
         if text.startswith('Operation failed:'):self.disarm_conversation();self.voice_status.setText(text); return
         from .voice_review import auto_allowed,decode_review
@@ -3291,23 +3323,42 @@ class Window(QWidget):
         monitor=self.resource_monitor if self.resource_monitor_enabled.isChecked() else None
         private=self.private_conversation.isChecked()
         timings=None if private else self.inference_session
-        picked=[]
+        picked=[];metrics=[]
+        import threading
+        cancel=threading.Event();self.voice_cancel=cancel
+        # Stream the reply: Kokoro starts on the first finished sentence while the model keeps writing.
+        self.stop_speech();self.stream_token+=1;token=self.stream_token;feed=self.speech_feed
+        verbosity=self.verbosity_fields['speech_verbosity'].currentText()
+        if self.kokoro_enabled.isChecked() and self.kokoro_playback() is not None:
+            from .speech_stream import SentenceStream
+            self.stream_sentences=SentenceStream(verbosity)
         def work():
             profile=preferences(self.kb)
             provider=Ollama(model,profile.get('performance','light'))
             action=self.model_action(text,provider,profile) if origin!='followup' else None
             if action is not None:picked.append(action);return ''
             anchor=reference(self.kb,previous[0],text) if origin=='followup' and previous and 0<=time.monotonic()-previous[1]<=60 and not private and profile.get('private')!='on' else None
-            return answer(text,self.kb,provider,context,**aware,resource_monitor=monitor,voice_followup=origin=='followup',voice_reference=anchor,inference_session=timings)
+            return answer(text,self.kb,provider,context,**aware,resource_monitor=monitor,voice_followup=origin=='followup',voice_reference=anchor,inference_session=timings,
+                          cancel=cancel,spoken=True,on_text=lambda delta:feed.text.emit(delta,token),on_metrics=metrics.append)
         generation=self.followup_generation
         def reply(value):
             from .voice_review import reply_for_speech
+            if self.voice_cancel is cancel:self.voice_cancel=None
             if picked:value=self.propose_chat_action(picked[0],'model')
             self.output.appendPlainText(value)
-            if generation!=self.followup_generation or not self.background_authorized(origin):return
+            if self.voice_trace is not None and metrics:
+                from .voice_latency import model_note
+                note=model_note(metrics[0])
+                if note:self.voice_trace.note(note)
+            if generation!=self.followup_generation or not self.background_authorized(origin):
+                self.stream_sentences=None;self.stream_token+=1;return
             # Only successful wake-origin playback earns one follow-up.
-            self.speak(reply_for_speech(value,self.verbosity_fields['speech_verbosity'].currentText()),followup=(origin=='wake' and self.followup_voice.isChecked() and self.background_wake_active()),followup_question=text if not self.private_conversation.isChecked() else None)
+            followup=origin=='wake' and self.followup_voice.isChecked() and self.background_wake_active()
+            if not picked and self.end_stream_speech(value,followup):
+                self.followup_question=text if followup and not self.private_conversation.isChecked() else None;return
+            self.speak(reply_for_speech(value,verbosity),followup=followup,followup_question=text if not self.private_conversation.isChecked() else None)
         if self.run_job(work,reply):self.output.appendPlainText('Background question: '+text)
+        else:self.stream_sentences=None;self.stream_token+=1
     def review_voice_text(self,text,*,token=None):
         token=self.transcript_gate.generation if token is None else token
         if not self.transcript_gate.current(token) or not self.isVisible():return False
@@ -3325,6 +3376,11 @@ class Window(QWidget):
         if not self.stop_speech(preserve_queue=sequence):return
         self.followup_question=followup_question if followup else None
         try:
+            if self.kokoro_enabled.isChecked() and self.kokoro_playback() is not None:
+                from .speech_stream import SentenceStream
+                splitter=SentenceStream('high');sentences=splitter.feed(text)+splitter.finish()
+                if followup and sentences and self.volume.value()>0:self.followup_playback=('kokoro',self.followup_generation)
+                self.kokoro.speak(sentences);return
             if self.neural_enabled.isChecked():
                 from .neural_qt import NeuralPlayback
                 if self.neural is None:
@@ -3339,6 +3395,7 @@ class Window(QWidget):
             self.followup_playback=None;self.followup_question=None;self.voice_status.setText(str(exc))
     def send_speech(self):
         self.speech.write(self.speech_payload); self.speech.closeWriteChannel(); self.speech_payload=b''
+        if self.voice_trace is not None:self.voice_trace.mark('first_audio')   # Windows voice: process started (approximate)
     def complete_followup_playback(self,engine,success):
         pending=self.followup_playback
         if pending is None or pending[0]!=engine:return
@@ -3352,21 +3409,125 @@ class Window(QWidget):
     def speech_finished(self,code,status):
         success=code==0 and status==QProcess.ExitStatus.NormalExit
         self.complete_followup_playback('system',success)
+        if success:self.finish_voice_trace()
         cancelled=getattr(self,'speech_cancelled',False);self.speech_cancelled=False
         # Nexus stopping its own speech (a newer reply, the microphone) is not a device failure.
         if not success and not cancelled:self.voice_status.setText('Speech failed; verify installed voice and audio device.')
     def neural_speech_finished(self,success):
         self.complete_followup_playback('neural',success)
+        if success:self.finish_voice_trace()
     def interrupt_voice_reply(self):
         self.followup_pending=False;self.followup_expires=0;self.followup_generation+=1
+        if self.voice_cancel is not None:self.voice_cancel.set()
         self.stop_speech()
     def stop_speech(self,preserve_queue=False):
         self.followup_playback=None;self.followup_pending=False;self.followup_expires=0;self.followup_question=None
         if not preserve_queue:self.dialogue_queue.clear();self.dialogue_timer.stop()
         if self.neural: self.neural.stop()
+        if self.kokoro is not None:self.kokoro.stop()
+        self.stream_token+=1;self.stream_sentences=None;self.stream_speaking=False
         if self.speech.state()!=QProcess.ProcessState.NotRunning:
             self.speech_cancelled=True;self.speech.kill(); self.speech.waitForFinished(1500)
         return self.speech.state()==QProcess.ProcessState.NotRunning and (self.neural is None or self.neural.process.state()==QProcess.ProcessState.NotRunning)
+    def kokoro_playback(self):
+        """The Kokoro player for the current voice choice, or None (with a status note) when its files are missing."""
+        from .kokoro_setup import installed,target
+        folder=target(DATA)
+        if not installed(folder):
+            if not getattr(self,'kokoro_missing_noted',False):
+                self.kokoro_missing_noted=True;self.voice_status.setText('Kokoro voice files not downloaded; using the fallback voice. Settings > Voice > Download Kokoro voice.')
+            return None
+        if getattr(self,'kokoro_broken',False):return None
+        voice=self.kokoro_voice.currentData() or 'af_heart'
+        threads=2 if preferences(self.kb).get('workload')=='gameplay' else 4
+        key=(str(folder),threads)
+        if self.kokoro is None or self.kokoro_key!=key:
+            if self.kokoro is not None:self.kokoro.stop(emit=False);self.kokoro.deleteLater()
+            from .kokoro_qt import KokoroPlayback
+            self.kokoro=KokoroPlayback(folder,voice,threads,self);self.kokoro_key=key
+            self.kokoro.status.connect(self.voice_status.setText);self.kokoro.completed.connect(self.kokoro_finished);self.kokoro.started.connect(self.kokoro_started)
+            self.kokoro.failed.connect(self.kokoro_failed)
+        self.kokoro.configure(self.rate.value(),self.volume.value(),self.audio_output.currentText() if self.audio_output.currentData() else None,voice)
+        return self.kokoro
+    def kokoro_failed(self):
+        """Kokoro could not load or play: use Piper or the Windows voice for the rest of the session."""
+        self.kokoro_broken=True;self.stream_speaking=False;self.stream_sentences=None
+    def kokoro_started(self):
+        if self.voice_trace is not None:self.voice_trace.mark('first_audio')
+    def kokoro_finished(self,success):
+        self.stream_speaking=False
+        self.complete_followup_playback('kokoro',success)
+        if success:self.finish_voice_trace()
+    def warm_voice(self):
+        """Co-pilot start: load Kokoro in the background so the first reply does not wait for it."""
+        try:
+            if self.kokoro_enabled.isChecked() and self.kokoro_playback() is not None:self.kokoro.warm()
+        except Exception as exc:self.voice_status.setText('Kokoro voice unavailable: '+type(exc).__name__)
+    def warm_model(self):
+        """Co-pilot start with the AI on its own GPU: load the model now and keep it loaded, so the first answer skips the load."""
+        profile=preferences(self.kb);model=self.model.text().strip()
+        if profile.get('ai_gpu')!='dedicated' or profile.get('performance')=='offline' or not model:return
+        import threading
+        from .core import DEDICATED_KEEP_ALIVE
+        def load():
+            try:
+                from .model_diagnostics import lifecycle
+                lifecycle(model,True,keep_alive=DEDICATED_KEEP_ALIVE)
+            except Exception:pass   # Ollama not running or model missing: the first answer reports it
+        threading.Thread(target=load,daemon=True,name='model-warm').start()
+    def download_kokoro(self):
+        from . import kokoro_setup
+        if QMessageBox.question(self,'Download Kokoro voice',f'Download the Kokoro-82M voice (about {kokoro_setup.SIZE_MB} MB) from github.com (thewh1teagle/kokoro-onnx release files) into the Nexus data folder? Both files are checked against pinned SHA-256 values before use. It then runs on this PC with no internet.')!=QMessageBox.StandardButton.Yes:return
+        def finished(text):
+            if text.startswith('KOKORO_OK '):
+                self.kokoro_missing_noted=False;self.kokoro_broken=False;self.kokoro_enabled.setChecked(True)
+                self.settings_message('Kokoro voice downloaded. Use Test Kokoro voice to hear it, then Save settings.')
+            else:self.settings_message(text[:300])
+        self.settings_message('Downloading Kokoro voice…')
+        if not self.run_job(lambda report:kokoro_setup.run(DATA,report=report),finished,progress=self.settings_message,label='Kokoro download'):
+            self.settings_message('Another operation is running. Try the Kokoro download again when it finishes.')
+    def endpoint_value(self):
+        value=self.endpoint_ms.value()
+        return 0 if value==0 else max(300,value)
+    def start_endpoint(self):
+        """Hands-free capture: stop soon after the player stops talking (the 8 s timer stays as the ceiling)."""
+        value=self.endpoint_value()
+        if value and self.recorder.stream is not None:
+            from .voice_endpoint import Endpointer
+            self.recorder.endpointer=Endpointer(silence_ms=value);self.endpoint_timer.start()
+    def check_endpoint(self):
+        endpointer=self.recorder.endpointer
+        if self.recorder.stream is None or endpointer is None:self.endpoint_timer.stop();return
+        if endpointer.done:self.endpoint_timer.stop();self.finish_recording()
+    def finish_voice_trace(self):
+        trace,self.voice_trace=self.voice_trace,None
+        if trace is None or 'transcribed' not in trace.marks:return
+        summary=trace.finish()
+        if not self.closing:self.voice_status.setText(summary[:300])
+    def show_voice_timings(self):
+        from .voice_latency import report
+        self.diagnostics.setPlainText(report());self.tabs.setCurrentIndex(3)
+    def stream_text(self,delta,token):
+        """Qt thread: streamed reply text for the current voice answer. Speaks whole sentences as they complete."""
+        if token!=self.stream_token or self.closing:return
+        if self.voice_trace is not None:self.voice_trace.mark('first_text')
+        if self.stream_sentences is None:return
+        sentences=self.stream_sentences.feed(delta)
+        if not sentences:return
+        if not self.stream_speaking:
+            if self.kokoro is None or self.wake_armed or self.recorder.stream is not None:self.stream_sentences=None;return
+            self.kokoro.begin();self.stream_speaking=True
+        for sentence in sentences:self.kokoro.add(sentence)
+    def end_stream_speech(self,value,followup):
+        """Reply complete: say what is left of the streamed text plus any heads-up line; True if streaming spoke."""
+        stream,self.stream_sentences=self.stream_sentences,None;self.stream_token+=1
+        if stream is None or not self.stream_speaking or self.kokoro is None or not self.kokoro.active:return False
+        for sentence in stream.finish():self.kokoro.add(sentence)
+        import re
+        heads=re.search(r'^Heads-up: (.{1,300})$',value,re.M)
+        if heads:self.kokoro.add('Heads-up: '+heads[1])
+        if followup and self.volume.value()>0:self.followup_playback=('kokoro',self.followup_generation)
+        self.kokoro.end();return True
     def toggle_overlay(self):
         self.voice_status.setText('Overlay removed from standalone companion.')
 
@@ -3427,7 +3588,7 @@ class Window(QWidget):
     def cancel_delta(self):
         self.delta_timer.stop();self.pending_delta=None;self.diagnostics.setPlainText('Queued delta cancelled. Already running operations are not interrupted.')
     def idle_for_maintenance(self):
-        return not (self.closing or not self.isVisible() or self.worker is not None or self.resource_worker is not None or self.watcher or self.live_worker is not None or self.reminder_worker is not None or self.wake_armed or self.conversation_deadline>time.monotonic() or self.recorder.stream is not None or self.voice_worker is not None or self.question.text().strip() or self.speech.state()!=QProcess.ProcessState.NotRunning or (self.neural and self.neural.active) or self.dialogue_queue)
+        return not (self.closing or not self.isVisible() or self.worker is not None or self.resource_worker is not None or self.watcher or self.live_worker is not None or self.reminder_worker is not None or self.wake_armed or self.conversation_deadline>time.monotonic() or self.recorder.stream is not None or self.voice_worker is not None or self.question.text().strip() or self.speech.state()!=QProcess.ProcessState.NotRunning or (self.neural and self.neural.active or self.kokoro is not None and self.kokoro.active) or self.dialogue_queue)
     def apply_queued_delta(self):
         if self.pending_delta is None or not self.idle_for_maintenance():return
         path,digest=self.pending_delta
@@ -3872,7 +4033,7 @@ class Window(QWidget):
                          busy=self.worker is not None,recording=self.recorder.stream is not None,
                          transcribing=self.voice_worker is not None,wake=self.wake_armed and not self.wake_listening_only(),
                          conversation=self.conversation_busy(),
-                         speech=self.speech.state()!=QProcess.ProcessState.NotRunning or bool(self.neural and self.neural.active),
+                         speech=self.speech.state()!=QProcess.ProcessState.NotRunning or bool(self.neural and self.neural.active or self.kokoro is not None and self.kokoro.active),
                          dialogue=bool(self.dialogue_queue),draft=bool(self.question.text().strip()))
     def show_alert(self,message):
         if not self.closing and self.sender() is self.watcher and self.alerts.isChecked():

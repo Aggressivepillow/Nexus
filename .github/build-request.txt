@@ -205,4 +205,5 @@ Refused actions: /actions ends with a 'Refused (combat, targeting or destructive
 Combat actions unblocked: /action with a combat id from /actions shows a confirmation prompt and sends only after confirm action.
 Report bug: Save report writes Nexus-bug-report-*.json to the Desktop and DATA/reports without a file dialog.
 Co-pilot wake fix (0.8.8): with co-pilot on, say the wake phrase then "tell me a rumor about Lorville" or "turn on the lights"; Nexus answers or proposes, and anything it drops is explained in the output. Alerts speak while it listens. Game actions load on telemetry connect.
+Natural voice (0.8.9): Settings > Voice > Download Kokoro voice, Test Kokoro voice speaks; with co-pilot on, ask a question after the wake word and Nexus stops listening about 0.7 s after you stop and starts talking before the full reply is written; Diagnostics > Voice timings shows the delays.
 Proactive tips (Settings > Voice > Proactive co-pilot tips, Normal): connect telemetry, quantum jump in NAV and listen for the heads-up about 20 s before arrival; complete a contract objective and land with low quantum fuel.

@@ -16,6 +16,7 @@ class Recorder:
         self.stream = None
         self.audio = bytearray()
         self.overflow = False
+        self.endpointer = None   # optional voice_endpoint.Endpointer for hands-free capture
     def start(self, device=None):
         import sounddevice as sd
         if self.stream is not None:
@@ -27,6 +28,9 @@ class Recorder:
             remaining = MAX_BYTES - len(self.audio)
             if remaining > 0:
                 self.audio.extend(bytes(data)[:remaining])
+            endpointer = self.endpointer
+            if endpointer is not None:
+                endpointer.feed(bytes(data))
         stream = sd.RawInputStream(samplerate=RATE, channels=1, dtype='int16', device=device, callback=callback)
         try:
             stream.start()
@@ -44,7 +48,7 @@ class Recorder:
             if self.overflow: raise RuntimeError('Microphone overflow; try again')
             return bytes(self.audio)
         finally:
-            self.audio.clear(); self.overflow = False
+            self.audio.clear(); self.overflow = False; self.endpointer = None
 
 def devices():
     import sounddevice as sd

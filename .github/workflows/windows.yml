@@ -44,7 +44,7 @@ jobs:
           if ($sbom.bomFormat -ne 'CycloneDX' -or @($sbom.components).Count -lt 1) { throw 'Invalid build-environment SBOM' }
           Write-Host 'Strict dependency audit passed; build-environment SBOM generated.'
       - name: Package desktop app
-        run: pyinstaller --noconfirm --windowed --name Nexus --collect-all faster_whisper --collect-all ctranslate2 --collect-all sounddevice --collect-all _sounddevice_data launch.py
+        run: pyinstaller --noconfirm --windowed --name Nexus --collect-all faster_whisper --collect-all ctranslate2 --collect-all sounddevice --collect-all _sounddevice_data --collect-all kokoro_onnx --collect-all espeakng_loader --collect-all phonemizer --collect-all onnxruntime launch.py
       - name: Smoke-test frozen app
         shell: pwsh
         run: |
