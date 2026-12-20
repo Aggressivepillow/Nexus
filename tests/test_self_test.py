@@ -197,6 +197,12 @@ class OllamaChecksTests(Base):
         paths=[p for p,_ in GpuOllama.requests]
         self.assertLess(paths.index('/api/generate'),paths.index('/api/chat'))  # load and measure GPU before the timed answer
         load=next(b for p,b in GpuOllama.requests if p=='/api/generate');self.assertEqual((load['prompt'],load['keep_alive']),('','60s'))
+        chat=next(b for p,b in GpuOllama.requests if p=='/api/chat')
+        # Same context size for the load and the answer: a mismatch makes Ollama reload the model (about 10 s for a 14b model).
+        self.assertEqual(load['options']['num_ctx'],chat['options']['num_ctx'])
+        self.assertTrue(chat['stream']);data=r['chat_round_trip'].data
+        self.assertIn('first_words_seconds',data);self.assertEqual((data['prompt_tokens'],data['reply_tokens']),(300,12))
+        self.assertIn('first words after',r['chat_round_trip'].detail);self.assertIn('reading the prompt',r['chat_round_trip'].detail)
         self.assertNotIn('/api/pull',paths)
 
     def test_partial_and_cpu_only_offload(self):

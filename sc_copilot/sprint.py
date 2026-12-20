@@ -102,6 +102,8 @@ def parse_plan(raw):
     return list(dict.fromkeys(plan))
 
 
+PLAN_PREDICT=160
+
 def model_evidence(kb,provider,question,*,refine=False,context='',return_blocks=False):
     """At most three distinct read-only calls over one or two planning passes."""
     empty=[] if return_blocks else ''
@@ -119,6 +121,11 @@ def model_evidence(kb,provider,question,*,refine=False,context='',return_blocks=
         settings=getattr(provider,'performance',None)
         if settings is not None:messages=bounded_prompt(messages,*settings[:2])
         return messages
+    # The plan is one small JSON object: cap its length so a rambling reply cannot hold up the answer.
+    settings=getattr(provider,'performance',None)
+    if isinstance(settings,tuple) and len(settings)==3 and type(settings[1]) is int and settings[1]>PLAN_PREDICT:
+        from copy import copy
+        provider=copy(provider);provider.performance=(settings[0],PLAN_PREDICT,settings[2]);provider.temperature=0
     results=[]; attempted=set()
     def execute(plan):
         for cmd in plan:

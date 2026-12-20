@@ -1,4 +1,4 @@
-"""Mining lasers, mining modules, salvage heads, salvage modules and tractor beams for the Live displays Tools tab.
+"""Mining lasers, mining modules, mining gadgets, salvage heads, salvage modules and tractor beams for the Live displays Tools tab.
 
 Where the parts come from, best first:
 1. "game": names the official telemetry reports in its weapons list that match a knowledge-base tool item. Whether the
@@ -7,6 +7,9 @@ Where the parts come from, best first:
 3. "stock": the default loadout in the knowledge-base ship record (Star Citizen Wiki API), which may differ from yours.
 Stats come from knowledge-base item records. Combined mining figures (laser power with modules, summed modifiers) are
 simple estimates, not the game's exact stacking rules, and are labelled as such.
+Mining gadgets (BoreMax, OptiMax, ...) are placed by hand on the rock, not fitted to the ship. You pick the one you placed
+in the Tools tab; its modifiers are added to each mining laser's estimate. Only one gadget per rock: the game warns that more
+can make the deposit explode.
 """
 import json
 import math
@@ -18,10 +21,11 @@ from dataclasses import dataclass,field
 
 TOOL_TYPES=('WeaponMining','SalvageHead','TractorBeam')
 MODULE_TYPES={'WeaponMining':'MiningModifier','SalvageHead':'SalvageModifier'}
+GADGET_TYPE='Gadget'
 KIND_LABEL={'WeaponMining':'Mining laser','SalvageHead':'Salvage head','TractorBeam':'Tractor beam'}
 MODIFIER_LABEL={'resistance':'Resistance','laser_instability':'Instability','optimal_charge_window_size':'Charge window',
                 'optimal_charge_rate':'Charge rate','all_charge_rates':'All charge rates','inert_materials':'Inert materials',
-                'shatter_damage':'Shatter damage','overcharge_rate':'Overcharge rate','cluster_modifier':'Clustering',
+                'shatter_damage':'Shatter damage','overcharge_rate':'Overcharge rate','cluster_modifier':'Clustering','cluster_factor':'Clustering',
                 'extraction_throughput':'Extraction'}
 NAME=re.compile(r'[^\x00-\x1f\x7f]{1,100}\Z')
 MAX_FITS=200
@@ -83,6 +87,10 @@ def part(kind,item):
         pm=number(mm.get('power_modifier'),10,-1)
         if pm:stats['power_modifier']=pm
         mods=modifier_map(mm.get('modifier_map'))
+    elif kind==GADGET_TYPE:
+        if not is_mining_gadget(item):return None
+        mm=item.get('mining_modifier') if isinstance(item.get('mining_modifier'),dict) else {}
+        mods=modifier_map(mm.get('modifier_map'))
     elif kind=='SalvageHead':
         vw=item.get('vehicle_weapon') if isinstance(item.get('vehicle_weapon'),dict) else {}
         value=number(vw.get('range'),1e5,0)
@@ -102,6 +110,12 @@ def part(kind,item):
             if value is not None:stats[key]=value
     else:return None
     return Part(kind,item['name'],size,stats,mods)
+
+
+def is_mining_gadget(item):
+    """The Wiki's Gadget type also holds decorative chess pieces; mining gadgets are classified Mining.Gadget."""
+    mm=item.get('mining_modifier') if isinstance(item.get('mining_modifier'),dict) else {}
+    return item.get('classification')=='Mining.Gadget' or mm.get('item_type')=='Gadget'
 
 
 @dataclass(frozen=True)
@@ -190,6 +204,14 @@ class Catalog:
             loose=loose or row
         return loose
 
+    def gadgets(self):
+        """Mining gadgets in the knowledge base, by name, one per name (the record that carries modifiers wins)."""
+        out={}
+        for row in self.items(GADGET_TYPE):
+            g=part(GADGET_TYPE,row)
+            if g and (g.name.casefold() not in out or (g.modifiers and not out[g.name.casefold()].modifiers)):out[g.name.casefold()]=g
+        return sorted(out.values(),key=lambda g:g.name.casefold())[:50]
+
     def choices(self,kind,size=None):
         names=sorted({r['name'] for r in self.items(kind) if size is None or r.get('size') in (None,size)},key=str.casefold)
         return names[:300]
@@ -202,12 +224,14 @@ class Fitted:
     modules:tuple       # Part or None per slot
     source:str          # game, yours or stock
 
-    def combined(self):
-        """Estimated totals: laser power times each module's power change; modifiers summed. Not the game's exact rules."""
+    def combined(self,gadget=None):
+        """Estimated totals: laser power times each module's power change; modifiers summed, with the placed gadget's
+        for a mining laser. Not the game's exact rules."""
         out={'modifiers':dict(self.tool.modifiers) if self.tool else {}}
         if self.tool is None:return out
         power=self.tool.stats.get('power_max')
-        for m in self.modules:
+        extra=(gadget,) if gadget is not None and self.tool.kind=='WeaponMining' else ()
+        for m in self.modules+extra:
             if m is None:continue
             for key,value in m.modifiers.items():out['modifiers'][key]=round(out['modifiers'].get(key,0)+value,2)
             if power is not None and m.stats.get('power_modifier'):power*=1+m.stats['power_modifier']
@@ -307,11 +331,18 @@ def modifier_text(key,value):
     return f'{label} {value:+g}%'
 
 
-def describe(fitted):
+def gadget_text(gadget):
+    """One line for a mining gadget, e.g. 'BoreMax: Instability -70%, Clustering +30%, Resistance +10%'."""
+    mods=', '.join(modifier_text(k,v) for k,v in sorted(gadget.modifiers.items(),key=lambda kv:MODIFIER_LABEL.get(kv[0],kv[0])))
+    return gadget.name+': '+(mods or 'no recorded modifiers')
+
+
+def describe(fitted,gadget=None):
     """Plain text lines for the voice/chat answer and the tooltip."""
     lines=[]
     for f in fitted:
         name=f.tool.name if f.tool else 'unknown'
         lines.append(f'{f.mount.label}: {name} ({f.source})')
         for m in f.modules:lines.append('  module: '+(m.name if m else 'empty'))
+    if gadget is not None:lines.append('Gadget on the rock: '+gadget_text(gadget))
     return lines

@@ -193,7 +193,13 @@ class Runner:
         from .ai_setup import installed_name
         started=perf_counter()
         # An empty prompt only loads the model. It stays loaded for a minute, then Ollama frees it.
-        self.ollama_json('/api/generate',{'model':self.inputs.model,'prompt':'','keep_alive':'60s'},timeout=300)
+        from .intelligence import preferences
+        from .core import Ollama
+        profile=preferences(self.inputs.kb)
+        try:ctx=Ollama(self.inputs.model,profile.get('performance','light')).configured(profile).performance[0] or 4096
+        except (KeyError,ValueError):ctx=4096
+        # Load with the context size chat uses: a different num_ctx would make the timed answer reload the model.
+        self.ollama_json('/api/generate',{'model':self.inputs.model,'prompt':'','keep_alive':'60s','options':{'num_ctx':ctx}},timeout=300)
         load=perf_counter()-started
         models=self.ollama_json('/api/ps').get('models')
         if not isinstance(models,list):raise ValueError('Unexpected /api/ps reply.')
@@ -220,22 +226,36 @@ class Runner:
         base=self.provider_factory or Ollama
 
         class Counting(base):
-            def _chat(self,messages,cancel=None,progress=None):
+            def _chat(self,messages,cancel=None,progress=None,on_text=None):
                 started=perf_counter()
-                try:return super()._chat(messages,cancel,progress)
+                try:return super()._chat(messages,cancel,progress,on_text)
                 finally:
                     calls['count']+=1;calls['seconds']+=perf_counter()-started;calls['metrics']=getattr(self,'last_metrics',None)
+        # Streamed like the app: the time to the first words is what the player feels.
+        first=[]
+        def on_text(delta):
+            if not first:first.append(perf_counter())
+        import threading
         started=perf_counter()
-        reply=answer(CHAT_QUESTION,self.inputs.kb,Counting(self.inputs.model,performance))
+        reply=answer(CHAT_QUESTION,self.inputs.kb,Counting(self.inputs.model,performance),cancel=threading.Event(),on_text=on_text)
         total=perf_counter()-started
         data.update(performance=performance,total_seconds=round(total,2),model_seconds=round(calls['seconds'],2),model_calls=calls['count'])
+        if first:data['first_words_seconds']=round(first[0]-started,2)
         metrics=calls['metrics'] or {}
         if metrics.get('generated_tokens_per_second'):data['tokens_per_second']=metrics['generated_tokens_per_second']
+        # Where the model time went (Ollama's own figures): loading, reading the prompt, writing the reply.
+        for key,name in (('load_duration_ms','load_ms'),('prompt_eval_count','prompt_tokens'),('prompt_eval_duration_ms','prompt_ms'),
+                         ('eval_count','reply_tokens'),('eval_duration_ms','reply_ms')):
+            if key in metrics:data[name]=metrics[key]
         if not isinstance(reply,str) or not reply.strip():raise AssertionError('The co-pilot returned nothing.')
         if 'Offline search results only:' in reply:raise AssertionError(reply.split('Offline search results only:')[0].strip()[:300])
         if not calls['count']:raise Warn(f'Answered in {total:.1f} s without calling the model (a built-in advisor took it).')
         speed=f", {metrics['generated_tokens_per_second']:.0f} tokens/s" if metrics.get('generated_tokens_per_second') else ''
-        return f'Answer in {total:.1f} s ({calls["seconds"]:.1f} s in the model{speed}, {performance} profile).'
+        firsts=f'first words after {data["first_words_seconds"]:.1f} s, ' if 'first_words_seconds' in data else ''
+        parts=[f'{data[k]/1000:.1f} s {label}' for k,label in (('load_ms','loading'),('prompt_ms','reading the prompt'),('reply_ms','writing')) if k in data]
+        split=f' Model time: {", ".join(parts)}.' if parts else ''
+        warn=f' The model was reloaded for this answer ({data["load_ms"]/1000:.1f} s); answers after the first should skip that.' if data.get('load_ms',0)>=2000 else ''
+        return f'Answer in {total:.1f} s ({firsts}{calls["seconds"]:.1f} s in the model{speed}, {performance} profile).'+split+warn
 
     # Voice.
     def speech_render(self,data):

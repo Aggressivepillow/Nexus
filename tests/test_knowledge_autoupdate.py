@@ -115,13 +115,13 @@ class RunTests(unittest.TestCase):
         acquire = lambda kb, **k: real_acquire(kb, updater=updater, **k)
         result = auto.run(self.kb, last=NOW - DAY, last_version='v1', archive_last=NOW - WEEK, now=NOW,
                           discover=lambda: 'v1', acquire=acquire)
-        self.assertEqual(done, list(auto.ARCHIVE)); self.assertEqual(result['state'], 'updated')
+        self.assertEqual(sorted(done), sorted(auto.ARCHIVE)); self.assertEqual(result['state'], 'updated')   # parallel: any order
         self.assertIn(f'Completed {len(auto.ARCHIVE)}/{len(auto.ARCHIVE)} targets', result['report'])
         cancel = threading.Event(); done.clear()
         def stopping(kb, target, version):
             done.append(target); cancel.set(); return 'ok'
         result = auto.run(self.kb, cancel=cancel, now=NOW, discover=lambda: 'v1',
-                          acquire=lambda kb, **k: real_acquire(kb, updater=stopping, **k))
+                          acquire=lambda kb, **k: real_acquire(kb, updater=stopping, workers=1, **k))
         self.assertEqual(done, [TARGETS[0]])
         self.assertEqual(result['state'], 'stopped')
         self.assertIn('Stopped before', result['report'])

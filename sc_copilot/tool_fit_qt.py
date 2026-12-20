@@ -3,6 +3,7 @@
 Each tool gets an animated head drawn in Nexus's own style: a beam in the tool's own colour, as wide as its power and
 as unsteady as its instability; salvage heads sweep scraper beams as wide as their modules' radius; tractor beams
 pulse rings out to their range. Module sockets glow, and active modules pulse while you are mining or salvaging.
+The Gadget box picks the mining gadget you placed on the rock; it is drawn on the rock and counted in each laser's figures.
 """
 import math
 import sqlite3
@@ -10,7 +11,8 @@ from PySide6.QtCore import QPointF,QRectF,Qt
 from PySide6.QtGui import QColor,QPainterPath,QPen,QPolygonF
 from PySide6.QtWidgets import QComboBox,QDialog,QDialogButtonBox,QFormLayout,QLabel,QPushButton,QScrollArea,QVBoxLayout,QWidget
 from .live_displays_qt import COLORS,Display,SEV_COLOR,text
-from .tool_fit import Catalog,KIND_LABEL,beam_color,modifier_text,mounts,resolve
+from .wheel_guard import PageComboBox
+from .tool_fit import Catalog,KIND_LABEL,beam_color,gadget_text,modifier_text,mounts,resolve
 
 SOURCE={'game':('GAME',SEV_COLOR['ok']),'yours':('YOUR FIT',COLORS['accent']),'stock':('STOCK',COLORS['muted'])}
 EMPTY='(empty)'
@@ -28,6 +30,9 @@ class ToolsView(Display):
         super().__init__(parent);self.kb=kb;self.fits=fits;self.catalog=Catalog(kb);self.key=None;self.ship=None;self.fitted=[]
         self.edit=QPushButton('Edit my fit',self);self.edit.setToolTip('Pick the laser, head and modules you actually fitted on this ship.')
         self.edit.clicked.connect(self.open_editor);self.edit.hide()
+        self.gadget=None;self.gadget_box=PageComboBox(self);self.gadget_box.addItem('No gadget',None)   # Wheel-guarded: the tab sits in the scrolling main window.
+        self.gadget_box.setToolTip('The mining gadget you placed on the rock. Its modifiers are added to your laser figures.\nOne gadget per rock: more can make the deposit explode.')
+        self.gadget_box.currentIndexChanged.connect(self.pick_gadget);self.gadget_box.hide();self.gadget_names=()
 
     def refresh(self,values,force=False):
         ship_class=values.get('ship_class');names=values.get('weapon_names') or ()
@@ -37,6 +42,22 @@ class ToolsView(Display):
         if not self.ship or self.ship.get('class_name','').casefold()!=str(ship_class).casefold():self.ship=ship_record(self.kb,ship_class)
         saved=self.fits.get(ship_class) if self.fits else {}
         self.fitted=resolve(self.catalog,self.ship,saved,names) if self.ship else []
+        self.fill_gadgets()
+
+    def mining(self):return any(f.mount.kind=='WeaponMining' for f in self.fitted)
+
+    def fill_gadgets(self):
+        """Offer the knowledge base's mining gadgets, keeping the current pick when it is still known."""
+        gadgets=self.catalog.gadgets();names=tuple(g.name for g in gadgets)
+        if names==self.gadget_names:return
+        current=self.gadget.name if self.gadget else None;self.gadget_names=names;self.by_name={g.name:g for g in gadgets}
+        self.gadget_box.blockSignals(True);self.gadget_box.clear();self.gadget_box.addItem('No gadget',None)
+        for g in gadgets:self.gadget_box.addItem(g.name,g.name);self.gadget_box.setItemData(self.gadget_box.count()-1,gadget_text(g),Qt.ItemDataRole.ToolTipRole)
+        self.gadget_box.setCurrentIndex(max(0,self.gadget_box.findData(current)) if current else 0);self.gadget_box.blockSignals(False)
+        self.gadget=self.by_name.get(current)
+
+    def pick_gadget(self,_=None):
+        self.gadget=getattr(self,'by_name',{}).get(self.gadget_box.currentData());self.update()
 
     def set_view(self,view,t):
         if view is not None and view.fresh:self.refresh(view.values)
@@ -48,20 +69,25 @@ class ToolsView(Display):
         return QColor(*beam_color(tool.name)) if tool else None
 
     def resizeEvent(self,event):
-        self.edit.move(self.width()-self.edit.sizeHint().width()-10,8);super().resizeEvent(event)
+        self.edit.move(self.width()-self.edit.sizeHint().width()-10,8)
+        self.gadget_box.resize(max(150,self.gadget_box.sizeHint().width()),self.edit.sizeHint().height())
+        self.gadget_box.move(self.edit.x()-self.gadget_box.width()-8,8);super().resizeEvent(event)
 
     def paintEvent(self,_):
-        p=self.begin();v=self.view;self.edit.hide()
+        p=self.begin();v=self.view;self.edit.hide();self.gadget_box.hide()
         if v is None or not v.fresh:return self.waiting(p,'Waiting for game telemetry…')
         if not v.values.get('ship_class'):return self.waiting(p,'Sit in a ship to see its mining and salvage tools.')
         if self.ship is None:return self.waiting(p,f"{v.values['ship_class']} is not in the knowledge base yet.\nRefresh it in the Knowledge tab.")
         if not self.fitted:return self.waiting(p,f"{self.ship.get('name')} has no mining laser, salvage head or tractor beam mounts.")
         self.edit.show();self.edit.raise_()
+        if self.mining() and self.gadget_names:self.gadget_box.show();self.gadget_box.raise_()
         w,h=self.width(),self.height();busy=v.activity in ('mining','salvage');t=self.t
-        text(p,QRectF(12,6,w-160,28),self.ship.get('name','Ship')+' · tools',18,COLORS['text'],Qt.AlignmentFlag.AlignLeft|Qt.AlignmentFlag.AlignVCenter,bold=True)
+        text(p,QRectF(12,6,w-(340 if self.gadget_box.isVisible() else 160),28),self.ship.get('name','Ship')+' · tools',18,COLORS['text'],Qt.AlignmentFlag.AlignLeft|Qt.AlignmentFlag.AlignVCenter,bold=True)
         rows=len(self.fitted);top=40;rh=max(110,(h-top-22)/max(1,rows))
         for i,f in enumerate(self.fitted):self.card(p,QRectF(10,top+i*rh,w-20,rh-8),f,busy,t)
-        text(p,QRectF(0,h-18,w,16),'Stats from the knowledge base. Combined power and modifiers are estimates, not the game\'s exact stacking.',11,COLORS['muted'])
+        note='Stats from the knowledge base. Combined power and modifiers are estimates, not the game\'s exact stacking.'
+        if self.gadget is not None and self.mining():note='Gadget '+gadget_text(self.gadget)+'. One gadget per rock.  '+note
+        text(p,QRectF(0,h-18,w,16),note,11,COLORS['muted'])
         p.end()
 
     def card(self,p,rect,f,busy,t):
@@ -74,12 +100,13 @@ class ToolsView(Display):
         text(p,QRectF(x,rect.y()+6,tw,22),f.mount.label.upper()+(f'  S{f.mount.size}' if f.mount.size is not None else ''),12,COLORS['muted'],Qt.AlignmentFlag.AlignLeft|Qt.AlignmentFlag.AlignVCenter)
         text(p,QRectF(x,rect.y()+6,tw,22),label,12,scol,Qt.AlignmentFlag.AlignRight|Qt.AlignmentFlag.AlignVCenter,bold=True)
         text(p,QRectF(x,rect.y()+26,tw,26),tool.name if tool else 'Unknown part',18,col.name() if tool else COLORS['muted'],Qt.AlignmentFlag.AlignLeft|Qt.AlignmentFlag.AlignVCenter,bold=True)
-        combo=f.combined();stats=tool.stats if tool else {};chips=[]
+        combo=f.combined(self.gadget);stats=tool.stats if tool else {};chips=[]
         if tool and tool.kind=='WeaponMining':
             if 'power_max' in stats:
                 est=combo.get('power_max');chips.append(f"Power {stats.get('power_min',0):,.0f}–{stats['power_max']:,.0f}"+(f" (≈{est:,.0f} with modules)" if est and est!=round(stats['power_max']) else ''))
             if 'optimal_range' in stats:chips.append(f"Range {stats['optimal_range']:.0f}/{stats.get('max_range',0):.0f} m")
             if 'extraction' in stats:chips.append(f"Extraction {stats['extraction']:,.0f}")
+            if self.gadget is not None:chips.append('+ '+self.gadget.name+' gadget')
             chips+= [modifier_text(k,v) for k,v in sorted(combo['modifiers'].items())]
         elif tool and tool.kind=='SalvageHead':
             if 'range' in stats:chips.append(f"Range {stats['range']:.0f} m")
@@ -119,15 +146,18 @@ class ToolsView(Display):
         live=1.0 if busy else 0.45
         if f.mount.kind=='WeaponMining':
             power=stats.get('power_max',1000);width=max(2,min(10,math.log10(max(10,power))*2))
-            jitter=abs(f.combined()['modifiers'].get('laser_instability',0))/100
+            combo=f.combined(self.gadget);jitter=abs(combo['modifiers'].get('laser_instability',0))/100
             path=QPainterPath();path.moveTo(cx,base)
             for k in range(1,13):
                 y=base-(base-tip)*k/12;path.lineTo(cx+math.sin(t*25+k*1.7)*jitter*8*live,y)
             c=QColor(col);c.setAlpha(int(255*live));p.setPen(QPen(c,width*(0.8+0.2*math.sin(t*18))));p.setBrush(Qt.BrushStyle.NoBrush);p.drawPath(path)
-            win=abs(f.combined()['modifiers'].get('optimal_charge_window_size',0))/100   # Green band grows with the charge window.
+            win=abs(combo['modifiers'].get('optimal_charge_window_size',0))/100   # Green band grows with the charge window.
             g=QColor(SEV_COLOR['ok']);g.setAlpha(90);p.setPen(Qt.PenStyle.NoPen);p.setBrush(g)
             p.drawRoundedRect(QRectF(r.x()+6,tip+4,6,(base-tip)*min(0.9,0.2+win)),3,3)
             rock=QColor('#6b5a4a');p.setBrush(rock);p.setPen(QPen(c,1.2));p.drawEllipse(QPointF(cx,tip),r.width()*0.18,r.width()*0.12)
+            if self.gadget is not None:   # The placed gadget: a small blinking beacon on the rock's rim.
+                g=QColor(COLORS['accent']);g.setAlpha(int(140+115*(0.5+0.5*math.sin(t*4))));gx=cx+r.width()*0.13;gy=tip-r.width()*0.07
+                p.setPen(QPen(QColor(COLORS['text']),1));p.setBrush(g);p.drawRect(QRectF(gx-4,gy-4,8,8))
         elif f.mount.kind=='SalvageHead':
             radius=max([m.stats.get('radius',1.0) for m in f.modules if m]+[1.0]);spread=r.width()*0.12*min(3,radius)
             sweep=math.sin(t*2.2)*r.width()*0.2*live;c=QColor(col);c.setAlpha(int(220*live));p.setPen(QPen(c,3))
