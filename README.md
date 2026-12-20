@@ -149,7 +149,9 @@ In short:
 
 - **Read-only stream.** In the game, set Game Telemetry to Yes, keep Local Services Access on Local Only and copy
   the Game Telemetry Passphrase. In Nexus, choose alerts under **Operations**, then **Connect official game
-  telemetry**. The passphrase stays in memory only and goes only to `127.0.0.1:2942`.
+  telemetry**, or just open Nexus: with **Connect game telemetry when Nexus opens** on (default) it asks for the
+  passphrase once at launch. The passphrase is saved encrypted for your Windows account (DPAPI) and goes only to
+  `127.0.0.1:2942`. If the game ever rejects it (you regenerated it), Nexus forgets it and asks for the new one.
 - **Game actions.** Also set Game Telemetry Actions to Yes. **List game actions the game allows**, then type
   `/action v_invoke_ping` or say a bound phrase such as "toggle landing gear". Nexus shows the pending action; it
   is sent only when you say "confirm action" or press **Confirm pending game action** within 15 seconds.

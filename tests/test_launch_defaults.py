@@ -107,12 +107,26 @@ class WindowDefaultTests(unittest.TestCase):
         finally:
             w.worker = None
 
-    def test_telemetry_reconnects_at_launch_only_with_a_stored_passphrase(self):
+    def test_telemetry_connects_at_launch_and_asks_once_when_nothing_is_stored(self):
         w = self.window()
         self.assertTrue(w.telemetry_launch.isChecked())
-        with patch('sc_copilot.passphrase_store.load', return_value=None), patch.object(w, 'start_live_telemetry') as start:
-            self.assertFalse(w.start_telemetry_on_launch()); start.assert_not_called()
-        def fake_start():
+        # Nothing stored and the player cancels: no connection, and the chat says where to connect later.
+        with patch('sc_copilot.passphrase_store.load', return_value=None), \
+             patch.object(self.desktop.QInputDialog, 'getText', return_value=('', False)) as dialog, \
+             patch.object(self.desktop, 'Worker') as worker:
+            self.assertFalse(w.start_telemetry_on_launch()); dialog.assert_called_once(); worker.assert_not_called()
+        self.assertIn('no passphrase given', w.output.toPlainText())
+        # Nothing stored and the player pastes one: it is saved and telemetry starts.
+        def fake_start(reason=''):
+            self.assertEqual(w.ask_telemetry_passphrase(reason), 'typed-pass'); w.live_worker = object()
+        with patch('sc_copilot.passphrase_store.load', return_value=None), patch('sc_copilot.passphrase_store.save') as saved, \
+             patch.object(self.desktop.QInputDialog, 'getText', return_value=('typed-pass', True)), \
+             patch.object(w, 'start_live_telemetry', side_effect=fake_start):
+            self.assertTrue(w.start_telemetry_on_launch())
+        self.assertEqual(saved.call_args[0][1], 'typed-pass')
+        self.assertIn('passphrase saved for next time', w.output.toPlainText())
+        w.live_worker = None; w.telemetry_passphrase = None
+        def fake_start(reason=''):
             w.live_worker = object()
         with patch('sc_copilot.passphrase_store.load', return_value='stored-pass'), patch.object(w, 'start_live_telemetry', side_effect=fake_start) as start, \
              patch.object(self.desktop.QInputDialog, 'getText', side_effect=AssertionError('never prompts at launch')):

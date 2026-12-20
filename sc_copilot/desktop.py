@@ -1140,7 +1140,7 @@ class Window(QWidget):
         self.tabs.setCurrentIndex(3)
         def work():
             rows=setup_steps(self.kb,model,performance,whisper,active)
-            return 'Co-Pilot '+VERSION+' — setup checklist\n\n'+'\n\n'.join(name+': '+state for name,state in rows)+'\n\nNext: Diagnostics → Import verified knowledge update; Settings → choose Offline or copy model setup command; Diagnostics → Check selected local model; Operations → optional game monitoring. Save settings after changes.'
+            return 'Co-Pilot '+VERSION+' — setup checklist\n\n'+'\n\n'.join(name+': '+state for name,state in rows)+'\n\nNext: Knowledge → Import verified knowledge update; Settings → choose Offline or copy model setup command; Diagnostics → Check selected local model; Operations → optional game monitoring. Save settings after changes.'
         self.run_job(work,self.diagnostics.setPlainText)
     def clear_dashboard(self):
         self.dashboard_generation+=1
@@ -1550,15 +1550,16 @@ class Window(QWidget):
         # Alert choices configure the session's trackers, so they are fixed while connected.
         for box in (self.live_record,self.condition_alerts,self.fuel_alerts,self.engineering_alerts,self.survival_alerts,self.combat_alerts,self.travel_alerts,self.gameplay_events):box.setEnabled(editable)
 
-    def ask_telemetry_passphrase(self):
+    def ask_telemetry_passphrase(self,reason=''):
         from .official_telemetry import valid_passphrase
         from . import passphrase_store
         if self.telemetry_passphrase:return self.telemetry_passphrase
         # Owner decision 2026-12-20: remembered across sessions, encrypted with Windows DPAPI for this user only.
-        stored=passphrase_store.load(DATA)
+        try:stored=passphrase_store.load(DATA)
+        except (OSError,ValueError):stored=None
         if stored and valid_passphrase(stored):
             self.telemetry_passphrase=stored;return stored
-        text,ok=QInputDialog.getText(self,'Game Telemetry Passphrase','Paste the Game Telemetry Passphrase from Star Citizen (Options). '
+        text,ok=QInputDialog.getText(self,'Game Telemetry Passphrase',reason+'Paste the Game Telemetry Passphrase from Star Citizen (Options > Game Telemetry Passphrase copies it). '
                                      'Saved encrypted for your Windows account; Operations > Forget stored passphrase removes it:',QLineEdit.EchoMode.Password)
         text=text.strip() if ok else ''
         if not valid_passphrase(text):
@@ -1587,23 +1588,27 @@ class Window(QWidget):
         try:save(self.settings_path,saved)
         except OSError:pass
     def start_telemetry_on_launch(self):
-        """Owner request 2026-12-20: reconnect at launch with the stored (DPAPI) passphrase, never asking for one.
-        Read-only telemetry; official_telemetry.monitor waits and retries until the game is running."""
+        """Owner requests 2026-12-20: connect at launch with the stored (DPAPI) passphrase; when none is stored, ask for it
+        once (then it is saved). Read-only telemetry; official_telemetry.monitor waits and retries until the game is running."""
         if self.closing or not self.telemetry_launch.isChecked() or self.live_worker is not None:return False
         from . import passphrase_store
         from .official_telemetry import valid_passphrase
-        if not self.telemetry_passphrase:
+        saved=bool(self.telemetry_passphrase)
+        if not saved:
             try:stored=passphrase_store.load(DATA)
             except (OSError,ValueError):stored=None
-            if not stored or not valid_passphrase(stored):return False
+            saved=bool(stored and valid_passphrase(stored))
         self.start_live_telemetry()
-        if self.live_worker is None:return False
-        self.output.appendPlainText('Game telemetry connecting with your saved passphrase (it waits for Star Citizen). Turn this off under Operations.')
+        if self.live_worker is None:
+            if not saved:self.output.appendPlainText('Game telemetry not connected: no passphrase given. Use Operations > Connect official game telemetry when ready.')
+            return False
+        self.output.appendPlainText(('Game telemetry connecting with your saved passphrase' if saved else 'Game telemetry connecting; passphrase saved for next time')
+                                    +' (it waits for Star Citizen). Turn this off under Operations.')
         return True
 
-    def start_live_telemetry(self):
+    def start_live_telemetry(self,reason=''):
         if self.closing or self.live_worker is not None:return
-        passphrase=self.ask_telemetry_passphrase()
+        passphrase=self.ask_telemetry_passphrase(reason)
         if not passphrase:return
         from .live_telemetry import LiveState
         from .official_telemetry import monitor
@@ -1957,6 +1962,10 @@ class Window(QWidget):
             self.set_live_options(True)
             if self.telemetry_failure:self.output.appendPlainText(self.telemetry_failure)
             self.refresh_observation_overlay()
+            # Owner request 2026-12-20: the game rejected the passphrase (it changed or was regenerated); the stored one is
+            # already forgotten, so ask for the current one now. Cancel stops; a wrong paste is rejected and asked again.
+            if self.telemetry_failure and 'rejected the passphrase' in self.telemetry_failure and not self.closing:
+                QTimer.singleShot(0,lambda:self.start_live_telemetry('The game rejected the saved passphrase (it may have changed). '))
             return
         self.refresh_observation_overlay()
         if not self.live_stop.is_set():
