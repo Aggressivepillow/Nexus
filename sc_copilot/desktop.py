@@ -285,21 +285,21 @@ class Window(QWidget):
         self.copilot_button.setToolTip('Hands-free: wake word, spoken replies and spoken alerts together. Game actions you ask for run at once; self-destruct still needs "confirm action".')
         self.copilot_button.toggled.connect(self.set_copilot_mode);glance_row.addWidget(self.copilot_button);glance_row.addStretch(1)
         self.copilot_saved=None;self.copilot_timer=QTimer(self);self.copilot_timer.setInterval(30000);self.copilot_timer.timeout.connect(self.copilot_tick)
-        self.live_displays_button=QPushButton('Live displays (Ctrl+L)')
-        self.live_displays_button.setToolTip('Ship, Quantum, Body and Status displays that follow what you are doing. Best on a second monitor.')
-        self.live_displays_button.clicked.connect(self.open_live_displays);glance_row.addWidget(self.live_displays_button)
+        # Owner request 2026-12-20: the live displays are built into the Command deck; Ctrl+L or "Pop out" opens them
+        # in their own window. Play-test and Report bug moved to the Diagnostics tab (Ctrl+Shift+B still works).
         self.live_displays_shortcut=QShortcut(QKeySequence('Ctrl+L'),self);self.live_displays_shortcut.activated.connect(self.open_live_displays)
-        self.playtest_button=QPushButton('Play-test');self.playtest_button.setToolTip('In-game play-test checklist: record pass, fail or skip for each live feature.')
-        self.playtest_button.clicked.connect(self.open_playtest);glance_row.addWidget(self.playtest_button)
-        self.report_bug_button=QPushButton('Report bug (Ctrl+Shift+B)');self.report_bug_button.setToolTip('Save a scrubbed report with recent telemetry and diagnostics. The passphrase is never included.')
-        self.report_bug_button.clicked.connect(lambda:self.open_bug_report());glance_row.addWidget(self.report_bug_button)
         self.report_bug_shortcut=QShortcut(QKeySequence('Ctrl+Shift+B'),self);self.report_bug_shortcut.activated.connect(lambda:self.open_bug_report())
         self.glance_shortcut=QShortcut(QKeySequence('Ctrl+G'),self);self.glance_shortcut.activated.connect(self.glance_view_button.toggle)
         self.glance_larger_shortcut=QShortcut(QKeySequence('Ctrl+='),self);self.glance_larger_shortcut.activated.connect(lambda:self.step_glance_size(1))
         self.glance_smaller_shortcut=QShortcut(QKeySequence('Ctrl+-'),self);self.glance_smaller_shortcut.activated.connect(lambda:self.step_glance_size(-1))
         tabs=ClickTabWidget(); layout.addWidget(tabs,1)
         self.glance_spacer=QWidget();self.glance_spacer.hide();layout.addWidget(self.glance_spacer,1)   # keeps glance view top-aligned
-        chat=QWidget(); tabs.addTab(chat,'Command deck'); cl=QVBoxLayout(chat)
+        deck=QSplitter(Qt.Orientation.Vertical);deck.setChildrenCollapsible(False);deck.setHandleWidth(10);tabs.addTab(deck,'Command deck');self.deck_splitter=deck
+        from .live_displays_qt import embedded_panel
+        self.live_panel=embedded_panel(self);self.live_panel.setMinimumHeight(260);deck.addWidget(self.live_panel)
+        self.live_displays_button=self.live_panel.pop_out_button
+        chat=QWidget();chat.setMinimumHeight(160);deck.addWidget(chat);cl=QVBoxLayout(chat);cl.setContentsMargins(0,0,0,0)
+        deck.setStretchFactor(0,3);deck.setStretchFactor(1,2);deck.setSizes([480,320])
         self.output = BoundedOutput(); self.output.setReadOnly(True); cl.addWidget(self.output)
         self.question = QLineEdit(); self.question.setMaxLength(33000); self.question.setPlaceholderText('Ask about Star Citizen…'); cl.addWidget(self.question)
         row=QHBoxLayout(); cl.addLayout(row); self.buttons=[]
@@ -638,10 +638,12 @@ class Window(QWidget):
         # Owner request 2026-12-20: a total % complete while knowledge downloads or is checked.
         self.knowledge_progress=QProgressBar();self.knowledge_progress.setRange(0,100);self.knowledge_progress.setTextVisible(True)
         self.knowledge_progress.setAccessibleName('Knowledge download progress');self.knowledge_progress.hide()
-        diagnostics_layout.addWidget(self.knowledge_progress)
         diagnostics_layout.addWidget(self.diagnostics_splitter,1)
-        self.diagnostics=BoundedOutput();self.diagnostics.setReadOnly(True);self.diagnostics.setMinimumHeight(300)
-        self.diagnostics_splitter.addWidget(self.diagnostics)
+        # One results log for Diagnostics and Knowledge: it moves to whichever of the two tabs you open.
+        self.diagnostics_log=QWidget();log_layout=QVBoxLayout(self.diagnostics_log);log_layout.setContentsMargins(0,0,0,0)
+        log_layout.addWidget(self.knowledge_progress)
+        self.diagnostics=BoundedOutput();self.diagnostics.setReadOnly(True);self.diagnostics.setMinimumHeight(300);log_layout.addWidget(self.diagnostics,1)
+        self.diagnostics_splitter.addWidget(self.diagnostics_log)
         diag=QWidget();self.diagnostics_actions=QScrollArea();self.diagnostics_actions.setWidgetResizable(True);self.diagnostics_actions.setWidget(diag)
         self.diagnostics_actions.setMinimumHeight(90);self.diagnostics_splitter.addWidget(self.diagnostics_actions);dl=action_panel(diag)
         self.diagnostics_splitter.setStretchFactor(0,3);self.diagnostics_splitter.setStretchFactor(1,2)
@@ -649,25 +651,36 @@ class Window(QWidget):
         self.knowledge_dashboard=None
         self.self_test_button=button(dl,'Run self-test (checks this PC, fills play-test steps, saves a report)',self.run_self_test,False)
         self.self_test_button.setToolTip('Ollama and GPU, a real chat answer, knowledge database, speech, telemetry and actions. Pass or fail with timings. Works while other jobs run.')
-        button(dl,'Play-test checklist (in game)',self.open_playtest)
+        self.playtest_button=button(dl,'Play-test checklist (in game)',self.open_playtest)
         button(dl,'Voice timings (where the delay is, last 20 voice answers)',self.show_voice_timings,False)
-        button(dl,'Report bug (scrubbed report with recent telemetry)',lambda:self.open_bug_report())
+        self.report_bug_button=button(dl,'Report bug (Ctrl+Shift+B; scrubbed report with recent telemetry)',lambda:self.open_bug_report(),False)
+        self.report_bug_button.setToolTip('Save a scrubbed report with recent telemetry and diagnostics. The passphrase is never included.')
+        button(dl,'Open live displays in their own window (Ctrl+L)',self.open_live_displays,False)
         from .starstrings_qt import Controls as StarStringsControls
         self.starstrings=StarStringsControls(self,dl,button)
         from . import patch_day_qt
         button(dl,'Patch-day helper (after a game update: shader cache, StarStrings, knowledge)',lambda:patch_day_qt.open_helper(self))
         patch_day_qt.schedule_notice(self)
-        button(dl,'Knowledge dashboard',self.open_knowledge_dashboard)
+        # Owner request 2026-12-20: knowledge downloads, sync and updates get their own tab (index 4, after Diagnostics,
+        # so the fixed tab indices used elsewhere still hold). Results show in the shared log above the buttons.
+        self.knowledge_page=QWidget();tabs.addTab(self.knowledge_page,'Knowledge');knowledge_layout=QVBoxLayout(self.knowledge_page)
+        self.knowledge_splitter=QSplitter(Qt.Orientation.Vertical);self.knowledge_splitter.setChildrenCollapsible(False);self.knowledge_splitter.setHandleWidth(10)
+        knowledge_layout.addWidget(self.knowledge_splitter,1)
+        kn=QWidget();self.knowledge_actions=QScrollArea();self.knowledge_actions.setWidgetResizable(True);self.knowledge_actions.setWidget(kn)
+        self.knowledge_actions.setMinimumHeight(90);self.knowledge_splitter.addWidget(self.knowledge_actions);kl=action_panel(kn)
+        self.knowledge_splitter.setStretchFactor(0,3);self.knowledge_splitter.setStretchFactor(1,2)
+        tabs.currentChanged.connect(self.place_diagnostics_log)
+        button(kl,'Knowledge dashboard',self.open_knowledge_dashboard)
         button(dl,'Guided setup / readiness checklist',self.show_setup)
-        button(dl,'Acquire initial knowledge / refresh (internet)',self.bootstrap_knowledge)
+        button(kl,'Acquire initial knowledge / refresh (internet)',self.bootstrap_knowledge)
         # Owner request 2026-12-20: download the knowledge base if missing and refresh it at launch (knowledge_autoupdate).
         self.knowledge_launch=QCheckBox('Download the knowledge base if missing and update it when Nexus opens (internet: Star Citizen Wiki)')
         self.knowledge_launch.setChecked(self.knowledge_sync_settings.value('launch_update','yes')=='yes')
-        self.knowledge_launch.toggled.connect(self.configure_knowledge_launch);dl.addWidget(self.knowledge_launch)
-        button(dl,'Enable persistent automatic knowledge sync',self.enable_knowledge_sync)
-        button(dl,'Disable automatic knowledge sync',self.disable_knowledge_sync,False)
-        button(dl,'Show comprehensive local knowledge coverage',self.knowledge_sync_status)
-        button(dl,'Review acquired patch-note references',self.patch_note_status)
+        self.knowledge_launch.toggled.connect(self.configure_knowledge_launch);kl.addWidget(self.knowledge_launch)
+        button(kl,'Enable persistent automatic knowledge sync',self.enable_knowledge_sync)
+        button(kl,'Disable automatic knowledge sync',self.disable_knowledge_sync,False)
+        button(kl,'Show comprehensive local knowledge coverage',self.knowledge_sync_status)
+        button(kl,'Review acquired patch-note references',self.patch_note_status)
         button(dl,'Refresh diagnostics',self.check_health)
         button(dl,'Export privacy-minimal diagnostics',self.export_diagnostics)
         button(dl,'Check for stable app release (internet)',lambda:self.run_job(check_release,self.release_result))
@@ -676,9 +689,9 @@ class Window(QWidget):
         self.release_optin.toggled.connect(self.configure_release_checks);dl.addWidget(self.release_optin)
         self.release_notice=QLabel('Stable release status: not checked this session.');self.release_notice.setWordWrap(True);dl.addWidget(self.release_notice)
         button(dl,'Open official release page',self.open_release_page)
-        button(dl,'Preview verified snapshot (no changes)',self.preview_snapshot)
-        button(dl,'Import verified knowledge update (creates recovery copy)',self.verified_import)
-        button(dl,'Download verified HTTPS snapshot',self.download_knowledge)
+        button(kl,'Preview verified snapshot (no changes)',self.preview_snapshot)
+        button(kl,'Import verified knowledge update (creates recovery copy)',self.verified_import)
+        button(kl,'Download verified HTTPS snapshot',self.download_knowledge)
         button(dl,'Check selected local model',self.check_model)
         self.inference_tracking=QCheckBox('Track final AI request timings (session only, no prompt or reply text)')
         self.inference_tracking.setEnabled(not self.private_conversation.isChecked())
@@ -691,47 +704,47 @@ class Window(QWidget):
         dl.addWidget(self.inference_tracking)
         button(dl,'Show session AI latency summary',self.show_inference_timings)
         button(dl,'Clear session AI timings',self.clear_inference_timings,False)
-        button(dl,'Export category fingerprints',self.export_manifest)
-        button(dl,'Preview verified category delta (no changes)',self.preview_delta)
-        button(dl,'Apply verified category delta',self.verified_delta)
-        button(dl,'Queue one approved delta for idle application',self.queue_delta)
-        button(dl,'Cancel queued delta',self.cancel_delta)
-        button(dl,'Roll back latest category update',self.rollback_knowledge)
-        button(dl,'Show knowledge update history',lambda:self.run_command('/update-history'))
-        button(dl,'Export commodity / lore metadata index (internet)',self.export_metadata_index)
-        button(dl,'Install offline creature and NPC starter index',self.install_lifeform_starter)
-        button(dl,'Fetch creature and NPC indexes for review (internet)',self.export_lifeform_index)
-        button(dl,'Wiki detail coverage (offline)',self.provider_detail_coverage)
-        button(dl,'Export selected Wiki details (internet)',self.export_provider_details)
-        button(dl,'Export next missing detail batch (internet)',lambda:self.export_provider_details(next_batch=True))
-        button(dl,'Probe Wiki and UEX connectivity (internet)',self.probe_providers)
-        self.patch_schedule=QCheckBox('Check provider patch periodically while app is open (session only)'); dl.addWidget(self.patch_schedule)
-        self.patch_interval=PageIntegerSpinBox(); self.patch_interval.setRange(1,168); self.patch_interval.setValue(24); self.patch_interval.setSuffix(' hours'); dl.addWidget(self.patch_interval)
+        button(kl,'Export category fingerprints',self.export_manifest)
+        button(kl,'Preview verified category delta (no changes)',self.preview_delta)
+        button(kl,'Apply verified category delta',self.verified_delta)
+        button(kl,'Queue one approved delta for idle application',self.queue_delta)
+        button(kl,'Cancel queued delta',self.cancel_delta)
+        button(kl,'Roll back latest category update',self.rollback_knowledge)
+        button(kl,'Show knowledge update history',lambda:self.run_command('/update-history'))
+        button(kl,'Export commodity / lore metadata index (internet)',self.export_metadata_index)
+        button(kl,'Install offline creature and NPC starter index',self.install_lifeform_starter)
+        button(kl,'Fetch creature and NPC indexes for review (internet)',self.export_lifeform_index)
+        button(kl,'Wiki detail coverage (offline)',self.provider_detail_coverage)
+        button(kl,'Export selected Wiki details (internet)',self.export_provider_details)
+        button(kl,'Export next missing detail batch (internet)',lambda:self.export_provider_details(next_batch=True))
+        button(kl,'Probe Wiki and UEX connectivity (internet)',self.probe_providers)
+        self.patch_schedule=QCheckBox('Check provider patch periodically while app is open (session only)'); kl.addWidget(self.patch_schedule)
+        self.patch_interval=PageIntegerSpinBox(); self.patch_interval.setRange(1,168); self.patch_interval.setValue(24); self.patch_interval.setSuffix(' hours'); kl.addWidget(self.patch_interval)
         self.patch_timer=QTimer(self); self.patch_timer.setInterval(60000); self.patch_timer.timeout.connect(self.scheduled_patch_check); self.next_patch_check=0.0
         self.patch_schedule.toggled.connect(self.toggle_patch_schedule)
-        button(dl,'Export Wiki category patch update (internet)',self.export_wiki_update)
-        button(dl,'Schedule one reviewed Wiki acquisition (internet)',self.schedule_acquisition)
-        button(dl,'Schedule recurring reviewed Wiki acquisition (internet)',lambda:self.schedule_acquisition(recurring=True))
-        button(dl,'Schedule automatic additive patch updates (internet)',lambda:self.schedule_acquisition(recurring=True,automatic_apply=True))
-        button(dl,'Cancel scheduled acquisition',self.cancel_acquisition)
-        button(dl,'Schedule recurring UEX cache refresh (internet)',self.schedule_market)
-        button(dl,'Schedule catalog-wide rotating UEX refresh (internet)',lambda:self.schedule_market(catalog=True))
-        button(dl,'Cancel scheduled UEX refresh',self.cancel_market)
-        button(dl,'Enable local trade opportunity alerts',self.configure_trade_alerts)
-        button(dl,'Disable trade opportunity alerts',self.stop_trade_alerts,False)
-        button(dl,'Enable local price change alerts',self.configure_price_alerts)
-        button(dl,'Disable price change alerts',self.stop_price_alerts,False)
-        button(dl,'Save recurring synchronization presets',self.save_sync_presets)
-        button(dl,'Resume saved synchronization presets',self.resume_sync_presets)
-        button(dl,'Forget saved synchronization presets',self.forget_sync_presets)
-        button(dl,'Discover Wiki default patch (internet)',self.discover_patch)
-        button(dl,'Check Wiki category compatibility (internet)',self.check_wiki_provider)
-        button(dl,'Review verified local source reconciliation',self.propose_local_source)
-        button(dl,'Review verified local lore archive',self.propose_local_archive)
-        button(dl,'Audit knowledge quality',self.audit_knowledge)
-        button(dl,'Show exact-patch knowledge gaps',self.show_knowledge_gaps)
-        button(dl,'Export additive patch reconciliation (internet)',self.export_patch_reconciliation)
-        button(dl,'Export identical duplicate reconciliation delta',self.export_reconciliation)
+        button(kl,'Export Wiki category patch update (internet)',self.export_wiki_update)
+        button(kl,'Schedule one reviewed Wiki acquisition (internet)',self.schedule_acquisition)
+        button(kl,'Schedule recurring reviewed Wiki acquisition (internet)',lambda:self.schedule_acquisition(recurring=True))
+        button(kl,'Schedule automatic additive patch updates (internet)',lambda:self.schedule_acquisition(recurring=True,automatic_apply=True))
+        button(kl,'Cancel scheduled acquisition',self.cancel_acquisition)
+        button(kl,'Schedule recurring UEX cache refresh (internet)',self.schedule_market)
+        button(kl,'Schedule catalog-wide rotating UEX refresh (internet)',lambda:self.schedule_market(catalog=True))
+        button(kl,'Cancel scheduled UEX refresh',self.cancel_market)
+        button(kl,'Enable local trade opportunity alerts',self.configure_trade_alerts)
+        button(kl,'Disable trade opportunity alerts',self.stop_trade_alerts,False)
+        button(kl,'Enable local price change alerts',self.configure_price_alerts)
+        button(kl,'Disable price change alerts',self.stop_price_alerts,False)
+        button(kl,'Save recurring synchronization presets',self.save_sync_presets)
+        button(kl,'Resume saved synchronization presets',self.resume_sync_presets)
+        button(kl,'Forget saved synchronization presets',self.forget_sync_presets)
+        button(kl,'Discover Wiki default patch (internet)',self.discover_patch)
+        button(kl,'Check Wiki category compatibility (internet)',self.check_wiki_provider)
+        button(kl,'Review verified local source reconciliation',self.propose_local_source)
+        button(kl,'Review verified local lore archive',self.propose_local_archive)
+        button(kl,'Audit knowledge quality',self.audit_knowledge)
+        button(kl,'Show exact-patch knowledge gaps',self.show_knowledge_gaps)
+        button(kl,'Export additive patch reconciliation (internet)',self.export_patch_reconciliation)
+        button(kl,'Export identical duplicate reconciliation delta',self.export_reconciliation)
         planner=QWidget(); planner_scroll=QScrollArea();planner_scroll.setWidgetResizable(True);planner_scroll.setWidget(planner);tabs.addTab(planner_scroll,'Planner');pl=QFormLayout(planner);pl.setRowWrapPolicy(QFormLayout.RowWrapPolicy.WrapLongRows)
         self.plan_kind=PageComboBox()
         from .planner_catalog import ENTRIES, CATEGORIES, EFFECTS, search as search_planner
@@ -890,7 +903,7 @@ class Window(QWidget):
         if self.sync_enabled():self.knowledge_sync_timer.start()
         if self.release_optin.isChecked():self.release_timer.start()
         self.restore_window_placement()
-        self.output.appendPlainText('The knowledge base downloads if missing and updates when Nexus opens (turn off in Diagnostics). Use Ollama or offline advisors. Voice is opt-in; select a local Whisper model folder under Settings. No audio is saved. /help lists commands.')
+        self.output.appendPlainText('The knowledge base downloads if missing and updates when Nexus opens (turn off in the Knowledge tab). Use Ollama or offline advisors. Voice is opt-in; select a local Whisper model folder under Settings. No audio is saved. /help lists commands.')
 
     def apply_ui_font(self,size):
         self.setStyleSheet(self.base_style.replace('font-size: 13px;',f'font-size: {size}px;'))
@@ -1041,6 +1054,13 @@ class Window(QWidget):
             self.knowledge_worker=None;worker.deleteLater()
         worker.finished.connect(ended);self.knowledge_worker=worker
         worker.start();return True
+    def place_diagnostics_log(self,index=None):
+        """Move the shared results log (progress bar + output) into the Diagnostics or Knowledge tab, whichever is open."""
+        page=self.tabs.widget(self.tabs.currentIndex() if index is None else index) if hasattr(self,'tabs') else None
+        target=self.knowledge_splitter if page is self.knowledge_page else self.diagnostics_splitter if page is self.diagnostics_page else None
+        if target is None or target.indexOf(self.diagnostics_log)==0:return
+        target.insertWidget(0,self.diagnostics_log);target.setSizes([420,240])
+
     def show_knowledge_progress(self,value,caption='Knowledge download and check'):
         """Diagnostics bar: caption plus total % complete; value None leaves the bar unchanged."""
         if value is None or self.closing:return
@@ -1120,7 +1140,7 @@ class Window(QWidget):
         self.tabs.setCurrentIndex(3)
         def work():
             rows=setup_steps(self.kb,model,performance,whisper,active)
-            return 'Co-Pilot '+VERSION+' — setup checklist\n\n'+'\n\n'.join(name+': '+state for name,state in rows)+'\n\nNext: Diagnostics → Import verified knowledge update; Settings → choose Offline or copy model setup command; Diagnostics → Check selected local model; Operations → optional game monitoring. Save settings after changes.'
+            return 'Co-Pilot '+VERSION+' — setup checklist\n\n'+'\n\n'.join(name+': '+state for name,state in rows)+'\n\nNext: Knowledge → Import verified knowledge update; Settings → choose Offline or copy model setup command; Diagnostics → Check selected local model; Operations → optional game monitoring. Save settings after changes.'
         self.run_job(work,self.diagnostics.setPlainText)
     def clear_dashboard(self):
         self.dashboard_generation+=1
@@ -4432,7 +4452,7 @@ def main():
     marker=DATA/'setup-seen'
     if not marker.exists():
         QMessageBox.information(window,'Welcome — first-run checklist',
-            '1. The knowledge base downloads from the Star Citizen Wiki in the background (about 5–10 minutes) and updates when Nexus opens; turn that off in Diagnostics.\n2. Install Ollama from ollama.com, then use Settings > Local AI > Set up local AI (or select Offline in Settings).\n3. Optional voice: select a complete local Whisper model folder.\n4. Optional background voice: review Settings > Voice. Live game integrations are blocked.\nCo-pilot mode (wake phrase listening, spoken replies and alerts) starts when Nexus opens; turn it off in Settings > Voice. If no Whisper folder is set, the base.en voice model (145 MB) downloads from Hugging Face; turn that off in Settings > Voice. No audio is saved and no cloud AI is used.')
+            '1. The knowledge base downloads from the Star Citizen Wiki in the background (about 5–10 minutes) and updates when Nexus opens; turn that off in the Knowledge tab.\n2. Install Ollama from ollama.com, then use Settings > Local AI > Set up local AI (or select Offline in Settings).\n3. Optional voice: select a complete local Whisper model folder.\n4. Optional background voice: review Settings > Voice. Live game integrations are blocked.\nCo-pilot mode (wake phrase listening, spoken replies and alerts) starts when Nexus opens; turn it off in Settings > Voice. If no Whisper folder is set, the base.en voice model (145 MB) downloads from Hugging Face; turn that off in Settings > Voice. No audio is saved and no cloud AI is used.')
         window.show_setup()
         try:marker.write_text(VERSION,encoding='utf-8')
         except OSError:pass
