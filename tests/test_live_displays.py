@@ -187,6 +187,17 @@ class QtTests(unittest.TestCase):
         parent.live_state=LiveState();parent.live_state.update(FLIGHT);self.assertEqual(dialog.tick().activity,'combat')   # Follows a reconnect.
         dialog.hide();self.assertFalse(dialog.timer.isActive());parent.close()
 
+    def test_embedded_panel_shares_fits_with_pop_out(self):
+        from sc_copilot.live_displays_qt import LiveDisplaysPanel,embedded_panel,open_live_displays
+        from PySide6.QtWidgets import QWidget
+        parent=QWidget();parent.live_state=LiveState()
+        panel=embedded_panel(parent);self.assertIsInstance(panel,LiveDisplaysPanel);self.assertIsNotNone(panel.pop_out_button)
+        parent.live_state.update(FLIGHT);self.assertEqual(panel.tick().activity,'combat')   # Reads the window's current LiveState.
+        panel.pop_out_button.click();dialog=parent.live_displays_window;self.assertTrue(dialog.timer.isActive())
+        self.assertIs(dialog.views['tools'].fits,panel.views['tools'].fits)   # One saved-fit store for both.
+        self.assertFalse(panel.timer.isActive())   # Hidden panel does not repaint.
+        dialog.hide();parent.close()
+
 
 if __name__=='__main__':
     unittest.main()

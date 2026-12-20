@@ -150,7 +150,7 @@ class Runner:
         data['database_ok']=ok;data['total_records']=total;data['categories']=dict(rows[:CATEGORY_LIMIT])
         self.facts['records']=total
         if not ok:raise AssertionError('Database integrity check failed. Restore the recovery copy or acquire knowledge again.')
-        if not total:raise AssertionError('The knowledge database is empty. Run Diagnostics > Acquire initial knowledge.')
+        if not total:raise AssertionError('The knowledge database is empty. Run Knowledge > Acquire initial knowledge.')
         top=', '.join(f'{c} {n:,}' for c,n in rows[:6])
         missing=[c for c in ('ships','locations','galactapedia_details') if c not in data['categories']]
         if missing:raise Warn(f'{total:,} records in {len(rows)} categories, but none for {", ".join(missing)}. Re-run Acquire initial knowledge. Largest: {top}.')

@@ -54,7 +54,7 @@ class ToolsView(Display):
         p=self.begin();v=self.view;self.edit.hide()
         if v is None or not v.fresh:return self.waiting(p,'Waiting for game telemetry…')
         if not v.values.get('ship_class'):return self.waiting(p,'Sit in a ship to see its mining and salvage tools.')
-        if self.ship is None:return self.waiting(p,f"{v.values['ship_class']} is not in the knowledge base yet.\nRefresh knowledge in Diagnostics.")
+        if self.ship is None:return self.waiting(p,f"{v.values['ship_class']} is not in the knowledge base yet.\nRefresh it in the Knowledge tab.")
         if not self.fitted:return self.waiting(p,f"{self.ship.get('name')} has no mining laser, salvage head or tractor beam mounts.")
         self.edit.show();self.edit.raise_()
         w,h=self.width(),self.height();busy=v.activity in ('mining','salvage');t=self.t

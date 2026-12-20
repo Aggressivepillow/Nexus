@@ -1,4 +1,4 @@
-"""Live displays window: Ship, Quantum, Body and Status tabs drawn with QPainter in Nexus's own vector style.
+"""Live displays (Command deck panel and pop-out window): Ship, Quantum, Body and Status tabs drawn with QPainter in Nexus's own vector style.
 
 All art is original and drawn from simple shapes; nothing is read from the game's files. The window follows what you
 are doing (flight, combat, mining, salvage, scanning, quantum, on foot) and repaints about 30 times a second while
@@ -9,9 +9,10 @@ import time
 from collections import deque
 from PySide6.QtCore import QPointF,QRectF,Qt,QTimer
 from PySide6.QtGui import QBrush,QColor,QFont,QLinearGradient,QPainter,QPainterPath,QPen,QPolygonF,QRadialGradient
-from PySide6.QtWidgets import QCheckBox,QHBoxLayout,QLabel,QTabWidget,QVBoxLayout,QWidget
+from PySide6.QtWidgets import QCheckBox,QHBoxLayout,QLabel,QPushButton,QVBoxLayout,QWidget
 from .live_displays import ACTIVITY_LABEL,Attitude,TABS,distance_text,eta_text,pct,perf_rows,quantum_phase,shield_faces,worst,SEVERITY
 from .theme import COLORS
+from .wheel_guard import ClickTabWidget
 
 FRAME_MS=33
 SEV_COLOR={'ok':COLORS['ok'],'minor':COLORS['caution'],'serious':'#ffa36b','critical':COLORS['critical']}
@@ -411,18 +412,23 @@ class ActivityBadge(QWidget):
         p.end()
 
 
-class LiveDisplaysWindow(QWidget):
-    """Separate window (good on a second monitor). Auto-switch moves to the tab that fits what you start doing;
-    you can still pick any tab yourself, and it only moves again when your activity changes."""
-    def __init__(self,state,parent=None,*,clock=time.monotonic,kb=None,fits=None):
-        super().__init__(parent,Qt.WindowType.Window);self.source=state if callable(state) else (lambda:state);self.clock=clock;self.attitude=Attitude();self.attitude_at=None
-        self.setWindowTitle('Nexus · Live displays');self.resize(900,620);self.last_activity=None
-        layout=QVBoxLayout(self);top=QHBoxLayout();layout.addLayout(top)
+class LiveDisplaysPanel(QWidget):
+    """The live displays as one widget: built into the Command deck and also shown in the pop-out window.
+    Auto-switch moves to the tab that fits what you start doing; you can still pick any tab yourself, and it only
+    moves again when your activity changes. Repaints only while visible."""
+    def __init__(self,state,parent=None,*,clock=time.monotonic,kb=None,fits=None,pop_out=None):
+        super().__init__(parent);self.source=state if callable(state) else (lambda:state);self.clock=clock;self.attitude=Attitude();self.attitude_at=None
+        self.last_activity=None
+        layout=QVBoxLayout(self);layout.setContentsMargins(0,0,0,0);top=QHBoxLayout();layout.addLayout(top)
         self.badge=ActivityBadge();top.addWidget(self.badge)
         self.status=QLabel('');self.status.setStyleSheet(f"color: {COLORS['muted']};");top.addWidget(self.status,1)
         self.auto=QCheckBox('Switch tabs with activity');self.auto.setChecked(True)
         self.auto.setToolTip('Jump to the Quantum tab when you spool, Body when you leave your seat, Ship when you fly, mine, salvage or fight.');top.addWidget(self.auto)
-        self.tabs=QTabWidget();layout.addWidget(self.tabs,1)
+        self.pop_out_button=None
+        if pop_out is not None:
+            self.pop_out_button=QPushButton('Pop out (Ctrl+L)');self.pop_out_button.setToolTip('Open the live displays in their own window, for a second monitor.')
+            self.pop_out_button.clicked.connect(pop_out);top.addWidget(self.pop_out_button)
+        self.tabs=ClickTabWidget();layout.addWidget(self.tabs,1)   # Mouse wheel scrolls the page, not the tabs.
         from .tool_fit_qt import ToolsView
         self.views={'ship':ShipView(),'quantum':QuantumView(),'body':BodyView(),'status':StatusView(),'tools':ToolsView(kb,fits)}
         for key in TABS:self.tabs.addTab(self.views[key],TAB_TITLES[key])
@@ -448,14 +454,40 @@ class LiveDisplaysWindow(QWidget):
         return view
 
 
+class LiveDisplaysWindow(QWidget):
+    """Pop-out window (good on a second monitor) holding its own LiveDisplaysPanel."""
+    def __init__(self,state,parent=None,*,clock=time.monotonic,kb=None,fits=None):
+        super().__init__(parent,Qt.WindowType.Window)
+        self.setWindowTitle('Nexus · Live displays');self.resize(900,620)
+        layout=QVBoxLayout(self);self.panel=LiveDisplaysPanel(state,self,clock=clock,kb=kb,fits=fits);layout.addWidget(self.panel)
+        # Same names as the panel, so callers and tests can use either.
+        self.timer=self.panel.timer;self.tabs=self.panel.tabs;self.views=self.panel.views;self.auto=self.panel.auto
+        self.badge=self.panel.badge;self.status=self.panel.status
+    def tick(self):return self.panel.tick()
+
+
+def window_fits(window):
+    """One saved-fit store per main window, shared by the built-in panel and the pop-out, so an edit shows in both."""
+    fits=getattr(window,'tool_fits',None)
+    if fits is None:
+        from .core import DATA
+        from .tool_fit import Fits
+        fits=window.tool_fits=Fits(str(DATA/'tool_fits.json'))
+    return fits
+
+
+def embedded_panel(window):
+    """The panel built into the main window's Command deck; reads the window's LiveState every frame
+    (the LiveState is replaced on each connect)."""
+    return LiveDisplaysPanel(lambda:window.live_state,kb=getattr(window,'kb',None),fits=window_fits(window),pop_out=lambda:open_live_displays(window))
+
+
 def open_live_displays(window):
-    """Open (or raise) the Live displays window for the main window's LiveState."""
+    """Open (or raise) the pop-out Live displays window for the main window's LiveState."""
     dialog=getattr(window,'live_displays_window',None)
     if dialog is None:
         # The window's LiveState is replaced on each connect, so read it through the window every frame.
-        from .core import DATA
-        from .tool_fit import Fits
-        dialog=LiveDisplaysWindow(lambda:window.live_state,window,kb=getattr(window,'kb',None),fits=Fits(str(DATA/'tool_fits.json')))
+        dialog=LiveDisplaysWindow(lambda:window.live_state,window,kb=getattr(window,'kb',None),fits=window_fits(window))
         window.live_displays_window=dialog
     dialog.show();dialog.raise_();dialog.activateWindow()
     return dialog
