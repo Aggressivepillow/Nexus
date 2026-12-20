@@ -84,7 +84,9 @@ for conversation (no paid AI API), and deterministic offline advisors that work 
 - **Flight warnings and incident review:** optional altitude, sink-rate, gear and radiation (Geiger) callouts from the
   official telemetry or the local [SC Telemetry Deck](https://github.com/Sokren/sc-telemetry-deck) web app, and
   manual review of a selected `Game.log` or crash log.
-- **Knowledge updates (opt-in):** public Star Citizen Wiki and UEX data, with version checks and rollback.
+- **Knowledge updates:** public Star Citizen Wiki data downloads at first launch and refreshes when Nexus opens
+  (new Wiki game version or over a day old; off switch in Diagnostics). UEX prices and persistent sync stay opt-in.
+  Version checks and rollback apply to both.
 - **Play-test checklist and Report bug:** a 31-step in-game walk through every live feature with pass/fail/skip and
   notes ([checklist](docs/PLAYTEST.md)), and a Report bug button (Ctrl+Shift+B) that saves one scrubbed JSON file
   with recent telemetry, connection status, diagnostics and play-test results. The passphrase is never included.
@@ -114,7 +116,8 @@ Detailed instructions for each feature are in the [User guide](docs/USER-GUIDE.m
    local AI, or run `ollama pull qwen2.5:3b` yourself.
 2. `python -m pip install -r requirements.txt` (add `-r requirements-voice.txt` for voice).
 3. `python launch.py`
-4. In **Diagnostics**, acquire initial knowledge or import your original knowledge ZIP.
+4. The knowledge base downloads in the background the first time Nexus opens (about 5–10 minutes) and refreshes at
+   later launches. To do it by hand, or import your original knowledge ZIP, use **Diagnostics**.
 5. In **Command deck**, try `/help`, `/ship Gladius` or `/compare Gladius | Arrow`. Choose the `offline`
    performance profile in **Settings** to use the advisors without a model.
 
@@ -173,8 +176,10 @@ This is a single-user build. These earlier features are retired from the support
 ## Privacy and security
 
 - Local inference only: Ollama over loopback, no proxy, no redirects; cloud-labelled model names are rejected.
-- No background network calls. Knowledge updates and price lookups happen only when you ask, or when you enable
-  persistent knowledge sync or the StarStrings start-up check.
+- No background network calls except these launch checks, each with an off switch: the knowledge base downloads from
+  the Star Citizen Wiki if it is empty and refreshes when Nexus opens if the Wiki reports a new game version or a day
+  has passed (Diagnostics), and Whisper `base.en` downloads if no voice model is set (Settings > Voice). Price lookups
+  happen only when you ask, or when you enable persistent knowledge sync or the StarStrings start-up check.
 - No game memory reading or input injection. The only game files Nexus changes are the StarStrings `global.ini` and
   the `g_language` line in `user.cfg`, when you install StarStrings (backed up first).
 - The patch-day helper deletes only the build folders inside `%LOCALAPPDATA%\Star Citizen` (the shader cache),

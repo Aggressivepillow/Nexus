@@ -208,7 +208,7 @@ class Window(QWidget):
         self.telemetry_passphrase=None;self.action_gate=Gate();self.action_catalog=();self.action_worker=None;self.actions_auto_tried=False
         from .session_memory import SessionMemory
         self.session_memory=SessionMemory();self.clarify_words=None;self.voice_lines_state=None   # conversation layer: session only, in memory
-        self.self_test_worker=None;self.whisper_worker=None;self.whisper_cancel=None
+        self.self_test_worker=None;self.whisper_worker=None;self.whisper_cancel=None;self.knowledge_worker=None;self.knowledge_cancel=None
         self.action_bindings=load_bindings()
         self.live_timer=QTimer(self);self.live_timer.setInterval(1000);self.live_timer.timeout.connect(self.refresh_live_status)
         self.worker = None;self.job_label=None;self.queued_question=None
@@ -638,6 +638,10 @@ class Window(QWidget):
         button(dl,'Knowledge dashboard',self.open_knowledge_dashboard)
         button(dl,'Guided setup / readiness checklist',self.show_setup)
         button(dl,'Acquire initial knowledge / refresh (internet)',self.bootstrap_knowledge)
+        # Owner request 2026-12-20: download the knowledge base if missing and refresh it at launch (knowledge_autoupdate).
+        self.knowledge_launch=QCheckBox('Download the knowledge base if missing and update it when Nexus opens (internet: Star Citizen Wiki)')
+        self.knowledge_launch.setChecked(self.knowledge_sync_settings.value('launch_update','yes')=='yes')
+        self.knowledge_launch.toggled.connect(self.configure_knowledge_launch);dl.addWidget(self.knowledge_launch)
         button(dl,'Enable persistent automatic knowledge sync',self.enable_knowledge_sync)
         button(dl,'Disable automatic knowledge sync',self.disable_knowledge_sync,False)
         button(dl,'Show comprehensive local knowledge coverage',self.knowledge_sync_status)
@@ -863,7 +867,7 @@ class Window(QWidget):
         if self.knowledge_sync_settings.value('enabled','no')=='yes':self.knowledge_sync_timer.start()
         if self.release_optin.isChecked():self.release_timer.start()
         self.restore_window_placement()
-        self.output.appendPlainText('Acquire initial knowledge in Diagnostics or import a trusted snapshot. Use Ollama or offline advisors. Voice is opt-in; select a local Whisper model folder under Settings. No audio is saved. /help lists commands.')
+        self.output.appendPlainText('The knowledge base downloads if missing and updates when Nexus opens (turn off in Diagnostics). Use Ollama or offline advisors. Voice is opt-in; select a local Whisper model folder under Settings. No audio is saved. /help lists commands.')
 
     def apply_ui_font(self,size):
         self.setStyleSheet(self.base_style.replace('font-size: 13px;',f'font-size: {size}px;'))
@@ -994,9 +998,47 @@ class Window(QWidget):
             self.knowledge_sync_settings.sync()
             self.diagnostics.setPlainText(f'Automatic sync target {target}:\n'+report)
         self.run_job(work,finished)
+    def configure_knowledge_launch(self,enabled):
+        self.knowledge_sync_settings.setValue('launch_update','yes' if enabled else 'no');self.knowledge_sync_settings.sync()
+    def auto_knowledge(self):
+        """Launch: download the knowledge base if empty, else refresh it when the Wiki version changed or a day passed.
+        Own worker (like auto_whisper), so buttons and wake listening stay usable; closing stops it between categories."""
+        if self.closing or not self.knowledge_launch.isChecked() or self.knowledge_worker is not None:return False
+        import threading
+        from . import knowledge_autoupdate
+        from .refresh_coordination import coordinated
+        last=self.sync_number('launch_last');last_version=str(self.knowledge_sync_settings.value('launch_version','') or '')[:80]
+        self.knowledge_cancel=cancel=threading.Event();result={}
+        def work(report):
+            def perform():
+                result.update(knowledge_autoupdate.run(self.kb,last=last,last_version=last_version,cancel=cancel,progress=report))
+                return result['report']
+            return coordinated(self.kb,perform)
+        worker=Worker(work,reports_progress=True)
+        worker.progress.connect(self.auto_knowledge_progress)
+        worker.done.connect(lambda text:self.auto_knowledge_done(dict(result) if result else dict(state='failed' if text.startswith('Operation failed') else 'deferred',version='',report=text)))
+        def finished():
+            self.knowledge_worker=None;self.knowledge_cancel=None;worker.deleteLater()
+        worker.finished.connect(finished);self.knowledge_worker=worker
+        worker.start();return True
+    def auto_knowledge_progress(self,line):
+        if self.closing:return
+        line=str(line)[:300]
+        if line.startswith('Updating knowledge base'):self.output.appendPlainText(line+' This runs in the background; Nexus stays usable.')
+        self.diagnostics.appendPlainText(line)
+    def auto_knowledge_done(self,result):
+        if self.closing:return
+        from . import knowledge_autoupdate
+        if knowledge_autoupdate.should_record(result):
+            self.knowledge_sync_settings.setValue('launch_last',int(time.time()))
+            self.knowledge_sync_settings.setValue('launch_version',str(result.get('version',''))[:80]);self.knowledge_sync_settings.sync()
+        if result['state']!='current':self.diagnostics.setPlainText(str(result['report'])[:20000])
+        self.output.appendPlainText(knowledge_autoupdate.summary(result))
     def bootstrap_knowledge(self):
         from .bootstrap_knowledge import acquire
         from .refresh_coordination import coordinated
+        if self.knowledge_worker is not None:
+            self.diagnostics.setPlainText('The launch knowledge update is still running; its progress is listed here. Try again when it finishes.');return
         if QMessageBox.question(self,'Acquire knowledge?',
                 'Contact the public Star Citizen Wiki to collect ships, locations, missions, every item category, creature/NPC indexes and the full Galactapedia lore. Validated categories are applied individually with rollback history. Existing records are retained. No model or game access. This can take time; run again to retry failed categories.',
                 QMessageBox.StandardButton.Yes|QMessageBox.StandardButton.No,QMessageBox.StandardButton.No)!=QMessageBox.StandardButton.Yes:return
@@ -3703,7 +3745,7 @@ class Window(QWidget):
     def cancel_delta(self):
         self.delta_timer.stop();self.pending_delta=None;self.diagnostics.setPlainText('Queued delta cancelled. Already running operations are not interrupted.')
     def idle_for_maintenance(self):
-        return not (self.closing or not self.isVisible() or self.worker is not None or self.resource_worker is not None or self.watcher or self.live_worker is not None or self.reminder_worker is not None or self.wake_armed or self.conversation_deadline>time.monotonic() or self.recorder.stream is not None or self.voice_worker is not None or self.question.text().strip() or self.speech.state()!=QProcess.ProcessState.NotRunning or (self.neural and self.neural.active or self.kokoro is not None and self.kokoro.active) or self.dialogue_queue)
+        return not (self.closing or not self.isVisible() or self.worker is not None or self.resource_worker is not None or self.watcher or self.live_worker is not None or self.reminder_worker is not None or self.wake_armed or self.conversation_deadline>time.monotonic() or self.recorder.stream is not None or self.voice_worker is not None or self.knowledge_worker is not None or self.question.text().strip() or self.speech.state()!=QProcess.ProcessState.NotRunning or (self.neural and self.neural.active or self.kokoro is not None and self.kokoro.active) or self.dialogue_queue)
     def apply_queued_delta(self):
         if self.pending_delta is None or not self.idle_for_maintenance():return
         path,digest=self.pending_delta
@@ -4257,6 +4299,7 @@ class Window(QWidget):
             if self.live_stop is not None:self.live_stop.set()
             if getattr(self,'self_test_cancel',None) is not None:self.self_test_cancel.set()
             if self.whisper_cancel is not None:self.whisper_cancel.set()
+            if self.knowledge_cancel is not None:self.knowledge_cancel.set()
             self.telemetry_passphrase=None;self.action_gate.cancel()
             if self.watcher is not None:self.watcher.requestInterruption()
             try:self.global_voice.disable()
@@ -4266,7 +4309,7 @@ class Window(QWidget):
         if self.live_worker is not None and not self.live_worker.isRunning():self.stop_live_telemetry()
         if self.watcher is not None and not self.watcher.isRunning():self.stop_watch()
         busy=any(w is not None for w in (self.worker,self.voice_worker,self.reminder_worker,
-                                         self.resource_worker,self.live_worker,self.watcher,self.action_worker,self.self_test_worker,self.whisper_worker))
+                                         self.resource_worker,self.live_worker,self.watcher,self.action_worker,self.self_test_worker,self.whisper_worker,self.knowledge_worker))
         audio_busy=self.wake.state()!=QProcess.ProcessState.NotRunning or self.speech.state()!=QProcess.ProcessState.NotRunning or (self.neural is not None and self.neural.process.state()!=QProcess.ProcessState.NotRunning)
         if busy or audio_busy:
             self.voice_status.setText('Closing safely; waiting for active operations.')
@@ -4280,7 +4323,7 @@ def main():
     marker=DATA/'setup-seen'
     if not marker.exists():
         QMessageBox.information(window,'Welcome — first-run checklist',
-            '1. Diagnostics: Acquire initial knowledge / refresh, or import a trusted snapshot.\n2. Install Ollama from ollama.com, then use Settings > Local AI > Set up local AI (or select Offline in Settings).\n3. Optional voice: select a complete local Whisper model folder.\n4. Optional background voice: review Settings > Voice. Live game integrations are blocked.\nCo-pilot mode (wake phrase listening, spoken replies and alerts) starts when Nexus opens; turn it off in Settings > Voice. If no Whisper folder is set, the base.en voice model (145 MB) downloads from Hugging Face; turn that off in Settings > Voice. No audio is saved and no cloud AI is used.')
+            '1. The knowledge base downloads from the Star Citizen Wiki in the background (about 5–10 minutes) and updates when Nexus opens; turn that off in Diagnostics.\n2. Install Ollama from ollama.com, then use Settings > Local AI > Set up local AI (or select Offline in Settings).\n3. Optional voice: select a complete local Whisper model folder.\n4. Optional background voice: review Settings > Voice. Live game integrations are blocked.\nCo-pilot mode (wake phrase listening, spoken replies and alerts) starts when Nexus opens; turn it off in Settings > Voice. If no Whisper folder is set, the base.en voice model (145 MB) downloads from Hugging Face; turn that off in Settings > Voice. No audio is saved and no cloud AI is used.')
         window.show_setup()
         try:marker.write_text(VERSION,encoding='utf-8')
         except OSError:pass
@@ -4288,4 +4331,5 @@ def main():
     QTimer.singleShot(1500,lambda:window.setup_local_ai(quiet=True))
     QTimer.singleShot(4000,window.start_copilot_on_launch)
     QTimer.singleShot(2500,window.auto_whisper)
+    QTimer.singleShot(3000,window.auto_knowledge)
     return app.exec()

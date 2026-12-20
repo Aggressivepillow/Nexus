@@ -32,8 +32,10 @@ def update(kb, target, version):
     return refresh(kb, target, version)
 
 
-def acquire(kb, *, discover=discover_default_version, updater=update, progress=None):
-    """Run every target; progress(line), when given, receives each line as it is produced."""
+def acquire(kb, *, discover=discover_default_version, updater=update, progress=None, cancel=None):
+    """Run every target; progress(line), when given, receives each line as it is produced.
+
+    cancel (a threading.Event), when set, stops before the next target; finished targets are kept."""
     def report(line):
         if progress is not None:
             progress(line)
@@ -45,6 +47,10 @@ def acquire(kb, *, discover=discover_default_version, updater=update, progress=N
     successes = failures = 0
     report(lines[0])
     for index, target in enumerate(TARGETS, 1):
+        if cancel is not None and cancel.is_set():
+            lines.append('Stopped before ' + target + '; remaining targets deferred. Run again to continue.')
+            report(lines[-1])
+            break
         report(f'[{index}/{len(TARGETS)}] {target}: downloading…')
         try:
             result = updater(kb, target, '' if target in ARCHIVES else version)
