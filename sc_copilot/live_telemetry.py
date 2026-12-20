@@ -189,6 +189,11 @@ class LiveState:
         with self.lock:
             return self.travel_tracker.drain(time.monotonic() if now is None else now) if self.travel_tracker is not None else ()
 
+    def quantum_rate(self,ship):
+        """This session's learned quantum fuel percent per Gm for ship, or None (travel watch off or no jumps yet)."""
+        with self.lock:
+            return self.travel_tracker.rate(ship) if self.travel_tracker is not None and isinstance(ship,str) else None
+
     def travel_report(self):
         with self.lock:
             return self.travel_tracker.report(self.values) if self.travel_tracker is not None else 'Travel watch is off for this session. Tick it before connecting telemetry.'
