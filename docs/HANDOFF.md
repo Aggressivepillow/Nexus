@@ -1,0 +1,87 @@
+# Handoff notes
+
+State of Nexus as of 2026-12-19, written so another assistant (or person) can pick up the work without the earlier
+conversations. [`CLAUDE.md`](../CLAUDE.md) holds the rules; this file holds the state and the history behind them.
+
+## Where things stand
+
+- Version **0.8.7** (`sc_copilot/release.py`). `main` has every pull request through #28 merged; none are open.
+- Star Citizen 5.0 is out and the owner is play-testing on Windows. Live results go in
+  [`PLAYTEST-RESULTS.md`](PLAYTEST-RESULTS.md).
+- Live-confirmed so far: on 0.8.5 telemetry connected and the game listed 190 actions, but Whisper failed with a PyAV 19
+  `TypeError`. The **0.8.7 self-test on the owner's PC (2026-12-19) passed 13 of 13 checks**, confirming the Whisper fix,
+  GPU model loading (`qwen2.5:14b`, 100% GPU, 29 tokens/s), telemetry frames and all 190 actions behind confirmation.
+  The owner's manual play-test the same evening: 13 pass, 11 fail, 12 not run. Results, owner notes and triage leads
+  are in `PLAYTEST-RESULTS.md`.
+- Everything else is tested only in CI and the Linux container: no live game, real Ollama model, microphone or
+  speaker acceptance unless `PLAYTEST-RESULTS.md` says otherwise. Keep the docs honest about that.
+
+## Owner decisions that shape the code
+
+| Date | Decision |
+|---|---|
+| 2026-12-18 | App renamed to **Nexus**. Keep `AppId`, install dir and the `SC-CoPilot` data dir for upgrades. Personal use only. |
+| 2026-12-18 | Official CIG telemetry API (gRPC `127.0.0.1:2942`, passphrase) read-only, plus game actions the user asks for and then confirms. No automation, loops or timers. |
+| 2026-12-18 | The local model may *propose* one allowed action id from the player's own words; never confirm or send. |
+| 2026-12-19 | Combat, targeting and destructive actions unblocked, same single-use confirmation (PR #28). |
+| 2026-12-19 | Voice on by default; co-pilot mode starts at launch (Settings opt-out). Saved choices are never overwritten on upgrade. |
+| 2026-12-19 | `base.en` Whisper model downloads at launch when no Whisper folder is set (pinned SHA-256, Hugging Face hosts only). |
+| 2026-12-18 | Nexus runs on the upper (second) monitor while the game is on the main one: design for glanceable tiles and spoken alerts, no in-game overlay. |
+
+## Owner's hardware (for Local AI advice)
+
+Game on an RX 9070 XT; Ollama on a second RX 6700 XT 12 GB via Vulkan (no ROCm on Windows for either card), pinned
+with `GGML_VK_VISIBLE_DEVICES`. Settings > Hardware has the "AI on its own GPU" option (PR #14). The default model is
+`qwen2.5:3b`; the owner chose a larger model (`qwen2.5:7b` to `14b`) for the second card.
+
+## Open work
+
+1. **Fix the 11 failed play-test steps** (P04, P11, P12, P13, P15, P16, P25, P33 to P36). Each has the owner's note and a
+   triage lead in `PLAYTEST-RESULTS.md`. Most likely first: the window's action list is empty until a plain `/actions`
+   runs (P15, P16, P35), and wake word to follow-up gives no answer in co-pilot mode (P04, P33 to P36).
+2. **Finish the play-test**: 12 steps (P18 to P24, P26 to P30) are still "not run". Also follow up the self-test
+   observations (no weapon-fire or targeting ids in the game's list; "AI on its own GPU" was off).
+3. **Stealth / signature advice** was deferred until 5.0 shipped; revisit it against the live 5.0 data.
+4. Known gaps: no voice trade shortcut yet (needs cargo SCU); no refuel-location data for the situation brief;
+   alert speech is held back while the wake listener is armed, so co-pilot mode speaks ordinary alerts rarely.
+5. The partial-feature backlog in [`REMAINING-FEATURE-GAPS.md`](REMAINING-FEATURE-GAPS.md) and
+   [`FEATURE-CLOSURE.md`](FEATURE-CLOSURE.md).
+
+## Gotchas not obvious from the code
+
+- **Docs parsed by tests.** `docs/PLAYTEST.md` is generated from `sc_copilot/playtest.py` (`STEPS`). After editing
+  steps run `python -m sc_copilot.playtest > docs/PLAYTEST.md`, or a test fails. Feature status totals are hardcoded in
+  `scripts/acceptance_packet.py` (`EXPECTED`), `tests/test_acceptance_packet.py` and `tests/test_consolidation.py`;
+  adding a Planner entry also means bumping counts in `tests/test_consolidation.py`.
+- **Bump `VERSION`** in `sc_copilot/release.py` for every release, so self-test and bug reports identify the build.
+- **Windows build:** append a one-line test note to `.github/build-request.txt` in feature commits; the Windows workflow
+  runs on pushes to `main` that touch it (or on manual dispatch).
+- **Qt tests on Linux** need `apt-get update && apt-get install libegl1 libgl1 libxkbcommon0 libfontconfig1 libdbus-1-3`
+  plus `pip install PySide6`; without them about 47 Qt tests skip, and CI's `--max-skips 0` would fail.
+- **Telemetry protos** come from the `cig-oss/starcitizen-sdk` GitHub release (SDK 5.0.4). They carry no kill events and
+  no target/lock data. Regenerate `official_schema.py` with `scripts/build_official_schema.py`.
+- **Knowledge DB** is downloaded at runtime from `api.star-citizen.wiki` and `starcitizen.tools` (nothing bundled, for
+  licensing). Those APIs need a User-Agent and repeat rows under OFFSET paging; see PR #5.
+- **Whisper** runs on CPU (int8). Systran `base.en`/`small.en` ship no `preprocessor_config.json`; that is fine.
+- Fake Ollama servers in tests bind `127.0.0.1:11434` and skip when something already listens there.
+- **Diagnostics > Run self-test** fills P03, P08, P14, P17, P31 and P32 and saves a scrubbed report to
+  `DATA/reports/Nexus-self-test-<stamp>.json` (a copy also goes to the Desktop). Ask for that file when debugging.
+
+## Pull request history
+
+| PR | What it added |
+|---|---|
+| 1 | CLAUDE.md, rename to Nexus, README cleanup, legacy prototypes removed |
+| 2, 5, 13 | Full offline knowledge database, acquisition fixes, live progress |
+| 3 | Official CIG telemetry client, alerts, confirmed game actions |
+| 4 | CI on every push and PR, coverage floor, smoke tests |
+| 6 | Feature checklist refresh, `Retired` status |
+| 7 | Second-monitor glance strip, glance view (Ctrl+G), remembered placement |
+| 8, 9, 12 | Combat watch, trade-from-here, travel watch, HangarXPLOR import, CCU pricing, session debrief |
+| 10, 14, 15 | Local AI setup, chat game actions, co-pilot mode, AI-on-second-GPU, queued questions |
+| 11, 16 | Play-test checklist, Report bug, one-click self-test |
+| 17, 21 | StarStrings installer, patch-day helper |
+| 18 | Ship controls cheat sheet from exported keybinds |
+| 19, 20, 22, 23 | Trade loops, refinery timers and rock values, session earnings, voice reminders |
+| 24, 25, 26 | Whisper download and fixes, voice on by default (0.8.5, 0.8.6) |
+| 27, 28 | Refused action ids listed, then all game-listed actions allowed with confirmation (0.8.7) |

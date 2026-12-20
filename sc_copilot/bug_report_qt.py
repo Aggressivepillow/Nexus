@@ -1,4 +1,5 @@
-"""Report bug dialog: describe the problem, preview the scrubbed bundle, save it to a file you choose."""
+"""Report bug dialog: describe the problem, preview the scrubbed bundle, save it to the reports folder and the Desktop
+(or to a file you choose with Save as)."""
 from pathlib import Path
 from PySide6.QtWidgets import QCheckBox,QDialog,QFileDialog,QHBoxLayout,QLabel,QPlainTextEdit,QPushButton,QVBoxLayout
 from . import bug_report,playtest
@@ -44,7 +45,8 @@ class ReportDialog(QDialog):
         self.preview_box=QPlainTextEdit();self.preview_box.setReadOnly(True);layout.addWidget(self.preview_box,1)
         self.result=QLabel('');self.result.setWordWrap(True);layout.addWidget(self.result)
         row=QHBoxLayout();layout.addLayout(row)
-        for label,slot in (('Preview',self.preview),('Save report…',self.save),('Close',self.reject)):
+        for label,slot in (('Preview',self.preview),('Save report',lambda _=False:self.save_default()),
+                           ('Save as…',lambda _=False:self.save_as()),('Close',self.reject)):
             b=QPushButton(label);b.clicked.connect(slot);row.addWidget(b)
         self.preview()
 
@@ -57,13 +59,30 @@ class ReportDialog(QDialog):
         try:self.preview_box.setPlainText(self.body());self.result.setText('')
         except ValueError as exc:self.preview_box.setPlainText('');self.result.setText(str(exc))
 
-    def save(self,path=None):
+    def save_default(self,data_dir=None,desktop=None):
+        """One click, no file dialog: save to DATA/reports and put a copy on the Windows Desktop."""
+        from .core import DATA
+        if desktop is None:
+            from PySide6.QtCore import QStandardPaths
+            desktop=QStandardPaths.writableLocation(QStandardPaths.StandardLocation.DesktopLocation)  # follows OneDrive redirection
+        name=bug_report.default_name();saved=self.save(Path(data_dir or DATA)/'reports'/name)
+        if saved is None:return None
+        try:
+            if not desktop or not Path(desktop).is_dir():raise FileNotFoundError
+            copy=bug_report.save(saved.read_text(encoding='utf-8'),Path(desktop)/name)
+            self.result.setText(f'Saved {name} to your Desktop ({copy}) and to {saved.parent}. Attach it in the project thread.')
+        except (OSError,ValueError) as exc:
+            self.result.setText(f'Saved {saved} (Desktop copy not saved: {type(exc).__name__}). Attach it in the project thread.')
+        return saved
+
+    def save_as(self):
+        path,_=QFileDialog.getSaveFileName(self,'Save bug report',str(Path.home()/bug_report.default_name()),'JSON (*.json)')
+        return self.save(path) if path else None
+
+    def save(self,path):
         try:body=self.body()
         except ValueError as exc:self.result.setText(str(exc));return None
         self.preview_box.setPlainText(body)
-        if path is None:
-            path,_=QFileDialog.getSaveFileName(self,'Save bug report',str(Path.home()/bug_report.default_name()),'JSON (*.json)')
-            if not path:return None
         try:self.saved=bug_report.save(body,path)
         except FileExistsError:self.result.setText('A file with that name already exists. Choose another name.');return None
         except OSError as exc:self.result.setText('Could not save the report ('+type(exc).__name__+').');return None

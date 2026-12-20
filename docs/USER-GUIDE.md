@@ -95,7 +95,8 @@ Crew identities and group keys are secret material. Exchange individual public k
   are kept in `playtest-results.json` in the data folder until you press Start over. The same list is in
   [PLAYTEST.md](PLAYTEST.md).
 - **Report bug** (button, Ctrl+Shift+B, or **Report bug for this step** in the checklist) previews and then saves one
-  JSON file: app version and platform, the telemetry connection log, about the last two minutes of telemetry samples
+  JSON file. **Save report** writes it to `reports/Nexus-bug-report-<date>-<time>.json` in the data folder with a copy on
+  your Windows Desktop, with no file dialog; **Save as…** lets you choose the place. The file holds: app version and platform, the telemetry connection log, about the last two minutes of telemetry samples
   (one a second, kept in memory only), play-test results, the last 80 lines of the Diagnostics pane, the startup
   error type, which settings are set (numbers and switches only), and your description.
 - Always left out: the telemetry passphrase, tokens, file paths, emails, your Windows user name and raw `Game.log`
