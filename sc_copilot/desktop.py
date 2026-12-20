@@ -260,7 +260,7 @@ class Window(QWidget):
         self.glance_view_button.setToolTip('Hide the tabs and enlarge the readout for an upper monitor. Ctrl+G toggles it.')
         self.glance_view_button.toggled.connect(self.set_glance_view);glance_row.addWidget(self.glance_view_button)
         self.copilot_button=QPushButton('Co-pilot mode');self.copilot_button.setCheckable(True)
-        self.copilot_button.setToolTip('Hands-free: wake word, spoken replies and spoken alerts together. Game actions still need "confirm action".')
+        self.copilot_button.setToolTip('Hands-free: wake word, spoken replies and spoken alerts together. Game actions you ask for run at once; self-destruct still needs "confirm action".')
         self.copilot_button.toggled.connect(self.set_copilot_mode);glance_row.addWidget(self.copilot_button);glance_row.addStretch(1)
         self.copilot_saved=None;self.copilot_timer=QTimer(self);self.copilot_timer.setInterval(30000);self.copilot_timer.timeout.connect(self.copilot_tick)
         self.playtest_button=QPushButton('Play-test');self.playtest_button.setToolTip('In-game play-test checklist: record pass, fail or skip for each live feature.')
@@ -401,7 +401,7 @@ class Window(QWidget):
         button(ol,'Review experimental observation history',self.review_live_history)
         button(ol,'Clear experimental observation history',self.clear_live_history)
         self.live_status=QLabel('Experimental telemetry disabled.');self.live_status.setWordWrap(True);ol.addWidget(self.live_status)
-        ol.addWidget(WrappedNote('Game actions (optional): also set Game Telemetry Actions to Yes in the game. Nexus sends one action only after you confirm it (combat actions included), and never on its own.'))
+        ol.addWidget(WrappedNote('Game actions (optional): also set Game Telemetry Actions to Yes in the game. Nexus sends one action per request (only self-destruct asks you to confirm), and never on its own.'))
         button(ol,'List game actions the game allows',self.list_game_actions,False)
         button(ol,'Bind a voice phrase to a game action',self.bind_game_action,False)
         button(ol,'Confirm pending game action',self.confirm_game_action,False)
@@ -487,6 +487,12 @@ class Window(QWidget):
         self.proactive_level.setCurrentIndex(max(0,self.proactive_level.findData(settings['proactive_level'])))
         self.proactive_level.setToolTip('Short spoken heads-ups from live telemetry before things happen (arrival, contract steps, refuel). Advice only: nothing is sent to the game.')
         self.proactive_level.currentIndexChanged.connect(self.set_proactive_level);form.addRow('Proactive co-pilot tips',self.proactive_level)
+        self.action_confirm=PageComboBox()
+        for label,value in (('Run at once; ask first only for self-destruct','risky'),
+                            ('Always ask "confirm action" first','all'),('Never ask (every request runs at once)','never')):
+            self.action_confirm.addItem(label,value)
+        self.action_confirm.setCurrentIndex(max(0,self.action_confirm.findData(settings['action_confirm'])))
+        form.addRow('Game actions from voice or chat',self.action_confirm)
         self.copilot_on_launch=QCheckBox('Start co-pilot mode when Nexus opens (listens for the wake phrase)');self.copilot_on_launch.setChecked(settings['copilot_on_launch']);form.addRow(self.copilot_on_launch)
         self.tray_alerts=QCheckBox('Allow spoken local reminders in tray (session only)');form.addRow(self.tray_alerts)
         diagnostic=QPushButton('Check voice configuration (no recording or playback)');diagnostic.clicked.connect(self.check_voice_configuration);form.addRow(diagnostic);self.buttons.append(diagnostic)
@@ -1500,7 +1506,7 @@ class Window(QWidget):
         action,hold=detail
         try:proposal=self.action_gate.propose(action,hold_ms=hold,origin=origin)
         except (PermissionError,ValueError) as exc:return str(exc)
-        return proposal.describe()
+        return self.send_or_ask(proposal)
 
     def chat_action(self,text,origin):
         """Plain-language action request ("turn on the lights") matched against the game's list. Proposal only."""
@@ -1549,7 +1555,7 @@ class Window(QWidget):
         if on:
             if self.copilot_saved is None and not getattr(self,'copilot_auto',False) and QMessageBox.question(self,'Turn on co-pilot mode?',
                 'Co-pilot mode listens for your wake phrase, speaks replies and alerts, and re-arms the wake word every 10 minutes '
-                'until you turn it off. Audio is not saved. Game actions still need you to say "confirm action". Continue?')!=QMessageBox.StandardButton.Yes:
+                'until you turn it off. Audio is not saved. Game actions you ask for run at once; self-destruct still needs "confirm action". Continue?')!=QMessageBox.StandardButton.Yes:
                 self.copilot_button.blockSignals(True);self.copilot_button.setChecked(False);self.copilot_button.blockSignals(False)
                 if getattr(self,'copilot_tray_action',None) is not None:self.copilot_tray_action.setChecked(False)
                 return
@@ -1584,8 +1590,15 @@ class Window(QWidget):
         self.start_background_conversation()
 
     def propose_chat_action(self,action,origin):
-        try:return self.action_gate.propose(action,origin=origin).describe()
+        try:proposal=self.action_gate.propose(action,origin=origin)
         except (PermissionError,ValueError) as exc:return str(exc)
+        return self.send_or_ask(proposal)
+    def send_or_ask(self,proposal):
+        """Actions go straight to the game (owner decision 2026-12-20); self-destruct and model-picked ones wait for
+        "confirm action". Either way one player request sends at most one action, through the same rate limits."""
+        from .game_actions import needs_confirmation
+        if needs_confirmation(proposal.action,self.action_confirm.currentData(),proposal.origin):return proposal.describe()
+        return self.send_pending_action(switch=False) or f'Sending {proposal.action}.'
 
     def model_action(self,text,provider,profile):
         """Worker thread: let the local model pick one listed action for an instruction the matcher missed."""
@@ -1639,19 +1652,23 @@ class Window(QWidget):
         if worker is not None:worker.deleteLater()
 
     def confirm_game_action(self):
+        message=self.send_pending_action()
+        if message:self.output.appendPlainText(message)
+    def send_pending_action(self,switch=True):
+        """Send the pending proposal once. Returns why nothing was sent, or None when the send started."""
         if self.action_worker is not None:
-            self.output.appendPlainText('A game action request is still in progress. Nothing new sent.');return
-        try:proposal=self.action_gate.confirm()
-        except (LookupError,TimeoutError,PermissionError) as exc:
-            self.output.appendPlainText(str(exc));return
+            self.action_gate.cancel();return 'A game action request is still in progress. Nothing new sent.'
         passphrase=self.telemetry_passphrase
-        if not passphrase:
-            self.output.appendPlainText('Connect game telemetry first. Nothing sent.');return
+        if not passphrase:   # checked first so an unsent action does not count against the rate limit
+            self.action_gate.cancel();return 'Connect game telemetry first. Nothing sent.'
+        try:proposal=self.action_gate.confirm()
+        except (LookupError,TimeoutError,PermissionError) as exc:return str(exc)
         from .official_telemetry import trigger
         def work():
             status,message=trigger(passphrase,proposal.action,proposal.hold_ms)
             return ('ERROR\n' if status=='ERROR' else '')+f'Game action {proposal.action}: {message}'
-        self.start_action_worker(work)
+        self.start_action_worker(work,switch=switch)
+        return None
 
     def cancel_game_action(self):
         self.output.appendPlainText('Pending game action cancelled. Nothing sent.' if self.action_gate.cancel() else 'No pending game action.')
@@ -2436,7 +2453,7 @@ class Window(QWidget):
             validate_configuration(self.gpu_adapter.text().strip(),self.gpu_bound.isChecked(),self.resource_fields['vram_total'].value(),self.resource_fields['vram_reserve'].value())
             from .game_input_policy import validate_mappings
             command_keys=validate_mappings({phrase:field.text() for phrase,field in self.voice_command_keys.items()},strict=True)
-            save(self.settings_path,dict(voice_command_keys=command_keys,model=self.model.text().strip(),whisper_path=self.whisper_path.text().strip(),voice=self.voice.text().strip(),wake_phrase=self.wake_phrase.text().strip(),rate=self.rate.value(),volume=self.volume.value(),speak_replies=self.speak_replies.isChecked(),speak_alerts=self.speak_alerts.isChecked(),proactive_level=self.proactive_level.currentData(),copilot_on_launch=self.copilot_on_launch.isChecked(),whisper_auto_download=self.whisper_auto.isChecked(),alerts=self.alerts.isChecked(),overlay_opacity=self.legacy_overlay_opacity,ui_font_size=self.ui_font_size.value(),piper_executable=self.piper_executable.text(),piper_model=self.piper_model.text(),**{'piper_'+name:field.text() for name,field in self.piper_personas.items()}))
+            save(self.settings_path,dict(voice_command_keys=command_keys,model=self.model.text().strip(),whisper_path=self.whisper_path.text().strip(),voice=self.voice.text().strip(),wake_phrase=self.wake_phrase.text().strip(),rate=self.rate.value(),volume=self.volume.value(),speak_replies=self.speak_replies.isChecked(),speak_alerts=self.speak_alerts.isChecked(),proactive_level=self.proactive_level.currentData(),copilot_on_launch=self.copilot_on_launch.isChecked(),action_confirm=self.action_confirm.currentData(),whisper_auto_download=self.whisper_auto.isChecked(),alerts=self.alerts.isChecked(),overlay_opacity=self.legacy_overlay_opacity,ui_font_size=self.ui_font_size.value(),piper_executable=self.piper_executable.text(),piper_model=self.piper_model.text(),**{'piper_'+name:field.text() for name,field in self.piper_personas.items()}))
             preferences(self.kb,'persona',self.persona.currentText()); preferences(self.kb,'performance',self.performance.currentText()); preferences(self.kb,'tools','on' if self.model_tools.isChecked() else 'off'); preferences(self.kb,'memory','on' if self.older_memory.isChecked() else 'off')
             for key,field in self.verbosity_fields.items():preferences(self.kb,key,field.currentText())
             for key,value in self.inference_preferences().items():preferences(self.kb,key,value)

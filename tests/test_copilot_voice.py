@@ -87,6 +87,5 @@ class WakeCommandTests(unittest.TestCase):
         from sc_copilot.copilot_voice import wake_command
         warn=('low confidence',)
         self.assertEqual(wake_command('status report',warn),'status')
-        self.assertEqual(wake_command('turn on the lights',warn),'instruction')   # still only a proposal
-        for text in ('confirm action','cancel action','clear reminders','remind me in 5 minutes to eat'):
+        for text in ('turn on the lights','confirm action','cancel action','clear reminders','remind me in 5 minutes to eat'):
             with self.subTest(text=text):self.assertIsNone(wake_command(text,warn))

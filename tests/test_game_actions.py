@@ -124,3 +124,27 @@ class BindingTests(unittest.TestCase):
 
 
 if __name__=='__main__':unittest.main()
+
+
+class ConfirmationModeTests(unittest.TestCase):
+    """Owner decision 2026-12-20: actions run at once, except self-destruct and anything the local model picked."""
+    def test_default_asks_only_for_self_destruct_and_model_picks(self):
+        from sc_copilot.game_actions import needs_confirmation
+        for name in ('v_toggle_landing_system','v_eject','v_power_toggle','v_weapon_fire_group_1','v_lights'):
+            with self.subTest(name=name):self.assertFalse(needs_confirmation(name))
+        self.assertTrue(needs_confirmation('v_self_destruct'))
+        self.assertTrue(needs_confirmation('v_lights',origin='model'))
+        self.assertTrue(needs_confirmation(None))
+
+    def test_modes(self):
+        from sc_copilot.game_actions import needs_confirmation
+        self.assertTrue(needs_confirmation('v_lights','all'))
+        self.assertFalse(needs_confirmation('v_self_destruct','never'))
+        self.assertTrue(needs_confirmation('v_self_destruct','never',origin='model'))
+        self.assertTrue(needs_confirmation('v_lights','bogus'))
+
+    def test_saved_setting_is_validated(self):
+        from sc_copilot.settings import validate
+        self.assertEqual(validate({})['action_confirm'],'risky')
+        self.assertEqual(validate({'action_confirm':'never'})['action_confirm'],'never')
+        self.assertEqual(validate({'action_confirm':'sometimes'})['action_confirm'],'risky')
