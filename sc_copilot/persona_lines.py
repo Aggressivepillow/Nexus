@@ -70,17 +70,17 @@ class Voice:
         """Spoken line for an action just handed to the game."""
         self.count+=1
         tokens=set(str(action).split('_'))
-        line=f'Sending {friendly(action)}.'
+        from .action_speech import say
+        line=say(action)+'.'
         if not self.flavoured:return line
         quip=next((q for words,q in ((self.pack.quips if self.pack else ()) or QUIPS) if words&tokens),'')
         name=self.name()
         return (line[:-1]+name+'.' if name else line)+(' '+quip if quip else '')
 
     def chain_sent(self,actions):
-        names=[friendly(a) for a in actions]
+        from .action_speech import say_all
         self.count+=1
-        joined=names[0] if len(names)==1 else ', '.join(names[:-1])+' and '+names[-1]
-        line=f'Sending {joined}.'
+        line=say_all(actions)+'.'
         if not self.flavoured:return line
         name=self.name()
         return line[:-1]+name+'.' if name else line

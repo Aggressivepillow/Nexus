@@ -40,7 +40,7 @@ class PackTests(unittest.TestCase):
             self.assertTrue(v.flavoured)
             for kind in ('status','note','clarify','undo'):self.assertIn(text,v.wrap(text,kind))
             line=v.action_sent('v_shield_raise_level_front')
-            self.assertTrue(line.startswith('Sending shield raise level front'));self.assertNotIn('success',line.lower())
+            self.assertTrue(line.startswith('Boosting front shields'));self.assertNotIn('success',line.lower())
             self.assertIn('Vega',v.goodnight(''))
             self.assertIn('Character:',v.prompt_rule())
 
@@ -48,7 +48,7 @@ class PackTests(unittest.TestCase):
         lines={key:Voice('balanced','',key).wrap('Done.','status') for key in PACKS}
         self.assertGreater(len(set(lines.values())),3)
         self.assertIn(Voice('balanced','','wingman').wrap('Done.','status'),('Copy. Done.','Affirm. Done.','Roger. Done.'))
-        self.assertEqual(Voice('balanced','','wingman').action_sent('v_ifcs_toggle_vtol'),'Sending ifcs toggle vtol.')
+        self.assertEqual(Voice('balanced','','wingman').action_sent('v_ifcs_toggle_vtol'),'Toggling VTOL.')
 
     def test_no_pack_keeps_old_behaviour(self):
         self.assertEqual(Voice('technical','Vega','').wrap('Done.','status'),'Done.')

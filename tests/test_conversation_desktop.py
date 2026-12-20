@@ -60,7 +60,7 @@ class ConversationDesktopTests(unittest.TestCase):
             w.submit_background_voice('switch to SCM mode and put all the power into shields', origin='wake')
         self.wait_for_actions()
         self.assertEqual(self.sent, ['v_toggle_scm_mode', 'v_power_toggle_shields'])
-        self.assertTrue(spoken.call_args[0][0].startswith('Sending toggle scm mode and power toggle shields'))
+        self.assertTrue(spoken.call_args[0][0].startswith('Switching between SCM and NAV mode and toggling shield power'))
         self.assertEqual([name for _, name, _ in w.session_memory.actions], ['v_toggle_scm_mode', 'v_power_toggle_shields'])
 
     def test_self_destruct_never_rides_in_a_chain(self):

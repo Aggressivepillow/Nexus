@@ -54,7 +54,7 @@ time and reconnects on its own after that. The alert choices are locked while yo
     The proposal then says the local AI picked it, so check it before you confirm. Its answer is checked against
     the list, and it can't confirm or send anything.
 - **Since 0.8.8 (owner decision 2026-12-20) a request runs at once**: one request sends one action, and the output
-  says "Sending ...". Two exceptions wait for "confirm action" (or **Confirm pending game action**) within 15 seconds:
+  says what it is doing (for example "Lowering the landing gear"). Two exceptions wait for "confirm action" (or **Confirm pending game action**) within 15 seconds:
   self-destruct, and any id the local AI picked. "cancel action" drops a pending one; a new request replaces it.
   Settings > Voice > **Game actions from voice or chat** can switch back to always asking, or to never asking.
   Speech Whisper marks as uncertain is never sent as an action.

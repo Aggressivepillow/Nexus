@@ -18,15 +18,15 @@ class PersonaLinesTests(unittest.TestCase):
     def test_terse_styles_stay_plain(self):
         voice=Voice('military','Vega')
         self.assertEqual(voice.wrap('Shields at 90 percent.'),'Shields at 90 percent.')
-        self.assertEqual(voice.action_sent('v_power_toggle_shields'),'Sending power toggle shields.')
+        self.assertEqual(voice.action_sent('v_power_toggle_shields'),'Toggling shield power.')
 
     def test_action_lines_never_claim_success(self):
         voice=Voice('casual','')
         line=voice.action_sent('v_power_toggle_shields')
-        self.assertTrue(line.startswith('Sending power toggle shields'))
+        self.assertTrue(line.startswith('Toggling shield power'))
         self.assertIn('rough day',line)
         self.assertEqual(friendly('v_toggle_landing_system'),'toggle landing system')
-        self.assertEqual(Voice('casual','Vega').chain_sent(['v_lights','v_invoke_ping']),'Sending lights and invoke ping, Vega.')
+        self.assertEqual(Voice('casual','Vega').chain_sent(['v_lights','v_invoke_ping']),'Toggling the lights and pinging the scanner, Vega.')
 
     def test_goodnight_and_prompt_rule(self):
         self.assertEqual(Voice('veteran','Vega').goodnight('Tonight: 2 contracts taken.'),'Good night, Vega. Tonight: 2 contracts taken.')
