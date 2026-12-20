@@ -43,6 +43,15 @@ What it cannot show: the game sends no pitch, roll or position, so climb angle a
 speed and turn rate and are labelled as such, and it reports overall health only, not injuries per body part.
 Performance needs the game's telemetry debug info (`server.game.telemetry.debug.displayinfo` in `user.cfg`).
 Mining, salvage and scanning are recognized from the seat's operator mode; the stream has no laser or rock data.
+The **Tools** tab (it opens by itself when you start mining or salvaging) shows each mining laser, salvage head and
+tractor beam on your ship with its module slots: laser power and range, extraction, modifiers (resistance, instability,
+charge window, inert materials and so on), active modules with their uses and duration, scraper modules with their
+speed, radius and efficiency, and tractor range and force. Each tool has its own animated head and beam colour, and
+the Ship tab's mining beam uses that colour. Parts come from, in order: names the game reports in its weapons list
+(not yet confirmed to include mining or salvage heads), **Edit my fit** (your choice per mount, saved in
+`tool_fits.json` in the data folder), then the knowledge base's stock loadout. Stats are knowledge-base data; laser
+power with modules and summed modifiers are estimates, not the game's exact stacking. Salvage modules are shown one by
+one, not combined. Hand-placed mining gadgets are not covered yet.
 Rendered offscreen in tests only; not yet checked in a live game.
 
 ## Running the AI on a second GPU

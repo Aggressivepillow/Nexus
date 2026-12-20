@@ -10,11 +10,11 @@ Session memory only: none of these keys are in telemetry_history.FIELDS, and not
 import math
 from dataclasses import dataclass,field
 
-TABS=('ship','quantum','body','status')
+TABS=('ship','quantum','body','status','tools')
 VEHICLE_TYPES={'VEHICLE_TYPE_'+s:s.lower() for s in ('SPACESHIP','GROUND','GRAVLEV','BOAT')}
 OPERATOR_MODES={'ACTOR_OPERATOR_MODE_'+s:s.lower() for s in ('INACTIVE','FLIGHT','COMBAT','TURRET','MISSILE','SCANNING','MINING','QUANTUM_NAVIGATION','REFUEL','SALVAGE')}
 ACTIVITIES=('offline','on_foot','eva','flight','combat','mining','salvage','scanning','refuel','quantum','downed','dead')
-ACTIVITY_TAB={'offline':'status','on_foot':'body','eva':'body','downed':'body','dead':'body','quantum':'quantum'}
+ACTIVITY_TAB={'offline':'status','on_foot':'body','eva':'body','downed':'body','dead':'body','quantum':'quantum','mining':'tools','salvage':'tools'}
 ACTIVITY_LABEL={'offline':'No telemetry','on_foot':'On foot','eva':'EVA','flight':'Flight','combat':'Combat','mining':'Mining',
                 'salvage':'Salvage','scanning':'Scanning','refuel':'Refuel','quantum':'Quantum','downed':'Downed','dead':'Dead'}
 PERF={  # key: (path inside game.debug, upper bound)
@@ -53,6 +53,15 @@ def project(frame,present):
     if state is not None:
         mode=OPERATOR_MODES.get(enum_name(state,'operator_mode',present(state,'operator_mode')))
         if mode:out['operator_mode']=mode
+    weapons=present(frame,'weapons.weapons')
+    if weapons is not None:   # Item names only (e.g. "Arbor MH1 Mining Laser"); the Tools tab matches them to known tools.
+        names=[]
+        for row in list(weapons)[:32]:
+            name=present(row,'name')
+            if isinstance(name,str):
+                name=' '.join(name.split())
+                if 1<=len(name)<=100 and name.isprintable() and name not in names:names.append(name)
+        if names:out['weapon_names']=tuple(names)
     debug=present(frame,'game.debug')
     if debug is not None:
         for key,(path,high) in PERF.items():

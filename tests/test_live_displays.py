@@ -29,6 +29,7 @@ class ProjectionTests(unittest.TestCase):
     def test_vehicle_operator_quantum_and_performance(self):
         msg=message();v=msg.vehicle.state;v.type=1;v.quantum_travel.state=3;v.quantum_travel.spool_ratio=0.5
         msg.actor.state.operator_mode=7
+        for n in ('Arbor MH1 Mining Laser','Arbor MH1 Mining Laser','  CF-117   Bulldog ','bad\x07'):msg.weapons.weapons.add(name=n)
         d=msg.game.debug;d.fps=61.23;d.frame_time_ms=16.4;d.gpu_ms=9.0;d.vram.used_mb=9000;d.vram.budget_mb=16000
         d.network.ping_ms=42.0;d.server.fps=29.5
         values=project(msg,present)
@@ -37,6 +38,7 @@ class ProjectionTests(unittest.TestCase):
         self.assertEqual((values['perf_fps'],values['perf_gpu_ms'],values['net_ping_ms'],values['server_fps']),(61.2,9.0,42.0,29.5))
         self.assertEqual((values['net_loss_pct'],values['server_hitches'],values['perf_vram_used_mb']),(0.0,0,9000))
         self.assertEqual(project_all(msg)['qt_state'],'aligning')
+        self.assertEqual(values['weapon_names'],('Arbor MH1 Mining Laser','CF-117 Bulldog'))
 
     def test_absent_and_bad_values(self):
         self.assertEqual(project(message(),present),{})

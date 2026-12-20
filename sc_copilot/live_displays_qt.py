@@ -18,7 +18,7 @@ SEV_COLOR={'ok':COLORS['ok'],'minor':COLORS['caution'],'serious':'#ffa36b','crit
 ACCENT={'offline':COLORS['muted'],'flight':'#8fc7ff','combat':'#ff7a7a','mining':'#ffc46b','salvage':'#9be29b',
         'scanning':'#7fe3e0','refuel':'#c6b1e4','quantum':'#b59bff','on_foot':'#9fd5ad','eva':'#9fd5ad',
         'downed':COLORS['critical'],'dead':COLORS['critical']}
-TAB_TITLES={'ship':'Ship','quantum':'Quantum','body':'Body','status':'Status'}
+TAB_TITLES={'ship':'Ship','quantum':'Quantum','body':'Body','status':'Status','tools':'Tools'}
 # Original top-down plans, nose up, in a -1..1 box.
 SHAPES={
     'spaceship':((0,-1),(.16,-.5),(.24,-.12),(.86,.42),(.86,.6),(.3,.5),(.2,.82),(-.2,.82),(-.3,.5),(-.86,.6),(-.86,.42),(-.24,-.12),(-.16,-.5)),
@@ -68,6 +68,7 @@ class ShipView(Display):
     and the hull with the estimated climb angle. Shield arcs show each reported face."""
     def __init__(self,parent=None):
         super().__init__(parent);self.attitude=Attitude();self.shown_heading=None;self.shown_bank=0.0;self.shown_climb=0.0
+        self.beam=None   # Colour of the fitted laser/head from the Tools tab, if known.
 
     def set_view(self,view,t,attitude=None):
         if attitude is not None:self.attitude=attitude
@@ -172,6 +173,7 @@ class ShipView(Display):
 
     def effect(self,p,activity,cx,cy,r,acc):
         t=self.t;nose=QPointF(cx,cy-r*0.62)
+        if self.beam is not None and activity in ('mining','salvage'):acc=QColor(self.beam)
         if activity=='mining':   # Pulsing beam from the nose into a rock.
             width=r*0.05*(0.7+0.3*math.sin(t*14));beam=QColor(acc);beam.setAlpha(200)
             p.setPen(QPen(beam,width));p.drawLine(nose,QPointF(cx,cy-r*1.0))
@@ -412,7 +414,7 @@ class ActivityBadge(QWidget):
 class LiveDisplaysWindow(QWidget):
     """Separate window (good on a second monitor). Auto-switch moves to the tab that fits what you start doing;
     you can still pick any tab yourself, and it only moves again when your activity changes."""
-    def __init__(self,state,parent=None,*,clock=time.monotonic):
+    def __init__(self,state,parent=None,*,clock=time.monotonic,kb=None,fits=None):
         super().__init__(parent,Qt.WindowType.Window);self.source=state if callable(state) else (lambda:state);self.clock=clock;self.attitude=Attitude();self.attitude_at=None
         self.setWindowTitle('Nexus · Live displays');self.resize(900,620);self.last_activity=None
         layout=QVBoxLayout(self);top=QHBoxLayout();layout.addLayout(top)
@@ -421,7 +423,8 @@ class LiveDisplaysWindow(QWidget):
         self.auto=QCheckBox('Switch tabs with activity');self.auto.setChecked(True)
         self.auto.setToolTip('Jump to the Quantum tab when you spool, Body when you leave your seat, Ship when you fly, mine, salvage or fight.');top.addWidget(self.auto)
         self.tabs=QTabWidget();layout.addWidget(self.tabs,1)
-        self.views={'ship':ShipView(),'quantum':QuantumView(),'body':BodyView(),'status':StatusView()}
+        from .tool_fit_qt import ToolsView
+        self.views={'ship':ShipView(),'quantum':QuantumView(),'body':BodyView(),'status':StatusView(),'tools':ToolsView(kb,fits)}
         for key in TABS:self.tabs.addTab(self.views[key],TAB_TITLES[key])
         self.timer=QTimer(self);self.timer.setInterval(FRAME_MS);self.timer.timeout.connect(self.tick)
 
@@ -440,8 +443,8 @@ class LiveDisplaysWindow(QWidget):
         self.badge.set_activity(view.activity,now)
         self.status.setText(view.status if not view.fresh else '  ·  '.join(x for x in (view.ship,'CrimeStat '+str(view.crime) if view.crime else None) if x))
         for key,widget in self.views.items():
-            if key=='ship':widget.set_view(view,now,self.attitude)
-            elif widget.isVisible() or key in ('quantum','status'):widget.set_view(view,now)   # Quantum/Status keep history.
+            if key=='ship':widget.beam=self.views['tools'].beam();widget.set_view(view,now,self.attitude)
+            elif widget.isVisible() or key in ('quantum','status','tools'):widget.set_view(view,now)   # These keep history or caches.
         return view
 
 
@@ -450,6 +453,9 @@ def open_live_displays(window):
     dialog=getattr(window,'live_displays_window',None)
     if dialog is None:
         # The window's LiveState is replaced on each connect, so read it through the window every frame.
-        dialog=LiveDisplaysWindow(lambda:window.live_state,window);window.live_displays_window=dialog
+        from .core import DATA
+        from .tool_fit import Fits
+        dialog=LiveDisplaysWindow(lambda:window.live_state,window,kb=getattr(window,'kb',None),fits=Fits(str(DATA/'tool_fits.json')))
+        window.live_displays_window=dialog
     dialog.show();dialog.raise_();dialog.activateWindow()
     return dialog
