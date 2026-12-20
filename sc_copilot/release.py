@@ -11,8 +11,8 @@ import urllib.error
 from pathlib import Path
 
 VERSION = '0.8.9'
-RELEASE_URL = 'https://api.github.com/repos/Aggressivepillow/sc-co-pilot/releases/latest'
-RELEASE_PAGE = 'https://github.com/Aggressivepillow/sc-co-pilot/releases'
+RELEASE_URL = 'https://api.github.com/repos/Aggressivepillow/Nexus/releases/latest'
+RELEASE_PAGE = 'https://github.com/Aggressivepillow/Nexus/releases'
 
 
 def version_tuple(value):
