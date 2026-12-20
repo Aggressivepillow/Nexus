@@ -69,7 +69,7 @@ def run_local(model,performance='balanced'):
     return evaluate(Ollama(model,performance))
 
 
-def lifecycle(model,load,*,opener=None,inventory=None,keep_alive='1m'):
+def lifecycle(model,load,*,opener=None,inventory=None,keep_alive='1m',num_ctx=None):
     """Explicit load/unload for a named installed model only."""
     from .model_policy import installed
     validate_local_model(model)
@@ -77,7 +77,11 @@ def lifecycle(model,load,*,opener=None,inventory=None,keep_alive='1m'):
     if keep_alive not in ('1m','30m'):raise ValueError('Invalid keep-alive.')
     if model not in (installed() if inventory is None else inventory):
         raise ValueError('Select an exact installed model name; no automatic download.')
-    body=json.dumps({'model':model,'prompt':'','stream':False,'keep_alive':keep_alive if load else 0}).encode()
+    if num_ctx is not None and (type(num_ctx) is not int or not 512<=num_ctx<=131072):raise ValueError('Invalid context size.')
+    request_body={'model':model,'prompt':'','stream':False,'keep_alive':keep_alive if load else 0}
+    # Load with the context size answers will ask for; otherwise the first answer reloads the model.
+    if load and num_ctx:request_body['options']={'num_ctx':num_ctx}
+    body=json.dumps(request_body).encode()
     request=urllib.request.Request('http://127.0.0.1:11434/api/generate',data=body,headers={'Content-Type':'application/json'})
     opener=opener or urllib.request.build_opener(urllib.request.ProxyHandler({}),NoRedirect())
     with opener.open(request,timeout=120 if load else 15) as response:
