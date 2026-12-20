@@ -9,7 +9,7 @@ import unittest
 HAS_NUMPY=importlib.util.find_spec('numpy') is not None
 
 
-@unittest.skipUnless(HAS_NUMPY,'numpy not installed')
+@unittest.skipUnless(HAS_NUMPY,'n/a on this platform: voice dependencies (misaki, numpy) are installed and tested on Windows CI')
 class EffectTests(unittest.TestCase):
     def tone_mix(self,rate=24000):
         import numpy as np
@@ -75,7 +75,7 @@ class FakeOutput:
     def close(self):pass
 
 
-@unittest.skipUnless(HAS_NUMPY,'numpy not installed')
+@unittest.skipUnless(HAS_NUMPY,'n/a on this platform: voice dependencies (misaki, numpy) are installed and tested on Windows CI')
 class SpeakerEffectTests(unittest.TestCase):
     def run_reply(self,effect):
         from sc_copilot.kokoro_voice import Speaker

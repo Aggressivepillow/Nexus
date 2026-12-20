@@ -63,6 +63,17 @@ PACKS={p.key:p for p in (
           ({'flightready','engine','engines','power'},'Wake up, sweetheart.'),({'gear','landing'},'Touchdown, easy does it.'),
           ({'door','doors','ramp','ramps'},'Door\'s open, cargo first.'),({'light','lights','headlight','headlights'},'Lights, nobody sees us anyway.'),
           ({'scan','ping','radar'},'Who\'s out there?')),'Later. Good night'),
+    Pack('netrunner','Netrunner','Wired-in cyberpunk hacker who talks to the ship like a system to crack.','netrunner','netrunner','datalink',
+         'Speak like a cool, wired-in cyberpunk hacker who treats the ship as a network: terse tech slang such as jacked in, '
+         'ping, packet, ICE and uplink, quick and confident, a little sardonic. Original wording only; never invent hacks or data.',
+         'Uplink is live. I am jacked into the ship, talk to me.',
+         {'status':('Pulled it.','Data\'s in.','Decrypted.'),'note':('Cached.','Written to memory.','Logged to the stack.'),
+          'clarify':('Signal dropped,','Packet loss,','Garbled,'),'undo':('Rolling back.','Reverting the write.','Ctrl-Z.')},
+         (({'shield','shields'},'Firewall up.'),({'quantum','qdrive','qt'},'Routing through the quantum lane.'),
+          ({'flightready','engine','engines','power'},'Booting the core.'),({'gear','landing'},'Touchdown handshake.'),
+          ({'light','lights','headlight','headlights'},'Lights on, nobody home.'),({'door','doors','ramp','ramps'},'Access granted.'),
+          ({'scan','ping','radar'},'Pinging the local net.'),({'atc','hangar'},'Handshaking with the tower.'),
+          ({'target','lock','missile','missiles'},'Target acquired, packet away.')),'Jacking out. Good night'),
 )}
 DEFAULT_PACK='nexus'
 CUSTOM='custom'              # no pack: the plain Personality setting (stored, since an empty preference is deleted)

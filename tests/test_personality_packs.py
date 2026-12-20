@@ -10,7 +10,7 @@ from sc_copilot.persona_lines import Voice
 from sc_copilot.voice_fx import EFFECTS
 
 STOCK={'af_bella','af_heart','af_nicole','af_sarah','am_fenrir','am_michael','am_puck','bf_alice','bf_emma','bf_isabella',
-       'bf_lily','bm_daniel','bm_fable','bm_george','bm_lewis'}
+       'bf_lily','bm_daniel','bm_fable','bm_george','bm_lewis','af_nova','af_river','am_echo'}
 
 
 class PackTests(unittest.TestCase):

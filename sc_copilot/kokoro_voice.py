@@ -21,10 +21,11 @@ BLENDS={'nexus_signature':(('bf_emma',0.7),('bf_isabella',0.3)),
         'wingman':(('bm_george',0.7),('bm_lewis',0.3)),
         'chief':(('bm_fable',0.6),('bm_daniel',0.4)),
         'ghost':(('bf_lily',0.55),('af_nicole',0.45)),
-        'rook':(('af_bella',0.6),('af_sarah',0.4))}
+        'rook':(('af_bella',0.6),('af_sarah',0.4)),
+        'netrunner':(('af_nova',0.55),('af_river',0.3),('am_echo',0.15))}
 VOICES.update({'nexus_signature':'Nexus signature (Emma blend, UK)','nexus_soft':'Nexus soft (Emma blend, UK)',
                'nexus_synthetic':'Nexus synthetic (Emma blend, UK)','wingman':'Wingman (George blend, UK, male)',
-               'chief':'Chief (Fable blend, UK, male)','ghost':'Ghost (Lily blend, UK, calm)','rook':'Rook (Bella blend, US)'})
+               'chief':'Chief (Fable blend, UK, male)','ghost':'Ghost (Lily blend, UK, calm)','rook':'Rook (Bella blend, US)','netrunner':'Netrunner (Nova blend, US)'})
 DEFAULT_VOICE='nexus_signature'   # owner asked for a more unique voice than stock Emma, 2026-12-20
 
 def parts(voice):
