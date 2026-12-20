@@ -54,7 +54,13 @@ class SpokenAnswerTests(unittest.TestCase):
         self.assertEqual(validate({'endpoint_ms':0})['endpoint_ms'],0)
         self.assertEqual(validate({'endpoint_ms':100})['endpoint_ms'],700)
         self.assertEqual(validate({'kokoro_voice':'bm_george'})['kokoro_voice'],'bm_george')
-        self.assertEqual(validate({'kokoro_voice':'../evil'})['kokoro_voice'],'af_heart')
+        self.assertEqual(validate({'kokoro_voice':'../evil'})['kokoro_voice'],'bf_emma')
+
+    def test_emma_replaces_only_the_old_default_voice_once(self):
+        self.assertEqual(validate({})['kokoro_voice'],'bf_emma')
+        self.assertEqual(validate({'kokoro_voice':'af_heart'})['kokoro_voice'],'bf_emma')  # saved before the change
+        self.assertEqual(validate({'kokoro_voice':'af_heart','kokoro_emma_applied':True})['kokoro_voice'],'af_heart')  # chosen later
+        self.assertEqual(validate({'kokoro_voice':'am_puck'})['kokoro_voice'],'am_puck')
 
 
 @unittest.skipUnless(importlib.util.find_spec('PySide6'),'Qt not installed')

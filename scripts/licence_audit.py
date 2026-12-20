@@ -21,15 +21,15 @@ from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
 MAX_TEXT=512*1024
 # Packages whose metadata has no usable licence field, checked by hand against their source repositories.
-OVERRIDES={'kokoro-onnx':'MIT',
+OVERRIDES={'kokoro-onnx':'MIT','addict':'MIT',
            'espeakng-loader':'GPL-3.0-or-later (the wheel bundles the espeak-ng library and data, the loader code itself is MIT)',
            'av':'GPL-2.0-or-later (wheel bundles FFmpeg linked with the x264 and x265 encoders, the PyAV code itself is BSD-3-Clause)'}
 # Installed with the voice requirements but left out of the Windows build (windows.yml), so not audited as bundled.
 EXCLUDED={'av':'faster-whisper only uses PyAV to decode audio files; Nexus passes raw samples (voice.whisper_model_class). '
                 'Built with --exclude-module av.'}
-# Known strong-copyleft parts allowed in a personal/preview build only; --strict (public release) still fails.
-ACCEPTED={'phonemizer':'Kokoro text-to-phoneme step; replace or isolate before a public release (docs/THIRD-PARTY-LICENCES.md).',
-          'espeakng-loader':'Bundles espeak-ng for phonemizer; replace or isolate before a public release (docs/THIRD-PARTY-LICENCES.md).'}
+# Known strong-copyleft parts allowed in a personal/preview build only (--strict still fails). Empty since Kokoro moved
+# to Misaki (kokoro_g2p) on 2026-12-20; add an entry only with a reason and a plan to remove it.
+ACCEPTED={}
 # Licence texts for distributions that ship none (or only a pointer) in their metadata (third_party/licences). Keys
 # match by prefix.
 QT=('LGPL-3.0-only.txt','GPL-3.0-only.txt')
@@ -38,7 +38,9 @@ FALLBACK_TEXTS={'pyside6':QT,'shiboken6':QT,'ctranslate2':('ctranslate2-LICENSE.
 # Parts of the build that are not Python distributions.
 EXTRA=(('PyInstaller bootloader','GPL-2.0-or-later WITH Bootloader-exception','The exception allows distributing the bootloader with any program, under any licence. https://pyinstaller.org/en/stable/license.html'),
        ('Qt 6 (inside PySide6)','LGPL-3.0-only','Qt libraries are separate DLLs in the install folder and can be replaced with your own build. Qt source: https://download.qt.io/official_releases/qt/ . Licences of the third-party code inside Qt: https://doc.qt.io/qt-6/licenses-used-in-qt.html'),
+       ('FFmpeg libraries inside Qt Multimedia (PySide6 avcodec/avformat/avutil/swresample/swscale)','LGPL-2.1-or-later','Built by The Qt Company without GPL components, as separate replaceable DLLs; source via https://download.qt.io/official_releases/qt/ and https://ffmpeg.org/download.html .'),
        ('Intel OpenMP runtime (libiomp5md.dll, inside ctranslate2)','Intel Simplified Software License','Redistributable runtime used by CTranslate2 for Whisper speech recognition on the CPU.'),
+       ('Kokoro-82M phoneme vocabulary (table in sc_copilot/kokoro_voice.py)','Apache-2.0','From hexgrad/Kokoro-82M config.json; Apache-2.0 text is under the Apache-2.0 packages below. The Kokoro model and voices and the g2p_en pronunciation model are downloaded at run time, not bundled (all Apache-2.0).'),
        ('Microsoft Visual C++ runtime DLLs','Microsoft Visual C++ Redistributable terms','Redistributable runtime files copied in by PyInstaller.'))
 LICENCE_FILE=re.compile(r'(^|/)(licen[cs]e|copying|notice|authors)[^/]*$',re.I)
 STRONG=re.compile(r'\bA?GPL\b|GNU (AFFERO )?GENERAL PUBLIC',re.I)

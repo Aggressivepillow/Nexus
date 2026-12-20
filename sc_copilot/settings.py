@@ -20,7 +20,7 @@ DEFAULTS['proactive_muted']=[]
 # Natural local voice and hands-free end of speech (2026-12-20). Kokoro needs its files (Settings > Voice download);
 # without them speech falls back to Piper or the Windows voice.
 DEFAULTS['kokoro_enabled']=True
-DEFAULTS['kokoro_voice']='af_heart'
+DEFAULTS['kokoro_voice']='bf_emma'
 DEFAULTS['endpoint_ms']=700          # stop listening after this pause; 0 keeps the fixed 8 s capture
 # Owner decision 2026-12-20: game actions run without a second "confirm action", except self-destruct.
 DEFAULTS['action_confirm']='risky'
@@ -30,6 +30,10 @@ DEFAULTS['ai_gpu_default_applied']=False
 # that still holds the old default "hey copilot" moves to "copilot" once; a phrase the player chose is kept.
 DEFAULTS['wake_copilot_applied']=True
 OLD_WAKE='hey copilot'
+# Owner request 2026-12-20: Kokoro voice Emma (British) by default. A file saved before this (no kokoro_emma_applied)
+# that still holds the old default Heart moves to Emma once; a voice the player chose is kept.
+DEFAULTS['kokoro_emma_applied']=True
+OLD_KOKORO_VOICE='af_heart'
 # Owner request 2026-12-20: reconnect official telemetry at launch when a passphrase is stored (DPAPI).
 DEFAULTS['telemetry_on_launch']=True
 VOICE_ON=('speak_replies','speak_alerts','copilot_on_launch')
@@ -59,6 +63,8 @@ def validate(raw):
             result[key]=validate_mappings(val) if key=='voice_command_keys' else val
     if raw.get('wake_copilot_applied') is not True and result['wake_phrase'].strip().casefold()==OLD_WAKE:
         result['wake_phrase']=DEFAULTS['wake_phrase']
+    if raw.get('kokoro_emma_applied') is not True and result['kokoro_voice']==OLD_KOKORO_VOICE:
+        result['kokoro_voice']=DEFAULTS['kokoro_voice']
     return result
 
 MAX_SETTINGS_BYTES = 1024 * 1024
