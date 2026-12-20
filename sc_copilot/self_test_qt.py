@@ -40,9 +40,9 @@ def session(window):
     put('wake_listening',lambda:bool(window.background_wake_active()))
     put('whisper_selected',lambda:bool(window.whisper_path.text().strip()))
     try:
-        from .intelligence import preferences
+        from .intelligence import preferences,ai_own_gpu
         prefs=preferences(window.kb)
-        out.update(performance=prefs.get('performance','light'),workload=prefs.get('workload','manual'),ai_own_gpu=prefs.get('ai_gpu')=='dedicated')
+        out.update(performance=prefs.get('performance','light'),workload=prefs.get('workload','manual'),ai_own_gpu=ai_own_gpu(prefs))
     except Exception:pass
     return out
 

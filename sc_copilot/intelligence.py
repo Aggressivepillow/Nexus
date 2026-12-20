@@ -13,6 +13,17 @@ from .inference_settings import DEFAULTS as INFERENCE_DEFAULTS
 FIELDS.update({key:5 for key in INFERENCE_DEFAULTS})
 
 
+def ai_own_gpu(profile):
+    """AI runs on its own GPU unless the player turned it off: no saved value means on (owner default, 2026-12-20)."""
+    return (profile or {}).get('ai_gpu','dedicated')!='shared'
+
+
+def apply_own_gpu_default(kb):
+    """One-time upgrade step: drop a saved 'shared' so the new on-by-default applies. Older Save wrote 'shared' whenever
+    the box was unticked, so a stored value doesn't prove the player chose it. Untick and Save again afterwards to keep it off."""
+    if preferences(kb).get('ai_gpu')=='shared':preferences(kb,'ai_gpu','')
+
+
 def preferences(kb, key=None, value=None):
     with kb.connect() as db:
         db.execute('CREATE TABLE IF NOT EXISTS preferences (key TEXT PRIMARY KEY, value TEXT NOT NULL)')

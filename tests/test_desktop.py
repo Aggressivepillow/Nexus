@@ -388,6 +388,21 @@ class DesktopTests(unittest.TestCase):
             self.assertIsNone(w.worker);self.assertEqual(results,['done'])
             w.close(); app.processEvents()
 
+    def test_own_gpu_off_survives_restart_after_upgrade_reset(self):
+        os.environ.setdefault('QT_QPA_PLATFORM','offscreen')
+        from PySide6.QtWidgets import QApplication
+        from sc_copilot import desktop
+        from sc_copilot.intelligence import preferences
+        app=QApplication.instance() or QApplication([])
+        with tempfile.TemporaryDirectory() as d, patch.object(desktop,'DATA',Path(d)):
+            # Old install: Save stored 'shared' and has no upgrade marker. First launch resets it to the new default.
+            from sc_copilot.core import Knowledge
+            preferences(Knowledge(Path(d)/'knowledge.sqlite'),'ai_gpu','shared')
+            w=desktop.Window();self.assertTrue(w.dedicated_gpu.isChecked())
+            # The player turns it off on purpose and saves: it stays off on the next launch.
+            w.dedicated_gpu.setChecked(False);w.save_settings();self.assertIn('Settings saved',w.settings_status.text());w.close()
+            w=desktop.Window();self.assertFalse(w.dedicated_gpu.isChecked());self.assertEqual(preferences(w.kb)['ai_gpu'],'shared');w.close()
+
     def test_setup_local_ai_flow(self):
         os.environ.setdefault('QT_QPA_PLATFORM','offscreen')
         from PySide6.QtWidgets import QApplication,QMessageBox
@@ -396,7 +411,10 @@ class DesktopTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d, patch.object(desktop,'DATA',Path(d)):
             w=desktop.Window()
             sync=lambda op,cb=None:(cb or w.output.appendPlainText)(op()) or True
-            self.assertFalse(w.dedicated_gpu.isChecked())
+            self.assertTrue(w.dedicated_gpu.isChecked())   # on by default (owner request 2026-12-20)
+            from sc_copilot.settings import load
+            self.assertTrue(load(Path(d)/'desktop-settings.json')['ai_gpu_default_applied'])
+            w.dedicated_gpu.setChecked(False)
             seen=[]
             def fake_check(model,dedicated=False):seen.append(dedicated);return ready
             missing=ai_setup.Check('qwen2.5:3b',running=True,steps=[(True,'Ollama is running.'),(False,'Download the model')])

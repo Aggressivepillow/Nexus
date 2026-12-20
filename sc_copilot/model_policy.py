@@ -2,6 +2,7 @@
 import re
 import math
 from .core import NoRedirect,strict_small_json
+from .intelligence import ai_own_gpu
 import urllib.request
 
 GIB=1024**3
@@ -11,7 +12,7 @@ DEDICATED_RAM_RESERVE=4   # GiB kept free for the system when the model lives in
 def ram_reserve(profile):
     """System RAM to keep free. With the AI on its own GPU the model sits in VRAM, so the game-sized default is too strict."""
     reserve=int(profile.get('ram_reserve',DEFAULTS['ram_reserve']))
-    return min(reserve,DEDICATED_RAM_RESERVE) if profile.get('ai_gpu')=='dedicated' else reserve
+    return min(reserve,DEDICATED_RAM_RESERVE) if ai_own_gpu(profile) else reserve
 MODELS={'light':('qwen2.5:3b',4),'balanced':('qwen2.5:7b',7),
         'quality':('qwen2.5:14b',12),'deep':('qwen2.5:32b',24)}
 MODES=('offline','light','balanced','quality','deep')
@@ -54,7 +55,7 @@ def choose(profile,available,devices,models,cpu=None):
     p={**DEFAULTS,**profile}
     workload=p['workload'];maximum=p.get('performance','light')
     if workload not in ('gameplay','desktop') or maximum not in MODES:raise ValueError('Invalid managed workload')
-    own_gpu=p.get('ai_gpu')=='dedicated'
+    own_gpu=ai_own_gpu(p)
     # Its own GPU doesn't share VRAM with the game, so gameplay may use Quality (14b) if the VRAM estimate fits.
     cap=min(MODES.index(maximum),(3 if own_gpu else 2) if workload=='gameplay' else 4)
     if cpu is not None:
@@ -99,7 +100,7 @@ def choose(profile,available,devices,models,cpu=None):
         if name not in models or type(models[name]) is not int or not 0<models[name]<=2**44:continue
         from .model_estimates import estimate_memory
         need=estimate_memory(models[name],mode,p,estimate)['estimate_bytes']
-        dedicated=p.get('ai_gpu')=='dedicated' and gpu_free is not None and layers!=0
+        dedicated=ai_own_gpu(p) and gpu_free is not None and layers!=0
         # On a dedicated AI GPU the weights and KV cache go to VRAM; system RAM only needs the reserve above.
         if need>ram_free and not dedicated:continue
         if gpu_free is not None and need<=gpu_free and layers!=0:

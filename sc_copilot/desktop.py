@@ -7,7 +7,7 @@ from PySide6.QtGui import QShortcut, QKeySequence, QTextCursor, QDesktopServices
 from PySide6.QtWidgets import (QApplication,QWidget,QVBoxLayout,QHBoxLayout,QBoxLayout,QGridLayout,QPlainTextEdit,QLineEdit,QPushButton,QLabel,QFileDialog,QInputDialog,QCheckBox,QTabWidget,QComboBox,QSpinBox,QFormLayout,QSystemTrayIcon,QMenu,QStyle,QMessageBox,QScrollArea,QTableWidget,QTableWidgetItem,QHeaderView,QSplitter,QSizePolicy,QProgressBar,QGroupBox)
 from .wheel_guard import PageComboBox, PageIntegerSpinBox, ClickTabWidget
 from .core import DATA, Knowledge, Ollama, answer, NoRedirect
-from .intelligence import preferences, clear_preferences, PERSONAS
+from .intelligence import preferences, clear_preferences, PERSONAS, ai_own_gpu
 from .awareness import LogMonitor, discover_logs, NoticeGate, process_status
 from .neural import model_for_persona
 from .voice import Recorder, Transcriber, devices, speech_command, speech_request, MAX_SECONDS, wake_command, wake_request
@@ -235,6 +235,12 @@ class Window(QWidget):
         self.settings_path = DATA/'desktop-settings.json'
         self.sync_settings_path=DATA/'sync-presets.json'
         settings = load(self.settings_path)
+        if not settings['ai_gpu_default_applied']:
+            # "AI runs on its own GPU" became the default (2026-12-20): reset an old saved 'off' once, then never again.
+            try:
+                from .intelligence import apply_own_gpu_default
+                apply_own_gpu_default(self.kb);settings['ai_gpu_default_applied']=True;save(self.settings_path,settings)
+            except (OSError,ValueError,sqlite3.Error):pass
         self.recorder = Recorder(); self.transcriber = Transcriber(); self.voice_worker = None
         self.training_reference=None
         from .wake_training import Trials
@@ -571,7 +577,7 @@ class Window(QWidget):
         form=hardware_form
         from .model_policy import DEFAULTS as policy_defaults
         self.workload=PageComboBox();self.workload.addItems(['manual','gameplay','desktop']);self.workload.setCurrentText(profile.get('workload','manual'));form.addRow('Model selection policy',self.workload)
-        self.dedicated_gpu=QCheckBox('AI runs on its own GPU (not the one the game uses)');self.dedicated_gpu.setChecked(profile.get('ai_gpu')=='dedicated');form.addRow(self.dedicated_gpu)
+        self.dedicated_gpu=QCheckBox('AI runs on its own GPU (not the one the game uses)');self.dedicated_gpu.setChecked(ai_own_gpu(profile));form.addRow(self.dedicated_gpu)
         form.addRow(WrappedNote('Keeps the model loaded between questions, and RAM/CPU protection no longer downgrades it while you play. Pin Ollama to that GPU first (see Set up local AI). Choose the light/balanced/quality profile under Local AI > Performance ceiling / manual mode.'))
         self.resource_fields={}
         for key,caption,lo,hi in [('ram_reserve','Reserve available RAM (GiB)',2,128),('vram_total','Selected GPU nominal VRAM (GiB)',1,128),('vram_reserve','Reserve GPU memory (GiB)',0,96),('cpu_threads','Managed inference CPU threads',1,32),('gpu_layers','GPU layers (-1 automatic, 0 CPU only)',-1,128)]:
@@ -2625,7 +2631,7 @@ class Window(QWidget):
             validate_configuration(self.gpu_adapter.text().strip(),self.gpu_bound.isChecked(),self.resource_fields['vram_total'].value(),self.resource_fields['vram_reserve'].value())
             from .game_input_policy import validate_mappings
             command_keys=validate_mappings({phrase:field.text() for phrase,field in self.voice_command_keys.items()},strict=True)
-            save(self.settings_path,dict(voice_command_keys=command_keys,model=self.model.text().strip(),whisper_path=self.whisper_path.text().strip(),voice=self.voice.text().strip(),wake_phrase=self.wake_phrase.text().strip(),rate=self.rate.value(),volume=self.volume.value(),speak_replies=self.speak_replies.isChecked(),speak_alerts=self.speak_alerts.isChecked(),proactive_level=self.proactive_level.currentData(),copilot_on_launch=self.copilot_on_launch.isChecked(),action_confirm=self.action_confirm.currentData(),whisper_auto_download=self.whisper_auto.isChecked(),alerts=self.alerts.isChecked(),overlay_opacity=self.legacy_overlay_opacity,ui_font_size=self.ui_font_size.value(),piper_executable=self.piper_executable.text(),piper_model=self.piper_model.text(),kokoro_enabled=self.kokoro_enabled.isChecked(),kokoro_voice=self.kokoro_voice.currentData() or 'af_heart',endpoint_ms=self.endpoint_value(),**{'piper_'+name:field.text() for name,field in self.piper_personas.items()}))
+            save(self.settings_path,dict(ai_gpu_default_applied=True,voice_command_keys=command_keys,model=self.model.text().strip(),whisper_path=self.whisper_path.text().strip(),voice=self.voice.text().strip(),wake_phrase=self.wake_phrase.text().strip(),rate=self.rate.value(),volume=self.volume.value(),speak_replies=self.speak_replies.isChecked(),speak_alerts=self.speak_alerts.isChecked(),proactive_level=self.proactive_level.currentData(),copilot_on_launch=self.copilot_on_launch.isChecked(),action_confirm=self.action_confirm.currentData(),whisper_auto_download=self.whisper_auto.isChecked(),alerts=self.alerts.isChecked(),overlay_opacity=self.legacy_overlay_opacity,ui_font_size=self.ui_font_size.value(),piper_executable=self.piper_executable.text(),piper_model=self.piper_model.text(),kokoro_enabled=self.kokoro_enabled.isChecked(),kokoro_voice=self.kokoro_voice.currentData() or 'af_heart',endpoint_ms=self.endpoint_value(),**{'piper_'+name:field.text() for name,field in self.piper_personas.items()}))
             preferences(self.kb,'callsign',self.callsign.text().strip())
             preferences(self.kb,'persona',self.persona.currentText()); preferences(self.kb,'performance',self.performance.currentText()); preferences(self.kb,'tools','on' if self.model_tools.isChecked() else 'off'); preferences(self.kb,'memory','on' if self.older_memory.isChecked() else 'off')
             for key,field in self.verbosity_fields.items():preferences(self.kb,key,field.currentText())
@@ -3637,7 +3643,7 @@ class Window(QWidget):
     def warm_model(self):
         """Co-pilot start with the AI on its own GPU: load the model now and keep it loaded, so the first answer skips the load."""
         profile=preferences(self.kb);model=self.model.text().strip()
-        if profile.get('ai_gpu')!='dedicated' or profile.get('performance')=='offline' or not model:return
+        if not ai_own_gpu(profile) or profile.get('performance')=='offline' or not model:return
         import threading
         from .core import DEDICATED_KEEP_ALIVE
         def load():
@@ -4126,7 +4132,7 @@ class Window(QWidget):
                 if cleared or key==pref:field.setCurrentIndex(field.findData(saved[pref]))
             if cleared or key=='temperature_percent':self.temperature.setValue(saved['temperature_percent'])
             if cleared or key=='workload':self.workload.setCurrentText(p.get('workload','manual'))
-            if cleared or key=='ai_gpu':self.dedicated_gpu.setChecked(p.get('ai_gpu')=='dedicated')
+            if cleared or key=='ai_gpu':self.dedicated_gpu.setChecked(ai_own_gpu(p))
             for pref,field in [('tools',self.model_tools),('memory',self.older_memory),('hybrid',self.hybrid),*self.advanced_preferences.items()]:
                 if cleared or key==pref:field.setChecked(p.get(pref)=='on')
             from .model_policy import DEFAULTS

@@ -32,7 +32,7 @@ conversations. [`CLAUDE.md`](../CLAUDE.md) holds the rules; this file holds the 
 ## Owner's hardware (for Local AI advice)
 
 Game on an RX 9070 XT; Ollama on a second RX 6700 XT 12 GB via Vulkan (no ROCm on Windows for either card), pinned
-with `GGML_VK_VISIBLE_DEVICES`. Settings > Hardware has the "AI on its own GPU" option (PR #14). The default model is
+with `GGML_VK_VISIBLE_DEVICES`. Settings > Hardware has the "AI on its own GPU" option (PR #14), on by default since 2026-12-20 (a missing value means on; an old saved "shared" is reset once at first launch, marker `ai_gpu_default_applied` in desktop-settings.json). The default model is
 `qwen2.5:3b`; the owner chose a larger model (`qwen2.5:7b` to `14b`) for the second card.
 
 ## Open work

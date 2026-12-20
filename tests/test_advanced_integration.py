@@ -182,7 +182,7 @@ class AdvancedIntegration(unittest.TestCase):
     def test_adaptive_request_downgrade_and_recovery(self):
         from unittest.mock import patch
         from sc_copilot.core import Ollama
-        preferences(self.kb,'adaptive','on');preferences(self.kb,'tools','on')
+        preferences(self.kb,'adaptive','on');preferences(self.kb,'tools','on');preferences(self.kb,'ai_gpu','shared')
         preferences(self.kb,'semantic','on')
         provider=Ollama(performance='quality')
         with patch('sc_copilot.core.available_memory_bytes',return_value=1024**3), patch.object(
