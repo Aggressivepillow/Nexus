@@ -18,6 +18,8 @@ DEFAULTS['whisper_auto_download']=True
 DEFAULTS['kokoro_enabled']=True
 DEFAULTS['kokoro_voice']='af_heart'
 DEFAULTS['endpoint_ms']=700          # stop listening after this pause; 0 keeps the fixed 8 s capture
+# Owner decision 2026-12-20: game actions run without a second "confirm action", except self-destruct.
+DEFAULTS['action_confirm']='risky'
 VOICE_ON=('speak_replies','speak_alerts','copilot_on_launch')
 DEFAULTS.update({'piper_'+name:'' for name in ('abathur','cyberpunk','casual','engineer','veteran','netrunner')})
 
@@ -37,6 +39,7 @@ def validate(raw):
             if key=='kokoro_voice':
                 from .kokoro_voice import VOICES
                 if val not in VOICES:continue
+            if key=='action_confirm' and val not in ('risky','all','never'):continue
             result[key]=validate_mappings(val) if key=='voice_command_keys' else val
     return result
 

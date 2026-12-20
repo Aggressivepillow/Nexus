@@ -54,8 +54,9 @@ for conversation (no paid AI API), and deterministic offline advisors that work 
   `/session-end` ends and saves one now. Only the tracked contract is visible to Nexus. See the
   [User guide](docs/USER-GUIDE.md#session-log-and-earnings).
 - **Confirmed game actions (opt-in):** voice, typed or button requests for actions the game allows (landing gear,
-  scanner ping, lights, countermeasures, target cycling and similar), including plain words like "turn on the lights" in chat, each sent only after a
-  separate confirmation. The local AI can suggest which listed action you meant, but never sends one. Combat actions
+  scanner ping, lights, countermeasures, target cycling and similar), including plain words like "turn on the lights". Since
+  0.8.8 each request sends one action at once; self-destruct still asks for "confirm action" (configurable). The local AI
+  can suggest which listed action you meant, but you confirm its pick. Combat actions
   are allowed too, with the same confirmation; never automated.
 - **AI on a second GPU:** Settings > Hardware > **AI runs on its own GPU** keeps the model loaded and stops RAM/CPU
   protection from shrinking it while you play. See [Running the AI on a second GPU](docs/USER-GUIDE.md#running-the-ai-on-a-second-gpu).

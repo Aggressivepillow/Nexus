@@ -15,8 +15,8 @@ listeners, game endpoint probes, direct game telemetry, overlays and game input 
 reintroduce them without an explicit request. Decision (2026-12-18): the owner approved bringing back read-only telemetry plus
 user-confirmed voice/button game actions through CIG's official local telemetry API for 5.0 (gRPC `127.0.0.1:2942`, passphrase auth, rate-limited action API; acceptable
 use bans gameplay automation). Only via that official API: never automated, loops or timers, every
-action confirmed by the user. Decision (2026-12-19): the owner unblocked combat, targeting and destructive actions;
-they are allowed only with the same single-use confirmation. It needs a narrow `source_security.py` exception, since `grpc` channels are banned.
+action started by the user. Decision (2026-12-19): the owner unblocked combat, targeting and destructive actions.
+Decision (2026-12-20): a request runs at once, with no second confirmation, except self-destruct and model-picked ids. It needs a narrow `source_security.py` exception, since `grpc` channels are banned.
 
 ## Naming
 
@@ -100,12 +100,14 @@ These are enforced by `scripts/source_security.py`, tests, or `docs/THREAT-MODEL
 - **No** `eval`/`exec`, `os.system`/`os.popen`, `pickle`/`marshal` loads, `yaml.unsafe_load`, raw
   `socket` APIs, or `grpc` channels/servers. Sole exception: `grpc.insecure_channel(TARGET)` in
   `sc_copilot/official_telemetry.py` with module constant `TARGET='127.0.0.1:2942'` (checked by `source_security.py`). No `subprocess(..., shell=True)`. No `verify=False`.
-- **No game input except confirmed official actions.** The app never sends keystrokes, never reads game memory and
+- **No game input except official actions the player asks for.** The app never sends keystrokes, never reads game memory and
   never injects overlays (`game_input_policy.py` is recognition only). The only path to the game is
-  `game_actions.Gate` -> `official_telemetry.trigger`: one action per explicit user request plus a separate
-  confirmation, only actions the game lists (combat/targeting/destructive ids allowed since 2026-12-19), client rate limits. Never call
+  `game_actions.Gate` -> `official_telemetry.trigger`: at most one action per explicit user request, only actions the game
+  lists (combat/targeting/destructive ids allowed since 2026-12-19), client rate limits. Since 2026-12-20 (owner decision)
+  requests run without a second confirmation except self-destruct (`game_actions.RISKY`, `needs_confirmation`, setting
+  `action_confirm`); uncertain speech never sends an action. Never call
   it from timers or telemetry handlers. The local model may only pick one id from the allowed list for the player's own
-  instruction (`action_intent.model_pick`, origin `model`); that creates a proposal, never a confirmation or a send.
+  instruction (`action_intent.model_pick`, origin `model`); that always creates a proposal the player confirms, never a send.
 - Official telemetry schema: regenerate `sc_copilot/official_schema.py` with `scripts/build_official_schema.py`
   (needs `grpcio-tools`) after updating the vendored protos in `third_party/`. Keep the CIG licence alongside them.
 - **Local inference only.** Ollama is reached over loopback with no proxy and no redirects (`core.NoRedirect`);

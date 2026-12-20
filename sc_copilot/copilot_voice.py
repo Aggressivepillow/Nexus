@@ -105,7 +105,7 @@ def route(text,values=None):
     return None
 
 
-READ_ONLY=('status','shortcut','instruction')
+READ_ONLY=('status','shortcut')   # uncertain speech never reaches a game action
 
 
 def wake_command(text,warnings=(),*,catalog=(),bindings=None):

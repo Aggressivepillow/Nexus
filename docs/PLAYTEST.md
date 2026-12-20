@@ -46,8 +46,8 @@ unsafe for your character or ship (P25 to P27 can cost you a ship).
 | Step | Check | Do | Expect |
 |---|---|---|---|
 | P14 | List actions | Type /actions. | A list of every action the running game offers, combat and targeting actions included. |
-| P15 | Confirmed landing gear | Say or type "toggle landing gear", then say "confirm action" (or press Confirm pending game action). | Nexus shows the pending action and sends nothing until you confirm. After confirming, the gear moves once. |
-| P16 | Cancel and expiry | Request "toggle landing gear" and say "cancel action". Request it again and wait 20 seconds without confirming. | Nothing is sent in either case. The pending action is dropped after 15 seconds. |
+| P15 | Confirmed landing gear | Say or type "toggle landing gear". Then say or type "/action v_self_destruct" and say "cancel action". | The gear moves once, straight away (no confirmation since 0.8.8). Self-destruct only shows a pending action, and nothing is sent after cancel. |
+| P16 | Cancel and expiry | Request self-destruct (/action v_self_destruct) and say "cancel action". Request it again and wait 20 seconds without saying "confirm action". | Nothing is sent in either case. The pending action is dropped after 15 seconds. |
 | P17 | Combat ids still need confirmation | Type /action with a combat id from /actions (for example a countermeasure or target-cycle id), then wait 15 seconds without confirming. | A pending action prompt appears; nothing is sent, and the proposal expires after 15 seconds. |
 
 ## Travel
@@ -86,5 +86,5 @@ unsafe for your character or ship (P25 to P27 can cost you a ship).
 | P32 | Local AI setup | Settings > Local AI > Set up local AI. Accept the download if offered, then the test message. | Each step asks first. It ends with "Test reply received" and how long it took. Note the time. |
 | P33 | Chat answer speed | Ask a plain question, for example "what is a good starter ship for cargo". Repeat once during flight. | An answer with numbered sources. Note how long it took outside and during flight, and whether the game stuttered. |
 | P34 | Co-pilot mode | Press Co-pilot mode and accept. Say your wake phrase, then "status report", "how is my fuel" and "where am I". | Spoken answers that match the glance tiles and your location. Turning the mode off restores your voice settings. |
-| P35 | Plain-language actions | With actions listed, say "turn on the lights", then "confirm action". Try "lower the gear" and say "cancel action". | Each request shows a pending action first. The lights change only after "confirm action"; the gear does not move after cancel. |
+| P35 | Plain-language actions | After the wake phrase, say "turn on the lights", then "lower the gear". | Each request runs once, straight away, and the output says "Sending ...". Mumbled or uncertain speech is not sent. |
 | P36 | Rumor, briefing and recap | Say "tell me a rumor", "what should I do next" and "session recap". | A rumor-style lead for your location (or a request to name a place), the briefing, and the session debrief. |
