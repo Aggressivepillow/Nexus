@@ -663,23 +663,28 @@ class KnowledgeAcquisitionDisplayTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d, patch.object(desktop,'DATA',Path(d)):
             w=desktop.Window()
             try:
-                def acquire(kb,progress=None):
-                    progress('[1/2] ships: fixture ok')
+                def acquire(kb,progress=None,cancel=None):
+                    progress('[1/2] ships: fixture ok (total 50% complete)')
+                    self.assertIsNotNone(cancel)
                     return 'Completed 2/2 targets'
                 with patch.object(QMessageBox,'question',return_value=QMessageBox.StandardButton.Yes), \
                      patch('sc_copilot.bootstrap_knowledge.acquire',side_effect=acquire):
-                    w.bootstrap_knowledge()
+                    self.assertTrue(w.bootstrap_knowledge())
                     self.assertIn('Knowledge acquisition started',w.diagnostics.toPlainText())
-                    w.worker.wait(5000)
+                    # Own worker: run_job's shared worker (and the buttons it disables) stays free.
+                    self.assertIsNone(w.worker)
+                    self.assertIsNotNone(w.knowledge_worker)
+                    w.knowledge_worker.wait(5000)
                     for _ in range(20):app.processEvents()
                 text=w.diagnostics.toPlainText()
                 self.assertIn('finished',text)
                 self.assertIn('Completed 2/2 targets',text)
+                self.assertIsNone(w.knowledge_worker)
                 busy=desktop.Worker(lambda:None)
-                w.worker=busy
-                with patch.object(QMessageBox,'question',return_value=QMessageBox.StandardButton.Yes):
-                    w.bootstrap_knowledge()
-                self.assertIn('Another operation is still running',w.diagnostics.toPlainText())
-                w.worker=None
+                w.knowledge_worker=busy
+                with patch.object(QMessageBox,'question',side_effect=AssertionError('no prompt while busy')):
+                    self.assertFalse(w.bootstrap_knowledge())
+                self.assertIn('still running',w.diagnostics.toPlainText())
+                w.knowledge_worker=None
             finally:
                 w.close()

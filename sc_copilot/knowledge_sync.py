@@ -7,7 +7,7 @@ from collections import defaultdict
 from pathlib import Path
 from .wiki_refresh import ITEM_GROUPS, fetch_category, discover_default_version
 from .automatic_refresh import run, integrity_gate
-from .delta import apply_delta, LIMIT
+from .delta import apply_delta, LIMIT, APPLY_LOCK
 from .index_refresh import export_index, merge_index, INDEXES
 from .provider_details import DETAILS, detail_coverage, export_details
 from .market_schedule import discover_catalog, rotate, refresh
@@ -143,7 +143,9 @@ def group_update(kb,group,version,*,fetcher=fetch_category,updater=run):
     for category,items in sorted(groups.items()):
         def exporter(kb,selection,patch,path,items=items):
             return export(kb,[selection],patch,path,fetcher=lambda c,v:items)
-        reports.append(category+': '+updater(kb,category,version,exporter=exporter))
+        # Item groups can share an item type and now download in parallel: hold the write lock from this type's
+        # baseline read to its commit (no network inside) so two groups never race on one category.
+        with APPLY_LOCK:reports.append(category+': '+updater(kb,category,version,exporter=exporter))
     return '\n'.join(reports)
 
 def detail_recovery(offset,probe,failed):

@@ -74,7 +74,7 @@ def fetch(uuid, version, *, opener, retry):
     return unlocks, len(raw)
 
 
-def attach(rows, version, existing=(), *, opener=None, pause=.25, budget_s=1800, clock=time.monotonic, progress=None):
+def attach(rows, version, existing=(), *, opener=None, pause=.1, budget_s=1800, clock=time.monotonic, progress=None):
     """Add 'unlocking_missions' to blueprint index rows in place. Returns a one-line summary.
 
     rows: fresh index rows (requested_version == version). existing: rows already stored, whose unlocks are reused for

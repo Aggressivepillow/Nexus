@@ -85,9 +85,16 @@ class TotalPercentTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             kb = Knowledge(Path(folder) / 'kb.sqlite')
             seen = []
-            acquire(kb, discover=lambda: 'v1', updater=lambda *a: 'ok', progress=seen.append, targets=('ships', 'missions'))
+            acquire(kb, discover=lambda: 'v1', updater=lambda *a: 'ok', progress=seen.append, targets=('ships', 'missions'),
+                    workers=1)
             values = [auto.total_percent(line) for line in seen if auto.total_percent(line) is not None]
             self.assertEqual(values, [0, 50, 50, 100])
+            seen.clear()
+            # In parallel both start at 0%; the total still only rises and ends at 100%.
+            acquire(kb, discover=lambda: 'v1', updater=lambda *a: 'ok', progress=seen.append, targets=('ships', 'missions'))
+            values = [auto.total_percent(line) for line in seen if auto.total_percent(line) is not None]
+            self.assertEqual(values, sorted(values))
+            self.assertEqual((values[0], values[-1]), (0, 100))
 
     def test_launch_check_reports_start_and_end(self):
         with tempfile.TemporaryDirectory() as folder:

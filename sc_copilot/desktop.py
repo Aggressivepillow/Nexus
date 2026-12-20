@@ -1137,31 +1137,41 @@ class Window(QWidget):
         if result['state']!='current':self.diagnostics.setPlainText(str(result['report'])[:20000])
         self.output.appendPlainText(knowledge_autoupdate.summary(result))
     def bootstrap_knowledge(self):
+        """Manual Wiki acquisition on its own worker (owner request 2026-12-20), like auto_knowledge: other buttons stay
+        usable, up to 3 categories download at once (bootstrap_knowledge.acquire) and closing stops it between categories."""
+        import threading
         from .bootstrap_knowledge import acquire
         from .refresh_coordination import coordinated
         if self.knowledge_worker is not None:
-            self.diagnostics.setPlainText('A knowledge update (at launch or automatic sync) is still running; its progress is listed here. Try again when it finishes.');return
+            self.diagnostics.setPlainText('A knowledge update (at launch, automatic sync or a manual refresh) is still running; its progress is listed here. Try again when it finishes.');return False
         if QMessageBox.question(self,'Acquire knowledge?',
                 'Contact the public Star Citizen Wiki to collect ships, locations, missions, every item category, creature/NPC indexes and the full Galactapedia lore. Validated categories are applied individually with rollback history. Existing records are retained. No model or game access. This can take time; run again to retry failed categories.',
-                QMessageBox.StandardButton.Yes|QMessageBox.StandardButton.No,QMessageBox.StandardButton.No)!=QMessageBox.StandardButton.Yes:return
+                QMessageBox.StandardButton.Yes|QMessageBox.StandardButton.No,QMessageBox.StandardButton.No)!=QMessageBox.StandardButton.Yes:return False
+        if self.closing or self.knowledge_worker is not None:return False
         started=time.strftime('%H:%M')
+        self.knowledge_cancel=cancel=threading.Event()
         def progress(line):
             if self.closing:return
             from .knowledge_autoupdate import total_percent
             self.show_knowledge_progress(total_percent(line))
-            self.diagnostics.appendPlainText(line)
+            self.diagnostics.appendPlainText(str(line)[:300])
         def finished(report):
+            if self.closing:return
             self.hide_knowledge_progress()
             if report.startswith('Operation failed:'):
                 report+=('\nNo knowledge was changed. Check that this PC can open https://api.star-citizen.wiki in a browser '
                          '(firewall, VPN or antivirus HTTPS filtering can block it), then try again.')
             self.diagnostics.setPlainText(f'Knowledge acquisition (started {started}) finished.\n'+report)
-        self.diagnostics.setPlainText('')
+        worker=Worker(lambda report:coordinated(self.kb,lambda:acquire(self.kb,progress=report,cancel=cancel)),reports_progress=True)
+        worker.progress.connect(progress);worker.done.connect(finished)
+        def ended():
+            self.knowledge_worker=None;self.knowledge_cancel=None;worker.deleteLater()
+        worker.finished.connect(ended);self.knowledge_worker=worker
         # Worker signals are queued to this thread, so the header below always precedes progress lines.
-        if self.run_job(lambda report:coordinated(self.kb,lambda:acquire(self.kb,progress=report)),finished,progress=progress,label='Knowledge acquisition'):
-            self.show_knowledge_progress(0)
-            self.diagnostics.setPlainText(f'Knowledge acquisition started at {started}. This usually takes 5–10 minutes; '
-                                          'each category is listed below as it finishes. Other buttons stay disabled until it completes.')
+        self.show_knowledge_progress(0)
+        self.diagnostics.setPlainText(f'Knowledge acquisition started at {started}. Up to 3 categories download at once; '
+                                      'each is listed below as it finishes. This runs in the background, so the other buttons stay usable.')
+        worker.start();return True
     def show_setup(self):
         from .setup import setup_steps
         from .release import VERSION

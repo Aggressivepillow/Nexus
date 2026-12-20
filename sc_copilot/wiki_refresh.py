@@ -14,7 +14,7 @@ def matches_version(row,version):
     return bool(tags) and all(isinstance(tag,str) and tag==version for tag in tags)
 
 
-def fetch_vehicles(version,*,opener=None,max_pages=100,pause=0.25):
+def fetch_vehicles(version,*,opener=None,max_pages=100,pause=0.1):
     if not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9.\-]{0,79}',version):raise ValueError('Enter an exact Wiki game-version code.')
     opener=opener or urllib.request.build_opener(NoRedirect(),urllib.request.ProxyHandler({}))
     retry=RetryBudget()
@@ -59,7 +59,7 @@ PASS_SORTS={'locations':('name','-name','type_name','-type_name','size','-size',
             'items':('class_name','-class_name','name','-name')}
 
 
-def fetch_category(category,version,*,opener=None,max_pages=200,pause=0.25,item_group=None,max_passes=8):
+def fetch_category(category,version,*,opener=None,max_pages=200,pause=0.1,item_group=None,max_passes=8):
     """Strict versioned indexes only, fail closed on missing version/identity or an incomplete union."""
     if category=='ships':return fetch_vehicles(version,opener=opener,max_pages=max_pages,pause=pause)
     if not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9.\-]{0,79}',version):raise ValueError('Enter an exact Wiki game-version code.')

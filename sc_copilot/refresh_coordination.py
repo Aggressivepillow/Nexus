@@ -5,6 +5,7 @@ not lock the knowledge database. No credentials, URLs or player data stored.
 """
 import math
 import sqlite3
+import threading
 import time
 from contextvars import ContextVar
 from pathlib import Path
@@ -13,6 +14,8 @@ from urllib.parse import urlsplit
 ACTIVE=ContextVar('scheduled_provider_state',default=None)
 HOSTS={'api.star-citizen.wiki':'wiki-api','starcitizen.tools':'wiki-archive','api.uexcorp.uk':'uex'}
 DEFAULT_COOLDOWN=900
+# Parallel knowledge downloads (bootstrap_knowledge.acquire) share one coordination connection across threads.
+_LOCK=threading.Lock()
 
 def provider(request):
     return HOSTS.get(urlsplit(getattr(request,'full_url','')).hostname)
@@ -28,7 +31,7 @@ def remaining(db,key,now):
 def check(request,now):
     db=ACTIVE.get();key=provider(request)
     if db is None or key is None:return
-    wait=remaining(db,key,now)
+    with _LOCK:wait=remaining(db,key,now)
     if wait>0:
         from .provider_retry import RateLimited
         raise RateLimited(f'Provider cooldown active ({key}); retry after {math.ceil(wait)} seconds.')
@@ -39,7 +42,7 @@ def defer(request,wait,now):
     if type(wait) not in (int,float) or not math.isfinite(wait) or wait<0:
         wait=DEFAULT_COOLDOWN
     until=now+max(60,wait)
-    db.execute('INSERT INTO cooldown VALUES (?,?) ON CONFLICT(provider) DO UPDATE SET until=max(until,excluded.until)',(key,until))
+    with _LOCK:db.execute('INSERT INTO cooldown VALUES (?,?) ON CONFLICT(provider) DO UPDATE SET until=max(until,excluded.until)',(key,until))
 
 def path_for(kb):
     path=Path(kb.path).resolve()
@@ -48,7 +51,7 @@ def path_for(kb):
 def coordinated(kb,operation):
     """Run an already-authorized scheduled job, or defer without network access."""
     if ACTIVE.get() is not None:return operation()
-    db=sqlite3.connect(path_for(kb),timeout=.1)
+    db=sqlite3.connect(path_for(kb),timeout=.1,check_same_thread=False)
     try:
         try:
             db.execute('BEGIN IMMEDIATE')
