@@ -61,9 +61,19 @@ class RealEnvironmentTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             text=la.write_notices(rows,Path(temp)/'n'/'NOTICES.txt').read_text(encoding='utf-8')
         self.assertIn('Star Citizen Developer Terms and Licence',text)
-        self.assertIn('GNU LESSER GENERAL PUBLIC LICENSE',text)  # PySide6 ships no licence file: fallback text
+        self.assertIn('GNU LESSER GENERAL PUBLIC LICENSE',text)  # reference text, whatever file the wheel ships
         self.assertIn('PyInstaller bootloader',text)
         self.assertNotIn('ships no licence file',text)
+
+
+class FallbackTextTests(unittest.TestCase):
+    def test_reference_text_added_even_when_wheel_ships_a_pointer_file(self):
+        from email.message import Message
+        meta=Message();meta['Name']='shiboken6';dist=mock.Mock();dist.metadata=meta;dist.files=None
+        rows=[dict(name='shiboken6',version='6',licence='LGPL-3.0-only',kind='weak',accepted=None,dist=dist)]
+        with tempfile.TemporaryDirectory() as temp,mock.patch.object(la,'licence_texts',return_value=[('x/LicenseRef-Qt-Commercial.txt','pointer')]):
+            text=la.write_notices(rows,Path(temp)/'N.txt').read_text(encoding='utf-8')
+        self.assertIn('pointer',text);self.assertIn('GNU LESSER GENERAL PUBLIC LICENSE',text);self.assertIn('GNU GENERAL PUBLIC LICENSE',text)
 
 
 class PackagingTests(unittest.TestCase):

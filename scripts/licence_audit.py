@@ -30,7 +30,8 @@ EXCLUDED={'av':'faster-whisper only uses PyAV to decode audio files; Nexus passe
 # Known strong-copyleft parts allowed in a personal/preview build only; --strict (public release) still fails.
 ACCEPTED={'phonemizer':'Kokoro text-to-phoneme step; replace or isolate before a public release (docs/THIRD-PARTY-LICENCES.md).',
           'espeakng-loader':'Bundles espeak-ng for phonemizer; replace or isolate before a public release (docs/THIRD-PARTY-LICENCES.md).'}
-# Licence texts for distributions that ship none in their metadata (third_party/licences). Keys match by prefix.
+# Licence texts for distributions that ship none (or only a pointer) in their metadata (third_party/licences). Keys
+# match by prefix.
 QT=('LGPL-3.0-only.txt','GPL-3.0-only.txt')
 FALLBACK_TEXTS={'pyside6':QT,'shiboken6':QT,'ctranslate2':('ctranslate2-LICENSE.txt',),'tokenizers':('Apache-2.0.txt',),
                 'espeakng-loader':('GPL-3.0-only.txt',)}
@@ -157,10 +158,10 @@ def write_notices(rows,path):
     for r in rows:
         meta=r['dist'].metadata;home=meta.get('Home-page') or next((u.split(',',1)[-1].strip() for u in meta.get_all('Project-URL') or ()),'')
         parts+=[bar,f"{r['name']} {r['version']}",'Licence: '+r['licence']]+(['Project: '+home] if home else [])+['']
-        texts=licence_texts(r['dist'])
-        if not texts:
-            fallback=next((v for k,v in FALLBACK_TEXTS.items() if key(r['name']).startswith(k)),())
-            texts=[(f'third_party/licences/{name}',(ROOT/'third_party/licences'/name).read_text(encoding='utf-8')) for name in fallback]
+        # Reference texts are always added: some wheels ship only a pointer file (shiboken6 on Windows ships just
+        # LicenseRef-Qt-Commercial.txt), which is not the licence Nexus uses them under.
+        fallback=next((v for k,v in FALLBACK_TEXTS.items() if key(r['name']).startswith(k)),())
+        texts=licence_texts(r['dist'])+[(f'third_party/licences/{name}',(ROOT/'third_party/licences'/name).read_text(encoding='utf-8')) for name in fallback]
         if not texts:parts+=['(The package ships no licence file; see the project link.)','']
         for file,text in texts:parts+=[f'--- {file} ---',text.rstrip(),'']
     path.write_text('\n'.join(parts)+'\n',encoding='utf-8')
