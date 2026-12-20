@@ -83,6 +83,7 @@ class GlanceStripTests(unittest.TestCase):
         strip.show_readout(readout('Receiving frames',BASE,True));self.assertEqual(strip.lights.value.text(),'None')
         strip.show();strip.resize(2000,300);app.processEvents();self.assertIn('font-size: 90px',strip.tiles['hull_pct'].value.styleSheet())
         strip.set_scale(1.5);self.assertIn('font-size: 135px',strip.tiles['hull_pct'].value.styleSheet())
+        self.assertLess(strip.minimumSizeHint().width(),1000)   # big text must not widen the strip (no resize feedback)
         strip.set_large(False);self.assertIn('font-size: 30px',strip.tiles['hull_pct'].value.styleSheet())
         strip.close()
 

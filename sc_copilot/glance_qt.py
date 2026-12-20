@@ -1,6 +1,6 @@
 """Qt rendering of `glance.Readout`: a banner plus fixed large tiles, sized for reading from a second monitor."""
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QFrame,QGridLayout,QHBoxLayout,QLabel,QVBoxLayout
+from PySide6.QtWidgets import QFrame,QGridLayout,QHBoxLayout,QLabel,QSizePolicy,QVBoxLayout
 from .glance import TILES,WORDS,readout,text_sizes
 from .theme import COLORS,glance_stylesheet
 
@@ -11,7 +11,10 @@ class GlanceTile(QFrame):
         self.setObjectName('glanceTile');layout=QVBoxLayout(self);layout.setContentsMargins(10,6,10,6);layout.setSpacing(0)
         self.label=QLabel(label);self.value=QLabel('—');self.word=QLabel('')
         self.value.setWordWrap(True);self.value.setAlignment(Qt.AlignmentFlag.AlignLeft|Qt.AlignmentFlag.AlignVCenter)
-        for w in (self.label,self.value,self.word):w.setStyleSheet('background: transparent; border: none;');layout.addWidget(w)
+        # Text size follows the strip width, so the text must not widen the strip in turn (that would feed back and
+        # push the window off the monitor): labels ignore their text width and clip instead.
+        for w in (self.label,self.value,self.word):
+            w.setStyleSheet('background: transparent; border: none;');w.setSizePolicy(QSizePolicy.Policy.Ignored,QSizePolicy.Policy.Preferred);layout.addWidget(w)
         self.level=None;self.sizes=text_sizes(0,False)
 
     def show_value(self,value,level,sizes=None,value_size=None):
@@ -33,6 +36,7 @@ class GlanceStrip(QFrame):
         banner=QHBoxLayout();outer.addLayout(banner)
         self.badge=QLabel('');self.badge.setMinimumWidth(130);self.badge.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.headline=QLabel('');self.headline.setWordWrap(True)
+        for w in (self.badge,self.headline):w.setSizePolicy(QSizePolicy.Policy.Ignored,QSizePolicy.Policy.Preferred)
         banner.addWidget(self.badge);banner.addWidget(self.headline,1)
         grid=QGridLayout();grid.setSpacing(8);outer.addLayout(grid)
         self.tiles={key:GlanceTile(label) for key,label in TILES}
