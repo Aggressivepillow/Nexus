@@ -52,15 +52,18 @@ passphrase. The alert choices are locked while you are connected. Disconnect to 
   - If no words match and a local model is configured, the model may pick **one** id from the same allowed list.
     The proposal then says the local AI picked it, so check it before you confirm. Its answer is checked against
     the list, and it can't confirm or send anything.
-- Nexus shows the pending action. It is sent **only** when you say "confirm action" or press **Confirm pending game
-  action** within 15 seconds. "cancel action" drops it. A new request replaces the pending one, and nothing queues.
-- Limits: one confirmation sends one action. The same action can't be sent again within 1 s, and no more than 10
+- **Since 0.8.8 (owner decision 2026-12-20) a request runs at once**: one request sends one action, and the output
+  says "Sending ...". Two exceptions wait for "confirm action" (or **Confirm pending game action**) within 15 seconds:
+  self-destruct, and any id the local AI picked. "cancel action" drops a pending one; a new request replaces it.
+  Settings > Voice > **Game actions from voice or chat** can switch back to always asking, or to never asking.
+  Speech Whisper marks as uncertain is never sent as an action.
+- Limits: one request (or confirmation) sends one action. The same action can't be sent again within 1 s, and no more than 10
   actions go out per minute. The game adds its own 200 ms limit.
 - **Combat actions:** since 2026-12-19 (owner decision) Nexus allows every action the game lists, including weapon,
-  missile, countermeasure, targeting, turret, gimbal, ejection and self-destruct ids. They need the same separate
-  confirmation as every other action and count against the same limits. Only malformed ids are refused.
+  missile, countermeasure, targeting, turret, gimbal, ejection and self-destruct ids. They follow the same rule as
+  every other action (only self-destruct asks first by default) and count against the same limits. Only malformed ids are refused.
 - **Never:** loops, timers, macros, sequences, or actions triggered by telemetry, alerts or a model on its own. The
-  model's only role is the proposal step above, for a request you made; you still confirm every action. This follows
+  model's only role is the proposal step above, for a request you made, and you confirm what it picked. This follows
   CIG's Developer Terms section 4: "Send only documented commands that the player deliberately initiates… A display
   may update automatically in response to telemetry. That update must never trigger a gameplay action."
 

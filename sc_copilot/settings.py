@@ -13,6 +13,8 @@ DEFAULTS['voice_command_keys']={}
 DEFAULTS['copilot_on_launch']=True
 # Owner request 2026-12-19: fetch base.en at launch when no Whisper folder is set (whisper_setup, SHA-256 pinned).
 DEFAULTS['whisper_auto_download']=True
+# Owner decision 2026-12-20: game actions run without a second "confirm action", except self-destruct.
+DEFAULTS['action_confirm']='risky'
 VOICE_ON=('speak_replies','speak_alerts','copilot_on_launch')
 DEFAULTS.update({'piper_'+name:'' for name in ('abathur','cyberpunk','casual','engineer','veteran','netrunner')})
 
@@ -28,6 +30,7 @@ def validate(raw):
             if key=='volume' and not 0<=val<=100: continue
             if key=='overlay_opacity' and not 30<=val<=100:continue
             if key=='ui_font_size' and not 13<=val<=22:continue
+            if key=='action_confirm' and val not in ('risky','all','never'):continue
             result[key]=validate_mappings(val) if key=='voice_command_keys' else val
     return result
 

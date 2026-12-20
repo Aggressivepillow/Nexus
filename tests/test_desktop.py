@@ -207,8 +207,20 @@ class DesktopTests(unittest.TestCase):
             self.assertIsNone(w.followup_playback)
             self.assertFalse(w.followup_pending)
             self.assertTrue(w.live_record.isEnabled());self.assertFalse(w.live_record.isChecked())
-            # Official game actions: proposal, then a separate confirmation; nothing sent without a passphrase.
+            # Default (owner decision 2026-12-20): actions go straight to the game, only self-destruct and model picks wait.
             from sc_copilot.official_telemetry import Action
+            self.assertEqual(w.action_confirm.currentData(),'risky')
+            w.action_catalog=(Action('v_invoke_ping','spaceship_general',True),Action('v_self_destruct','vehicle',False))
+            w.telemetry_passphrase='secret'
+            with patch.object(w,'start_action_worker') as started:
+                self.assertEqual(w.game_action_command('/action v_invoke_ping','typed'),'Sending v_invoke_ping.')
+                self.assertEqual(started.call_args[1],{'switch':False});self.assertIsNone(w.action_gate.pending)
+                self.assertIn('Pending game action: v_self_destruct',w.game_action_command('/action v_self_destruct','typed'))
+                started.assert_called_once()
+            w.action_gate.cancel();w.telemetry_passphrase=None
+            self.assertIn('Connect game telemetry first',w.game_action_command('/action v_invoke_ping','typed'))
+            # "Always ask" restores the separate confirmation for everything.
+            w.action_confirm.setCurrentIndex(w.action_confirm.findData('all'))
             w.action_catalog=(Action('v_invoke_ping','spaceship_general',True),Action('v_weapon_fire_group_1','combat',False))
             self.assertIn('confirm action',w.game_action_command('/action v_invoke_ping','typed'))
             self.assertIn('Pending game action: v_weapon_fire_group_1',w.game_action_command('/action v_weapon_fire_group_1','typed'))
