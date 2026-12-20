@@ -1,6 +1,6 @@
 # Consolidation and release-readiness review — December 13, 2026
 
-Baseline: Windows Build #6, commit `14ec2dd9a9d6717eddbba15afb289d958fbeae56`, [GitHub run 49171686092](https://github.com/Aggressivepillow/sc-co-pilot/actions/runs/49171686092). All 222 regression tests passed on Windows in 26.03 seconds; the mandatory dependency audit reported no known vulnerabilities at build time. Frozen startup, installer compilation and artifact publication passed. Subsequent source changes in this pass are not included in that installer. Retain v0.8.0 as a development preview; do not publish a stable tag or claim final acceptance.
+Baseline: Windows Build #6, commit `14ec2dd9a9d6717eddbba15afb289d958fbeae56`, [GitHub run 49171686092](https://github.com/Aggressivepillow/Nexus/actions/runs/49171686092). All 222 regression tests passed on Windows in 26.03 seconds; the mandatory dependency audit reported no known vulnerabilities at build time. Frozen startup, installer compilation and artifact publication passed. Subsequent source changes in this pass are not included in that installer. Retain v0.8.0 as a development preview; do not publish a stable tag or claim final acceptance.
 
 ## Ten-phase disposition
 
