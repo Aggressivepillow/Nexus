@@ -34,4 +34,4 @@ $out+= Run 'typed_2_same_prompt' $msgs.typed 350 4096
 $out+= Run 'spoken' $msgs.spoken 220 4096
 $out+= Run 'spoken_ctx8192' $msgs.spoken 220 8192
 $out+= Run 'spoken_back_to_4096' $msgs.spoken 220 4096
-$out | Format-Table -AutoSize | Out-String -Width 250
+$out | Select-Object run,ctx,total_ms,first_token_ms,first_sentence_ms,load_ms,prompt_tokens,prompt_ms,gen_tokens,gen_ms,reply_chars | Format-Table -AutoSize | Out-String -Width 300
