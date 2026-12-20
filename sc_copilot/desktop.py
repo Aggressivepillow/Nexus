@@ -402,7 +402,7 @@ class Window(QWidget):
         button(ol,'Review experimental observation history',self.review_live_history)
         button(ol,'Clear experimental observation history',self.clear_live_history)
         self.live_status=QLabel('Experimental telemetry disabled.');self.live_status.setWordWrap(True);ol.addWidget(self.live_status)
-        ol.addWidget(WrappedNote('Game actions (optional): also set Game Telemetry Actions to Yes in the game. Nexus sends one action only after you confirm it (combat actions included), and never on its own.'))
+        ol.addWidget(WrappedNote('Game actions (optional): also set Game Telemetry Actions to Yes in the game. Nexus sends one action per request (only self-destruct asks you to confirm), and never on its own.'))
         button(ol,'List game actions the game allows',self.list_game_actions,False)
         button(ol,'Bind a voice phrase to a game action',self.bind_game_action,False)
         button(ol,'Confirm pending game action',self.confirm_game_action,False)
