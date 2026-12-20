@@ -3,7 +3,7 @@
 A personal, local-first desktop companion for Star Citizen on Windows. Formerly named Krypt_Stalker (and before
 that, SC Co-Pilot). Unofficial fan project, not affiliated with or endorsed by Cloud Imperium Games.
 
-> **Status: preview 0.8.8, unsigned, not a stable release.** CI builds and tests the app on Windows. No live game,
+> **Status: preview 0.8.9, unsigned, not a stable release.** CI builds and tests the app on Windows. No live game,
 > local AI, audio or GPU hardware acceptance, independent security audit, or signed release is claimed.
 > See [Personal-only release review](docs/PERSONAL-RELEASE-REVIEW.md) and [Release gates](docs/RELEASE-GATES.md).
 
@@ -21,6 +21,7 @@ for conversation (no paid AI API), and deterministic offline advisors that work 
 - **Planner and dashboards:** a searchable catalog of 100+ local operations, expeditions, crew roles and
   objectives (personal planning records only), after-action review.
 - **Voice (optional):** push-to-talk transcription with faster-whisper, Windows speech output, wake word. Since 0.8.5 voice is on by default: co-pilot mode (wake-phrase listening plus spoken replies and alerts) starts when Nexus opens, including after an upgrade. Turn it off in Settings > Voice > Start co-pilot mode when Nexus opens. Settings > Voice > **Download Whisper model** fetches an English model (`base.en`, 145 MB, or `small.en`, 484 MB) from Hugging Face after you confirm, checks its SHA-256 and selects it. When no Whisper folder is set, Nexus downloads `base.en` this way when it opens (turn that off in Settings > Voice). Whisper runs on the CPU.
+  **Faster, natural voice (0.8.9):** after the wake word Nexus stops listening about 0.7 s after you stop talking (Settings > Voice > Stop listening after a pause; the 8 s limit stays), asks the AI for a short spoken answer and starts speaking the first sentence while the rest is still being written. Settings > Voice > **Download Kokoro voice** (about 196 MB from the kokoro-onnx GitHub release, SHA-256 checked) adds Kokoro-82M, a local neural voice that sounds far less robotic than the Windows voices; it runs on the CPU and falls back to Piper or the Windows voice when its files are missing. Diagnostics > **Voice timings** shows where each voice answer spent its time. Tested in CI and the Linux container only (Kokoro measured at about 0.5 s per short sentence on a 4-core cloud CPU); not yet tested with a real microphone, speaker or the game.
   Voice never auto-executes commands; you review the draft first.
 - **Achievements and sounds:** local achievements and an opt-in kill-feedback sound that reads new
   `Game.log` lines while enabled.
@@ -59,6 +60,15 @@ for conversation (no paid AI API), and deterministic offline advisors that work 
   are allowed too, with the same confirmation; never automated.
 - **AI on a second GPU:** Settings > Hardware > **AI runs on its own GPU** keeps the model loaded and stops RAM/CPU
   protection from shrinking it while you play. See [Running the AI on a second GPU](docs/USER-GUIDE.md#running-the-ai-on-a-second-gpu).
+- **Proactive co-pilot tips:** with official telemetry connected, Nexus speaks short heads-ups before things happen:
+  about 20 seconds before quantum arrival (with a nudge if you're still in NAV or shields are low), landing gear still
+  down while spooling, each contract objective done and what's next, 10 and 3 minutes left on a contract, and a refuel
+  reminder when you land in an armistice zone with low quantum fuel (using this session's learned fuel rate when travel
+  watch is on). Settings > Voice > Proactive co-pilot tips: Off, Quiet, Normal (default) or Chatty (adds a departure
+  check when you take the pilot seat). Tips come from fixed phrasings filled with telemetry numbers, never the AI, and
+  never send anything to the game. Each fires once per situation, spoken tips are at most one a minute, and a tip that
+  misses its moment is dropped. Untested in a live game so far; timings may need tuning. See
+  [docs/PROACTIVE-TIPS.md](docs/PROACTIVE-TIPS.md).
 - **Co-pilot mode:** one switch for hands-free play (wake word, spoken replies and alerts). Ask "status report",
   "how's my fuel", "where am I", "am I wanted", "turn on the lights", "what should I do next", "tell me a rumor" or
   "session recap". Status answers come straight from live telemetry, not the AI. If Nexus hears you but drops what you
@@ -196,6 +206,7 @@ test, the Inno Setup installer and an upgrade check. It runs on manual dispatch 
 ## More documentation
 
 - [User guide](docs/USER-GUIDE.md)
+- [Proactive co-pilot tips](docs/PROACTIVE-TIPS.md)
 - [In-game play-test checklist](docs/PLAYTEST.md)
 - [Feature acceptance matrix](docs/FEATURE-ACCEPTANCE.md) and [Remaining gaps](docs/REMAINING-FEATURE-GAPS.md)
 - [Technical review](docs/TECHNICAL-REVIEW.md)

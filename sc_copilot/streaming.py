@@ -4,7 +4,7 @@ from .resource_limits import MAX_MODEL_CHARS
 class GenerationCancelled(OSError):
     pass
 
-def read_stream(response,cancel,progress=None):
+def read_stream(response,cancel,progress=None,on_text=None):
     from .core import strict_small_json
     parts=[];size=0;total=0;last=0;thought=False
     while True:
@@ -20,6 +20,7 @@ def read_stream(response,cancel,progress=None):
         size+=len(content)
         if size>MAX_MODEL_CHARS:raise ValueError('Oversized stream text')
         parts.append(content)
+        if on_text is not None and content:on_text(content)
         if progress and (size-last>=256 or (size and not last)):
             progress(size);last=size
         thought=thought or bool(row['message'].get('thinking'))
