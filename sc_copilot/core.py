@@ -629,7 +629,7 @@ def answer(question, knowledge, provider, context='', *, situation='', heads_up=
         elif isinstance(exc,urllib.error.HTTPError) and exc.code==404 and isinstance(provider,Ollama):status=f'Local model {provider.model} is not installed in Ollama. Run: ollama pull {provider.model} (or pick an installed model in Settings).'
         elif isinstance(exc,urllib.error.URLError) and isinstance(getattr(exc,'reason',None),ConnectionRefusedError):status='Ollama is not running. Start Ollama, then ask again.'
         else:status=f'Local model unavailable ({type(exc).__name__}).'
-        result = f'{status} Offline search results only:\n{evidence or "No matching records. Acquire knowledge in Diagnostics or import a trusted snapshot."}'
+        result = f'{status} Offline search results only:\n{evidence or "No matching records. Acquire knowledge in the Knowledge tab or import a trusted snapshot."}'
     if cancel is not None and cancel.is_set():return "Generation cancelled."
     # Proactive: make sure urgent items reach the player even if the model skipped them.
     missed=[item for item in heads_up[:3] if isinstance(item,str) and ' '.join(item.split()[:2]).casefold() not in result.casefold()]

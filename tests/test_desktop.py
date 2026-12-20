@@ -16,7 +16,7 @@ class DesktopTests(unittest.TestCase):
         app=QApplication.instance() or QApplication([])
         with tempfile.TemporaryDirectory() as d, patch.object(desktop,'DATA',Path(d)):
             w=desktop.Window()
-            self.assertEqual(w.tabs.count(),7)
+            self.assertEqual(w.tabs.count(),8)
             from sc_copilot.wheel_guard import PageComboBox,PageIntegerSpinBox,ClickTabWidget
             from PySide6.QtWidgets import QComboBox,QSpinBox,QTabWidget
             for base,protected in ((QComboBox,PageComboBox),(QSpinBox,PageIntegerSpinBox),(QTabWidget,ClickTabWidget)):
@@ -24,7 +24,7 @@ class DesktopTests(unittest.TestCase):
                 self.assertTrue(fields)
                 self.assertTrue(all(isinstance(field,protected) for field in fields))
             from PySide6.QtWidgets import QScrollArea,QBoxLayout
-            for index in (1,4,5,6):
+            for index in (1,5,6,7):
                 self.assertIsInstance(w.tabs.widget(index),QScrollArea)
                 self.assertTrue(w.tabs.widget(index).widgetResizable())
             self.assertEqual([w.settings_sections.tabText(i) for i in range(w.settings_sections.count())],['General','Local AI','Hardware','Voice','Advanced','Commands'])
@@ -42,7 +42,20 @@ class DesktopTests(unittest.TestCase):
                 self.assertEqual(area.columns.direction(),QBoxLayout.Direction.TopToBottom)
             self.assertIs(w.save_settings_button.parentWidget(),w.tabs.widget(2))
             self.assertEqual(w.diagnostics_splitter.count(),2)
-            self.assertIs(w.diagnostics_splitter.widget(0),w.diagnostics)
+            self.assertIs(w.diagnostics_splitter.widget(0),w.diagnostics_log)
+            self.assertIs(w.diagnostics.parentWidget(),w.diagnostics_log);self.assertIs(w.knowledge_progress.parentWidget(),w.diagnostics_log)
+            # The shared results log follows you to the Knowledge tab and back.
+            w.tabs.setCurrentWidget(w.knowledge_page);self.assertIs(w.knowledge_splitter.widget(0),w.diagnostics_log)
+            self.assertIs(w.knowledge_splitter.widget(1),w.knowledge_actions);self.assertEqual(w.diagnostics_splitter.count(),1)
+            self.assertTrue(w.knowledge_actions.isAncestorOf(w.knowledge_launch));self.assertTrue(w.knowledge_actions.isAncestorOf(w.patch_schedule))
+            self.assertTrue(w.diagnostics_actions.isAncestorOf(w.self_test_button));self.assertTrue(w.diagnostics_actions.isAncestorOf(w.report_bug_button))
+            self.assertTrue(w.diagnostics_actions.isAncestorOf(w.playtest_button));self.assertFalse(w.diagnostics_actions.isAncestorOf(w.knowledge_launch))
+            # Live displays are built into the Command deck, above the chat; the pop-out stays available.
+            self.assertIs(w.tabs.widget(0),w.deck_splitter);self.assertIs(w.deck_splitter.widget(0),w.live_panel)
+            self.assertTrue(w.deck_splitter.widget(1).isAncestorOf(w.output));self.assertIs(w.live_displays_button,w.live_panel.pop_out_button)
+            w.tabs.setCurrentIndex(3);self.assertIs(w.tabs.widget(3),w.diagnostics_page);self.assertIs(w.diagnostics_splitter.widget(0),w.diagnostics_log)
+            self.assertEqual(w.diagnostics_splitter.count(),2)
+            w.tabs.setCurrentIndex(0)
             self.assertGreaterEqual(w.diagnostics.minimumHeight(),260)
             self.assertIs(w.diagnostics_splitter.widget(1),w.diagnostics_actions)
             self.assertIsInstance(w.diagnostics_actions,QScrollArea)
@@ -367,7 +380,7 @@ class DesktopTests(unittest.TestCase):
 
             self.assertFalse(w.neural_enabled.isChecked())
             self.assertEqual(w.plan_args.text(),'')
-            self.assertEqual([w.tabs.tabText(i) for i in range(w.tabs.count())],['Command deck','Operations','Settings','Diagnostics','Planner','Dashboards','Voice Training'])
+            self.assertEqual([w.tabs.tabText(i) for i in range(w.tabs.count())],['Command deck','Operations','Settings','Diagnostics','Knowledge','Planner','Dashboards','Voice Training'])
             from sc_copilot.configuration_qt import ConfigurationEditor
             ed=ConfigurationEditor(w.kb,w);ed.port.setText('root');ed.add(False);ed.port.setText('child');ed.add(True)
             self.assertEqual(ed.manifest()[0]['children'][0]['port'],'child');ed.remove();self.assertEqual(ed.manifest()[0]['children'],[]);ed.close()
