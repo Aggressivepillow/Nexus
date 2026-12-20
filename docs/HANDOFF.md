@@ -37,6 +37,12 @@ with `GGML_VK_VISIBLE_DEVICES`. Settings > Hardware has the "AI on its own GPU" 
 
 ## Open work
 
+000. **Casual item value questions (owner request 2026-12-20, branch `claude/item-value-questions`, not yet live-tested).**
+    `item_value.py` answers "can I sell this?", "what's a P4-AR worth?", "where can I sell Quantanium?" (typed, or after
+    the wake word as a read-only voice shortcut via `copilot_voice.route`) from local data only: `uex_prices` stored in
+    Wiki item and ship records (newest patch only), and the commodity `market_cache` filled by knowledge sync. "It"/"this"
+    reuses the last item for 5 minutes (memory only); with none, Nexus asks for the name (telemetry has no held item).
+    Also `/item-value` and `/item-sell`. Item sell prices are sparse in UEX data; Wiki data can lag the live patch.
 000. **Public-release prep (2026-12-20, branch `claude/release-licence-audit`).** `scripts/licence_audit.py` audits the
     bundled dependency closure and writes `licenses/THIRD-PARTY-NOTICES.txt` (Windows build runs it before PyInstaller;
     `--strict` is the public-release gate and fails while phonemizer/espeakng-loader are bundled). The build now leaves
