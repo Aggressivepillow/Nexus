@@ -28,6 +28,23 @@ Nexus is laid out to sit on a monitor above or beside the game and be read with 
 - **Window placement** is saved when Nexus closes and restored next launch, including maximized state. If that monitor is no longer connected, Nexus opens on a connected screen instead of off-screen. On first launch it prefers a monitor above the primary (game) display.
 - Only the window rectangle, maximized flag and glance-view choice are stored, in `window.ini` in the data folder.
 
+### Live displays (Ctrl+L)
+
+**Live displays** (button or Ctrl+L) opens a separate window with four tabs, drawn in Nexus's own style:
+**Ship** (a plan view of your ship inside a compass ring that turns with your real heading, shield arcs per face,
+hull and shield bars, gear, lights, doors, boost and warning chips), **Quantum** (spool and calibration rings, then a
+tunnel with time and distance left, then an arrival flash), **Body** (a figure tinted by overall health, a heartbeat
+trace at the reported rate, condition tags such as low oxygen, too cold, hungry or intoxicated pointing at the body,
+and vitals) and **Status** (CrimeStat, armistice and jurisdiction, and the game's FPS, frame times, GPU, video memory,
+ping, packet loss and server FPS with short history lines). With **Switch tabs with activity** on, it jumps to the
+tab that fits when you start quantum travel, leave your seat, get downed, fly, fight, mine, salvage or scan; the
+badge and effects (mining beam, salvage beams, scan rings, combat reticle) change with the activity.
+What it cannot show: the game sends no pitch, roll or position, so climb angle and bank are estimates from vertical
+speed and turn rate and are labelled as such, and it reports overall health only, not injuries per body part.
+Performance needs the game's telemetry debug info (`server.game.telemetry.debug.displayinfo` in `user.cfg`).
+Mining, salvage and scanning are recognized from the seat's operator mode; the stream has no laser or rock data.
+Rendered offscreen in tests only; not yet checked in a live game.
+
 ## Running the AI on a second GPU
 
 If the game runs on one graphics card and Ollama on another (for example the game on an RX 9070 XT and the AI on an RX 6700 XT with 12 GB):

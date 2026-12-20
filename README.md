@@ -164,6 +164,21 @@ CRITICAL, NO SIGNAL) and large fixed tiles for shields, hull, fuel and warning l
 hides the tabs for an upper monitor, and Nexus reopens where you last closed it (falling back to a connected screen).
 Rendered offscreen in CI only; not yet checked on real multi-monitor Windows hardware.
 
+**Live displays** (button or Ctrl+L) opens a separate window with four tabs, drawn in Nexus's own style:
+**Ship** (a plan view of your ship inside a compass ring that turns with your real heading, shield arcs per face,
+hull and shield bars, gear, lights, doors, boost and warning chips), **Quantum** (spool and calibration rings, then a
+tunnel with time and distance left, then an arrival flash), **Body** (a figure tinted by overall health, a heartbeat
+trace at the reported rate, condition tags such as low oxygen, too cold, hungry or intoxicated pointing at the body,
+and vitals) and **Status** (CrimeStat, armistice and jurisdiction, and the game's FPS, frame times, GPU, video memory,
+ping, packet loss and server FPS with short history lines). With **Switch tabs with activity** on, it jumps to the
+tab that fits when you start quantum travel, leave your seat, get downed, fly, fight, mine, salvage or scan; the
+badge and effects (mining beam, salvage beams, scan rings, combat reticle) change with the activity.
+What it cannot show: the game sends no pitch, roll or position, so climb angle and bank are estimates from vertical
+speed and turn rate and are labelled as such, and it reports overall health only, not injuries per body part.
+Performance needs the game's telemetry debug info (`server.game.telemetry.debug.displayinfo` in `user.cfg`).
+Mining, salvage and scanning are recognized from the seat's operator mode; the stream has no laser or rock data.
+Rendered offscreen in tests only; not yet checked in a live game.
+
 ## Current scope and retired features
 
 This is a single-user build. These earlier features are retired from the supported app:

@@ -210,3 +210,4 @@ Proactive tips (Settings > Voice > Proactive co-pilot tips, Normal): connect tel
 Conversation layer: set a callsign, say "switch to SCM mode and power to shields", "undo that", "I just bought an ATLS for 75,600", mumble a name to hear "did you mean", then "good night" for the recap.
 Knowledge auto-update: with an empty data folder Nexus downloads the knowledge base in the background at launch (chat says so, Diagnostics lists categories) while voice still works; reopen and it says the knowledge base is up to date; untick the Diagnostics option and nothing is fetched.
 Glance tiles scale with width plus A-/A+ size steps; minor weapons/shields lights no longer raise CAUTION; events button explains when tracking is off (P11, P13, P25).
+Live displays (Ctrl+L): Ship compass/shields, Quantum spool+tunnel, Body health/conditions, Status CrimeStat+performance; tabs follow activity.
