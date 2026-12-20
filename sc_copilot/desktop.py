@@ -635,6 +635,10 @@ class Window(QWidget):
         diagnostics_page=QWidget();tabs.addTab(diagnostics_page,'Diagnostics');self.diagnostics_page=diagnostics_page
         diagnostics_layout=QVBoxLayout(diagnostics_page)
         self.diagnostics_splitter=QSplitter(Qt.Orientation.Vertical);self.diagnostics_splitter.setChildrenCollapsible(False);self.diagnostics_splitter.setHandleWidth(10)
+        # Owner request 2026-12-20: a total % complete while knowledge downloads or is checked.
+        self.knowledge_progress=QProgressBar();self.knowledge_progress.setRange(0,100);self.knowledge_progress.setTextVisible(True)
+        self.knowledge_progress.setAccessibleName('Knowledge download progress');self.knowledge_progress.hide()
+        diagnostics_layout.addWidget(self.knowledge_progress)
         diagnostics_layout.addWidget(self.diagnostics_splitter,1)
         self.diagnostics=BoundedOutput();self.diagnostics.setReadOnly(True);self.diagnostics.setMinimumHeight(300)
         self.diagnostics_splitter.addWidget(self.diagnostics)
@@ -996,7 +1000,8 @@ class Window(QWidget):
         observed=['']
         detail_offset=self.sync_number('detail_offset/'+target)
         detail_probe=self.knowledge_sync_settings.value('detail_probe/'+target,'no')=='yes'
-        self.diagnostics.appendPlainText(f'Automatic knowledge sync: acquiring {target} ({cursor+1}/{len(TARGETS)}). Existing data remains available after validation.')
+        self.diagnostics.appendPlainText(f'Automatic knowledge sync: acquiring {target} ({cursor+1}/{len(TARGETS)}, sync cycle {round(100*cursor/len(TARGETS))}% complete). Existing data remains available after validation.')
+        if self.knowledge_worker is None:self.show_knowledge_progress(100*cursor/len(TARGETS),f'Automatic knowledge sync, checking {target}')
         def work():
             def perform():
                 report,result_cursor[0]=step(self.kb,target,market_cursor,detail_offset=detail_offset,detail_probe=detail_probe,version_observed=lambda version:observed.__setitem__(0,version))
@@ -1029,12 +1034,20 @@ class Window(QWidget):
             self.knowledge_sync_settings.setValue('due',int(time.time())+60)
             self.knowledge_sync_settings.sync()
             self.diagnostics.appendPlainText(f'Automatic sync target {target}:\n'+report[:4000])
+            self.hide_knowledge_progress()
         worker=Worker(work)
         worker.done.connect(lambda text:None if self.closing else finished(text))
         def ended():
             self.knowledge_worker=None;worker.deleteLater()
         worker.finished.connect(ended);self.knowledge_worker=worker
         worker.start();return True
+    def show_knowledge_progress(self,value,caption='Knowledge download and check'):
+        """Diagnostics bar: caption plus total % complete; value None leaves the bar unchanged."""
+        if value is None or self.closing:return
+        self.knowledge_progress.setValue(max(0,min(100,int(value))))
+        self.knowledge_progress.setFormat(caption.replace('%','%%')+': total %p% complete');self.knowledge_progress.show()
+    def hide_knowledge_progress(self):
+        self.knowledge_progress.hide()
     def configure_knowledge_launch(self,enabled):
         self.knowledge_sync_settings.setValue('launch_update','yes' if enabled else 'no');self.knowledge_sync_settings.sync()
     def auto_knowledge(self):
@@ -1062,9 +1075,12 @@ class Window(QWidget):
         if self.closing:return
         line=str(line)[:300]
         if line.startswith('Updating knowledge base'):self.output.appendPlainText(line+' This runs in the background; Nexus stays usable.')
+        from .knowledge_autoupdate import total_percent
+        self.show_knowledge_progress(total_percent(line))
         self.diagnostics.appendPlainText(line)
     def auto_knowledge_done(self,result):
         if self.closing:return
+        self.hide_knowledge_progress()
         from . import knowledge_autoupdate
         saved=knowledge_autoupdate.records(result,time.time())
         for key,value in saved.items():self.knowledge_sync_settings.setValue(key,value)
@@ -1081,8 +1097,12 @@ class Window(QWidget):
                 QMessageBox.StandardButton.Yes|QMessageBox.StandardButton.No,QMessageBox.StandardButton.No)!=QMessageBox.StandardButton.Yes:return
         started=time.strftime('%H:%M')
         def progress(line):
-            if not self.closing:self.diagnostics.appendPlainText(line)
+            if self.closing:return
+            from .knowledge_autoupdate import total_percent
+            self.show_knowledge_progress(total_percent(line))
+            self.diagnostics.appendPlainText(line)
         def finished(report):
+            self.hide_knowledge_progress()
             if report.startswith('Operation failed:'):
                 report+=('\nNo knowledge was changed. Check that this PC can open https://api.star-citizen.wiki in a browser '
                          '(firewall, VPN or antivirus HTTPS filtering can block it), then try again.')
@@ -1090,6 +1110,7 @@ class Window(QWidget):
         self.diagnostics.setPlainText('')
         # Worker signals are queued to this thread, so the header below always precedes progress lines.
         if self.run_job(lambda report:coordinated(self.kb,lambda:acquire(self.kb,progress=report)),finished,progress=progress,label='Knowledge acquisition'):
+            self.show_knowledge_progress(0)
             self.diagnostics.setPlainText(f'Knowledge acquisition started at {started}. This usually takes 5–10 minutes; '
                                           'each category is listed below as it finishes. Other buttons stay disabled until it completes.')
     def show_setup(self):

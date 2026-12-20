@@ -5,7 +5,7 @@ arbitrary URL, model download, or game access is required.
 
 Coverage: ships, game locations, missions, every player-relevant item group
 (bucketed into items_TYPE categories), creatures and characters from the
-community wiki, and the full English Galactapedia (lore).
+community wiki, and the full English Galactapedia (lore), and crafting blueprints (recipes: ingredients, craft time, unlocking missions).
 """
 from .automatic_refresh import run as refresh
 from .wiki_refresh import discover_default_version, ITEM_GROUPS
@@ -13,9 +13,19 @@ from .provider_retry import RateLimited
 
 CORE_TARGETS = ('ships', 'locations', 'missions')
 ITEM_TARGETS = tuple('group:' + g for g in ITEM_GROUPS)
+BLUEPRINT_TARGETS = ('blueprints_index',)   # owner request 2026-12-20: crafting blueprints in the knowledge base
 ARCHIVE_TARGETS = ('lifeforms', 'galactapedia_index', 'lore')
-TARGETS = CORE_TARGETS + ITEM_TARGETS + ARCHIVE_TARGETS
+TARGETS = CORE_TARGETS + ITEM_TARGETS + BLUEPRINT_TARGETS + ARCHIVE_TARGETS
 ARCHIVES = frozenset(ARCHIVE_TARGETS)
+
+
+def percent(done, total):
+    """Whole-number share of the run finished, 0-100 (owner request 2026-12-20: a total % in Diagnostics)."""
+    return 100 if total <= 0 else max(0, min(100, round(100 * done / total)))
+
+
+def total_note(done, total):
+    return f' (total {percent(done, total)}% complete)'
 
 
 def update(kb, target, version):
@@ -26,6 +36,9 @@ def update(kb, target, version):
     if target == 'galactapedia_index':
         from .knowledge_sync import index_update
         return index_update(kb, target, '')
+    if target in BLUEPRINT_TARGETS:
+        from .knowledge_sync import index_update
+        return index_update(kb, target, version)
     if target == 'lore':
         from .lore import update as lore_update
         return lore_update(kb)
@@ -55,7 +68,7 @@ def acquire(kb, *, discover=discover_default_version, updater=update, progress=N
             lines.append('Stopped before ' + target + '; remaining targets deferred. Run again to continue.')
             report(lines[-1])
             break
-        report(f'[{index}/{len(targets)}] {target}: downloading…')
+        report(f'[{index}/{len(targets)}] {target}: downloading…' + total_note(index - 1, len(targets)))
         try:
             result = updater(kb, target, '' if target in ARCHIVES else version)
         except RateLimited:
@@ -69,7 +82,7 @@ def acquire(kb, *, discover=discover_default_version, updater=update, progress=N
         else:
             successes += 1
             lines.append(f'{target}: {result}')
-        report(f'[{index}/{len(targets)}] ' + lines[-1].splitlines()[0][:300])
+        report(f'[{index}/{len(targets)}] ' + lines[-1].splitlines()[0][:300] + total_note(index, len(targets)))
     with kb.connect() as db:
         counts = dict(db.execute('SELECT category, count(*) FROM records GROUP BY category'))
     lines.append(f'Completed {successes}/{len(targets)} targets; {failures} failed or deferred; '
@@ -78,6 +91,7 @@ def acquire(kb, *, discover=discover_default_version, updater=update, progress=N
         lines.append(f'{category}: {counts.get(category, 0)} local rows (all versions).')
     item_types = {k: v for k, v in counts.items() if k.startswith('items_')}
     lines.append(f'items: {sum(item_types.values())} local rows across {len(item_types)} item types (all versions).')
+    lines.append(f"blueprints: {counts.get('blueprints_index', 0)} local crafting blueprints (all versions).")
     lines.append(f"lore: {counts.get('galactapedia_details', 0)} Galactapedia articles with text; "
                  f"{counts.get('galactapedia_index', 0)} indexed.")
     lines.append('Community sources (Star Citizen Wiki API, starcitizen.tools) can lag a patch or omit entries; '

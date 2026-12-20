@@ -7,7 +7,10 @@ the parts that can have changed (owner request 2026-12-20: "update new info only
   last game-data update is older than GAME_STALE;
 - lore archive (creatures/NPCs, Galactapedia): when the last archive update is older than ARCHIVE_STALE (it does not
   follow game versions);
+- crafting blueprints (game data, owner request 2026-12-20): with the game data, and at once when none are stored yet,
+  so an install from before blueprints were added gets them on its next launch;
 - otherwise nothing but the one version request.
+Progress lines carry "(total N% complete)" for the Diagnostics progress bar (owner request 2026-12-20).
 Each category is still a validated, additive transaction that commits only added or changed rows (unchanged
 categories report "no changes"), so a failed category keeps its previous records. The Wiki API offers no
 "changed since" query that this code relies on, so a category that is due is downloaded whole and compared locally.
@@ -17,7 +20,7 @@ credentials, no user data sent. Stores only timestamps and the Wiki version stri
 import re
 import time
 
-from .bootstrap_knowledge import TARGETS, ARCHIVE_TARGETS
+from .bootstrap_knowledge import TARGETS, ARCHIVE_TARGETS, BLUEPRINT_TARGETS, total_note
 
 DAY = 24 * 3600
 GAME_STALE = 7 * DAY
@@ -26,6 +29,13 @@ CORE = ('ships', 'locations', 'missions')
 GAME = tuple(t for t in TARGETS if t not in ARCHIVE_TARGETS)
 ARCHIVE = ARCHIVE_TARGETS
 _COMPLETED = re.compile(r'Completed (\d+)/(\d+) targets; (\d+) failed')
+_TOTAL = re.compile(r'\(total (\d{1,3})% complete\)')
+
+
+def total_percent(line):
+    """The run's total % complete from a progress line, or None (drives the Diagnostics progress bar)."""
+    match = _TOTAL.search(str(line or ''))
+    return min(100, int(match.group(1))) if match else None
 
 
 def missing_core(kb):
@@ -36,12 +46,20 @@ def missing_core(kb):
     return [c for c in CORE if c not in have]
 
 
+def missing_extra(kb):
+    """Game-data targets added after first installs (blueprints) that have no local rows yet."""
+    with kb.connect() as db:
+        return tuple(t for t in BLUEPRINT_TARGETS
+                     if not db.execute('SELECT 1 FROM records WHERE category=? LIMIT 1', (t,)).fetchone())
+
+
 def _old(last, now, limit):
     return not 0 < last <= now or now - last >= limit
 
 
-def plan(missing, version, now, *, last=0, last_version='', archive_last=0):
-    """(targets, reason): which acquisition targets are due now; ((), '') when the local knowledge is current."""
+def plan(missing, version, now, *, last=0, last_version='', archive_last=0, extra=()):
+    """(targets, reason): which acquisition targets are due now; ((), '') when the local knowledge is current.
+    extra: targets with no local rows (missing_extra) that run even when the rest of the game data is current."""
     if missing:
         return TARGETS, 'missing ' + ', '.join(missing)
     parts, reasons = [], []
@@ -49,15 +67,22 @@ def plan(missing, version, now, *, last=0, last_version='', archive_last=0):
         parts.append(GAME); reasons.append(f'Wiki game version {version}' + (f', was {last_version}' if last_version else ''))
     elif _old(last, now, GAME_STALE):
         parts.append(GAME); reasons.append('game data over 7 days old')
+    else:
+        absent = tuple(t for t in extra if t in GAME)
+        if absent:
+            parts.append(absent); reasons.append('blueprints missing' if absent == BLUEPRINT_TARGETS else 'missing ' + ', '.join(absent))
     if _old(archive_last, now, ARCHIVE_STALE):
         parts.append(ARCHIVE); reasons.append('lore over 7 days old')
-    return tuple(t for part in parts for t in part), '; '.join(reasons)
+    chosen = {t for part in parts for t in part}
+    return tuple(t for t in TARGETS if t in chosen), '; '.join(reasons)
 
 
 def scope(targets):
-    """Which launch timestamps a successful run refreshes: game, archive or both."""
+    """Which launch timestamps a successful run refreshes: game, archive or both. A blueprints-only catch-up
+    (missing_extra) refreshes neither, so it does not postpone the next full game-data check."""
     chosen = set(targets)
-    return dict(game=bool(chosen & set(GAME)), archive=bool(chosen & set(ARCHIVE)))
+    return dict(game=bool(chosen & (set(GAME) - set(BLUEPRINT_TARGETS))), archive=bool(chosen & set(ARCHIVE)),
+                blueprints=bool(chosen & set(BLUEPRINT_TARGETS)))
 
 
 def completed(report):
@@ -81,15 +106,18 @@ def run(kb, *, last=0, last_version='', archive_last=0, now=None, cancel=None, p
     now = time.time() if now is None else now
     report = progress or (lambda line: None)
     missing = missing_core(kb)
+    extra = missing_extra(kb)
+    report('Checking the Star Citizen Wiki for a new game version…' + total_note(0, 1))
     try:
         version = discover()
     except (ValueError, OSError) as exc:
-        return dict(state='failed', version='', game=False, archive=False, report=(
+        return dict(state='failed', version='', game=False, archive=False, blueprints=False, report=(
             f'Knowledge update skipped: could not reach the Star Citizen Wiki ({type(exc).__name__}). '
             'Existing knowledge kept; Nexus tries again next launch.'))
-    targets, reason = plan(missing, version, now, last=last, last_version=last_version, archive_last=archive_last)
+    targets, reason = plan(missing, version, now, last=last, last_version=last_version, archive_last=archive_last, extra=extra)
     if not targets:
-        return dict(state='current', version=version, game=False, archive=False,
+        report(f'Knowledge base is current (Wiki game version {version}).' + total_note(1, 1))
+        return dict(state='current', version=version, game=False, archive=False, blueprints=False,
                     report=f'Knowledge base is current (Wiki game version {version}).')
     report(f'Updating knowledge base ({reason}): {len(targets)} of {len(TARGETS)} categories…')
     text = acquire(kb, discover=lambda: version, progress=report, cancel=cancel, targets=targets)
@@ -106,7 +134,9 @@ def run(kb, *, last=0, last_version='', archive_last=0, now=None, cancel=None, p
 
 
 def _parts(result):
-    return ' and '.join(n for n, on in (('game data', result.get('game')), ('lore', result.get('archive'))) if on) or 'knowledge'
+    return ' and '.join(n for n, on in (('game data', result.get('game')),
+                                        ('blueprints', result.get('blueprints') and not result.get('game')),
+                                        ('lore', result.get('archive'))) if on) or 'knowledge'
 
 
 def summary(result):

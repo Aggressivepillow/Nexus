@@ -47,7 +47,7 @@ def fetch_index(category,version='',*,opener=None,max_pages=200,pause=.25):
             # Metadata only, never replace original lore bodies or claim a patch for archival data.
             row={k:record[k] for k in (id_key,name_key,'slug','key','channel','category','series','created_at','web_url','rsi_url','api_url','link','tier','kind','density_g_per_cc','instability','resistance') if k in record}
             if category=='blueprints_index':
-                row.update({k:record[k] for k in ('output','ingredients','dismantle_returns','craft_time_seconds','missions','unlocking_missions','tiers','is_default') if k in record})
+                row.update({k:record[k] for k in ('output','ingredients','dismantle_returns','craft_time_seconds','missions','unlocking_missions','tiers','is_default','is_available_by_default','unlocking_missions_count') if k in record})
             row['provider']='Star Citizen Wiki API';row['api_url']=row.get('api_url') or url
             if versioned:
                 row['requested_version']=version
@@ -85,7 +85,7 @@ def merge_index(category,existing,incoming,version):
             # A missing relationship on a new observation is not evidence that
             # the old recipe is still valid. Keep historical scopes and undo
             # records, but withhold absent recipe fields from the active record.
-            for field in ('output','ingredients','dismantle_returns','craft_time_seconds','missions','unlocking_missions','tiers','is_default'):
+            for field in ('output','ingredients','dismantle_returns','craft_time_seconds','missions','unlocking_missions','tiers','is_default','is_available_by_default','unlocking_missions_count'):
                 if field in old and field not in row:updated[field]=None
         # Preserve historical version evidence, never call an untagged new observation confirmed.
         if versioned and 'version' not in row:
