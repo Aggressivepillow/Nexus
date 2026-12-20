@@ -4,7 +4,8 @@ Rules (owner decisions 2026-12-18 and 2026-12-19, CIG Developer Terms section 4 
 - Only actions that the running game lists in ListTriggerableActions. Since 2026-12-19 that includes combat,
   targeting and destructive ids (the owner unblocked them); they get the same single-use confirmation as the rest.
 - Each action starts from a deliberate player input (typed command, voice phrase or button). One input sends at
-  most one action. Since 2026-12-20 (owner decision) actions run straight from that input, except self-destruct
+  most one action, except that one sentence may name up to 3 (owner decision 2026-12-20, Window.send_chain: all or
+  nothing, each through the rate limits, never self-destruct). Since 2026-12-20 (owner decision) actions run straight from that input, except self-destruct
   (RISKY), which still needs a second, separate confirmation, as does anything the local model picked. The player can choose 'all' (always confirm) or 'never'
   in Settings (needs_confirmation). Proposals expire.
 - No loops, timers, macros, sequences or telemetry-driven triggers. The local model may only pick one id from the

@@ -1,0 +1,108 @@
+"""Conversation layer wired into the Qt window: notes, undo, multi-part commands, clarification and recap.
+
+Qt logic only: no microphone, speaker, game or model is used, so this does not stand in for live acceptance.
+"""
+import importlib.util
+import json
+import os
+import tempfile
+import time
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+
+def recognized(text, warnings=()):
+    return json.dumps({'text': text, 'warnings': list(warnings)})
+
+
+@unittest.skipUnless(importlib.util.find_spec('PySide6'), 'Qt not installed')
+class ConversationDesktopTests(unittest.TestCase):
+    def setUp(self):
+        os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
+        from PySide6.QtWidgets import QApplication
+        from sc_copilot import desktop
+        from sc_copilot.official_telemetry import Action
+        self.desktop = desktop
+        self.app = QApplication.instance() or QApplication([])
+        self.tmp = tempfile.TemporaryDirectory()
+        self.data = patch.object(desktop, 'DATA', Path(self.tmp.name)); self.data.start()
+        self.w = desktop.Window()
+        self.w.copilot_saved = [False] * 4
+        self.w.copilot_enabling = True
+        self.w.tray_wake.setChecked(True); self.w.followup_voice.setChecked(True)
+        self.w.copilot_enabling = False
+        self.w.background_wake_deadline = self.w.conversation_deadline = time.monotonic() + 600
+        self.w.action_catalog = tuple(Action(n, 'c', False) for n in (
+            'v_power_on', 'v_power_off', 'v_toggle_scm_mode', 'v_power_toggle_shields', 'v_self_destruct', 'v_lights'))
+        self.w.telemetry_passphrase = 'test-passphrase'
+        self.w.callsign.setText('Vega')
+        self.sent = []
+        def trigger(passphrase, action, hold):
+            self.sent.append(action); return 'OK', 'sent'
+        self.trigger = patch('sc_copilot.official_telemetry.trigger', side_effect=trigger); self.trigger.start()
+
+    def tearDown(self):
+        self.trigger.stop()
+        self.w.copilot_saved = None
+        if self.w.action_worker is not None: self.w.action_worker.wait(3000)
+        self.w.close(); self.app.processEvents()
+        self.data.stop(); self.tmp.cleanup()
+
+    def wait_for_actions(self):
+        worker = self.w.action_worker
+        if worker is not None: worker.wait(3000)
+        self.app.processEvents()
+
+    def test_multi_part_voice_command_sends_each_action_once(self):
+        w = self.w
+        with patch.object(w, 'speak') as spoken:
+            w.submit_background_voice('switch to SCM mode and put all the power into shields', origin='wake')
+        self.wait_for_actions()
+        self.assertEqual(self.sent, ['v_toggle_scm_mode', 'v_power_toggle_shields'])
+        self.assertTrue(spoken.call_args[0][0].startswith('Sending toggle scm mode and power toggle shields'))
+        self.assertEqual([name for _, name, _ in w.session_memory.actions], ['v_toggle_scm_mode', 'v_power_toggle_shields'])
+
+    def test_self_destruct_never_rides_in_a_chain(self):
+        w = self.w
+        reply = w.send_chain([a for a in w.action_catalog if a.name in ('v_lights', 'v_self_destruct')], 'voice')
+        self.assertIn('Nothing sent', reply)
+        self.wait_for_actions()
+        self.assertEqual(self.sent, [])
+
+    def test_undo_reverses_the_last_action(self):
+        w = self.w
+        with patch.object(w, 'speak'):
+            w.submit_background_voice('turn off the power', origin='wake')
+            self.wait_for_actions()
+            w.submit_background_voice('undo that', origin='wake')
+            self.wait_for_actions()
+        self.assertEqual(self.sent, ['v_power_off', 'v_power_on'])
+
+    def test_notes_reach_the_model_and_private_mode_forgets(self):
+        w = self.w
+        w.question.setText('I just bought an ATLS for 75,600'); w.ask()
+        self.assertIn('75,600 aUEC', w.output.toPlainText())
+        self.assertIn('atls for 75,600 aUEC', w.session_notes())
+        w.private_conversation.setChecked(True)
+        self.assertEqual(w.session_notes(), '')
+        self.assertEqual(w.session_memory.purchases, [])
+
+    def test_unclear_wake_speech_is_answered_out_loud(self):
+        w = self.w
+        with patch.object(w, 'speak') as spoken:
+            w.transcription_generation = w.transcript_gate.generation
+            w.background_capture = True; w.background_origin = 'wake'; w.wake_capture = True
+            w.transcript(recognized('melvet'))
+        self.assertIn('NATO', spoken.call_args[0][0])
+        self.assertEqual(w.session_memory.misheard, 1)
+
+    def test_good_night_recap_uses_the_callsign(self):
+        w = self.w
+        w.persona.setCurrentText('balanced')
+        w.session_memory.record_action('v_lights', 'voice')
+        with patch.object(w, 'speak') as spoken:
+            w.submit_background_voice('good night', origin='wake')
+        self.assertEqual(spoken.call_args[0][0], 'Good night, Vega. Tonight: 1 game action sent.')
+
+if __name__ == '__main__': unittest.main()

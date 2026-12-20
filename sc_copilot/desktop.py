@@ -1,6 +1,7 @@
 import sys
 import time
 import threading
+import sqlite3
 from PySide6.QtCore import QObject, QThread, Signal, Slot, QTimer, QProcess, Qt, QSettings, QUrl
 from PySide6.QtGui import QShortcut, QKeySequence, QTextCursor, QDesktopServices
 from PySide6.QtWidgets import (QApplication,QWidget,QVBoxLayout,QHBoxLayout,QBoxLayout,QGridLayout,QPlainTextEdit,QLineEdit,QPushButton,QLabel,QFileDialog,QInputDialog,QCheckBox,QTabWidget,QComboBox,QSpinBox,QFormLayout,QSystemTrayIcon,QMenu,QStyle,QMessageBox,QScrollArea,QTableWidget,QTableWidgetItem,QHeaderView,QSplitter,QSizePolicy,QProgressBar,QGroupBox)
@@ -205,6 +206,8 @@ class Window(QWidget):
         # Official CIG telemetry: passphrase in memory only, never saved or logged.
         from .game_actions import Gate,load_bindings
         self.telemetry_passphrase=None;self.action_gate=Gate();self.action_catalog=();self.action_worker=None;self.actions_auto_tried=False
+        from .session_memory import SessionMemory
+        self.session_memory=SessionMemory();self.clarify_words=None;self.voice_lines_state=None   # conversation layer: session only, in memory
         self.self_test_worker=None;self.whisper_worker=None;self.whisper_cancel=None
         self.action_bindings=load_bindings()
         self.live_timer=QTimer(self);self.live_timer.setInterval(1000);self.live_timer.timeout.connect(self.refresh_live_status)
@@ -526,6 +529,7 @@ class Window(QWidget):
         form=general_form
         profile=preferences(self.kb)
         self.persona=PageComboBox(); self.persona.addItems(list(PERSONAS)); self.persona.setCurrentText(profile.get('persona','balanced')); form.addRow('Personality',self.persona)
+        self.callsign=QLineEdit(profile.get('callsign',''));self.callsign.setMaxLength(24);self.callsign.setPlaceholderText('Optional, for example Vega');form.addRow('Your callsign (Nexus uses it now and then)',self.callsign)
         self.verbosity_fields={}
         for key,title in [('verbosity','Written AI verbosity'),('speech_verbosity','Spoken reply verbosity')]:
             field=PageComboBox();field.addItems(['low','medium','high']);field.setCurrentText(profile.get(key,'medium'))
@@ -654,6 +658,7 @@ class Window(QWidget):
         self.inference_tracking.setEnabled(not self.private_conversation.isChecked())
         self.inference_tracking.toggled.connect(self.inference_session.configure)
         self.private_conversation.toggled.connect(self.update_inference_privacy)
+        self.private_conversation.toggled.connect(lambda enabled: self.session_memory.forget() if enabled else None)
         self.private_conversation.toggled.connect(lambda enabled: self.mission_ledger.privacy_on() if enabled else None)
         from .achievements_qt import Awards
         self.awards = Awards(self, DATA/'achievements.sqlite3', achievement_button)
@@ -1613,6 +1618,92 @@ class Window(QWidget):
         if self.copilot_saved is None or self.closing or self.background_wake_active():return
         self.start_background_conversation()
 
+    def voice_lines(self):
+        """Personality phrasing for deterministic replies, following the Personality and callsign settings."""
+        from .persona_lines import Voice
+        style=self.persona.currentText();callsign=self.callsign.text().strip()
+        if self.voice_lines_state is None or (self.voice_lines_state.style,self.voice_lines_state.callsign)!=(style,callsign):
+            self.voice_lines_state=Voice(style,callsign)
+        return self.voice_lines_state
+
+    def conversation_words(self):
+        """Known names for "did you mean" suggestions: ships, places and the game's action list. Built once a session."""
+        if self.clarify_words is None:
+            from .clarify import vocabulary
+            names=[]
+            try:
+                with self.kb.connect() as db:
+                    names=[n for n, in db.execute("SELECT DISTINCT name FROM records WHERE category IN ('ships','vehicles','locations','shops','commodities') LIMIT 6000")]
+            except sqlite3.Error:names=[]
+            words=vocabulary(names+[a.name.replace('_',' ') for a in self.action_catalog])
+            if not names:return words   # retry after knowledge is loaded
+            self.clarify_words=words
+        return self.clarify_words
+
+    def session_notes(self):
+        return '' if self.private_conversation.isChecked() else self.session_memory.summary()
+
+    def conversation_command(self,text,origin):
+        """Conversation layer (conversation.handle). Returns (reply or None, text to run again or None)."""
+        from .conversation import handle
+        result=handle(self.session_memory,text,kb=self.kb,catalog=self.action_catalog,words=self.conversation_words(),
+                      voice=self.voice_lines(),private=self.private_conversation.isChecked(),profile_ship=preferences(self.kb).get('ship') or None)
+        if result is None:return None,None
+        kind,value=result
+        if kind=='reply':return value,None
+        if kind=='redo':return None,value
+        if kind=='actions':return self.send_chain(value,origin),None
+        if kind=='undo':
+            reply=self.propose_chat_action(value,origin)
+            return self.voice_lines().wrap(reply,'undo'),None
+        if kind=='fleet':
+            from .gameplay import hangar
+            try:hangar(self.kb,'add',[value,'Location not given'])
+            except (ValueError,sqlite3.Error) as exc:
+                self.session_memory.add_fleet(value)
+                return (f'I don\'t have exactly one ship called {value} in my records, so I didn\'t save it to your hangar. '
+                        'I\'ll remember it for this session.' if isinstance(exc,ValueError) else 'Could not save to the hangar ('+type(exc).__name__+').'),None
+            self.session_memory.add_fleet(value)
+            return f'Added the {value} to your saved hangar. Set its location with /hangar when you know it.',None
+        if kind=='recap':
+            from .session_log import spoken
+            current=self.session_tracker.current()
+            parts=[value,spoken(current) if current is not None else '',self.live_state.spoken_debrief()]
+            return self.voice_lines().goodnight(' '.join(p for p in parts if p)),None
+        return None,None
+
+    def send_chain(self,actions,origin):
+        """Up to three actions from one sentence (owner decision 2026-12-20). All or nothing: self-destruct, a model pick
+        or the 'always confirm' setting stops the chain before anything is sent; each send still passes the rate limits."""
+        from .game_actions import needs_confirmation
+        if not actions:return 'Nothing to send.'
+        if len(actions)==1:return self.propose_chat_action(actions[0],origin)
+        mode=self.action_confirm.currentData()
+        if any(needs_confirmation(a.name,mode,origin) for a in actions):
+            return ('Self-destruct can\'t be part of a multi-part command. Nothing sent; say it on its own.'
+                    if mode!='all' else 'Game actions are set to ask first, so I can only take them one at a time. Nothing sent.')
+        if self.action_worker is not None:return 'A game action request is still in progress. Nothing new sent.'
+        passphrase=self.telemetry_passphrase
+        if not passphrase:return 'Connect game telemetry first. Nothing sent.'
+        proposals=[]
+        for action in actions:
+            try:self.action_gate.propose(action,origin=origin);proposals.append(self.action_gate.confirm())
+            except (LookupError,TimeoutError,PermissionError,ValueError) as exc:
+                self.action_gate.cancel()
+                if not proposals:return str(exc)
+                break
+        for proposal in proposals:self.session_memory.record_action(proposal.action,proposal.origin)
+        from .official_telemetry import trigger
+        def work():
+            lines=[]
+            for proposal in proposals:
+                status,message=trigger(passphrase,proposal.action,proposal.hold_ms)
+                lines.append(('ERROR: ' if status=='ERROR' else '')+f'Game action {proposal.action}: {message}')
+            return ('ERROR\n' if any(l.startswith('ERROR: ') for l in lines) else '')+'\n'.join(lines)
+        self.start_action_worker(work,switch=False)
+        skipped=len(actions)-len(proposals)
+        return self.voice_lines().chain_sent([p.action for p in proposals])+(f' {skipped} more held back by the rate limit.' if skipped else '')
+
     def propose_chat_action(self,action,origin):
         try:proposal=self.action_gate.propose(action,origin=origin)
         except (PermissionError,ValueError) as exc:return str(exc)
@@ -1622,7 +1713,7 @@ class Window(QWidget):
         "confirm action". Either way one player request sends at most one action, through the same rate limits."""
         from .game_actions import needs_confirmation
         if needs_confirmation(proposal.action,self.action_confirm.currentData(),proposal.origin):return proposal.describe()
-        return self.send_pending_action(switch=False) or f'Sending {proposal.action}.'
+        return self.send_pending_action(switch=False) or self.voice_lines().action_sent(proposal.action)
 
     def model_action(self,text,provider,profile):
         """Worker thread: let the local model pick one listed action for an instruction the matcher missed."""
@@ -1687,6 +1778,7 @@ class Window(QWidget):
             self.action_gate.cancel();return 'Connect game telemetry first. Nothing sent.'
         try:proposal=self.action_gate.confirm()
         except (LookupError,TimeoutError,PermissionError) as exc:return str(exc)
+        self.session_memory.record_action(proposal.action,proposal.origin)
         from .official_telemetry import trigger
         def work():
             status,message=trigger(passphrase,proposal.action,proposal.hold_ms)
@@ -2478,6 +2570,7 @@ class Window(QWidget):
             from .game_input_policy import validate_mappings
             command_keys=validate_mappings({phrase:field.text() for phrase,field in self.voice_command_keys.items()},strict=True)
             save(self.settings_path,dict(voice_command_keys=command_keys,model=self.model.text().strip(),whisper_path=self.whisper_path.text().strip(),voice=self.voice.text().strip(),wake_phrase=self.wake_phrase.text().strip(),rate=self.rate.value(),volume=self.volume.value(),speak_replies=self.speak_replies.isChecked(),speak_alerts=self.speak_alerts.isChecked(),proactive_level=self.proactive_level.currentData(),copilot_on_launch=self.copilot_on_launch.isChecked(),action_confirm=self.action_confirm.currentData(),whisper_auto_download=self.whisper_auto.isChecked(),alerts=self.alerts.isChecked(),overlay_opacity=self.legacy_overlay_opacity,ui_font_size=self.ui_font_size.value(),piper_executable=self.piper_executable.text(),piper_model=self.piper_model.text(),kokoro_enabled=self.kokoro_enabled.isChecked(),kokoro_voice=self.kokoro_voice.currentData() or 'af_heart',endpoint_ms=self.endpoint_value(),**{'piper_'+name:field.text() for name,field in self.piper_personas.items()}))
+            preferences(self.kb,'callsign',self.callsign.text().strip())
             preferences(self.kb,'persona',self.persona.currentText()); preferences(self.kb,'performance',self.performance.currentText()); preferences(self.kb,'tools','on' if self.model_tools.isChecked() else 'off'); preferences(self.kb,'memory','on' if self.older_memory.isChecked() else 'off')
             for key,field in self.verbosity_fields.items():preferences(self.kb,key,field.currentText())
             for key,value in self.inference_preferences().items():preferences(self.kb,key,value)
@@ -3192,9 +3285,11 @@ class Window(QWidget):
             allowed=question_allowed(text,warnings,assisted=assisted) if origin=='followup' else background_allowed(text,warnings,assisted=assisted)
             # Co-pilot phrases ("tell me a rumor", "landing gear down", "status report") are not questions, so the strict
             # filter above drops them. They go to the deterministic local handlers instead; actions stay proposals.
-            if origin=='wake' and self.background_authorized(origin):
+            if origin in ('wake','followup') and self.background_authorized(origin):
                 from .copilot_voice import wake_command
-                if wake_command(text,warnings,catalog=self.action_catalog,bindings=self.action_bindings) is not None:
+                from .conversation import kind as conversation_kind
+                expected=origin=='followup' and not warnings and conversation_kind(self.session_memory,text,self.action_catalog)=='reply'
+                if expected or (origin=='wake' and wake_command(text,warnings,catalog=self.action_catalog,bindings=self.action_bindings,memory=self.session_memory) is not None):
                     self.background_pending=(text.strip(),origin);self.voice_status.setText('Wake phrase recognized; answering.');return
             if self.background_authorized(origin) and allowed:
                 self.background_pending=(text.strip(),origin);self.voice_status.setText('Background voice recognized; submitting after transcription.')
@@ -3207,6 +3302,8 @@ class Window(QWidget):
                 # The status line is overwritten when the listener re-arms, so the reason also goes to the output.
                 self.output.appendPlainText(f'Heard "{text.strip()[:120]}" but did not send it: {reason}. '
                                             'Ask a question ("how is my fuel?") or a co-pilot phrase ("status report", "tell me a rumor about Lorville").')
+                # Say so out loud instead of going quiet: suggest a close name or ask for NATO spelling.
+                if origin=='wake' and self.background_authorized(origin) and not assisted:self.ask_to_clarify(text,uncertain=bool(warnings))
             return
         if not self.isVisible():return
         if auto_allowed(text,self.question.text(),armed=auto,visible=True,busy=self.worker is not None):
@@ -3291,6 +3388,15 @@ class Window(QWidget):
         from .game_input_policy import preview, background_allowed
         from .voice_followup import question_allowed,reference
         previous=self.followup_capture_question;self.followup_capture_question=None
+        if not self.closing and self.background_authorized(origin):
+            # Replies to Nexus's own questions ("yes", NATO spelling, the ship it asked for) also arrive as follow-ups.
+            reply,redo=self.conversation_command(text,'voice')
+            if redo is not None and redo!=text:
+                self.output.appendPlainText('Voice command: '+text+' -> '+redo)
+                return self.submit_background_voice(redo,origin='wake' if self.background_authorized('wake') else origin)
+            if reply is not None:
+                self.output.appendPlainText('Voice command: '+text+'\n'+reply)
+                self.speak(reply,followup=self.session_memory.expects() and self.followup_voice.isChecked() and self.background_wake_active());return
         if origin=='followup' and not question_allowed(text):return
         if origin!='followup' and not self.closing and self.background_authorized(origin):
             action_reply=self.timed_reminder_command(text)
@@ -3299,7 +3405,7 @@ class Window(QWidget):
             if action_reply is None:
                 routed=self.copilot_route(text,'voice')
                 # Voice shortcuts map only to deterministic local commands (briefing, rumor, explore mode); no model call.
-                if routed is not None:action_reply=answer(routed[1],self.kb,None,self.current_context()) if routed[0]=='ask' else routed[1]
+                if routed is not None:action_reply=answer(routed[1],self.kb,None,self.current_context()) if routed[0]=='ask' else self.voice_lines().wrap(routed[1],'status')
             if action_reply is None and not self.action_catalog:
                 from .action_intent import instruction
                 if instruction(text) is not None:
@@ -3311,7 +3417,9 @@ class Window(QWidget):
         if self.worker is not None or self.question.text().strip() or not background_allowed(text,(),assisted=False):
             why=('another answer is still running' if self.worker is not None else 'there is a draft in the question box' if self.question.text().strip()
                  else 'it is not a question or a co-pilot command')
-            self.output.appendPlainText(f'Heard "{text.strip()[:120]}" but did not send it: {why}.');return
+            self.output.appendPlainText(f'Heard "{text.strip()[:120]}" but did not send it: {why}.')
+            if why.startswith('it is not'):self.ask_to_clarify(text)
+            return
         keys={phrase:field.text() for phrase,field in self.voice_command_keys.items()}
         result=self.hud_command(text) if origin!='followup' else None
         if result is None and origin!='followup':result=preview(text,keys)
@@ -3323,6 +3431,7 @@ class Window(QWidget):
         monitor=self.resource_monitor if self.resource_monitor_enabled.isChecked() else None
         private=self.private_conversation.isChecked()
         timings=None if private else self.inference_session
+        notes=self.session_notes()
         picked=[];metrics=[]
         import threading
         cancel=threading.Event();self.voice_cancel=cancel
@@ -3339,7 +3448,7 @@ class Window(QWidget):
             if action is not None:picked.append(action);return ''
             anchor=reference(self.kb,previous[0],text) if origin=='followup' and previous and 0<=time.monotonic()-previous[1]<=60 and not private and profile.get('private')!='on' else None
             return answer(text,self.kb,provider,context,**aware,resource_monitor=monitor,voice_followup=origin=='followup',voice_reference=anchor,inference_session=timings,
-                          cancel=cancel,spoken=True,on_text=lambda delta:feed.text.emit(delta,token),on_metrics=metrics.append)
+                          cancel=cancel,spoken=True,on_text=lambda delta:feed.text.emit(delta,token),on_metrics=metrics.append,session_notes=notes)
         generation=self.followup_generation
         def reply(value):
             from .voice_review import reply_for_speech
@@ -3359,6 +3468,12 @@ class Window(QWidget):
             self.speak(reply_for_speech(value,verbosity),followup=followup,followup_question=text if not self.private_conversation.isChecked() else None)
         if self.run_job(work,reply):self.output.appendPlainText('Background question: '+text)
         else:self.stream_sentences=None;self.stream_token+=1
+    def ask_to_clarify(self,text,uncertain=False):
+        """Spoken "did you mean" or NATO prompt for wake speech Nexus did not act on; the answer comes as a follow-up."""
+        from .conversation import clarify_question
+        question=self.voice_lines().wrap(clarify_question(self.session_memory,text,self.conversation_words(),uncertain),'clarify')
+        self.output.appendPlainText(question)
+        self.speak(question,followup=self.followup_voice.isChecked() and self.background_wake_active())
     def review_voice_text(self,text,*,token=None):
         token=self.transcript_gate.generation if token is None else token
         if not self.transcript_gate.current(token) or not self.isVisible():return False
@@ -3894,6 +4009,10 @@ class Window(QWidget):
         if not q: return
         from .game_input_policy import preview
         command_preview=self.timed_reminder_command(q)
+        if command_preview is None:
+            command_preview,redo=self.conversation_command(q,'typed')
+            if redo is not None and redo!=q:
+                self.output.appendPlainText('\nYou: '+q);self.question.setText(redo);return self.ask()
         if command_preview is None:command_preview=self.game_action_command(q,'typed')
         if command_preview is None:command_preview=self.chat_action(q,'typed')
         if command_preview is None:
@@ -3907,6 +4026,7 @@ class Window(QWidget):
         model=self.model.text().strip(); context=self.current_context();aware=self.situation_args()
         monitor=self.resource_monitor if self.resource_monitor_enabled.isChecked() else None
         timings=None if self.private_conversation.isChecked() else self.inference_session
+        notes=self.session_notes()
         from threading import Event
         cancel=Event()
         self.generation_chars=0
@@ -3917,7 +4037,7 @@ class Window(QWidget):
             provider=Ollama(model,profile.get('performance','light'))
             action=self.model_action(q,provider,profile)
             if action is not None:picked.append(action);return ''
-            return answer(q,self.kb,provider,context,**aware,resource_monitor=monitor,inference_session=timings,cancel=cancel,progress=progress)
+            return answer(q,self.kb,provider,context,**aware,resource_monitor=monitor,inference_session=timings,cancel=cancel,progress=progress,session_notes=notes)
         def finished(text):
             self.generation_timer.stop()
             self.generation_cancel=None

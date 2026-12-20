@@ -72,7 +72,9 @@ for conversation (no paid AI API), and deterministic offline advisors that work 
 - **Co-pilot mode:** one switch for hands-free play (wake word, spoken replies and alerts). Ask "status report",
   "how's my fuel", "where am I", "am I wanted", "turn on the lights", "what should I do next", "tell me a rumor" or
   "session recap". Status answers come straight from live telemetry, not the AI. If Nexus hears you but drops what you
-  said, the output says why. Alerts are spoken while it waits for the wake phrase, and the game's action list loads
+  said, the output says why and Nexus asks out loud ("did you mean...", NATO spelling). Set a callsign; say "switch to SCM mode and
+  power to shields" (up to 3 actions), "undo that", "I just bought an ATLS for 75,600" or "good night" for a recap. See
+  [Conversation, memory and personality](docs/USER-GUIDE.md#conversation-memory-and-personality). Alerts are spoken while it waits for the wake phrase, and the game's action list loads
   when telemetry connects. Every AI answer also knows your
   ship, location, law status, contract and hangar without being told, and ends with a heads-up for anything urgent. See the
   [User guide](docs/USER-GUIDE.md#co-pilot-mode-hands-free).

@@ -102,7 +102,7 @@ These are enforced by `scripts/source_security.py`, tests, or `docs/THREAT-MODEL
   `sc_copilot/official_telemetry.py` with module constant `TARGET='127.0.0.1:2942'` (checked by `source_security.py`). No `subprocess(..., shell=True)`. No `verify=False`.
 - **No game input except official actions the player asks for.** The app never sends keystrokes, never reads game memory and
   never injects overlays (`game_input_policy.py` is recognition only). The only path to the game is
-  `game_actions.Gate` -> `official_telemetry.trigger`: at most one action per explicit user request, only actions the game
+  `game_actions.Gate` -> `official_telemetry.trigger`: at most one action per explicit user request (owner decision 2026-12-20: one sentence may name up to 3, `conversation.parts` / `Window.send_chain`, all or nothing, never self-destruct), only actions the game
   lists (combat/targeting/destructive ids allowed since 2026-12-19), client rate limits. Since 2026-12-20 (owner decision)
   requests run without a second confirmation except self-destruct (`game_actions.RISKY`, `needs_confirmation`, setting
   `action_confirm`); uncertain speech never sends an action. Never call
