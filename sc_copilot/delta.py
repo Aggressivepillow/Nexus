@@ -2,9 +2,13 @@
 import hashlib
 import json
 import re
+import threading
 from pathlib import Path
 
 LIMIT = 64 * 1024 * 1024
+# One knowledge write at a time in this process (parallel downloads in bootstrap_knowledge.acquire). Reentrant so a
+# caller can hold it across its own baseline read and apply (knowledge_sync.group_update).
+APPLY_LOCK = threading.RLock()
 
 
 def fingerprint(db, category):
@@ -59,7 +63,7 @@ def preview_delta(kb,path,checksum):
 
 def apply_delta(kb, path, checksum, *, precommit=None, preflight=None):
     prepared=read_delta(path,checksum)
-    with kb.connect() as db:
+    with APPLY_LOCK, kb.connect() as db:
         db.execute('BEGIN IMMEDIATE')
         for category,(base,rows) in prepared.items():
             if fingerprint(db,category)!=base: raise ValueError('Baseline mismatch for '+category+'; no changes applied.')

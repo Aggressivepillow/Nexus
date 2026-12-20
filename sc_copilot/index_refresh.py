@@ -12,7 +12,7 @@ INDEXES={'commodities_index':('commodities',True,'uuid','name'),
          'comm_links_index':('comm-links',False,'id','title')}
 
 
-def fetch_index(category,version='',*,opener=None,max_pages=200,pause=.25):
+def fetch_index(category,version='',*,opener=None,max_pages=200,pause=.1):
     if category not in INDEXES:raise ValueError('Choose a supported index category.')
     endpoint,versioned,id_key,name_key=INDEXES[category]
     if versioned and not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9.\-]{0,79}',version):raise ValueError('Exact requested game version required.')

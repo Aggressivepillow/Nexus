@@ -51,3 +51,21 @@ class ProviderRetryTests(unittest.TestCase):
             fetch.assert_called_once_with('Gold')
             self.assertIn('remaining requests deferred',report)
             self.assertIn('0/2 commodities refreshed',report)
+
+
+class WikiPaceTests(unittest.TestCase):
+    """Parallel knowledge downloads: Wiki API requests start at least PACE apart across threads."""
+    def test_wiki_requests_are_spaced_and_other_hosts_are_not(self):
+        from urllib.request import Request
+        from sc_copilot import provider_retry as pr
+        waits=[];clock=[100.0]
+        pr._next_start[0]=0.0;self.addCleanup(pr._next_start.__setitem__,0,0.0)
+        wiki=Request('https://api.star-citizen.wiki/api/items')
+        self.assertEqual(pr.pace(wiki,sleep=waits.append,clock=lambda:clock[0]),0)
+        self.assertAlmostEqual(pr.pace(wiki,sleep=waits.append,clock=lambda:clock[0]),pr.PACE)
+        self.assertAlmostEqual(pr.pace(wiki,sleep=waits.append,clock=lambda:clock[0]),2*pr.PACE)
+        self.assertEqual(pr.pace(Request('https://api.uexcorp.uk/x'),sleep=waits.append,clock=lambda:clock[0]),0)
+        self.assertEqual(len(waits),2)
+        clock[0]=200.0
+        self.assertEqual(pr.pace(wiki,sleep=waits.append,clock=lambda:clock[0]),0)
+        self.assertLessEqual(pr.PACE*10,1.0001)   # never more than 10 Wiki requests a second

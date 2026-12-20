@@ -1,5 +1,6 @@
 """Retry only transient failures of existing public GET requests."""
 import errno
+import threading
 import time
 from datetime import timezone
 from email.utils import parsedate_to_datetime
@@ -9,6 +10,21 @@ class RateLimited(OSError):
     """Provider requires a later attempt; do not continue this batch."""
 
 TRANSIENT={errno.ECONNRESET,errno.ECONNABORTED,errno.ETIMEDOUT,errno.ECONNREFUSED}
+
+# Requests to the Star Citizen Wiki API start at least PACE seconds apart across every thread of this process, so
+# parallel knowledge downloads stay at or under 10 requests a second however fast pages (or cached 304s) come back.
+PACE=0.1
+PACED_HOSTS=('https://api.star-citizen.wiki/',)
+_pace_lock=threading.Lock()
+_next_start=[0.0]
+
+def pace(request,*,sleep=time.sleep,clock=time.monotonic):
+    if not getattr(request,'full_url','').startswith(PACED_HOSTS):return 0.0
+    with _pace_lock:
+        now=clock();start=max(now,_next_start[0]);_next_start[0]=start+PACE
+    wait=start-now
+    if wait>0:sleep(wait)
+    return wait
 
 def delay(header,default,now):
     if header is None:return default
@@ -35,6 +51,7 @@ class RetryBudget:
         retries=0
         while True:
             check(request,self.clock())
+            pace(request)
             try:
                 with opener.open(request,timeout=timeout) as response:
                     if getattr(response,'status',None)==304:

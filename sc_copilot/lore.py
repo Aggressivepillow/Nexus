@@ -31,7 +31,7 @@ MAX_ROWS = 20_000
 RIGHTS = 'Galactapedia text (c) Cloud Imperium; cached locally for personal reference.'
 
 
-def fetch_all(*, opener=None, max_pages=200, pause=.25, page_size=100):
+def fetch_all(*, opener=None, max_pages=200, pause=.1, page_size=100):
     """Return every Galactapedia article with English text, or raise; never a partial list."""
     if type(page_size) is not int or not 1 <= page_size <= 200:
         raise ValueError('Invalid page size.')
