@@ -90,6 +90,7 @@ class PackagingTests(unittest.TestCase):
         yml=(ROOT/'.github/workflows/windows.yml').read_text(encoding='utf-8')
         self.assertIn('scripts/licence_audit.py --strict --notices dist/licenses/THIRD-PARTY-NOTICES.txt',yml)
         self.assertIn('--exclude-module av',yml);self.assertIn("'cudnn*.dll'",yml)
+        self.assertIn("'av.libs'",yml);self.assertNotIn("'avcodec*.dll'",yml)  # Qt Multimedia's own LGPL FFmpeg is allowed
         for gone in ('kokoro_onnx','phonemizer','espeakng_loader'):self.assertNotIn('--collect-all '+gone,yml)
         self.assertEqual(la.ACCEPTED,{})
         self.assertLess(yml.index('licence_audit.py'),yml.index('pyinstaller --noconfirm'))

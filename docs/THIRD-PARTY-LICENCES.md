@@ -30,7 +30,7 @@ Developer Terms and Licence*. Relevant to a public release:
 
 | Component | Licence | Status |
 |---|---|---|
-| PySide6 / Qt 6, shiboken6 | LGPL-3.0 (chosen from LGPL/GPL options) | OK: separate DLLs (replaceable), LGPL and GPL texts shipped, Qt source link in notices |
+| PySide6 / Qt 6, shiboken6 (Qt Multimedia includes Qt's own LGPL FFmpeg DLLs) | LGPL-3.0 (chosen from LGPL/GPL options) | OK: separate DLLs (replaceable), LGPL and GPL texts shipped, Qt source link in notices |
 | grpcio, protobuf, numpy, onnxruntime, ctranslate2, faster-whisper, sounddevice (PortAudio), tokenizers, huggingface_hub and the rest | MIT / BSD / Apache-2.0 / PSF | OK: texts in notices |
 | tqdm | MPL-2.0 AND MIT | OK unmodified: text in notices |
 | Python runtime | PSF-2.0 | OK: its LICENSE.txt in notices |
