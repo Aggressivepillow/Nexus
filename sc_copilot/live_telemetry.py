@@ -206,6 +206,15 @@ class LiveState:
         with self.lock:
             return self.event_tracker.report(time.monotonic() if now is None else now) if self.event_tracker is not None else 'Gameplay event tracking not enabled for this session.'
 
+    def gameplay_events_enabled(self):
+        with self.lock:return self.event_tracker is not None
+
+    def enable_gameplay_events(self):
+        """Start event tracking mid-connection (the Review button offers this when the box was not ticked)."""
+        from .gameplay_events import Tracker as EventTracker
+        with self.lock:
+            if self.event_tracker is None:self.event_tracker=EventTracker()
+
     def clear_gameplay_events(self):
         with self.lock:
             if self.event_tracker is not None:self.event_tracker.clear()

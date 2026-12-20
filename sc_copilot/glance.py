@@ -16,6 +16,8 @@ TILES=(('shield_pct','Shields'),('hull_pct','Hull'),('hydrogen_fuel_pct','H2 fue
 DEFAULT_LIMITS={**THRESHOLDS,'hydrogen_fuel_pct':FUEL_LOW,'quantum_fuel_pct':FUEL_LOW}
 URGENT_LIGHTS=frozenset(('hit','missile','proximity'))   # incoming-fire and collision lights are always critical
 MAX_LIGHTS=4
+# Glance view text size: scales with the window width, times the user's size step (Smaller/Larger, window.ini).
+SCALES=(0.75,1.0,1.25,1.5,1.75,2.0)
 
 
 @dataclass(frozen=True)
@@ -66,6 +68,22 @@ def lit(values):
     return tuple(out)
 
 
+def text_sizes(width,large,scale=1.0):
+    """Pixel sizes (value, label, word, banner) for the tiles. Normal view stays fixed; glance view grows with the
+    window width (about 4.5% of it, 44 to 110 px) and the user's size step, capped at 200 px."""
+    scale=scale if type(scale) in (int,float) and SCALES[0]<=scale<=SCALES[-1] else 1.0
+    if not large:return {'value':30,'label':15,'word':13,'banner':18}
+    width=width if type(width) is int and width>0 else 0
+    value=max(24,min(200,round(max(44,min(110,width*0.045))*scale)))
+    return {'value':value,'label':max(13,value//2),'word':max(13,value//3),'banner':max(22,value//2)}
+
+
+def step_scale(scale,direction):
+    """Next size step up (direction>0) or down, staying inside SCALES."""
+    index=SCALES.index(scale) if scale in SCALES else SCALES.index(1.0)
+    return SCALES[max(0,min(len(SCALES)-1,index+(1 if direction>0 else -1)))]
+
+
 def readout(status,values,fresh,limits=None):
     """Build the readout from `LiveState.snapshot()`; `limits` are the user's HUD warning limits."""
     limits=DEFAULT_LIMITS if limits is None else limits
@@ -83,9 +101,14 @@ def readout(status,values,fresh,limits=None):
         value=values.get(key)
         tiles.append(Tile(key,label,f'{value:.0f}%',percent_level(key,value,limits)) if number(value) else Tile(key,label,'—','off'))
     warnings=lit(values)
-    level=worst([t.level for t in tiles if t.level!='off']+[lvl for _,lvl in warnings])
+    # P25: in play-test the game lit minor (amber) shields and weapons lamps with shields at 100%, which turned the
+    # banner CAUTION. A minor weapons light, or a minor shields light while the shield percentage is fine, now stays on
+    # the lights tile as a note but no longer raises the banner. Other minor lights and all major lights still do.
+    shields_ok=any(t.key=='shield_pct' and t.level=='ok' for t in tiles)
+    note=lambda name,lvl:lvl=='caution' and (name=='weapons' or name=='shields' and shields_ok)
+    level=worst([t.level for t in tiles if t.level!='off']+[lvl for name,lvl in warnings if not note(name,lvl)])
     alerts=[f'{t.label} {t.value}' for t in tiles if t.level in ('caution','critical')]
-    alerts+=[name.replace('_',' ').upper() for name,_ in warnings[:MAX_LIGHTS]]
+    alerts+=[name.replace('_',' ').upper()+(' light (minor)' if lvl=='caution' else ' light') for name,lvl in warnings[:MAX_LIGHTS]]
     if len(warnings)>MAX_LIGHTS:alerts.append(f'+{len(warnings)-MAX_LIGHTS} more')
     headline=ship+'  ·  '+(', '.join(alerts) if alerts else 'all monitored systems nominal')   # the badge carries the level word
     return Readout(level,headline,ship,tuple(tiles),warnings)

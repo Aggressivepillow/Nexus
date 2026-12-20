@@ -64,3 +64,6 @@ class GameplayEventTests(unittest.TestCase):
         state.update({},1,events=tuple(LABELS))
         self.assertFalse(state.drain_gameplay_events(1))
         self.assertIn('not enabled',state.review_gameplay_events(1))
+        self.assertFalse(state.gameplay_events_enabled());state.enable_gameplay_events();self.assertTrue(state.gameplay_events_enabled())
+        tracker=state.event_tracker;state.enable_gameplay_events();self.assertIs(state.event_tracker,tracker)
+        self.assertNotIn('not enabled',state.review_gameplay_events(1))

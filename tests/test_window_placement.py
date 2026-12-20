@@ -75,4 +75,34 @@ class WindowPersistenceTests(unittest.TestCase):
             w.stop_live_telemetry();self.assertEqual(w.glance.badge.text(),'OFF')
             w.close();app.processEvents()
 
+    def test_glance_size_steps_are_remembered(self):
+        os.environ.setdefault('QT_QPA_PLATFORM','offscreen')
+        from PySide6.QtWidgets import QApplication
+        from sc_copilot import desktop
+        app=QApplication.instance() or QApplication([])
+        with tempfile.TemporaryDirectory() as d, patch.object(desktop,'DATA',Path(d)):
+            w=desktop.Window()
+            self.assertFalse(w.glance_larger.isVisibleTo(w));w.set_glance_view(True);self.assertTrue(w.glance_larger.isVisibleTo(w))
+            w.step_glance_size(1);w.step_glance_size(1);self.assertEqual(w.glance.scale,1.5);w.window_settings.sync()
+            w.close();app.processEvents()
+            again=desktop.Window();self.assertEqual(again.glance.scale,1.5)
+            again.window_settings.setValue('glance_scale','99');again.restore_window_placement();self.assertEqual(again.glance.scale,1.5)
+            again.close();app.processEvents()
+
+    def test_review_events_explains_when_tracking_is_off(self):
+        # P11: the button jumped to the Command deck with "not enabled"; now it explains on Operations and turns tracking on.
+        os.environ.setdefault('QT_QPA_PLATFORM','offscreen')
+        from PySide6.QtWidgets import QApplication
+        from sc_copilot import desktop
+        app=QApplication.instance() or QApplication([])
+        with tempfile.TemporaryDirectory() as d, patch.object(desktop,'DATA',Path(d)):
+            w=desktop.Window();w.tabs.setCurrentIndex(1)
+            w.review_gameplay_events()
+            self.assertEqual(w.tabs.currentIndex(),1);self.assertTrue(w.gameplay_events.isChecked());self.assertIn('connect official game telemetry',w.live_status.text())
+            w.live_worker=object()   # stands in for a running connection
+            w.review_gameplay_events();self.assertTrue(w.live_state.gameplay_events_enabled());self.assertIn('It is on now',w.live_status.text())
+            w.live_worker=None;w.review_gameplay_events()
+            self.assertEqual(w.tabs.currentIndex(),0);self.assertIn('gameplay event receipts',w.output.toPlainText())
+            w.close();app.processEvents()
+
 if __name__=='__main__':unittest.main()
