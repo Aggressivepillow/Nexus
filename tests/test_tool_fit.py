@@ -5,7 +5,7 @@ import unittest
 from importlib.util import find_spec
 from pathlib import Path
 from sc_copilot.core import Knowledge
-from sc_copilot.tool_fit import Catalog,Fits,beam_color,clean,describe,modifier_text,mounts,number,part,resolve
+from sc_copilot.tool_fit import Catalog,Fits,beam_color,clean,describe,gadget_text,modifier_text,mounts,number,part,resolve
 
 ARBOR={'name':'Arbor MH1 Mining Laser','type':'WeaponMining','size':1,'mining_laser':{'laser_power':{'min':117,'max':2340},
        'optimal_range':60,'maximum_range':180,'extraction_throughput':1850,'module_slots':1,
@@ -19,6 +19,11 @@ FOCUS={'name':'Focus III Module','type':'MiningModifier','mining_modifier':{'typ
 BALER={'name':'Baler Salvage Head','type':'SalvageHead','size':2,'vehicle_weapon':{'range':150}}
 CINCH={'name':'Cinch Scraper Module','type':'SalvageModifier','weapon_modifier':{'salvage':{'salvage_speed_multiplier':0.6,'radius_multiplier':1.5,'extraction_efficiency':1}}}
 ABRADE={'name':'Abrade Scraper Module','type':'SalvageModifier','weapon_modifier':{'salvage':{'salvage_speed_multiplier':0.15,'radius_multiplier':3.5,'extraction_efficiency':0.9}}}
+BOREMAX={'name':'BoreMax','type':'Gadget','classification':'Mining.Gadget','size':2,'mining_modifier':{'type':'Passive','item_type':'Gadget',
+         'modifier_map':{'resistance':10,'laser_instability':-70,'cluster_factor':30}}}
+OPTIMAX={'name':'OptiMax','type':'Gadget','classification':'Mining.Gadget','mining_modifier':{'type':'Passive','item_type':'Gadget',
+         'modifier_map':{'resistance':-25,'optimal_charge_window_size':-30,'cluster_factor':60}}}
+PAWN={'name':'Origin White Pawn','type':'Gadget','classification':None}   # The Wiki's Gadget type also holds chess pieces.
 DURUS={'name':'Durus Tractor Beam','type':'TractorBeam','size':1,'tractor_beam':{'range':{'max':75,'full_strength_distance':45},'force':{'max':500000}}}
 
 def slot(name,kind,equipped=None):
@@ -41,7 +46,7 @@ def knowledge(root):
     kb=Knowledge(Path(root)/'kb.sqlite')
     with kb.connect() as db:
         for row in (PROSPECTOR,VULTURE):db.execute('INSERT INTO records VALUES (?,?,?,?,?)',('ships',row['name'],json.dumps(row),'fixture','v1'))
-        for row in (ARBOR,HELIX,SURGE,FOCUS,BALER,CINCH,ABRADE,DURUS,{'name':'Arbor MH1 Mining Laser','type':'WeaponMining'}):
+        for row in (ARBOR,HELIX,SURGE,FOCUS,BALER,CINCH,ABRADE,DURUS,BOREMAX,OPTIMAX,PAWN,{'name':'BoreMax','type':'Gadget'},{'name':'Arbor MH1 Mining Laser','type':'WeaponMining'}):
             db.execute('INSERT INTO records VALUES (?,?,?,?,?)',('items_'+row['type'],row['name'],json.dumps(row),'fixture','v1'))
         db.execute('INSERT INTO records VALUES (?,?,?,?,?)',('items_WeaponMining','bad','not json','fixture','v1'))
     return kb
@@ -118,6 +123,28 @@ class ResolveTests(unittest.TestCase):
 
 
 @unittest.skipUnless(find_spec('PySide6'),'PySide6 not installed')
+class GadgetTests(unittest.TestCase):
+    def setUp(self):
+        self.dir=tempfile.TemporaryDirectory();self.kb=knowledge(self.dir.name);self.catalog=Catalog(self.kb)
+    def tearDown(self):self.dir.cleanup()
+
+    def test_catalog_lists_only_mining_gadgets(self):
+        gadgets=self.catalog.gadgets()
+        self.assertEqual([g.name for g in gadgets],['BoreMax','OptiMax'])   # chess piece dropped, thin duplicate merged
+        self.assertEqual(gadgets[0].modifiers,{'resistance':10,'laser_instability':-70,'cluster_factor':30})
+        self.assertIsNone(part('Gadget',PAWN));self.assertEqual(Catalog(None).gadgets(),[])
+        self.assertEqual(gadget_text(gadgets[0]),'BoreMax: Clustering +30%, Instability -70%, Resistance +10%')
+
+    def test_gadget_adds_to_mining_laser_only(self):
+        laser,tractor=resolve(self.catalog,PROSPECTOR);bore=self.catalog.gadgets()[0]
+        self.assertEqual(laser.combined(bore)['modifiers'],{'resistance':35,'laser_instability':-105,'optimal_charge_window_size':40,'inert_materials':-30,'cluster_factor':30})
+        self.assertEqual(laser.combined(bore)['power_max'],laser.combined()['power_max'])   # gadgets do not change laser power
+        self.assertNotIn('cluster_factor',laser.combined()['modifiers'])
+        self.assertEqual(tractor.combined(bore),tractor.combined())
+        self.assertEqual(resolve(self.catalog,VULTURE)[0].combined(bore),{'modifiers':{}})
+        self.assertEqual(describe([laser],bore)[-1],'Gadget on the rock: '+gadget_text(bore))
+
+
 class QtTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -147,6 +174,17 @@ class QtTests(unittest.TestCase):
         w=self.window({'ship_class':'MISC_Prospector','operator_mode':'mining'});w.tick()
         self.assertIsNotNone(w.views['tools'].beam());self.assertEqual(w.views['ship'].beam,None)   # Set on the next frame.
         w.tick();self.assertIsNotNone(w.views['ship'].beam)
+
+    def test_gadget_picker(self):
+        w=self.window({'ship_class':'MISC_Prospector','operator_mode':'mining','speed_raw':1.0});w.tick();tools=w.views['tools']
+        w.tabs.setCurrentIndex(4);w.tick();tools.grab()
+        box=tools.gadget_box;self.assertEqual([box.itemText(i) for i in range(box.count())],['No gadget','BoreMax','OptiMax'])
+        self.assertTrue(tools.mining());box.setCurrentIndex(box.findData('OptiMax'));self.assertEqual(tools.gadget.name,'OptiMax')
+        self.assertFalse(tools.grab().toImage().isNull())
+        tools.refresh({'ship_class':'MISC_Prospector'},force=True);self.assertEqual(tools.gadget.name,'OptiMax')   # pick survives a refresh
+        box.setCurrentIndex(0);self.assertIsNone(tools.gadget);w.close()
+        w=self.window({'ship_class':'DRAK_Vulture','operator_mode':'salvage','speed_raw':1.0});w.tick();w.tabs.setCurrentIndex(4);w.tick()
+        w.views['tools'].grab();self.assertFalse(w.views['tools'].mining());self.assertTrue(w.views['tools'].gadget_box.isHidden());w.close()
 
     def test_ship_without_tools_and_no_kb(self):
         from sc_copilot.tool_fit_qt import ToolsView,ship_record

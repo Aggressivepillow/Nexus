@@ -1,6 +1,7 @@
 """Bounded crafting reference from version-scoped public blueprint records."""
 import json
 import math
+import sqlite3
 from .exploration import label,patch
 from .location_intelligence import name,text
 
@@ -57,6 +58,22 @@ def newest_version(kb,item):
         row=db.execute("SELECT version FROM records WHERE category='blueprints_index' AND lower(name)=lower(?) AND version NOT IN ('','Unknown') ORDER BY rowid DESC LIMIT 1",(item,)).fetchone()
     return row[0] if row else None
 
+def unlock_lines(kb,version,r):
+    """'Unlocked by:' lines: each mission with its reward type, faction, standing, systems and drop chance."""
+    from .blueprint_unlocks import line,missions_by_id
+    values=r.get('unlocking_missions');count=r.get('unlocking_missions_count')
+    if isinstance(values,list) and values:
+        try:missions=missions_by_id(kb,version)
+        except (sqlite3.Error,ValueError):missions={}   # Faction details are extra; a damaged missions table must not hide the unlocks.
+        out=[f'Unlocked by {len(values)} mission'+('s' if len(values)!=1 else '')+' (Star Citizen Wiki, from game files):']
+        out.extend('  '+line(v,missions) for v in values[:20])
+        if len(values)>20:out.append(f'  …and {len(values)-20} more.')
+        return out
+    if r.get('is_available_by_default') is True:return ['Unlocked by: available by default, no mission needed.']
+    if isinstance(values,list) or count==0:return ['Unlocked by: no unlocking mission recorded.']
+    if type(count) is int and count>0:return [f'Unlocked by: {count} mission'+('s' if count!=1 else '')+' (names not downloaded yet; refresh knowledge).']
+    return ['Unlocked by: not recorded or unknown.']
+
 def report(kb,version,item=None):
     """report(kb, version, item), or report(kb, item) for the newest stored game version of that blueprint."""
     if item is None:
@@ -69,12 +86,13 @@ def report(kb,version,item=None):
         t=r.get('craft_time_seconds')
         if type(t) in (int,float) and math.isfinite(t) and t>=0:lines.append(f'Recorded craft time: {t:g} seconds.')
         if type(r.get('is_available_by_default')) is bool:lines.append('Available by default: '+('yes' if r['is_available_by_default'] else 'no, must be unlocked')+'.')
-        for field in ('ingredients','dismantle_returns','missions','unlocking_missions','tiers'):
+        for field in ('ingredients','dismantle_returns','missions','tiers'):
             values=r.get(field)
             lines.append(field.replace('_',' ').title()+':')
             if isinstance(values,list) and values:
                 lines.extend('  '+relation(v) for v in values[:20])
             else:lines.append('  not recorded or unknown')
+        lines.extend(unlock_lines(kb,version,r))
     if not rows:lines.append('Acquire the blueprint index in automatic knowledge synchronization; no recipe inferred.')
     lines.append('Snapshot relationships only. Verify actual recipe, required units, quality, unlock status and availability in game. No crafting actions performed.')
     return '\n'.join(lines)

@@ -95,7 +95,7 @@ def merge_index(category,existing,incoming,version):
     retained=sum(k not in seen for k in merged)
     return list(merged.values()),retained
 
-def export_index(kb,category,version,destination,*,opener=None):
+def export_index(kb,category,version,destination,*,opener=None,unlocks=True):
     if category not in INDEXES:raise ValueError('Choose a supported index category.')
     path=Path(destination)
     if path.exists():raise FileExistsError('Choose a new output filename.')
@@ -108,11 +108,15 @@ def export_index(kb,category,version,destination,*,opener=None):
             if size>LIMIT:raise ValueError('Retained index exceeds size limit.')
             existing.append(json.loads(body))
     rows=fetch_index(category,version,opener=opener)
+    note=''
+    if category=='blueprints_index' and unlocks:   # Which missions unlock each blueprint: one Wiki page per blueprint.
+        from .blueprint_unlocks import attach
+        note=' '+attach(rows,version,existing,opener=opener)
     merged,retained=merge_index(category,existing,rows,version)
-    if merged==existing:return 'No index differences; no proposal written. Original rich data retained.'
+    if merged==existing:return 'No index differences; no proposal written. Original rich data retained.'+note
     raw=json.dumps({'format':'sc-copilot-category-delta-v1','categories':{category:{'base_sha256':base,'records':merged}}},ensure_ascii=False,allow_nan=False).encode('utf-8')
     if len(raw)>LIMIT:raise ValueError('Index update too large.')
     with path.open('xb') as out:
         try:out.write(raw)
         except OSError:out.close();path.unlink(missing_ok=True);raise
-    return f'{len(rows)} metadata entries in {category} ({retained} absent or other-scope entries retained); SHA-256 {hashlib.sha256(raw).hexdigest()}. Original rich data retained; no changes applied. Requested version is not an observed version when the provider omits it.'
+    return f'{len(rows)} metadata entries in {category} ({retained} absent or other-scope entries retained); SHA-256 {hashlib.sha256(raw).hexdigest()}. Original rich data retained; no changes applied. Requested version is not an observed version when the provider omits it.'+note
