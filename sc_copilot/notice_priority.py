@@ -1,6 +1,15 @@
 """Select one spoken notice per batch; visual notices remain intact."""
 
-def select_voice(*,combat=(),travel=(),survival=(),engineering=(),fuel=(),assessment='',events=()):
+URGENT=2   # Priorities at or below this are safety callouts that may cut ahead of the speech cooldown.
+
+
+def select_voice(**notices):
+    ranked=rank_voice(**notices)
+    return ranked[1] if ranked else None
+
+
+def rank_voice(*,combat=(),travel=(),survival=(),engineering=(),fuel=(),assessment='',events=()):
+    """(priority, message) of the one notice worth speaking, or None. Lower priority is more urgent."""
     candidates=[]
     def add(priority,message):
         if isinstance(message,str) and message.strip():
@@ -32,4 +41,4 @@ def select_voice(*,combat=(),travel=(),survival=(),engineering=(),fuel=(),assess
             add(4,event.describe())
     if not candidates:
         return None
-    return min(candidates,key=lambda item:item[0])[1]
+    return min(candidates,key=lambda item:item[0])

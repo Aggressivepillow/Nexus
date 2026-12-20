@@ -58,6 +58,15 @@ for conversation (no paid AI API), and deterministic offline advisors that work 
   are allowed too, with the same confirmation; never automated.
 - **AI on a second GPU:** Settings > Hardware > **AI runs on its own GPU** keeps the model loaded and stops RAM/CPU
   protection from shrinking it while you play. See [Running the AI on a second GPU](docs/USER-GUIDE.md#running-the-ai-on-a-second-gpu).
+- **Proactive co-pilot tips:** with official telemetry connected, Nexus speaks short heads-ups before things happen:
+  about 20 seconds before quantum arrival (with a nudge if you're still in NAV or shields are low), landing gear still
+  down while spooling, each contract objective done and what's next, 10 and 3 minutes left on a contract, and a refuel
+  reminder when you land in an armistice zone with low quantum fuel (using this session's learned fuel rate when travel
+  watch is on). Settings > Voice > Proactive co-pilot tips: Off, Quiet, Normal (default) or Chatty (adds a departure
+  check when you take the pilot seat). Tips come from fixed phrasings filled with telemetry numbers, never the AI, and
+  never send anything to the game. Each fires once per situation, spoken tips are at most one a minute, and a tip that
+  misses its moment is dropped. Untested in a live game so far; timings may need tuning. See
+  [docs/PROACTIVE-TIPS.md](docs/PROACTIVE-TIPS.md).
 - **Co-pilot mode:** one switch for hands-free play (wake word, spoken replies and alerts). Ask "status report",
   "how's my fuel", "where am I", "am I wanted", "turn on the lights", "what should I do next", "tell me a rumor" or
   "session recap". Status answers come straight from live telemetry, not the AI. If Nexus hears you but drops what you
@@ -193,6 +202,7 @@ test, the Inno Setup installer and an upgrade check. It runs on manual dispatch 
 ## More documentation
 
 - [User guide](docs/USER-GUIDE.md)
+- [Proactive co-pilot tips](docs/PROACTIVE-TIPS.md)
 - [In-game play-test checklist](docs/PLAYTEST.md)
 - [Feature acceptance matrix](docs/FEATURE-ACCEPTANCE.md) and [Remaining gaps](docs/REMAINING-FEATURE-GAPS.md)
 - [Technical review](docs/TECHNICAL-REVIEW.md)

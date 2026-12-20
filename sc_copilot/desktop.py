@@ -308,6 +308,8 @@ class Window(QWidget):
         self.reminder_worker=None; self.reminder_seen=set(); self.reminder_session=0
         from .notice_policy import NoticeSpeechGate
         self.notice_speech_gate=NoticeSpeechGate()
+        from .anticipation import Anticipator
+        self.anticipator=Anticipator(settings['proactive_level'])
         self.local_reminders.toggled.connect(self.toggle_local_reminders)
         # Player-requested timed reminders ("remind me in 20 minutes to check my refinery"): text + speech only, never game input.
         from .timed_reminders import shared as shared_reminders
@@ -480,6 +482,11 @@ class Window(QWidget):
         self.volume=PageIntegerSpinBox(); self.volume.setRange(0,100); self.volume.setValue(settings['volume']); form.addRow('Volume',self.volume)
         self.speak_replies=QCheckBox('Speak AI/advisor replies'); self.speak_replies.setChecked(settings['speak_replies']); form.addRow(self.speak_replies)
         self.speak_alerts=QCheckBox('Speak advisory alerts (30s cooldown)'); self.speak_alerts.setChecked(settings['speak_alerts']); form.addRow(self.speak_alerts)
+        self.proactive_level=PageComboBox()
+        for label,value in (('Off','off'),('Quiet: arrival and safety only','quiet'),('Normal','normal'),('Chatty: adds departure checks','chatty')):self.proactive_level.addItem(label,value)
+        self.proactive_level.setCurrentIndex(max(0,self.proactive_level.findData(settings['proactive_level'])))
+        self.proactive_level.setToolTip('Short spoken heads-ups from live telemetry before things happen (arrival, contract steps, refuel). Advice only: nothing is sent to the game.')
+        self.proactive_level.currentIndexChanged.connect(self.set_proactive_level);form.addRow('Proactive co-pilot tips',self.proactive_level)
         self.copilot_on_launch=QCheckBox('Start co-pilot mode when Nexus opens (listens for the wake phrase)');self.copilot_on_launch.setChecked(settings['copilot_on_launch']);form.addRow(self.copilot_on_launch)
         self.tray_alerts=QCheckBox('Allow spoken local reminders in tray (session only)');form.addRow(self.tray_alerts)
         diagnostic=QPushButton('Check voice configuration (no recording or playback)');diagnostic.clicked.connect(self.check_voice_configuration);form.addRow(diagnostic);self.buttons.append(diagnostic)
@@ -1439,6 +1446,7 @@ class Window(QWidget):
             return result
         self.live_stop=stop;self.live_worker=Worker(work);self.set_live_options(False)
         self.live_worker.done.connect(self.telemetry_finished)
+        self.anticipator.reset()
         self.live_worker.start();self.live_timer.start()
         self.live_status.setText('Connecting to game telemetry on this computer…');self.live_deck_status.setText(self.live_status.text())
 
@@ -1699,11 +1707,28 @@ class Window(QWidget):
             combat_notices=self.live_state.drain_combat_notices()
             for _,message in combat_notices:self.output.appendPlainText('Combat watch: '+message)
             travel_notices=self.travel_notices()
-            from .notice_priority import select_voice
-            spoken=select_voice(combat=combat_notices,travel=travel_notices,survival=survival_notices,engineering=engineering_notices,
-                                fuel=fuel_notices,assessment=assessment,events=events)
-            if spoken and self.can_speak_notice():self.speak(spoken)
+            from .notice_priority import rank_voice,URGENT
+            ranked=rank_voice(combat=combat_notices,travel=travel_notices,survival=survival_notices,engineering=engineering_notices,
+                              fuel=fuel_notices,assessment=assessment,events=events)
+            if ranked and self.can_speak_notice(urgent=ranked[0]<=URGENT):self.speak(ranked[1])
+            self.proactive_tick(speak=not ranked)
         self.live_status.setText('Stopping experimental telemetry…' if self.live_stop.is_set() else self.live_state.describe());self.update_glance()
+
+    def set_proactive_level(self,*_):
+        level=self.proactive_level.currentData()
+        self.anticipator.level=level if isinstance(level,str) else 'normal'
+
+    def proactive_tick(self,speak=True):
+        """Show new proactive tips and speak at most one when the notice gate and the tip budget allow. Advice only."""
+        now=time.monotonic()
+        _,values,fresh=self.live_state.snapshot()
+        values=values if fresh else {}
+        for tip in self.anticipator.update(values,now,rate=self.live_state.quantum_rate(values.get('ship_class'))):
+            self.output.appendPlainText('Co-pilot tip: '+tip.message)
+        tip=self.anticipator.ready(now) if speak else None
+        # Never talk over a game action that is waiting for the player's confirmation.
+        if tip is not None and self.action_gate.pending is None and self.can_speak_notice(urgent=tip.safety):
+            self.anticipator.spoken(tip,now);self.speak(tip.message)
 
     def stop_live_telemetry(self):
         if self.live_stop is not None:self.live_stop.set()
@@ -2411,7 +2436,7 @@ class Window(QWidget):
             validate_configuration(self.gpu_adapter.text().strip(),self.gpu_bound.isChecked(),self.resource_fields['vram_total'].value(),self.resource_fields['vram_reserve'].value())
             from .game_input_policy import validate_mappings
             command_keys=validate_mappings({phrase:field.text() for phrase,field in self.voice_command_keys.items()},strict=True)
-            save(self.settings_path,dict(voice_command_keys=command_keys,model=self.model.text().strip(),whisper_path=self.whisper_path.text().strip(),voice=self.voice.text().strip(),wake_phrase=self.wake_phrase.text().strip(),rate=self.rate.value(),volume=self.volume.value(),speak_replies=self.speak_replies.isChecked(),speak_alerts=self.speak_alerts.isChecked(),copilot_on_launch=self.copilot_on_launch.isChecked(),whisper_auto_download=self.whisper_auto.isChecked(),alerts=self.alerts.isChecked(),overlay_opacity=self.legacy_overlay_opacity,ui_font_size=self.ui_font_size.value(),piper_executable=self.piper_executable.text(),piper_model=self.piper_model.text(),**{'piper_'+name:field.text() for name,field in self.piper_personas.items()}))
+            save(self.settings_path,dict(voice_command_keys=command_keys,model=self.model.text().strip(),whisper_path=self.whisper_path.text().strip(),voice=self.voice.text().strip(),wake_phrase=self.wake_phrase.text().strip(),rate=self.rate.value(),volume=self.volume.value(),speak_replies=self.speak_replies.isChecked(),speak_alerts=self.speak_alerts.isChecked(),proactive_level=self.proactive_level.currentData(),copilot_on_launch=self.copilot_on_launch.isChecked(),whisper_auto_download=self.whisper_auto.isChecked(),alerts=self.alerts.isChecked(),overlay_opacity=self.legacy_overlay_opacity,ui_font_size=self.ui_font_size.value(),piper_executable=self.piper_executable.text(),piper_model=self.piper_model.text(),**{'piper_'+name:field.text() for name,field in self.piper_personas.items()}))
             preferences(self.kb,'persona',self.persona.currentText()); preferences(self.kb,'performance',self.performance.currentText()); preferences(self.kb,'tools','on' if self.model_tools.isChecked() else 'off'); preferences(self.kb,'memory','on' if self.older_memory.isChecked() else 'off')
             for key,field in self.verbosity_fields.items():preferences(self.kb,key,field.currentText())
             for key,value in self.inference_preferences().items():preferences(self.kb,key,value)
@@ -3825,8 +3850,8 @@ class Window(QWidget):
         capture or a pending follow-up counts; otherwise the whole hands-free window does (unchanged)."""
         if self.copilot_saved is not None:return bool(self.followup_pending or self.background_capture or self.wake_capture)
         return self.conversation_deadline>time.monotonic()
-    def can_speak_notice(self):
-        return self.notice_speech_gate.admit(time.monotonic(),enabled=self.speak_alerts.isChecked(),visible=self.isVisible() or (self.tray is not None and self.tray_alerts.isChecked()),
+    def can_speak_notice(self,urgent=False):
+        return self.notice_speech_gate.admit(time.monotonic(),urgent=urgent,enabled=self.speak_alerts.isChecked(),visible=self.isVisible() or (self.tray is not None and self.tray_alerts.isChecked()),
                          busy=self.worker is not None,recording=self.recorder.stream is not None,
                          transcribing=self.voice_worker is not None,wake=self.wake_armed and not self.wake_listening_only(),
                          conversation=self.conversation_busy(),
