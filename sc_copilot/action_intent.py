@@ -17,7 +17,7 @@ VERBS={'turn on':'on','switch on':'on','power on':'on','power up':'on','turn off
        'shut':'close','lock':'lock','unlock':'unlock','deploy':'deploy','extend':'deploy','lower':'deploy',
        'retract':'retract','raise':'retract','stow':'retract','activate':'on','enable':'on','engage':'on',
        'deactivate':'off','disable':'off','disengage':'off','start':'on','stop':'off',
-       'cycle':'toggle','reset':'reset','request':'request','ping':'toggle','spool':'on'}
+       'cycle':'toggle','reset':'reset','request':'request','ping':'toggle','spool':'on','switch to':'toggle','switch back to':'toggle','go to':'toggle','go back to':'toggle'}
 QUESTION=re.compile(r'\b(?:how|what|why|when|where|which|who|should|is|are|does|do i|can i)\b')
 # Player words -> action id tokens. Ids come from the game at runtime, so this only widens the vocabulary.
 SYNONYMS={'light':{'light','lights','headlight','headlights'},'lights':{'light','lights','headlight','headlights'},
@@ -41,6 +41,7 @@ SAME={'on':{'on','enable','activate','engage'},'off':{'off','disable','deactivat
 FILLER={'the','my','a','an','all','our','ship','ships','please','now','for','me','on','off','up','down','to','of'}
 GENERIC={'v','toggle','invoke','cycle','all','system','mode'}
 MAX_MODEL_CHOICES=250
+POWER=re.compile(r'^(?:(?:put|send|divert|route|give|move) )?(?:all )?(?:the |of the )?(?:power|energy) (?:in)?to (?:the )?(?P<to>shields|weapons|engines|thrusters)$|^max(?:imi[sz]e)? (?:the )?(?P<to2>shields|weapons|engines|thrusters)$')
 SHORTCUTS={'ping':('toggle',['ping']),'scan':('toggle',['scan']),'flight ready':('on',['flight','ready']),
            'get flight ready':('on',['flight','ready']),'lights':('toggle',['lights']),'gear':('toggle',['gear'])}
 
@@ -52,6 +53,9 @@ def instruction(text):
     phrase=POLITE.sub('',phrase,count=1)
     if QUESTION.match(phrase):return None
     if phrase in SHORTCUTS:return SHORTCUTS[phrase]
+    # "put all the power into shields", "max shields": a power-distribution request, if the game lists one.
+    match=POWER.match(phrase)
+    if match:return 'on',['power',match['to'] or match['to2']]
     for verb in sorted(VERBS,key=len,reverse=True):
         if phrase==verb or phrase.startswith(verb+' '):
             rest=re.findall(r"[a-z0-9]+",phrase[len(verb):])

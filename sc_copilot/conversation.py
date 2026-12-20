@@ -1,0 +1,142 @@
+"""Conversation layer for typed and spoken co-pilot input: replies to Nexus's own questions, multi-part commands,
+undo, session notes, recall, recap, grounded cargo answers and one-question follow-ups.
+
+Pure apart from the SessionMemory it is given and read-only database lookups. It never sends anything: game
+actions come back as a result for desktop.py to put through game_actions.Gate (rate limits, self-destruct
+confirmation), and a hangar write comes back as ('fleet', ship) only after the player said yes.
+Results: None | ('reply', text) | ('redo', text) | ('actions', [Action]) | ('undo', Action) | ('recap', text) | ('fleet', ship)
+"""
+import re
+from .game_actions import normalized
+from .session_memory import UNDO,FORGET,WHAT_DID,RECALL,LEAD
+from .persona_lines import GOODNIGHT
+
+MAX_PARTS=3
+YES=frozenset(('yes','yeah','yep','yup','correct','that\'s right','thats right','affirmative','do it','go ahead','sure','yes please','right','exactly'))
+NO=frozenset(('no','nope','nah','negative','never mind','nevermind','forget it','scrap that','wrong'))
+SPLIT=re.compile(r'\s*,?\s+(?:and then|and also|then|and|also)\s+|\s*[,;]\s*')
+STACK=re.compile(r'\b(?:stack|haul|hauling|cargo|scu|crates?|boxes)\b')
+PLAN=re.compile(r'\b(?:how many|how much|fastest|best|most|plan|should i|can i)\b')
+
+
+def phrase_of(text):
+    return LEAD.sub('',normalized(text).replace('’',"'"),count=1) if normalized(text) else ''
+
+
+def parts(text):
+    """Up to MAX_PARTS instructions joined by 'and', 'then' or commas, else None (one instruction or none)."""
+    from .action_intent import POLITE,instruction
+    phrase=normalized(text)
+    if not phrase or len(phrase)>200:return None
+    phrase=POLITE.sub('',phrase,count=1)
+    pieces=[p.strip() for p in SPLIT.split(phrase) if p.strip()]
+    if len(pieces)<2:return None
+    if len(pieces)>MAX_PARTS:return 'too_many'
+    return pieces if all(instruction(p) is not None for p in pieces) else None
+
+
+def kind(memory,text,catalog=()):
+    """Which handler would take text, without side effects. Used to let wake-word phrases through the filter."""
+    from .clarify import spelled
+    phrase=phrase_of(text)
+    if not phrase or phrase.startswith('/'):return None
+    plain=normalized(text).replace('’',"'")
+    if memory.expects() and (plain in YES or plain in NO or phrase in YES or phrase in NO or spelled(text) or memory.pending[0]=='slot'):return 'reply'
+    if catalog and parts(text) is not None:return 'multi'
+    if UNDO.match(phrase):return 'undo'
+    if GOODNIGHT.match(phrase):return 'recap'
+    if FORGET.match(phrase) or WHAT_DID.match(phrase.rstrip('?')) or RECALL.match(phrase.rstrip('?')):return 'recall'
+    if spelled(text):return 'spelling'
+    from .session_memory import SessionMemory
+    probe=SessionMemory()
+    if probe.note(text,private=True) is not None:return 'note'
+    from .fact_check import CARGO
+    if CARGO.match(normalized(text)):return 'cargo'
+    return None
+
+
+def handle(memory,text,*,kb=None,catalog=(),words=None,voice=None,private=False,profile_ship=None):
+    from .clarify import spelled,closest,replace_word
+    def say(reply,tone='note'):return 'reply',(voice.wrap(reply,tone) if voice is not None else reply)
+    phrase=phrase_of(text);plain=normalized(text).replace('’',"'")
+    if not phrase or plain.startswith('/'):return None
+    yes=plain in YES or phrase in YES;no=plain in NO or phrase in NO
+    # 1. Answers to Nexus's own last question.
+    if memory.expects():
+        pending=memory.take()
+        what,value=pending[0],pending[1]
+        if no:return say('Okay, scrapped. Say it again when you\'re ready.')
+        letters=spelled(text)
+        if what=='clarify':
+            corrected,heard,original=value
+            if yes and corrected:return 'redo',corrected
+            if letters and heard:
+                found=closest(letters,words or {},1)
+                return 'redo',replace_word(original,heard,found[0] if found else letters.title())
+        elif what=='fleet' and yes:return 'fleet',value
+        elif what=='slot':
+            ship=one_ship(kb,text)
+            if ship:memory.ship=None if private else ship;return 'redo',value+f' (I\'m flying the {ship})'
+        # Anything else: the question lapses and the text is handled normally below.
+    # 2. Several actions in one sentence.
+    if catalog:
+        pieces=parts(text)
+        if pieces=='too_many':return say(f'That\'s more than {MAX_PARTS} actions at once. Nothing sent; give me up to {MAX_PARTS}.','clarify')
+        if pieces:
+            from .action_intent import match
+            found=[];missing=[]
+            for piece in pieces:
+                result=match(piece,catalog)
+                if result and result[0]=='propose':found.append(result[1])
+                else:missing.append(piece)
+            if missing:
+                got=('I got '+', '.join(a.name.replace('_',' ') for a in found)+' but not ' if found else 'I couldn\'t match ')
+                return say(got+' or '.join(f'"{m}"' for m in missing)+'. Nothing sent; say them one at a time.','clarify')
+            return 'actions',found
+    # 3. Undo and what-did-you-do.
+    if UNDO.match(phrase):
+        action,why=memory.undo_target(catalog)
+        return ('undo',action) if action is not None else say(why,'clarify')
+    if GOODNIGHT.match(phrase):return 'recap',memory.recap()
+    if FORGET.match(phrase):memory.forget();return say('Done. I\'ve forgotten what you told me this session.')
+    recalled=memory.recall(text)
+    if recalled:return say(recalled,'status')
+    letters=spelled(text)
+    if letters:
+        found=closest(letters,words or {})
+        return say(f'You spelled {letters}.'+(' Closest names I know: '+', '.join(found)+'.' if found else ' That isn\'t a name in my records.'),'status')
+    # 4. Things the player tells Nexus.
+    noted=memory.note(text,private=private)
+    if noted:
+        if noted[0]=='fleet':
+            memory.ask('fleet',noted[1])
+            return say(f'You know your own hangar better than my records. Add the {noted[1]} to your saved hangar? Say yes or no.')
+        return say(noted[1])
+    # 5. Grounded facts and a follow-up question when a plan needs the ship.
+    if kb is not None:
+        from .fact_check import cargo_answer
+        reply=cargo_answer(kb,text,memory.ship or profile_ship)
+        if reply:return say(reply,'status')
+        if STACK.search(phrase) and PLAN.search(phrase) and not (memory.ship or profile_ship) and not one_ship(kb,text):
+            memory.ask('slot',' '.join(str(text).split())[:300])
+            return say('Cargo space is the limit there. What ship are you hauling in?','status')
+    return None
+
+
+def one_ship(kb,text):
+    if kb is None:return None
+    from .intelligence import ship_names
+    try:names=ship_names(kb,str(text)[:200],{})
+    except Exception:return None
+    return names[0] if len(names)==1 else None
+
+
+def clarify_question(memory,text,words,uncertain=False):
+    """Spoken question for words Nexus did not act on; remembers what a "yes" would run."""
+    from .clarify import ask,suggestion
+    memory.misheard+=1
+    question,corrected=ask(text,words,uncertain)
+    found=suggestion(text,words)
+    heard=found[0] if found else None
+    memory.ask('clarify',(corrected,heard,' '.join(str(text).split())[:200]))
+    return question

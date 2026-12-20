@@ -63,6 +63,24 @@ What you can say or type:
 
 Tested: the phrase matching, the wake-to-answer hand-off, alert admission, status answers and mode switch run in automated tests with synthetic telemetry. Not tested: a real microphone, the wake word or speech in a live game session.
 
+### Conversation, memory and personality
+
+Nexus talks back like a co-pilot, without making things up.
+
+- **Callsign and personality.** Settings > General > **Your callsign** (for example "Vega"). Nexus uses it now and then, not in every reply, plus a short opener or quip on quick replies in the balanced, casual, veteran, immersive and other relaxed personalities ("Sending power toggle shields, Vega. Anyone lurking out here is in for a rough day."). The military and technical personalities stay terse. Quips only add words: numbers are never changed, and an action line says what was sent, never that it worked. Nexus never talks about an audience, chat or stream.
+- **Several actions at once.** "Switch to SCM mode and put all the power into shields" sends up to 3 actions the game listed, in order, through the normal rate limits. All or nothing: if one part doesn't match, or self-destruct is in it, or **Game actions** is set to always ask, nothing is sent and Nexus says why. Whether a given action exists (for example shield power) depends on the game's list.
+- **Undo.** Nexus remembers the game actions it sent this session. "Undo that" sends the opposite listed action (power off to power on, gear down to gear up) or the same toggle again; "what did you just do?" reads them back. If the game lists no opposite, nothing is sent.
+- **Tell it what you're doing.** "I've taken two contracts from Checkmate to Rustville", "I just bought an ATLS for 75,600", "I'm a junior with Red Wind", "I'm flying the Railen", "my goal tonight is to rank up to member". Nexus keeps these for the session and gives them to the local AI as your word, not game data, so its suggestions point at your goal. Ask "what do you remember" or say "forget this session". Telemetry has no cargo, reputation or rank, so Nexus says when it is going by what you told it.
+- **Your fleet.** "I've got the Railen, it's part of my fleet" or "add the Carrack to my hangar": Nexus asks once, and saves the ship to your hangar only after you say yes.
+- **Follow-up questions.** For a hauling plan with no ship known ("how many contracts can I stack?"), Nexus asks "What ship are you hauling in?" and answers once you name one.
+- **Facts from records.** "How much cargo does the Railen hold?" is answered from the ship record, not the AI. In AI answers, any SCU, aUEC, XP or reputation number that isn't in the records or context it was given is listed as **Unverified** at the end.
+- **When it didn't catch you.** Instead of going quiet after the wake phrase, Nexus says so out loud: "Rustvile doesn't ring a bell. Did you mean Rustville?" Say yes, or spell it in NATO letters ("romeo uniform sierra tango..."). Suggestions only come from names Nexus already has (ships, places, the game's action list). Uncertain speech still never sends an action or saves a note.
+- **Good night.** "Good night" or "logging off" gives a spoken recap: actions sent, contracts and purchases you mentioned, ships added, things it didn't catch, plus the session log's time and earnings.
+
+Session memory stays in memory only: it is never written to disk or logs and is gone when Nexus closes. In private mode Nexus keeps no notes (the list of sent actions stays, so undo still works).
+
+Tested: phrase parsing, undo mapping, multi-part sending, clarification, recap and the window hand-off run in automated tests with a fake game action service. Not tested: a real microphone, speech or a live game session.
+
 ## Common tasks
 
 - Declare context with `/profile-set ship | Gladius`, `/profile-set location | Area18`, `/profile-set goal | salvage`. `/profile` shows declared context, not automatic detection.

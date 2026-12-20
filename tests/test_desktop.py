@@ -213,7 +213,7 @@ class DesktopTests(unittest.TestCase):
             w.action_catalog=(Action('v_invoke_ping','spaceship_general',True),Action('v_self_destruct','vehicle',False))
             w.telemetry_passphrase='secret'
             with patch.object(w,'start_action_worker') as started:
-                self.assertEqual(w.game_action_command('/action v_invoke_ping','typed'),'Sending v_invoke_ping.')
+                self.assertTrue(w.game_action_command('/action v_invoke_ping','typed').startswith('Sending invoke ping.'))
                 self.assertEqual(started.call_args[1],{'switch':False});self.assertIsNone(w.action_gate.pending)
                 self.assertIn('Pending game action: v_self_destruct',w.game_action_command('/action v_self_destruct','typed'))
                 started.assert_called_once()

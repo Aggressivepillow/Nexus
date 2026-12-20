@@ -105,10 +105,10 @@ def route(text,values=None):
     return None
 
 
-READ_ONLY=('status','shortcut')   # uncertain speech never reaches a game action
+READ_ONLY=('status','shortcut','recall','recap','cargo','spelling')   # uncertain speech never reaches a game action or a note
 
 
-def wake_command(text,warnings=(),*,catalog=(),bindings=None):
+def wake_command(text,warnings=(),*,catalog=(),bindings=None,memory=None):
     """Kind of local co-pilot command the words after the wake phrase ask for, or None.
 
     The strict background-question filter (game_input_policy.background_allowed) drops phrases such as
@@ -128,6 +128,10 @@ def wake_command(text,warnings=(),*,catalog=(),bindings=None):
     elif action_parse(text,catalog or (),bindings or {}) is not None:kind='action'
     elif reminder_parse(text) is not None:kind='reminder'
     elif instruction(text) is not None:kind='instruction'
-    else:return None
+    else:
+        # Conversation layer: replies to Nexus's own question, undo, notes, recall, recap, spelling (conversation.kind).
+        from .conversation import kind as conversation_kind
+        kind=conversation_kind(memory,text,catalog or ()) if memory is not None else None
+        if kind is None:return None
     if warnings and kind not in READ_ONLY:return None
     return kind

@@ -205,3 +205,4 @@ Refused actions: /actions ends with a 'Refused (combat, targeting or destructive
 Combat actions unblocked: /action with a combat id from /actions shows a confirmation prompt and sends only after confirm action.
 Report bug: Save report writes Nexus-bug-report-*.json to the Desktop and DATA/reports without a file dialog.
 Co-pilot wake fix (0.8.8): with co-pilot on, say the wake phrase then "tell me a rumor about Lorville" or "turn on the lights"; Nexus answers or proposes, and anything it drops is explained in the output. Alerts speak while it listens. Game actions load on telemetry connect.
+Conversation layer: set a callsign, say "switch to SCM mode and power to shields", "undo that", "I just bought an ATLS for 75,600", mumble a name to hear "did you mean", then "good night" for the recap.
