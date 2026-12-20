@@ -84,8 +84,9 @@ for conversation (no paid AI API), and deterministic offline advisors that work 
 - **Flight warnings and incident review:** optional altitude, sink-rate, gear and radiation (Geiger) callouts from the
   official telemetry or the local [SC Telemetry Deck](https://github.com/Sokren/sc-telemetry-deck) web app, and
   manual review of a selected `Game.log` or crash log.
-- **Knowledge updates:** public Star Citizen Wiki data downloads at first launch and refreshes when Nexus opens
-  (new Wiki game version or over a day old; off switch in Diagnostics). UEX prices and persistent sync stay opt-in.
+- **Knowledge updates:** public Star Citizen Wiki data downloads at first launch. Later launches make one version
+  request and fetch only what can have changed (game data after a new Wiki game version or weekly, lore weekly) and
+  write only new or changed entries; off switch in Diagnostics. UEX prices and persistent sync stay opt-in.
   Version checks and rollback apply to both.
 - **Play-test checklist and Report bug:** a 31-step in-game walk through every live feature with pass/fail/skip and
   notes ([checklist](docs/PLAYTEST.md)), and a Report bug button (Ctrl+Shift+B) that saves one scrubbed JSON file
@@ -177,8 +178,8 @@ This is a single-user build. These earlier features are retired from the support
 
 - Local inference only: Ollama over loopback, no proxy, no redirects; cloud-labelled model names are rejected.
 - No background network calls except these launch checks, each with an off switch: the knowledge base downloads from
-  the Star Citizen Wiki if it is empty and refreshes when Nexus opens if the Wiki reports a new game version or a day
-  has passed (Diagnostics), and Whisper `base.en` downloads if no voice model is set (Settings > Voice). Price lookups
+  the Star Citizen Wiki if it is empty, and at later launches fetches only what can have changed: game data after a
+  new Wiki game version (or weekly), lore weekly (Diagnostics), and Whisper `base.en` downloads if no voice model is set (Settings > Voice). Price lookups
   happen only when you ask, or when you enable persistent knowledge sync or the StarStrings start-up check.
 - No game memory reading or input injection. The only game files Nexus changes are the StarStrings `global.ini` and
   the `g_language` line in `user.cfg`, when you install StarStrings (backed up first).

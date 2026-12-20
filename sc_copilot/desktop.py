@@ -1001,17 +1001,17 @@ class Window(QWidget):
     def configure_knowledge_launch(self,enabled):
         self.knowledge_sync_settings.setValue('launch_update','yes' if enabled else 'no');self.knowledge_sync_settings.sync()
     def auto_knowledge(self):
-        """Launch: download the knowledge base if empty, else refresh it when the Wiki version changed or a day passed.
+        """Launch: download the knowledge base if empty, else only the parts that can have changed (knowledge_autoupdate.plan).
         Own worker (like auto_whisper), so buttons and wake listening stay usable; closing stops it between categories."""
         if self.closing or not self.knowledge_launch.isChecked() or self.knowledge_worker is not None:return False
         import threading
         from . import knowledge_autoupdate
         from .refresh_coordination import coordinated
-        last=self.sync_number('launch_last');last_version=str(self.knowledge_sync_settings.value('launch_version','') or '')[:80]
+        last=self.sync_number('launch_last');archive_last=self.sync_number('launch_archive_last');last_version=str(self.knowledge_sync_settings.value('launch_version','') or '')[:80]
         self.knowledge_cancel=cancel=threading.Event();result={}
         def work(report):
             def perform():
-                result.update(knowledge_autoupdate.run(self.kb,last=last,last_version=last_version,cancel=cancel,progress=report))
+                result.update(knowledge_autoupdate.run(self.kb,last=last,last_version=last_version,archive_last=archive_last,cancel=cancel,progress=report))
                 return result['report']
             return coordinated(self.kb,perform)
         worker=Worker(work,reports_progress=True)
@@ -1029,9 +1029,9 @@ class Window(QWidget):
     def auto_knowledge_done(self,result):
         if self.closing:return
         from . import knowledge_autoupdate
-        if knowledge_autoupdate.should_record(result):
-            self.knowledge_sync_settings.setValue('launch_last',int(time.time()))
-            self.knowledge_sync_settings.setValue('launch_version',str(result.get('version',''))[:80]);self.knowledge_sync_settings.sync()
+        saved=knowledge_autoupdate.records(result,time.time())
+        for key,value in saved.items():self.knowledge_sync_settings.setValue(key,value)
+        if saved:self.knowledge_sync_settings.sync()
         if result['state']!='current':self.diagnostics.setPlainText(str(result['report'])[:20000])
         self.output.appendPlainText(knowledge_autoupdate.summary(result))
     def bootstrap_knowledge(self):
