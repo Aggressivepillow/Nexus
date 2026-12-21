@@ -237,6 +237,9 @@ class Window(QWidget):
         self.self_test_worker=None;self.whisper_worker=None;self.whisper_cancel=None;self.knowledge_worker=None;self.knowledge_cancel=None
         self.action_bindings=load_bindings()
         self.live_timer=QTimer(self);self.live_timer.setInterval(1000);self.live_timer.timeout.connect(self.refresh_live_status)
+        from .terrain_watch import TerrainWatch
+        self.terrain_watch=TerrainWatch()
+        self.terrain_timer=QTimer(self);self.terrain_timer.setInterval(250);self.terrain_timer.timeout.connect(self.terrain_tick)
         self.worker = None;self.job_label=None;self.queued_question=None
         from .resource_monitor import SessionMonitor
         self.resource_monitor=SessionMonitor();self.resource_worker=None;self.resource_epoch=0
@@ -1785,8 +1788,8 @@ class Window(QWidget):
             return result
         self.live_stop=stop;self.live_worker=Worker(work);self.set_live_options(False)
         self.live_worker.done.connect(self.telemetry_finished)
-        self.anticipator.reset()
-        self.live_worker.start();self.live_timer.start()
+        self.anticipator.reset();self.terrain_watch.reset()
+        self.live_worker.start();self.live_timer.start();self.terrain_timer.start()
         self.live_status.setText('Connecting to game telemetry on this computer…');self.live_deck_status.setText(self.live_status.text())
 
     def telemetry_finished(self,text):
@@ -2265,7 +2268,7 @@ class Window(QWidget):
             self.live_status.setText(self.live_state.describe());self.live_deck_status.setText(self.live_status.text())
             self.output.appendPlainText(self.live_state.session_debrief())
             self.finish_game_session(self.session_tracker.end())
-            self.live_timer.stop();self.live_worker.deleteLater();self.live_worker=None;self.live_stop=None
+            self.live_timer.stop();self.terrain_timer.stop();self.live_worker.deleteLater();self.live_worker=None;self.live_stop=None
             self.set_live_options(True)
             if self.telemetry_failure:self.output.appendPlainText(self.telemetry_failure)
             self.refresh_observation_overlay()
@@ -2308,6 +2311,17 @@ class Window(QWidget):
             self.proactive_tick(speak=not ranked)
         self.live_status.setText('Stopping experimental telemetry…' if self.live_stop.is_set() else self.live_state.describe());self.update_glance()
 
+    def terrain_tick(self):
+        """Pull-up and collision callouts, four times a second. They cut into Nexus's own speech and skip the notice cooldown,
+        because three seconds later they are useless; they never cut into the player's own words."""
+        _,values,fresh=self.live_state.snapshot()
+        message=self.terrain_watch.update(values if fresh else {},time.monotonic())
+        if message is None or self.closing:return
+        self.output.appendPlainText('Flight warning: '+message)
+        window=getattr(self,'flight_watch',None)
+        if window is not None and window.official and window.voice.isChecked():return   # that window speaks its own
+        if self.speak_alerts.isChecked() and not self.capturing() and self.voice_worker is None:self.speak(message)
+
     def set_proactive_level(self,*_):
         level=self.proactive_level.currentData()
         self.anticipator.level=level if isinstance(level,str) else 'normal'
@@ -2340,7 +2354,7 @@ class Window(QWidget):
             spoken=' '.join(p for p in (recap,self.live_state.spoken_debrief()) if p)
             if spoken and self.can_speak_notice():self.speak(spoken)
             self.live_worker.deleteLater();self.live_worker=None;self.live_stop=None
-        self.live_timer.stop();self.set_live_options(True)
+        self.live_timer.stop();self.terrain_timer.stop();self.set_live_options(True)
         self.refresh_observation_overlay()
         return True
 
@@ -4928,7 +4942,7 @@ class Window(QWidget):
             self.setEnabled(False)
             for timer in (self.transition_timer,self.resource_timer,self.integrity_timer,self.delta_timer,
                           self.acquisition_timer,self.knowledge_sync_timer,self.release_timer,self.market_timer,self.trade_alert_timer,self.price_alert_timer,
-                          self.reminder_timer,self.patch_timer,self.live_timer,self.timed_reminder_timer):
+                          self.reminder_timer,self.patch_timer,self.live_timer,self.terrain_timer,self.timed_reminder_timer):
                 timer.stop()
             self.pending_delta=None;self.pending_acquisition=None;self.acquisition_repeat=0
             self.market_schedule=None;self.market_cursor=0
