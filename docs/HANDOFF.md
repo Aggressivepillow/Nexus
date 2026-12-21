@@ -147,7 +147,10 @@ with `GGML_VK_VISIBLE_DEVICES`. Settings > Hardware has the "AI on its own GPU" 
 - **Knowledge DB** is downloaded at runtime from `api.star-citizen.wiki` and `starcitizen.tools` (nothing bundled, for
   licensing). Those APIs need a User-Agent and repeat rows under OFFSET paging; see PR #5.
 - **Whisper** runs on CPU (int8). Systran `base.en`/`small.en` ship no `preprocessor_config.json`; that is fine.
-- Fake Ollama servers in tests bind `127.0.0.1:11434` and skip when something already listens there.
+- Fake Ollama servers in tests bind `127.0.0.1:11434` and skip when something already listens there. So run
+  `run_tests.py --shard` parts on separate machines (as CI does), never as parallel processes on one PC.
+- **Windows CI is sharded** (3 runners, `run_tests.py --shard N/3`): one job took 5.5 to 9 minutes; in the container the
+  3 shards took 34 to 41 s each against 234 s for one process, because desktop-window tests slow down as windows pile up.
 - **Diagnostics > Run self-test** fills P03, P08, P14, P17, P31 and P32 and saves a scrubbed report to
   `DATA/reports/Nexus-self-test-<stamp>.json` (a copy also goes to the Desktop). Ask for that file when debugging.
 
