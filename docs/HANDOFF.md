@@ -76,6 +76,13 @@ with `GGML_VK_VISIBLE_DEVICES`. Settings > Hardware has the "AI on its own GPU" 
 
 ## Open work
 
+- **Displays that follow the situation (owner request 2026-12-21, 0.9.14, branch claude/adaptive-displays, not live-tested).**
+  `situations.py`: scenes on top of `live_displays.activity` (landing, landed, hangar, ground), `Follower` (instant for danger
+  and quantum, 8 s hold after combat, otherwise 1 s), tiles per scene, spoken view names ("view", never "mode": those are game
+  actions). `motion_qt.Fade` cross-fades. `LiveState.follower` feeds both the glance tiles and the panel. The banner always
+  watches shields, hull and fuel, whatever the tiles show. Live check: P51, whether "hangar" appears in the location names,
+  whether `is_landed` is sent, and the frame-rate cost. A wider UI redesign waits until functionality works (owner, 2026-12-21).
+
 - Check new Operations search, seat event summary and larger text on the upper monitor in 0.9.2.
 
 - Retest P04 on 0.9.1 during long typed and spoken replies. Confirm final text arrives silently and the next
@@ -309,3 +316,4 @@ with `GGML_VK_VISIBLE_DEVICES`. Settings > Hardware has the "AI on its own GPU" 
 | 75 | 0.9.11 combat callouts on by default, power advice, downed/death/respawn lines |
 | 76 | 0.9.12 combat coach: dogfighting tips and basics for a new pilot |
 | Pending | 0.9.13 voice training, vocabulary and scheduled checks work in co-pilot mode |
+| Pending | 0.9.14 displays that follow the situation, with fades, pinned views and reduced motion |

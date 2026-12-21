@@ -114,6 +114,8 @@ class LiveState:
         self.travel_tracker=TravelTracker() if travel_alerts else None
         self.condition_pending={};self.condition_last={}
         self.values={};self.received=None;self.status='Not connected'
+        from .situations import Follower
+        self.follower=Follower()   # Steady scene for the live displays and glance tiles.
         self.life=None   # 'downed' or 'dead' from the game's events until a spawn/respawn (Live displays).
         self.sections_value=None   # Latest official vehicle/actor sections for Flight warnings (session only).
         from .bug_report import Recorder
@@ -125,7 +127,9 @@ class LiveState:
             self.values=dict(values);self.received=time.monotonic() if now is None else now
             self.status='Receiving frames'
             from .live_displays import life_after
+            from .situations import scene_of
             self.life=life_after(self.life,events)
+            self.follower.update(scene_of(self.values,self.life),self.received)
             self.recorder.status(self.status,self.received);self.recorder.sample(self.values,self.received)
             self.trend_tracker.update(self.values,self.received)
             self.debrief.update(self.values,self.received)
@@ -238,7 +242,7 @@ class LiveState:
 
     def clear(self,status):
         with self.lock:
-            self.values={};self.received=None;self.status=status;self.sections_value=None;self.life=None
+            self.values={};self.received=None;self.status=status;self.sections_value=None;self.life=None;self.follower.reset()
             self.recorder.status(status)
             self.condition_pending.clear()
             self.trend_tracker.reset()
@@ -260,8 +264,11 @@ class LiveState:
         """What the Live displays window paints: the latest fresh frame plus downed/dead state."""
         from .live_displays import view
         status,values,fresh=self.snapshot(now)
-        with self.lock:life=self.life
-        return view(status,values,fresh,life)
+        with self.lock:life,scene=self.life,self.follower.current
+        return view(status,values,fresh,life,scene)
+
+    def scene(self):
+        with self.lock:return self.follower.current
 
     def observation(self):
         with self.lock:return self.status,dict(self.values),self.received

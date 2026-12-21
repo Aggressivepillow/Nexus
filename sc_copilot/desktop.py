@@ -252,7 +252,7 @@ class Window(QWidget):
         self.terrain_watch=TerrainWatch();self.combat_speaker=Speaker()
         from .combat_coach import Coach
         self.coach=Coach()
-        self.terrain_timer=QTimer(self);self.terrain_timer.setInterval(250);self.terrain_timer.timeout.connect(self.terrain_tick)
+        self.terrain_timer=QTimer(self);self.terrain_timer.setInterval(250);self.terrain_timer.timeout.connect(self.terrain_tick);self.terrain_timer.timeout.connect(self.scene_tick)
         self.worker = None;self.job_label=None;self.queued_question=None
         from .resource_monitor import SessionMonitor
         self.resource_monitor=SessionMonitor();self.resource_worker=None;self.resource_epoch=0
@@ -326,6 +326,7 @@ class Window(QWidget):
         self.copilot_button=QPushButton('Co-pilot mode');self.copilot_button.setCheckable(True)
         self.copilot_button.setToolTip('Hands-free: always listening (or wake word), spoken replies and spoken alerts together. Game actions you ask for run at once; self-destruct, eject and jettison always need "confirm action".')
         self.copilot_button.toggled.connect(self.set_copilot_mode);glance_row.addWidget(self.copilot_button);glance_row.addStretch(1)
+        self.build_display_controls(glance_row)
         self.open_floor=None;self.voice_note=('',0.0);self.not_listening='';self.copilot_saved=None;self.listening_hold=0;self.copilot_timer=QTimer(self);self.copilot_timer.setInterval(30000);self.copilot_timer.timeout.connect(self.copilot_tick)
         # Owner request 2026-12-20: the live displays are built into the Command deck; Ctrl+L or "Pop out" opens them
         # in their own window. Play-test and Report bug moved to the Diagnostics tab (Ctrl+Shift+B still works).
@@ -4957,7 +4958,36 @@ class Window(QWidget):
         self.disarm_conversation();self.stop_speech()
     def update_glance(self,now=None):
         from .glance import readout
-        self.glance.show_readout(readout(*self.live_state.snapshot(now),self.manual_awareness.limits))
+        from .situations import shown
+        self.glance_scene=shown(self.display_mode,self.live_state.scene())
+        self.glance.show_readout(readout(*self.live_state.snapshot(now),self.manual_awareness.limits,self.glance_scene))
+
+    def scene_tick(self):
+        """Change the glance tiles as soon as the situation does, instead of at the next one-second refresh."""
+        from .situations import shown
+        if shown(self.display_mode,self.live_state.scene())!=self.glance_scene:self.update_glance()
+
+    def build_display_controls(self,row):
+        """Follow, fix or pin the displays, and how much they move. Saved in window.ini."""
+        from .situations import AUTO,MODES,mode_title
+        from .motion_qt import MOTIONS
+        from .wheel_guard import PageComboBox
+        self.display_mode=AUTO;self.still=False;self.glance_scene='flight'
+        self.display_box=PageComboBox();self.motion_box=PageComboBox()
+        for mode in MODES:self.display_box.addItem(mode_title(mode),mode)
+        for key,title in MOTIONS:self.motion_box.addItem('Motion: '+title,key)
+        self.display_box.setAccessibleName('Displays');self.motion_box.setAccessibleName('Motion')
+        self.display_box.setToolTip('Which tiles and live display to show. Say "combat view" to pin one, "automatic view" to follow you again.')
+        self.motion_box.setToolTip('Reduced stops fades and moving effects. Match Windows follows Animation effects in Windows accessibility settings.')
+        for name,box in (('display_mode',self.display_box),('motion',self.motion_box)):
+            index=box.findData(self.window_settings.value(name));box.setCurrentIndex(max(0,index))
+            box.currentIndexChanged.connect(self.apply_display_controls);box.currentIndexChanged.connect(lambda _:self.update_glance());row.addWidget(box)
+        self.apply_display_controls()
+
+    def apply_display_controls(self,*_):
+        from .motion_qt import reduced
+        self.display_mode=self.display_box.currentData();self.still=self.glance.still=reduced(self.motion_box.currentData())
+        self.window_settings.setValue('display_mode',self.display_mode);self.window_settings.setValue('motion',self.motion_box.currentData())
 
     def set_glance_view(self,on):
         """Glance view hides the tabs and enlarges the readout; replies and the question box stay reachable."""
@@ -4969,6 +4999,13 @@ class Window(QWidget):
     def view_command(self,text):
         """"glance view", "normal view", "make the tiles bigger": Nexus's own window only. Reply text, or None for other text."""
         from .glance import view_request
+        from .situations import AUTO,FIXED,mode_name,mode_request
+        mode=mode_request(text)
+        if mode is not None:
+            self.display_box.setCurrentIndex(self.display_box.findData(mode))
+            if mode==AUTO:return 'The displays follow what you are doing.'
+            if mode==FIXED:return 'The displays stay as they are. Say "automatic view" to have them follow you.'
+            return mode_name(mode)+' view pinned. Say "automatic view" to have it follow you again.'
         kind=view_request(text)
         if kind is None:return None
         shown=self.glance_view_button.isChecked()

@@ -10,19 +10,24 @@ from collections import deque
 from PySide6.QtCore import QPointF,QRectF,Qt,QTimer
 from PySide6.QtGui import QBrush,QColor,QFont,QLinearGradient,QPainter,QPainterPath,QPen,QPolygonF,QRadialGradient
 from PySide6.QtWidgets import QCheckBox,QHBoxLayout,QLabel,QPushButton,QVBoxLayout,QWidget
+from .motion_qt import Fade
+from .situations import AUTO,PINS,ship_shape,tab as scene_tab
 from .live_displays import ACTIVITY_LABEL,Attitude,TABS,distance_text,eta_text,pct,perf_rows,quantum_phase,shield_faces,worst,SEVERITY
 from .theme import COLORS
 from .wheel_guard import ClickTabWidget
 
-FRAME_MS=33
+FRAME_MS=33;STILL_MS=250   # Reduced motion: repaint only as often as telemetry frames arrive.
 SEV_COLOR={'ok':COLORS['ok'],'minor':COLORS['caution'],'serious':'#ffa36b','critical':COLORS['critical']}
 ACCENT={'offline':COLORS['muted'],'flight':'#8fc7ff','combat':'#ff7a7a','mining':'#ffc46b','salvage':'#9be29b',
         'scanning':'#7fe3e0','refuel':'#c6b1e4','quantum':'#b59bff','on_foot':'#9fd5ad','eva':'#9fd5ad',
-        'downed':COLORS['critical'],'dead':COLORS['critical']}
+        'downed':COLORS['critical'],'dead':COLORS['critical'],'landing':'#ffce85','landed':'#c6b1e4','hangar':'#c6b1e4','ground':'#d9c08f'}
 TAB_TITLES={'ship':'Ship','quantum':'Quantum','body':'Body','status':'Status','tools':'Tools'}
 # Original top-down plans, nose up, in a -1..1 box.
 SHAPES={
     'spaceship':((0,-1),(.16,-.5),(.24,-.12),(.86,.42),(.86,.6),(.3,.5),(.2,.82),(-.2,.82),(-.3,.5),(-.86,.6),(-.86,.42),(-.24,-.12),(-.16,-.5)),
+    'fighter':((0,-1),(.1,-.55),(.17,-.1),(.95,.5),(.95,.66),(.28,.42),(.34,.8),(.12,.7),(-.12,.7),(-.34,.8),(-.28,.42),(-.95,.66),(-.95,.5),(-.17,-.1),(-.1,-.55)),
+    'hauler':((-.2,-.95),(.2,-.95),(.3,-.7),(.42,-.55),(.42,.5),(.62,.62),(.62,.85),(-.62,.85),(-.62,.62),(-.42,.5),(-.42,-.55),(-.3,-.7)),
+    'industrial':((-.14,-.8),(.14,-.8),(.3,-.45),(.72,-.6),(.78,-.5),(.4,-.1),(.5,.55),(.3,.85),(-.3,.85),(-.5,.55),(-.4,-.1),(-.78,-.5),(-.72,-.6),(-.3,-.45)),
     'ground':((-.42,-.9),(.42,-.9),(.5,-.7),(.5,.85),(-.5,.85),(-.5,-.7)),
     'gravlev':((0,-1),(.14,-.6),(.18,.1),(.32,.45),(.22,.9),(-.22,.9),(-.32,.45),(-.18,.1),(-.14,-.6)),
     'boat':((0,-1),(.36,-.55),(.45,.1),(.42,.9),(-.42,.9),(-.45,.1),(-.36,-.55)),
@@ -53,9 +58,13 @@ def bar(p,rect,fraction,col,label=None):
 class Display(QWidget):
     """Base for one tab: holds the latest view and animation clock."""
     def __init__(self,parent=None):
-        super().__init__(parent);self.view=None;self.t=0.0;self.setMinimumSize(320,260)
-    def set_view(self,view,t):self.view=view;self.t=t;self.update()
-    def accent(self):return QColor(ACCENT.get(self.view.activity if self.view else 'offline',COLORS['muted']))
+        super().__init__(parent);self.view=None;self.t=0.0;self.now=0.0;self.still=False;self.shape=None;self.setMinimumSize(320,260)
+    def set_view(self,view,t):
+        self.view=view;self.now=t;self.t=0.0 if self.still else t   # `t` drives decoration only; reduced motion stops it.
+        self.update()
+    def kind(self,values):
+        kind=values.get('vehicle_type','spaceship');return self.shape if kind=='spaceship' and self.shape else kind
+    def accent(self):return QColor(ACCENT.get(self.view.scene if self.view else 'offline',COLORS['muted']))
     def begin(self):
         p=QPainter(self);p.setRenderHint(QPainter.RenderHint.Antialiasing)
         g=QLinearGradient(0,0,0,self.height());g.setColorAt(0,QColor('#1a1a22'));g.setColorAt(1,QColor(COLORS['background']))
@@ -74,10 +83,11 @@ class ShipView(Display):
     def set_view(self,view,t,attitude=None):
         if attitude is not None:self.attitude=attitude
         a=self.attitude
+        ease=1.0 if self.still else 0.25
         if a.heading is not None:
-            self.shown_heading=a.heading if self.shown_heading is None else (self.shown_heading+((a.heading-self.shown_heading+180)%360-180)*0.25)%360
+            self.shown_heading=a.heading if self.shown_heading is None else (self.shown_heading+((a.heading-self.shown_heading+180)%360-180)*ease)%360
         else:self.shown_heading=None
-        self.shown_bank+=(a.bank-self.shown_bank)*0.25;self.shown_climb+=(a.climb-self.shown_climb)*0.25
+        self.shown_bank+=(a.bank-self.shown_bank)*ease;self.shown_climb+=(a.climb-self.shown_climb)*ease
         super().set_view(view,t)
 
     def paintEvent(self,_):
@@ -103,7 +113,7 @@ class ShipView(Display):
                     text(p,QRectF(pos.x()-14,pos.y()-10,28,20),'NESW'[deg//90],r*0.12,COLORS['text'],bold=True)
             text(p,QRectF(cx-50,max(2,cy-r*1.66),100,r*0.24),f'{heading:03.0f}°',r*0.16,acc.name(),bold=True)
         # Shield arcs (front, back, left, right), or one ring for a bubble.
-        faces=shield_faces(values);combat=v.activity=='combat';hit=self.lit(values,'hit')
+        faces=shield_faces(values);combat=v.scene=='combat';hit=self.lit(values,'hit')
         spans={4:((45,90),(225,90),(135,90),(-45,90)),2:((0,180),(180,180)),1:((0,360),)}.get(len(faces),())
         for value,(start,span) in zip(faces,spans):
             sev='ok' if value>=60 else 'minor' if value>=35 else 'serious' if value>=15 else 'critical'
@@ -114,10 +124,10 @@ class ShipView(Display):
             faint=QPen(color(sev,45),max(3,r*0.07));faint.setCapStyle(Qt.PenCapStyle.FlatCap);p.setPen(faint)
             p.drawArc(QRectF(cx-arc,cy-arc,arc*2,arc*2),int((start+4)*16),int((span-8)*16))
         # Activity effects in front of the nose.
-        self.effect(p,v.activity,cx,cy,r,acc)
+        self.effect(p,v.scene,cx,cy,r,acc)
         # The ship: wings foreshorten with bank, hull with climb (both estimates).
         sx=max(0.25,math.cos(math.radians(self.shown_bank)));sy=max(0.35,math.cos(math.radians(self.shown_climb)))
-        kind=values.get('vehicle_type','spaceship');speed=values.get('speed_raw',0) or 0
+        kind=self.kind(values);speed=values.get('speed_raw',0) or 0
         glow=QRadialGradient(QPointF(cx,cy+r*0.75*sy),r*0.4);boost=values.get('boost_engaged') is True
         gc=QColor('#ffb35c' if boost else acc.name());gc.setAlpha(min(220,40+int(speed/4))+int(25*math.sin(self.t*20)));glow.setColorAt(0,gc);glow.setColorAt(1,QColor(0,0,0,0))
         p.setPen(Qt.PenStyle.NoPen);p.setBrush(glow);p.drawEllipse(QPointF(cx,cy+r*0.8*sy),r*0.45,r*(0.45+(0.3 if boost else 0)))
@@ -190,6 +200,13 @@ class ShipView(Display):
             c=QColor(acc);c.setAlpha(200);p.setPen(QPen(c,2));p.setBrush(Qt.BrushStyle.NoBrush);ry=cy-r*0.95;s=r*0.1*(1+0.1*math.sin(t*10))
             p.drawEllipse(QPointF(cx,ry),s,s)
             for dx,dy in ((1,0),(-1,0),(0,1),(0,-1)):p.drawLine(QPointF(cx+dx*s*0.6,ry+dy*s*0.6),QPointF(cx+dx*s*1.6,ry+dy*s*1.6))
+        elif activity in ('landing','landed','hangar'):   # Pad outline; chevrons run down to it while the gear is down in flight.
+            c=QColor(acc);c.setAlpha(150);p.setPen(QPen(c,2,Qt.PenStyle.DashLine));p.setBrush(Qt.BrushStyle.NoBrush);s=r*0.78;p.drawRoundedRect(QRectF(cx-s,cy-s,s*2,s*2),r*0.12,r*0.12)
+            if activity=='landing':
+                for i in range(3):
+                    d=(t*0.7+i/3)%1;c=QColor(acc);c.setAlpha(int(220*math.sin(math.pi*d)));p.setPen(QPen(c,3))
+                    for side in (-1,1):
+                        x=cx+side*s*0.84;y=cy-s*0.6+s*1.1*d;w=r*0.07;p.drawPolyline([QPointF(x-w,y-w),QPointF(x,y),QPointF(x+w,y-w)])
         elif activity=='refuel':
             pen=QPen(acc,r*0.03,Qt.PenStyle.DashLine);pen.setDashOffset(-t*20);p.setPen(pen);p.drawLine(nose,QPointF(cx,cy-r*1.1))
 
@@ -211,7 +228,7 @@ class QuantumView(Display):
         p=self.begin();v=self.view
         if v is None or not v.fresh:return self.waiting(p,'Waiting for game telemetry…')
         values=v.values;w,h=self.width(),self.height();cx,cy=w/2,h*0.46;r=min(w,h)*0.27;acc=QColor(ACCENT['quantum']);t=self.t
-        kind=values.get('vehicle_type','spaceship');phase=self.phase;dest=values.get('qt_destination')
+        kind=self.kind(values);phase=self.phase;dest=values.get('qt_destination')
         if phase=='traveling':
             # Tunnel: streaks fly outward from the vanishing point, rings expand.
             for i in range(36):
@@ -232,10 +249,10 @@ class QuantumView(Display):
             text(p,QRectF(0,h*0.87,w/2,h*0.05),'TIME LEFT',h*0.03,COLORS['muted']);text(p,QRectF(w/2,h*0.87,w/2,h*0.05),'DISTANCE LEFT',h*0.03,COLORS['muted'])
             if self.start_km and isinstance(km,(int,float)):bar(p,QRectF(w*0.1,h*0.94,w*0.8,h*0.025),1-km/self.start_km,ACCENT['quantum'])
             return p.end()
-        exiting=self.exit_at is not None and 0<=t-self.exit_at<1.2
+        exiting=self.exit_at is not None and not self.still and 0<=self.now-self.exit_at<1.2
         if exiting:   # Drop out: a flash shrinking back to the ship.
-            k=(t-self.exit_at)/1.2;c=QColor('#ffffff');c.setAlpha(int(200*(1-k)));p.setPen(Qt.PenStyle.NoPen);p.setBrush(c);p.drawEllipse(QPointF(cx,cy),r*2*(1-k)+r*0.2,r*1.2*(1-k)+r*0.2)
-        stretch=1.55-0.55*min(1,(t-self.exit_at)/1.2) if exiting else 1.0
+            k=(self.now-self.exit_at)/1.2;c=QColor('#ffffff');c.setAlpha(int(200*(1-k)));p.setPen(Qt.PenStyle.NoPen);p.setBrush(c);p.drawEllipse(QPointF(cx,cy),r*2*(1-k)+r*0.2,r*1.2*(1-k)+r*0.2)
+        stretch=1.55-0.55*min(1,(self.now-self.exit_at)/1.2) if exiting else 1.0
         if phase in ('spooling','calibrating'):
             spool=values.get('qt_spool_pct',0)/100;cal=values.get('qt_calibration_pct',0)/100
             for radius,fraction,label,col in ((r*1.25,spool,'SPOOL','#b59bff'),(r*1.05,cal,'CALIBRATION','#7fe3e0')):
@@ -415,10 +432,11 @@ class ActivityBadge(QWidget):
 class LiveDisplaysPanel(QWidget):
     """The live displays as one widget: built into the Command deck and also shown in the pop-out window.
     Auto-switch moves to the tab that fits what you start doing; you can still pick any tab yourself, and it only
-    moves again when your activity changes. Repaints only while visible."""
-    def __init__(self,state,parent=None,*,clock=time.monotonic,kb=None,fits=None,pop_out=None):
-        super().__init__(parent);self.source=state if callable(state) else (lambda:state);self.clock=clock;self.attitude=Attitude();self.attitude_at=None
-        self.last_activity=None
+    moves again when your situation changes (situations.Follower keeps that steady). `mode` returns the window's display mode
+    and whether motion is reduced. Repaints only while visible."""
+    def __init__(self,state,parent=None,*,clock=time.monotonic,kb=None,fits=None,pop_out=None,mode=None):
+        super().__init__(parent);self.mode=mode or (lambda:(AUTO,False));self.shown_mode=AUTO;self.still=False;self.source=state if callable(state) else (lambda:state);self.clock=clock;self.attitude=Attitude();self.attitude_at=None
+        self.last=None   # (scene, ship class) last shown from a fresh frame
         layout=QVBoxLayout(self);layout.setContentsMargins(0,0,0,0);top=QHBoxLayout();layout.addLayout(top)
         self.badge=ActivityBadge();top.addWidget(self.badge)
         self.status=QLabel('');self.status.setStyleSheet(f"color: {COLORS['muted']};");top.addWidget(self.status,1)
@@ -432,6 +450,7 @@ class LiveDisplaysPanel(QWidget):
         from .tool_fit_qt import ToolsView
         self.views={'ship':ShipView(),'quantum':QuantumView(),'body':BodyView(),'status':StatusView(),'tools':ToolsView(kb,fits)}
         for key in TABS:self.tabs.addTab(self.views[key],TAB_TITLES[key])
+        self.fade=Fade(self.tabs)
         self.timer=QTimer(self);self.timer.setInterval(FRAME_MS);self.timer.timeout.connect(self.tick)
 
     def showEvent(self,event):
@@ -439,14 +458,35 @@ class LiveDisplaysPanel(QWidget):
     def hideEvent(self,event):
         self.timer.stop();super().hideEvent(event)
 
+    def set_still(self,still):
+        if still==self.still:return
+        self.still=still;self.timer.setInterval(STILL_MS if still else FRAME_MS)
+        for widget in self.views.values():widget.still=still
+
+    def show_tab(self,scene,changed):
+        """Fade from the display as it was painted last to the tab for `scene` (None keeps the tab)."""
+        old=self.tabs.currentWidget();target=old if scene is None else self.views[scene_tab(scene)]
+        if (target is not old or changed) and self.isVisible() and not self.still:
+            picture=old.grab();self.tabs.setCurrentWidget(target);area=target.rect();area.moveTo(target.mapTo(self.tabs,area.topLeft()))
+            self.fade.start(picture,area,ACCENT.get(scene or self.last and self.last[0],COLORS['accent']))
+        else:self.tabs.setCurrentWidget(target)
+
     def tick(self):
-        now=self.clock();view=self.source().live_view(now)
+        if self.window().isMinimized():return None
+        now=self.clock();mode,still=self.mode();self.set_still(still);view=self.source().live_view(now)
         if self.attitude_at is None or now-self.attitude_at>=0.25:   # Frames are forwarded at 4 per second.
             self.attitude.update(view.values,now);self.attitude_at=now
-        if view.activity!=self.last_activity:
-            if self.auto.isChecked() and view.fresh:self.tabs.setCurrentIndex(TABS.index(view.tab))
-            self.last_activity=view.activity
-        self.badge.set_activity(view.activity,now)
+        if mode!=self.shown_mode:   # Pinning shows that tab once; you can still click another.
+            self.shown_mode=mode
+            if mode in PINS:self.show_tab(mode,False)
+            elif mode==AUTO:self.last=None
+        key=(view.scene,view.values.get('ship_class'))
+        if view.fresh and key!=self.last:   # A telemetry gap changes nothing: the tab and your own pick stay.
+            first=self.last is None;moved=first or key[0]!=self.last[0];self.last=key
+            self.show_tab(view.scene if moved and mode==AUTO and self.auto.isChecked() else None,not first)
+        shape=ship_shape(self.views['tools'].ship)
+        for name in ('ship','quantum'):self.views[name].shape=shape
+        self.badge.set_activity(view.scene,0.0 if still else now)
         self.status.setText(view.status if not view.fresh else '  ·  '.join(x for x in (view.ship,'CrimeStat '+str(view.crime) if view.crime else None) if x))
         for key,widget in self.views.items():
             if key=='ship':widget.beam=self.views['tools'].beam();widget.set_view(view,now,self.attitude)
@@ -456,10 +496,10 @@ class LiveDisplaysPanel(QWidget):
 
 class LiveDisplaysWindow(QWidget):
     """Pop-out window (good on a second monitor) holding its own LiveDisplaysPanel."""
-    def __init__(self,state,parent=None,*,clock=time.monotonic,kb=None,fits=None):
+    def __init__(self,state,parent=None,*,clock=time.monotonic,kb=None,fits=None,mode=None):
         super().__init__(parent,Qt.WindowType.Window)
         self.setWindowTitle('Nexus · Live displays');self.resize(900,620)
-        layout=QVBoxLayout(self);self.panel=LiveDisplaysPanel(state,self,clock=clock,kb=kb,fits=fits);layout.addWidget(self.panel)
+        layout=QVBoxLayout(self);self.panel=LiveDisplaysPanel(state,self,clock=clock,kb=kb,fits=fits,mode=mode);layout.addWidget(self.panel)
         # Same names as the panel, so callers and tests can use either.
         self.timer=self.panel.timer;self.tabs=self.panel.tabs;self.views=self.panel.views;self.auto=self.panel.auto
         self.badge=self.panel.badge;self.status=self.panel.status
@@ -476,10 +516,15 @@ def window_fits(window):
     return fits
 
 
+def window_mode(window):
+    """(display mode, reduced motion) of the main window, read on every tick."""
+    return lambda:(getattr(window,'display_mode',AUTO),getattr(window,'still',False))
+
+
 def embedded_panel(window):
     """The panel built into the main window's Command deck; reads the window's LiveState every frame
     (the LiveState is replaced on each connect)."""
-    return LiveDisplaysPanel(lambda:window.live_state,kb=getattr(window,'kb',None),fits=window_fits(window),pop_out=lambda:open_live_displays(window))
+    return LiveDisplaysPanel(lambda:window.live_state,kb=getattr(window,'kb',None),fits=window_fits(window),mode=window_mode(window),pop_out=lambda:open_live_displays(window))
 
 
 def open_live_displays(window):
@@ -487,7 +532,7 @@ def open_live_displays(window):
     dialog=getattr(window,'live_displays_window',None)
     if dialog is None:
         # The window's LiveState is replaced on each connect, so read it through the window every frame.
-        dialog=LiveDisplaysWindow(lambda:window.live_state,window,kb=getattr(window,'kb',None),fits=window_fits(window))
+        dialog=LiveDisplaysWindow(lambda:window.live_state,window,kb=getattr(window,'kb',None),fits=window_fits(window),mode=window_mode(window))
         window.live_displays_window=dialog
     dialog.show();dialog.raise_();dialog.activateWindow()
     return dialog

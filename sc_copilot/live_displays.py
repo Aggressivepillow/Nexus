@@ -14,9 +14,10 @@ TABS=('ship','quantum','body','status','tools')
 VEHICLE_TYPES={'VEHICLE_TYPE_'+s:s.lower() for s in ('SPACESHIP','GROUND','GRAVLEV','BOAT')}
 OPERATOR_MODES={'ACTOR_OPERATOR_MODE_'+s:s.lower() for s in ('INACTIVE','FLIGHT','COMBAT','TURRET','MISSILE','SCANNING','MINING','QUANTUM_NAVIGATION','REFUEL','SALVAGE')}
 ACTIVITIES=('offline','on_foot','eva','flight','combat','mining','salvage','scanning','refuel','quantum','downed','dead')
-ACTIVITY_TAB={'offline':'status','on_foot':'body','eva':'body','downed':'body','dead':'body','quantum':'quantum','mining':'tools','salvage':'tools'}
+ACTIVITY_TAB={'offline':'status','on_foot':'body','eva':'body','downed':'body','dead':'body','quantum':'quantum','mining':'tools','salvage':'tools'}   # Every other scene (situations.py) uses the Ship tab.
 ACTIVITY_LABEL={'offline':'No telemetry','on_foot':'On foot','eva':'EVA','flight':'Flight','combat':'Combat','mining':'Mining',
-                'salvage':'Salvage','scanning':'Scanning','refuel':'Refuel','quantum':'Quantum','downed':'Downed','dead':'Dead'}
+                'salvage':'Salvage','scanning':'Scanning','refuel':'Refuel','quantum':'Quantum','downed':'Downed','dead':'Dead',
+                'landing':'Gear down','landed':'Landed','hangar':'Hangar','ground':'Ground vehicle'}   # The last row is added by situations.scene_of.
 PERF={  # key: (path inside game.debug, upper bound)
     'perf_fps':('fps',2000),'perf_frame_ms':('frame_time_ms',10000),'perf_main_ms':('main_thread_ms',10000),
     'perf_render_ms':('render_thread_ms',10000),'perf_gpu_ms':('gpu_ms',10000),
@@ -253,11 +254,12 @@ class View:
     activity:str
     values:dict=field(default_factory=dict)
     life:str|None=None
+    scene:str='offline'   # The steady scene from situations.Follower; the activity is this frame's alone.
 
     @property
-    def tab(self):return ACTIVITY_TAB.get(self.activity,'ship')
+    def tab(self):return ACTIVITY_TAB.get(self.scene,'ship')
     @property
-    def label(self):return ACTIVITY_LABEL[self.activity]
+    def label(self):return ACTIVITY_LABEL[self.scene]
     @property
     def ship(self):return self.values.get('ship_class') or self.values.get('vehicle_type','').title() or None
     @property
@@ -268,6 +270,7 @@ class View:
         return value if type(value) is int else None
 
 
-def view(status,values,fresh,life=None):
+def view(status,values,fresh,life=None,scene=None):
+    from .situations import scene_of
     values=dict(values) if fresh else {}
-    return View(bool(fresh),status,activity(values,life),values,life)
+    return View(bool(fresh),status,activity(values,life),values,life,scene if fresh and scene else scene_of(values,life))

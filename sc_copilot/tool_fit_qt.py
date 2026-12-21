@@ -81,7 +81,7 @@ class ToolsView(Display):
         if not self.fitted:return self.waiting(p,f"{self.ship.get('name')} has no mining laser, salvage head or tractor beam mounts.")
         self.edit.show();self.edit.raise_()
         if self.mining() and self.gadget_names:self.gadget_box.show();self.gadget_box.raise_()
-        w,h=self.width(),self.height();busy=v.activity in ('mining','salvage');t=self.t
+        w,h=self.width(),self.height();busy=v.scene in ('mining','salvage');t=self.t
         text(p,QRectF(12,6,w-(340 if self.gadget_box.isVisible() else 160),28),self.ship.get('name','Ship')+' · tools',18,COLORS['text'],Qt.AlignmentFlag.AlignLeft|Qt.AlignmentFlag.AlignVCenter,bold=True)
         rows=len(self.fitted);top=40;rh=max(110,(h-top-22)/max(1,rows))
         for i,f in enumerate(self.fitted):self.card(p,QRectF(10,top+i*rh,w-20,rh-8),f,busy,t)
