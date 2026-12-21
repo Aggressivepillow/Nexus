@@ -30,6 +30,7 @@ Type: files; Name: "{group}\Star Citizen Co-Pilot.lnk"
 [Files]
 Source: "..\dist\Nexus\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "INSTALL-NOTICE.txt"; DestDir: "{app}\licenses"; Flags: ignoreversion
+Source: "..\LICENSE"; DestDir: "{app}\licenses"; DestName: "NEXUS-LICENSE.txt"; Flags: ignoreversion
 Source: "..\dist\licenses\THIRD-PARTY-NOTICES.txt"; DestDir: "{app}\licenses"; Flags: ignoreversion
 Source: "..\third_party\starcitizen-sdk-5.0.4\LICENSE"; DestDir: "{app}\licenses\starcitizen-sdk"; Flags: ignoreversion
 Source: "..\third_party\starcitizen-sdk-5.0.4\NOTICE"; DestDir: "{app}\licenses\starcitizen-sdk"; Flags: ignoreversion
