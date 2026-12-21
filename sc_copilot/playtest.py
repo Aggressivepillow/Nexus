@@ -105,6 +105,7 @@ STEPS=(
 )
 # Steps that failed on 0.8.7 and were fixed in the build named: a fail recorded on an older build asks to be run again.
 RETEST=dict.fromkeys(('P11','P12','P15','P16','P25','P33','P34','P35','P36'),'0.8.8')
+RETEST['P33']='0.9.3'  # Starter and cargo ship questions use ranked ship records.
 RETEST['P13']='0.9.2'  # Larger normal-view tiles and a separate status badge.
 RETEST['P04']='0.9.1'  # Stopping a streaming reply could replay it on completion.
 VERSION_TEXT=re.compile(r'\d{1,4}(?:\.\d{1,4}){0,3}')

@@ -5,8 +5,10 @@ conversations. [`CLAUDE.md`](../CLAUDE.md) holds the rules; this file holds the 
 
 ## Where things stand
 
-- Local 0.9.2 candidate on codex/readable-controls includes the fixes from codex/playtest-090. The installed 0.9.0 play-test found replay after Stop speech
-  and offline diagnostics overwriting P08/P14. See PLAYTEST-RESULTS.md for the December 21 Windows run.
+- **0.9.2** is PR #66 (branch codex/readable-controls, which includes codex/playtest-090): fixes for replay after Stop
+  speech and offline diagnostics overwriting P08/P14, plus the sectioned controls. **0.9.3** (branch
+  claude/starter-ship-evidence, stacked on it) fixes the P33 starter cargo answer. See PLAYTEST-RESULTS.md for the
+  December 21 Windows run. The owner approved merging these once CI passes (2026-12-21).
 - Last merged version **0.9.0** (`sc_copilot/release.py`, bumped in PR #65 for the play-test build; covers PRs #35 to #64, which
   still reported 0.8.9). `main` has every pull request through #65 merged; merged `claude/*` branches were deleted
   2026-12-21.
@@ -51,7 +53,11 @@ with `GGML_VK_VISIBLE_DEVICES`. Settings > Hardware has the "AI on its own GPU" 
 
 - Retest P04 on 0.9.1 during long typed and spoken replies. Confirm final text arrives silently and the next
   question still speaks. Run Diagnostics with the game closed and then connected to verify P08/P14.
-  Review P33 starter cargo retrieval, which returned a Liberator lore entry and unrelated missions.
+
+- Retest P33 on 0.9.3 outside and during flight. `ship_pick.py` recognises starter and cargo ship questions and gives the
+  model up to four ranked ship records (cargo, role, crew, prices) instead of text search hits. Starter means the Wiki's
+  Starter role or a pledge price up to $65. Checked against the 311 live Wiki ship records, not with a real Ollama model.
+  "Best fighter" and similar questions still use text search.
 
 000. **Nightly summary and player-reported contracts (owner request 2026-12-21, not yet live-tested).** Built on
     `session_log.py` (telemetry session log) instead of a new store: `Tracker.report` keeps contracts the player says they
@@ -237,5 +243,5 @@ with `GGML_VK_VISIBLE_DEVICES`. Settings > Hardware has the "AI on its own GPU" 
 | 61 | Nightly session summary, player-reported contracts |
 | 62 | Guided play-test: new steps, re-test marks, voice timings, report export |
 | 63 | Windows CI tests split into 3 shards |
-| Pending | 0.9.1 play-test fixes for speech replay and offline telemetry diagnostics |
-| Pending | 0.9.2 searchable Operations sections, seat summary and larger default text |
+| 66 | 0.9.1 fixes for speech replay and offline telemetry diagnostics; 0.9.2 searchable Operations sections, seat summary, larger text |
+| Pending | 0.9.3 starter and cargo ship questions answered from ranked ship records |
