@@ -9,7 +9,7 @@ class ReleaseTests(unittest.TestCase):
         self.assertGreater(version_tuple('v0.10.0'),version_tuple('0.7.0'))
         with self.assertRaises(ValueError):version_tuple('0.8.0-beta')
     def test_release(self):
-        self.assertIn('newer',release_status({'tag_name':'v0.9.0'}))
+        self.assertIn('newer',release_status({'tag_name':'v99.0.0'}))
         self.assertIn('No newer',release_status({'tag_name':'v0.8.0'}))
         with self.assertRaises(ValueError):release_status({'tag_name':'v9.0.0','prerelease':True})
     def test_untrusted_release_url(self):
@@ -72,8 +72,8 @@ class ReleaseTests(unittest.TestCase):
 
     def test_update_notification_boundaries(self):
         from sc_copilot.release import newer_release_tag,release_check_delay,UPDATE_INTERVAL,UPDATE_RETRY
-        report=release_status({'tag_name':'v0.9.0','html_url':'https://evil.invalid'})
-        self.assertEqual(newer_release_tag(report),'v0.9.0')
+        report=release_status({'tag_name':'v99.0.0','html_url':'https://evil.invalid'})
+        self.assertEqual(newer_release_tag(report),'v99.0.0')
         self.assertEqual(release_check_delay(report),UPDATE_INTERVAL)
         self.assertIsNone(newer_release_tag(report.replace('github.com','evil.invalid')))
         self.assertIsNone(newer_release_tag(release_status({'tag_name':'v0.8.0'})))

@@ -5,9 +5,9 @@ conversations. [`CLAUDE.md`](../CLAUDE.md) holds the rules; this file holds the 
 
 ## Where things stand
 
-- Version **0.8.9** (`sc_copilot/release.py`). `main` has every pull request through #64 merged (no open PRs, every
-  remaining `claude/*` branch is fully merged). `VERSION` has not been bumped since PR #34, so builds from PRs #35 to #64
-  still report 0.8.9; bump it with the next release.
+- Version **0.9.0** (`sc_copilot/release.py`, bumped in PR #65 for the play-test build; covers PRs #35 to #64, which
+  still reported 0.8.9). `main` has every pull request through #65 merged; merged `claude/*` branches were deleted
+  2026-12-21.
 - Almost everything from PR #32 on is tested only in CI: the next step is the owner's in-game run of the guided
   play-test (59 steps, Play-test tab, PR #62) and pasting its exported report into the project thread.
 - Star Citizen 5.0 is out and the owner is play-testing on Windows. Live results go in
