@@ -24,7 +24,7 @@ class Endpointer:
         self.min_speech_frames=max(1,min_speech_ms*RATE//1000//FRAME)
         self.pending=bytearray();self.frames=0;self.floor=None
         self.loud_run=0;self.quiet_run=0;self.speech_frames=0;self.started=False
-        self.done=False;self.reason=None;self.speech_end_frame=None
+        self.done=False;self.reason=None;self.speech_end_frame=None;self.speech_start_frame=None
 
     def threshold(self):
         return max(MIN_RMS,(self.floor or 0)*RATIO)
@@ -46,7 +46,7 @@ class Endpointer:
         loud=level>=self.threshold()
         if loud:
             self.loud_run+=1;self.quiet_run=0
-            if self.loud_run>=START_FRAMES:self.started=True
+            if self.loud_run>=START_FRAMES and not self.started:self.started=True;self.speech_start_frame=self.frames-START_FRAMES+1
             if self.started:self.speech_frames+=1
         else:
             self.loud_run=0

@@ -36,6 +36,8 @@ DEFAULTS['kokoro_emma_applied']=True
 OLD_KOKORO_VOICE='af_heart'
 # Owner request 2026-12-20: reconnect official telemetry at launch when a passphrase is stored (DPAPI).
 DEFAULTS['telemetry_on_launch']=True
+# Owner request 2026-12-20: co-pilot mode listens all the time, no wake word ('always'); 'wake' keeps the wake phrase.
+DEFAULTS['listen_mode']='always'
 VOICE_ON=('speak_replies','speak_alerts','copilot_on_launch')
 DEFAULTS.update({'piper_'+name:'' for name in ('abathur','cyberpunk','casual','engineer','veteran','netrunner')})
 
@@ -57,6 +59,7 @@ def validate(raw):
                 from .kokoro_voice import VOICES
                 if val not in VOICES:continue
             if key=='action_confirm' and val not in ('risky','all','never'):continue
+            if key=='listen_mode' and val not in ('always','wake'):continue
             if key=='proactive_muted':
                 from .anticipation import KINDS
                 val=sorted({k for k in val[:32] if isinstance(k,str) and k in KINDS})
