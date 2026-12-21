@@ -354,6 +354,9 @@ class Window(QWidget):
         from .location_inventory_qt import open_inventory
         button(ol,'Inventory by location',lambda:open_inventory(self))
         button(ol,'Ship controls cheat sheet (your keybinds, second monitor)',self.open_keybind_sheet,False)
+        button(ol,'Flight sticks (left/right order, js1/js2 swap fix)',self.open_sticks,False)
+        # Owner request 2026-12-21: say when the sticks look swapped. Local file stat only, every 30 s; nothing sent to the game.
+        self.sticks_seen=None;self.sticks_timer=QTimer(self);self.sticks_timer.setInterval(30000);self.sticks_timer.timeout.connect(self.sticks_tick)
         for label,fn in [('Game integration policy',self.integration_policy),('Import knowledge',self.import_kb),('Show hangar',lambda:self.run_command('/hangar')),('Show inventory',lambda:self.run_command('/inventory')),('Show profile',lambda:self.run_command('/profile')),('Clear memory',self.clear)]: button(ol,label,fn)
         self.alerts=QCheckBox('Display new disconnect/build notifications'); self.alerts.setChecked(settings['alerts']); self.alerts.setChecked(False);self.alerts.setEnabled(False);ol.addWidget(self.alerts)
         self.local_reminders=QCheckBox('Local manual-record reminders (session only)'); ol.addWidget(self.local_reminders)
@@ -3977,6 +3980,26 @@ class Window(QWidget):
     def open_keybind_sheet(self):
         from .keybinds_qt import open_sheet
         return open_sheet(self)
+    def open_sticks(self):
+        from .sticks_qt import open_sticks
+        return open_sticks(self)
+    def sticks_tick(self):
+        """Re-check stick order when the game's actionmaps.xml changes (first call: at launch). Says it once per change."""
+        if self.closing:return None
+        from . import sticks
+        try:
+            if sticks.load_state(DATA).get('notify') is False:return None
+            from .keybinds import game_dir
+            path=sticks.active_file(game_dir(DATA));stamp=(str(path),path.stat().st_mtime_ns) if path else None
+        except (OSError,ValueError):return None
+        if stamp==self.sticks_seen:return None
+        self.sticks_seen=stamp
+        report=sticks.build(DATA)
+        if not report.check.swapped:return report
+        self.output.appendPlainText('Notice: your flight sticks look swapped. '+report.check.reason+' Fix: in the game console (~) type '
+                                    +sticks.console_fix(report.check.swap)+', or see Operations > Flight sticks.')
+        if self.can_speak_notice():self.speak('Heads up: your flight sticks look swapped. Check Operations, Flight sticks.')
+        return report
     def open_live_displays(self):
         from .live_displays_qt import open_live_displays
         return open_live_displays(self)
@@ -4640,4 +4663,5 @@ def main():
     QTimer.singleShot(2500,window.auto_whisper)
     QTimer.singleShot(3000,window.auto_knowledge)
     QTimer.singleShot(5000,window.start_telemetry_on_launch)
+    QTimer.singleShot(6000,window.sticks_tick);window.sticks_timer.start()
     return app.exec()

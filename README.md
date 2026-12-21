@@ -117,6 +117,13 @@ for conversation (no paid AI API), and deterministic offline advisors that work 
   mining or salvage sections only for ships that do that work. It follows the ship in live telemetry. Read-only:
   it never presses keys or changes game settings. Also `/keybind-sheet [ship]`. See the
   [User guide](docs/USER-GUIDE.md#ship-controls-cheat-sheet).
+- **Flight sticks (left/right swap check):** Star Citizen numbers joysticks js1 and js2 in the order Windows lists
+  them, so dual sticks can trade places between sessions and reverse your controls. Operations > Flight sticks shows
+  which stick (by name and USB id) has which number in your exported layout and in the game's active profile, says when
+  they look swapped (also at launch and when the game rewrites its profile), copies the game's own console fix
+  `pp_resortdevices joystick 1 2`, and can save a corrected copy of your layout as a new file for you to load in game.
+  The cheat sheet then says "Left stick" and "Right stick". Also `/sticks` or "are my sticks swapped?". See the
+  [User guide](docs/USER-GUIDE.md#flight-sticks).
 
 Detailed instructions for each feature are in the [User guide](docs/USER-GUIDE.md).
 
