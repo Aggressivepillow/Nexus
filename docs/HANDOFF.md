@@ -111,7 +111,11 @@ with `GGML_VK_VISIBLE_DEVICES`. Settings > Hardware has the "AI on its own GPU" 
 1. **Fix the 11 failed play-test steps** (P04, P11, P12, P13, P15, P16, P25, P33 to P36). Each has the owner's note and a
    triage lead in `PLAYTEST-RESULTS.md`. Most likely first: the window's action list is empty until a plain `/actions`
    runs (P15, P16, P35), and wake word to follow-up gives no answer in co-pilot mode (P04, P33 to P36).
-2. **Finish the play-test**: 12 steps (P18 to P24, P26 to P30) are still "not run". Also follow up the self-test
+2. **Finish the play-test**: 12 steps (P18 to P24, P26 to P30) are still "not run". The checklist now has 59 steps:
+   P37 to P59 cover the features from PRs 40 to 59 (voice, packs, always listening, pre-flight, power plans, tips,
+   MFD, sticks, item value, blueprints). Fixed fails (`playtest.RETEST`) show as RETEST until run on 0.8.8 or later;
+   voice steps save the `voice_latency` timings measured while open; **Export report** gives a scrubbed Markdown
+   report (`reports/Nexus-playtest-report-*.md`, Desktop, clipboard) to paste into the project thread. Also follow up the self-test
    observations (no weapon-fire or targeting ids in the game's list; "AI on its own GPU" was off).
 3. **Always-on wake phrase (owner request 2026-12-20).** Implemented in this pass:
    - Manual Arm wake / Arm (10 min) / Disarm / Hold to talk buttons removed from the Command deck.

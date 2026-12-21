@@ -39,6 +39,25 @@ def report():
     if waits:lines.insert(0,f'Median wait from end of speech to first spoken word: {waits[len(waits)//2]:.1f}s over {len(waits)} exchanges.')
     return '\n'.join(lines)
 
+def since(start):
+    """Finished exchanges whose speech was heard at or after `start` (a time.monotonic() value)."""
+    return [trace for trace in HISTORY if trace.marks.get('heard',float('-inf'))>=start]
+
+def brief(traces):
+    """One line for a play-test step: time to first spoken word and where it went (medians), or '' when none."""
+    traces=list(traces)
+    if not traces:return ''
+    def median(a,b):
+        values=sorted(v for v in (t.seconds(a,b) for t in traces) if v is not None)
+        return values[len(values)//2] if values else None
+    waits=sorted(w for w in (t.seconds('speech_end','first_audio') for t in traces) if w is not None)
+    head=f'{len(traces)} voice answer'+('s' if len(traces)!=1 else '')
+    if not waits:return head+' timed, none reached a spoken reply'
+    out=head+f': {waits[len(waits)//2]:.1f}s to first spoken word'+(f' ({waits[0]:.1f}-{waits[-1]:.1f}s)' if len(waits)>1 else '')
+    parts=[(label,median(a,b)) for label,a,b in (('transcribe','speech_end','transcribed'),('AI first words','transcribed','first_text'),('speech start','first_text','first_audio'))]
+    parts=[f'{label} {value:.1f}s' for label,value in parts if value is not None]
+    return out+('; '+', '.join(parts)+(' (medians)' if len(traces)>1 else '') if parts else '')
+
 def model_note(metrics):
     """Short hint from Ollama's own timing fields (load time means the model was not kept in memory)."""
     if not isinstance(metrics,dict):return ''
