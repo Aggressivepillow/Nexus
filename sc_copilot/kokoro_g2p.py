@@ -1,5 +1,5 @@
 """Text to Kokoro phonemes without GPL code: Misaki's English lexicon (Apache-2.0, the G2P Kokoro was trained with),
-a Nexus word list for Star Citizen names, and the g2p_en neural model (Apache-2.0) for words neither knows.
+a Nexus word list for Star Citizen names (the player's own pronunciations.txt goes on top, ``use_list``), and the g2p_en neural model (Apache-2.0) for words neither knows.
 
 Misaki normally tags words with spaCy and needs its English model; that is ~100 MB, needs a model that is not on PyPI
 (so ``pip-audit --strict`` cannot check it) and is hard to freeze. A small rule tagger stands in: it covers what the
@@ -32,6 +32,10 @@ LEXICON={
     'Hikari':'hikˈɑɹi','Hai':'hˈI','hai':'hˈI','Yosh':'jˈOʃ','Sugoi':'suɡˈOi','Ganbatte':'ɡɑnbˈɑtɛ','ganbatte':'ɡɑnbˈɑtɛ',
     'Ikuzo':'ikˈuzO','Sumimasen':'sumimˈɑsɛn','Gomen':'ɡˈOmɛn','Oyasumi':'Ojˈɑsumi','Wakarimashita':'wɑkɑɹimˈɑʃtɑ',
     'desu':'dˈɛs','ne':'nˈA','sugoi':'suɡˈOi','yosh':'jˈOʃ',
+    'yatta':'jˈɑtɑ','daijoubu':'dIʤˈObu','sasuga':'sɑsˈuɡɑ','ohayou':'Ohˈɑjo','ojamashimasu':'Oʤɑmɑʃimˈɑsu','ikke':'ˈikkɛ',
+    'genki':'ɡˈɛŋki','douitashimashite':'dOitɑʃimˈɑʃtɛ','arigatou':'ɑɹiɡˈɑtO','kirei':'kˈiɹA','sakura':'sɑkˈuɹɑ',
+    'mou':'mˈO','ichido':'iʧˈidO','ehehe':'ˈɛhɛhɛ','ICE':'ˈIs',
+    'gomen':'ɡˈOmɛn','callsign':'kˈɔlsˌIn','netrunner':'nˈɛtɹˌʌnəɹ','shh':'ʃ','callouts':'kˈɔlˌWts','fuelled':'fjˈuəld','tidied':'tˈIdid',
     'UEC':'jˌuˌiˈsi','SCU':'ˌɛssˌiˈju','UEX':'jˌuˌiˈɛks','Mobiglas':'mˈObiɡlˌæs','mobiGlas':'mˈObiɡlˌæs',
 }
 
@@ -152,11 +156,23 @@ class Phonemizer:
                         for w,t,s in tag_words(text,outer.homograph)]
         self.g2p=G2P()
         for word,ps in LEXICON.items():self.g2p.lexicon.golds[word]=ps
+        self.base=dict(self.g2p.lexicon.golds);self.user_key=()
         spell=Spell(self.g2p.lexicon);self.neural=None
         if fallback_weights and Path(fallback_weights).is_file():
             try:self.neural=Neural(fallback_weights,spell)
             except (OSError,ValueError,KeyError):self.neural=None
         self.g2p.fallback=self.neural or spell
+    def use_list(self,entries):
+        """Apply the player's pronunciation list (pronunciations.load) over the built-in words; {} restores them."""
+        from .pronunciations import to_phonemes
+        key=tuple(sorted(entries.items()))
+        if key==self.user_key:return
+        golds=self.g2p.lexicon.golds;golds.clear();golds.update(self.base)
+        for name,(kind,value) in entries.items():
+            ps=value if kind=='phonemes' else to_phonemes(value)
+            if not ps:continue
+            for form in {name,name.lower(),name[:1].upper()+name[1:].lower()}:golds[form]=ps
+        self.user_key=key
     def homograph(self,word):
         return isinstance(self.g2p.lexicon.golds.get(word),dict)
     def phonemize(self,text):

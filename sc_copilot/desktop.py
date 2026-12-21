@@ -563,6 +563,7 @@ class Window(QWidget):
         from .kokoro_setup import SIZE_MB as KOKORO_MB
         kokoro_get=QPushButton(f'Download Kokoro voice (internet, about {KOKORO_MB} MB)');kokoro_get.clicked.connect(self.download_kokoro);form.addRow(kokoro_get);self.buttons.append(kokoro_get)
         kokoro_try=QPushButton('Test Kokoro voice');kokoro_try.clicked.connect(lambda:self.speak('Nexus online. Quantum drive is spooled and the route is plotted.'));form.addRow(kokoro_try)
+        pronounce=QPushButton('Pronunciations (fix how names are said)');pronounce.clicked.connect(self.edit_pronunciations);form.addRow(pronounce)
         form.addRow(WrappedNote('Kokoro speaks each sentence as soon as the AI writes it. Without its files Nexus uses Piper (if enabled) or the Windows voice.'))
         self.endpoint_ms=PageIntegerSpinBox();self.endpoint_ms.setRange(0,2000);self.endpoint_ms.setSingleStep(100);self.endpoint_ms.setValue(settings['endpoint_ms'])
         self.endpoint_ms.setSuffix(' ms');self.endpoint_ms.setSpecialValueText('Off (always 8 s)');form.addRow('Stop listening after a pause of',self.endpoint_ms)
@@ -1617,10 +1618,17 @@ class Window(QWidget):
         self.comms_effect.setCurrentIndex(max(0,self.comms_effect.findData(pack.effect)))
         self.settings_message(f'{pack.title} pack selected. Use Hear this pack, then Save settings.')
 
+    def edit_pronunciations(self):
+        from .pronunciations_qt import PronunciationEditor
+        PronunciationEditor(DATA,self.speak,self).exec()
+
     def pack_sample(self):
-        from .personality_packs import get
-        pack=get(self.pack.currentData())
-        self.speak(pack.greeting if pack else 'Nexus online. Quantum drive is spooled and the route is plotted.')
+        """Speak the pack's greetings in turn, so each press of Hear this pack plays a different line."""
+        from .personality_packs import get,all_greetings
+        lines=all_greetings(get(self.pack.currentData()))
+        if not lines:self.speak('Nexus online. Quantum drive is spooled and the route is plotted.');return
+        self.pack_samples=getattr(self,'pack_samples',0)+1
+        self.speak(lines[(self.pack_samples-1)%len(lines)])
 
     def personality_sample(self):
         from .training import LINES
@@ -1921,7 +1929,7 @@ class Window(QWidget):
 
     def banter_command(self,text):
         """Jokes on request, home location ("my home is Area18", "where is home") and easter eggs. Reply or None."""
-        from .banter import JOKE,phrase,home_request,egg,valid_home
+        from .banter import JOKE,phrase,home_request,valid_home
         lines=self.voice_lines()
         if JOKE.fullmatch(phrase(text)):return lines.joke()
         request=home_request(text)
@@ -1940,7 +1948,7 @@ class Window(QWidget):
             if not home:return 'You haven\'t told me where home is yet. Say, for example: my home is Area18.'
             if kind=='ask':return f'Home is {home}.'
             return f'Home is {home}. Pick it in your starmap and I\'ll keep you company on the way.'
-        if lines.banter!='off':return egg(text,lines.sarcasm)
+        if lines.banter!='off':return lines.egg(text)
         return None
 
     def save_muted_tips(self):
@@ -3881,6 +3889,8 @@ class Window(QWidget):
                 splitter=SentenceStream('high');sentences=splitter.feed(text)+splitter.finish()
                 if followup and sentences and self.volume.value()>0:self.followup_playback=('kokoro',self.followup_generation)
                 self.kokoro.speak(sentences);return
+            from .pronunciations import load as load_pronunciations,respell
+            text=respell(text,load_pronunciations(DATA))      # the player's "sounds like" names for Piper and Windows voices
             if self.neural_enabled.isChecked():
                 from .neural_qt import NeuralPlayback
                 if self.neural is None:

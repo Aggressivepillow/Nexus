@@ -107,7 +107,7 @@ class KokoroEngine:
             stock={k:np.asarray(pack[k],dtype=np.float32) for k in {part for v in VOICES for part,_ in parts(v)} if k in pack.files}
         self.styles={v:sum(stock[k]*w for k,w in parts(v)).astype(np.float32) for v in VOICES if all(k in stock for k,_ in parts(v))}
         if voice not in self.styles:raise ValueError('Kokoro voice pack is missing the selected voice.')
-        self.np=np;self.voice=voice;self.weights=folder/FALLBACK;self.phonemizers={}
+        self.np=np;self.voice=voice;self.weights=folder/FALLBACK;self.phonemizers={};self.data_dir=folder.parent
         self.g2p=self.phonemizer_for(voice);self.fallback=self.g2p.neural is not None
     def phonemizer_for(self,voice):
         """British pronunciation for the UK voices (ids starting with b), American for the rest; built once each."""
@@ -121,6 +121,9 @@ class KokoroEngine:
         if voice not in VOICES or voice not in self.styles:raise ValueError('Unknown Kokoro voice.')
         np=self.np;parts=[]
         g2p=self.phonemizer_for(voice) if getattr(self,'phonemizers',None) is not None else self.g2p
+        if getattr(self,'data_dir',None) is not None and hasattr(g2p,'use_list'):
+            from .pronunciations import load
+            g2p.use_list(load(self.data_dir))      # the player's list, re-read only when the file changes
         for ids in tokens_for(g2p.phonemize(str(text)[:MAX_TEXT])):
             style=self.styles[voice][min(len(ids),len(self.styles[voice]))-1].reshape(1,-1)
             audio=self.session.run(None,{self.input:np.array([[0,*ids,0]],dtype=np.int64),'style':style,

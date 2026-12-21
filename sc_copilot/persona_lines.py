@@ -43,7 +43,7 @@ class Voice:
         self.style=style if isinstance(style,str) else 'balanced';self.callsign=callsign if valid_callsign(callsign) else '';self.count=0
         self.pack=get(pack);self.pack_key=pack if isinstance(pack,str) else ''
         self.banter=banter if banter in LEVELS else 'off';self.home=home.strip() if valid_home(home) else ''
-        self.actions=0;self.remarks=0;self.jokes=0
+        self.actions=0;self.remarks=0;self.jokes=0;self.eggs=0
 
     @property
     def sarcasm(self):return self.pack.sarcasm if self.pack else 0
@@ -79,7 +79,8 @@ class Voice:
         from .action_speech import say
         line=say(action)+'.'
         if not self.flavoured:return line
-        quip=next((q for words,q in ((self.pack.quips if self.pack else ()) or QUIPS) if words&tokens),'')
+        from .personality_packs import pick
+        quip=pick(next((q for words,q in ((self.pack.quips if self.pack else ()) or QUIPS) if words&tokens),''),self.actions)
         name=self.name()
         line=(line[:-1]+name+'.' if name else line)+(' '+quip if quip else '')
         from .banter import remark_due
@@ -92,6 +93,13 @@ class Voice:
         from .banter import joke
         self.jokes+=1
         return joke(self.pack_key,self.jokes-1)
+
+    def egg(self,text):
+        """Easter-egg reply in this pack's voice, or None."""
+        from .banter import egg
+        reply=egg(text,self.sarcasm,self.pack,self.eggs)
+        if reply is not None:self.eggs+=1
+        return reply
 
     def chain_sent(self,actions):
         from .action_speech import say_all
