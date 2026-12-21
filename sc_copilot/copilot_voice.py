@@ -105,7 +105,7 @@ def route(text,values=None):
     return None
 
 
-READ_ONLY=('status','shortcut','recall','recap','cargo','spelling')   # uncertain speech never reaches a game action or a note
+READ_ONLY=('status','shortcut','recall','recap','cargo','spelling','mfd_help')   # uncertain speech never reaches a game action or a note
 
 
 def wake_command(text,warnings=(),*,catalog=(),bindings=None,memory=None):
@@ -121,8 +121,10 @@ def wake_command(text,warnings=(),*,catalog=(),bindings=None,memory=None):
     from .game_actions import parse as action_parse,CONFIRM_PHRASES,CANCEL_PHRASES
     from .action_intent import instruction
     from .timed_reminders import parse as reminder_parse
+    from .mfd_layouts import kind as mfd_kind
     phrase=normalized(text)
-    if topic(text) is not None:kind='status'
+    if (mfd:=mfd_kind(text)) is not None:kind='mfd' if mfd in ('save','clear') else 'mfd_help'
+    elif topic(text) is not None:kind='status'
     elif route(text) is not None:kind='shortcut'
     elif phrase in CONFIRM_PHRASES or phrase in CANCEL_PHRASES:kind='confirm'
     elif action_parse(text,catalog or (),bindings or {}) is not None:kind='action'

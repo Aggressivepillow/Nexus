@@ -266,6 +266,29 @@ Files are size-capped (8 MB), DTDs and entities are refused, names and inputs ar
 shown. Tested with sample keybind and defaults files and a fake game folder; not yet checked against a real 5.0
 export, so action names come straight from your file and some may read as internal ids.
 
+## MFD layouts per ship
+
+Star Citizen's multi-function displays (MFDs) cannot be switched by Nexus. CIG's official action list for 5.0 has no
+MFD, screen or display actions (a published 5.0 PTU list has 191 actions, none for MFDs), and Nexus never presses keys
+for you. The game's own MFD keybinds only cycle pages and move the cursor anyway. What Nexus does instead:
+
+- **Save a layout:** "save MFD layout left shields, right power and centre radar" saves it for the ship you are sitting
+  in (from official telemetry), or add "for the Cutlass Black" to name the ship. Sides: left, right, centre, top,
+  bottom, upper/lower left/right. Known page words (power, shields, weapons, missiles, countermeasures, self status,
+  radar, scanning, comms, quantum, navigation, mining, salvage, cargo, tractor beam, coolers...) get a tidy name;
+  other words are kept as you said them, since page names differ by ship. Saving again replaces that ship's layout.
+- **Boarding reminder:** when telemetry shows you boarding a ship with a saved layout, Nexus writes "MFD reminder"
+  in the Command deck and says the layout when it is allowed to speak a notice. Once per boarding; nothing is sent to
+  the game.
+- **Ask:** "what's my MFD layout" (or "MFD layout for the Gladius"), "clear MFD layout", and `/mfd` lists every saved
+  layout.
+- **"Switch the left MFD to shields"** gets an honest answer plus your own MFD keybinds from your keybind file (see the
+  Ship controls cheat sheet), and mentions where your saved layout puts that page.
+- If a future game build lists MFD actions, these requests go to the normal game action path instead.
+
+Layouts are saved in `mfd-layouts.json` in the Nexus data folder (at most 200 ships). Tested with unit tests only;
+not yet tried in game or with a real microphone.
+
 ## Troubleshooting and protection
 
 - If you ask a question while a long job runs (for example **Import verified knowledge update**; knowledge downloads run on their own job and do not block questions), the Command deck shows "Waiting: … is still running" and sends the question automatically when the job finishes. Greyed-out buttons mean a job is running; its progress is on the Diagnostics tab.

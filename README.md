@@ -112,6 +112,10 @@ for conversation (no paid AI API), and deterministic offline advisors that work 
   mining or salvage sections only for ships that do that work. It follows the ship in live telemetry. Read-only:
   it never presses keys or changes game settings. Also `/keybind-sheet [ship]`. See the
   [User guide](docs/USER-GUIDE.md#ship-controls-cheat-sheet).
+- **MFD layouts per ship:** say "save MFD layout left shields, right power" in a ship (or add "for the Cutlass Black")
+  and Nexus reminds you of that layout each time you board it. Star Citizen 5.0 offers apps no MFD actions, so Nexus
+  cannot change MFD pages itself; asking it to ("switch the left MFD to shields") gets your own MFD keybinds instead.
+  See the [User guide](docs/USER-GUIDE.md#mfd-layouts-per-ship).
 
 Detailed instructions for each feature are in the [User guide](docs/USER-GUIDE.md).
 

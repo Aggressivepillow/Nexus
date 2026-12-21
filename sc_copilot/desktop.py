@@ -1831,6 +1831,36 @@ class Window(QWidget):
         if self.private_conversation.isChecked():return ''
         return ' '.join(p for p in (self.session_memory.summary(),self.reputation.summary()) if p)
 
+    def mfd_command(self,text):
+        """MFD requests and saved per-ship MFD layouts (mfd_layouts). The game offers no MFD actions, so nothing is sent."""
+        from . import mfd_layouts
+        if mfd_layouts.kind(text) is None:return None
+        _,values,fresh=self.live_state.snapshot()
+        ship=values.get('ship_class') if fresh and isinstance(values.get('ship_class'),str) else ''
+        groups=None
+        if mfd_layouts.kind(text)=='change':
+            from .keybinds import build
+            try:groups=build(DATA,ship).groups
+            except (OSError,ValueError) as exc:self.output.appendPlainText('Keybind lookup failed ('+type(exc).__name__+').')
+        result=mfd_layouts.request(text,ship=ship,catalog=self.action_catalog,groups=groups)
+        if result is None:return None
+        reply,changed=result
+        if changed is not None:
+            try:mfd_layouts.save(changed)
+            except OSError as exc:return 'Could not save the MFD layout ('+type(exc).__name__+').'
+        return reply
+
+    def mfd_boarding(self,values):
+        """Show (and speak, when the notice gate allows) the saved MFD layout once each time the player boards a ship."""
+        from . import mfd_layouts
+        ship=values.get('ship_class') if isinstance(values.get('ship_class'),str) else ''
+        previous,self.mfd_ship=getattr(self,'mfd_ship',''),ship
+        if not ship:return
+        reminder=mfd_layouts.boarding(previous,ship,mfd_layouts.load())
+        if not reminder:return
+        self.output.appendPlainText('MFD reminder: '+reminder)
+        if self.action_gate.pending is None and self.can_speak_notice():self.speak(reminder)
+
     def tip_command(self,text):
         """"stop suggesting that", "resume tips" and "forget my reputation". Reply text, or None for other text."""
         from .conversation import tip_request
@@ -1861,6 +1891,7 @@ class Window(QWidget):
         from .conversation import handle
         self.anticipator.activity(time.monotonic())
         reply=self.tip_command(text)
+        if reply is None:reply=self.mfd_command(text)
         if reply is not None:return self.voice_lines().wrap(reply,'note'),None
         before=dict(self.session_memory.ranks)
         result=handle(self.session_memory,text,kb=self.kb,catalog=self.action_catalog,words=self.conversation_words(),
@@ -2078,6 +2109,7 @@ class Window(QWidget):
         now=time.monotonic()
         _,values,fresh=self.live_state.snapshot()
         values=values if fresh else {}
+        if fresh:self.mfd_boarding(values)
         goal=None if self.private_conversation.isChecked() else self.session_memory.goal
         for tip in self.anticipator.update(values,now,rate=self.live_state.quantum_rate(values.get('ship_class')),goal=goal):
             self.output.appendPlainText('Co-pilot tip: '+tip.message);self.anticipator.shown(tip,now)

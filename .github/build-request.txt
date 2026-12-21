@@ -223,3 +223,4 @@ Faster answers: typed reply appears word by word; with Speak replies + Kokoro it
 Proactive tips phase 2: land from 300 m with gear up (callout), then say 'stop suggesting that'; 'I'm junior with Covalex' then finish 3 Covalex contracts.
 Kokoro voice without GPL parts: Settings > Voice > Download Kokoro voice (adds 3 MB file), Test Kokoro voice with Emma; say 'Quantanium at Lorville'
 Installer ships Nexus's MIT LICENSE as licenses\NEXUS-LICENSE.txt; check the notice page mentions it.
+MFD layouts: in a ship say 'save MFD layout left shields right power', leave and re-board (reminder), then 'switch the left MFD to radar' (keybind answer).

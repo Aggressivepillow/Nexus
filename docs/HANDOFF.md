@@ -37,6 +37,14 @@ with `GGML_VK_VISIBLE_DEVICES`. Settings > Hardware has the "AI on its own GPU" 
 
 ## Open work
 
+000. **MFD voice help and per-ship layouts (owner request 2026-12-21, not yet live-tested).** The official 5.0 action
+    list has no MFD actions (checked a published 5.0 PTU `ListTriggerableActions` dump, 191 actions), so Nexus cannot
+    switch MFD pages. `mfd_layouts.py`: "switch the left MFD to shields" answers with the player's MFD keybinds
+    (`keybinds.build`); "save MFD layout left shields right power [for <ship>]" saves `mfd-layouts.json`; boarding a ship
+    with a saved layout shows/speaks it once (`Window.mfd_boarding`, from `proactive_tick`, advice only). Hooked in
+    `Window.conversation_command` (typed and voice) and `copilot_voice.wake_command` (`mfd_help` read-only, saves need clear
+    speech). If the game ever lists ids with `mfd`/`screen`, change requests fall through to the action path. Live check:
+    `/actions` on the current live build for any MFD ids.
 000. **Public-release prep (2026-12-20, branch `claude/release-licence-audit`).** `scripts/licence_audit.py` audits the
     bundled dependency closure and writes `licenses/THIRD-PARTY-NOTICES.txt` (Windows build runs it before PyInstaller;
     `--strict` is the public-release gate; the Windows build runs it). Kokoro no longer uses kokoro-onnx/phonemizer/espeak-ng

@@ -31,7 +31,7 @@ SYNONYMS={'light':{'light','lights','headlight','headlights'},'lights':{'light',
           'vtol':{'vtol'},'mining':{'mining'},'salvage':{'salvage'},'tractor':{'tractor'},'beam':{'beam'},
           'flight':{'flightready','flight'},'ready':{'flightready','ready'},'hangar':{'hangar','landing','atc'},
           'atc':{'atc','landing'},'g':{'gmeter'},'meter':{'gmeter'},'esp':{'esp'},'speed':{'speed'},
-          'limiter':{'limiter'},'mobiglas':{'mobiglas'},'map':{'map','starmap'},'wipers':{'wipers'},'canopy':{'canopy'}}
+          'limiter':{'limiter'},'mfd':{'mfd'},'mfds':{'mfd'},'mobiglas':{'mobiglas'},'map':{'map','starmap'},'wipers':{'wipers'},'canopy':{'canopy'}}
 OPPOSITE={'on':{'off','disable','deactivate','close','retract','unlock'},'off':{'on','enable','activate','open','deploy'},
           'open':{'close','lock'},'close':{'open','unlock'},'lock':{'unlock','open'},'unlock':{'lock','close'},
           'deploy':{'retract','close'},'retract':{'deploy','open','extend'}}
