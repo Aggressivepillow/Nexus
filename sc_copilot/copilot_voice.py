@@ -96,11 +96,14 @@ RECAP=re.compile(r'^(?:session (?:recap|debrief|summary)|debrief(?: me)?|recap|h
 
 
 def route(text,values=None):
-    """('ask', slash command) | ('reply', text) | ('recap', None) | None. values: latest fresh telemetry, used for rumor location."""
+    """('ask', slash command) | ('reply', text) | ('recap', None) | ('trade', trade_ask.parse result) | None. values: latest fresh telemetry, used for rumor location."""
     phrase=normalized(text)
     if not phrase or len(phrase)>120:return None
     from .item_value import parse as value_question
     if value_question(text) is not None:return 'ask',text.strip()   # "can I sell this?", "what's it worth?": answered locally
+    from .trade_ask import parse as trade_question
+    trade=trade_question(text)
+    if trade is not None:return 'trade',trade   # "best run from here with 96 SCU": saved prices, answered locally (trade_ask)
     phrase=re.sub(r'^(?:(?:hey |ok |okay )?nexus[, ]+)?(?:please |can you |could you )*','',phrase,count=1)
     match=EXPLORE.match(phrase)
     if match:return 'ask','/explore-mode '+(match['mode'] or match['mode2'])

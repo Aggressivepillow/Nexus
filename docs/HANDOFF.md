@@ -52,6 +52,12 @@ with `GGML_VK_VISIBLE_DEVICES`. Settings > Hardware has the "AI on its own GPU" 
     power groups, H2/QT fuel (<25 % flagged), hull (<90 %), shields, warning lights, gear (up while landed flagged), lights,
     issues first. "are my doors locked", "is my gear down", "are the lights on" answer one item. Mission preflights and the
     player-confirmed checklist stay in `ship_preflight`; without a live frame "run preflight" falls through to that review.
+000. **Trade run questions (owner request 2026-12-21, branch `claude/trade-route-helper`, not yet live-tested).**
+    `trade_ask.py` answers "best run from here with 96 SCU" (typed, or voice via `copilot_voice.route` -> ('trade', ...)
+    handled in `Window.copilot_route`) from the saved `market_cache` only: caches saved in the last 24 h, UEX reports up to
+    48 h old, newest game version in them, ranked with `trade_here.search` (buy here, same body, same system). Says report
+    and saved age. No SCU -> ship cargo from `ship_class`; no budget -> balance, else unlimited. `trade_here` split into
+    `cached`/`search` (report output unchanged). Sync saves 8 commodities per 30 min, so coverage grows over ~12 h.
 000. **Casual item value questions (owner request 2026-12-20, branch `claude/item-value-questions`, not yet live-tested).**
     `item_value.py` answers "can I sell this?", "what's a P4-AR worth?", "where can I sell Quantanium?" (typed, or after
     the wake word as a read-only voice shortcut via `copilot_voice.route`) from local data only: `uex_prices` stored in
