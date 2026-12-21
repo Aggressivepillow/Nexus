@@ -108,6 +108,9 @@ def route_question(kb, question, profile):
     from .gameplay import command
     q=question.lower().strip(); cmd=None
     if len(q)>2000 or '|' in q or '\n' in q: return None
+    from .item_value import reply as item_value   # owner request 2026-12-20: casual "can I sell this?" / "what's it worth?"
+    value=item_value(kb,question)
+    if value is not None:return value
     if q in ('show my mission board','show mission board','list my missions','my active missions'): cmd='/mission-board'
     elif q in ('show my progress','show mission progress','how am i progressing?'): cmd='/progress'
     elif q in ('audit knowledge','check knowledge quality','show knowledge audit'): cmd='/knowledge-audit'
