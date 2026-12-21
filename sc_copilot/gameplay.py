@@ -115,7 +115,11 @@ def trade(capacity, budget, buy, sell, fees):
 
 def route(kb, origin, destination):
     rows = [named(kb,'locations',n) for n in (origin,destination)]
-    return '\n'.join([f"{r['name']}: system {r.get('system') or 'unknown'}, parent {at(r,'parent','name') or 'unknown'}{provenance(r)}" for r in rows]+['Endpoint lookup only. No validated distance, jump graph, fuel requirement or travel time. Plan the actual route in the in-game starmap.'])
+    from .refuel_ask import along,area,locations
+    places=locations(kb);ends=[area(places,r['name']) for r in rows]
+    # A name in several systems ("Pyro Gateway") says nothing certain about where to refuel.
+    stops=along(places,ends) if all(isinstance(e,list) for e in ends) and len({r['name'].casefold() for r in rows})==2 else []
+    return '\n'.join([f"{r['name']}: system {r.get('system') or 'unknown'}, parent {at(r,'parent','name') or 'unknown'}{provenance(r)}" for r in rows]+(stops+['Stops come from station descriptions in the location records; services are not verified live.'] if stops else [])+['Endpoint lookup only. No validated distance, jump graph, fuel requirement or travel time. Plan the actual route in the in-game starmap.'])
 
 
 def inventory(kb, action, args):

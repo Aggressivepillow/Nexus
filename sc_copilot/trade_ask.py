@@ -87,6 +87,17 @@ def ship_cargo(kb,values):
     return float(cargo) if type(cargo) in (int,float) and 0<cargo<=1e6 else None
 
 
+def runs(kb,names,capacity,budget,now):
+    """(profitable runs best first, all saved price sets, usable ones, game version or None) near names. No network."""
+    records,_=cached(kb,now,math.inf)
+    fresh=[r for r in records or () if now-r[1]<=SAVED_WINDOW]
+    versions={r.get('game_version') for _,_,rows in fresh for r in rows if isinstance(r,dict) and isinstance(r.get('game_version'),str) and r['game_version'].strip()}
+    if not versions:return [],records or [],fresh,None
+    patch=max(versions,key=version_key)
+    found,_,_=search(fresh,patch,capacity,budget,0,REPORT_AGE,names,now)
+    return sorted(found,key=lambda f:f[:2]),records,fresh,patch
+
+
 def reply(kb,ask,values=None,*,spoken=False,now=None):
     """Plain-language answer from saved prices. values: latest fresh telemetry ({} when not connected)."""
     values=values or {};now=time.time() if now is None else now
@@ -107,19 +118,14 @@ def reply(kb,ask,values=None,*,spoken=False,now=None):
     budget=ask.get('budget');balance=values.get('actor_uec_balance');budget_note=''
     if budget is None and type(balance) is int and balance>0:budget=float(balance);budget_note=' with your balance'
     if budget is None:budget=NO_BUDGET;budget_note=' (budget not limited; add one, for example "with 200k")'
-    records,_=cached(kb,now,math.inf)
+    found,records,fresh,patch=runs(kb,names,capacity,budget,now)
     if not records:
         return ('I have no saved commodity prices yet. They fill in with automatic knowledge sync (Diagnostics), '
                 'or type /market-cache followed by a commodity name.')
-    fresh=[r for r in records if now-r[1]<=SAVED_WINDOW]
     if not fresh:
         return (f'My saved prices are old: the newest was saved {ago(now-max(r[1] for r in records))}. '
                 'Turn on automatic knowledge sync in Diagnostics, or refresh with /market-cache, then ask again.')
-    versions={r.get('game_version') for _,_,rows in fresh for r in rows if isinstance(r,dict) and isinstance(r.get('game_version'),str) and r['game_version'].strip()}
-    if not versions:return 'The saved prices have no game version, so I cannot match them. Refresh prices and ask again.'
-    patch=max(versions,key=version_key)
-    found,_,_=search(fresh,patch,capacity,budget,0,REPORT_AGE,names,now)
-    found.sort(key=lambda f:f[:2])
+    if patch is None:return 'The saved prices have no game version, so I cannot match them. Refresh prices and ask again.'
     head=f'Best run from {where} with {capacity:g} SCU{cargo_note}{budget_note}'
     if not found:
         return (head+f': nothing profitable in the {len(fresh)} commodities I have prices for (game version {patch}). '

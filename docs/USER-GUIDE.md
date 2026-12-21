@@ -854,3 +854,22 @@ Ask **where can I refuel?**, **refuel stations in Pyro** or **where can I refuel
 your location from game telemetry. It lists stations whose saved Wiki record mentions refueling, first around the same
 planet, then in the same system. The records have no distances, and other places may refuel ships too, so check the
 starmap. Tested with real Wiki records, not yet in the game.
+
+For a trip, ask **where can I refuel between Hurston and microTech** or **any gas stations on the way to Area18**. Nexus
+names stops around both ends, and the jump gateway station when the trip crosses systems. `/route Lorville | Orison`
+lists the same stops. When fuel is low, Nexus's own heads-up now names stops near you.
+
+## Missions or trade: what pays you best
+
+Ask **should I run missions or trade?**, **what pays best for the next hour?** or **which contract pays the most**, typed
+or by voice. Nexus compares:
+
+- **Your contracts:** the ones you finished with game telemetry connected. It uses the pay it saw within a minute of
+  finishing and the time the contract was your tracked contract. Time is recorded from 0.9.5 on, so older entries have pay only.
+- **The best trade run from here:** saved UEX prices, your ship's cargo space and your balance. It gets an hourly rate only
+  when Nexus knows the travel time: from `/leg-set` or from at least three timed direct trips. Otherwise Nexus tells you how
+  quickly you'd have to finish the run to beat your best contract.
+- **Your activity records** (`/activity-record`), if you keep them.
+
+It also says when to refuel first. These are your past results, not a forecast. Nexus cannot see which contracts are on
+offer, and time spent before you tracked a contract is not counted. Not yet tested in a live game.

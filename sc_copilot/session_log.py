@@ -6,7 +6,9 @@ and the one contract the player tracks, so:
 - earned/spent are the sums of balance rises and drops between frames (trades, payouts, purchases, fines);
 - a contract counts as finished when all its visible objectives were seen complete, or when tracking it
   stopped and the balance rose within PAYOUT_WINDOW seconds (that rise is recorded as its payout).
-  Untracked contracts and contracts that paid nothing on screen are not seen.
+  Untracked contracts and contracts that paid nothing on screen are not seen;
+- a finished contract also keeps `seconds`, how long it was the tracked contract while frames arrived (from
+  MIN_TRACKED up), so work_ask can compare pay per hour. Time spent before tracking it is not in there.
 - a balance of 0 is ignored, because it is also what the game sends before the wallet is known.
 Saved locally to DATA/session_log.json (bounded, no handle, no location). Nothing is saved in private mode.
 
@@ -30,6 +32,7 @@ GAP=30.0            # Frame gaps longer than this (loading, reconnect) do not co
 LOGOFF_AFTER=120.0  # No frames for this long ends the session: the game closed or the player left.
 PAYOUT_WINDOW=60.0  # A balance rise this soon after a tracked contract stops counts as its payout.
 MIN_PLAY=60.0       # Shorter sessions with nothing earned, spent or finished are not kept.
+MIN_TRACKED=60.0    # Shorter tracked times say nothing about how long a contract takes and are not kept.
 MAX_SESSIONS=200
 MAX_CONTRACTS=40
 MAX_TITLE=80
@@ -60,7 +63,7 @@ class Session:
     end_balance:int|None=None
     earned:int=0
     spent:int=0
-    contracts:list=field(default_factory=list)   # [{'title': str, 'payout': int}]
+    contracts:list=field(default_factory=list)   # [{'title': str, 'payout': int, 'seconds': int (optional)}]
     reported:list=field(default_factory=list)    # Player said they finished: [{'title': str, 'payout': int|None}]
 
     @property
@@ -72,7 +75,7 @@ class Session:
     def to_dict(self):
         return {'started':round(self.started,3),'ended':round(self.ended,3),'played':round(self.played,1),
                 'start_balance':self.start_balance,'end_balance':self.end_balance,'earned':self.earned,'spent':self.spent,
-                'contracts':[{'title':c['title'],'payout':c['payout']} for c in self.contracts[:MAX_CONTRACTS]],
+                'contracts':[{k:c[k] for k in ('title','payout','seconds') if k in c} for c in self.contracts[:MAX_CONTRACTS]],
                 'reported':[{'title':c['title'],'payout':c['payout']} for c in self.reported[:MAX_REPORTED]]}
 
     @classmethod
@@ -94,7 +97,12 @@ class Session:
         clean=[]
         for c in contracts:
             if not isinstance(c,dict) or not isinstance(c.get('title'),str) or type(c.get('payout')) is not int or not 0<=c['payout']<2**63:return None
-            clean.append({'title':title_text(c['title']) or 'Contract','payout':c['payout']})
+            entry={'title':title_text(c['title']) or 'Contract','payout':c['payout']}
+            took=c.get('seconds')   # Absent in logs saved before tracked times.
+            if took is not None:
+                if type(took) is not int or not MIN_TRACKED<=took<=30*86400:return None
+                entry['seconds']=took
+            clean.append(entry)
         reported=raw.get('reported',[])   # Absent in logs saved before player-reported contracts.
         if not isinstance(reported,list) or len(reported)>MAX_REPORTED:return None
         said=[]
@@ -117,6 +125,7 @@ class Tracker:
         self.session=None;self.last=None;self.balance=None
         self.contract=None   # (key, title, index into session.contracts or None)
         self.pending=None    # (key, title, index or None, stamp): tracking stopped, waiting for a payout
+        self.tracked={}      # contract key -> seconds tracked with frames arriving, until it is recorded as finished
         self.finished=[]     # Sessions ended by a long gap inside update(), waiting to be drained.
 
     def update(self,values,stamp):
@@ -127,7 +136,10 @@ class Tracker:
                 ended=self._finish()
                 if ended is not None:self.finished.append(ended)
             if self.session is None:self.session=Session(started=self.clock())
-            elif self.last is not None and stamp-self.last<=GAP:self.session.played+=stamp-self.last
+            elif self.last is not None and stamp-self.last<=GAP:
+                self.session.played+=stamp-self.last
+                if self.contract is not None and self.contract[2] is None:   # not after its objectives were done
+                    self.tracked[self.contract[0]]=self.tracked.get(self.contract[0],0.0)+stamp-self.last
             self.last=stamp
             self._contract(values,stamp)
             self._balance(values.get('actor_uec_balance'),stamp)
@@ -152,8 +164,8 @@ class Tracker:
             else:
                 s.earned+=delta
                 if self.pending is not None and stamp-self.pending[3]<=PAYOUT_WINDOW:
-                    _,title,index,_=self.pending;self.pending=None
-                    if index is None and len(s.contracts)<MAX_CONTRACTS:s.contracts.append({'title':title,'payout':delta})
+                    key,title,index,_=self.pending;self.pending=None
+                    if index is None and len(s.contracts)<MAX_CONTRACTS:s.contracts.append(self._entry(key,title,delta))
                     elif index is not None:s.contracts[index]['payout']+=delta
         self.balance=value;s.end_balance=value
 
@@ -173,14 +185,18 @@ class Tracker:
         if type(done) is not int or type(total) is not int or total<=0:return
         key,name,index=self.contract
         if done>=total and index is None and len(self.session.contracts)<MAX_CONTRACTS:
-            self.session.contracts.append({'title':name,'payout':0});self.contract=(key,name,len(self.session.contracts)-1)
+            self.session.contracts.append(self._entry(key,name,0));self.contract=(key,name,len(self.session.contracts)-1)
         elif done<total and index is not None and self.session.contracts[index]['payout']==0:
-            self.session.contracts.pop(index);self.contract=(key,name,None)   # Objectives reopened before any payout.
+            self.tracked[key]=float(self.session.contracts.pop(index).get('seconds',0));self.contract=(key,name,None)   # Objectives reopened before any payout.
+
+    def _entry(self,key,title,payout):
+        took=int(self.tracked.pop(key,0))
+        return {'title':title,'payout':payout,**({'seconds':took} if took>=MIN_TRACKED else {})}
 
     def _finish(self):
         s=self.session
         if s is not None:s.ended=self.clock()
-        self.session=None;self.last=None;self.balance=None;self.contract=None;self.pending=None
+        self.session=None;self.last=None;self.balance=None;self.contract=None;self.pending=None;self.tracked={}
         return s if s is not None and s.worth_keeping() else None
 
     def end(self):

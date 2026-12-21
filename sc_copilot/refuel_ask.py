@@ -16,6 +16,8 @@ ASK=(re.compile(r"\bwhere(?:'s| is| are| can| could| should| do| would)?\b(?: (?
      re.compile(r"\b(?:nearest|closest|nearby|any|find|good) (?:me )?(?:(?:the|a|an|nearest|closest|nearby) )*"+STOP+r" (?:to|for|that can|where i can) (?:a |get )?"+FUEL+r"\b"),
      re.compile(r"^(?:refuel(?:ing|ling)?|fuel|gas) (?:stations?|stops?)\b"))
 PLACE=re.compile(r"\b(?:near(?: to)?|close to|closest to|around|in|from|at|by) (?P<place>[a-z0-9][a-z0-9 '&\-]{1,59}?)(?=[?.!,]|$)")
+BETWEEN=(re.compile(r"\bbetween (?P<start>[a-z0-9][a-z0-9 '&\-]{1,59}?) and (?P<end>[a-z0-9][a-z0-9 '&\-]{1,59})$"),
+         re.compile(r"\b(?:on (?:the|my|our) way|en route|along the way|on (?:the|a|my) (?:trip|route))(?: from (?P<start>[a-z0-9][a-z0-9 '&\-]{1,59}?))? to (?P<end>[a-z0-9][a-z0-9 '&\-]{1,59})$"))
 HERE=frozenset(('here','me','us','this place','where i am','where we are','my location','this system','the area','this area'))
 SERVICE=re.compile(r"\brefuel|\bstop by this station for fuel\b",re.I)
 # Lagrange rest stops orbit the star in the records; their name says which planet they belong to.
@@ -33,11 +35,16 @@ def system_name(row):
 
 
 def parse(text):
-    """{'place': str|None} for a refuel-stop question, else None. Pure."""
+    """{'place': str|None} for a refuel-stop question, with 'start' (None: from here) and place as the end when it names a
+    trip ("on the way to Area18", "between Hurston and microTech"), else None. Pure."""
     if not isinstance(text,str) or not 3<=len(text.strip())<=160:return None
     t=re.sub(r'\s+',' ',text.casefold().replace('\u2019',"'").strip())
     t=re.sub(r'^(?:(?:hey |ok |okay )?(?:nexus|copilot|co-pilot)[, ]+)?(?:please |can you |could you |tell me |give me )*','',t,count=1).rstrip('?.! ')
     if not any(p.search(t) for p in ASK):return None
+    trip=next((m for p in BETWEEN if (m:=p.search(t))),None)
+    if trip is not None:
+        start,end=(re.sub(r'^(?:the|my)\s+|\s+(?:system|right now|now|please)$','',v.strip(" '-")) if v else None for v in (trip['start'],trip['end']))
+        return {'place':end,'start':None if start in HERE else start}
     place=None
     for match in PLACE.finditer(t):
         name=re.sub(r'^(?:the|my)\s+','',match['place'].strip(" '-"))
@@ -112,10 +119,56 @@ def spot(row):
     return f"{row['name']} (at {above})"
 
 
+def near(rows,stops,names):
+    """(closest tier or None, stop rows of that tier, stations in orbit before Lagrange points)."""
+    ranked=sorted(((t,bool(LAGRANGE_NAME.match(r['name'])),r['name'],r) for r in stops if (t:=tier(r,names)) is not None),key=lambda e:e[:3])
+    return (ranked[0][0],[r for t,_,_,r in ranked if t==ranked[0][0]]) if ranked else (None,[])
+
+
+def listed(shown):
+    return shown[0] if len(shown)==1 else ', '.join(shown[:-1])+' or '+shown[-1]
+
+
+def along(rows,ends,limit=2):
+    """Lines naming refuel stops near both ends of a trip, and the gateway between two systems. ends: two name lists
+    running from the system to the place. No order, distance or fuel need is claimed."""
+    stops=stations(rows);lines=[]
+    for names in ends:
+        found,same=near(rows,stops,names)
+        if found is None:lines.append(f'None of the stations in my records near {names[-1]} mention refueling.');continue
+        body=names[-1] if found==0 else next((n for n in names[1:] if key(n)==planet(same[0])),names[-1]) if found==1 else system_name(same[0])+' system'
+        text=f'{names[-1]} itself lists refueling.' if found==0 else f'Refuel stops around {body}: '+listed([spot(r) for r in same[:limit]])+'.' if found==1 else f'Refuel stops in the {body}: '+listed([spot(r) for r in same[:limit]])+'.'
+        if text not in lines:lines.append(text)
+    here,there=(re.sub(r'\s+system$','',names[0],flags=re.I) for names in ends)
+    if key(here)!=key(there):
+        gate=next((r for r in stops if key(system_name(r))==key(here) and key(r['name'])==key(there)+'gateway'),None)
+        if gate is not None:lines.append(f"{gate['name']} in {system_name(gate)} lists refueling before the jump to {there}.")
+    return lines
+
+
+def low_fuel_stops(kb,values,limit=2):
+    """'Everus Harbor (at Hurston) or ...' near the live location, or '' when it or the records are unknown."""
+    live=values.get('location_names')
+    if kb is None or not (isinstance(live,tuple) and live and all(isinstance(n,str) and n.strip() for n in live)):return ''
+    rows=locations(kb);found,same=near(rows,stations(rows),[n.strip() for n in live][:8])
+    return '' if found is None else 'here' if found==0 else listed([spot(r) for r in same[:limit]])
+
+
 def reply(kb,ask,values=None,*,spoken=False):
     """Plain-language answer. values: latest fresh telemetry ({} when not connected)."""
     rows=locations(kb);stops=stations(rows)
     if not stops:return 'I have no refuel stations in my records yet. Acquire location knowledge in the Knowledge tab, then ask again.'
+    if 'start' in ask:
+        ends=[]
+        for place in (ask['start'],ask['place']):
+            live=(values or {}).get('location_names')
+            if place is None and not (isinstance(live,tuple) and live and all(isinstance(n,str) and n.strip() for n in live)):
+                return 'I do not know where you are yet. Connect game telemetry, or name both ends: where can I refuel between Hurston and microTech.'
+            names=[n.strip() for n in live][:8] if place is None else area(rows,place)
+            if names is None:return f"I don't know a place called {place.title()}. Try a planet, station or system."
+            if names=='ambiguous':return f"There is more than one {place.title()}. Name a planet or system instead."
+            ends.append(names if len(names)>1 else [names[0].title() if names[0].islower() else names[0]])
+        return ' '.join(along(rows,ends,SPOKEN))+' I have no distances, so check your fuel and the route in the starmap.'
     if ask.get('place'):
         names=area(rows,ask['place'])
         if names is None:return f"I don't know a place called {ask['place'].title()}. Try a planet, station or system, for example: where can I refuel near Hurston."
@@ -125,14 +178,13 @@ def reply(kb,ask,values=None,*,spoken=False):
         if not (isinstance(live,tuple) and live and all(isinstance(n,str) and n.strip() for n in live)):
             return 'I do not know where you are yet. Connect game telemetry, or name a place: where can I refuel near Hurston.'
         names=[n.strip() for n in live][:8]
-    ranked=sorted(((t,bool(LAGRANGE_NAME.match(r['name'])),r['name'],r) for r in stops if (t:=tier(r,names)) is not None),key=lambda e:e[:3])   # in orbit first
+    best,same=near(rows,stops,names)
     where=names[-1] if ask.get('place') is None or len(names)>1 else names[0].title()
-    if not ranked:return f'None of the stations in my records near {where} mention refueling. Check the starmap in game.'
-    if ranked[0][0]==0:
-        return f"You can refuel right here: the {ranked[0][3]['name']} record lists refueling." if not ask.get('place') else f"{ranked[0][3]['name']} itself lists refueling."
-    best=ranked[0][0];same=[r for t,_,_,r in ranked if t==best];shown=[spot(r) for r in same[:SPOKEN if spoken else TYPED]]
-    listed=shown[0] if len(shown)==1 else ', '.join(shown[:-1])+' or '+shown[-1]
+    if best is None:return f'None of the stations in my records near {where} mention refueling. Check the starmap in game.'
+    if best==0:
+        return f"You can refuel right here: the {same[0]['name']} record lists refueling." if not ask.get('place') else f"{same[0]['name']} itself lists refueling."
+    shown=[spot(r) for r in same[:SPOKEN if spoken else TYPED]]
     body=next((n for n in names[1:] if key(n)==planet(same[0])),where)
-    text=f'Refuel stops around {body}: {listed}.' if best==1 else f'Refuel stops in the {system_name(same[0])} system: {listed}.'
+    text=f'Refuel stops around {body}: {listed(shown)}.' if best==1 else f'Refuel stops in the {system_name(same[0])} system: {listed(shown)}.'
     if len(same)>len(shown):text+=f' {len(same)-len(shown)} more in my records.'
     return text+' I have no distances, so check the starmap for the closest.'
