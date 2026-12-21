@@ -216,7 +216,15 @@ with `GGML_VK_VISIBLE_DEVICES`. Settings > Hardware has the "AI on its own GPU" 
    dir. `ask_telemetry_passphrase` loads it automatically when present and valid; a Forget button clears it.
    CLAUDE.md and THREAT-MODEL.md updated to record the owner decision (reverses "memory only"). Scrubbing in reports
    unchanged. Unit tests in `tests/test_passphrase_store.py`.
-5. **Stealth / signature advice** was deferred until 5.0 shipped; revisit it against the live 5.0 data.
+5. **Stealth / signature advice (owner request 2026-12-21, not yet live-tested; no version bump, ships in the first release
+   after 0.9.13).** `signature_ask.py` answers "how do I stay hidden", "how stealthy is my ship" and "what is EM signature".
+   SDK 5.0.4 has no signature or contact fields, and the Wiki records were still 4.10.3 data. The 5.0.0 patch notes list no change
+   to how signatures work (only that disabled ships now drop EM to zero). No detection distance: the only formula found is from
+   2024. Readings that would confirm it, Sabre Raven, HUD signature numbers shown:
+   (a) IR/EM/CS sitting still with everything on, against 3,774 / 12,595 / up to 7,528;
+   (b) EM with weapons off, then shields off too; (c) all three before and after stealth master mode;
+   (d) CS seen by another ship from the nose, side and top (expected 1,882 / 5,495 / 7,528; which axis is which is inferred);
+   (e) IR at rest and at full throttle. If (c) or (e) show a clear effect, add it to `ACTION`.
 6. Known gap: alert speech is held back while the wake listener is armed, so co-pilot mode speaks ordinary alerts rarely.
 7. The partial-feature backlog in [`REMAINING-FEATURE-GAPS.md`](REMAINING-FEATURE-GAPS.md) and
    [`FEATURE-CLOSURE.md`](FEATURE-CLOSURE.md).
@@ -295,3 +303,4 @@ with `GGML_VK_VISIBLE_DEVICES`. Settings > Hardware has the "AI on its own GPU" 
 | 72 | 0.9.8 destructive game actions always confirmed and matched only by explicit words |
 | 73 | 0.9.9 dropped voice questions, spelled-out words, in-universe answers without openers, repair stops, lore evidence |
 | Pending | 0.9.10 automatic pull-up and proximity warnings; landing gear and flight warning results recorded |
+| Pending | Stealth and signature answers from ship records and live power states |

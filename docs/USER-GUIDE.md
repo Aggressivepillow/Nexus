@@ -931,6 +931,16 @@ Activities: racing, medical, data, boarding, refueling, repair, courier, ground 
 investigation. Nexus shows the recorded pay, typical time, systems and standing. Many records have no pay, and they don't say
 what a contract terminal offers right now.
 
+## Stealth and signatures
+
+Ask **how do I stay hidden?**, **how stealthy is the Sabre Raven?**, **how do I lower my EM signature?** or **what is infrared
+signature?** Nexus explains the three signatures (infrared is heat, electromagnetic is noise from powered systems, cross-section is
+how big you look), says which part of the ship is loudest, and what to do. With telemetry connected it uses the ship you are in and
+mentions weapons, shields or radar that are switched on.
+
+Numbers come from the saved Wiki ship record: factory loadout, everything powered. Telemetry has no signature or detection
+values, so compare with your HUD. Nexus gives no detection distance. Asking changes nothing on the ship.
+
 ## FPS weapons
 
 Ask **best sniper rifle**, **what SMG should I use?** or **best FPS weapon**. Snipers, crossbows and launchers are ranked by
