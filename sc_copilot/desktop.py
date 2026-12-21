@@ -1794,6 +1794,10 @@ class Window(QWidget):
         connected=self.live_worker is not None and self.live_stop is not None and not self.live_stop.is_set()
         if not connected:fresh,values=False,{}
         routed=route(text,values if fresh else None)
+        if routed is not None and routed[0]=='night':
+            from .session_log import answer as night_answer,night_report
+            key,found=self.tonight_sessions()
+            return 'reply',night_answer(routed[1],found) if origin=='voice' else night_report(found,key,True)
         if routed is not None and routed[0]=='recap':
             # Spoken: the one-sentence combat/travel debrief; typed: the full report with combat and travel lines.
             from .session_log import report,spoken
@@ -1985,10 +1989,19 @@ class Window(QWidget):
                         'I\'ll remember it for this session.' if isinstance(exc,ValueError) else 'Could not save to the hangar ('+type(exc).__name__+').'),None
             self.session_memory.add_fleet(value)
             return f'Added the {value} to your saved hangar. Set its location with /hangar when you know it.',None
+        if kind=='finished':
+            title,payout=value
+            if not self.session_tracker.report(title,payout):return self.voice_lines().wrap('That\'s a lot of contracts for one session; I can\'t log more.','note'),None
+            return self.voice_lines().wrap(f'Logged the {title} as finished'+(f' for {payout:,} aUEC' if payout else '')
+                                           +'. That\'s your word; I only see the contract you track.','note'),None
         if kind=='recap':
-            from .session_log import spoken
-            current=self.session_tracker.current()
-            parts=[value,spoken(current) if current is not None else '',self.live_state.spoken_debrief()]
+            # Good night: what the player said and did, then the whole night's log (every session tonight), shown typed too.
+            from .session_log import night_spoken,night_report,mark_shown
+            key,found=self.tonight_sessions()
+            if found:
+                self.output.appendPlainText(night_report(found,key,True))
+                mark_shown(key,private=self.private_conversation.isChecked(),path=DATA/'session_log.json')
+            parts=[value,night_spoken(found),self.live_state.spoken_debrief()]
             return self.voice_lines().goodnight(' '.join(p for p in parts if p)),None
         return None,None
 
@@ -2216,6 +2229,22 @@ class Window(QWidget):
             self.live_worker.deleteLater();self.live_worker=None;self.live_stop=None
         self.live_timer.stop();self.set_live_options(True)
         self.refresh_observation_overlay()
+        return True
+
+    def tonight_sessions(self):
+        """(night key, tonight's saved sessions plus the one in progress)."""
+        from .session_log import load,of_night,night_of
+        key=night_of(time.time())
+        return key,of_night(load(DATA/'session_log.json'),key,self.session_tracker.current())
+
+    def show_last_night(self):
+        """At launch: the typed summary of the most recent finished night, once."""
+        from .session_log import load,last_night,shown,mark_shown
+        path=DATA/'session_log.json'
+        found=last_night(load(path),shown=shown(path))
+        if found is None:return False
+        self.output.appendPlainText('Last night\'s summary\n'+found[1])
+        mark_shown(found[0],private=self.private_conversation.isChecked(),path=path)
         return True
 
     def finish_game_session(self,ended,speak=True):
@@ -4745,5 +4774,6 @@ def main():
     QTimer.singleShot(2500,window.auto_whisper)
     QTimer.singleShot(3000,window.auto_knowledge)
     QTimer.singleShot(5000,window.start_telemetry_on_launch)
+    QTimer.singleShot(2000,window.show_last_night)
     QTimer.singleShot(6000,window.sticks_tick);window.sticks_timer.start()
     return app.exec()
