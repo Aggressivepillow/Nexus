@@ -26,6 +26,15 @@ The self-test does not send game actions, so no action was tried in the game.
 setting, `v_eject`, `v_emergency_exit` and `v_jettison_volatile_cargo` run without confirmation, and the word matching is too loose:
 "open the cargo" picks `v_jettison_volatile_cargo` and "stop eject" picks `v_eject`. Fixed in 0.9.8.
 
+## Owner's in-game notes, 0.9.6 (2026-12-21)
+
+The owner reported: landing gear, the sink rate warning and the gear position reminder all worked.
+
+| Step | Result | Observation |
+|---|---|---|
+| P12 | partial | Sink rate warning and gear reminder worked. Altitude callouts and silence once the gear is down were not mentioned. |
+| P15 | partial | Landing gear worked. Asking for self-destruct and then cancelling was not mentioned; test it on 0.9.8 or later. |
+
 ## 2026-12-21 Windows session on 0.9.0
 
 | Step | Result | Observation |
