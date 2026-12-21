@@ -8,6 +8,31 @@ from unittest.mock import patch
 
 @unittest.skipUnless(importlib.util.find_spec('PySide6'), 'Qt not installed')
 class DesktopTests(unittest.TestCase):
+    def test_find_controls_without_changing_settings(self):
+        os.environ.setdefault('QT_QPA_PLATFORM','offscreen')
+        from PySide6.QtWidgets import QApplication,QLabel
+        from sc_copilot import desktop
+        app=QApplication.instance() or QApplication([])
+        with tempfile.TemporaryDirectory() as folder,patch.object(desktop,'DATA',Path(folder)):
+            w=desktop.Window()
+            try:
+                ops=w.operations
+                self.assertEqual(w.ui_font_size.value(),19)
+                for i in range(w.settings_sections.count()):
+                    self.assertTrue(w.settings_sections.widget(i).findChildren(QLabel,'sectionHeading'))
+                ops.search.setText('SEAT')
+                self.assertEqual([name for name,panel in ops.groups if not panel.isHidden()],['Seat and gameplay events'])
+                self.assertFalse(w.gameplay_events.isChecked())
+                ops.category.setCurrentText('Game telemetry')
+                self.assertFalse(ops.search.text())
+                self.assertTrue(w.telemetry_launch.isVisibleTo(ops))
+                ops.search.setText('no such control')
+                self.assertFalse(ops.empty.isHidden())
+                ops.search.clear()
+                self.assertTrue(all(not panel.isHidden() for name,panel in ops.groups))
+                self.assertFalse(w.gameplay_events.isChecked())
+            finally:w.close();app.processEvents()
+
     def test_create_close_and_defaults(self):
         os.environ.setdefault('QT_QPA_PLATFORM','offscreen')
         from PySide6.QtWidgets import QApplication

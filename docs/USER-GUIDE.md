@@ -824,3 +824,13 @@ While official game telemetry is connected, Nexus keeps a log of each play sessi
 - **Privacy:** the log is saved only on this PC as `session_log.json` in the Nexus data folder (last 200 sessions; no handle, location or ship). Nothing is saved in private mode.
 
 Tested with unit tests and synthetic telemetry only, not yet in the live game.
+
+## Finding controls on a second monitor
+
+Use the section picker at the top of Operations or type a word like **seat**, **fuel** or **sticks**.
+Search shows whole sections so related controls stay together. Clear the search to show everything.
+For seat changes, press **Review gameplay event receipts** to enable tracking before leaving the seat.
+The last two seat changes appear in **Seat and gameplay events**. Press Review again for the full Command deck report.
+
+Under **Settings > General > Display and text size**, choose 13 to 22 pixels and press **Save settings**.
+Normal-view telemetry tiles grow with window width. New profiles start at 19 pixels. Existing profiles keep their saved size.

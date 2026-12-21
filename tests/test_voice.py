@@ -77,8 +77,8 @@ class VoiceTests(unittest.TestCase):
             self.assertEqual(len(r.stop()),MAX_BYTES); stream.close.assert_called_once(); self.assertIsNone(r.stream); self.assertEqual(len(r.audio),0)
     def test_ui_font_size(self):
         self.assertEqual(validate({'ui_font_size':22})['ui_font_size'],22)
-        self.assertEqual(validate({'ui_font_size':100})['ui_font_size'],15)
-        self.assertEqual(validate({'ui_font_size':True})['ui_font_size'],15)
+        self.assertEqual(validate({'ui_font_size':100})['ui_font_size'],19)
+        self.assertEqual(validate({'ui_font_size':True})['ui_font_size'],19)
 
     def test_settings_validation_roundtrip(self):
         with tempfile.TemporaryDirectory() as d:

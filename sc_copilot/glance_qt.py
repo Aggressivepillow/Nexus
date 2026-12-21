@@ -36,7 +36,8 @@ class GlanceStrip(QFrame):
         banner=QHBoxLayout();outer.addLayout(banner)
         self.badge=QLabel('');self.badge.setMinimumWidth(130);self.badge.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.headline=QLabel('');self.headline.setWordWrap(True)
-        for w in (self.badge,self.headline):w.setSizePolicy(QSizePolicy.Policy.Ignored,QSizePolicy.Policy.Preferred)
+        self.badge.setSizePolicy(QSizePolicy.Policy.Fixed,QSizePolicy.Policy.Preferred)
+        self.headline.setSizePolicy(QSizePolicy.Policy.Ignored,QSizePolicy.Policy.Preferred)
         banner.addWidget(self.badge);banner.addWidget(self.headline,1)
         grid=QGridLayout();grid.setSpacing(8);outer.addLayout(grid)
         self.tiles={key:GlanceTile(label) for key,label in TILES}
@@ -58,12 +59,13 @@ class GlanceStrip(QFrame):
     def resizeEvent(self,event):
         super().resizeEvent(event)
         # Re-render only when the computed size changes, so a style change cannot loop through resizes.
-        if self.large and self.current is not None and text_sizes(self.width(),True,self.scale)!=self.sizes:self.show_readout(self.current)
+        if self.current is not None and text_sizes(self.width(),self.large,self.scale)!=self.sizes:self.show_readout(self.current)
 
     def show_readout(self,result):
         self.current=result;self.sizes=sizes=text_sizes(self.width(),self.large,self.scale);size=sizes['value']
         self.badge.setText(result.word)
         self.badge.setStyleSheet(f"{glance_stylesheet(result.level)} font-size: {sizes['banner']}px; font-weight: bold; padding: 6px;")
+        self.badge.setMinimumWidth(max(130,self.badge.fontMetrics().horizontalAdvance('NO SIGNAL')+30))
         self.headline.setText(result.headline)
         self.headline.setStyleSheet(f"font-size: {sizes['banner']}px; font-weight: bold; color: {COLORS[result.level]};")
         for tile in result.tiles:self.tiles[tile.key].show_value(tile.value,tile.level,sizes)

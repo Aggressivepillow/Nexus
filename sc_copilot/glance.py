@@ -69,11 +69,14 @@ def lit(values):
 
 
 def text_sizes(width,large,scale=1.0):
-    """Pixel sizes (value, label, word, banner) for the tiles. Normal view stays fixed; glance view grows with the
+    """Pixel sizes (value, label, word, banner) for the tiles. Normal view grows on wide monitors; glance view grows with the
     window width (about 4.5% of it, 44 to 110 px) and the user's size step, capped at 200 px."""
     scale=scale if type(scale) in (int,float) and SCALES[0]<=scale<=SCALES[-1] else 1.0
-    if not large:return {'value':30,'label':15,'word':13,'banner':18}
     width=width if type(width) is int and width>0 else 0
+    if not large:
+        # Reserve space for the chat on smaller displays. Keep the dedicated glance scale separate.
+        step=max(0,min(8,(width-1000)//150))
+        return {'value':30+2*step,'label':15+min(step,6),'word':13+step,'banner':18+step}
     value=max(24,min(200,round(max(44,min(110,width*0.045))*scale)))
     return {'value':value,'label':max(13,value//2),'word':max(13,value//3),'banner':max(22,value//2)}
 
