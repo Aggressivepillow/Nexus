@@ -6,9 +6,10 @@ the Windows build runs it before packaging and ships the result as `licenses/THI
 
 ## Nexus's own licence
 
-The repository is public but has **no licence file**, so by default nobody else may copy, modify or redistribute the
-code (the owner can). Choosing one is the owner's decision. Whatever is chosen must leave the Star Citizen SDK parts
-under CIG's own terms (below).
+Nexus's own code is under the **MIT licence** (`LICENSE`, owner decision 2026-12-20). MIT does not cover
+`third_party/` or the compiled `sc_copilot/official_schema.py`: those keep their own licences, and the Star Citizen SDK
+parts stay under CIG's terms (below), which still bind anyone who uses or redistributes them. The installer ships
+`LICENSE` in `{app}\licenses`.
 
 ## Star Citizen SDK (CIG) terms
 
@@ -23,7 +24,9 @@ Developer Terms and Licence*. Relevant to a public release:
 - Section 4: before installation, explain what the tool does, its limits and data use, and give a support and privacy
   contact (installer `INSTALL-NOTICE.txt`, shown as the first wizard page). Section 4 also says tools that connect to
   the game must not "change game files": the optional StarStrings installer (`starstrings.py`) writes `global.ini`
-  and `user.cfg` in the LIVE folder. **Owner decision needed before a public release.**
+  and `user.cfg` in the LIVE folder. **Owner decision 2026-12-20: StarStrings stays.** It only runs when the player
+  asks (or turns on its start-up check), backs up first, can be restored, and the installer notice says so. This is a
+  known deviation from the wording of section 4, accepted by the owner.
   Flight sticks (`sticks.py`, 2026-12-21) only reads game files; its optional corrected layout copy is a new file the
   player names in a Save dialog (default: their own Controls\Mappings export folder), never an overwrite and never
   `actionmaps.xml`.

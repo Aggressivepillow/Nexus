@@ -44,10 +44,11 @@ with `GGML_VK_VISIBLE_DEVICES`. Settings > Hardware has the "AI on its own GPU" 
     fallback from `kokoro_setup`, else letter spelling) and an in-house ONNX runner in `kokoro_voice.KokoroEngine`. UK voices
     use British pronunciation; default voice Emma (`bf_emma`, old default Heart moved once, `kokoro_emma_applied`). The build now leaves
     out PyAV (FFmpeg linked with GPL x264/x265; `voice.whisper_model_class` stubs it) and NVIDIA's `cudnn64_9.dll`. The
-    installer shows `installer/INSTALL-NOTICE.txt` first (CIG terms section 4) and installs the licences. Findings and
-    open owner decisions (a licence for Nexus itself, StarStrings vs CIG "no game file changes") are
-    in [`THIRD-PARTY-LICENCES.md`](THIRD-PARTY-LICENCES.md). Not yet built on Windows.
-000. **Flight sticks (owner request 2026-12-21, branch `claude/flight-sticks`, not yet live-tested).** Owner has dual VKB
+    installer shows `installer/INSTALL-NOTICE.txt` first (CIG terms section 4) and installs the licences. Owner decisions
+    2026-12-20: Nexus's own code is MIT (`LICENSE`, SDK parts excluded); StarStrings stays despite CIG section 4. Still open:
+    a real support/privacy contact (now GitHub issues). Details in [`THIRD-PARTY-LICENCES.md`](THIRD-PARTY-LICENCES.md).
+    Windows build and installer passed on PR 51 (not installed on real hardware).
+000. **Flight sticks (owner request 2026-12-21, PR #58, not yet live-tested).** Owner has dual VKB
     SCG Premium sticks; Star Citizen sometimes swaps js1/js2. `sticks.py` reads each stick's name and USB ids from
     `<options type="joystick" instance= Product=>` in the exported layout and the active actionmaps.xml, reports swaps
     (layout vs active, or the player's chosen left stick and js number in `sticks.json`), copies the game's console fix
