@@ -6,7 +6,7 @@ from pathlib import Path
 DEFAULTS = dict(model='qwen2.5:3b', whisper_path='', voice='', wake_phrase='copilot', rate=0, volume=80, speak_replies=True, speak_alerts=True, alerts=False, piper_executable='', piper_model='', piper_balanced='', piper_military='', piper_technical='', piper_immersive='')
 
 DEFAULTS['overlay_opacity']=100
-DEFAULTS['ui_font_size']=15
+DEFAULTS['ui_font_size']=19
 DEFAULTS['voice_command_keys']={}
 # Voice on by default (owner request 2026-12-19). Saved choices are kept on upgrade; older files lack copilot_on_launch, so
 # co-pilot mode (which speaks replies and alerts for the session) still starts at launch for them.

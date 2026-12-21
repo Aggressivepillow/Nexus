@@ -45,7 +45,7 @@ STEPS=(
     # Flying.
     Step('P09','Ship','Shields and hull tiles','Sit in the pilot seat and power on. Compare the Shields and Hull tiles with the in-game HUD.','The numbers match the HUD to within a few percent. Ship name is right.'),
     Step('P10','Ship','Fuel tiles','Compare the H2 fuel and QT fuel tiles with the HUD fuel gauges.','Both match the HUD to within a few percent.'),
-    Step('P11','Ship','Seat and gameplay events','Leave the seat, then sit down again. Operations > Review gameplay event receipts.','Seat exit and seat entry are listed, in order.'),
+    Step('P11','Ship','Seat and gameplay events','While parked, search Operations for "seat" and press Review gameplay event receipts to enable tracking if needed. Leave the pilot seat, sit down again, then press Review gameplay event receipts again.','Seat exit and seat entry are listed, in order.'),
     Step('P12','Ship','Flight warnings','Open Flight warnings, tick Use official game telemetry, and fly a landing approach with gear up, then lower it.','Altitude and sink callouts while descending, a gear-up warning near the ground, and silence once the gear is down.'),
     Step('P13','Ship','Glance readable from the game seat','From your normal seat, glance up at Nexus during flight.','You can read the badge word and the tiles without leaning in. CAUTION and CRITICAL stand out.'),
     # Game actions.
@@ -104,7 +104,9 @@ STEPS=(
     Step('P59','New: in the ship','Wrap-up: export the report','Press Export report in this window.','A Markdown report is saved to the reports folder and your Desktop and copied to the clipboard. Paste it in the project thread. It has no passphrase or user name.'),
 )
 # Steps that failed on 0.8.7 and were fixed in the build named: a fail recorded on an older build asks to be run again.
-RETEST=dict.fromkeys(('P04','P11','P12','P13','P15','P16','P25','P33','P34','P35','P36'),'0.8.8')
+RETEST=dict.fromkeys(('P11','P12','P15','P16','P25','P33','P34','P35','P36'),'0.8.8')
+RETEST['P13']='0.9.2'  # Larger normal-view tiles and a separate status badge.
+RETEST['P04']='0.9.1'  # Stopping a streaming reply could replay it on completion.
 VERSION_TEXT=re.compile(r'\d{1,4}(?:\.\d{1,4}){0,3}')
 IDS=tuple(step.id for step in STEPS)
 BY_ID={step.id:step for step in STEPS}

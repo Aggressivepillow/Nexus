@@ -161,6 +161,13 @@ class TypedStreamingWindowTests(unittest.TestCase):
         self.kokoro.end.assert_called_once();speak.assert_not_called()
         self.assertEqual(text.count('It moves your ship'),1)
 
+    def test_stop_during_answer_prevents_replay(self):
+        self.kokoro.add.side_effect=lambda sentence:self.w.stop_speech()
+        _,text,speak=self.ask(('It moves your ship. Next ','sentence.'),'It moves your ship. Next sentence.',True)
+        self.kokoro.add.assert_called_once()
+        speak.assert_not_called()
+        self.assertIn('It moves your ship. Next sentence.',text)
+
     def test_answer_without_streamed_text_is_spoken_whole(self):
         _,text,speak=self.ask((),'Quantum drive: built-in advisor answer.',True)
         self.kokoro.begin.assert_not_called();speak.assert_called_once()

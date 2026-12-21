@@ -53,7 +53,9 @@ class GlanceTests(unittest.TestCase):
         self.assertEqual(r.level,'critical');self.assertIn('SHIELDS light',r.headline);self.assertNotIn('minor',r.headline)
 
     def test_text_sizes_grow_with_width_and_step(self):
-        self.assertEqual(text_sizes(3000,False,2.0)['value'],30)
+        self.assertEqual(text_sizes(3000,False,2.0)['value'],46)
+        self.assertEqual(text_sizes(2250,False),dict(value=46,label=21,word=21,banner=26))
+        self.assertEqual(text_sizes(960,False)['value'],30)
         self.assertEqual(text_sizes(640,True)['value'],44);self.assertEqual(text_sizes(1920,True)['value'],86)
         self.assertEqual(text_sizes(5000,True)['value'],110);self.assertEqual(text_sizes(5000,True,2.0)['value'],200)
         self.assertEqual(text_sizes(640,True,0.75)['value'],33);self.assertEqual(text_sizes(1920,True,'x'),text_sizes(1920,True))
@@ -84,7 +86,10 @@ class GlanceStripTests(unittest.TestCase):
         strip.show();strip.resize(2000,300);app.processEvents();self.assertIn('font-size: 90px',strip.tiles['hull_pct'].value.styleSheet())
         strip.set_scale(1.5);self.assertIn('font-size: 135px',strip.tiles['hull_pct'].value.styleSheet())
         self.assertLess(strip.minimumSizeHint().width(),1000)   # big text must not widen the strip (no resize feedback)
-        strip.set_large(False);self.assertIn('font-size: 30px',strip.tiles['hull_pct'].value.styleSheet())
+        strip.set_large(False);self.assertIn('font-size: 42px',strip.tiles['hull_pct'].value.styleSheet())
+        strip.resize(2250,300);app.processEvents()
+        self.assertIn('font-size: 46px',strip.tiles['hull_pct'].value.styleSheet())
+        self.assertLess(strip.badge.geometry().right(),strip.headline.geometry().left())
         strip.close()
 
 if __name__=='__main__':unittest.main()

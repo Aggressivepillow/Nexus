@@ -298,13 +298,19 @@ class Runner:
 
     # Game telemetry.
     def telemetry_port(self,data):
-        if self.inputs.telemetry_connected:return 'Connected now, so the port is open.'
+        # The reconnect worker runs even while the game is closed.
+        self.facts['game_available']=False
+        if self.inputs.telemetry_connected and self.inputs.live_state is not None and self.inputs.live_state.snapshot()[2]:
+            self.facts['game_available']=True
+            return 'Receiving fresh game telemetry.'
         from .official_telemetry import probe
         if (self.probe or probe)():
+            self.facts['game_available']=True
             return 'The game is listening on 127.0.0.1:2942. Connect under Operations with the passphrase.'
         raise Skip('Nothing is listening on 127.0.0.1:2942. Start Star Citizen with Game Telemetry = Yes to check this.')
 
     def telemetry_stream(self,data):
+        if self.facts.get('game_available') is False:raise Skip('Game telemetry unavailable. Start the game and retry.')
         state=self.inputs.live_state
         if not self.inputs.telemetry_connected or state is None:raise Skip('Not connected. Connect official game telemetry under Operations first.')
         deadline=perf_counter()+self.stream_wait
@@ -318,6 +324,7 @@ class Runner:
         return f'Fresh frames with {len(values)} fields'+(f', ship {ship}.' if isinstance(ship,str) and ship else ' (no ship: sit in a pilot seat to see ship fields).')
 
     def game_actions(self,data):
+        if self.facts.get('game_available') is False:raise Skip('Game telemetry unavailable. Start the game and retry.')
         if not self.inputs.passphrase:raise Skip('Needs a telemetry connection, so the passphrase is in memory.')
         from .game_actions import allowed_actions,catalog_report
         from .official_telemetry import list_actions

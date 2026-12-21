@@ -15,6 +15,7 @@ def stylesheet(size=15):
     c=COLORS
     return f"""
 QWidget {{ background: {c['background']}; color: {c['text']}; font-size: {size}px; }}
+QLabel#sectionHeading {{ color: #dfcef7; background: #322c40; border-left: 4px solid {c['focus']}; padding: 8px 12px; margin-top: 8px; font-weight: bold; }}
 QLineEdit, QPlainTextEdit, QTextEdit, QComboBox, QSpinBox, QTableWidget, QListView {{
     background: {c['field']}; border: 1px solid {c['border']}; padding: 6px;
     selection-background-color: {c['selected']}; selection-color: {c['text']};

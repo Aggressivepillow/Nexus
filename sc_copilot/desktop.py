@@ -125,7 +125,7 @@ class SettingsColumns(QScrollArea):
         self.setWidget(page)
     def update_columns(self,width):
         # Use logical pixels and current font size rather than physical monitor resolution.
-        threshold=max(950, self.fontMetrics().averageCharWidth()*145)
+        threshold=max(950,min(1600,self.fontMetrics().averageCharWidth()*145))
         direction=QBoxLayout.Direction.LeftToRight if width>=threshold else QBoxLayout.Direction.TopToBottom
         if self.columns.direction()!=direction:self.columns.setDirection(direction)
     def resizeEvent(self,event):
@@ -349,7 +349,11 @@ class Window(QWidget):
         self.voice_status=QLabel('Microphone off. Voice transcription is reviewed before sending.'); self.voice_status.setWordWrap(True); layout.addWidget(self.voice_status)
         self.shortcut=QShortcut(QKeySequence('Ctrl+Return'),self); self.shortcut.activated.connect(self.toggle_recording)
         self.question.returnPressed.connect(self.ask)
-        ops=QWidget(); ops_scroll=QScrollArea();ops_scroll.setWidgetResizable(True);ops_scroll.setWidget(ops);tabs.addTab(ops_scroll,'Operations'); ol=action_panel(ops)
+        from .sections_qt import Operations,heading
+        self.operations=Operations()
+        tabs.addTab(self.operations,'Operations')
+        ol=self.operations
+        ol.section('Ship controls, inventory and profile',ResponsiveActions())
         achievement_button = QPushButton('Achievements and sounds')
         ol.addWidget(achievement_button)
         from .location_inventory_qt import open_inventory
@@ -359,6 +363,7 @@ class Window(QWidget):
         # Owner request 2026-12-21: say when the sticks look swapped. Local file stat only, every 30 s; nothing sent to the game.
         self.sticks_seen=None;self.sticks_timer=QTimer(self);self.sticks_timer.setInterval(30000);self.sticks_timer.timeout.connect(self.sticks_tick)
         for label,fn in [('Game integration policy',self.integration_policy),('Import knowledge',self.import_kb),('Show hangar',lambda:self.run_command('/hangar')),('Show inventory',lambda:self.run_command('/inventory')),('Show profile',lambda:self.run_command('/profile')),('Clear memory',self.clear)]: button(ol,label,fn)
+        ol.section('Notifications and reminders',ResponsiveActions())
         self.alerts=QCheckBox('Display new disconnect/build notifications'); self.alerts.setChecked(settings['alerts']); self.alerts.setChecked(False);self.alerts.setEnabled(False);ol.addWidget(self.alerts)
         self.local_reminders=QCheckBox('Local manual-record reminders (session only)'); ol.addWidget(self.local_reminders)
         self.reminder_timer=QTimer(self); self.reminder_timer.setInterval(60000); self.reminder_timer.timeout.connect(self.check_local_reminders)
@@ -383,6 +388,7 @@ class Window(QWidget):
         self.mission_ledger=MissionLedger(DATA/'mission-history.sqlite3')
         self.session_history=HudHistory()
         self.hud_history=self.session_history
+        ol.section('HUD and screenshots',ResponsiveActions())
         self.ship_button=button(ol,'HUD ship · Session only',self.choose_history_ship,False)
         button(ol,'Ship callsigns',self.edit_ship_callsigns,False)
         self.manual_awareness=ManualAwareness(load_limits(
@@ -418,6 +424,7 @@ class Window(QWidget):
         self.manual_alerts.setToolTip('Three falling reports over at least 10 seconds can warn of a shield or hull threshold crossing within a minute. Keep gaps within 30 seconds.\n'
                                       'Fuel estimates use at least three reports over one minute with two drops. A warning appears when the trend projects your fuel limit within five minutes. Set limits in Ship status. Verify in game.')
         ol.addWidget(self.manual_alerts)
+        ol.section('Session journal and replays',ResponsiveActions())
         self.journal_enabled=QCheckBox('Record new recognized game events in local journal (session only)'); self.journal_enabled.setChecked(False);self.journal_enabled.setEnabled(False);ol.addWidget(self.journal_enabled)
         button(ol,'Show session journal',lambda:self.run_command('/journal'))
         self.legacy_overlay_opacity=settings['overlay_opacity']  # preserve old setting without creating a window
@@ -425,6 +432,7 @@ class Window(QWidget):
         button(ol,'Export session journal (JSON)',self.export_session_file)
         button(ol,'Replay historical log',self.replay_log)
         button(ol,'Review structured observation replay (JSON)',self.replay_observations)
+        ol.section('Ship and crew assessments',ResponsiveActions())
         button(ol,'Review unified game observations',self.review_game_state)
         button(ol,'Assess current ship condition',self.review_ship_condition)
         button(ol,'Review current engineering observations',self.review_engineering_observations)
@@ -437,14 +445,17 @@ class Window(QWidget):
         self.transition_enabled.toggled.connect(self.toggle_transitions)
         button(ol,'Review recent observation transitions',self.review_transitions)
         button(ol,'Inspect trusted telemetry descriptor (offline)',self.inspect_live_schema)
+        ol.section('Flight warnings',ResponsiveActions())
         from .flight_watch_qt import show_watch
         button(ol,'Flight warnings and incident review',lambda:show_watch(self),False)
+        ol.section('Game telemetry',ResponsiveActions())
         ol.addWidget(WrappedNote("Official game telemetry (CIG SDK 5.0.4 API, this computer only). In Star Citizen set Game Telemetry to Yes, keep Local Services Access on Local Only, and copy the Game Telemetry Passphrase. Choose alerts below before connecting. Read-only; the SC Telemetry Deck bridge remains under Flight warnings. Kill tracking is a separate opt-in under Achievements and sounds."))
         button(ol,'Connect official game telemetry',self.start_live_telemetry,False)
         button(ol,'Stop official game telemetry',self.stop_live_telemetry,False)
         button(ol,'Forget stored passphrase',self.forget_telemetry_passphrase,False)
         self.telemetry_launch=QCheckBox('Connect game telemetry when Nexus opens (uses the stored passphrase; waits for the game)')
         self.telemetry_launch.setChecked(settings['telemetry_on_launch']);self.telemetry_launch.toggled.connect(self.configure_telemetry_launch);ol.addWidget(self.telemetry_launch)
+        ol.section('Alerts and recording',ResponsiveActions())
         self.live_record=QCheckBox('Record recognized telemetry locally for this session (up to 10,000 retained observations)');self.live_record.setChecked(False);ol.addWidget(self.live_record)
         self.condition_alerts=QCheckBox('Experimental shield/hull change alerts and assessments (session only)');self.condition_alerts.setChecked(False);ol.addWidget(self.condition_alerts)
         self.fuel_alerts=QCheckBox('Experimental low-fuel alerts (session only)');self.fuel_alerts.setChecked(False);ol.addWidget(self.fuel_alerts)
@@ -452,24 +463,34 @@ class Window(QWidget):
         self.survival_alerts=QCheckBox('Experimental atmosphere warning alerts (session only)');self.survival_alerts.setChecked(False);ol.addWidget(self.survival_alerts)
         self.combat_alerts=QCheckBox('Combat watch: missile and shield-face callouts, engagement end, after-action (session only)');self.combat_alerts.setChecked(False);ol.addWidget(self.combat_alerts)
         self.travel_alerts=QCheckBox('Travel watch: quantum fuel per jump and range, armistice and CrimeStat changes, your threat reports on arrival (session only)');self.travel_alerts.setChecked(False);ol.addWidget(self.travel_alerts)
-        self.gameplay_events=QCheckBox('Track experimental gameplay event receipts (session only)');self.gameplay_events.setChecked(False);ol.addWidget(self.gameplay_events)
+        ol.section('Seat and gameplay events',ResponsiveActions())
+        self.gameplay_events=QCheckBox('Track seat and gameplay events for this session');self.gameplay_events.setChecked(False);ol.addWidget(self.gameplay_events)
+        self.seat_events=QLabel('Press Review to enable tracking before you leave your seat.')
+        self.seat_events.setWordWrap(True)
+        self.seat_events.setTextFormat(Qt.TextFormat.PlainText)
+        ol.addWidget(self.seat_events)
+        self.recent_seats=[]
+        button(ol,'Review gameplay event receipts',self.review_gameplay_events)
+        button(ol,'Clear gameplay event receipts',self.clear_gameplay_events)
+        ol.section('Combat, travel and session reviews',ResponsiveActions())
         button(ol,'Review combat watch and after-action',self.review_combat_watch)
         button(ol,'Review current location, quantum travel and contract',self.review_situation)
         button(ol,'Review quantum fuel use and range',self.review_travel)
-        button(ol,'Review gameplay event receipts',self.review_gameplay_events)
-        button(ol,'Clear gameplay event receipts',self.clear_gameplay_events)
         button(ol,'Review proposed session lessons',self.review_session_lessons)
         button(ol,'Review experimental observation history',self.review_live_history)
         button(ol,'Clear experimental observation history',self.clear_live_history)
+        ol.section('Live telemetry details',ResponsiveActions())
         self.live_status=QLabel('Experimental telemetry disabled.');self.live_status.setWordWrap(True);ol.addWidget(self.live_status)
+        ol.section('Game actions',ResponsiveActions())
         ol.addWidget(WrappedNote('Game actions (optional): also set Game Telemetry Actions to Yes in the game. Nexus sends one action per request (only self-destruct asks you to confirm), and never on its own.'))
         button(ol,'List game actions the game allows',self.list_game_actions,False)
         button(ol,'Bind a voice phrase to a game action',self.bind_game_action,False)
         button(ol,'Confirm pending game action',self.confirm_game_action,False)
         button(ol,'Cancel pending game action',self.cancel_game_action,False)
+        ol.section('Briefings and demos',ResponsiveActions())
         button(ol,'Synthetic replay demo',lambda:self.run_command('/demo'))
         button(ol,'Daily briefing',lambda:self.run_command('/daily-briefing'))
-        ol.addStretch()
+        ol.finish()
         settings_tab=QWidget();tabs.addTab(settings_tab,'Settings');settings_layout=QVBoxLayout(settings_tab)
         self.settings_sections=ClickTabWidget();settings_layout.addWidget(self.settings_sections,1)
         def section(title):
@@ -477,6 +498,7 @@ class Window(QWidget):
             return area.forms
         general_form,general_right=section('General');ai_form,ai_right=section('Local AI');hardware_form,hardware_right=section('Hardware');voice_form,voice_right=section('Voice');advanced_form,advanced_right=section('Advanced')
         form=ai_form
+        form.addRow(heading('Model setup'))
         self.model=QLineEdit(settings['model']);self.model.setMaxLength(128);form.addRow('Ollama model',self.model)
         setup_ai=QPushButton('Set up local AI');setup_ai.clicked.connect(lambda:self.setup_local_ai());form.addRow(setup_ai);self.buttons.append(setup_ai)
         form.addRow(WrappedNote('Checks Ollama and the model above, offers to download the model through Ollama, then sends one short test message. Asks before each step.'))
@@ -493,11 +515,13 @@ class Window(QWidget):
         form.addRow(WrappedNote('Estimate memory and compare gameplay/desktop recommendations against your draft hardware settings. Read-only; no model is loaded.'))
         model_help=QPushButton('Copy model setup command'); model_help.clicked.connect(lambda:self.copy_model_setup()); form.addRow(model_help)
         form=voice_form
+        form.addRow(heading('Speech recognition'))
         self.whisper_path=QLineEdit(settings['whisper_path']); form.addRow('Local Whisper folder',self.whisper_path)
         pick=QPushButton('Browse model folder'); pick.clicked.connect(self.select_model); form.addRow(pick)
         fetch_whisper=QPushButton('Download Whisper model (internet)');fetch_whisper.clicked.connect(self.download_whisper);form.addRow(fetch_whisper);self.buttons.append(fetch_whisper)
         form.addRow(WrappedNote('Downloads an English faster-whisper model from Hugging Face (Systran) into the Nexus data folder and selects it. Runs on the CPU, so it uses no GPU memory.'))
         self.whisper_auto=QCheckBox('Download base.en automatically when Nexus opens and no Whisper folder is set (internet)');self.whisper_auto.setChecked(settings['whisper_auto_download']);form.addRow(self.whisper_auto)
+        form.addRow(heading('Microphone and listening'))
         self.mic=PageComboBox(); self.mic.addItem('System default',None); form.addRow('Microphone',self.mic)
         refresh=QPushButton('Refresh microphones'); refresh.clicked.connect(self.refresh_mics); form.addRow(refresh)
         from .open_mic import MODES as LISTEN_MODES,mode as listen_mode
@@ -508,6 +532,7 @@ class Window(QWidget):
         self.listen_mode.currentIndexChanged.connect(lambda _:self.stop_wake() if self.wake_listening_only() else None)
         form.addRow('Co-pilot listening',self.listen_mode)
         self.wake_phrase=QLineEdit(settings['wake_phrase']); form.addRow('Wake phrase (when wake phrase first)',self.wake_phrase)
+        form.addRow(heading('Hotkeys and background listening'))
         self.hotkey_enabled=QCheckBox('Global recording hotkey (session only)'); self.hotkey_enabled.toggled.connect(self.set_global_hotkey); form.addRow(self.hotkey_enabled)
         self.global_hold=QCheckBox('Hold F9 instead of toggling'); form.addRow(self.global_hold)
         self.tray_voice=QCheckBox('Allow background voice questions using global hotkey (session only)');form.addRow(self.tray_voice)
@@ -523,32 +548,38 @@ class Window(QWidget):
         from .game_input_policy import GROUPS
         for index,(group,phrases) in enumerate(GROUPS.items()):
             target=command_left if index==0 else command_right
-            target.addRow(WrappedNote(group))
+            target.addRow(heading(group))
             for phrase in phrases:
                 field=QLineEdit(settings['voice_command_keys'].get(phrase,''));field.setMaxLength(40);field.setPlaceholderText('e.g. SHIFT+N (preview only)');self.voice_command_keys[phrase]=field;target.addRow(phrase,field)
+        command_left.addRow(heading('Practice'))
         command_left.addRow(WrappedNote('No game input backend is installed. Configure your own keybinds and use Save settings to retain them. One key or modifier chord only, no sequences.'))
         self.command_practice=QLineEdit();self.command_practice.setMaxLength(200);self.command_practice.setPlaceholderText('Type an exact command phrase')
         command_left.addRow('Recognition practice',self.command_practice)
         practice_button=QPushButton('Preview command');practice_button.clicked.connect(self.practice_voice_command);command_left.addRow(practice_button)
         self.command_practice_result=WrappedNote('Preview only; no input is sent.');command_left.addRow(self.command_practice_result)
         form=voice_right
+        form.addRow(heading('Voice and volume'))
         self.voice=QLineEdit(settings['voice']); self.voice.setPlaceholderText('Blank = Windows default'); form.addRow('Installed Windows voice',self.voice)
         form=advanced_form
+        form.addRow(heading('Piper setup'))
         self.neural_enabled=QCheckBox('Enable trusted local Piper executable (session only)'); form.addRow(self.neural_enabled)
         self.neural_enabled.toggled.connect(lambda _:self.stop_speech())
         self.piper_executable=QLineEdit(settings['piper_executable']); self.piper_executable.setReadOnly(True); form.addRow('Piper executable',self.piper_executable)
         piper_pick=QPushButton('Choose trusted piper.exe'); piper_pick.clicked.connect(self.select_piper); form.addRow(piper_pick)
         self.piper_model=QLineEdit(settings['piper_model']); form.addRow('Default neural .onnx voice',self.piper_model)
         form=advanced_right
+        form.addRow(heading('Piper voices'))
         self.piper_personas={}
         for name in PERSONAS:
             field=QLineEdit(settings['piper_'+name]); field.setPlaceholderText('Optional local .onnx path'); self.piper_personas[name]=field; form.addRow(name.title()+' neural voice',field)
+        form.addRow(heading('Audio output'))
         self.audio_output=PageComboBox(); self.audio_output.addItem('System default',None); form.addRow('Neural audio output',self.audio_output)
         refresh_audio=QPushButton('Refresh output devices'); refresh_audio.clicked.connect(self.refresh_outputs); form.addRow(refresh_audio)
         form=voice_right
         self.rate=PageIntegerSpinBox(); self.rate.setRange(-10,10); self.rate.setValue(settings['rate']); form.addRow('Speech speed',self.rate)
         self.volume=PageIntegerSpinBox(); self.volume.setRange(0,100); self.volume.setValue(settings['volume']); form.addRow('Volume',self.volume)
         from .kokoro_voice import VOICES as KOKORO_VOICES
+        form.addRow(heading('Kokoro and radio effects'))
         self.kokoro_enabled=QCheckBox('Natural voice: Kokoro (runs on this PC, recommended)');self.kokoro_enabled.setChecked(settings['kokoro_enabled']);form.addRow(self.kokoro_enabled)
         self.kokoro_enabled.toggled.connect(lambda _:self.stop_speech())
         self.kokoro_voice=PageComboBox()
@@ -565,6 +596,7 @@ class Window(QWidget):
         kokoro_try=QPushButton('Test Kokoro voice');kokoro_try.clicked.connect(lambda:self.speak('Nexus online. Quantum drive is spooled and the route is plotted.'));form.addRow(kokoro_try)
         pronounce=QPushButton('Pronunciations (fix how names are said)');pronounce.clicked.connect(self.edit_pronunciations);form.addRow(pronounce)
         form.addRow(WrappedNote('Kokoro speaks each sentence as soon as the AI writes it. Without its files Nexus uses Piper (if enabled) or the Windows voice.'))
+        form.addRow(heading('Replies and alerts'))
         self.endpoint_ms=PageIntegerSpinBox();self.endpoint_ms.setRange(0,2000);self.endpoint_ms.setSingleStep(100);self.endpoint_ms.setValue(settings['endpoint_ms'])
         self.endpoint_ms.setSuffix(' ms');self.endpoint_ms.setSpecialValueText('Off (always 8 s)');form.addRow('Stop listening after a pause of',self.endpoint_ms)
         self.speak_replies=QCheckBox('Speak AI/advisor replies'); self.speak_replies.setChecked(settings['speak_replies']); form.addRow(self.speak_replies)
@@ -579,9 +611,11 @@ class Window(QWidget):
                             ('Always ask "confirm action" first','all'),('Never ask (every request runs at once)','never')):
             self.action_confirm.addItem(label,value)
         self.action_confirm.setCurrentIndex(max(0,self.action_confirm.findData(settings['action_confirm'])))
+        form.addRow(heading('Actions and startup'))
         form.addRow('Game actions from voice or chat',self.action_confirm)
         self.copilot_on_launch=QCheckBox('Start co-pilot mode when Nexus opens (listens for voice commands)');self.copilot_on_launch.setChecked(settings['copilot_on_launch']);form.addRow(self.copilot_on_launch)
         self.tray_alerts=QCheckBox('Allow spoken local reminders in tray (session only)');form.addRow(self.tray_alerts)
+        form.addRow(heading('Voice tests'))
         diagnostic=QPushButton('Check voice configuration (no recording or playback)');diagnostic.clicked.connect(self.check_voice_configuration);form.addRow(diagnostic);self.buttons.append(diagnostic)
         test=QPushButton('Test voice'); test.clicked.connect(self.personality_sample); form.addRow(test)
         pilot_sample=QPushButton('Crew demo — pilot (balanced voice)'); pilot_sample.clicked.connect(lambda:self.speak('Pilot: Confirm ready for departure.',persona='balanced')); form.addRow(pilot_sample)
@@ -589,6 +623,7 @@ class Window(QWidget):
         dialogue=QPushButton('Play sequential pilot / gunner demo'); dialogue.clicked.connect(self.start_dialogue); form.addRow(dialogue)
         crew_brief=QPushButton('Speak recorded crew readiness briefing'); crew_brief.clicked.connect(self.start_crew_briefing); form.addRow(crew_brief)
         form=general_form
+        form.addRow(heading('Personality and pilot profile'))
         profile=preferences(self.kb)
         from .personality_packs import PACKS,chosen
         self.pack=PageComboBox()
@@ -603,23 +638,29 @@ class Window(QWidget):
         self.banter=PageComboBox()
         for label,value in (('Off: no jokes unless you ask','off'),('Sometimes (default)','some'),('Lots: jokes and teasing','lots')):self.banter.addItem(label,value)
         self.banter.setCurrentIndex(max(0,self.banter.findData(profile.get('banter','some'))));form.addRow('Banter and jokes',self.banter)
+        form.addRow(heading('Reply length'))
         self.verbosity_fields={}
         for key,title in [('verbosity','Written AI verbosity'),('speech_verbosity','Spoken reply verbosity')]:
             field=PageComboBox();field.addItems(['low','medium','high']);field.setCurrentText(profile.get(key,'medium'))
             self.verbosity_fields[key]=field;form.addRow(title,field)
         self.verbosity_note=WrappedNote('Written verbosity guides conversational AI within its performance budget.\nSpoken replies: Low 400, Medium 1200, High 2000 characters. Full reports stay in text. Alerts are unchanged.');form.addRow(self.verbosity_note)
         form=ai_right
+        form.addRow(heading('Advisors and memory'))
         self.model_tools=QCheckBox('Allow up to 3 read-only advisors'); self.model_tools.setChecked(profile.get('tools')=='on'); form.addRow(self.model_tools)
         self.older_memory=QCheckBox('Retrieve relevant older local conversations'); self.older_memory.setChecked(profile.get('memory')=='on'); form.addRow(self.older_memory)
         form=general_right
+        form.addRow(heading('Privacy'))
         self.private_conversation=QCheckBox('Private mode (no history or retrieval)');self.private_conversation.setChecked(profile.get('private')=='on');form.addRow(self.private_conversation)
         form=advanced_form
+        form.addRow(heading('Search and resource protection'))
         self.advanced_preferences={}
         for key,caption in [('semantic','Local semantic reranking (Balanced/Quality)'),('vector','Persistent vector search (Quality)'),('adaptive','Adaptive RAM and CPU protection'),('gpu_guard','Sample NVIDIA GPU pressure (adaptive)')]:
             field=QCheckBox(caption);field.setChecked(profile.get(key)=='on');form.addRow(field);self.advanced_preferences[key]=field
         form=ai_form
+        form.addRow(heading('Performance'))
         self.performance=PageComboBox(); self.performance.addItems(['light','balanced','quality','deep','offline']); self.performance.setCurrentText(profile.get('performance','light')); form.addRow('Performance ceiling / manual mode',self.performance)
         form=ai_right
+        form.addRow(heading('Generation limits'))
         from .inference_settings import OPTIONS,values
         saved_inference=values(profile);self.inference_fields={}
         for key,label in [('context_cap','Context ceiling (tokens)'),('generation_cap','Reply token ceiling')]:
@@ -636,6 +677,7 @@ class Window(QWidget):
         self.update_inference_budget()
         form.addRow(WrappedNote('Save applies to conversation and voice questions. Lower ceilings may omit evidence; diagnostics and structured drafts use their standard test/task budgets. Managed and adaptive policies can reduce these limits further.'))
         form=hardware_form
+        form.addRow(heading('Workload and memory'))
         from .model_policy import DEFAULTS as policy_defaults
         self.workload=PageComboBox();self.workload.addItems(['manual','gameplay','desktop']);self.workload.setCurrentText(profile.get('workload','manual'));form.addRow('Model selection policy',self.workload)
         self.dedicated_gpu=QCheckBox('AI runs on its own GPU (not the one the game uses)');self.dedicated_gpu.setChecked(ai_own_gpu(profile));form.addRow(self.dedicated_gpu)
@@ -644,6 +686,7 @@ class Window(QWidget):
         for key,caption,lo,hi in [('ram_reserve','Reserve available RAM (GiB)',2,128),('vram_total','Selected GPU nominal VRAM (GiB)',1,128),('vram_reserve','Reserve GPU memory (GiB)',0,96),('cpu_threads','Managed inference CPU threads',1,32),('gpu_layers','GPU layers (-1 automatic, 0 CPU only)',-1,128)]:
             field=PageIntegerSpinBox();field.setRange(lo,hi);field.setValue(int(profile.get(key,policy_defaults[key])));form.addRow(caption,field);self.resource_fields[key]=field
         form=hardware_right
+        form.addRow(heading('GPU selection'))
         self.gpu_adapter=QLineEdit(profile.get('gpu_adapter',''));self.gpu_adapter.setMaxLength(64);form.addRow('WDDM adapter LUID (recheck after reboot)',self.gpu_adapter)
         self.hybrid=QCheckBox('Allow CPU/hybrid in desktop mode');self.hybrid.setChecked(profile.get('hybrid')=='on');form.addRow(self.hybrid)
         self.gpu_bound=QCheckBox('Ollama adapter independently verified');self.gpu_bound.setChecked(profile.get('gpu_bound')=='on');self.gpu_bound.setToolTip('Confirm only after independently verifying server-side Ollama device selection.');form.addRow(self.gpu_bound)
@@ -661,6 +704,7 @@ class Window(QWidget):
         form.addRow(copy_gpu)
         probe_gpu=QPushButton('Probe selected model allocation (outside gameplay)');probe_gpu.clicked.connect(lambda:self.probe_gpu_allocation(from_settings=True))
         form.addRow(probe_gpu);self.buttons.append(probe_gpu)
+        form.addRow(heading('Resource monitor'))
         self.hardware_monitor=QCheckBox('Monitor resources every 30 seconds (session only)')
         form.addRow(self.hardware_monitor)
         self.hardware_monitor_status=WrappedNote('Resource monitor disabled.');form.addRow(self.hardware_monitor_status)
@@ -678,8 +722,9 @@ class Window(QWidget):
         for field in self.resource_fields.values():field.valueChanged.connect(self.update_hardware_view)
         self.update_hardware_view()
         form=general_right
+        form.addRow(heading('Display and text size'))
         form.addRow(WrappedNote('Standalone companion: no in-game overlay or injected game inputs.'))
-        self.ui_font_size=PageIntegerSpinBox();self.ui_font_size.setRange(13,22);self.ui_font_size.setValue(settings.get('ui_font_size',15));form.addRow('Interface text size (px)',self.ui_font_size)
+        self.ui_font_size=PageIntegerSpinBox();self.ui_font_size.setRange(13,22);self.ui_font_size.setValue(settings['ui_font_size']);form.addRow('Interface text size (px)',self.ui_font_size)
         self.ui_font_size.valueChanged.connect(self.apply_ui_font)
         self.apply_ui_font(self.ui_font_size.value())
         form=voice_right
@@ -704,6 +749,7 @@ class Window(QWidget):
         self.diagnostics_splitter.setStretchFactor(0,3);self.diagnostics_splitter.setStretchFactor(1,2)
         self.diagnostics_splitter.setSizes([420,240])
         self.knowledge_dashboard=None
+        dl.addWidget(heading('Testing and reports'))
         self.self_test_button=button(dl,'Run self-test (checks this PC, fills play-test steps, saves a report)',self.run_self_test,False)
         self.self_test_button.setToolTip('Ollama and GPU, a real chat answer, knowledge database, speech, telemetry and actions. Pass or fail with timings. Works while other jobs run.')
         self.playtest_button=button(dl,'Play-test checklist (in game)',self.open_playtest)
@@ -711,6 +757,7 @@ class Window(QWidget):
         self.report_bug_button=button(dl,'Report bug (Ctrl+Shift+B; scrubbed report with recent telemetry)',lambda:self.open_bug_report(),False)
         self.report_bug_button.setToolTip('Save a scrubbed report with recent telemetry and diagnostics. The passphrase is never included.')
         button(dl,'Open live displays in their own window (Ctrl+L)',self.open_live_displays,False)
+        dl.addWidget(heading('Game files and updates'))
         from .starstrings_qt import Controls as StarStringsControls
         self.starstrings=StarStringsControls(self,dl,button)
         from . import patch_day_qt
@@ -725,6 +772,7 @@ class Window(QWidget):
         self.knowledge_actions.setMinimumHeight(90);self.knowledge_splitter.addWidget(self.knowledge_actions);kl=action_panel(kn)
         self.knowledge_splitter.setStretchFactor(0,3);self.knowledge_splitter.setStretchFactor(1,2)
         tabs.currentChanged.connect(self.place_diagnostics_log)
+        kl.addWidget(heading('Downloads and sync'))
         button(kl,'Knowledge dashboard',self.open_knowledge_dashboard)
         button(dl,'Guided setup / readiness checklist',self.show_setup)
         button(kl,'Acquire initial knowledge / refresh (internet)',self.bootstrap_knowledge)
@@ -736,6 +784,7 @@ class Window(QWidget):
         button(kl,'Disable automatic knowledge sync',self.disable_knowledge_sync,False)
         button(kl,'Show comprehensive local knowledge coverage',self.knowledge_sync_status)
         button(kl,'Review acquired patch-note references',self.patch_note_status)
+        dl.addWidget(heading('Health and releases'))
         button(dl,'Refresh diagnostics',self.check_health)
         button(dl,'Export privacy-minimal diagnostics',self.export_diagnostics)
         button(dl,'Check for stable app release (internet)',lambda:self.run_job(check_release,self.release_result))
@@ -744,9 +793,11 @@ class Window(QWidget):
         self.release_optin.toggled.connect(self.configure_release_checks);dl.addWidget(self.release_optin)
         self.release_notice=QLabel('Stable release status: not checked this session.');self.release_notice.setWordWrap(True);dl.addWidget(self.release_notice)
         button(dl,'Open official release page',self.open_release_page)
+        kl.addWidget(heading('Snapshots and category updates'))
         button(kl,'Preview verified snapshot (no changes)',self.preview_snapshot)
         button(kl,'Import verified knowledge update (creates recovery copy)',self.verified_import)
         button(kl,'Download verified HTTPS snapshot',self.download_knowledge)
+        dl.addWidget(heading('Local AI and timing'))
         button(dl,'Check selected local model',self.check_model)
         self.inference_tracking=QCheckBox('Track final AI request timings (session only, no prompt or reply text)')
         self.inference_tracking.setEnabled(not self.private_conversation.isChecked())
@@ -768,6 +819,7 @@ class Window(QWidget):
         button(kl,'Cancel queued delta',self.cancel_delta)
         button(kl,'Roll back latest category update',self.rollback_knowledge)
         button(kl,'Show knowledge update history',lambda:self.run_command('/update-history'))
+        kl.addWidget(heading('Indexes and Wiki data'))
         button(kl,'Export commodity / lore metadata index (internet)',self.export_metadata_index)
         button(kl,'Install offline creature and NPC starter index',self.install_lifeform_starter)
         button(kl,'Fetch creature and NPC indexes for review (internet)',self.export_lifeform_index)
@@ -780,6 +832,7 @@ class Window(QWidget):
         self.patch_timer=QTimer(self); self.patch_timer.setInterval(60000); self.patch_timer.timeout.connect(self.scheduled_patch_check); self.next_patch_check=0.0
         self.patch_schedule.toggled.connect(self.toggle_patch_schedule)
         button(kl,'Export Wiki category patch update (internet)',self.export_wiki_update)
+        kl.addWidget(heading('Scheduled updates'))
         button(kl,'Schedule one reviewed Wiki acquisition (internet)',self.schedule_acquisition)
         button(kl,'Schedule recurring reviewed Wiki acquisition (internet)',lambda:self.schedule_acquisition(recurring=True))
         button(kl,'Schedule automatic additive patch updates (internet)',lambda:self.schedule_acquisition(recurring=True,automatic_apply=True))
@@ -787,6 +840,7 @@ class Window(QWidget):
         button(kl,'Schedule recurring UEX cache refresh (internet)',self.schedule_market)
         button(kl,'Schedule catalog-wide rotating UEX refresh (internet)',lambda:self.schedule_market(catalog=True))
         button(kl,'Cancel scheduled UEX refresh',self.cancel_market)
+        kl.addWidget(heading('Market alerts and sync presets'))
         button(kl,'Enable local trade opportunity alerts',self.configure_trade_alerts)
         button(kl,'Disable trade opportunity alerts',self.stop_trade_alerts,False)
         button(kl,'Enable local price change alerts',self.configure_price_alerts)
@@ -794,6 +848,7 @@ class Window(QWidget):
         button(kl,'Save recurring synchronization presets',self.save_sync_presets)
         button(kl,'Resume saved synchronization presets',self.resume_sync_presets)
         button(kl,'Forget saved synchronization presets',self.forget_sync_presets)
+        kl.addWidget(heading('Patch and data quality'))
         button(kl,'Discover Wiki default patch (internet)',self.discover_patch)
         button(kl,'Check Wiki category compatibility (internet)',self.check_wiki_provider)
         button(kl,'Review verified local source reconciliation',self.propose_local_source)
@@ -806,11 +861,13 @@ class Window(QWidget):
         self.plan_kind=PageComboBox()
         from .planner_catalog import ENTRIES, CATEGORIES, EFFECTS, search as search_planner
         self.plan_examples=[(e.title,e.verb,e.example) for e in ENTRIES]
+        pl.addRow(heading('Find a planner command'))
         self.plan_search=QLineEdit(); self.plan_search.setPlaceholderText('Search operations, e.g. shield, mission, /joint'); self.plan_search.setMaxLength(100); pl.addRow('Search',self.plan_search)
         self.plan_category=PageComboBox(); self.plan_category.addItem('All categories',''); self.plan_category.addItems(CATEGORIES); pl.addRow('Category',self.plan_category)
         self.plan_filter_effect=PageComboBox(); self.plan_filter_effect.addItem('All operation types',''); self.plan_filter_effect.addItems(EFFECTS); pl.addRow('Filter operation type',self.plan_filter_effect)
         self.plan_count=QLabel();pl.addRow('Matches',self.plan_count)
         pl.addRow('Advisor',self.plan_kind)
+        pl.addRow(heading('Command details'))
         self.plan_args=QLineEdit(); self.plan_args.setMaxLength(33000); pl.addRow('Arguments',self.plan_args)
         self.plan_effect=QLabel(); self.plan_effect.setWordWrap(True); pl.addRow('Operation type',self.plan_effect)
         self.plan_drafts={}
@@ -860,6 +917,7 @@ class Window(QWidget):
         editor_button=QPushButton('Open graphical loadout editor'); editor_button.clicked.connect(self.open_loadout_editor); planner_actions.addWidget(editor_button); self.buttons.append(editor_button)
         recursive_button=QPushButton('Open recursive equipment editor'); recursive_button.clicked.connect(self.open_recursive_editor); planner_actions.addWidget(recursive_button); self.buttons.append(recursive_button)
         dash=QWidget();dash_scroll=QScrollArea();dash_scroll.setWidgetResizable(True);dash_scroll.setWidget(dash);tabs.addTab(dash_scroll,'Dashboards');d=QVBoxLayout(dash)
+        d.addWidget(heading('Ship and mission dashboards'))
         button(d,'Ship status',self.open_ship_status,False)
         self.dashboard_kind=PageComboBox(); self.dashboard_kind.addItems(['Missions','Engineering','Pledges','Fleet','Knowledge','Loadout comparisons','Custom configurations','Crew readiness','Crew objectives','Knowledge freshness','Market freshness']); d.addWidget(self.dashboard_kind)
         self.dashboard_table=QTableWidget(0,0); self.dashboard_table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers); self.dashboard_table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Interactive); d.addWidget(self.dashboard_table)
@@ -878,6 +936,7 @@ class Window(QWidget):
         button(d,'Run operational preflight',lambda:self.run_command('/operation-preflight'))
         button(d,'Review saved expedition progress',self.show_saved_expedition)
         button(d,'Change selected mission state',self.change_dashboard_mission)
+        d.addWidget(heading('Backups and recovery'))
         button(d,'Back up complete local database',self.backup_database)
         button(d,'Export portable desktop settings',self.backup_portable_settings)
         button(d,'Recover portable settings to separate file',self.recover_portable_settings)
@@ -887,6 +946,7 @@ class Window(QWidget):
         self.integrity_schedule=QCheckBox('Check database integrity every 30 minutes when idle (session only)');d.addWidget(self.integrity_schedule)
         self.integrity_timer=QTimer(self);self.integrity_timer.setInterval(60000);self.integrity_timer.timeout.connect(self.scheduled_integrity_check);self.next_integrity_check=0.0
         self.integrity_schedule.toggled.connect(self.toggle_integrity_schedule)
+        d.addWidget(heading('Crew and resources'))
         button(d,'Review integrated crew operational briefing',lambda:self.run_command('/crew-operation-briefing'))
         button(d,'Show application resource usage',self.show_performance)
         self.resource_monitor_enabled=QCheckBox('Monitor gameplay resources every 30 seconds (session only)');d.addWidget(self.resource_monitor_enabled)
@@ -895,6 +955,7 @@ class Window(QWidget):
         self.resource_monitor_enabled.toggled.connect(self.hardware_monitor.setChecked)
         self.resource_status=QLabel('Resource monitor disabled.');self.resource_status.setWordWrap(True);d.addWidget(self.resource_status)
         button(d,'Show session resource history summary',self.show_resource_summary)
+        d.addWidget(heading('GPU and model management'))
         button(d,'Check local model GPU residency',self.show_model_residency)
         button(d,'Probe selected model GPU allocation',self.probe_gpu_allocation)
         button(d,'Identify and sample Windows GPU adapters',self.show_wddm)
@@ -902,6 +963,7 @@ class Window(QWidget):
         button(d,'Copy reviewed Vulkan configuration guidance',self.copy_vulkan_guidance)
         button(d,'Load selected installed model for one minute',lambda:self.model_lifecycle(True))
         button(d,'Unload selected installed model',lambda:self.model_lifecycle(False))
+        d.addWidget(heading('Benchmarks and indexes'))
         button(d,'Benchmark admitted 3B / 7B / 14B / 32B models',self.compare_local_models)
         button(d,'Run local AI quality diagnostic',self.evaluate_local_model)
         button(d,'Run bounded AI diagnostic session',self.run_diagnostic_session)
@@ -914,6 +976,7 @@ class Window(QWidget):
         button(d,'Clear derived vector index',self.clear_vectors)
         from .voice_training import PHRASES
         training=QWidget(); training_scroll=QScrollArea();training_scroll.setWidgetResizable(True);training_scroll.setWidget(training);tabs.addTab(training_scroll,'Voice Training'); tl=QVBoxLayout(training)
+        tl.addWidget(heading('Vocabulary'))
         training_help=QLabel('Local voice practice. Select your microphone and complete local Whisper model in Settings. Compare results in quiet conditions and with normal game audio. Training recordings are never submitted as questions or saved.');training_help.setWordWrap(True);tl.addWidget(training_help)
         self.training_phrase=PageComboBox();self.training_phrase.addItems(PHRASES);tl.addWidget(self.training_phrase)
         self.voice_hints=QCheckBox('Use reviewed game vocabulary hints (session only; review voice questions before sending)');tl.addWidget(self.voice_hints)
@@ -921,6 +984,7 @@ class Window(QWidget):
         button(tl,'Clear selected vocabulary',self.clear_voice_vocabulary)
         self.vocabulary_status=QLabel('Optional built-in game terms; no additional selected terms.');self.vocabulary_status.setWordWrap(True);tl.addWidget(self.vocabulary_status)
         self.voice_corrections=QCheckBox('Suggest reviewed text corrections (never auto-submit)');tl.addWidget(self.voice_corrections)
+        tl.addWidget(heading('Corrections and profiles'))
         button(tl,'Add transcription correction',self.add_voice_correction)
         button(tl,'Review / remove correction',self.remove_voice_correction)
         self.voice_learning=QCheckBox('Offer learning from manually edited voice transcripts (never auto-submit)');tl.addWidget(self.voice_learning)
@@ -930,6 +994,7 @@ class Window(QWidget):
         button(profile_row,'Save voice profile',self.save_voice_profile)
         button(profile_row,'Load voice profile',self.load_voice_profile)
         button(profile_row,'Delete voice profile',self.delete_voice_profile)
+        tl.addWidget(heading('Microphone and wake phrase'))
         button(tl,'Measure ambient noise (5 seconds)',self.start_noise_calibration)
         button(tl,'Clear ambient baseline',self.clear_noise_calibration)
         self.noise_status=QLabel('No ambient baseline. Remain silent during calibration.');self.noise_status.setWordWrap(True);tl.addWidget(self.noise_status)
@@ -940,6 +1005,7 @@ class Window(QWidget):
         button(tl,'Cancel wake test',self.cancel_wake_trial,False)
         button(tl,'Reset wake test statistics',self.reset_wake_trials)
         self.wake_training_status=QLabel('No completed wake trials. Uses Windows default microphone and current wake phrase.');self.wake_training_status.setWordWrap(True);tl.addWidget(self.wake_training_status)
+        tl.addWidget(heading('Recording practice'))
         button(tl,'Start training recording',self.start_voice_training)
         button(tl,'Stop and score recording',self.finish_voice_training,False)
         button(tl,'Cancel training recording',self.cancel_voice_training,False)
@@ -1705,6 +1771,8 @@ class Window(QWidget):
         from .live_telemetry import LiveState
         from .official_telemetry import monitor
         from .telemetry_history import History
+        self.recent_seats.clear()
+        self.seat_events.setText('Waiting for seat events.' if self.gameplay_events.isChecked() else 'Press Review to enable tracking before you leave your seat.')
         self.live_state=LiveState(condition_alerts=self.condition_alerts.isChecked(),fuel_alerts=self.fuel_alerts.isChecked(),
                                   engineering_alerts=self.engineering_alerts.isChecked(),survival_alerts=self.survival_alerts.isChecked(),
                                   gameplay_events=self.gameplay_events.isChecked(),combat_alerts=self.combat_alerts.isChecked(),travel_alerts=self.travel_alerts.isChecked(),
@@ -2185,7 +2253,12 @@ class Window(QWidget):
             self.finish_game_session(self.session_tracker.check())   # Log-off: the game stopped sending frames.
             from .activity_advisor import event_advice
             receipts=self.live_state.drain_gameplay_events()
-            for receipt in receipts:self.output.appendPlainText('Gameplay receipt: '+receipt.describe())
+            for receipt in receipts:
+                self.output.appendPlainText('Gameplay receipt: '+receipt.describe())
+                if receipt.kind in ('GAME_EVENT_TYPE_ACTOR_ENTER_SEAT','GAME_EVENT_TYPE_ACTOR_LEAVE_SEAT'):
+                    from .gameplay_events import LABELS
+                    self.recent_seats=(self.recent_seats+[LABELS[receipt.kind]])[-2:]
+                    self.seat_events.setText('Recent seat events in order    ' + '  \u2192  '.join(self.recent_seats))
             for message in event_advice(receipts,time.monotonic()):self.output.appendPlainText('Contextual suggestion: '+message)
             from .condition_advisor import event_report
             events,telemetry,now=self.live_state.condition_batch()
@@ -2330,14 +2403,17 @@ class Window(QWidget):
         # P11: when tracking was not ticked, say so here on Operations and turn it on instead of jumping to the deck.
         if not self.live_state.gameplay_events_enabled():
             self.gameplay_events.setChecked(True)
+            self.seat_events.setText('Leave the seat and sit down again.' if self.live_worker is not None else 'Connect game telemetry first, then leave the seat and sit down again.')
             if self.live_worker is not None:
                 self.live_state.enable_gameplay_events()
                 self.live_status.setText('Gameplay event tracking was off for this connection. It is on now: leave and re-enter your seat, then press Review gameplay event receipts again.')
             else:self.live_status.setText('Gameplay event tracking was off. It is ticked now: connect official game telemetry, leave and re-enter your seat, then press Review gameplay event receipts again.')
             return
+        if not self.recent_seats:self.seat_events.setText('Tracking enabled. No seat changes recorded yet.')
         self.tabs.setCurrentIndex(0);self.output.appendPlainText(self.live_state.review_gameplay_events())
 
     def clear_gameplay_events(self):
+        self.recent_seats.clear();self.seat_events.setText('No recent seat events.')
         self.live_state.clear_gameplay_events();self.output.appendPlainText('Cleared retained gameplay event receipts; prior displayed messages are unchanged.')
 
     def review_session_lessons(self):
@@ -3888,6 +3964,7 @@ class Window(QWidget):
                 if note:self.voice_trace.note(note)
             if generation!=self.followup_generation or not self.background_authorized(origin):
                 self.stream_sentences=None;self.stream_token+=1;return
+            if self.stream_token!=token:return  # Stopped or superseded while writing.
             # Only successful wake-origin playback earns one follow-up.
             followup=origin=='wake' and self.followup_voice.isChecked() and self.background_wake_active()
             if not picked and self.end_stream_speech(value,followup):
@@ -4515,11 +4592,13 @@ class Window(QWidget):
             self.cancel_generation_button.setEnabled(False)
             self.generation_progress.clear()
             if self.live_token==live:self.live_token-=1;self.output.endLive()
-            spoke=bool(speak_stream) and not cancel.is_set() and not picked and self.stream_token==speech and self.end_stream_speech(text,False)
+            # Finishing the stream also advances the token, so check first.
+            stopped=self.stream_token!=speech
+            spoke=speak_stream and not cancel.is_set() and not picked and not stopped and self.end_stream_speech(text,False)
             if speak_stream and not spoke and self.stream_token==speech:self.stream_sentences=None;self.stream_token+=1
             if cancel.is_set():self.output.appendPlainText('Generation cancelled.')
             elif picked:self.show_reply(self.propose_chat_action(picked[0],'model'))
-            elif spoke:self.output.appendReply(text)
+            elif stopped or spoke:self.output.appendReply(text)
             else:self.show_command_reply(q,text)
         if self.run_job(work,finished):
             self.generation_cancel=cancel

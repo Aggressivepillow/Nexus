@@ -66,10 +66,10 @@ class PlaytestTests(unittest.TestCase):
     def test_retest_after_fix_and_build_recorded(self):
         from sc_copilot.release import VERSION
         old={'P04':{'status':'fail','note':'nothing after wake','at':''},'P01':{'status':'pass','note':'','at':''},'P05':{'status':'fail','note':'x','at':''}}
-        self.assertTrue(playtest.needs_retest('P04',old['P04']))           # fixed in 0.8.8, failed before builds were recorded
+        self.assertTrue(playtest.needs_retest('P04',old['P04']))           # failed before builds were recorded
         self.assertFalse(playtest.needs_retest('P05',old['P05']))          # not in RETEST
-        self.assertFalse(playtest.needs_retest('P04',{**old['P04'],'build':'0.8.8'}))
-        self.assertTrue(playtest.needs_retest('P04',{**old['P04'],'build':'0.8.7'}))
+        self.assertFalse(playtest.needs_retest('P04',{**old['P04'],'build':'0.9.1'}))
+        self.assertTrue(playtest.needs_retest('P04',{**old['P04'],'build':'0.9.0'}))
         self.assertFalse(playtest.needs_retest('P04',{**old['P04'],'status':'pass'}))
         self.assertEqual(playtest.retests(old),['P04']);self.assertEqual(playtest.next_step(old).id,'P02')
         self.assertEqual(playtest.next_step(old,'P03').id,'P04')

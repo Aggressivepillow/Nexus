@@ -164,7 +164,9 @@ class Files(unittest.TestCase):
         self.assertEqual(st.mappings_dir(live).name,'Mappings')
 
     def test_build_without_game_and_bad_file(self):
-        r=st.build(self.data,None);self.assertEqual(r.check.status,'none');self.assertIn('not found',st.render(r))
+        with patch.object(kb,'game_dir',return_value=None):
+            r=st.build(self.data,None)
+        self.assertEqual(r.check.status,'none');self.assertIn('not found',st.render(r))
         live=game(self.tmp.name,b'<!DOCTYPE x><ActionMaps/>')
         r=st.build(self.data,live);self.assertIn('actionmaps.xml not read',st.render(r))
 

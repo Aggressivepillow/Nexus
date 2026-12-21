@@ -172,6 +172,18 @@ class DesktopStreamingTests(unittest.TestCase):
         self.assertIn('first_text',w.voice_trace.marks);self.assertIn('Model load 5.2s',' '.join(w.voice_trace.notes))
         self.assertEqual(w.followup_question,'how long to rustville?')
 
+    def test_stop_during_answer_prevents_replay(self):
+        self.kokoro.add.side_effect=lambda sentence:self.w.stop_speech()
+        w=self.w
+        with patch.object(w,'run_job',return_value=True) as job, patch.object(w,'kokoro_playback',return_value=self.kokoro), patch.object(w,'speak') as speak:
+            w.submit_background_voice('how long to rustville?',origin='wake')
+            w.kokoro=self.kokoro
+            w.stream_text('Route plotted. Next ',w.stream_token)
+            self.kokoro.add.assert_called_once()
+            job.call_args.args[1]('Route plotted. Next stop Rustville.')
+            speak.assert_not_called()
+            self.assertIn('Next stop Rustville.',w.output.toPlainText())
+
     def test_without_kokoro_whole_reply_goes_to_speak(self):
         w=self.w
         with patch.object(self.desktop,'answer',lambda *a,**k:(k['on_text']('Hello. '),'Hello. All good.')[1]),\

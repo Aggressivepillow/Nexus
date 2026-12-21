@@ -98,6 +98,18 @@ class LocalChecksTests(Base):
 
 
 class TelemetryChecksTests(Base):
+    def test_reconnecting_offline_preserves_previous_playtest(self):
+        r=self.runner(telemetry_connected=True,live_state=LiveState(),passphrase='test')
+        r.list_actions=Mock()
+        path=self.dir/'playtest.json'
+        for step in ('P08','P14'):playtest.record(path,step,'pass',self_test.AUTO_PREFIX+'previous')
+        for name in ('telemetry_port','telemetry_stream','game_actions'):
+            r.check(name,name,getattr(r,name))
+        self.assertEqual([row.status for row in r.results],['skip']*3)
+        r.list_actions.assert_not_called()
+        self.assertEqual(self_test.fill_playtest(path,r.results),[])
+        self.assertEqual(playtest.counts(playtest.load(path))['pass'],2)
+
     def test_game_listening_but_not_connected(self):
         r=self.runner();r.probe=lambda:True;r.check('telemetry_port','Port',r.telemetry_port)
         self.assertEqual(r.results[0].status,'pass');self.assertIn('Connect under Operations',r.results[0].detail)
