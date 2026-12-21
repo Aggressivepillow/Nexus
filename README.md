@@ -4,7 +4,7 @@ A personal, local-first desktop companion for Star Citizen on Windows. Formerly 
 that, SC Co-Pilot). Unofficial fan project, not affiliated with or endorsed by Cloud Imperium Games. Nexus's own code is MIT licensed ([`LICENSE`](LICENSE); the Star Citizen SDK parts keep CIG's terms).
 Third-party licences and the open items before a public release: [`docs/THIRD-PARTY-LICENCES.md`](docs/THIRD-PARTY-LICENCES.md).
 
-> **Status: preview 0.9.11, unsigned, not a stable release.** CI builds and tests the app on Windows. No live game,
+> **Status: preview 0.9.12, unsigned, not a stable release.** CI builds and tests the app on Windows. No live game,
 > local AI, audio or GPU hardware acceptance, independent security audit, or signed release is claimed.
 > See [Personal-only release review](docs/PERSONAL-RELEASE-REVIEW.md) and [Release gates](docs/RELEASE-GATES.md).
 
@@ -31,6 +31,9 @@ for conversation (no paid AI API), and deterministic offline advisors that work 
   and gameplay event alerts, plus a combat watch, on by default (missile, shield, hull, cooling and countermeasure callouts, short power advice, downed/death/respawn lines, engagement end,
   after-action summary and post-combat systems check), and a situation readout (location, jurisdiction, armistice,
   CrimeStat, quantum travel ETA, tracked contract progress and time left).
+- **Combat coach:** short spoken dogfighting tips for a pilot who is still learning, during a fight and one after it, with
+  its own switch. Terms such as matching a vector or strafing are explained the first time. It only knows your own ship, never
+  where an enemy is. Ask "how do I match their vector?" or "give me combat tips", or use `/dogfight [topic]`.
 - **Travel watch (opt-in):** learns quantum fuel per jump from your own jumps, tells you the range left, warns when a
   jump may be too long for the tank, and reads your saved threat reports when you arrive somewhere.
 - **Hangar and CCUs:** import a HangarXPLOR `shiplist.json` or `.csv` (one row per ship, pledge LTI and warbond

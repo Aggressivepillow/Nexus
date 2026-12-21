@@ -785,6 +785,22 @@ Open **Operations → Achievements and sounds** to see progress, preview both ef
 
 Kill tracking is opt-in for each session. Enter your exact character handle, choose the current Game.log, and leave Nexus running. The panel can be closed. Tracking starts at the end of the file and counts new timestamped Actor Death records naming you as killer. It ignores self-kills, unrelated deaths and duplicate events. A game build that omits those records cannot provide kill feedback. Select the file again after rotation. A burst of kills in one poll plays one hit sound. The tracker retains event hashes and counts, with no raw log lines, file path or handle saved. Stop in the panel or enable private mode to end tracking.
 
+## Combat coach
+
+Since 0.9.12 Nexus gives short dogfighting tips while telemetry is connected, for pilots who are still learning. It is on by
+default. Turn it off with Operations > **Combat coach**, or say "combat coach off" and "combat coach on". It is separate from
+**Combat watch**, which calls out danger: either works without the other, and danger callouts always go first.
+
+- **During a fight**, at most one tip every 20 seconds, picked from your own ship: too slow under fire, decoupled and being hit,
+  boost running dry, a missile warning, shields and hull both low. When nothing is hitting you, it suggests a basic: match their
+  vector, strafe, avoid jousting, get closer. A term is explained the first time, then you get a short reminder.
+- **After a fight**, one line if your shields ran out or your hull took damage.
+- **When you ask**: "how do I match their vector?", "what is jousting?", "how do I dodge missiles?", "give me combat tips", or
+  `/dogfight` with vector, jousting, strafe, decoupled, range, boost, missiles, power, shields, escape or esp.
+
+The game's telemetry has no enemies, so the coach cannot tell you where a target is or how it moves. The advice follows community
+guides for Alpha 4.6 to 4.10 and CIG's SDK 5.0.4 notes. It has only been tested with made-up telemetry, not in a real fight.
+
 ### Pull-up and proximity warnings
 
 Since 0.9.10 these run whenever telemetry is connected and Settings > Voice > **Speak advisory alerts** is on; no window has to be open.
