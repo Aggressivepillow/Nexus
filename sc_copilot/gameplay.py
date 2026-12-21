@@ -182,6 +182,10 @@ def command(kb, question):
             from .blueprint_knowledge import report
             if len(args) not in (1,2):raise ValueError('Use /blueprint crafted item name, or /blueprint exact-version | crafted item name.')
             return report(kb,*args)
+        if verb in ('/item-value','/item-sell'):
+            from .item_value import lookup
+            if len(args)!=1 or not args[0].strip():raise ValueError(f'Use {verb} item, ship or commodity name.')
+            return lookup(kb,'sell' if verb=='/item-sell' else 'value',args[0].strip())[0] or f'No local item, ship or commodity matches {args[0].strip()[:80]}. Refresh knowledge in Diagnostics or check the name.'
         if verb=='/item-shops':
             from .item_shops import report
             if len(args)!=2:raise ValueError('Use /item-shops exact-version | item name.')
@@ -365,7 +369,7 @@ def command(kb, question):
             if result is not None: return result
         player=player_command(kb,verb,args)
         if player is not None: return player
-        if verb=='/help': return '/material-discovery version | material; /patch-field-compare category | reference | target | name; /craft-plan version | item | batches | optional inventory JSON; /blueprint item (newest stored version) or /blueprint version | item; /item-shops version | item; /location-info version | name; /find-facility version | amenity | optional system; /guide [topic]; /patch-notes [patch] [LIVE|PTU|EPTU]; /planner-help [search terms] — searchable planner catalog; '+MINING_HELP+'; '+ECONOMY_HELP+'; '+REPORT_HELP+'; '+CONFIG_HELP+'; '+SIGNATURE_HELP+'; '+WEAPON_HELP+'; '+REDUNDANCY_HELP+'; '+JOINT_HELP+'; '+SHIP_HELP+'; '+ENGINEERING_HELP+'; '+SPRINT_HELP+'; /profile-set tools | on/off; /profile-set memory | on/off; '+COMPLETION_HELP+'; '+CACHE_HELP+'; '+HERE_HELP+'; '+LOOP_HELP+'; '+CATALOG_HELP+'; '+FLEET_HELP+'; '+TRAIN_HELP+'; '+KEYBIND_HELP+'; '+STICKS_HELP+'; '+MISSION_HELP+'; /demo; '+PLAYER_HELP+'; '+HELP+'; '+PLAN_HELP+'; '+ADVANCED_HELP+'; /generation-plan ship | total power target | total cooling target'
+        if verb=='/help': return '/material-discovery version | material; /patch-field-compare category | reference | target | name; /craft-plan version | item | batches | optional inventory JSON; /blueprint item (newest stored version) or /blueprint version | item; /item-shops version | item; /item-value item (what it is worth, offline); /item-sell item (where to sell it, offline); /location-info version | name; /find-facility version | amenity | optional system; /guide [topic]; /patch-notes [patch] [LIVE|PTU|EPTU]; /planner-help [search terms] — searchable planner catalog; '+MINING_HELP+'; '+ECONOMY_HELP+'; '+REPORT_HELP+'; '+CONFIG_HELP+'; '+SIGNATURE_HELP+'; '+WEAPON_HELP+'; '+REDUNDANCY_HELP+'; '+JOINT_HELP+'; '+SHIP_HELP+'; '+ENGINEERING_HELP+'; '+SPRINT_HELP+'; /profile-set tools | on/off; /profile-set memory | on/off; '+COMPLETION_HELP+'; '+CACHE_HELP+'; '+HERE_HELP+'; '+LOOP_HELP+'; '+CATALOG_HELP+'; '+FLEET_HELP+'; '+TRAIN_HELP+'; '+KEYBIND_HELP+'; '+STICKS_HELP+'; '+MISSION_HELP+'; /demo; '+PLAYER_HELP+'; '+HELP+'; '+PLAN_HELP+'; '+ADVANCED_HELP+'; /generation-plan ship | total power target | total cooling target'
         if verb=='/generation-plan':
             from .optimizer import generation_plan
             if len(args)!=3: raise ValueError('Use /generation-plan ship | power target | cooling target')

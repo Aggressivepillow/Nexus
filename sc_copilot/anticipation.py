@@ -14,6 +14,10 @@ Landing units come from the SDK 5.0.4 types.proto comments: radar_altitude and a
 vertical_speed_indicator in meters per second (climb positive). Not yet confirmed in game. Approach callouts need the
 optional altitude field (only set near a planet), so a zero radar altitude in space never looks like the ground.
 Reputation is what the player said (reputation.py); telemetry has no rank.
+
+Power plans (owner request 2026-12-21, power_plans.py): weapons still powered for a quantum jump, weapons off after
+dropping into SCM outside armistice, and taking fire with weapons or shields off. These tips carry a plan; desktop.py
+lets the player answer "yes" within 30 s to run it. The tip itself still sends nothing.
 """
 from dataclasses import dataclass
 import math
@@ -45,7 +49,7 @@ LIFTOFF_QUIET=20        # No approach callouts this soon after leaving the groun
 IDLE_AFTER=900          # Seconds with nothing changing and no word from the player before one nudge.
 KINDS={'arrival':'quantum arrival heads-ups','gear':'gear-down reminders before a jump','contract':'contract updates',
        'contract-clock':'contract time warnings','refuel':'refuel reminders','departure':'departure checks',
-       'approach':'landing approach callouts','sink':'sink rate warnings','idle':'idle nudges','reputation':'reputation check-ins'}
+       'approach':'landing approach callouts','sink':'sink rate warnings','idle':'idle nudges','reputation':'reputation check-ins','power':'power plan suggestions'}
 STOP=re.compile(r"^(?:please )?(?:stop|quit|no more|don't keep|do not keep|enough)(?: of)?(?: (?:suggesting|saying|telling me|mentioning|reminding me(?: about)?|with))?"
                 r" (?:that|this|it|those|these|them)(?: (?:one|tip|tips|suggestion|suggestions|reminder|reminders))?(?: (?:anymore|any more|again|please))?$"
                 r"|^(?:mute|silence|skip) (?:that|this|those) (?:tip|tips|suggestion|suggestions|reminder|reminders)(?: (?:anymore|from now on))?$")
@@ -62,6 +66,7 @@ class Tip:
     expires:float
     safety:bool=False
     priority:int=5
+    plan:str|None=None   # power_plans plan a "yes" runs (desktop.py), or None.
 
 
 def level_value(level):
@@ -105,6 +110,7 @@ class Anticipator:
         self.fired=set();self.jump=None;self.qt=None;self.contract=None;self.landed=None;self.landing=0;self.pending=[]
         self.approach=0;self.height=None;self.air_landed=None;self.lifted=None
         self.active_at=None;self.idle_round=0;self.signature=None
+        self.trips=0;self.in_qt=False;self.mode=None;self.mode_round=0;self.fights=0;self.firing=False
 
     # Player control --------------------------------------------------------------------------------------------
     def activity(self,now):
@@ -150,6 +156,7 @@ class Anticipator:
         self.arrival(values,now,out)
         self.contract_tips(values,now,now_ms,out)
         self.approach_tips(values,now,out)
+        self.power_tips(values,now,fire,out)
         self.ground(values,now,rate,out)
         self.idle(values,now,goal,fire,out)
         if fire:out=[t for t in out if t.safety]
@@ -229,6 +236,32 @@ class Anticipator:
         org=title_case(entry['org'])
         self.add(out,Tip('reputation',('rep-check',entry['org'],entry['done']),
                          f"That's {entry['done']} {org} contracts since you told me you're {entry['rank']}. Worth a look at your reputation in mobiGlas; tell me if you ranked up.",now+90,priority=5))
+
+    # Power plans: the setup that fits what the ship is doing. Only when telemetry reports the power states.
+    def power_tips(self,values,now,fire,out):
+        weapons=values.get('power_weapons');shields=values.get('power_shield_generators')
+        mode=values.get('master_mode');landed=values.get('landed');qt=values.get('qt_state')
+        jumping=qt in ('aligning','traveling')
+        if jumping and not self.in_qt:self.trips+=1
+        self.in_qt=jumping
+        changed=mode!=self.mode and self.mode is not None
+        if changed:self.mode_round+=1
+        self.mode=mode if isinstance(mode,str) else self.mode
+        if fire and not self.firing:self.fights+=1
+        self.firing=fire
+        if landed is True or type(weapons) is not bool:return
+        if fire and self.allowed(QUIET) and (weapons is False or shields is False or mode=='VEHICLE_MASTER_MODE_NAVIGATION'):
+            off=[n for n,v in (('weapons',weapons),('shields',shields)) if v is False]
+            what=(' and '.join(off)+(' are' if len(off)>1 else ' is')+' off') if off else 'you\'re in NAV'
+            self.add(out,Tip('power',('power-combat',self.fights),f'Taking fire and {what}. Say yes for combat power.',now+15,safety=True,priority=1,plan='combat'))
+            return
+        if jumping and weapons is True and self.allowed(NORMAL):
+            self.add(out,Tip('power',('power-travel',self.trips),self.say('Weapons are still powered for the jump. Say yes and I\'ll power them down.',
+                                                                            'Weapons are drawing power in quantum. Say yes to switch them off.'),now+30,priority=4,plan='travel'))
+        elif (changed and mode=='VEHICLE_MASTER_MODE_SCM' and weapons is False and values.get('armistice_zone') is not True
+              and qt not in ('aligning','traveling') and self.allowed(NORMAL)):
+            self.add(out,Tip('power',('power-arm',self.mode_round),self.say('In SCM with weapons powered down. Say yes for combat power.',
+                                                                              'Weapons are still off now you\'re in SCM. Say yes to power up for combat.'),now+30,priority=3,plan='combat'))
 
     # Landing approach: gear, sink rate and speed callouts close to the ground.
     def approach_tips(self,values,now,out):

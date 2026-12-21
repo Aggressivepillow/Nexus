@@ -6,7 +6,7 @@ PERSONAS = {'balanced': 'Clear, friendly and practical.', 'military': 'Concise t
 PERSONAS.update({'abathur':'Clipped analytical science-fiction delivery, original wording.', 'cyberpunk':'Neon-noir technical tone, original wording.', 'casual':'Relaxed conversational delivery.', 'engineer':'Practical engineering specialist.', 'veteran':'Experienced pilot, restrained and practical.', 'netrunner':'Technical operations specialist, original wording.'})
 TRAITS = {'formality','humor','verbosity','confidence','role'}
 PROFILES = {'light': (4096, 350, '0'), 'balanced': (8192, 650, '1m'), 'quality': (12288, 1000, '3m'), 'deep': (16384, 1500, '3m'), 'offline': (0, 0, '0')}
-FIELDS = {'ship': 100, 'location': 100, 'goal': 300, 'persona': 20, 'performance': 20, 'explore': 3, 'tools':3, 'memory':3, 'semantic':3, 'adaptive':3, 'vector':3, 'gpu_guard':3, 'private':3, 'workload':8, 'ram_reserve':3, 'vram_reserve':3, 'vram_total':3, 'gpu_adapter':64, 'cpu_threads':2, 'gpu_layers':3, 'hybrid':3, 'gpu_bound':3, 'speech_verbosity':20, 'ai_gpu':10, 'callsign':24, **{k:20 for k in TRAITS}}
+FIELDS = {'ship': 100, 'location': 100, 'goal': 300, 'persona': 20, 'performance': 20, 'explore': 3, 'tools':3, 'memory':3, 'semantic':3, 'adaptive':3, 'vector':3, 'gpu_guard':3, 'private':3, 'workload':8, 'ram_reserve':3, 'vram_reserve':3, 'vram_total':3, 'gpu_adapter':64, 'cpu_threads':2, 'gpu_layers':3, 'hybrid':3, 'gpu_bound':3, 'speech_verbosity':20, 'ai_gpu':10, 'callsign':24, 'pack':20, 'banter':5, 'home':48, **{k:20 for k in TRAITS}}
 
 
 from .inference_settings import DEFAULTS as INFERENCE_DEFAULTS
@@ -37,6 +37,13 @@ def preferences(kb, key=None, value=None):
                     from .inference_settings import validate
                     validate(key,value)
                 if key=='persona' and value and value not in PERSONAS: raise ValueError('Unknown personality.')
+                if key=='pack' and value:
+                    from .personality_packs import PACKS,CUSTOM
+                    if value not in PACKS and value!=CUSTOM:raise ValueError('Unknown personality pack.')
+                if key=='banter' and value and value not in ('off','some','lots'):raise ValueError('Choose off, some or lots.')
+                if key=='home' and value:
+                    from .banter import valid_home
+                    if not valid_home(value):raise ValueError('Home location: up to 48 letters, digits, spaces, dots, apostrophes or hyphens.')
                 if key=='callsign':
                     from .persona_lines import valid_callsign
                     if not valid_callsign(value):raise ValueError('Callsign: up to 24 letters, digits, spaces, apostrophes or hyphens, starting with a letter.')
@@ -108,6 +115,9 @@ def route_question(kb, question, profile):
     from .gameplay import command
     q=question.lower().strip(); cmd=None
     if len(q)>2000 or '|' in q or '\n' in q: return None
+    from .item_value import reply as item_value   # owner request 2026-12-20: casual "can I sell this?" / "what's it worth?"
+    value=item_value(kb,question)
+    if value is not None:return value
     if q in ('show my mission board','show mission board','list my missions','my active missions'): cmd='/mission-board'
     elif q in ('show my progress','show mission progress','how am i progressing?'): cmd='/progress'
     elif q in ('audit knowledge','check knowledge quality','show knowledge audit'): cmd='/knowledge-audit'
