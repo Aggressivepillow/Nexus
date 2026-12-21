@@ -33,6 +33,8 @@ conversations. [`CLAUDE.md`](../CLAUDE.md) holds the rules; this file holds the 
 | 2026-12-19 | Voice on by default; co-pilot mode starts at launch (Settings opt-out). Saved choices are never overwritten on upgrade. |
 | 2026-12-19 | `base.en` Whisper model downloads at launch when no Whisper folder is set (pinned SHA-256, Hugging Face hosts only). |
 | 2026-12-18 | Nexus runs on the upper (second) monitor while the game is on the main one: design for glanceable tiles and spoken alerts, no in-game overlay. |
+| 2026-12-20 | Kokoro voice without GPL: Misaki G2P with British pronunciation, Emma (`bf_emma`) the default voice (PR #51); Nexus licensed MIT (PR #54). |
+| 2026-12-20 | Assistants may merge their own PRs once there are no conflicts and every check passes (merge commits; GitHub auto-merge is off). Anything outside that still needs the owner. |
 
 ## Owner's hardware (for Local AI advice)
 

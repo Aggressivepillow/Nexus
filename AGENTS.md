@@ -8,6 +8,16 @@ Entry point for any coding assistant working in this repository (Grok, Codex, Co
    are not obvious from the code.
 3. Record in-game play-test results in [`docs/PLAYTEST-RESULTS.md`](docs/PLAYTEST-RESULTS.md).
 
+The owner switches between Claude Code and Codex, so leave the repo ready for the other one:
+
+- Start from an up-to-date `main` (`git status`, `git pull --ff-only`); keep work you did not write.
+- One branch and pull request per feature; never commit straight to `main`, never force-push.
+- Update `docs/HANDOFF.md` in the same PR: "Where things stand", an "Open work" entry for anything unfinished or
+  not live-tested, a row in "Pull request history", and any new owner decision. Replace outdated text rather than
+  appending history.
+- Bump `VERSION` in `sc_copilot/release.py` (and the installer, README status, `docs/PLAYTEST.md`) for each build the
+  owner will test, and append a one-line test note to `.github/build-request.txt` to get a Windows build.
+
 Before every commit, run:
 
 ```bash
