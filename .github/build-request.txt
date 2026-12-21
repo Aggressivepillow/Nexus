@@ -222,3 +222,4 @@ Faster knowledge downloads: 3 categories at once, 0.1 s page gap; Knowledge > Ac
 Faster answers: typed reply appears word by word; with Speak replies + Kokoro it starts talking on sentence 1; Diagnostics self-test shows first-words time and no ~10 s reload.
 Proactive tips phase 2: land from 300 m with gear up (callout), then say 'stop suggesting that'; 'I'm junior with Covalex' then finish 3 Covalex contracts.
 Kokoro voice without GPL parts: Settings > Voice > Download Kokoro voice (adds 3 MB file), Test Kokoro voice with Emma; say 'Quantanium at Lorville'
+Installer ships Nexus's MIT LICENSE as licenses\NEXUS-LICENSE.txt; check the notice page mentions it.
