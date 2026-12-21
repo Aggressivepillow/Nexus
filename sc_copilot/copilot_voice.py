@@ -112,9 +112,13 @@ def night_kind(text):
 
 
 def route(text,values=None):
-    """('ask', slash command) | ('reply', text) | ('recap', None) | ('night', kind) | ('trade', trade_ask.parse result) | ('refuel', refuel_ask.parse result) | ('work', work_ask.parse result) | ('service'|'claim'|'contracts'|'gun', parse result of that *_ask module) | None. values: latest fresh telemetry, used for rumor location."""
+    """('ask', slash command) | ('reply', text) | ('recap', None) | ('night', kind) | ('trade', trade_ask.parse result) | ('refuel', refuel_ask.parse result) | ('work', work_ask.parse result) | ('service'|'claim'|'contracts'|'gun', parse result of that *_ask module) | ('market'|'events'|'org'|'base', parse result of that module) | ('deal', player_market.parse result, which saves a record) | None. values: latest fresh telemetry, used for rumor location."""
     phrase=normalized(text)
     if not phrase or len(phrase)>120:return None
+    from . import base_plan,event_calendar,org_play,player_market
+    for name,module in (('market',player_market),('events',event_calendar),('org',org_play),('base',base_plan)):   # local calendar and the player's own records
+        asked=module.parse(text)
+        if asked is not None:return ('deal' if name=='market' and asked[0]=='deal' else name),asked
     from .item_value import parse as value_question
     if value_question(text) is not None:return 'ask',text.strip()   # "can I sell this?", "what's it worth?": answered locally
     from .work_ask import parse as work_question
@@ -169,7 +173,7 @@ def wake_command(text,warnings=(),*,catalog=(),bindings=None,memory=None):
     if view_request(text) is not None:kind='view'
     elif (mfd:=mfd_kind(text)) is not None:kind='mfd' if mfd in ('save','clear') else 'mfd_help'
     elif topic(text) is not None:kind='status'
-    elif route(text) is not None:kind='shortcut'
+    elif (routed:=route(text)) is not None:kind='deal' if routed[0]=='deal' else 'shortcut'   # a deal is saved, so uncertain speech never adds one
     elif phrase in CONFIRM_PHRASES or phrase in CANCEL_PHRASES:kind='confirm'
     elif action_parse(text,catalog or (),bindings or {}) is not None:kind='action'
     elif reminder_parse(text) is not None:kind='reminder'

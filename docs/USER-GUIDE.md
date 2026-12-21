@@ -902,8 +902,10 @@ Cities such as Area18 have no service list in those records.
 
 ## Insurance claims
 
-Ask **how long is the claim on my Cutlass Black?** or **what does it cost to expedite a Carrack?** Nexus gives the claim
-time, the expedited time and the fee from the ship record. The game's own terminal decides, and its timer can differ.
+Ask **how long is the claim on my Cutlass Black?** or **what does it cost to claim a Carrack?** Nexus gives the claim
+time from the ship record. Since Alpha 4.8 you can no longer pay to shorten a claim: the factory loadout is free and takes the
+full time, and getting your insured loadout back costs aUEC with a shorter wait. Nexus does not know that price, so it does not
+quote one (0.9.5 still quoted the old fee). The game's own terminal decides.
 
 ## Contracts by activity
 
@@ -917,8 +919,63 @@ what a contract terminal offers right now.
 Ask **best sniper rifle**, **what SMG should I use?** or **best FPS weapon**. Snipers, crossbows and launchers are ranked by
 damage per shot, the rest by damage per second. Recoil, spread and armor are not in the ranking.
 
-Base building, organization play, seasonal events and the player economy have no usable records in the Wiki data yet, so
-Nexus has no planner for them.
+## Event calendar
+
+Ask **what events are coming up?**, **when is Invictus?**, **is IAE on?** or **are there Luminalia contracts?** Nexus lists the
+yearly events with their usual dates, taken from past years. CIG announces the real dates each time. When it does, save them:
+
+    /event-set Invictus Launch Week | 2027-05-14 | 2027-05-28 | free-fly
+    /events
+    /event-remove Invictus Launch Week
+
+At launch Nexus names an event once when it is on or a week away. XenoThreat, Jumptown, Nine Tails Lockdown and Siege of Orison
+have no season, so Nexus says it cannot tell whether they are on. It lists contracts that carry an event's name in the saved
+records, which is not proof that they are offered now.
+
+## Trading with other players
+
+Say or type **I sold a P4-AR to a player for 12k** and Nexus saves the deal and shows how to undo it. Speech it is unsure about,
+and private mode, save nothing. You can also type it:
+
+    /deal-add sold | P4-AR | 1 | 12000 | Bob
+    /deals P4-AR
+    /deal-remove 3
+
+- **What do players charge for a P4-AR?** answers from your own deals, saved shop prices and UEX averages you fetched before.
+- `/player-price P4-AR` asks UEX once over the internet for its player marketplace averages and keeps the answer. Nothing asks UEX
+  for this in the background.
+- **How do I send 5 million to a friend?** or `/transfer-plan 5m` splits a payment. The limits (about 1 million aUEC per transfer
+  and 20 million a day) come from player reports for 4.8.1, not from CIG, and may change.
+
+The game has no player shops or auction house yet, and Nexus cannot trade or send money for you. `/player-price` was tested with
+sample answers built from UEX's documentation, not with the live service.
+
+## Org operations
+
+    /op-add Mining night | 2026-12-27 20:00 | pilot 2, gunner 3, medic 1
+    /op-join 1 | Bob | gunner
+    /op-join 1 | Ana | medic
+    /op-came 1 | Bob, Ana
+    /op-share 1 | Ana | 2
+    /op-split 1 | 900000 | 50000
+
+`/ops` lists operations and `/op 1` prints a sheet you can paste into Discord. Ask **when is our next op?** or **who's coming to
+the op?** Nexus says a reminder 30 minutes before if it is open. `/op-split` shares income minus costs by shares and says how many
+transfers each payment needs. The records stay on this PC; Nexus does not read your org's roster or message anyone.
+
+## Base projects
+
+Ask **can I build a base yet?** Base building is not in the game as of December 21, 2026 (Alpha 5.0), and CIG has published no
+build costs. Nexus can still track materials for a base, or any big build, with amounts you enter:
+
+    /base-add My outpost | Hurston
+    /base-need My outpost | Steel | 200
+    /base-blueprint My outpost | item name | 5
+    /base-stock My outpost | Steel | +50
+    /base My outpost | 96
+
+`/base-blueprint` adds the ingredients of a real crafting blueprint. `/base` shows what is left, trips for your cargo space and the
+cost from saved UEX prices. Ask **what do I still need for my outpost?** at any time.
 
 ## What the knowledge download now includes (0.9.5)
 

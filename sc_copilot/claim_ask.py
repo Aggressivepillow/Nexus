@@ -1,7 +1,8 @@
 """Ship insurance claims in plain words: "how long is the claim on my Cutlass?", "what does expediting a Carrack cost?".
 
-Reads the claim time, expedited time and expedite fee in the saved Wiki ship records. The game's own claim terminal can
-differ (the timer grows with repeated claims), and the reply says so. Local records only; nothing is sent to the game.
+Reads the claim time in the saved Wiki ship records. Their expedite fee and time are not used: Alpha 4.8 removed paying to
+shorten a claim and added insured loadouts instead (4.8.0 patch notes). The game's own claim terminal can differ
+(the timer grows with repeated claims), and the reply says so. Local records only; nothing is sent to the game.
 """
 import re
 from .ship_catalog import by_class,number,ships
@@ -36,8 +37,7 @@ def reply(kb,ask,values=None,*,spoken=False):
     elif (values or {}).get('ship_class'):row=by_class(kb,values['ship_class'])
     if row is None:return 'Which ship? Ask, for example: how long is the claim on a Cutlass Black?'
     insurance=row.get('insurance') if isinstance(row.get('insurance'),dict) else {}
-    wait,fast,fee=(number(insurance.get(k)) for k in ('claim_time','expedite_time','expedite_cost'))
+    wait=number(insurance.get('claim_time'))
     if not wait:return f"My record for the {row['name']} has no claim time."
-    text=f"Claiming the {row['name']} takes about {duration(max(1,round(wait))*60,True)}"
-    if fast and fee:text+=f', or about {duration(max(1,round(fast))*60,True)} if you expedite it for {fee:,.0f} aUEC'
-    return text+'.'+(' The game can ask for more after repeated claims.' if spoken else f" From the Wiki ship record (game version {row.get('version') or 'unknown'}); repeated claims can take longer, so check the claim terminal.")
+    text=f"Claiming the {row['name']} in its factory setup is free and takes about {duration(max(1,round(wait))*60,True)}. Since Alpha 4.8 you can't pay to speed that up; claiming a loadout you saved at the ASOP terminal costs aUEC and has a shorter wait"
+    return text+('.' if spoken else f", and I have no fee for it because it depends on the loadout. Claim time from the Wiki ship record (game version {row.get('version') or 'unknown'}); repeated claims can take longer, so check the claim terminal.")

@@ -25,8 +25,8 @@ class ClaimTests(unittest.TestCase):
 
     def test_replies(self):
         text=self.ask('how long is the claim on my Gladius?')
-        self.assertIn('Claiming the Gladius takes about 6 minutes, or about 2 minutes if you expedite it for 2,335 aUEC.',text);self.assertIn('4.10.3',text)
-        self.assertEqual(self.ask('claim time for a Carrack',spoken=True),'Claiming the Carrack takes about 48 minutes. The game can ask for more after repeated claims.')
+        self.assertIn('Claiming the Gladius in its factory setup is free and takes about 6 minutes.',text);self.assertNotIn('2,335',text);self.assertIn("can't pay to speed that up",text)   # removed in Alpha 4.8;self.assertIn('4.10.3',text)
+        self.assertIn('takes about 48 minutes. Since Alpha 4.8',self.ask('claim time for a Carrack',spoken=True))
         self.assertIn('Gladius',self.ask('claim time for this ship',{'ship_class':'AEGS_Gladius'}))
         self.assertIn('Which ship?',self.ask('claim time for this ship',{}));self.assertIn('no claim time',self.ask('claim time for the Idris'))
         self.assertIn('one ship at a time',self.ask('claim time for a Gladius and a Carrack'))
