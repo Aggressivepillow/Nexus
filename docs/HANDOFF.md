@@ -6,7 +6,10 @@ conversations. [`CLAUDE.md`](../CLAUDE.md) holds the rules; this file holds the 
 ## Where things stand
 
 - `main` has every pull request through #70 (**0.9.6**, merged 2026-12-21). **0.9.7** (branch claude/comms-effect-off) turns the
-  comms effect off by default (`comms_off_applied` switches off a saved effect once; packs leave it off). 0.9.6 added
+  comms effect off by default (`comms_off_applied` switches off a saved effect once; packs leave it off) and stops always-listening
+  from counting as a recording (`Window.voice_in_use`: self-test warning, loadout and configuration editors, resource
+  monitor, local reminders). `idle_for_maintenance` (scheduled price, trade and patch checks), voice training and local
+  vocabulary still wait for co-pilot mode to stop. 0.9.6 added
   the event calendar, player deals, org operations and base projects below. 0.9.5 is the
   "everything that doesn't need me in the game" batch below. See PLAYTEST-RESULTS.md for the December 21 Windows run of
   0.9.0. The owner approved merging once CI passes (2026-12-21).
@@ -273,4 +276,4 @@ with `GGML_VK_VISIBLE_DEVICES`. Settings > Hardware has the "AI on its own GPU" 
 | 68 | 0.9.4 glance view and tile size by voice; refuel stops from saved location records |
 | 69 | 0.9.5 missions or trade, trip refuel stops, ship and weapon rankings, station services, claims, contracts by activity; missing item types and inner ship ports downloaded; no guard reloads |
 | 70 | 0.9.6 event calendar, player deals and transfer plans, org operations, base material projects; insurance claim answer corrected |
-| Pending | 0.9.7 comms effect off by default, saved effect switched off once |
+| Pending | 0.9.7 comms effect off by default, saved effect switched off once; waiting for speech no longer counts as recording |

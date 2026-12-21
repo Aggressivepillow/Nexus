@@ -1625,7 +1625,7 @@ class Window(QWidget):
 
     def sample_resources(self):
         if self.closing:return
-        if not self.resource_monitor_enabled.isChecked() or self.resource_worker is not None or self.reminder_worker is not None or self.worker is not None or self.voice_worker is not None or self.recorder.stream is not None or self.wake_armed:return
+        if not self.resource_monitor_enabled.isChecked() or self.resource_worker is not None or self.reminder_worker is not None or self.worker is not None or self.voice_in_use():return
         from .resource_monitor import collect
         worker=Worker(lambda:json.dumps(collect()))
         worker.resource_profile=preferences(self.kb);worker.resource_epoch=self.resource_epoch
@@ -2944,11 +2944,11 @@ class Window(QWidget):
             try: self.output.appendPlainText(f'Exported {export_session(self.kb,path)} journal entries.')
             except (OSError,ValueError) as exc: QMessageBox.warning(self,'Export failed',str(exc))
     def open_loadout_editor(self):
-        if self.worker is not None or self.recorder.stream is not None or (self.voice_worker and self.voice_worker.isRunning()) or self.wake_armed:return
+        if self.worker is not None or self.voice_in_use():return
         from .editor_qt import LoadoutEditor
         LoadoutEditor(self.kb,self).exec()
     def open_recursive_editor(self):
-        if self.worker is not None or self.recorder.stream is not None or (self.voice_worker and self.voice_worker.isRunning()) or self.wake_armed:return
+        if self.worker is not None or self.voice_in_use():return
         from .configuration_qt import ConfigurationEditor
         ConfigurationEditor(self.kb,self).exec()
     def full_import_blocked(self):
@@ -4731,7 +4731,7 @@ class Window(QWidget):
         else:self.reminder_timer.stop()
     def check_local_reminders(self):
         if self.closing:return
-        if not self.local_reminders.isChecked() or self.resource_worker is not None or self.worker is not None or self.reminder_worker is not None or self.recorder.stream is not None or self.wake_armed or self.voice_worker is not None:return
+        if not self.local_reminders.isChecked() or self.resource_worker is not None or self.worker is not None or self.reminder_worker is not None or self.voice_in_use():return
         from .completion import local_notices
         session=self.reminder_session
         self.reminder_worker=Worker(lambda:json.dumps(local_notices(self.kb),ensure_ascii=False))
@@ -4756,6 +4756,9 @@ class Window(QWidget):
         """The wake listener is only waiting for the phrase (or an always-listening capture for speech): nothing is being recorded, transcribed or tested."""
         if self.open_listening_only():return True
         return self.wake_armed and self.recorder.stream is None and not self.wake_capture and self.wake_trial is None and self.voice_worker is None
+    def voice_in_use(self):
+        """Someone is speaking, being transcribed or being asked for the wake phrase. Co-pilot mode waiting for speech does not count, or it would block these jobs all the time."""
+        return self.voice_worker is not None or self.capturing() or self.wake_armed and not self.wake_listening_only()
     def conversation_busy(self):
         """A spoken exchange is in progress. In co-pilot mode the listening window is always open, so only an actual
         capture or a pending follow-up counts; otherwise the whole hands-free window does (unchanged)."""

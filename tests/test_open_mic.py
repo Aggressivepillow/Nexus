@@ -130,6 +130,18 @@ class OpenMicWindowTests(unittest.TestCase):
             w.conversation_tick()
         wake.assert_called_once();self.assertFalse(w.open_capture)
 
+    def test_waiting_for_speech_is_not_busy(self):
+        # Owner's 0.9.6 self-test report warned about a microphone recording while co-pilot mode only waited for speech.
+        from sc_copilot.self_test_qt import busy_operations
+        w=self.w;w.arm_open_listen()
+        self.assertNotIn('microphone recording',busy_operations(w));self.assertFalse(w.voice_in_use())
+        with patch('sc_copilot.editor_qt.LoadoutEditor') as editor:w.open_loadout_editor()
+        editor.assert_called_once()
+        w.recorder.endpointer.feed(quiet(1000)+tone(1200))
+        self.assertIn('microphone recording',busy_operations(w));self.assertTrue(w.voice_in_use())
+        with patch('sc_copilot.editor_qt.LoadoutEditor') as editor:w.open_loadout_editor()
+        editor.assert_not_called()
+
     def test_quiet_cycle_is_not_transcribed(self):
         w=self.w
         w.arm_open_listen();w.recorder.pcm=quiet(15000);w.recorder.endpointer.feed(w.recorder.pcm)
