@@ -32,6 +32,9 @@ def launch():
             if importlib.util.find_spec('faster_whisper'):  # Windows build leaves out PyAV; the import must still work
                 from sc_copilot.voice import whisper_model_class
                 assert whisper_model_class().__name__=='WhisperModel'
+            if importlib.util.find_spec('misaki'):  # Kokoro text-to-phoneme: misaki data and num2words must be bundled
+                from sc_copilot.kokoro_g2p import Phonemizer
+                assert Phonemizer().phonemize('Nexus online, 40 SCU.').startswith('nˈɛksəs')
             window.close(); app.processEvents()
         return 0
     from sc_copilot.desktop import main

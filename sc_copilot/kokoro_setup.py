@@ -2,7 +2,9 @@
 
 Source: the ONNX export published with kokoro-onnx (https://github.com/thewh1teagle/kokoro-onnx, release
 ``model-files-v1.0``). Kokoro-82M weights are Apache-2.0. Two files: the fp16 model (about 170 MB, near full quality,
-faster on CPU than fp32) and the voice style pack. Both must match SHA-256 values pinned here (taken from the release
+faster on CPU than fp32) and the voice style pack. A third, optional file is the g2p_en pronunciation model (Apache-2.0,
+3.3 MB, from https://github.com/Kyubyong/g2p) that ``kokoro_g2p`` uses for words its dictionary lacks; installs made
+before it existed fetch just that file on the next download. Both must match SHA-256 values pinned here (taken from the release
 files on 2026-12-20). HTTPS only, no proxy, GitHub hosts only, size caps, and a ``.partial`` folder that is renamed
 into place only after every check passes.
 """
@@ -18,11 +20,14 @@ MODEL='kokoro-v1.0.fp16.onnx'
 VOICES='voices-v1.0.bin'
 FILES={MODEL:dict(sha256='c1610a859f3bdea01107e73e50100685af38fff88f5cd8e5c56df109ec880204',size=177464787),
        VOICES:dict(sha256='bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d',size=28214398)}
+FALLBACK='g2p_en_checkpoint20.npz'
+FALLBACK_URL='https://raw.githubusercontent.com/Kyubyong/g2p/master/g2p_en/checkpoint20.npz'
+FALLBACK_SPEC=dict(sha256='b8af35e4596d8dd5836dfd3fe9b2ba4f97b9c311efe8879544cbcfcbd566d8c6',size=3342298)
 SUBDIR='kokoro'
 CHUNK=1024*1024
 MAX_REDIRECTS=3
-HOSTS=('github.com','release-assets.githubusercontent.com','objects.githubusercontent.com')
-SIZE_MB=sum(spec['size'] for spec in FILES.values())//(1024*1024)
+HOSTS=('github.com','release-assets.githubusercontent.com','objects.githubusercontent.com','raw.githubusercontent.com')
+SIZE_MB=(sum(spec['size'] for spec in FILES.values())+FALLBACK_SPEC['size'])//(1024*1024)
 
 
 def allowed_url(url):
@@ -77,15 +82,31 @@ def _fetch(op,url,dest,spec,report=None,cancel=None):
     raise ValueError('Too many redirects for the Kokoro download.')
 
 
+def has_fallback(folder):
+    try:return (Path(folder)/FALLBACK).is_file() and (Path(folder)/FALLBACK).stat().st_size==FALLBACK_SPEC['size']
+    except (OSError,TypeError):return False
+
+
 def download(data_dir,op=None,report=None,cancel=None):
-    """Download both files into DATA/kokoro. Returns the folder path."""
+    """Download the voice files into DATA/kokoro. Returns the folder path. A complete older install only gets the
+    missing pronunciation file, written beside it and renamed into place after its checks."""
     final=target(data_dir);partial=final.with_name(SUBDIR+'.partial')
     op=op or opener()
+    if installed(final):
+        if not has_fallback(final):
+            if report:report(f'Downloading Kokoro voice: {FALLBACK}')
+            temp=final/(FALLBACK+'.partial')
+            try:_fetch(op,FALLBACK_URL,temp,FALLBACK_SPEC,report,cancel);temp.replace(final/FALLBACK)
+            except BaseException:
+                temp.unlink(missing_ok=True);raise
+        return final
     shutil.rmtree(partial,ignore_errors=True);partial.mkdir(parents=True)
     try:
         for name,spec in FILES.items():
             if report:report(f'Downloading Kokoro voice: {name}')
             _fetch(op,BASE_URL.format(name=name),partial/name,spec,report,cancel)
+        if report:report(f'Downloading Kokoro voice: {FALLBACK}')
+        _fetch(op,FALLBACK_URL,partial/FALLBACK,FALLBACK_SPEC,report,cancel)
         if final.exists():shutil.rmtree(final)
         partial.rename(final)
     except BaseException:

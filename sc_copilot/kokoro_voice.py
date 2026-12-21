@@ -1,4 +1,4 @@
-"""Natural local speech with Kokoro-82M (kokoro-onnx on the CPU), spoken sentence by sentence as text arrives.
+"""Natural local speech with Kokoro-82M (onnxruntime on the CPU), spoken sentence by sentence as text arrives.
 
 One thread turns queued sentences into audio while another plays the previous one, so the first words start as soon
 as the first sentence is ready. Everything stays on this PC: the model files come from ``kokoro_setup`` and audio goes
@@ -13,7 +13,7 @@ from pathlib import Path
 VOICES={'af_heart':'Heart (US, female)','af_bella':'Bella (US, female)','af_nicole':'Nicole (US, female, soft)',
         'am_michael':'Michael (US, male)','am_fenrir':'Fenrir (US, male, deep)','am_puck':'Puck (US, male, bright)',
         'bf_emma':'Emma (UK, female)','bm_george':'George (UK, male)','bm_fable':'Fable (UK, male)'}
-DEFAULT_VOICE='af_heart'
+DEFAULT_VOICE='bf_emma'   # owner choice 2026-12-20
 RATE=24000
 BLOCK=2400                    # 100 ms per write, so stop() is quick
 MAX_TEXT=600                  # one queued piece; longer text is split by the caller
@@ -33,24 +33,76 @@ def output_device(description):
         if device.get('max_output_channels',0)>0 and name and (wanted.startswith(name) or name.startswith(wanted)):return index
     return None
 
+# Kokoro v1.0 phoneme vocabulary (hexgrad/Kokoro-82M config.json, Apache-2.0). 0 pads each end of the input.
+VOCAB={c:i for i,c in zip((1,2,3,4,5,6,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,31,33,35,36,39,41,42,43,44,45,
+    46,47,48,50,51,52,53,54,55,56,57,58,59,60,61,62,63,64,65,66,67,68,69,70,71,72,75,76,77,78,80,81,82,83,85,86,87,90,92,
+    99,101,102,103,110,111,112,113,114,115,116,118,119,120,123,125,126,128,129,130,131,132,133,135,136,138,139,140,142,
+    143,147,148,156,157,158,162,164,169,171,172,173,177),
+    ';:,.!?—…"()“” \u0303ʣʥʦʨᵝꭧAIOQSTWYᵊabcdefhijklmnopqrstuvwxyzɑɐɒæβɔɕçɖðʤəɚɛɜɟɡɥɨɪʝɯɰŋɳɲɴøɸθœɹɾɻʁɽʂʃʈʧʊʋʌɣɤχʎʒʔˈˌːʰʲ↓→↗↘ᵻ')}
+MAX_TOKENS=510
+
+
+def tokens_for(phonemes):
+    """Phoneme string -> lists of vocab ids, each at most MAX_TOKENS, split after punctuation where possible."""
+    ids=[VOCAB[c] for c in phonemes if c in VOCAB];out=[]
+    while len(ids)>MAX_TOKENS:
+        cut=max((i+1 for i in range(MAX_TOKENS) if ids[i] in (1,2,3,4,5,6,9,10)),default=0) or MAX_TOKENS
+        out.append(ids[:cut]);ids=ids[cut:]
+    if ids:out.append(ids)
+    return out
+
+
+def trim(samples,top_db=60,frame=2048,hop=512):
+    """Drop leading and trailing silence (frames more than top_db below the loudest), like librosa.effects.trim."""
+    import numpy as np
+    if len(samples)<frame:return samples
+    count=1+(len(samples)-frame)//hop
+    frames=np.lib.stride_tricks.sliding_window_view(samples,frame)[::hop][:count]
+    rms=np.sqrt(np.mean(np.square(frames,dtype=np.float64),axis=1))
+    if not rms.any():return samples
+    loud=np.nonzero(20*np.log10(np.maximum(rms,1e-10)/rms.max())>-top_db)[0]
+    end=len(samples) if loud[-1]==count-1 else min(len(samples),loud[-1]*hop+frame)
+    return samples[loud[0]*hop:end]
+
+
 class KokoroEngine:
-    """Loads the ONNX model once; synth(text) -> float32 mono samples at 24 kHz."""
+    """Loads the ONNX model once; synth(text) -> float32 mono samples at 24 kHz.
+
+    Text becomes phonemes with ``kokoro_g2p`` (Misaki, no GPL code), then runs through the model with the voice's style
+    vector for that phoneme count. Replaces kokoro-onnx, whose import pulls in phonemizer and espeak-ng (GPL-3.0)."""
     def __init__(self,folder,voice=DEFAULT_VOICE,*,threads=4):
-        from .kokoro_setup import MODEL,VOICES as PACK,installed
+        from .kokoro_setup import MODEL,VOICES as PACK,FALLBACK,installed
         folder=Path(folder)
         if not installed(folder):raise ValueError('Kokoro voice files are missing; use Download Kokoro voice in Settings > Voice.')
         if voice not in VOICES:raise ValueError('Unknown Kokoro voice.')
+        import numpy as np
         import onnxruntime as rt
-        from kokoro_onnx import Kokoro
         options=rt.SessionOptions();options.intra_op_num_threads=max(1,min(8,int(threads)));options.inter_op_num_threads=1
-        session=rt.InferenceSession(str(folder/MODEL),options,providers=['CPUExecutionProvider'])
-        self.model=Kokoro.from_session(session,str(folder/PACK));self.voice=voice
+        self.session=rt.InferenceSession(str(folder/MODEL),options,providers=['CPUExecutionProvider'])
+        names={i.name for i in self.session.get_inputs()}
+        self.input='input_ids' if 'input_ids' in names else 'tokens'
+        with np.load(str(folder/PACK),allow_pickle=False) as pack:self.styles={k:np.asarray(pack[k],dtype=np.float32) for k in VOICES if k in pack.files}
+        if voice not in self.styles:raise ValueError('Kokoro voice pack is missing the selected voice.')
+        self.np=np;self.voice=voice;self.weights=folder/FALLBACK;self.phonemizers={}
+        self.g2p=self.phonemizer_for(voice);self.fallback=self.g2p.neural is not None
+    def phonemizer_for(self,voice):
+        """British pronunciation for the UK voices (ids starting with b), American for the rest; built once each."""
+        british=voice.startswith('b')
+        if british not in self.phonemizers:
+            from .kokoro_g2p import Phonemizer
+            self.phonemizers[british]=Phonemizer(self.weights,british=british)
+        return self.phonemizers[british]
     def synth(self,text,speed=1.0,voice=None):
         voice=voice or self.voice
-        if voice not in VOICES:raise ValueError('Unknown Kokoro voice.')
-        samples,rate=self.model.create(str(text)[:MAX_TEXT],voice=voice,speed=speed,lang='en-us')
-        if rate!=RATE:raise ValueError('Unexpected Kokoro sample rate.')
-        return samples
+        if voice not in VOICES or voice not in self.styles:raise ValueError('Unknown Kokoro voice.')
+        np=self.np;parts=[]
+        g2p=self.phonemizer_for(voice) if getattr(self,'phonemizers',None) is not None else self.g2p
+        for ids in tokens_for(g2p.phonemize(str(text)[:MAX_TEXT])):
+            style=self.styles[voice][min(len(ids),len(self.styles[voice]))-1].reshape(1,-1)
+            audio=self.session.run(None,{self.input:np.array([[0,*ids,0]],dtype=np.int64),'style':style,
+                                         'speed':np.array([float(speed)],dtype=np.float32)})[0]
+            parts.append(trim(np.asarray(audio,dtype=np.float32).ravel()))
+        return np.concatenate(parts) if parts else np.zeros(0,dtype=np.float32)
 
 class SoundDeviceOutput:
     """Blocking writer for one utterance session."""

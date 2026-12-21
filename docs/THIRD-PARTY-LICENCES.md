@@ -30,7 +30,7 @@ Developer Terms and Licence*. Relevant to a public release:
 
 | Component | Licence | Status |
 |---|---|---|
-| PySide6 / Qt 6, shiboken6 | LGPL-3.0 (chosen from LGPL/GPL options) | OK: separate DLLs (replaceable), LGPL and GPL texts shipped, Qt source link in notices |
+| PySide6 / Qt 6, shiboken6 (Qt Multimedia includes Qt's own LGPL FFmpeg DLLs) | LGPL-3.0 (chosen from LGPL/GPL options) | OK: separate DLLs (replaceable), LGPL and GPL texts shipped, Qt source link in notices |
 | grpcio, protobuf, numpy, onnxruntime, ctranslate2, faster-whisper, sounddevice (PortAudio), tokenizers, huggingface_hub and the rest | MIT / BSD / Apache-2.0 / PSF | OK: texts in notices |
 | tqdm | MPL-2.0 AND MIT | OK unmodified: text in notices |
 | Python runtime | PSF-2.0 | OK: its LICENSE.txt in notices |
@@ -38,14 +38,15 @@ Developer Terms and Licence*. Relevant to a public release:
 | Intel OpenMP (`libiomp5md.dll`, in ctranslate2) | Intel Simplified Software License | OK: redistributable |
 | NVIDIA cuDNN loader (`cudnn64_9.dll`, in ctranslate2) | NVIDIA proprietary | **Removed from the build**: Whisper runs on the CPU only |
 | PyAV (`av`) with FFmpeg + x264/x265 | FFmpeg LGPL-3.0+, x264/x265 GPL-2.0+ | **Removed from the build**: faster-whisper uses it only to decode files; Nexus passes raw samples (`voice.whisper_model_class`) |
-| kokoro-onnx | MIT | OK |
-| **phonemizer** | **GPL-3.0+** | **Blocker for a public release** |
-| **espeakng-loader** (bundles espeak-ng library and data) | **GPL-3.0+** | **Blocker for a public release** |
+| misaki (Kokoro's text-to-phoneme dictionary), addict, regex | Apache-2.0 / MIT | OK |
+| num2words (reads numbers aloud) | LGPL-2.1 | OK: shipped as plain replaceable `.py` files outside the compiled archive, licence in notices |
+| ~~kokoro-onnx, phonemizer, espeakng-loader~~ | MIT / GPL-3.0+ / GPL-3.0+ | **Removed 2026-12-20** (owner chose option 1 below) |
 
-Downloaded at run time, not bundled: Whisper `base.en` (MIT), Kokoro-82M model and voices (Apache-2.0), the local
+Downloaded at run time, not bundled: Whisper `base.en` (MIT), Kokoro-82M model and voices (Apache-2.0), the g2p_en
+pronunciation model for unknown words (Apache-2.0, https://github.com/Kyubyong/g2p), the local
 Ollama model (the user's own choice), Star Citizen Wiki and UEX data (their own terms).
 
-## The Kokoro GPL problem and the options
+## The Kokoro GPL problem and the options (resolved: option 1, 2026-12-20)
 
 Kokoro turns text into phonemes with phonemizer + espeak-ng, both GPL-3.0, loaded in the same process as the rest of
 Nexus. Distributing that combination publicly would require the whole of Nexus to be GPL-3.0, which the CIG terms do
@@ -60,5 +61,8 @@ not allow. Options:
    Voice unchanged; more moving parts and a GPL source obligation for the helper.
 3. **Leave Kokoro out of public builds** (Windows voice or Piper only). Simplest; clearly worse voice.
 
-`scripts/licence_audit.py --strict` fails until phonemizer and espeakng-loader are gone; use it as the public-release
-gate.
+Done as option 1 without spaCy (its English model is not on PyPI, so `pip-audit --strict` cannot check it): a small
+rule tagger in `sc_copilot/kokoro_g2p.py` replaces spaCy's part-of-speech tags. On 400 sentences from the docs it
+matched spaCy-tagged Misaki on all but 20 of 6,259 words (homographs such as "use" or "read"), and it speaks words
+spaCy-Misaki left silent. The Windows build now runs `scripts/licence_audit.py --strict`, which fails if a GPL or
+unknown-licence package comes back.

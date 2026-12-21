@@ -2800,7 +2800,7 @@ class Window(QWidget):
             validate_configuration(self.gpu_adapter.text().strip(),self.gpu_bound.isChecked(),self.resource_fields['vram_total'].value(),self.resource_fields['vram_reserve'].value())
             from .game_input_policy import validate_mappings
             command_keys=validate_mappings({phrase:field.text() for phrase,field in self.voice_command_keys.items()},strict=True)
-            save(self.settings_path,dict(ai_gpu_default_applied=True,voice_command_keys=command_keys,model=self.model.text().strip(),whisper_path=self.whisper_path.text().strip(),voice=self.voice.text().strip(),wake_phrase=self.wake_phrase.text().strip(),wake_copilot_applied=True,telemetry_on_launch=self.telemetry_launch.isChecked(),rate=self.rate.value(),volume=self.volume.value(),speak_replies=self.speak_replies.isChecked(),speak_alerts=self.speak_alerts.isChecked(),proactive_level=self.proactive_level.currentData(),proactive_muted=sorted(self.anticipator.muted),copilot_on_launch=self.copilot_on_launch.isChecked(),action_confirm=self.action_confirm.currentData(),whisper_auto_download=self.whisper_auto.isChecked(),alerts=self.alerts.isChecked(),overlay_opacity=self.legacy_overlay_opacity,ui_font_size=self.ui_font_size.value(),piper_executable=self.piper_executable.text(),piper_model=self.piper_model.text(),kokoro_enabled=self.kokoro_enabled.isChecked(),kokoro_voice=self.kokoro_voice.currentData() or 'af_heart',endpoint_ms=self.endpoint_value(),**{'piper_'+name:field.text() for name,field in self.piper_personas.items()}))
+            save(self.settings_path,dict(ai_gpu_default_applied=True,voice_command_keys=command_keys,model=self.model.text().strip(),whisper_path=self.whisper_path.text().strip(),voice=self.voice.text().strip(),wake_phrase=self.wake_phrase.text().strip(),wake_copilot_applied=True,telemetry_on_launch=self.telemetry_launch.isChecked(),rate=self.rate.value(),volume=self.volume.value(),speak_replies=self.speak_replies.isChecked(),speak_alerts=self.speak_alerts.isChecked(),proactive_level=self.proactive_level.currentData(),proactive_muted=sorted(self.anticipator.muted),copilot_on_launch=self.copilot_on_launch.isChecked(),action_confirm=self.action_confirm.currentData(),whisper_auto_download=self.whisper_auto.isChecked(),alerts=self.alerts.isChecked(),overlay_opacity=self.legacy_overlay_opacity,ui_font_size=self.ui_font_size.value(),piper_executable=self.piper_executable.text(),piper_model=self.piper_model.text(),kokoro_enabled=self.kokoro_enabled.isChecked(),kokoro_voice=self.kokoro_voice.currentData() or 'bf_emma',kokoro_emma_applied=True,endpoint_ms=self.endpoint_value(),**{'piper_'+name:field.text() for name,field in self.piper_personas.items()}))
             preferences(self.kb,'callsign',self.callsign.text().strip())
             preferences(self.kb,'persona',self.persona.currentText()); preferences(self.kb,'performance',self.performance.currentText()); preferences(self.kb,'tools','on' if self.model_tools.isChecked() else 'off'); preferences(self.kb,'memory','on' if self.older_memory.isChecked() else 'off')
             for key,field in self.verbosity_fields.items():preferences(self.kb,key,field.currentText())
@@ -3783,10 +3783,13 @@ class Window(QWidget):
             if not getattr(self,'kokoro_missing_noted',False):
                 self.kokoro_missing_noted=True;self.voice_status.setText('Kokoro voice files not downloaded; using the fallback voice. Settings > Voice > Download Kokoro voice.')
             return None
+        from .kokoro_setup import has_fallback
+        if not has_fallback(folder) and not getattr(self,'kokoro_fallback_noted',False):
+            self.kokoro_fallback_noted=True;self.voice_status.setText('Kokoro spells out unusual words until its small pronunciation file is added: Settings > Voice > Download Kokoro voice.')
         if getattr(self,'kokoro_broken',False):return None
-        voice=self.kokoro_voice.currentData() or 'af_heart'
+        voice=self.kokoro_voice.currentData() or 'bf_emma'
         threads=2 if preferences(self.kb).get('workload')=='gameplay' else 4
-        key=(str(folder),threads)
+        key=(str(folder),threads,has_fallback(folder))
         if self.kokoro is None or self.kokoro_key!=key:
             if self.kokoro is not None:self.kokoro.stop(emit=False);self.kokoro.deleteLater()
             from .kokoro_qt import KokoroPlayback
@@ -3824,10 +3827,10 @@ class Window(QWidget):
         threading.Thread(target=load,daemon=True,name='model-warm').start()
     def download_kokoro(self):
         from . import kokoro_setup
-        if QMessageBox.question(self,'Download Kokoro voice',f'Download the Kokoro-82M voice (about {kokoro_setup.SIZE_MB} MB) from github.com (thewh1teagle/kokoro-onnx release files) into the Nexus data folder? Both files are checked against pinned SHA-256 values before use. It then runs on this PC with no internet.')!=QMessageBox.StandardButton.Yes:return
+        if QMessageBox.question(self,'Download Kokoro voice',f'Download the Kokoro-82M voice (about {kokoro_setup.SIZE_MB} MB) from GitHub (the Kokoro model and voices from the kokoro-onnx release files, plus the small g2p_en pronunciation model for unusual words) into the Nexus data folder? Every file is checked against a pinned SHA-256 value before use. It then runs on this PC with no internet. If Kokoro is already installed, only missing files are fetched.')!=QMessageBox.StandardButton.Yes:return
         def finished(text):
             if text.startswith('KOKORO_OK '):
-                self.kokoro_missing_noted=False;self.kokoro_broken=False;self.kokoro_enabled.setChecked(True)
+                self.kokoro_missing_noted=False;self.kokoro_fallback_noted=False;self.kokoro_broken=False;self.kokoro_key=None;self.kokoro_enabled.setChecked(True)
                 self.settings_message('Kokoro voice downloaded. Use Test Kokoro voice to hear it, then Save settings.')
             else:self.settings_message(text[:300])
         self.settings_message('Downloading Kokoro voice…')
