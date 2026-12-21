@@ -844,3 +844,13 @@ quantum drive count. A starter is a ship the Wiki labels Starter, or one with a 
 
 Prices and stats come from community records and can lag the live patch. Tested with real Wiki records and a stand-in
 model, not yet with Ollama or in the game.
+
+## Glance view by voice and refuel stops
+
+Say or type **glance view**, **normal view**, **make the tiles bigger** or **make the tiles smaller**. With co-pilot mode
+on this works while the game has focus. It only changes the Nexus window.
+
+Ask **where can I refuel?**, **refuel stations in Pyro** or **where can I refuel near Lorville**. Without a place, Nexus uses
+your location from game telemetry. It lists stations whose saved Wiki record mentions refueling, first around the same
+planet, then in the same system. The records have no distances, and other places may refuel ships too, so check the
+starmap. Tested with real Wiki records, not yet in the game.
