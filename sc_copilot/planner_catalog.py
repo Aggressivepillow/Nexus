@@ -70,6 +70,7 @@ ENTRIES = (
     Entry('Ship practice guide', '/train-ship', 'Gladius', 'Combat & weapons', 'Local advisor'),
     Entry('Save keybind reference', '/keybind-set', 'Lights | Your key', 'Crew & player records', 'Changes local records'),
     Entry('List keybind references', '/keybinds', '', 'Crew & player records', 'Local advisor'),
+    Entry('Check flight stick order (js1/js2 swapped?)', '/sticks', '', 'Crew & player records', 'Local advisor'),
     Entry('Record numeric faction standing', '/standing-set', 'Faction | 0', 'Crew & player records', 'Changes local records'),
     Entry('Compare mission standing', '/missions-standing', 'salvage', 'Missions & professions', 'Local advisor'),
     Entry('Community price spread (internet)', '/market-spread', 'Gold | exact patch | 10 | 100000 | 500', 'Trading & procurement', 'Internet request'),

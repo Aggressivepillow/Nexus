@@ -78,6 +78,7 @@ Press **Co-pilot mode** next to Glance view (or use the tray menu). After one co
 What you can say or type:
 
 - **Ship status from live telemetry** (needs official telemetry connected): "status report", "how's my fuel", "how are my shields", "hull status", "where am I", "am I wanted", "how long until we arrive", "what's my objective", "what's my balance". These answers are read from the latest frame without the AI, so they are quick and never invented. Without telemetry Nexus says so.
+- **Spoken pre-flight check** (needs official telemetry connected, sitting in the ship): "run a pre-flight check", "preflight", "are we ready to take off". Nexus leads with anything to fix (doors open or unlocked, power, engines, coolers, life support or shields switched off, hydrogen or quantum fuel under 25 percent, hull under 90 percent, warning lights, gear up while landed), then reads out what is fine (doors, power, fuel, hull, shields, gear, lights). Quick questions work too: "are my doors locked", "is my gear down", "are the lights on". The game reports doors as one combined open/locked state for the ship, not each hatch, and a field the game doesn't send is said as "not reported". Without telemetry, "run preflight" still gives the older player-reported review. Tested with synthetic frames only, not yet in game.
 - **Game actions in plain words**: "turn on the lights", "open the doors", "lower the gear", "flight ready". Since 0.8.8 Nexus sends the matching action the game listed straight away. Self-destruct, and anything the local AI had to guess, still wait for "confirm action". Settings > Voice > **Game actions from voice or chat** changes this. See [Official game telemetry and actions](OFFICIAL-TELEMETRY.md).
 - **What next**: "what should I do next" gives the briefing.
 - **Voice reminders**: "remind me in 20 minutes to check my refinery", "remind me to sell cargo in an hour and a half", "remind me at 9:30 pm to log off". See [Voice reminders](#voice-reminders).
@@ -271,6 +272,39 @@ keys, never changes game settings and never opens `Data.p4k`.
 Files are size-capped (8 MB), DTDs and entities are refused, names and inputs are validated, and only the file name is
 shown. Tested with sample keybind and defaults files and a fake game folder; not yet checked against a real 5.0
 export, so action names come straight from your file and some may read as internal ids.
+
+## Flight sticks
+
+With two sticks (HOSAS), Star Citizen calls them js1 and js2 in the order Windows lists them, and every joystick
+binding follows that number, not the stick. When the order changes (for example after plugging one in first), left and
+right controls trade places. **Operations > Flight sticks** helps with that. It only reads files and never presses keys
+or changes game settings.
+
+- **What it reads.** Each stick's product name and USB ids (VKB's vendor id is 231D) as the game records them in
+  `<options type="joystick" instance="1" Product="...">`, both in your exported layout (Controls\Mappings, the newest
+  one or the file chosen for the cheat sheet) and in the game's active `Profiles\default\actionmaps.xml`.
+- **The check.** Swapped means a stick has a different number in the game's profile than in your layout, or your left
+  stick does not have the number you chose under **Left stick ... should be**. The left stick is found from its name
+  (VKB names end in L or R, other makers say LH or Left) or picked from the list. The window, the Command deck and a
+  spoken notice (with Speak alerts on) say so once at launch and again whenever the game rewrites actionmaps.xml
+  (checked every 30 seconds, local file only). **Tell me when my sticks look swapped** turns that off.
+- **Fix 1, in the game (no files changed).** **Copy console fix** copies `pp_resortdevices joystick 1 2`. In the
+  Universe or Arena Commander press ~, paste or type it, press Enter. Community guides report the game keeps that order
+  until you reset your controls.
+- **Fix 2, a corrected layout.** **Save corrected layout copy...** opens a Save dialog in the Mappings folder with a new
+  name such as `layout_mine_swapped_exported.xml`. The copy trades every js1 and js2 binding and the per-stick options
+  (inverts, curves stay with their stick); nothing else changes, and saving it again swaps back. Nexus never overwrites a
+  file and never writes actionmaps.xml. Load it in Options > Keybindings > Advanced Controls Customization > Control
+  Profiles.
+- **Both sticks show the same name.** Then neither Nexus nor the game can tell them apart. Give each stick its own name
+  or product id in the maker's tool (VKBDevCfg for VKB), then export your controls again.
+- **Cheat sheet.** When the sides are known, the ship controls cheat sheet says "Left stick: button 3" instead of
+  "Joystick 1: button 3".
+- In chat or by voice: `/sticks`, "are my sticks swapped?", "which stick is js1?".
+
+Tested with sample files in the game's format (from public VKB dual-stick layouts) and a fake game folder. Not yet
+checked on a real PC: whether the game rewrites actionmaps.xml with the new order as soon as it starts, or only when
+you leave the options menu or exit, is not confirmed, so the launch notice may lag one session.
 
 ## Troubleshooting and protection
 

@@ -27,6 +27,9 @@ Developer Terms and Licence*. Relevant to a public release:
   and `user.cfg` in the LIVE folder. **Owner decision 2026-12-20: StarStrings stays.** It only runs when the player
   asks (or turns on its start-up check), backs up first, can be restored, and the installer notice says so. This is a
   known deviation from the wording of section 4, accepted by the owner.
+  Flight sticks (`sticks.py`, 2026-12-21) only reads game files; its optional corrected layout copy is a new file the
+  player names in a Save dialog (default: their own Controls\Mappings export folder), never an overwrite and never
+  `actionmaps.xml`.
 - The developer must be 18+ and accept the terms (owner's responsibility).
 
 ## Bundled components
