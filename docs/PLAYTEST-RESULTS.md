@@ -7,6 +7,25 @@ Live in-game results, one row per step in [`PLAYTEST.md`](PLAYTEST.md). Fill thi
 - **Note:** what happened, especially for a fail. Never paste the telemetry passphrase, character handle or file paths.
 - When a step fails, attach the scrubbed bug report or self-test report to the fix, and link the fix in the note.
 
+## Self-test, 0.9.6 (2026-12-21, 17:28 Eastern, in game)
+
+Seated in a Sabre Raven: **12 pass, 1 warn, 0 fail, 0 skip**. The same test 10 minutes earlier with the game closed gave 9 pass, 1
+warn and 3 skipped game checks.
+
+| Check | Result |
+|---|---|
+| Warning | "microphone recording" was a false alarm: co-pilot mode was only waiting for speech. Fixed in 0.9.7 (PR #71), not yet re-run. |
+| Telemetry frames (P08) | Fresh frames with 80 fields, ship `AEGS_Sabre_Raven` |
+| Game actions (P14) | 190 listed, 190 allowed. No ids for MFD pages, weapon fire or target cycling, so those requests cannot work. |
+| Chat round trip | 1.2 s warm (31 tokens/s) in game; 4.2 s with the game closed |
+| Model on GPU | `qwen2.5:14b`, 8.8 GB, 100% in GPU memory, 4,096 context |
+
+The self-test does not send game actions, so no action was tried in the game.
+
+**Found while reading the action code (0.9.6 and 0.9.7, simulated with this action list, nothing sent to a game):** with the default
+setting, `v_eject`, `v_emergency_exit` and `v_jettison_volatile_cargo` run without confirmation, and the word matching is too loose:
+"open the cargo" picks `v_jettison_volatile_cargo` and "stop eject" picks `v_eject`. Waiting for the owner's decision.
+
 ## 2026-12-21 Windows session on 0.9.0
 
 | Step | Result | Observation |
