@@ -37,11 +37,19 @@ def friendly(action):
 
 class Voice:
     """Per-session phrasing. Rotates openers instead of random choice so tests are deterministic and repeats are rare."""
-    def __init__(self,style='balanced',callsign=''):
+    def __init__(self,style='balanced',callsign='',pack='',banter='off',home=''):
+        from .personality_packs import get
+        from .banter import LEVELS,valid_home
         self.style=style if isinstance(style,str) else 'balanced';self.callsign=callsign if valid_callsign(callsign) else '';self.count=0
+        self.pack=get(pack);self.pack_key=pack if isinstance(pack,str) else ''
+        self.banter=banter if banter in LEVELS else 'off';self.home=home.strip() if valid_home(home) else ''
+        self.actions=0;self.remarks=0;self.jokes=0
 
     @property
-    def flavoured(self):return self.style in FLAVOURED
+    def sarcasm(self):return self.pack.sarcasm if self.pack else 0
+
+    @property
+    def flavoured(self):return self.pack is not None or self.style in FLAVOURED
 
     def name(self,always=False):
         """', Vega' every third reply (or always), else ''."""
@@ -50,7 +58,7 @@ class Voice:
 
     def _next(self,kind):
         self.count+=1
-        options=OPENERS.get(kind,('',))
+        options=(self.pack.openers if self.pack else OPENERS).get(kind) or OPENERS.get(kind,('',))
         return options[self.count%len(options)]
 
     def wrap(self,text,kind='status'):
@@ -68,28 +76,41 @@ class Voice:
         """Spoken line for an action just handed to the game."""
         self.count+=1
         tokens=set(str(action).split('_'))
-        line=f'Sending {friendly(action)}.'
+        from .action_speech import say
+        line=say(action)+'.'
         if not self.flavoured:return line
-        quip=next((q for words,q in QUIPS if words&tokens),'')
+        quip=next((q for words,q in ((self.pack.quips if self.pack else ()) or QUIPS) if words&tokens),'')
         name=self.name()
-        return (line[:-1]+name+'.' if name else line)+(' '+quip if quip else '')
+        line=(line[:-1]+name+'.' if name else line)+(' '+quip if quip else '')
+        from .banter import remark_due
+        self.actions+=1
+        if self.pack and self.pack.remarks and remark_due(self.banter,self.actions,action):
+            line+=' '+self.pack.remarks[self.remarks%len(self.pack.remarks)];self.remarks+=1
+        return line
+
+    def joke(self):
+        from .banter import joke
+        self.jokes+=1
+        return joke(self.pack_key,self.jokes-1)
 
     def chain_sent(self,actions):
-        names=[friendly(a) for a in actions]
+        from .action_speech import say_all
         self.count+=1
-        joined=names[0] if len(names)==1 else ', '.join(names[:-1])+' and '+names[-1]
-        line=f'Sending {joined}.'
+        line=say_all(actions)+'.'
         if not self.flavoured:return line
         name=self.name()
         return line[:-1]+name+'.' if name else line
 
     def goodnight(self,summary):
         name=self.callsign.strip()
-        head=('Good night, '+name+'.') if name and self.flavoured else 'Good night.'
+        night=self.pack.goodnight if self.pack else 'Good night'
+        head=(night+', '+name+'.') if name and self.flavoured else night+'.'
         return head+(' '+summary if summary else '')
 
     def prompt_rule(self):
         """Extra system-prompt text for model answers."""
         rule=NO_AUDIENCE
+        if self.pack:rule+=' Character: '+self.pack.tone
         if self.callsign.strip():rule+=' The player\'s callsign is '+self.callsign.strip()+'; use it now and then, not in every reply.'
-        return rule
+        from .banter import prompt_rule
+        return rule+prompt_rule(self.banter,self.sarcasm,self.home)

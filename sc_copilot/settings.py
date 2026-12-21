@@ -20,7 +20,9 @@ DEFAULTS['proactive_muted']=[]
 # Natural local voice and hands-free end of speech (2026-12-20). Kokoro needs its files (Settings > Voice download);
 # without them speech falls back to Piper or the Windows voice.
 DEFAULTS['kokoro_enabled']=True
-DEFAULTS['kokoro_voice']='bf_emma'
+DEFAULTS['kokoro_voice']='nexus_signature'
+# Ship comms effect on the Kokoro voice (voice_fx.EFFECTS), owner request 2026-12-20.
+DEFAULTS['comms_effect']='ship'
 DEFAULTS['endpoint_ms']=700          # stop listening after this pause; 0 keeps the fixed 8 s capture
 # Owner decision 2026-12-20: game actions run without a second "confirm action", except self-destruct.
 DEFAULTS['action_confirm']='risky'
@@ -34,6 +36,10 @@ OLD_WAKE='hey copilot'
 # that still holds the old default Heart moves to Emma once; a voice the player chose is kept.
 DEFAULTS['kokoro_emma_applied']=True
 OLD_KOKORO_VOICE='af_heart'
+# Owner request 2026-12-20: a more unique default voice. A file saved before this that still holds stock Emma (the
+# previous default) moves to the Nexus signature blend once; any other voice the player chose is kept.
+DEFAULTS['kokoro_signature_applied']=True
+OLD_SIGNATURE_VOICE='bf_emma'
 # Owner request 2026-12-20: reconnect official telemetry at launch when a passphrase is stored (DPAPI).
 DEFAULTS['telemetry_on_launch']=True
 VOICE_ON=('speak_replies','speak_alerts','copilot_on_launch')
@@ -56,6 +62,9 @@ def validate(raw):
             if key=='kokoro_voice':
                 from .kokoro_voice import VOICES
                 if val not in VOICES:continue
+            if key=='comms_effect':
+                from .voice_fx import EFFECTS
+                if val not in EFFECTS:continue
             if key=='action_confirm' and val not in ('risky','all','never'):continue
             if key=='proactive_muted':
                 from .anticipation import KINDS
@@ -64,6 +73,8 @@ def validate(raw):
     if raw.get('wake_copilot_applied') is not True and result['wake_phrase'].strip().casefold()==OLD_WAKE:
         result['wake_phrase']=DEFAULTS['wake_phrase']
     if raw.get('kokoro_emma_applied') is not True and result['kokoro_voice']==OLD_KOKORO_VOICE:
+        result['kokoro_voice']=DEFAULTS['kokoro_voice']
+    if raw.get('kokoro_signature_applied') is not True and result['kokoro_voice']==OLD_SIGNATURE_VOICE:
         result['kokoro_voice']=DEFAULTS['kokoro_voice']
     return result
 

@@ -69,7 +69,7 @@ STEPS=(
     Step('P32','Co-pilot and local AI','Local AI setup','Settings > Local AI > Set up local AI. Accept the download if offered, then the test message.','Each step asks first. It ends with "Test reply received" and how long it took. Note the time.'),
     Step('P33','Co-pilot and local AI','Chat answer speed','Ask a plain question, for example "what is a good starter ship for cargo". Repeat once during flight.','An answer with numbered sources. Note how long it took outside and during flight, and whether the game stuttered.'),
     Step('P34','Co-pilot and local AI','Co-pilot mode','Press Co-pilot mode and accept. Say your wake phrase, then "status report", "how is my fuel" and "where am I".','Spoken answers that match the glance tiles and your location. Turning the mode off restores your voice settings.'),
-    Step('P35','Co-pilot and local AI','Plain-language actions','After the wake phrase, say "turn on the lights", then "lower the gear".','Each request runs once, straight away, and the output says "Sending ...". Mumbled or uncertain speech is not sent.'),
+    Step('P35','Co-pilot and local AI','Plain-language actions','After the wake phrase, say "turn on the lights", then "lower the gear".','Each request runs once, straight away, and Nexus says what it is doing (for example "Lowering the landing gear"). Mumbled or uncertain speech is not sent.'),
     Step('P36','Co-pilot and local AI','Rumor, briefing and recap','Say "tell me a rumor", "what should I do next" and "session recap".','A rumor-style lead for your location (or a request to name a place), the briefing, and the session debrief.'),
 )
 IDS=tuple(step.id for step in STEPS)

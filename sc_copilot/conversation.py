@@ -5,6 +5,7 @@ Pure apart from the SessionMemory it is given and read-only database lookups. It
 actions come back as a result for desktop.py to put through game_actions.Gate (rate limits, self-destruct
 confirmation), and a hangar write comes back as ('fleet', ship) only after the player said yes.
 Results: None | ('reply', text) | ('redo', text) | ('actions', [Action]) | ('undo', Action) | ('recap', text) | ('fleet', ship)
+| ('power', plan): a power_plans plan the player named, or said yes to after a power tip (desktop.run_power_plan).
 """
 import re
 from .game_actions import normalized
@@ -58,6 +59,8 @@ def kind(memory,text,catalog=()):
     if catalog and parts(text) is not None:return 'multi'
     if UNDO.match(phrase):return 'undo'
     if tip_request(text):return 'tips'
+    from .power_plans import request as power_request
+    if power_request(text):return 'power'
     if GOODNIGHT.match(phrase):return 'recap'
     if FORGET.match(phrase) or WHAT_DID.match(phrase.rstrip('?')) or RECALL.match(phrase.rstrip('?')):return 'recall'
     if spelled(text):return 'spelling'
@@ -88,10 +91,16 @@ def handle(memory,text,*,kb=None,catalog=(),words=None,voice=None,private=False,
                 found=closest(letters,words or {},1)
                 return 'redo',replace_word(original,heard,found[0] if found else letters.title())
         elif what=='fleet' and yes:return 'fleet',value
+        elif what=='power' and yes:return 'power',value
         elif what=='slot':
             ship=one_ship(kb,text)
             if ship:memory.ship=None if private else ship;return 'redo',value+f' (I\'m flying the {ship})'
         # Anything else: the question lapses and the text is handled normally below.
+    # Power plans by name ("combat power", "power plan travel").
+    from .power_plans import request as power_request,describe_plans
+    plan=power_request(text)
+    if plan=='list':return say(describe_plans(),'status')
+    if plan:return 'power',plan
     # 2. Several actions in one sentence.
     if catalog:
         pieces=parts(text)

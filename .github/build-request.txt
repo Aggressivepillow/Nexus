@@ -223,5 +223,8 @@ Faster answers: typed reply appears word by word; with Speak replies + Kokoro it
 Proactive tips phase 2: land from 300 m with gear up (callout), then say 'stop suggesting that'; 'I'm junior with Covalex' then finish 3 Covalex contracts.
 Item value: say 'copilot, what's a P4-AR worth' and 'can I sell it'; type 'where can I sell Quantanium' (after a knowledge sync).
 Kokoro voice without GPL parts: Settings > Voice > Download Kokoro voice (adds 3 MB file), Test Kokoro voice with Emma; say 'Quantanium at Lorville'
+Power plans: spool quantum with weapons powered, say 'yes' to the tip (weapons off); say 'combat power' after arrival.
 Installer ships Nexus's MIT LICENSE as licenses\NEXUS-LICENSE.txt; check the notice page mentions it.
 MFD layouts: in a ship say 'save MFD layout left shields right power', leave and re-board (reminder), then 'switch the left MFD to radar' (keybind answer).
+Comms effect and packs: Settings > General > Personality pack Wingman, Hear this pack (radio squelch, clipped lines); Settings > Voice > Comms effect Ship comms, Test Kokoro voice
+Banter and home: say 'tell me a joke', 'are you alive', 'my home is Area18' then 'where is home'; try the Netrunner and Hikari packs
