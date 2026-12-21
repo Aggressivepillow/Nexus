@@ -5,9 +5,9 @@ Rules (owner decisions 2026-12-18 and 2026-12-19, CIG Developer Terms section 4 
   targeting and destructive ids (the owner unblocked them); they get the same single-use confirmation as the rest.
 - Each action starts from a deliberate player input (typed command, voice phrase or button). One input sends at
   most one action, except that one sentence may name up to 3 (owner decision 2026-12-20, Window.send_chain: all or
-  nothing, each through the rate limits, never self-destruct). Since 2026-12-20 (owner decision) actions run straight from that input, except self-destruct
-  (RISKY), which still needs a second, separate confirmation, as does anything the local model picked. The player can choose 'all' (always confirm) or 'never'
-  in Settings (needs_confirmation). Proposals expire.
+  nothing, each through the rate limits, never a RISKY one). Since 2026-12-20 (owner decision) actions run straight from that input, except RISKY ids
+  (self-destruct, eject, emergency exit, jettison), which always need a second, separate confirmation, as does anything the local model picked.
+  The player can choose 'all' (always confirm) or 'never' in Settings (needs_confirmation). Proposals expire.
 - No loops, timers, macros, sequences or telemetry-driven triggers. The local model may only pick one id from the
   allowed list to create a proposal (origin 'model', action_intent.model_pick); it can never confirm or send.
 """
@@ -137,16 +137,20 @@ class Gate:
         return proposal
 
 
-# Ids the owner wants confirmed in the default 'risky' mode (owner decision 2026-12-20: self-destruct only).
-RISKY=re.compile(r'(?:^|_)(?:self_destruct|destruct)(?:_|$)')
+# Ids that can't be undone in the game. They always wait for "confirm action", in every mode, and are only matched by
+# the player's explicit words (action_intent.EXPLICIT). 2026-12-21: "open the cargo" jettisoned and "stop eject" ejected.
+RISKY=re.compile(r'(?:^|_)(?:destruct|selfdestruct|eject|ejection|emergency_exit|jettison)(?:_|$)')
 CONFIRM_MODES=('risky','all','never')
 
 
-def needs_confirmation(name,mode='risky',origin='typed'):
-    """Whether a requested action must wait for "confirm action". An id the local model picked always does."""
-    if origin=='model' or mode=='all' or mode not in CONFIRM_MODES:return True
-    if mode=='never':return False
+def destructive(name):
+    """An action the game can't undo, or a name that isn't one."""
     return not isinstance(name,str) or bool(RISKY.search(name))
+
+
+def needs_confirmation(name,mode='risky',origin='typed'):
+    """Whether a requested action must wait for "confirm action". Destructive ids and an id the local model picked always do, in every mode."""
+    return destructive(name) or origin=='model' or mode=='all' or mode not in CONFIRM_MODES
 
 
 HOLD=re.compile(r'^(?P<name>[a-z][a-z0-9_]{0,79})(?:\s+hold\s+(?P<ms>\d{1,5})\s*ms)?$')
@@ -185,5 +189,5 @@ def catalog_report(catalog):
     for category in sorted(groups):lines.append(category+': '+', '.join(sorted(groups[category])))
     refused_ids=sorted({a.name for a in catalog}-{a.name for a in allowed})
     if refused_ids:lines.append('Refused (malformed id): '+', '.join(refused_ids))
-    lines.append('Use /action <action_id> or a bound voice phrase. Every action needs a separate confirmation.')
+    lines.append('Use /action <action_id> or a bound voice phrase. Self-destruct, eject, emergency exit and jettison always wait for "confirm action".')
     return '\n'.join(lines)

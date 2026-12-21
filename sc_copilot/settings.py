@@ -26,7 +26,7 @@ DEFAULTS['kokoro_voice']='nexus_signature'
 DEFAULTS['comms_effect']='off'
 DEFAULTS['comms_off_applied']=True
 DEFAULTS['endpoint_ms']=700          # stop listening after this pause; 0 keeps the fixed 8 s capture
-# Owner decision 2026-12-20: game actions run without a second "confirm action", except self-destruct.
+# Owner decision 2026-12-20: game actions run without a second "confirm action", except those that can't be undone.
 DEFAULTS['action_confirm']='risky'
 # Owner request 2026-12-20: "AI runs on its own GPU" on by default. False until the one-time reset of an old saved 'off' ran.
 DEFAULTS['ai_gpu_default_applied']=False

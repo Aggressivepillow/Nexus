@@ -8,7 +8,7 @@ rate-limits. Two paths, both limited to actions the game listed and Nexus allows
 """
 import json
 import re
-from .game_actions import allowed_actions,blocked,normalized
+from .game_actions import allowed_actions,blocked,destructive,normalized
 
 # Leading words that make a sentence an instruction rather than a question.
 POLITE=re.compile(r'^(?:(?:hey |ok |okay )?nexus[, ]+)?(?:please |can you |could you |would you |go ahead and )*')
@@ -41,9 +41,27 @@ SAME={'on':{'on','enable','activate','engage'},'off':{'off','disable','deactivat
 FILLER={'the','my','a','an','all','our','ship','ships','please','now','for','me','on','off','up','down','to','of'}
 GENERIC={'v','toggle','invoke','cycle','all','system','mode'}
 MAX_MODEL_CHOICES=250
+# Actions that can't be undone (game_actions.RISKY) are proposed only for these whole phrases, never by word overlap or the
+# model, so "open the cargo", "stop eject" or "don't eject" can't reach them. Pattern -> what the action id must contain.
+EXPLICIT=tuple((re.compile(r"(?:(?:activate|start|trigger|initiate|begin|engage|do|perform|use) )?(?:the |an? |my )?(?:"+words+r")(?: (?:sequence|now|please))*\Z"),ident) for words,ident in (
+    (r"eject(?: me| us| the pilot| from the ship)?|ejection",re.compile(r'(?:^|_)eject(?:ion)?(?:_|$)')),
+    (r"self[- ]?destruct(?:ion)?",re.compile(r'(?:^|_)(?:self_?)?destruct(?:_|$)')),
+    (r"emergency exit",re.compile(r'(?:^|_)emergency_exit(?:_|$)')),
+    (r"jettison(?: (?:the|my|all))*(?: volatile)?(?: cargo)?",re.compile(r'(?:^|_)jettison(?:_|$)'))))
+# "open", "lock" and the like only reach things that open, lock or move, and "off" only things that switch off, so
+# "lock target" can't hail it and "stop mining" can't enter mining mode.
+MOVING={'open','close','lock','unlock','deploy','retract'}
+MOVABLE={'door','doors','doorlocks','port','ports','portlocks','landing','gear','ramp','ramps','canopy','hangar','transform','vtol','bay','lift','elevator','starmap','map','mobiglas','inventory','visor','wing','wings','tractor','turret'}
+SWITCHED={'toggle','cycle','light','lights','flashlight','mobiglas','starmap','map','inventory','cruise','wipers','landing','reset'}
 POWER=re.compile(r'^(?:(?:put|send|divert|route|give|move) )?(?:all )?(?:the |of the )?(?:power|energy) (?:in)?to (?:the )?(?P<to>shields|weapons|engines|thrusters)$|^max(?:imi[sz]e)? (?:the )?(?P<to2>shields|weapons|engines|thrusters)$')
 SHORTCUTS={'ping':('toggle',['ping']),'scan':('toggle',['scan']),'flight ready':('on',['flight','ready']),
            'get flight ready':('on',['flight','ready']),'lights':('toggle',['lights']),'gear':('toggle',['gear'])}
+
+
+def explicit(text):
+    """The id pattern when the whole request plainly names an action that can't be undone, else None. Pure."""
+    phrase=POLITE.sub('',normalized(text),count=1)
+    return next((ident for words,ident in EXPLICIT if words.match(phrase)),None)
 
 
 def instruction(text):
@@ -53,6 +71,7 @@ def instruction(text):
     phrase=POLITE.sub('',phrase,count=1)
     if QUESTION.match(phrase):return None
     if phrase in SHORTCUTS:return SHORTCUTS[phrase]
+    if explicit(phrase) is not None:return 'on',phrase.split()
     # "put all the power into shields", "max shields": a power-distribution request, if the game lists one.
     match=POWER.match(phrase)
     if match:return 'on',['power',match['to'] or match['to2']]
@@ -84,16 +103,28 @@ def _score(action,kind,words):
     return 10*hits+bonus-extra
 
 
+def _fits(name,kind):
+    """Whether a word match may be sent: never an action that can't be undone, and the verb has to suit the id."""
+    named=set(name.split('_'))
+    if destructive(name):return False
+    if kind in MOVING:return bool(named&(SAME[kind]|MOVABLE))
+    return kind!='off' or bool(named&(SAME['off']|SWITCHED))
+
+
 def match(text,catalog):
     """('propose', Action) | ('choose', [names]) | ('none', None) | None when text is not an instruction."""
     parsed=instruction(text)
     if parsed is None:return None
     kind,words=parsed
     if not words:return 'none',None
-    allowed=allowed_actions(catalog)
+    allowed=allowed_actions(catalog);ident=explicit(text)
+    if ident is not None:
+        named=[a for a in allowed if ident.search(a.name)]
+        return ('none',None) if not named else ('propose',named[0]) if len(named)==1 else ('choose',[a.name for a in named][:6])
     scored=sorted(((_score(a,kind,words),a.name,a) for a in allowed),key=lambda r:(-r[0],r[1]))
     scored=[r for r in scored if r[0]>0]
-    if not scored:return 'none',None
+    # The best match decides: if it doesn't fit, a weaker one is a worse guess, so nothing matches.
+    if not scored or not all(_fits(r[1],kind) for r in scored if r[0]==scored[0][0]):return 'none',None
     if len(scored)>1 and scored[1][0]==scored[0][0]:
         return 'choose',[r[1] for r in scored if r[0]==scored[0][0]][:6]
     return 'propose',scored[0][2]
@@ -111,7 +142,7 @@ def model_pick(provider,text,catalog):
     """Ask the local model to choose one listed action. Returns an Action or None; never raises on bad output."""
     from .core import strict_small_json
     if instruction(text) is None:return None
-    allowed=[a for a in allowed_actions(catalog)][:MAX_MODEL_CHOICES]
+    allowed=[a for a in allowed_actions(catalog) if not destructive(a.name)][:MAX_MODEL_CHOICES]   # never offered what can't be undone
     if not allowed:return None
     by_name={a.name:a for a in allowed}
     # Small, short-lived budget: one JSON object, and keep the model warm for the answer that may follow.
