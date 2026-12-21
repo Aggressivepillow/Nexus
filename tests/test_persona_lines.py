@@ -10,7 +10,8 @@ class PersonaLinesTests(unittest.TestCase):
     def test_wrap_keeps_text_and_numbers(self):
         voice=Voice('balanced','Vega')
         text='Hydrogen 42 percent. Quantum 87 percent.'
-        lines=[voice.wrap(text) for _ in range(6)]
+        self.assertEqual(voice.wrap(text),text)   # answers start with the answer: no "Lovely, here it is."
+        lines=[voice.wrap(text,'note') for _ in range(6)]
         for line in lines:self.assertTrue(line.endswith(text));self.assertNotIn('chat',line.casefold())
         self.assertEqual(sum('Vega' in line for line in lines),2)   # every third reply, not every one
         self.assertGreater(len(set(lines)),1)

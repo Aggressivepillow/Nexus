@@ -97,7 +97,7 @@ def reply(kb,ask,values=None,*,spoken=False):
         if g['givers']:parts.append('from '+' or '.join(sorted(g['givers'])[:2]))
         if g['standing'] and not g['open']:parts.append('needs standing ('+(sorted(g['standing'])[0] if len(g['standing'])==1 else 'varies')+')')
         return g['title']+(': '+', '.join(parts) if parts else '')
-    if not ranked:return f'I have {len(found)} released {kind} contracts{place} in my records, but the game fills in their names, so I can\'t list them.'
+    if not ranked:return f'I have {len(found)} released {kind} contracts{place} in my records, but their names are only filled in on the contract board, so I can\'t list them.'
     count=f'{len(found)} released {kind} contract'+('s' if len(found)!=1 else '')+place
     if spoken:
         said=[g['title']+(f', paying from {money(min(g["pay"]))}' if g['pay'] else '') for g in ranked[:SPOKEN]]

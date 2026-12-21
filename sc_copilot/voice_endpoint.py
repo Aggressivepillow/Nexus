@@ -17,12 +17,12 @@ CALIBRATION_FRAMES=8          # first 240 ms learn the background level
 MAX_FLOOR=1200                # never learn a background louder than ordinary speech
 
 class Endpointer:
-    def __init__(self,*,silence_ms=700,no_speech_ms=4000,min_speech_ms=250):
+    def __init__(self,*,silence_ms=700,no_speech_ms=4000,min_speech_ms=250,floor=None):
         if not 200<=silence_ms<=3000 or not 1000<=no_speech_ms<=30000:raise ValueError('Invalid end-of-speech timing.')
         self.silence_frames=max(1,silence_ms*RATE//1000//FRAME)
         self.no_speech_frames=no_speech_ms*RATE//1000//FRAME
         self.min_speech_frames=max(1,min_speech_ms*RATE//1000//FRAME)
-        self.pending=bytearray();self.frames=0;self.floor=None
+        self.pending=bytearray();self.frames=0;self.floor=min(MAX_FLOOR,max(0.0,floor)) if isinstance(floor,(int,float)) else None   # floor: background learned by the previous quiet cycle
         self.loud_run=0;self.quiet_run=0;self.speech_frames=0;self.started=False
         self.done=False;self.reason=None;self.speech_end_frame=None;self.speech_start_frame=None
 

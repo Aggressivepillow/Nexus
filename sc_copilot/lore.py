@@ -175,11 +175,46 @@ def excerpt(kb, title, limit=600, *, db=None):
     return text[:limit] + (' …' if len(text) > limit else '')
 
 
+ASK = re.compile(r"\b(?:lore|history|backstory|background|story|legend)(?: \w+)? (?:on|of|about|behind|for) (?P<a>.+)$"
+                 r"|^(?:tell (?:me|us) about|who (?:are|were|is|was)|what (?:are|is|was|were)) (?P<b>.+?)(?:'s)? ?(?P<lore>lore|history|backstory|background|story)?$", re.I)
+
+
+def subject(question):
+    """(topic, asked for lore by name) of "what's the lore on Stanton", or None. Pure."""
+    if not isinstance(question, str) or len(question) > 300:
+        return None
+    match = ASK.search(' '.join(question.replace('\u2019', "'").split()).strip(' ?.!'))
+    if match is None:
+        return None
+    topic = re.sub(r'^(?:the|a|an) (?=\w)', '', match['a'] or match['b'], flags=re.I).strip(" '\"")
+    return (topic, bool(match['a'] or match['lore'])) if 0 < len(topic) <= 100 else None
+
+
+def picks(kb, question, *, version=None):
+    """Evidence rows (as Knowledge.search returns them) that start with the article about the named topic, or None.
+
+    Plain text search ranks "Stanton" articles by word counts and used to return Chris Roberts and Wikelo instead."""
+    asked = subject(question)
+    if asked is None:
+        return None
+    topic, by_name = asked
+    with kb.connect() as db:
+        row = _exact(db, topic) or _exact(db, topic + ' System')
+        if row is None or not article_text(row):
+            return None
+        if not by_name and db.execute("SELECT 1 FROM records WHERE category='ships' AND lower(name)=lower(?) LIMIT 1", (topic,)).fetchone():
+            return None  # "what is a Carrack" is about the ship, not its article
+    from .import_boundary import record_fields
+    name, _, source, recorded = record_fields(row)
+    first = (CATEGORY, name, re.sub(r'\[([^\]]+)\]\([^)]*\)', r'\1', article_text(row))[:900], source, recorded)
+    return [first] + [hit for hit in kb.search(topic, limit=4, version=version) if hit[1] != name][:2]
+
+
 def lookup(kb, query):
     if not isinstance(query, str) or not query.strip() or len(query) > 200 or any(ord(c) < 32 for c in query):
         raise ValueError('Enter a lore topic or exact article title (maximum 200 characters).')
     with kb.connect() as db:
-        row = _exact(db, query)
+        row = _exact(db, query) or _exact(db, query.strip() + ' System')
     if row is not None:
         detail = row.get('detail') if isinstance(row.get('detail'), dict) else {}
         lines = [f"{row.get('title', query)} — Galactapedia (offline copy)"]

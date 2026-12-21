@@ -4,7 +4,7 @@ A personal, local-first desktop companion for Star Citizen on Windows. Formerly 
 that, SC Co-Pilot). Unofficial fan project, not affiliated with or endorsed by Cloud Imperium Games. Nexus's own code is MIT licensed ([`LICENSE`](LICENSE); the Star Citizen SDK parts keep CIG's terms).
 Third-party licences and the open items before a public release: [`docs/THIRD-PARTY-LICENCES.md`](docs/THIRD-PARTY-LICENCES.md).
 
-> **Status: preview 0.9.8, unsigned, not a stable release.** CI builds and tests the app on Windows. No live game,
+> **Status: preview 0.9.9, unsigned, not a stable release.** CI builds and tests the app on Windows. No live game,
 > local AI, audio or GPU hardware acceptance, independent security audit, or signed release is claimed.
 > See [Personal-only release review](docs/PERSONAL-RELEASE-REVIEW.md) and [Release gates](docs/RELEASE-GATES.md).
 
@@ -49,7 +49,7 @@ for conversation (no paid AI API), and deterministic offline advisors that work 
   and time of contracts you finished with the best saved trade run from here. Past results only, not available contracts.
 - **Best ship for a job:** "best fighter", "fastest ship", "best solo mining ship". Ranked by one number from the ship records,
   which the answer names.
-- **Station services, claims, contracts and FPS weapons:** "nearest clinic", "refineries in Stanton", "how long is the claim on my
+- **Station services, claims, contracts and FPS weapons:** "nearest clinic", "nearest repair station", "how long is the claim on my
   Carrack?", "what racing contracts are there?", "best sniper rifle". From saved Wiki records; not live availability.
 - **Event calendar:** "what events are coming up?", "when is Invictus?", "XenoThreat contracts". Dates are the usual ones from past
   years until you save CIG's real dates with `/event-set`. Nexus cannot see which events are on.

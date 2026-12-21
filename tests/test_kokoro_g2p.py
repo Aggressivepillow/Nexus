@@ -63,6 +63,16 @@ class PhonemizerTests(unittest.TestCase):
         out=self.p.phonemize('Zxqv Brimbleton waits.')
         self.assertNotIn('❓',out);self.assertGreater(len(out.split()),2)
 
+    def test_unknown_words_are_said_not_spelled_without_the_neural_file(self):
+        # Owner report 2026-12-21: "Starmap" and "Invictus" were read out letter by letter.
+        p=self.p.phonemize
+        self.assertEqual(p('Invictus'),kokoro_g2p.LEXICON['Invictus']);self.assertEqual(p('STARMAP'),p('Starmap'))
+        for word in ('Brimbleton','Cargodeck','Hadesian','Checkpointer'):self.assertNotIn(' ',p(word),word)
+        self.assertEqual(p('Cargodeck').replace('ˌ','').replace('ˈ',''),(p('cargo')+p('deck')).replace('ˌ','').replace('ˈ',''))
+        self.assertIn(' ',p('Zxq'));self.assertGreater(len(p('UEE').replace(' ','')),4)   # acronyms and vowelless codes are still spelled
+        from sc_copilot.kokoro_voice import VOCAB
+        self.assertEqual({c for w in kokoro_g2p.LEXICON.values() for c in w if c not in VOCAB},set())
+
     def test_every_symbol_is_in_the_kokoro_vocabulary(self):
         from sc_copilot.kokoro_voice import VOCAB
         out=self.p.phonemize('Hostile Vanguard inbound! Shields at 40%, use the in-game push-to-talk key; "now".')

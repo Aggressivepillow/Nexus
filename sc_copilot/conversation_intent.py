@@ -5,7 +5,7 @@ INTRO=('I’m Nexus, your personal Star Citizen co-pilot. I can help you compare
        'plan missions and professions, review loadouts, and organize your fleet and inventory using local records '
        'and public game-knowledge updates. I can also answer questions through your local AI model and speak '
        'when voice is configured, including opt-in background voice. I can track manually reported ship conditions, '
-       'provide local reminders, and review recorded or declared scenarios. I do not have direct access to your live game systems or execute game controls. '
+       'provide local reminders, and review recorded or declared scenarios. With telemetry connected I can read your ship\'s live state and carry out the ship actions you ask for. '
        'What would you like to explore?')
 
 def introduction(question):

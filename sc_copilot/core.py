@@ -524,6 +524,7 @@ def answer(question, knowledge, provider, context='', *, situation='', heads_up=
     query=question+' '+expansion if expansion and len(question)+1+len(expansion)<=8000 else question
     semantic_used=False;corpus_used=False;pick_note=''
     from .ship_pick import picks
+    from .lore import picks as lore_picks
     if patch_unresolved:
         hits=[]
     elif anchor:
@@ -535,6 +536,7 @@ def answer(question, knowledge, provider, context='', *, situation='', heads_up=
     elif (chosen:=picks(knowledge,question,version=version)) is not None:
         # Starter/cargo ship questions: rank ship records; text search returns lore and missions (play-test P33).
         hits,pick_note=chosen
+    elif (about:=lore_picks(knowledge,question,version=version)) is not None:hits=about
     else:
         semantic_enabled=(isinstance(provider,Ollama) and profile.get('semantic')=='on'
                           and provider.performance[0]>=8192 and 0<len(question)<=2000 and not adaptive_notice)
@@ -564,6 +566,8 @@ def answer(question, knowledge, provider, context='', *, situation='', heads_up=
     traits = {k:profile[k] for k in ('formality','humor','verbosity','confidence','role') if k in profile}
     messages[0]['content'] += ' '+{'low':'Keep the written response concise; prioritize essential findings and material uncertainty.','medium':'Use balanced explanations and practical next steps.','high':'Provide detailed written explanations, assumptions, evidence limitations and practical context within the output budget.'}.get(profile.get('verbosity'),'Use balanced explanations and practical next steps.')
     messages[0]['content'] += ' '+(SPOKEN_STYLE if spoken else WRITTEN_LEAD)
+    from .immersion import PROMPT as IN_UNIVERSE
+    messages[0]['content'] += IN_UNIVERSE
     if situation:messages[0]['content'] += ' The player situation line is current context: use it when relevant without being asked. If it lists a Heads-up the question does not cover, end with one short line about it.'
     if traits: messages[0]['content'] += ' Presentation preferences only (confidence never changes evidence certainty): '+json.dumps(traits)
     prior=relevant_history(knowledge,question) if provider is not None and profile.get('memory')=='on' and profile.get('private')!='on' and not voice_followup else []

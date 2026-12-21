@@ -19,7 +19,8 @@ class PackTests(unittest.TestCase):
         for key,pack in PACKS.items():
             self.assertEqual(pack.key,key);self.assertIn(pack.persona,PERSONAS);self.assertIn(pack.voice,VOICES);self.assertIn(pack.effect,EFFECTS)
             self.assertLessEqual(len(key),20)
-            for kind in ('status','note','clarify','undo'):self.assertTrue(pack.openers.get(kind),(key,kind))
+            for kind in ('note','clarify','undo'):self.assertTrue(pack.openers.get(kind),(key,kind))
+            self.assertNotIn('status',pack.openers)
         self.assertEqual(len({p.voice for p in PACKS.values()}),len(PACKS))   # each character sounds different
 
     def test_blends_use_stock_voices_and_sum_to_one(self):
@@ -45,9 +46,9 @@ class PackTests(unittest.TestCase):
             self.assertIn('Character:',v.prompt_rule())
 
     def test_packs_differ(self):
-        lines={key:Voice('balanced','',key).wrap('Done.','status') for key in PACKS}
+        lines={key:Voice('balanced','',key).wrap('Done.','note') for key in PACKS}
         self.assertGreater(len(set(lines.values())),3)
-        self.assertIn(Voice('balanced','','wingman').wrap('Done.','status'),('Copy. Done.','Affirm. Done.','Roger. Done.'))
+        self.assertEqual(Voice('balanced','','wingman').wrap('Done.','note'),'Wilco. Done.')
         self.assertEqual(Voice('balanced','','wingman').action_sent('v_ifcs_toggle_vtol'),'Toggling VTOL.')
 
     def test_no_pack_keeps_old_behaviour(self):

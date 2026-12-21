@@ -310,7 +310,7 @@ class Window(QWidget):
         self.copilot_button=QPushButton('Co-pilot mode');self.copilot_button.setCheckable(True)
         self.copilot_button.setToolTip('Hands-free: always listening (or wake word), spoken replies and spoken alerts together. Game actions you ask for run at once; self-destruct, eject and jettison always need "confirm action".')
         self.copilot_button.toggled.connect(self.set_copilot_mode);glance_row.addWidget(self.copilot_button);glance_row.addStretch(1)
-        self.copilot_saved=None;self.copilot_timer=QTimer(self);self.copilot_timer.setInterval(30000);self.copilot_timer.timeout.connect(self.copilot_tick)
+        self.open_floor=None;self.voice_note=('',0.0);self.not_listening='';self.copilot_saved=None;self.copilot_timer=QTimer(self);self.copilot_timer.setInterval(30000);self.copilot_timer.timeout.connect(self.copilot_tick)
         # Owner request 2026-12-20: the live displays are built into the Command deck; Ctrl+L or "Pop out" opens them
         # in their own window. Play-test and Report bug moved to the Diagnostics tab (Ctrl+Shift+B still works).
         self.live_displays_shortcut=QShortcut(QKeySequence('Ctrl+L'),self);self.live_displays_shortcut.activated.connect(self.open_live_displays)
@@ -3425,7 +3425,9 @@ class Window(QWidget):
             self.conversation_deadline=self.background_wake_deadline
         if (not self.isVisible() and not self.background_wake_active()) or time.monotonic()+60>self.conversation_deadline:
             self.disarm_conversation();return
-        if self.wake_armed or self.recorder.stream is not None or self.voice_worker is not None or self.worker is not None or self.question.text().strip() or self.speech.state()!=QProcess.ProcessState.NotRunning or (self.neural and self.neural.active or self.kokoro is not None and self.kokoro.active) or self.dialogue_queue:return
+        if self.wake_armed or self.recorder.stream is not None or self.voice_worker is not None or self.worker is not None or self.question.text().strip() or self.speech.state()!=QProcess.ProcessState.NotRunning or (self.neural and self.neural.active or self.kokoro is not None and self.kokoro.active) or self.dialogue_queue:
+            self.show_not_listening();return
+        self.not_listening=''
         if self.followup_pending:
             self.followup_pending=False
             if self.followup_voice.isChecked() and self.background_wake_active() and time.monotonic()<self.followup_expires:
@@ -3439,6 +3441,14 @@ class Window(QWidget):
                     self.voice_status.setText('Follow-up microphone open; it closes when you pause (eight seconds at most).');return
         if self.copilot_saved is not None and self.listen_mode.currentData()=='always':self.arm_open_listen()
         else:self.arm_wake()
+    def show_not_listening(self):
+        """Say once why co-pilot mode is not listening right now, for causes the player can't see from the voice status."""
+        why=''
+        if self.copilot_saved is not None and self.recorder.stream is None and not self.wake_armed and self.voice_worker is None:
+            if self.worker is not None:why='Not listening while Nexus works on an answer or another job.'
+            elif self.question.text().strip():why='Not listening: there is a draft in the question box. Send it or clear it.'
+        if why and why!=self.not_listening:self.voice_status.setText(why)
+        self.not_listening=why
     def start_dialogue(self):
         if self.wake_armed or self.recorder.stream is not None or self.voice_worker is not None:return
         self.stop_speech();self.dialogue_queue=[('balanced','Pilot: Confirm ready for departure.'),('military','Gunner: Station check complete in this demonstration.'),('balanced','Pilot: Acknowledged. Verify actual crew readiness in game.')];self.dialogue_deadline=time.monotonic()+180;self.dialogue_timer.start();self.dialogue_tick()
@@ -3470,8 +3480,9 @@ class Window(QWidget):
         if self.recorder.stream is None:return
         from .open_mic import NO_SPEECH_MS,silence_ms
         from .voice_endpoint import Endpointer
-        self.open_capture=True;self.recorder.endpointer=Endpointer(silence_ms=silence_ms(self.endpoint_value()),no_speech_ms=NO_SPEECH_MS);self.endpoint_timer.start()
-        self.voice_status.setText('Listening for commands (no wake word needed). Audio is not saved.')
+        self.open_capture=True;self.recorder.endpointer=Endpointer(silence_ms=silence_ms(self.endpoint_value()),no_speech_ms=NO_SPEECH_MS,floor=self.open_floor);self.endpoint_timer.start()
+        note,at=self.voice_note
+        self.voice_status.setText('Listening (no wake word needed). '+(note if note and time.monotonic()-at<60 else 'Audio is not saved.'))
     def open_listening_only(self):
         """Always-listening capture that has not heard anyone speak yet, so it may be paused for speech or another job."""
         endpointer=self.recorder.endpointer
@@ -3746,7 +3757,13 @@ class Window(QWidget):
             self.voice_status.setText('Ambient calibration ended. Microphone off.');return
         if open_mic:
             # Always listening: nobody spoke in this cycle, so nothing is transcribed; co-pilot mode opens the next one.
-            if open_endpointer is None or not open_endpointer.started:self.voice_trace=None;return
+            # The learned background carries over and the next cycle opens at once: words said on the boundary used to be
+            # lost in the one-second gap or learned as background noise.
+            if open_endpointer is None or not open_endpointer.started:
+                self.voice_trace=None;self.open_floor=getattr(open_endpointer,'floor',None)
+                if self.conversation_timer.isActive():QTimer.singleShot(0,self.conversation_tick)
+                return
+            self.open_floor=None
             from .open_mic import trimmed
             pcm=trimmed(pcm,open_endpointer.speech_start_frame)
             self.background_capture=True;self.background_origin='wake';self.open_heard=True
@@ -3823,6 +3840,7 @@ class Window(QWidget):
         if not text:
             if self.background_capture and self.background_origin=='wake' and not open_heard:self.output.appendPlainText('Wake phrase heard, but no question followed within 8 seconds.')
             self.background_capture=False;self.background_origin=None;self.followup_capture_question=None
+            if open_heard:self.voice_note=('Heard a sound but no words.',time.monotonic())
             self.voice_status.setText('No speech detected.'); return
         auto=auto and not warnings
         background=self.background_capture;origin=self.background_origin;self.background_capture=False;self.background_origin=None
@@ -3830,6 +3848,12 @@ class Window(QWidget):
             from .game_input_policy import background_allowed
             assisted=self.transcription_hints or self.transcription_rules or self.transcription_learning or self.transcription_adaptive
             from .voice_followup import question_allowed
+            if origin=='followup' and self.copilot_saved is not None and self.listen_mode.currentData()=='always':
+                # Always listening: words after an answer are treated like any others, so a command isn't refused for not being a follow-up question.
+                from .conversation import kind as reply_kind
+                from .copilot_voice import wake_command as command_kind
+                if reply_kind(self.session_memory,text,self.action_catalog)!='reply' and command_kind(text,warnings,catalog=self.action_catalog,bindings=self.action_bindings,memory=self.session_memory) is not None:
+                    origin='wake';open_heard=True
             allowed=question_allowed(text,warnings,assisted=assisted) if origin=='followup' else background_allowed(text,warnings,assisted=assisted)
             # Co-pilot phrases ("tell me a rumor", "landing gear down", "status report") are not questions, so the strict
             # filter above drops them. They go to the deterministic local handlers instead; actions stay proposals.
@@ -3847,8 +3871,14 @@ class Window(QWidget):
                         'voice hints, corrections or mic gain are on, which need a typed review' if assisted else
                         'it is not a question or a co-pilot command' if self.background_authorized(origin) else 'hands-free listening had ended')
                 self.voice_status.setText('Voice not sent: '+reason+'.')
-                # Always listening hears all talk in the room; only commands and questions get an answer, the rest is ignored quietly.
-                if open_heard:return
+                # Always listening hears all talk in the room; only commands and questions get an answer. The rest gets no reply,
+                # but the listening line keeps showing what was heard and why nothing happened.
+                if open_heard:
+                    self.voice_note=(f'Last heard "{text.strip()[:80]}": not sent, {reason}.',time.monotonic())
+                    from .copilot_voice import wake_command as command_kind
+                    if warnings and not assisted and self.background_authorized(origin) and (background_allowed(text,(),assisted=False) or command_kind(text,(),catalog=self.action_catalog,bindings=self.action_bindings) is not None):
+                        self.ask_to_clarify(text,uncertain=True)   # it sounded like a request: ask instead of going quiet
+                    return
                 # The status line is overwritten when the listener re-arms, so the reason also goes to the output.
                 self.output.appendPlainText(f'Heard "{text.strip()[:120]}" but did not send it: {reason}. '
                                             'Ask a question ("how is my fuel?") or a co-pilot phrase ("status report", "tell me a rumor about Lorville").')
@@ -3936,6 +3966,7 @@ class Window(QWidget):
         return False
     def submit_background_voice(self,text,*,origin=None):
         from .game_input_policy import preview, background_allowed
+        from .immersion import in_universe
         from .voice_followup import question_allowed,reference
         previous=self.followup_capture_question;self.followup_capture_question=None
         if not self.closing and self.background_authorized(origin):
@@ -3945,9 +3976,10 @@ class Window(QWidget):
                 self.output.appendPlainText('Voice command: '+text+' -> '+redo)
                 return self.submit_background_voice(redo,origin='wake' if self.background_authorized('wake') else origin)
             if reply is not None:
-                self.output.appendPlainText('Voice command: '+text+'\n'+reply)
+                self.output.appendPlainText('Voice command: '+text+'\n'+in_universe(reply))
                 self.speak(reply,followup=self.session_memory.expects() and self.followup_voice.isChecked() and self.background_wake_active());return
-        if origin=='followup' and not question_allowed(text):return
+        if origin=='followup' and not question_allowed(text):
+            self.output.appendPlainText(f'Heard "{text.strip()[:120]}" but did not send it: it is not a follow-up question.');return
         if origin!='followup' and not self.closing and self.background_authorized(origin):
             action_reply=self.timed_reminder_command(text)
             if action_reply is None:action_reply=self.game_action_command(text,'voice')
@@ -3962,7 +3994,7 @@ class Window(QWidget):
                     action_reply=('I do not have the game action list yet. Connect game telemetry with Game Telemetry Actions on, '
                                   'or say "list game actions", then ask again. Nothing was sent.')
             if action_reply is not None:
-                self.output.appendPlainText('Voice command: '+text+'\n'+action_reply);self.speak(action_reply);return
+                self.output.appendPlainText('Voice command: '+text+'\n'+in_universe(action_reply));self.speak(action_reply);return
         if self.closing or not self.background_authorized(origin):return
         if self.worker is not None or self.question.text().strip() or not background_allowed(text,(),assisted=False):
             why=('another answer is still running' if self.worker is not None else 'there is a draft in the question box' if self.question.text().strip()
@@ -3974,7 +4006,7 @@ class Window(QWidget):
         result=self.hud_command(text) if origin!='followup' else None
         if result is None and origin!='followup':result=preview(text,keys)
         if result is not None:
-            self.output.appendPlainText('Voice command: '+text+'\n'+result)
+            self.output.appendPlainText('Voice command: '+text+'\n'+in_universe(result))
             self.speak(result);return
         # No slash command or game control adapter is exposed to this path.
         model=self.model.text().strip();context=self.current_context();aware=self.situation_args()
@@ -4004,7 +4036,7 @@ class Window(QWidget):
             from .voice_review import reply_for_speech
             if self.voice_cancel is cancel:self.voice_cancel=None
             if picked:value=self.propose_chat_action(picked[0],'model')
-            self.output.appendPlainText(value)
+            value=in_universe(value);self.output.appendPlainText(value)
             if self.voice_trace is not None and metrics:
                 from .voice_latency import model_note
                 note=model_note(metrics[0])
@@ -4018,7 +4050,9 @@ class Window(QWidget):
                 self.followup_question=text if followup and not self.private_conversation.isChecked() else None;return
             self.speak(reply_for_speech(value,verbosity),followup=followup,followup_question=text if not self.private_conversation.isChecked() else None)
         if self.run_job(work,reply):self.output.appendPlainText('Background question: '+text)
-        else:self.stream_sentences=None;self.stream_token+=1
+        else:
+            self.stream_sentences=None;self.stream_token+=1
+            self.output.appendPlainText(f'Heard "{text.strip()[:120]}" but could not answer: another operation is running. Ask again in a moment.')
     def ask_to_clarify(self,text,uncertain=False):
         """Spoken "did you mean" or NATO prompt for wake speech Nexus did not act on; the answer comes as a follow-up."""
         from .conversation import clarify_question
@@ -4040,6 +4074,8 @@ class Window(QWidget):
         if self.wake_listening_only() and not self.stop_wake():return
         if self.wake_armed or self.wake.state()!=QProcess.ProcessState.NotRunning or self.recorder.stream is not None or (self.voice_worker and self.voice_worker.isRunning()):return
         if not self.stop_speech(preserve_queue=sequence):return
+        from .immersion import in_universe
+        text=in_universe(text)
         self.followup_question=followup_question if followup else None
         try:
             if self.kokoro_enabled.isChecked() and self.kokoro_playback() is not None:
@@ -4107,7 +4143,7 @@ class Window(QWidget):
             return None
         from .kokoro_setup import has_fallback
         if not has_fallback(folder) and not getattr(self,'kokoro_fallback_noted',False):
-            self.kokoro_fallback_noted=True;self.voice_status.setText('Kokoro spells out unusual words until its small pronunciation file is added: Settings > Voice > Download Kokoro voice.')
+            self.kokoro_fallback_noted=True;self.voice_status.setText('Kokoro guesses unusual words until its small pronunciation file is added: Settings > Voice > Download Kokoro voice.')
         if getattr(self,'kokoro_broken',False):return None
         voice=self.kokoro_voice.currentData() or 'nexus_signature'
         threads=2 if preferences(self.kb).get('workload')=='gameplay' else 4
@@ -4645,7 +4681,9 @@ class Window(QWidget):
             if speak_stream and not spoke and self.stream_token==speech:self.stream_sentences=None;self.stream_token+=1
             if cancel.is_set():self.output.appendPlainText('Generation cancelled.')
             elif picked:self.show_reply(self.propose_chat_action(picked[0],'model'))
-            elif stopped or spoke:self.output.appendReply(text)
+            elif stopped or spoke:
+                from .immersion import in_universe
+                self.output.appendReply(in_universe(text))
             else:self.show_command_reply(q,text)
         if self.run_job(work,finished):
             self.generation_cancel=cancel
@@ -4691,7 +4729,8 @@ class Window(QWidget):
         self.show_reply(text)
 
     def show_reply(self,text):
-        self.output.appendReply(text)
+        from .immersion import in_universe
+        text=in_universe(text);self.output.appendReply(text)
         if self.speak_replies.isChecked():
             from .voice_review import reply_for_speech
             self.speak(reply_for_speech(text,self.verbosity_fields['speech_verbosity'].currentText()))

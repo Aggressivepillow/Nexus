@@ -57,7 +57,8 @@ class SentenceStream:
         return out
 
     def _accept(self,piece):
-        text=clean(piece)
+        from .immersion import in_universe
+        text=in_universe(clean(piece))
         if not text or not re.search(r'[A-Za-z0-9]',text):return []
         if self.spoken+len(text)>self.budget:
             self.closed=True;self.truncated=True

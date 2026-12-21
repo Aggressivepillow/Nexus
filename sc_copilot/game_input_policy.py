@@ -59,8 +59,9 @@ def background_allowed(text,warnings,*,assisted):
     from .game_actions import CONFIRM_PHRASES,CANCEL_PHRASES
     if phrase in CONFIRM_PHRASES or phrase in CANCEL_PHRASES or phrase=='list game actions':return True
     if phrase in PHRASES or phrase in ALIASES or phrase in DIRECTIONAL or voice_reading(text) is not None or phrase=='report ship status':return True
-    # Deliberate questions only. No slash commands, imperative or compound action requests.
-    return bool(re.match(r'^(?:what|which|where|when|why|how|is|are|does|do|can|could|should|would)\s',phrase)) and not any(c in phrase for c in ('/',';','|'))
+    # Deliberate questions and requests for information only. No slash commands, imperative or compound action requests.
+    from .voice_request import wanted
+    return wanted(text)
 def policy():
     return ('Standalone mode: no overlay, injected keystrokes, game memory access or automatic log discovery. '
             'Session kill tracking reads only a selected Game.log. Optional read-only flight warnings use the local SC Telemetry Deck web app '

@@ -41,6 +41,17 @@ class ServiceTests(unittest.TestCase):
         self.assertIn('do not know where you are',self.ask('nearest clinic',{}));self.assertIn("don't know a place",self.ask('nearest clinic to Narnia'))
         with tempfile.TemporaryDirectory() as d:self.assertIn('no clinics in my records',reply(Knowledge(Path(d)/'e.sqlite3'),{'service':'clinic','place':None},LIVE))
 
+    def test_repair_stops(self):
+        # Owner report 2026-12-21: "distance to repair stations around me" had no answer. Telemetry sends no position.
+        for text in ("what's the distance to repair stations around me",'nearest repair station','where can I get my ship repaired','how far is the closest repair dock'):
+            self.assertEqual(parse(text),{'service':'repair','place':None},text)
+        for text in ('repair kit','how do I repair my ship','how far is Hurston'):self.assertIsNone(parse(text),text)
+        said=self.ask('nearest repair station',spoken=True)
+        self.assertTrue(said.startswith('Repair stops around Hurston: Everus Harbor (at Hurston).'),said)
+        self.assertIn('rather than repairs',said);self.assertIn("can't measure exact distances",said)
+        self.assertIn('You are at Everus Harbor',self.ask('nearest repair station',{'location_names':('Stanton','Hurston','Everus Harbor')}))
+        self.assertIn('None of the stations',self.ask('repair stations in Pyro'))
+
     def test_voice(self):
         self.assertEqual(route('nearest clinic'),('service',{'service':'clinic','place':None}));self.assertEqual(wake_command('where can I refine ore'),'shortcut')
 
