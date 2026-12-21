@@ -78,7 +78,7 @@ for conversation (no paid AI API), and deterministic offline advisors that work 
   "stop suggesting that" to mute a kind of tip ("resume tips" undoes it). Untested in a live game so far; timings
   may need tuning. See
   [docs/PROACTIVE-TIPS.md](docs/PROACTIVE-TIPS.md).
-- **Co-pilot mode:** one switch for hands-free play (wake word, spoken replies and alerts). Ask "status report",
+- **Co-pilot mode:** one switch for hands-free play (always listening for commands with no wake word by default, or wake phrase first in Settings > Voice > Co-pilot listening; spoken replies and alerts). Ask "status report",
   "run a pre-flight check" (doors, locks, power, fuel, hull, gear, lights), "are my doors locked", "how's my fuel", "where am I", "am I wanted", "turn on the lights", "what should I do next", "tell me a rumor" or
   "session recap". Status answers come straight from live telemetry, not the AI. If Nexus hears you but drops what you
   said, the output says why and Nexus asks out loud ("did you mean...", NATO spelling). Set a callsign; say "switch to SCM mode and

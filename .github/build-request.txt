@@ -223,6 +223,7 @@ Faster answers: typed reply appears word by word; with Speak replies + Kokoro it
 Proactive tips phase 2: land from 300 m with gear up (callout), then say 'stop suggesting that'; 'I'm junior with Covalex' then finish 3 Covalex contracts.
 Item value: say 'copilot, what's a P4-AR worth' and 'can I sell it'; type 'where can I sell Quantanium' (after a knowledge sync).
 Kokoro voice without GPL parts: Settings > Voice > Download Kokoro voice (adds 3 MB file), Test Kokoro voice with Emma; say 'Quantanium at Lorville'
+Always listening: turn co-pilot on, say 'status report' with no wake word; chat 'I like pizza' (ignored); Settings > Voice > Co-pilot listening > Wake phrase first restores the wake word.
 Spoken pre-flight check: sit in a ship with telemetry on, say 'copilot, run a pre-flight check' with the doors open, then 'are my doors locked' after closing and locking them.
 Power plans: spool quantum with weapons powered, say 'yes' to the tip (weapons off); say 'combat power' after arrival.
 Installer ships Nexus's MIT LICENSE as licenses\NEXUS-LICENSE.txt; check the notice page mentions it.

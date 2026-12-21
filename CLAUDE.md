@@ -10,7 +10,7 @@ desktop companion for Star Citizen. It is a PySide6 (Qt) app backed by local SQL
 chat, optional faster-whisper / Windows System.Speech voice, and a set of deterministic offline advisors
 (ships, loadouts, missions, trade, fuel, inventory, crafting, etc.) driven by slash commands.
 
-Current scope is the **personal-only preview** (always-on wake listening while co-pilot mode is active, owner decision 2026-12-20) (see `docs/PERSONAL-RELEASE-REVIEW.md`): peer sharing, network
+Current scope is the **personal-only preview** (always-on listening while co-pilot mode is active, owner decision 2026-12-20; since the owner's 2026-12-20 request no wake word by default: `open_mic.py`, setting `listen_mode`, the same filters as after the wake phrase) (see `docs/PERSONAL-RELEASE-REVIEW.md`): peer sharing, network
 listeners, game endpoint probes, direct game telemetry, overlays and game input execution are retired. Do not
 reintroduce them without an explicit request. Decision (2026-12-18): the owner approved bringing back read-only telemetry plus
 user-confirmed voice/button game actions through CIG's official local telemetry API for 5.0 (gRPC `127.0.0.1:2942`, passphrase auth, rate-limited action API; acceptable

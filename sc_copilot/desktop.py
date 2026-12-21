@@ -213,6 +213,7 @@ class Window(QWidget):
         self.global_voice=GlobalVoiceHotkey()
         self.wake_deadline=0
         self.conversation_deadline=0; self.wake_capture=False; self.pending_voice=None
+        self.open_capture=False; self.open_heard=False   # always-listening co-pilot capture (open_mic.py)
         from .voice_review import TranscriptGate
         self.transcript_gate=TranscriptGate();self.transcription_generation=None
         self.dialogue_queue=[]; self.dialogue_deadline=0
@@ -307,7 +308,7 @@ class Window(QWidget):
         self.glance_larger=QPushButton('A+');self.glance_larger.setToolTip('Larger glance tiles (Ctrl+=)');self.glance_larger.clicked.connect(lambda:self.step_glance_size(1))
         for b in (self.glance_smaller,self.glance_larger):b.setVisible(False);glance_row.addWidget(b)
         self.copilot_button=QPushButton('Co-pilot mode');self.copilot_button.setCheckable(True)
-        self.copilot_button.setToolTip('Hands-free: wake word, spoken replies and spoken alerts together. Game actions you ask for run at once; self-destruct still needs "confirm action".')
+        self.copilot_button.setToolTip('Hands-free: always listening (or wake word), spoken replies and spoken alerts together. Game actions you ask for run at once; self-destruct still needs "confirm action".')
         self.copilot_button.toggled.connect(self.set_copilot_mode);glance_row.addWidget(self.copilot_button);glance_row.addStretch(1)
         self.copilot_saved=None;self.copilot_timer=QTimer(self);self.copilot_timer.setInterval(30000);self.copilot_timer.timeout.connect(self.copilot_tick)
         # Owner request 2026-12-20: the live displays are built into the Command deck; Ctrl+L or "Pop out" opens them
@@ -499,7 +500,14 @@ class Window(QWidget):
         self.whisper_auto=QCheckBox('Download base.en automatically when Nexus opens and no Whisper folder is set (internet)');self.whisper_auto.setChecked(settings['whisper_auto_download']);form.addRow(self.whisper_auto)
         self.mic=PageComboBox(); self.mic.addItem('System default',None); form.addRow('Microphone',self.mic)
         refresh=QPushButton('Refresh microphones'); refresh.clicked.connect(self.refresh_mics); form.addRow(refresh)
-        self.wake_phrase=QLineEdit(settings['wake_phrase']); form.addRow('Wake phrase',self.wake_phrase)
+        from .open_mic import MODES as LISTEN_MODES,mode as listen_mode
+        self.listen_mode=PageComboBox()
+        for value,label in LISTEN_MODES.items():self.listen_mode.addItem(label,value)
+        self.listen_mode.setCurrentIndex(max(0,self.listen_mode.findData(listen_mode(settings['listen_mode']))))
+        self.listen_mode.setToolTip('Co-pilot mode: "Always listening" acts on commands and questions without a wake word; other talk is ignored. Audio is never saved.')
+        self.listen_mode.currentIndexChanged.connect(lambda _:self.stop_wake() if self.wake_listening_only() else None)
+        form.addRow('Co-pilot listening',self.listen_mode)
+        self.wake_phrase=QLineEdit(settings['wake_phrase']); form.addRow('Wake phrase (when wake phrase first)',self.wake_phrase)
         self.hotkey_enabled=QCheckBox('Global recording hotkey (session only)'); self.hotkey_enabled.toggled.connect(self.set_global_hotkey); form.addRow(self.hotkey_enabled)
         self.global_hold=QCheckBox('Hold F9 instead of toggling'); form.addRow(self.global_hold)
         self.tray_voice=QCheckBox('Allow background voice questions using global hotkey (session only)');form.addRow(self.tray_voice)
@@ -571,7 +579,7 @@ class Window(QWidget):
             self.action_confirm.addItem(label,value)
         self.action_confirm.setCurrentIndex(max(0,self.action_confirm.findData(settings['action_confirm'])))
         form.addRow('Game actions from voice or chat',self.action_confirm)
-        self.copilot_on_launch=QCheckBox('Start co-pilot mode when Nexus opens (listens for the wake phrase)');self.copilot_on_launch.setChecked(settings['copilot_on_launch']);form.addRow(self.copilot_on_launch)
+        self.copilot_on_launch=QCheckBox('Start co-pilot mode when Nexus opens (listens for voice commands)');self.copilot_on_launch.setChecked(settings['copilot_on_launch']);form.addRow(self.copilot_on_launch)
         self.tray_alerts=QCheckBox('Allow spoken local reminders in tray (session only)');form.addRow(self.tray_alerts)
         diagnostic=QPushButton('Check voice configuration (no recording or playback)');diagnostic.clicked.connect(self.check_voice_configuration);form.addRow(diagnostic);self.buttons.append(diagnostic)
         test=QPushButton('Test voice'); test.clicked.connect(self.personality_sample); form.addRow(test)
@@ -1046,7 +1054,7 @@ class Window(QWidget):
         """A sync target runs on its own worker (like the launch update), so co-pilot listening, telemetry and
         hiding to the tray do not hold it back; it waits only for a question, a recording or another knowledge job."""
         return not (self.closing or self.worker is not None or self.knowledge_worker is not None or self.pending_delta is not None
-                    or self.recorder.stream is not None or self.voice_worker is not None)
+                    or self.capturing() or self.voice_worker is not None)
     def knowledge_sync_tick(self):
         if not self.knowledge_sync_ready():return False
         if not self.sync_enabled() or time.time()<self.sync_number('due'):return False
@@ -1732,7 +1740,7 @@ class Window(QWidget):
         # but they never talk over a recording, a transcription, a live conversation or other speech.
         from .notice_policy import may_speak
         listening_only=self.wake_listening_only()
-        if not may_speak(enabled=True,visible=True,busy=False,recording=self.recorder.stream is not None,
+        if not may_speak(enabled=True,visible=True,busy=False,recording=self.capturing(),
                          transcribing=self.voice_worker is not None,wake=self.wake_armed and not listening_only,
                          conversation=self.followup_pending or self.background_capture,
                          speech=self.speech.state()!=QProcess.ProcessState.NotRunning or bool(self.neural and self.neural.active or self.kokoro is not None and self.kokoro.active),
@@ -1803,7 +1811,7 @@ class Window(QWidget):
         boxes=(self.speak_replies,self.speak_alerts,self.tray_wake,self.followup_voice)
         if on:
             if self.copilot_saved is None and not getattr(self,'copilot_auto',False) and QMessageBox.question(self,'Turn on co-pilot mode?',
-                'Co-pilot mode listens for your wake phrase, speaks replies and alerts, and re-arms the wake word every 10 minutes '
+                'Co-pilot mode listens for commands (always, or after your wake phrase: Settings > Voice), speaks replies and alerts, and keeps listening '
                 'until you turn it off. Audio is not saved. Game actions you ask for run at once; self-destruct still needs "confirm action". Continue?')!=QMessageBox.StandardButton.Yes:
                 self.copilot_button.blockSignals(True);self.copilot_button.setChecked(False);self.copilot_button.blockSignals(False)
                 if getattr(self,'copilot_tray_action',None) is not None:self.copilot_tray_action.setChecked(False)
@@ -1815,7 +1823,7 @@ class Window(QWidget):
             finally:self.copilot_enabling=False
             self.copilot_timer.start();self.copilot_tick()
             self.warm_voice();self.warm_model()
-            missing=[] if self.whisper_path.text().strip() else ['select a Whisper model folder in Settings > Voice for the wake word']
+            missing=[] if self.whisper_path.text().strip() else ['select a Whisper model folder in Settings > Voice for voice commands']
             if self.tray is None:missing.append('the system tray is unavailable, so only typed questions work')
             self.output.appendPlainText('Co-pilot mode on. Try: "status report", "how is my fuel", "where am I", "turn on the lights", '
                                         '"what should I do next", "tell me a rumor", "session recap".'+(' To finish setup: '+'; '.join(missing)+'.' if missing else ''))
@@ -2876,7 +2884,7 @@ class Window(QWidget):
             validate_configuration(self.gpu_adapter.text().strip(),self.gpu_bound.isChecked(),self.resource_fields['vram_total'].value(),self.resource_fields['vram_reserve'].value())
             from .game_input_policy import validate_mappings
             command_keys=validate_mappings({phrase:field.text() for phrase,field in self.voice_command_keys.items()},strict=True)
-            save(self.settings_path,dict(ai_gpu_default_applied=True,voice_command_keys=command_keys,model=self.model.text().strip(),whisper_path=self.whisper_path.text().strip(),voice=self.voice.text().strip(),wake_phrase=self.wake_phrase.text().strip(),wake_copilot_applied=True,telemetry_on_launch=self.telemetry_launch.isChecked(),rate=self.rate.value(),volume=self.volume.value(),speak_replies=self.speak_replies.isChecked(),speak_alerts=self.speak_alerts.isChecked(),proactive_level=self.proactive_level.currentData(),proactive_muted=sorted(self.anticipator.muted),copilot_on_launch=self.copilot_on_launch.isChecked(),action_confirm=self.action_confirm.currentData(),whisper_auto_download=self.whisper_auto.isChecked(),alerts=self.alerts.isChecked(),overlay_opacity=self.legacy_overlay_opacity,ui_font_size=self.ui_font_size.value(),piper_executable=self.piper_executable.text(),piper_model=self.piper_model.text(),kokoro_enabled=self.kokoro_enabled.isChecked(),kokoro_voice=self.kokoro_voice.currentData() or 'nexus_signature',kokoro_emma_applied=True,kokoro_signature_applied=True,comms_effect=self.comms_effect.currentData() or 'off',endpoint_ms=self.endpoint_value(),**{'piper_'+name:field.text() for name,field in self.piper_personas.items()}))
+            save(self.settings_path,dict(ai_gpu_default_applied=True,voice_command_keys=command_keys,model=self.model.text().strip(),whisper_path=self.whisper_path.text().strip(),voice=self.voice.text().strip(),wake_phrase=self.wake_phrase.text().strip(),wake_copilot_applied=True,listen_mode=self.listen_mode.currentData() or 'always',telemetry_on_launch=self.telemetry_launch.isChecked(),rate=self.rate.value(),volume=self.volume.value(),speak_replies=self.speak_replies.isChecked(),speak_alerts=self.speak_alerts.isChecked(),proactive_level=self.proactive_level.currentData(),proactive_muted=sorted(self.anticipator.muted),copilot_on_launch=self.copilot_on_launch.isChecked(),action_confirm=self.action_confirm.currentData(),whisper_auto_download=self.whisper_auto.isChecked(),alerts=self.alerts.isChecked(),overlay_opacity=self.legacy_overlay_opacity,ui_font_size=self.ui_font_size.value(),piper_executable=self.piper_executable.text(),piper_model=self.piper_model.text(),kokoro_enabled=self.kokoro_enabled.isChecked(),kokoro_voice=self.kokoro_voice.currentData() or 'nexus_signature',kokoro_emma_applied=True,kokoro_signature_applied=True,comms_effect=self.comms_effect.currentData() or 'off',endpoint_ms=self.endpoint_value(),**{'piper_'+name:field.text() for name,field in self.piper_personas.items()}))
             preferences(self.kb,'callsign',self.callsign.text().strip());preferences(self.kb,'pack',self.pack.currentData() or 'custom')
             preferences(self.kb,'home',self.home_location.text().strip());preferences(self.kb,'banter',self.banter.currentData() or 'some')
             preferences(self.kb,'persona',self.persona.currentText()); preferences(self.kb,'performance',self.performance.currentText()); preferences(self.kb,'tools','on' if self.model_tools.isChecked() else 'off'); preferences(self.kb,'memory','on' if self.older_memory.isChecked() else 'off')
@@ -3208,7 +3216,7 @@ class Window(QWidget):
         if self.training_reference is not None:
             self.training_reference=None
             self.training_result.setPlainText('Training recording discarded.')
-        self.conversation_deadline=0;self.conversation_timer.stop();self.wake_capture=False;self.pending_voice=None;self.stop_wake()
+        self.conversation_deadline=0;self.conversation_timer.stop();self.wake_capture=False;self.pending_voice=None;self.stop_wake();self.open_heard=False
         if self.recorder.stream is not None:
             self.timer.stop()
             try:self.recorder.stop()
@@ -3232,7 +3240,8 @@ class Window(QWidget):
                     from .voice_latency import Trace
                     self.voice_trace=Trace('follow-up');self.start_endpoint()
                     self.voice_status.setText('Follow-up microphone open; it closes when you pause (eight seconds at most).');return
-        self.arm_wake()
+        if self.copilot_saved is not None and self.listen_mode.currentData()=='always':self.arm_open_listen()
+        else:self.arm_wake()
     def start_dialogue(self):
         if self.wake_armed or self.recorder.stream is not None or self.voice_worker is not None:return
         self.stop_speech();self.dialogue_queue=[('balanced','Pilot: Confirm ready for departure.'),('military','Gunner: Station check complete in this demonstration.'),('balanced','Pilot: Acknowledged. Verify actual crew readiness in game.')];self.dialogue_deadline=time.monotonic()+180;self.dialogue_timer.start();self.dialogue_tick()
@@ -3254,6 +3263,31 @@ class Window(QWidget):
     def arm_extended_wake(self):
         if self.wake_armed:return
         self.wake_deadline=time.monotonic()+600; self.arm_wake()
+    def arm_open_listen(self):
+        """Co-pilot "always listening" (owner request 2026-12-20): open the microphone without a wake word. The
+        end-of-speech detector finds each phrase; it is filtered exactly like words said after the wake phrase."""
+        if self.closing or self.wake_trial is not None or self.wake.state()!=QProcess.ProcessState.NotRunning:return
+        if self.wake_armed or self.recorder.stream is not None or self.worker is not None or self.voice_worker is not None:return
+        if not self.whisper_path.text().strip():self.voice_status.setText('Select a local Whisper model first.');return
+        self.begin_recording()
+        if self.recorder.stream is None:return
+        from .open_mic import NO_SPEECH_MS,silence_ms
+        from .voice_endpoint import Endpointer
+        self.open_capture=True;self.recorder.endpointer=Endpointer(silence_ms=silence_ms(self.endpoint_value()),no_speech_ms=NO_SPEECH_MS);self.endpoint_timer.start()
+        self.voice_status.setText('Listening for commands (no wake word needed). Audio is not saved.')
+    def open_listening_only(self):
+        """Always-listening capture that has not heard anyone speak yet, so it may be paused for speech or another job."""
+        endpointer=self.recorder.endpointer
+        return self.open_capture and self.recorder.stream is not None and not (endpointer is not None and endpointer.started) and self.voice_worker is None
+    def capturing(self):
+        """The microphone is recording something the player said (an always-listening wait does not count)."""
+        return self.recorder.stream is not None and not self.open_listening_only()
+    def cancel_open_listen(self):
+        self.open_capture=False;self.open_heard=False;self.endpoint_timer.stop()
+        if self.recorder.stream is not None:
+            self.timer.stop()
+            try:self.recorder.stop()
+            except Exception:pass
     def arm_wake(self):
         if self.closing:return
         if self.wake_trial is not None or self.wake.state()!=QProcess.ProcessState.NotRunning:return
@@ -3273,6 +3307,7 @@ class Window(QWidget):
     def send_wake(self):
         self.wake.write(self.wake_payload); self.wake.closeWriteChannel(); self.wake_payload=b''
     def stop_wake(self):
+        if self.open_capture:self.cancel_open_listen()
         if self.wake_trial is not None:
             self.wake_trial=None;self.wake_training_status.setText('Wake test cancelled; trial excluded. '+self.wake_trials.report())
         self.wake_deadline=0
@@ -3477,7 +3512,7 @@ class Window(QWidget):
 
     def begin_recording(self):
         if self.closing:return
-        if self.recorder.stream is not None or self.worker is not None or self.voice_worker is not None:return
+        if self.capturing() or self.worker is not None or self.voice_worker is not None:return
         if not self.whisper_path.text().strip():
             self.voice_status.setText('Select a local Whisper model folder in Settings first.'); return
         self.wake_capture=False;self.background_capture=False;self.background_origin=None;self.followup_capture_question=None;self.voice_trace=None
@@ -3492,6 +3527,7 @@ class Window(QWidget):
         self.hold_timer.stop()
         if self.recorder.stream is None:return
         self.timer.stop();self.endpoint_timer.stop()
+        open_mic=self.open_capture;self.open_capture=False;open_endpointer=self.recorder.endpointer
         if self.voice_trace is not None:
             endpointer=self.recorder.endpointer
             self.voice_trace.mark('speech_end')
@@ -3511,6 +3547,12 @@ class Window(QWidget):
                 self.noise_status.setText(calibration_report(self.noise_reference))
             except ValueError as exc:self.noise_status.setText(str(exc))
             self.voice_status.setText('Ambient calibration ended. Microphone off.');return
+        if open_mic:
+            # Always listening: nobody spoke in this cycle, so nothing is transcribed; co-pilot mode opens the next one.
+            if open_endpointer is None or not open_endpointer.started:self.voice_trace=None;return
+            from .open_mic import trimmed
+            pcm=trimmed(pcm,open_endpointer.speech_start_frame)
+            self.background_capture=True;self.background_origin='wake';self.open_heard=True
         self.voice_status.setText('Transcribing locally…'); path=self.whisper_path.text().strip()
         threads=2 if preferences(self.kb).get('workload')=='gameplay' else 4
         self.transcription_generation=self.transcript_gate.generation
@@ -3575,13 +3617,14 @@ class Window(QWidget):
         if not self.transcript_gate.current(token):return
         if self.voice_trace is not None:self.voice_trace.mark('transcribed')
         auto=self.wake_capture and self.conversation_deadline>time.monotonic() and not self.transcription_hints and not self.transcription_rules and not self.transcription_learning and not self.transcription_adaptive;self.wake_capture=False
+        open_heard=self.open_heard;self.open_heard=False
         if text.startswith('Operation failed:'):self.disarm_conversation();self.voice_status.setText(text); return
         from .voice_review import auto_allowed,decode_review
         try:text,warnings=decode_review(text)
         except (ValueError,TypeError):
             self.disarm_conversation();self.voice_status.setText('Invalid recognition result; please retry.');return
         if not text:
-            if self.background_capture and self.background_origin=='wake':self.output.appendPlainText('Wake phrase heard, but no question followed within 8 seconds.')
+            if self.background_capture and self.background_origin=='wake' and not open_heard:self.output.appendPlainText('Wake phrase heard, but no question followed within 8 seconds.')
             self.background_capture=False;self.background_origin=None;self.followup_capture_question=None
             self.voice_status.setText('No speech detected.'); return
         auto=auto and not warnings
@@ -3598,7 +3641,7 @@ class Window(QWidget):
                 from .conversation import kind as conversation_kind
                 expected=origin=='followup' and not warnings and conversation_kind(self.session_memory,text,self.action_catalog)=='reply'
                 if expected or (origin=='wake' and wake_command(text,warnings,catalog=self.action_catalog,bindings=self.action_bindings,memory=self.session_memory) is not None):
-                    self.background_pending=(text.strip(),origin);self.voice_status.setText('Wake phrase recognized; answering.');return
+                    self.background_pending=(text.strip(),origin);self.voice_status.setText('Command recognized; answering.' if open_heard else 'Wake phrase recognized; answering.');return
             if self.background_authorized(origin) and allowed:
                 self.background_pending=(text.strip(),origin);self.voice_status.setText('Background voice recognized; submitting after transcription.')
             else:
@@ -3607,6 +3650,8 @@ class Window(QWidget):
                         'voice hints, corrections or mic gain are on, which need a typed review' if assisted else
                         'it is not a question or a co-pilot command' if self.background_authorized(origin) else 'hands-free listening had ended')
                 self.voice_status.setText('Voice not sent: '+reason+'.')
+                # Always listening hears all talk in the room; only commands and questions get an answer, the rest is ignored quietly.
+                if open_heard:return
                 # The status line is overwritten when the listener re-arms, so the reason also goes to the output.
                 self.output.appendPlainText(f'Heard "{text.strip()[:120]}" but did not send it: {reason}. '
                                             'Ask a question ("how is my fuel?") or a co-pilot phrase ("status report", "tell me a rumor about Lorville").')
@@ -3925,7 +3970,11 @@ class Window(QWidget):
     def check_endpoint(self):
         endpointer=self.recorder.endpointer
         if self.recorder.stream is None or endpointer is None:self.endpoint_timer.stop();return
-        if endpointer.done:self.endpoint_timer.stop();self.finish_recording()
+        if self.open_capture and endpointer.started and self.voice_trace is None:
+            from .voice_latency import Trace
+            self.voice_trace=Trace('open mic');self.voice_status.setText('Hearing you…')
+        from .open_mic import speech_too_long
+        if endpointer.done or (self.open_capture and speech_too_long(endpointer)):self.endpoint_timer.stop();self.finish_recording()
     def finish_voice_trace(self):
         trace,self.voice_trace=self.voice_trace,None
         if trace is None or 'transcribed' not in trace.marks:return
@@ -4291,11 +4340,11 @@ class Window(QWidget):
     def run_job(self, operation, callback=None, progress=None, label=None):
         """Start one background job. With progress, operation receives a thread-safe report function."""
         if self.closing:return False
-        if self.worker is not None or self.recorder.stream is not None or self.voice_worker is not None:
+        if self.worker is not None or self.capturing() or self.voice_worker is not None:
             self.voice_status.setText('Another operation is active; try again when it finishes.')
             if progress is not None:progress('Another operation is still running (a question, voice capture or automatic sync target). Try again when it finishes.')
             return False
-        self.stop_wake() if self.wake_armed else None
+        self.stop_wake() if self.wake_armed or self.open_capture else None
         for b in self.buttons: b.setEnabled(False)
         self.job_label=label
         self.worker=Worker(operation,reports_progress=progress is not None)
@@ -4333,7 +4382,7 @@ class Window(QWidget):
             self.generation_progress.setText(f'Generating answer — {self.generation_chars:,} characters received; checking final response.')
 
     def ask(self):
-        if self.worker is not None and self.recorder.stream is None and self.voice_worker is None and self.question.text().strip():
+        if self.worker is not None and not self.capturing() and self.voice_worker is None and self.question.text().strip():
             # Long jobs (knowledge acquisition can take minutes) used to swallow the question with only a small status note.
             label=self.job_label or 'Another task'
             replaced=bool(self.queued_question)
@@ -4342,7 +4391,7 @@ class Window(QWidget):
                                         +('Your earlier queued question was replaced. ' if replaced else '')
                                         +'This question will be sent automatically when it finishes.')
             self.voice_status.setText(label+' is running; your question is queued.');return
-        if self.worker is not None or self.recorder.stream is not None or self.voice_worker is not None:
+        if self.worker is not None or self.capturing() or self.voice_worker is not None:
             message='Voice capture or a voice reply is active; stop it first. Your question is still in the box.'
             self.voice_status.setText(message);self.output.appendPlainText(message);return
         q=self.live_trade_command(self.question.text().strip())
@@ -4407,7 +4456,7 @@ class Window(QWidget):
     def typed_speech_stream(self):
         """Typed question with "Speak replies" on: get Kokoro ready to speak sentences as they stream. False otherwise."""
         if not self.speak_replies.isChecked() or not self.kokoro_enabled.isChecked() or self.voice_worker is not None:return False
-        if self.recorder.stream is not None or self.kokoro_playback() is None:return False
+        if self.capturing() or self.kokoro_playback() is None:return False
         from .speech_stream import SentenceStream
         self.stop_speech();self.stream_token+=1
         self.stream_sentences=SentenceStream(self.verbosity_fields['speech_verbosity'].currentText())
@@ -4502,7 +4551,8 @@ class Window(QWidget):
             if omitted:self.output.appendPlainText(f'{omitted} additional reminders omitted; review your records.')
             if self.can_speak_notice():self.speak(spoken_summary(fresh,omitted))
     def wake_listening_only(self):
-        """The wake listener is only waiting for the phrase: nothing is being recorded, transcribed or tested."""
+        """The wake listener is only waiting for the phrase (or an always-listening capture for speech): nothing is being recorded, transcribed or tested."""
+        if self.open_listening_only():return True
         return self.wake_armed and self.recorder.stream is None and not self.wake_capture and self.wake_trial is None and self.voice_worker is None
     def conversation_busy(self):
         """A spoken exchange is in progress. In co-pilot mode the listening window is always open, so only an actual
@@ -4511,7 +4561,7 @@ class Window(QWidget):
         return self.conversation_deadline>time.monotonic()
     def can_speak_notice(self,urgent=False):
         return self.notice_speech_gate.admit(time.monotonic(),urgent=urgent,enabled=self.speak_alerts.isChecked(),visible=self.isVisible() or (self.tray is not None and self.tray_alerts.isChecked()),
-                         busy=self.worker is not None,recording=self.recorder.stream is not None,
+                         busy=self.worker is not None,recording=self.capturing(),
                          transcribing=self.voice_worker is not None,wake=self.wake_armed and not self.wake_listening_only(),
                          conversation=self.conversation_busy(),
                          speech=self.speech.state()!=QProcess.ProcessState.NotRunning or bool(self.neural and self.neural.active or self.kokoro is not None and self.kokoro.active),
@@ -4534,10 +4584,10 @@ class Window(QWidget):
     def clear(self):
         if self.live_worker is not None:
             self.voice_status.setText('Stop telemetry monitoring before clearing memory.');return
-        if self.worker is not None or self.voice_worker is not None or self.recorder.stream is not None or self.reminder_worker is not None:
+        if self.worker is not None or self.voice_worker is not None or self.capturing() or self.reminder_worker is not None:
             self.voice_status.setText('Finish active operations before clearing memory.');return
         if QMessageBox.question(self,"Clear memory?","Delete local conversations, player preferences, saved gameplay context presets, operational lessons, in-memory monitoring debrief and voice training results, wake test statistics, ambient baseline, selected vocabulary and saved voice profiles? Hangar, inventory, saved ship HUD history and separately recorded telemetry history are retained. Existing backups are unaffected.") != QMessageBox.StandardButton.Yes:return
-        if self.live_worker is not None or self.worker is not None or self.voice_worker is not None or self.recorder.stream is not None or self.reminder_worker is not None:
+        if self.live_worker is not None or self.worker is not None or self.voice_worker is not None or self.capturing() or self.reminder_worker is not None:
             self.voice_status.setText('Operation started during confirmation; memory unchanged.');return
         from .memory_state import clear_personal
         try:clear_personal(self.kb)

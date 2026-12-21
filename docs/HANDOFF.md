@@ -25,6 +25,7 @@ conversations. [`CLAUDE.md`](../CLAUDE.md) holds the rules; this file holds the 
 | 2026-12-18 | The local model may *propose* one allowed action id from the player's own words; never confirm or send. |
 | 2026-12-19 | Combat, targeting and destructive actions unblocked, same single-use confirmation (PR #28). |
 | 2026-12-20 | Game actions run straight from the player's request, no second confirmation, except self-destruct and model-picked ids (PR #32, setting `action_confirm`). |
+| 2026-12-20 | Co-pilot mode listens without a wake word by default (`open_mic.py`, `listen_mode` 'always'/'wake'); speech goes through the same filters as after the wake phrase, other talk is ignored quietly. Not yet tested with a real mic or game. |
 | 2026-12-19 | Voice on by default; co-pilot mode starts at launch (Settings opt-out). Saved choices are never overwritten on upgrade. |
 | 2026-12-19 | `base.en` Whisper model downloads at launch when no Whisper folder is set (pinned SHA-256, Hugging Face hosts only). |
 | 2026-12-18 | Nexus runs on the upper (second) monitor while the game is on the main one: design for glanceable tiles and spoken alerts, no in-game overlay. |
