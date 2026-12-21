@@ -37,6 +37,12 @@ with `GGML_VK_VISIBLE_DEVICES`. Settings > Hardware has the "AI on its own GPU" 
 
 ## Open work
 
+000. **Spoken pre-flight check (owner request 2026-12-21, not yet live-tested).** `telemetry_preflight.py`, routed through
+    `copilot_voice.topic`/`status_answer` (so typed, wake word and follow-up all reach it, read-only, no model call):
+    "run a pre-flight check" / "preflight" / "are we ready to take off" reads doors+locks (one combined state in SDK 5.0.4),
+    power groups, H2/QT fuel (<25 % flagged), hull (<90 %), shields, warning lights, gear (up while landed flagged), lights,
+    issues first. "are my doors locked", "is my gear down", "are the lights on" answer one item. Mission preflights and the
+    player-confirmed checklist stay in `ship_preflight`; without a live frame "run preflight" falls through to that review.
 000. **Casual item value questions (owner request 2026-12-20, branch `claude/item-value-questions`, not yet live-tested).**
     `item_value.py` answers "can I sell this?", "what's a P4-AR worth?", "where can I sell Quantanium?" (typed, or after
     the wake word as a read-only voice shortcut via `copilot_voice.route`) from local data only: `uex_prices` stored in
