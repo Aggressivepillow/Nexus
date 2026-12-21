@@ -97,8 +97,9 @@ for conversation (no paid AI API), and deterministic offline advisors that work 
   request and fetch only what can have changed (game data after a new Wiki game version or weekly, lore weekly) and
   write only new or changed entries; off switch in the Knowledge tab. UEX prices and persistent sync stay opt-in.
   Version checks and rollback apply to both.
-- **Play-test checklist and Report bug:** a 31-step in-game walk through every live feature with pass/fail/skip and
-  notes ([checklist](docs/PLAYTEST.md)), and a Report bug button (Ctrl+Shift+B) that saves one scrubbed JSON file
+- **Play-test checklist and Report bug:** a 59-step in-game walk through every live feature with pass/fail/skip,
+  notes, re-test marks for fixed steps, voice timings on voice steps and a scrubbed Markdown **Export report**
+  ([checklist](docs/PLAYTEST.md)), and a Report bug button (Ctrl+Shift+B) that saves one scrubbed JSON file
   with recent telemetry, connection status, diagnostics and play-test results. The passphrase is never included.
 - **Self-test:** Diagnostics > Run self-test checks this PC in one click: Ollama, how much of the model sits in GPU
   memory, a real chat answer, the knowledge database, Windows speech (and Whisper, if set), the game telemetry port,

@@ -156,11 +156,18 @@ Crew identities and group keys are secret material. Exchange individual public k
 
 ## Play-test checklist and Report bug
 
-- **Play-test** (button under the glance strip, or Diagnostics > Play-test checklist) opens a 31-step walk through
-  every live feature, from window placement to combat watch and game actions. Each step says what to do and what you
-  should see. Press Pass, Fail or Skip (with an optional note) and it moves to the next step with no result. Results
-  are kept in `playtest-results.json` in the data folder until you press Start over. The same list is in
-  [PLAYTEST.md](PLAYTEST.md).
+- **Play-test** (Diagnostics > Play-test checklist) opens a 59-step walk through every live feature, from window
+  placement to combat watch and game actions; P37 to P59 cover what was added since the 0.8.7 play-test (Kokoro voice,
+  personality packs, always listening, pre-flight check, power plans, tips, MFD layouts, flight sticks, item value,
+  blueprints). Each step says what to do and what you should see. Press Pass, Fail or Skip (with an optional note) and
+  it moves to the next step still to do. **Show** narrows the list to steps still to do or to the new features only.
+  A step that failed before and has been fixed since is marked RETEST and counts as still to do. Steps marked (voice)
+  show the voice timings Nexus measured while the step was open (time to the first spoken word, and how long
+  transcribing, the AI and speech took) and save them with your result. Results are kept in `playtest-results.json`
+  in the data folder, with the Nexus version, until you press Start over. The same list is in [PLAYTEST.md](PLAYTEST.md).
+- **Export report** in the checklist saves `reports/Nexus-playtest-report-<date>-<time>.md` in the data folder with a
+  copy on your Desktop, and copies it to the clipboard to paste into the project thread. Notes are scrubbed like a bug
+  report (no passphrase, user name, paths or emails).
 - **Report bug** (button, Ctrl+Shift+B, or **Report bug for this step** in the checklist) previews and then saves one
   JSON file. **Save report** writes it to `reports/Nexus-bug-report-<date>-<time>.json` in the data folder with a copy on
   your Windows Desktop, with no file dialog; **Save as…** lets you choose the place. The file holds: app version and platform, the telemetry connection log, about the last two minutes of telemetry samples
