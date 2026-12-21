@@ -34,6 +34,7 @@ The owner reported: landing gear, the sink rate warning and the gear position re
 |---|---|---|
 | P12 | partial | Sink rate warning and gear reminder worked. Altitude callouts and silence once the gear is down were not mentioned. |
 | P15 | partial | Landing gear worked. Asking for self-destruct and then cancelling was not mentioned; test it on 0.9.8 or later. |
+| P29 | partial | "Frame rate seems fine" with Nexus running: an impression, no numbers and no comparison with it disconnected. |
 
 ## 2026-12-21 Windows session on 0.9.0
 
