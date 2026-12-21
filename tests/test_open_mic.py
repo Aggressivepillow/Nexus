@@ -180,6 +180,46 @@ class OpenMicWindowTests(unittest.TestCase):
         w.transcript(json.dumps({'text':'landing gear down','warnings':['low confidence']}))
         self.assertIsNone(w.background_pending)
 
+    def hear(self,text,warnings=(),origin='wake'):
+        w=self.w;w.background_capture=True;w.background_origin=origin;w.open_heard=origin=='wake'
+        w.transcription_generation=w.transcript_gate.generation
+        w.transcript(json.dumps({'text':text,'warnings':list(warnings)}))
+        return w.background_pending
+
+    def test_contracted_question_is_answered(self):
+        # Owner report 2026-12-21: "What's the lore on Stanton?" was heard, then nothing happened.
+        for text in ("What's the lore on Stanton?",'Whats the lore on Stanton?','Tell me about Stanton.','Lore on Stanton.'):
+            self.w.background_pending=None
+            self.assertEqual(self.hear(text),(text,'wake'),text)
+
+    def test_reason_stays_visible_while_listening(self):
+        w=self.w;self.assertIsNone(self.hear('I like pizza'))
+        w.arm_open_listen()
+        self.assertIn('Last heard "I like pizza": not sent',w.voice_status.text())
+
+    def test_unclear_question_asks_back(self):
+        w=self.w
+        with patch.object(w,'ask_to_clarify') as clarify:
+            self.assertIsNone(self.hear("What's the lore on Stanton?",['low token likelihood']))
+        clarify.assert_called_once()
+
+    def test_command_during_the_follow_up_window_is_accepted(self):
+        self.assertEqual(self.hear('Status report.',origin='followup'),('Status report.','wake'))
+
+    def test_paused_listening_says_why(self):
+        w=self.w;w.question.setText('half a question')
+        try:
+            w.conversation_tick();self.assertFalse(w.open_capture);self.assertIn('draft in the question box',w.voice_status.text())
+        finally:w.question.clear()
+
+    def test_background_level_carries_over_quiet_cycles_only(self):
+        w=self.w;w.arm_open_listen();w.recorder.endpointer.feed(tone(open_mic.NO_SPEECH_MS+100,300));floor=w.recorder.endpointer.floor
+        w.finish_recording();self.assertEqual(w.open_floor,floor);self.assertGreater(floor,100)
+        w.arm_open_listen();self.assertEqual(w.recorder.endpointer.floor,floor)
+        w.recorder.endpointer.feed(tone(1200)+quiet(900));self.assertTrue(w.recorder.endpointer.started)   # speech right at the start still counts
+        with patch.object(self.desktop,'Worker'):w.finish_recording()
+        w.voice_worker=None;self.assertIsNone(w.open_floor)
+
     def test_speaking_pauses_a_waiting_microphone(self):
         w=self.w
         w.show();w.arm_open_listen()

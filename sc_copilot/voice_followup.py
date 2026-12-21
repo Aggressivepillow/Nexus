@@ -4,8 +4,8 @@ from .game_input_policy import normalized,background_allowed
 from .intelligence import ship_names
 
 def question_allowed(text,warnings=(),*,assisted=False):
-    phrase=normalized(text)
-    return bool(re.match(r'^(?:what|which|where|when|why|how|is|are|does|do|can|could|should|would)\s',phrase)) and background_allowed(text,warnings,assisted=assisted)
+    from .voice_request import wanted
+    return wanted(text) and background_allowed(text,warnings,assisted=assisted)
 
 def reference(kb,previous,current):
     if not question_allowed(previous) or not question_allowed(current):return None

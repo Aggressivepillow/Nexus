@@ -245,3 +245,5 @@ Version 0.9.0 (PRs 35-64): About / self-test report shows 0.9.0; run the guided 
 0.9.7: After the upgrade a spoken reply should sound clean with no radio effect or click; Settings > Voice > Comms effect shows Off.
 0.9.7: With co-pilot mode listening, run Diagnostics > Run self-test (no microphone warning) and open the loadout editor.
 0.9.8: Without confirming, say 'eject' (only a pending action, then 'cancel action'); 'stop eject' and 'open the cargo' must do nothing.
+0.9.9: In co-pilot mode ask "what's the lore on Stanton"; mumble something else and check the listening line says why it was not sent.
+0.9.9: Ask "when is Invictus" and "nearest repair station": words are spoken, not spelled, no "Lovely", no "the game", and it says exact distance is not available.

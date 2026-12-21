@@ -7,7 +7,7 @@ lexicon uses tags for (punctuation, numbers, "a", "the", "to", "in", "I", proper
 as "read" or "live" take Misaki's default reading.
 
 The g2p_en weights (``checkpoint20.npz``, 3.3 MB) come with the Kokoro download (``kokoro_setup``). Without them
-unknown words are spelled out letter by letter, so nothing is skipped silently. Text is untrusted; output is phonemes.
+unknown words are built from known halves or phonics rules; only acronyms are spelled out. Text is untrusted; output is phonemes.
 """
 import re
 import sys
@@ -36,6 +36,8 @@ LEXICON={
     'genki':'ɡˈɛŋki','douitashimashite':'dOitɑʃimˈɑʃtɛ','arigatou':'ɑɹiɡˈɑtO','kirei':'kˈiɹA','sakura':'sɑkˈuɹɑ',
     'mou':'mˈO','ichido':'iʧˈidO','ehehe':'ˈɛhɛhɛ','ICE':'ˈIs',
     'gomen':'ɡˈOmɛn','callsign':'kˈɔlsˌIn','netrunner':'nˈɛtɹˌʌnəɹ','shh':'ʃ','callouts':'kˈɔlˌWts','fuelled':'fjˈuəld','tidied':'tˈIdid',
+    'Starmap':'stˈɑɹmˌæp','Invictus':'ɪnvˈɪktəs','Luminalia':'lˌumɪnˈAliə','XenoThreat':'zˈinOθɹˌɛt','Xenothreat':'zˈinOθɹˌɛt',
+    'Jumptown':'ʤˈʌmptˌWn','Fortuna':'fɔɹʧˈunə','Coramor':'kˈɔɹəmˌɔɹ','Baijini':'bIʤˈini','Everus':'ˈɛvəɹəs','Tressler':'tɹˈɛsləɹ',
     'UEC':'jˌuˌiˈsi','SCU':'ˌɛssˌiˈju','UEX':'jˌuˌiˈɛks','Mobiglas':'mˈObiɡlˌæs','mobiGlas':'mˈObiɡlˌæs',
 }
 
@@ -85,12 +87,34 @@ def tag_words(text,homograph=None):
 
 
 class Spell:
-    """Last resort for a word nobody knows: say its letters."""
+    """For acronyms and words without a vowel: say the letters."""
     def __init__(self,lexicon):self.lexicon=lexicon
     def __call__(self,token):
         letters=[self.lexicon.golds.get(c.upper()) or self.lexicon.golds.get(c.lower()) for c in token.text if c.isalpha()]
         letters=[p if isinstance(p,str) else (p or {}).get('DEFAULT') for p in letters]
         return (' '.join(p for p in letters if p) or None),1
+
+
+class Sound:
+    """Unknown words without the neural file: known halves ("Jump" + "town"), then phonics rules. Only acronyms are spelled."""
+    def __init__(self,lexicon,spell):self.lexicon=lexicon;self.spell=spell
+    def known(self,word):
+        for words in (self.lexicon.golds,self.lexicon.silvers):
+            ps=words.get(word) or words.get(word.lower())
+            if isinstance(ps,dict):ps=ps.get('DEFAULT')
+            if isinstance(ps,str) and ps:return ps
+        return None
+    def halves(self,word):
+        cuts=[m.start() for m in re.finditer(r'(?<=[a-z])[A-Z]',word)] or sorted(range(3,len(word)-2),key=lambda i:abs(2*i-len(word)))
+        for i in cuts:
+            a,b=self.known(word[:i]),self.known(word[i:])
+            if a and b:return a+b.replace('ˌ','').replace('ˈ','ˌ')
+        return None
+    def __call__(self,token):
+        word=''.join(c for c in token.text if c.isascii() and c.isalpha())[:MAX_WORD]
+        if not word or word.isupper() and len(word)<=4 or not re.search('[aeiouy]',word,re.I):return self.spell(token)
+        from .pronunciations import to_phonemes
+        return (self.halves(word) or to_phonemes(re.sub(r'(?<=[a-z])(?=[A-Z])','-',word)) or None),1
 
 
 class Neural:
@@ -152,8 +176,11 @@ class Phonemizer:
                 self.version=None;self.british=british;self.lexicon=en.Lexicon(british);self.unk=''
                 self.fallback=None
             def tokenize(self,text,tokens,features):
+                # Capitals for emphasis or a heading ("STARMAP") are a word, not an acronym.
+                words=[(w.capitalize() if len(w)>4 and w.isascii() and w.isalpha() and w.isupper() and re.search('[AEIOUY]',w) and w not in self.lexicon.golds else w,t,s)
+                       for w,t,s in tag_words(text,outer.homograph)]
                 return [en.MToken(text=w,tag=t,whitespace=s,_=en.MToken.Underscore(is_head=True,num_flags='',prespace=False))
-                        for w,t,s in tag_words(text,outer.homograph)]
+                        for w,t,s in words]
         self.g2p=G2P()
         for word,ps in LEXICON.items():self.g2p.lexicon.golds[word]=ps
         self.base=dict(self.g2p.lexicon.golds);self.user_key=()
@@ -161,7 +188,7 @@ class Phonemizer:
         if fallback_weights and Path(fallback_weights).is_file():
             try:self.neural=Neural(fallback_weights,spell)
             except (OSError,ValueError,KeyError):self.neural=None
-        self.g2p.fallback=self.neural or spell
+        self.g2p.fallback=self.neural or Sound(self.g2p.lexicon,spell)
     def use_list(self,entries):
         """Apply the player's pronunciation list (pronunciations.load) over the built-in words; {} restores them."""
         from .pronunciations import to_phonemes

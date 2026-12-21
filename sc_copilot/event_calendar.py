@@ -28,7 +28,7 @@ USUAL={
     'Day of the Vara':(r"(?:day of (?:the )?)?vara|halloween",(10,27),(10,27),True,"the UEE's Halloween",''),
     'Intergalactic Aerospace Expo':(r"iae|intergalactic aerospace expo|aerospace expo|the expo|anniversary sale",(11,13),(12,5),False,
         'the big ship expo with free test flights and a free-fly','November 22 to December 5, 2024; November 20 to December 3, 2025; November 13 to 27, 2026'),
-    'Luminalia':(r"luminalia",(12,22),(12,22),True,"the UEE's gift-giving holiday; the game's gift contracts usually run for some weeks around it",''),
+    'Luminalia':(r"luminalia",(12,22),(12,22),True,"the UEE's gift-giving holiday; gift contracts usually run for some weeks around it",''),
 }
 DYNAMIC=(('XenoThreat',r"xeno ?threat"),('Jumptown',r"jump ?town"),('Nine Tails Lockdown',r"nine ?tails lockdown"),('Siege of Orison',r"siege of orison"))
 LIST=re.compile(r"\b(?:what|which|any|are there|is there|when(?:'s| is)?|list|show(?: me)?)\b.{0,30}\b(?:(?:in-?game|seasonal|upcoming|next|current|special) (?:star citizen )?events?|events? (?:are |is )?(?:on|running|coming(?: up)?|happening|live|now|today|this (?:week|month)|next (?:week|month)|calendar)|holidays? (?:coming|now|next)|next holiday)\b|\bevents? calendar\b|\bwhat events are (?:there|on)\b",re.I)

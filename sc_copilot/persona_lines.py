@@ -10,7 +10,7 @@ FLAVOURED=frozenset(('balanced','casual','veteran','immersive','cyberpunk','abat
 CALLSIGN=re.compile(r"[A-Za-z][A-Za-z0-9 '\-]{0,23}")
 NO_AUDIENCE=('This is a private one-to-one session with the player: never address or mention an audience, chat, '
              'viewers, subscribers or a stream.')
-OPENERS={'status':('Here you go.','Checking.','Right.'),'note':('Noted.','Got it.','Logged.'),
+OPENERS={'note':('Noted.','Got it.','Logged.'),
          'clarify':('Sorry,','Hm,','Say again?'),'undo':('My bad.','Reversing that.','Putting it back.')}
 # Action id tokens -> a quip. Says nothing about the result, which arrives later from the game.
 QUIPS=(({'shield','shields'},'Anyone lurking out here is in for a rough day.'),
@@ -62,8 +62,9 @@ class Voice:
         return options[self.count%len(options)]
 
     def wrap(self,text,kind='status'):
-        """Add an opener and maybe the callsign around text; text itself is kept exactly."""
-        if not isinstance(text,str) or not text.strip():return text
+        """Add an opener and maybe the callsign around text; text itself is kept exactly. Answers and status reports
+        (kind 'status') get none: they start with the answer (owner request 2026-12-21)."""
+        if not isinstance(text,str) or not text.strip() or kind=='status':return text
         opener=self._next(kind)
         if not self.flavoured:return text
         name=self.name()

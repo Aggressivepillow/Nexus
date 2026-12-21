@@ -5,7 +5,14 @@ conversations. [`CLAUDE.md`](../CLAUDE.md) holds the rules; this file holds the 
 
 ## Where things stand
 
-- `main` has every pull request through #71 (**0.9.7**, merged 2026-12-21). **0.9.8** (branch claude/safe-destructive-actions):
+- `main` has every pull request through #72 (**0.9.8**, merged 2026-12-21). **0.9.9** (branch claude/voice-reliability) fixes the
+  owner's in-game reports on 0.9.6: `voice_request.wanted` accepts "what's", "tell me about", "lore on" (only "what is" counted
+  before, so the question was dropped silently); every drop keeps its reason in the listening line (`voice_note`) and pauses say
+  why (`show_not_listening`); the learned background carries over quiet cycles; `kokoro_g2p.Sound` says unknown words instead of
+  spelling them when the g2p_en file is missing; answers have no opener ("Lovely, here it is."); `immersion.in_universe` removes
+  "the game" from shown and spoken replies; `service_ask` answers repair stops (telemetry has no position, so no distances);
+  `lore.picks` puts the named article first. Not yet tried with a real microphone or in game.
+- 0.9.8:
   self-destruct, eject, emergency exit and jettison always need "confirm action", also under "never ask", and are matched only by
   whole explicit phrases (`action_intent.EXPLICIT`, tests/test_destructive_actions.py holds the live 190-id list); a verb must
   suit the id (`_fits`), so "lock target" or "stop mining mode" send nothing. 0.9.7 turned the
@@ -33,6 +40,7 @@ conversations. [`CLAUDE.md`](../CLAUDE.md) holds the rules; this file holds the 
 | Date | Decision |
 |---|---|
 | 2026-12-21 | Divide controls into labeled sections and enlarge text and normal-view telemetry tiles for second-monitor use. |
+| 2026-12-21 | Answers start with the answer (no "Lovely") and stay in-universe: no "the game". Setup and errors stay literal. |
 | 2026-12-18 | App renamed to **Nexus**. Keep `AppId`, install dir and the `SC-CoPilot` data dir for upgrades. Personal use only. |
 | 2026-12-18 | Official CIG telemetry API (gRPC `127.0.0.1:2942`, passphrase) read-only, plus game actions the user asks for and then confirms. No automation, loops or timers. |
 | 2026-12-18 | The local model may *propose* one allowed action id from the player's own words; never confirm or send. |
@@ -281,4 +289,5 @@ with `GGML_VK_VISIBLE_DEVICES`. Settings > Hardware has the "AI on its own GPU" 
 | 69 | 0.9.5 missions or trade, trip refuel stops, ship and weapon rankings, station services, claims, contracts by activity; missing item types and inner ship ports downloaded; no guard reloads |
 | 70 | 0.9.6 event calendar, player deals and transfer plans, org operations, base material projects; insurance claim answer corrected |
 | 71 | 0.9.7 comms effect off by default, saved effect switched off once; waiting for speech no longer counts as recording |
-| Pending | 0.9.8 destructive game actions always confirmed and matched only by explicit words |
+| 72 | 0.9.8 destructive game actions always confirmed and matched only by explicit words |
+| Pending | 0.9.9 dropped voice questions, spelled-out words, in-universe answers without openers, repair stops, lore evidence |

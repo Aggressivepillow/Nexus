@@ -115,7 +115,7 @@ class DesktopStreamingTests(unittest.TestCase):
         self.assertEqual(w.persona.currentText(),'military');self.assertEqual(w.kokoro_voice.currentData(),'wingman')
         self.assertEqual(w.comms_effect.currentData(),'off')                # a pack never turns the effect on
         w.comms_effect.setCurrentIndex(w.comms_effect.findData('ship'));w.apply_pack();self.assertEqual(w.comms_effect.currentData(),'radio')
-        self.assertIn(w.voice_lines().wrap('Done.','status'),('Copy. Done.','Affirm. Done.','Roger. Done.'))
+        self.assertIn(w.voice_lines().wrap('Done.','note'),('Copy, logged. Done.','Wilco. Done.','Logged. Done.'))
         w.pack.setCurrentIndex(w.pack.findData('custom'));w.apply_pack()
         self.assertEqual(w.kokoro_voice.currentData(),'wingman')            # Custom keeps what is there
         lines=w.voice_lines();self.assertIs(lines,w.voice_lines())          # rotation state kept between replies
