@@ -785,6 +785,17 @@ Open **Operations → Achievements and sounds** to see progress, preview both ef
 
 Kill tracking is opt-in for each session. Enter your exact character handle, choose the current Game.log, and leave Nexus running. The panel can be closed. Tracking starts at the end of the file and counts new timestamped Actor Death records naming you as killer. It ignores self-kills, unrelated deaths and duplicate events. A game build that omits those records cannot provide kill feedback. Select the file again after rotation. A burst of kills in one poll plays one hit sound. The tracker retains event hashes and counts, with no raw log lines, file path or handle saved. Stop in the panel or enable private mode to end tracking.
 
+### Pull-up and proximity warnings
+
+Since 0.9.10 these run whenever telemetry is connected and Settings > Voice > **Speak advisory alerts** is on; no window has to be open.
+
+- **"Pull up! Pull up!"** near a planet or moon, when you dive at the ground or the ground rises under you and about four seconds are
+  left (2.5 with the gear down at landing speed). It cuts into Nexus's own speech and repeats every four seconds while it lasts.
+- **"Collision warning!"**, or **"Proximity warning"** below 30 m/s such as in a hangar, when the ship's own proximity light turns on.
+
+Star Citizen's telemetry has no distance or direction to walls, ships or asteroids, so that light is the only signal. When it turns
+on, and whether these limits feel right, has not been tested in flight.
+
 ### Flight warnings and incident review
 
 Open **Operations → Flight warnings and incident review**. Test Geiger ticks without a game connection. If official game telemetry is connected (see [Official game telemetry and actions](OFFICIAL-TELEMETRY.md)), click **Use official game telemetry**: no token is needed. Otherwise, for actual readings, run the [SC Telemetry Deck web app](https://github.com/Sokren/sc-telemetry-deck) on the same PC with its game feed working. Use an external **Read** token with character, ship and raw telemetry permissions. Paste it only into the masked field. The app uses GET on the fixed loopback web API, keeps the token in memory for this session and disconnects on close or private mode. Never enter an admin token or game password.
