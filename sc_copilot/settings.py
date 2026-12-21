@@ -15,6 +15,8 @@ DEFAULTS['copilot_on_launch']=True
 DEFAULTS['whisper_auto_download']=True
 # Proactive co-pilot tips (anticipation.py): off, quiet, normal or chatty.
 DEFAULTS['proactive_level']='normal'
+# Owner request 2026-12-21: combat callouts (combat_watch.py) on without ticking anything first.
+DEFAULTS['combat_callouts']=True
 # Tip kinds the player muted with "stop suggesting that" (anticipation.KINDS); "resume tips" clears them.
 DEFAULTS['proactive_muted']=[]
 # Natural local voice and hands-free end of speech (2026-12-20). Kokoro needs its files (Settings > Voice download);

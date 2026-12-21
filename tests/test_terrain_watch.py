@@ -72,6 +72,15 @@ class DesktopTerrainTests(unittest.TestCase):
                     self.assertIn('Flight warning: Pull up!',w.output.toPlainText())
                     w.terrain_watch.reset();w.speak_alerts.setChecked(False);w.terrain_tick();w.terrain_tick()
                     speak.assert_called_once()
+                # Combat callouts are on without ticking anything, and the choice is remembered (Arena Commander report 2026-12-21).
+                self.assertTrue(w.combat_alerts.isChecked());w.speak_alerts.setChecked(True);w.set_combat_callouts(True)
+                shot={'ship_class':'AEGS_Gladius','shield_pct':80,'hull_pct':100,'warning_missile':PROX,'decoy_amount':5}
+                w.live_state.update(shot)
+                with patch.object(w,'speak') as speak:
+                    self.assertTrue(w.combat_tick());speak.assert_called_once_with('Missile warning. 5 flares reported.')
+                    self.assertFalse(w.combat_tick())
+                w.combat_alerts.setChecked(False)
+                self.assertFalse(desktop.load(w.settings_path)['combat_callouts']);self.assertIsNone(w.live_state.combat_tracker)
             finally:w.close();app.processEvents()
 
 

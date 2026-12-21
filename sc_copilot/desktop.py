@@ -238,7 +238,8 @@ class Window(QWidget):
         self.action_bindings=load_bindings()
         self.live_timer=QTimer(self);self.live_timer.setInterval(1000);self.live_timer.timeout.connect(self.refresh_live_status)
         from .terrain_watch import TerrainWatch
-        self.terrain_watch=TerrainWatch()
+        from .combat_watch import Speaker
+        self.terrain_watch=TerrainWatch();self.combat_speaker=Speaker()
         self.terrain_timer=QTimer(self);self.terrain_timer.setInterval(250);self.terrain_timer.timeout.connect(self.terrain_tick)
         self.worker = None;self.job_label=None;self.queued_question=None
         from .resource_monitor import SessionMonitor
@@ -464,7 +465,7 @@ class Window(QWidget):
         self.fuel_alerts=QCheckBox('Experimental low-fuel alerts (session only)');self.fuel_alerts.setChecked(False);ol.addWidget(self.fuel_alerts)
         self.engineering_alerts=QCheckBox('Experimental engineering warning alerts (session only)');self.engineering_alerts.setChecked(False);ol.addWidget(self.engineering_alerts)
         self.survival_alerts=QCheckBox('Experimental atmosphere warning alerts (session only)');self.survival_alerts.setChecked(False);ol.addWidget(self.survival_alerts)
-        self.combat_alerts=QCheckBox('Combat watch: missile and shield-face callouts, engagement end, after-action (session only)');self.combat_alerts.setChecked(False);ol.addWidget(self.combat_alerts)
+        self.combat_alerts=QCheckBox('Combat watch: spoken missile, shield, hull and cooling callouts, power advice, after-action');self.combat_alerts.setChecked(settings['combat_callouts']);self.combat_alerts.toggled.connect(self.set_combat_callouts);ol.addWidget(self.combat_alerts)
         self.travel_alerts=QCheckBox('Travel watch: quantum fuel per jump and range, armistice and CrimeStat changes, your threat reports on arrival (session only)');self.travel_alerts.setChecked(False);ol.addWidget(self.travel_alerts)
         ol.section('Seat and gameplay events',ResponsiveActions())
         self.gameplay_events=QCheckBox('Track seat and gameplay events for this session');self.gameplay_events.setChecked(False);ol.addWidget(self.gameplay_events)
@@ -1709,7 +1710,7 @@ class Window(QWidget):
             self.tabs.setCurrentIndex(0); self.run_job(lambda:replay_file(path))
     def set_live_options(self,editable):
         # Alert choices configure the session's trackers, so they are fixed while connected.
-        for box in (self.live_record,self.condition_alerts,self.fuel_alerts,self.engineering_alerts,self.survival_alerts,self.combat_alerts,self.travel_alerts,self.gameplay_events):box.setEnabled(editable)
+        for box in (self.live_record,self.condition_alerts,self.fuel_alerts,self.engineering_alerts,self.survival_alerts,self.travel_alerts,self.gameplay_events):box.setEnabled(editable)
 
     def ask_telemetry_passphrase(self,reason=''):
         from .official_telemetry import valid_passphrase
@@ -2301,21 +2302,41 @@ class Window(QWidget):
             for _,message in engineering_notices:self.output.appendPlainText('Engineering notice: '+message)
             survival_notices=self.live_state.drain_survival_notices()
             for message in survival_notices:self.output.appendPlainText('Survival notice: '+message)
-            combat_notices=self.live_state.drain_combat_notices()
-            for _,message in combat_notices:self.output.appendPlainText('Combat watch: '+message)
+            combat=self.combat_tick()
             travel_notices=self.travel_notices()
             from .notice_priority import rank_voice,URGENT
-            ranked=rank_voice(combat=combat_notices,travel=travel_notices,survival=survival_notices,engineering=engineering_notices,
+            ranked=rank_voice(travel=travel_notices,survival=survival_notices,engineering=engineering_notices,
                               fuel=fuel_notices,assessment=assessment,events=events)
+            if combat:ranked=None   # a combat callout just started; other notices stay on screen
             if ranked and self.can_speak_notice(urgent=ranked[0]<=URGENT):self.speak(ranked[1])
-            self.proactive_tick(speak=not ranked)
+            self.proactive_tick(speak=not ranked and not combat)
         self.live_status.setText('Stopping experimental telemetry…' if self.live_stop.is_set() else self.live_state.describe());self.update_glance()
+
+    def set_combat_callouts(self,on):
+        """Remember the choice right away and apply it to the running telemetry session."""
+        from .settings import load,save
+        self.live_state.set_combat(on)
+        try:
+            current=load(self.settings_path);current['combat_callouts']=on;save(self.settings_path,current)
+        except OSError as exc:self.output.appendPlainText('Could not save the combat watch choice ('+type(exc).__name__+').')
+
+    def combat_tick(self):
+        """Show new combat notices and say the most serious fresh one. True when one was spoken."""
+        now=time.monotonic();notices=self.live_state.drain_combat_notices()
+        for _,message in notices:self.output.appendPlainText('Combat watch: '+message)
+        self.combat_speaker.add(notices,now)
+        if self.closing or not self.speak_alerts.isChecked() or self.capturing() or self.voice_worker is not None or self.action_gate.pending is not None:return False
+        talking=self.speech.state()!=QProcess.ProcessState.NotRunning or bool(self.neural and self.neural.active or self.kokoro is not None and self.kokoro.active)
+        message=self.combat_speaker.next(now,talking=talking)
+        if message is None:return False
+        self.speak(message);return True
 
     def terrain_tick(self):
         """Pull-up and collision callouts, four times a second. They cut into Nexus's own speech and skip the notice cooldown,
         because three seconds later they are useless; they never cut into the player's own words."""
         _,values,fresh=self.live_state.snapshot()
         message=self.terrain_watch.update(values if fresh else {},time.monotonic())
+        if message is None and not self.closing:self.combat_tick()
         if message is None or self.closing:return
         self.output.appendPlainText('Flight warning: '+message)
         window=getattr(self,'flight_watch',None)
@@ -3095,7 +3116,7 @@ class Window(QWidget):
             validate_configuration(self.gpu_adapter.text().strip(),self.gpu_bound.isChecked(),self.resource_fields['vram_total'].value(),self.resource_fields['vram_reserve'].value())
             from .game_input_policy import validate_mappings
             command_keys=validate_mappings({phrase:field.text() for phrase,field in self.voice_command_keys.items()},strict=True)
-            save(self.settings_path,dict(ai_gpu_default_applied=True,voice_command_keys=command_keys,model=self.model.text().strip(),whisper_path=self.whisper_path.text().strip(),voice=self.voice.text().strip(),wake_phrase=self.wake_phrase.text().strip(),wake_copilot_applied=True,listen_mode=self.listen_mode.currentData() or 'always',telemetry_on_launch=self.telemetry_launch.isChecked(),rate=self.rate.value(),volume=self.volume.value(),speak_replies=self.speak_replies.isChecked(),speak_alerts=self.speak_alerts.isChecked(),proactive_level=self.proactive_level.currentData(),proactive_muted=sorted(self.anticipator.muted),copilot_on_launch=self.copilot_on_launch.isChecked(),action_confirm=self.action_confirm.currentData(),whisper_auto_download=self.whisper_auto.isChecked(),alerts=self.alerts.isChecked(),overlay_opacity=self.legacy_overlay_opacity,ui_font_size=self.ui_font_size.value(),piper_executable=self.piper_executable.text(),piper_model=self.piper_model.text(),kokoro_enabled=self.kokoro_enabled.isChecked(),kokoro_voice=self.kokoro_voice.currentData() or 'nexus_signature',kokoro_emma_applied=True,kokoro_signature_applied=True,comms_effect=self.comms_effect.currentData() or 'off',comms_off_applied=True,endpoint_ms=self.endpoint_value(),**{'piper_'+name:field.text() for name,field in self.piper_personas.items()}))
+            save(self.settings_path,dict(ai_gpu_default_applied=True,voice_command_keys=command_keys,model=self.model.text().strip(),whisper_path=self.whisper_path.text().strip(),voice=self.voice.text().strip(),wake_phrase=self.wake_phrase.text().strip(),wake_copilot_applied=True,listen_mode=self.listen_mode.currentData() or 'always',telemetry_on_launch=self.telemetry_launch.isChecked(),rate=self.rate.value(),volume=self.volume.value(),speak_replies=self.speak_replies.isChecked(),speak_alerts=self.speak_alerts.isChecked(),combat_callouts=self.combat_alerts.isChecked(),proactive_level=self.proactive_level.currentData(),proactive_muted=sorted(self.anticipator.muted),copilot_on_launch=self.copilot_on_launch.isChecked(),action_confirm=self.action_confirm.currentData(),whisper_auto_download=self.whisper_auto.isChecked(),alerts=self.alerts.isChecked(),overlay_opacity=self.legacy_overlay_opacity,ui_font_size=self.ui_font_size.value(),piper_executable=self.piper_executable.text(),piper_model=self.piper_model.text(),kokoro_enabled=self.kokoro_enabled.isChecked(),kokoro_voice=self.kokoro_voice.currentData() or 'nexus_signature',kokoro_emma_applied=True,kokoro_signature_applied=True,comms_effect=self.comms_effect.currentData() or 'off',comms_off_applied=True,endpoint_ms=self.endpoint_value(),**{'piper_'+name:field.text() for name,field in self.piper_personas.items()}))
             preferences(self.kb,'callsign',self.callsign.text().strip());preferences(self.kb,'pack',self.pack.currentData() or 'custom')
             preferences(self.kb,'home',self.home_location.text().strip());preferences(self.kb,'banter',self.banter.currentData() or 'some')
             preferences(self.kb,'persona',self.persona.currentText()); preferences(self.kb,'performance',self.performance.currentText()); preferences(self.kb,'tools','on' if self.model_tools.isChecked() else 'off'); preferences(self.kb,'memory','on' if self.older_memory.isChecked() else 'off')
