@@ -13,7 +13,7 @@ Live in-game results, one row per step in [`PLAYTEST.md`](PLAYTEST.md). Fill thi
 |---|---|---|
 | P04 | fail | The player heard Kokoro stop during the ten-tip Gladius answer, then reported speech again. The final answer could restart playback. Retest on 0.9.1. |
 | P13 | fail | Player requested larger tiles as well as larger controls. Recheck the normal view on 0.9.2. |
-| P33 | partial | Starter cargo question finished with numbered sources by 7 s. It recommended a Liberator using a lore entry and unrelated missions. Repeat in flight. |
+| P33 | partial | Starter cargo question finished with numbered sources by 7 s. It recommended a Liberator using a lore entry and unrelated missions. Fixed in 0.9.3 (pending re-test); repeat outside and in flight. |
 | P43 | pass | Draft visible and Kokoro reporting playback by 3.7 s, before the final sourced text. |
 | P46 | pass | Omnisky III Cannon listed Tactical Strike Group Needed as guaranteed in the local 4.10.3 snapshot. Live drop unverified. |
 | P47 | partial | No terminal price for P4-AR Rifle. Quantanium and Cutlass Black still pending. |

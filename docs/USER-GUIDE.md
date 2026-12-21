@@ -834,3 +834,13 @@ The last two seat changes appear in **Seat and gameplay events**. Press Review a
 
 Under **Settings > General > Display and text size**, choose 13 to 22 pixels and press **Save settings**.
 Normal-view telemetry tiles grow with window width. New profiles start at 19 pixels. Existing profiles keep their saved size.
+
+## Asking for a starter or cargo ship
+
+Ask **what is a good starter ship for cargo**, **what is the best cargo ship** or **best starter ship for mining**.
+Nexus ranks the ship records saved on this PC and gives the local AI up to four of them as numbered sources, with cargo,
+role, minimum crew, pledge price and the reported in-game price when one is recorded. Only flight-ready ships with a
+quantum drive count. A starter is a ship the Wiki labels Starter, or one with a pledge price up to $65.
+
+Prices and stats come from community records and can lag the live patch. Tested with real Wiki records and a stand-in
+model, not yet with Ollama or in the game.
