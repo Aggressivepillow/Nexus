@@ -65,7 +65,7 @@ class SessionMemory:
     ship:str|None=None
     goal:str|None=None
     misheard:int=0
-    pending:tuple|None=None                      # ('clarify'|'fleet'|'slot', value, created)
+    pending:tuple|None=None                      # ('clarify'|'fleet'|'slot'|'power', value, created)
 
     # Pending one-turn questions ------------------------------------------------------------------------------
     def ask(self,kind,value):self.pending=(kind,value,self.clock())

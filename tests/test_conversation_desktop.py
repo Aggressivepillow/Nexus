@@ -63,6 +63,26 @@ class ConversationDesktopTests(unittest.TestCase):
         self.assertTrue(spoken.call_args[0][0].startswith('Sending toggle scm mode and power toggle shields'))
         self.assertEqual([name for _, name, _ in w.session_memory.actions], ['v_toggle_scm_mode', 'v_power_toggle_shields'])
 
+    def test_power_plan_by_voice_and_yes_to_a_power_tip(self):
+        from sc_copilot.official_telemetry import Action
+        w = self.w
+        w.action_catalog = w.action_catalog + tuple(Action(n, 'c', False) for n in (
+            'v_power_set_weapons_on', 'v_power_set_weapons_off', 'v_master_mode_set_scm'))
+        values = {'landed': False, 'master_mode': 'VEHICLE_MASTER_MODE_NAVIGATION', 'power_weapons': False,
+                  'power_shield_generators': True}
+        with patch.object(w.live_state, 'snapshot', return_value=('Receiving frames', values, True)), patch.object(w, 'speak'):
+            w.submit_background_voice('combat power', origin='wake')
+            self.wait_for_actions()
+            self.assertEqual(self.sent, ['v_master_mode_set_scm', 'v_power_set_weapons_on'])
+            # A travel tip is shown; "yes" within 30 s runs the plan, nothing is sent before that.
+            values.update(master_mode='VEHICLE_MASTER_MODE_NAVIGATION', power_weapons=True, qt_state='aligning')
+            self.sent.clear(); w.anticipator.level = 'normal'
+            w.proactive_tick(speak=False)
+            self.assertIn('Say yes', w.output.toPlainText()); self.assertEqual(self.sent, [])
+            w.submit_background_voice('yes', origin='wake')
+            self.wait_for_actions()
+        self.assertEqual(self.sent, ['v_power_set_weapons_off'])
+
     def test_self_destruct_never_rides_in_a_chain(self):
         w = self.w
         reply = w.send_chain([a for a in w.action_catalog if a.name in ('v_lights', 'v_self_destruct')], 'voice')

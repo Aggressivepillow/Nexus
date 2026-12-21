@@ -1871,6 +1871,7 @@ class Window(QWidget):
         if kind=='reply':return value,None
         if kind=='redo':return None,value
         if kind=='actions':return self.send_chain(value,origin),None
+        if kind=='power':return self.run_power_plan(value,origin),None
         if kind=='undo':
             reply=self.propose_chat_action(value,origin)
             return self.voice_lines().wrap(reply,'undo'),None
@@ -1921,6 +1922,17 @@ class Window(QWidget):
         self.start_action_worker(work,switch=False)
         skipped=len(actions)-len(proposals)
         return self.voice_lines().chain_sent([p.action for p in proposals])+(f' {skipped} more held back by the rate limit.' if skipped else '')
+
+    def run_power_plan(self,plan,origin):
+        """A power plan the player named or said yes to (power_plans.py): only the steps not already in place, from the
+        game's own action list, through send_chain (rate limits, all or nothing). Started by the player's words only."""
+        from .power_plans import resolve,summary,LABELS
+        _,values,fresh=self.live_state.snapshot()
+        if not self.action_catalog:return 'Nexus has no game action list yet. Connect telemetry with Game Telemetry Actions on. Nothing sent.'
+        actions,done,missing=resolve(plan,values if fresh else {},self.action_catalog)
+        if not actions:return summary(plan,actions,done,missing)
+        reply=self.send_chain(actions,origin)
+        return f'{LABELS[plan].capitalize()} power: '+reply+summary(plan,actions,done,missing)
 
     def propose_chat_action(self,action,origin):
         try:proposal=self.action_gate.propose(action,origin=origin)
@@ -2081,10 +2093,12 @@ class Window(QWidget):
         goal=None if self.private_conversation.isChecked() else self.session_memory.goal
         for tip in self.anticipator.update(values,now,rate=self.live_state.quantum_rate(values.get('ship_class')),goal=goal):
             self.output.appendPlainText('Co-pilot tip: '+tip.message);self.anticipator.shown(tip,now)
+            if tip.plan and not self.session_memory.expects():self.session_memory.ask('power',tip.plan)   # "yes" runs it.
         tip=self.anticipator.ready(now) if speak else None
         # Never talk over a game action that is waiting for the player's confirmation.
         if tip is not None and self.action_gate.pending is None and self.can_speak_notice(urgent=tip.safety):
             self.anticipator.spoken(tip,now);self.speak(tip.message)
+            if tip.plan and (not self.session_memory.expects() or self.session_memory.pending[0]=='power'):self.session_memory.ask('power',tip.plan)
 
     def stop_live_telemetry(self):
         if self.live_stop is not None:self.live_stop.set()

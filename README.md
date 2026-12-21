@@ -61,6 +61,11 @@ for conversation (no paid AI API), and deterministic offline advisors that work 
   are allowed too, with the same confirmation; never automated.
 - **AI on a second GPU:** Settings > Hardware > **AI runs on its own GPU** keeps the model loaded and stops RAM/CPU
   protection from shrinking it while you play. See [Running the AI on a second GPU](docs/USER-GUIDE.md#running-the-ai-on-a-second-gpu).
+- **Power plans:** say "travel power", "combat power", "stealth power" or "mining power" and Nexus sends only the
+  steps not already in place (weapons off; SCM, weapons and shields on; stealth mode and weapons off; weapons off for
+  the mining or salvage tool), from the game's own action list. Power tips suggest one when it fits (weapons still
+  powered in quantum, weapons off after dropping into SCM, taking fire with weapons or shields off); say "yes" within
+  30 seconds to run it. Nothing changes without your word. Not yet tried in game.
 - **Proactive co-pilot tips:** with official telemetry connected, Nexus speaks short heads-ups before things happen:
   about 20 seconds before quantum arrival (with a nudge if you're still in NAV or shields are low), landing gear still
   down while spooling, each contract objective done and what's next, 10 and 3 minutes left on a contract, and a refuel

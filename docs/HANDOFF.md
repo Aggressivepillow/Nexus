@@ -43,6 +43,12 @@ with `GGML_VK_VISIBLE_DEVICES`. Settings > Hardware has the "AI on its own GPU" 
     power groups, H2/QT fuel (<25 % flagged), hull (<90 %), shields, warning lights, gear (up while landed flagged), lights,
     issues first. "are my doors locked", "is my gear down", "are the lights on" answer one item. Mission preflights and the
     player-confirmed checklist stay in `ship_preflight`; without a live frame "run preflight" falls through to that review.
+000. **Casual item value questions (owner request 2026-12-20, branch `claude/item-value-questions`, not yet live-tested).**
+    `item_value.py` answers "can I sell this?", "what's a P4-AR worth?", "where can I sell Quantanium?" (typed, or after
+    the wake word as a read-only voice shortcut via `copilot_voice.route`) from local data only: `uex_prices` stored in
+    Wiki item and ship records (newest patch only), and the commodity `market_cache` filled by knowledge sync. "It"/"this"
+    reuses the last item for 5 minutes (memory only); with none, Nexus asks for the name (telemetry has no held item).
+    Also `/item-value` and `/item-sell`. Item sell prices are sparse in UEX data; Wiki data can lag the live patch.
 000. **Public-release prep (2026-12-20, branch `claude/release-licence-audit`).** `scripts/licence_audit.py` audits the
     bundled dependency closure and writes `licenses/THIRD-PARTY-NOTICES.txt` (Windows build runs it before PyInstaller;
     `--strict` is the public-release gate; the Windows build runs it). Kokoro no longer uses kokoro-onnx/phonemizer/espeak-ng
@@ -55,6 +61,12 @@ with `GGML_VK_VISIBLE_DEVICES`. Settings > Hardware has the "AI on its own GPU" 
     a real support/privacy contact (now GitHub issues). Details in [`THIRD-PARTY-LICENCES.md`](THIRD-PARTY-LICENCES.md).
     Windows build and installer passed on PR 51 (not installed on real hardware).
 000. **Faster answers (owner request 2026-12-20, branch `claude/faster-chat-answers`).** Measured on the owner's PC (Ollama 0.40.25, qwen2.5:14b, Light, `scripts/measure_chat_latency.ps1`): Ollama loads a model warmed with no options at ctx 8192, so the first 4096-context chat reloaded it (~9.8 s of the 14 s); any later num_ctx switch reloads again. With a steady context a 725-token prompt takes 1.4 to 2.2 s fresh, ~30 ms when repeated, and replies stream at ~29 tok/s. Fixes: `lifecycle(num_ctx=)` for `warm_model` and the Diagnostics load button, the self-test load uses the chat context, `action_intent.model_pick` keeps the answer's context, `sprint.model_evidence` caps planning at `PLAN_PREDICT` (160). Typed replies stream into `BoundedOutput` (`beginLive`/`appendLive`/`endLive`, negative `live_token`) and, with Speak replies + Kokoro, into the same `SentenceStream` path as voice (`Window.typed_speech_stream`). Written replies get `core.WRITTEN_LEAD` (answer first). Self-test now reports first-words time and load/prompt/writing split. Still possible: the Resource guard (adaptive) can switch profiles and so context sizes, which reloads the model.
+000. **Power plans (owner request 2026-12-21, not yet live-tested).** `power_plans.py`: travel, combat, stealth and
+    mining plans by voice ("combat power"), plus power tips in `anticipation.py` (weapons powered in quantum, weapons off
+    after dropping to SCM, taking fire with weapons/shields off). "Yes" within 30 s runs the tip's plan via
+    `Window.run_power_plan` -> `send_chain`; nothing applies automatically (CIG no-automation). See
+    [`PROACTIVE-TIPS.md`](PROACTIVE-TIPS.md). Live check: spool quantum with weapons on, say yes; check `/actions` lists
+    `v_power_set_shields_on`/`v_master_mode_set_scm`.
 000. **Proactive tips phase 2 (owner request 2026-12-20, not yet live-tested).** `anticipation.py` adds landing approach
     callouts (gear up, sink rate, fast; units from SDK proto comments, unmeasured), an idle nudge after 15 quiet minutes,
     reputation check-ins (`reputation.py`, player-stated ranks saved in `reputation.json`, none in private mode) and
