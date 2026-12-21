@@ -17,6 +17,8 @@ DEFAULTS['whisper_auto_download']=True
 DEFAULTS['proactive_level']='normal'
 # Owner request 2026-12-21: combat callouts (combat_watch.py) on without ticking anything first.
 DEFAULTS['combat_callouts']=True
+# Owner request 2026-12-21: dogfighting tips for a new pilot (combat_coach.py), with their own switch.
+DEFAULTS['combat_coach']=True
 # Tip kinds the player muted with "stop suggesting that" (anticipation.KINDS); "resume tips" clears them.
 DEFAULTS['proactive_muted']=[]
 # Natural local voice and hands-free end of speech (2026-12-20). Kokoro needs its files (Settings > Voice download);

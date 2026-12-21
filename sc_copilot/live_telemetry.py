@@ -64,6 +64,8 @@ def project(frame):
     values.update(project_situation(frame,present))
     from .live_displays import project as project_displays
     values.update(project_displays(frame,present))
+    from .combat_coach import project as project_coach
+    values.update(project_coach(frame,present))
     return values
 
 

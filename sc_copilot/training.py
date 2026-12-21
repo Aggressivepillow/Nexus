@@ -33,6 +33,9 @@ HELP='/training topic; /train-ship name; /keybinds; /keybind-set action | key; /
 
 
 def command(kb,verb,args):
+    from .combat_coach import command as coach_command
+    coached=coach_command(verb,args)
+    if coached is not None:return coached
     if verb=='/training':
         if not args: return 'Training topics: '+', '.join(GUIDES)
         if len(args)!=1 or args[0].casefold() not in GUIDES: raise ValueError('Choose a topic from /training.')

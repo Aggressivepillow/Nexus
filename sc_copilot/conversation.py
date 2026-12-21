@@ -59,7 +59,8 @@ def kind(memory,text,catalog=()):
     if memory.expects() and (plain in YES or plain in NO or phrase in YES or phrase in NO or spelled(text) or memory.pending[0]=='slot'):return 'reply'
     if catalog and parts(text) is not None:return 'multi'
     if UNDO.match(phrase):return 'undo'
-    if tip_request(text):return 'tips'
+    from .combat_coach import switch as coach_switch
+    if tip_request(text) or coach_switch(text) is not None:return 'tips'
     from .power_plans import request as power_request
     if power_request(text):return 'power'
     if GOODNIGHT.match(phrase):return 'recap'
