@@ -37,10 +37,16 @@ def friendly(action):
 
 class Voice:
     """Per-session phrasing. Rotates openers instead of random choice so tests are deterministic and repeats are rare."""
-    def __init__(self,style='balanced',callsign='',pack=''):
+    def __init__(self,style='balanced',callsign='',pack='',banter='off',home=''):
         from .personality_packs import get
+        from .banter import LEVELS,valid_home
         self.style=style if isinstance(style,str) else 'balanced';self.callsign=callsign if valid_callsign(callsign) else '';self.count=0
         self.pack=get(pack);self.pack_key=pack if isinstance(pack,str) else ''
+        self.banter=banter if banter in LEVELS else 'off';self.home=home.strip() if valid_home(home) else ''
+        self.actions=0;self.remarks=0;self.jokes=0
+
+    @property
+    def sarcasm(self):return self.pack.sarcasm if self.pack else 0
 
     @property
     def flavoured(self):return self.pack is not None or self.style in FLAVOURED
@@ -75,7 +81,17 @@ class Voice:
         if not self.flavoured:return line
         quip=next((q for words,q in ((self.pack.quips if self.pack else ()) or QUIPS) if words&tokens),'')
         name=self.name()
-        return (line[:-1]+name+'.' if name else line)+(' '+quip if quip else '')
+        line=(line[:-1]+name+'.' if name else line)+(' '+quip if quip else '')
+        from .banter import remark_due
+        self.actions+=1
+        if self.pack and self.pack.remarks and remark_due(self.banter,self.actions,action):
+            line+=' '+self.pack.remarks[self.remarks%len(self.pack.remarks)];self.remarks+=1
+        return line
+
+    def joke(self):
+        from .banter import joke
+        self.jokes+=1
+        return joke(self.pack_key,self.jokes-1)
 
     def chain_sent(self,actions):
         from .action_speech import say_all
@@ -96,4 +112,5 @@ class Voice:
         rule=NO_AUDIENCE
         if self.pack:rule+=' Character: '+self.pack.tone
         if self.callsign.strip():rule+=' The player\'s callsign is '+self.callsign.strip()+'; use it now and then, not in every reply.'
-        return rule
+        from .banter import prompt_rule
+        return rule+prompt_rule(self.banter,self.sarcasm,self.home)

@@ -587,6 +587,10 @@ class Window(QWidget):
         pack_try=QPushButton('Hear this pack');pack_try.clicked.connect(self.pack_sample);form.addRow(pack_try)
         self.persona=PageComboBox(); self.persona.addItems(list(PERSONAS)); self.persona.setCurrentText(profile.get('persona','balanced')); form.addRow('Personality',self.persona)
         self.callsign=QLineEdit(profile.get('callsign',''));self.callsign.setMaxLength(24);self.callsign.setPlaceholderText('Optional, for example Vega');form.addRow('Your callsign (Nexus uses it now and then)',self.callsign)
+        self.home_location=QLineEdit(profile.get('home',''));self.home_location.setMaxLength(48);self.home_location.setPlaceholderText('Optional, for example Area18 or say "my home is Area18"');form.addRow('Home location',self.home_location)
+        self.banter=PageComboBox()
+        for label,value in (('Off: no jokes unless you ask','off'),('Sometimes (default)','some'),('Lots: jokes and teasing','lots')):self.banter.addItem(label,value)
+        self.banter.setCurrentIndex(max(0,self.banter.findData(profile.get('banter','some'))));form.addRow('Banter and jokes',self.banter)
         self.verbosity_fields={}
         for key,title in [('verbosity','Written AI verbosity'),('speech_verbosity','Spoken reply verbosity')]:
             field=PageComboBox();field.addItems(['low','medium','high']);field.setCurrentText(profile.get(key,'medium'))
@@ -1836,8 +1840,10 @@ class Window(QWidget):
         """Personality phrasing for deterministic replies, following the Personality and callsign settings."""
         from .persona_lines import Voice
         style=self.persona.currentText();callsign=self.callsign.text().strip();pack=self.pack.currentData() or ''
-        if self.voice_lines_state is None or (self.voice_lines_state.style,self.voice_lines_state.callsign,self.voice_lines_state.pack_key)!=(style,callsign,pack):
-            self.voice_lines_state=Voice(style,callsign,pack)
+        banter=self.banter.currentData() or 'some';home=self.home_location.text().strip()
+        state=self.voice_lines_state
+        if state is None or (state.style,state.callsign,state.pack_key,state.banter,state.home)!=(style,callsign,pack,banter,home):
+            self.voice_lines_state=Voice(style,callsign,pack,banter,home)
         return self.voice_lines_state
 
     def conversation_words(self):
@@ -1872,6 +1878,30 @@ class Window(QWidget):
             return 'Done. I\'ve forgotten the ranks you told me.' if self.reputation.forget() else 'I couldn\'t delete the saved ranks file.'
         return None
 
+    def banter_command(self,text):
+        """Jokes on request, home location ("my home is Area18", "where is home") and easter eggs. Reply or None."""
+        from .banter import JOKE,phrase,home_request,egg,valid_home
+        lines=self.voice_lines()
+        if JOKE.fullmatch(phrase(text)):return lines.joke()
+        request=home_request(text)
+        if request is not None:
+            kind,place=request;home=self.home_location.text().strip()
+            if kind=='set':
+                if not place or not valid_home(place):return 'I couldn\'t use that as a home location. Try a place name, for example: my home is Area18.'
+                if self.private_conversation.isChecked():return 'Private mode is on, so I won\'t save your home location.'
+                try:preferences(self.kb,'home',place)
+                except (ValueError,sqlite3.Error) as exc:return 'I couldn\'t save that ('+type(exc).__name__+').'
+                self.home_location.setText(place);return lines.wrap(f'Home is {place}. I\'ll remember that.','note')
+            if kind=='forget':
+                try:preferences(self.kb,'home','')
+                except (ValueError,sqlite3.Error) as exc:return 'I couldn\'t change that ('+type(exc).__name__+').'
+                self.home_location.clear();return 'Done. I\'ve forgotten your home location.'
+            if not home:return 'You haven\'t told me where home is yet. Say, for example: my home is Area18.'
+            if kind=='ask':return f'Home is {home}.'
+            return f'Home is {home}. Pick it in your starmap and I\'ll keep you company on the way.'
+        if lines.banter!='off':return egg(text,lines.sarcasm)
+        return None
+
     def save_muted_tips(self):
         try:
             current=load(self.settings_path);current['proactive_muted']=sorted(self.anticipator.muted);save(self.settings_path,current)
@@ -1889,6 +1919,8 @@ class Window(QWidget):
         self.anticipator.activity(time.monotonic())
         reply=self.tip_command(text)
         if reply is not None:return self.voice_lines().wrap(reply,'note'),None
+        reply=self.banter_command(text)
+        if reply is not None:return reply,None
         before=dict(self.session_memory.ranks)
         result=handle(self.session_memory,text,kb=self.kb,catalog=self.action_catalog,words=self.conversation_words(),
                       voice=self.voice_lines(),private=self.private_conversation.isChecked(),profile_ship=preferences(self.kb).get('ship') or None)
@@ -2829,6 +2861,7 @@ class Window(QWidget):
             command_keys=validate_mappings({phrase:field.text() for phrase,field in self.voice_command_keys.items()},strict=True)
             save(self.settings_path,dict(ai_gpu_default_applied=True,voice_command_keys=command_keys,model=self.model.text().strip(),whisper_path=self.whisper_path.text().strip(),voice=self.voice.text().strip(),wake_phrase=self.wake_phrase.text().strip(),wake_copilot_applied=True,telemetry_on_launch=self.telemetry_launch.isChecked(),rate=self.rate.value(),volume=self.volume.value(),speak_replies=self.speak_replies.isChecked(),speak_alerts=self.speak_alerts.isChecked(),proactive_level=self.proactive_level.currentData(),proactive_muted=sorted(self.anticipator.muted),copilot_on_launch=self.copilot_on_launch.isChecked(),action_confirm=self.action_confirm.currentData(),whisper_auto_download=self.whisper_auto.isChecked(),alerts=self.alerts.isChecked(),overlay_opacity=self.legacy_overlay_opacity,ui_font_size=self.ui_font_size.value(),piper_executable=self.piper_executable.text(),piper_model=self.piper_model.text(),kokoro_enabled=self.kokoro_enabled.isChecked(),kokoro_voice=self.kokoro_voice.currentData() or 'nexus_signature',kokoro_emma_applied=True,kokoro_signature_applied=True,comms_effect=self.comms_effect.currentData() or 'off',endpoint_ms=self.endpoint_value(),**{'piper_'+name:field.text() for name,field in self.piper_personas.items()}))
             preferences(self.kb,'callsign',self.callsign.text().strip());preferences(self.kb,'pack',self.pack.currentData() or 'custom')
+            preferences(self.kb,'home',self.home_location.text().strip());preferences(self.kb,'banter',self.banter.currentData() or 'some')
             preferences(self.kb,'persona',self.persona.currentText()); preferences(self.kb,'performance',self.performance.currentText()); preferences(self.kb,'tools','on' if self.model_tools.isChecked() else 'off'); preferences(self.kb,'memory','on' if self.older_memory.isChecked() else 'off')
             for key,field in self.verbosity_fields.items():preferences(self.kb,key,field.currentText())
             for key,value in self.inference_preferences().items():preferences(self.kb,key,value)

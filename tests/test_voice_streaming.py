@@ -9,6 +9,7 @@ import tempfile
 import threading
 import time
 import unittest
+from sc_copilot.intelligence import preferences
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
@@ -125,6 +126,27 @@ class DesktopStreamingTests(unittest.TestCase):
              patch('sc_copilot.kokoro_qt.KokoroPlayback') as playback:
             w.kokoro=None;w.kokoro_playback()
         self.assertEqual(playback.return_value.configure.call_args.args[3:],('wingman','helmet'))
+
+    def test_banter_jokes_home_and_easter_eggs(self):
+        w=self.w;w.private_conversation.setChecked(False)
+        reply,redo=w.conversation_command('tell me a joke','voice')
+        self.assertIsNone(redo);self.assertTrue(reply.startswith("Here's one.") or reply.split('.')[0] in ('Right then','On it'),reply)
+        self.assertNotEqual(w.conversation_command('another joke','voice')[0],reply)
+        self.assertEqual(w.conversation_command('where is home','voice')[0][:24],"You haven't told me wher")
+        self.assertIn('Home is Area18',w.conversation_command('my home is Area18','voice')[0])
+        self.assertEqual(w.home_location.text(),'Area18');self.assertEqual(preferences(w.kb)['home'],'Area18')
+        self.assertEqual(w.conversation_command('where is my home','voice')[0],'Home is Area18.')
+        self.assertIn('Area18',w.conversation_command('take me home','voice')[0])
+        self.assertIn('Area18',w.voice_lines().prompt_rule())
+        self.assertIn('spreadsheet',w.conversation_command('are you sentient','voice')[0])
+        w.pack.setCurrentIndex(w.pack.findData('rook'))
+        self.assertIn('sleep schedule',w.conversation_command('are you alive','voice')[0])   # sarcastic pack
+        w.banter.setCurrentIndex(w.banter.findData('off'))
+        self.assertIsNone(w.conversation_command('are you alive','voice')[0])               # eggs off, joke still on request
+        self.assertIsNotNone(w.conversation_command('tell me a joke','voice')[0])
+        w.conversation_command('forget my home','voice');self.assertEqual(w.home_location.text(),'')
+        w.private_conversation.setChecked(True)
+        self.assertIn('Private mode',w.conversation_command('my home is Lorville','voice')[0])
 
     def test_background_answer_streams_into_kokoro(self):
         w=self.w;kokoro=self.kokoro

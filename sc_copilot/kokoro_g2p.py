@@ -29,6 +29,9 @@ LEXICON={
     'Khartu':'kˈɑɹtu','Kruger':'kɹˈuɡəɹ','Cellin':'sˈɛlɪn','Klescher':'klˈɛʃəɹ','Delamar':'dˈɛləmˌɑɹ',
     'Shubin':'ʃˈubɪn','Covalex':'kˈOvəlˌɛks','Greycat':'ɡɹˈAkˌæt','Aopoa':'ˌAOpˈOə','Xian':'ʃiˈɑn',"Xi'an":'ʃiˈɑn',
     'Rayari':'ɹAˈɑɹi','Syulen':'sjˈulən','Starlancer':'stˈɑɹlˌænsəɹ','Railen':'ɹˈAlən','aUEC':'ˌAjˌuˌiˈsi',
+    'Hikari':'hikˈɑɹi','Hai':'hˈI','hai':'hˈI','Yosh':'jˈOʃ','Sugoi':'suɡˈOi','Ganbatte':'ɡɑnbˈɑtɛ','ganbatte':'ɡɑnbˈɑtɛ',
+    'Ikuzo':'ikˈuzO','Sumimasen':'sumimˈɑsɛn','Gomen':'ɡˈOmɛn','Oyasumi':'Ojˈɑsumi','Wakarimashita':'wɑkɑɹimˈɑʃtɑ',
+    'desu':'dˈɛs','ne':'nˈA','sugoi':'suɡˈOi','yosh':'jˈOʃ',
     'UEC':'jˌuˌiˈsi','SCU':'ˌɛssˌiˈju','UEX':'jˌuˌiˈɛks','Mobiglas':'mˈObiɡlˌæs','mobiGlas':'mˈObiɡlˌæs',
 }
 
