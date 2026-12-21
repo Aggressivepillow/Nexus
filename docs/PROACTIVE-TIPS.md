@@ -62,9 +62,33 @@ them all back. With uncertain speech recognition the command is ignored, like ot
 - Urgent reactive alerts (survival, missile, major engineering lights, quantum fuel shortfall, critical fuel,
   CrimeStat rise) may now cut ahead of the 30-second alert cooldown, but not within 8 seconds of the last spoken alert.
 
+## Power plans (owner request 2026-12-21)
+
+`power_plans.py` defines four plans, each at most three game actions:
+
+| Plan | Say | Steps (skipped when already in place) |
+|---|---|---|
+| Travel | "travel power", "power plan travel" | weapons off |
+| Combat | "combat power" | SCM mode, weapons on, shields on |
+| Stealth | "stealth power" | stealth master mode, weapons off |
+| Mining / salvage | "mining power", "salvage power" | weapons off, so the tool gets the power |
+
+"What power plans do you have" lists them. Power tips (kind `power`, mute with "stop suggesting that"):
+
+- Quantum spooling or travelling with weapons powered: "Say yes and I'll power them down" (travel plan), once per jump.
+- Dropping from NAV into SCM outside an armistice zone with weapons off: offers combat power, once per mode change.
+- Hit or missile warning with weapons or shields off, or still in NAV: safety tip offering combat power, once per fight.
+
+Answering "yes" within 30 seconds runs the plan the tip named; "no" or silence runs nothing. The plan is worked out
+again from the telemetry at that moment, so a step you already did by hand is skipped. Nexus never changes power on
+its own: CIG's acceptable use bans automation, and `CLAUDE.md` forbids actions from telemetry or timers. Ids come from
+the game's own list; set-on/off ids are used first, and a toggle only when telemetry reports the current state, so a
+toggle never flips a system the wrong way. Steps the game offers no id for are named in the reply. Power states come
+from the SDK's `VehiclePowerState`; which shield and master-mode ids the live game lists is not yet confirmed.
+
 ## Safety
 
-Tips are advice only. The module never imports the game action or telemetry transport code and never creates a
+Tips are advice only (a power tip's "yes" is the player's own request, handled by `desktop.run_power_plan`). The module never imports the game action or telemetry transport code and never creates a
 proposal; acting on a tip means saying the command yourself, which goes through the normal game action path. Game
 names (destinations, contract titles, objectives) are cleaned to letters, digits and basic punctuation and clipped
 before display or speech. Tip memory is per session; only muted kinds and stated ranks are saved.
