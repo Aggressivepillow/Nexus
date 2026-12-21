@@ -1,7 +1,7 @@
 import json,tempfile,unittest
 from pathlib import Path
 from sc_copilot.core import Knowledge,Ollama,answer
-from sc_copilot.ship_pick import facts,picks,want
+from sc_copilot.ship_pick import facts,picks,rank_want,want
 
 Q='what is a good starter ship for cargo'
 
@@ -34,7 +34,7 @@ class ShipPickTests(unittest.TestCase):
             self.assertIsNotNone(want(q),q)
         for q in ('best mission for my ship','what is the best ship weapon','what is a good shield for my cargo ship','whats the best cargo mission',
                   'best run from here with 96 SCU','is the first ship in the hangar ready for cargo','good trade route for my starter ship',
-                  'what is the best fighter ship','how much cargo does the Nomad hold','','x'*401,None):
+                  'how much cargo does the Nomad hold','','x'*401,None):
             self.assertIsNone(want(q),q)
 
     def test_ranking_and_filters(self):
@@ -43,6 +43,39 @@ class ShipPickTests(unittest.TestCase):
         self.assertEqual(self.names('best starter ship for mining'),['Golem'])
         self.assertIsNone(self.names('best starter ship for racing'))
         self.assertIsNone(self.names(Q,version='9.9.9-LIVE.9'))
+
+    def test_ranking_questions(self):
+        for q,measure,job,weight,solo in (('best fighter','fight','combat','',False),('what is the best light fighter','fight','combat','light',False),
+                ('best solo mining ship','ore','mining','',True),('what is the fastest ship','top speed',None,'',False),('fastest heavy fighter','top speed','combat','heavy',False),
+                ('which ship has the longest quantum range','range',None,'',False),('ship with the most shields','shield',None,'',False),
+                ('best ship for exploration','range','exploration','',False),('what is the best racer','scm','racing','',False),('best medical ship','medical','medical','',False),
+                ('best interceptor','top speed','interception','',False),('best data running ship','top speed','data running','',False),('what ship should I buy for bounties','fight','combat','',False)):
+            found=rank_want(q);self.assertIsNotNone(found,q)
+            self.assertEqual((found[0],found[1] and found[1][0],*found[2:]),(measure,job,weight,solo),q)
+        for q in ('best weapon for my fighter','best fighter loadout','best fighter pilot','best mining laser','fastest way to Pyro','best mission for combat',
+                  'how do I fight a Hammerhead','what is the best mining location','best stealth ship','how fast is the Gladius','','x'*401,None):
+            self.assertIsNone(rank_want(q),q)
+
+    def test_rankings_use_one_stated_measure(self):
+        def armed(name,role,dps,hull,shield,**extra):
+            return ship(name,0,role,100,weaponry={'pilot_sustained_dps':dps},health=hull,shield_hp=shield,speed={'scm':200,'max':extra.pop('fast',1000)},agility={'pitch':60},**extra)
+        kb=self.load([armed('Lite A','Light Fighter',100,100,100),armed('Lite B','Light Fighter',100,300,100,fast=1500),armed('Mid','Medium Fighter',500,500,500,crew={'min':2,'max':3}),
+                      armed('Heavy','Heavy Fighter',900,900,900,quantum={'quantum_range':5e11}),armed('Heavy Wikelo War Special','Heavy Fighter',9000,900,900),
+                      armed('Unarmed','Light Fighter',0,9000,9000),armed('No Price','Heavy Fighter',99999,900,900,msrp=None),
+                      ship('Digger',0,'Light Mining',90,ore_capacity=32),ship('Rig',0,'Medium Mining',300,ore_capacity=96,crew={'min':4,'max':2}),
+                      ship('Medic A',0,'Medical',90,max_medical_tier='T3',seating={'medical_beds':{'T3':6}}),ship('Medic B',0,'Medical',90,max_medical_tier='T2',seating={'medical_beds':{'T2':1}}),
+                      ship('Broken Medic',0,'Medical',90,max_medical_tier='T9',seating=[])],'ranks')
+        self.assertEqual(self.names('best fighter',kb),['Lite B','Mid','Heavy'])           # one of each class, no reward edition or NPC-only ship
+        self.assertEqual(self.names('best light fighter',kb),['Lite B','Lite A'])
+        self.assertEqual(self.names('best solo fighter',kb),['Lite B','Heavy'])
+        self.assertEqual(self.names('what is the fastest ship',kb)[0],'Lite B')
+        self.assertEqual(self.names('which ship has the longest quantum range',kb)[0],'Heavy')
+        self.assertEqual(self.names('best mining ship',kb),['Rig','Digger']);self.assertEqual(self.names('best medical ship',kb),['Medic B','Medic A'])
+        self.assertIsNone(self.names('best racing ship',kb));self.assertIsNone(self.names('best fighter',kb,version='9.9'))
+        rows,note=picks(kb,'best fighter')
+        self.assertIn('sustained weapon damage times hull plus shield health',note);self.assertIn('not a tested verdict',note)
+        self.assertIn('pilot sustained damage 100 per second; hull 300; shields 100',rows[0][2]);self.assertIn('pledge $100',rows[0][2])
+        self.assertNotIn('minimum crew',picks(kb,'best mining ship')[0][0][2])               # 4 to 2 crew is a broken record
 
     def test_newest_patch_wins(self):
         kb=self.load([ship('Nomad',99,'Starter',80,version='4.9.0-LIVE.1'),ship('Nomad',24,'Starter',80,version='4.10.0-LIVE.1')],'two')
