@@ -493,6 +493,9 @@ class DesktopTests(unittest.TestCase):
             self.assertTrue(reply.startswith('Session recap.'));self.assertTrue((Path(d)/'session_log.json').exists())
             self.assertIn('1 saved sessions',w.copilot_route('/session-log')[1])
             self.assertIsNone(w.copilot_route('what ship should I buy'))
+            # Trade route helper: answered locally from saved prices; without telemetry it asks for the place.
+            self.assertIn('do not know where you are',w.copilot_route('best run from here with 96 SCU','voice')[1])
+            self.assertIn('no saved commodity prices',w.copilot_route('best trade route from Area18 with 96 SCU')[1])
             self.assertEqual(w.situation_args(),{'situation':'','heads_up':()})
             before=[b.isChecked() for b in (w.speak_replies,w.speak_alerts,w.tray_wake,w.followup_voice)]
             with patch('sc_copilot.desktop.QMessageBox.question',return_value=QMessageBox.StandardButton.No):

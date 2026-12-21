@@ -1,0 +1,149 @@
+"""Trade route helper in plain words: "best run from here with 96 SCU" (owner request 2026-12-21).
+
+Typed or spoken. Answers from the UEX commodity prices already saved locally (market_cache, filled by automatic
+knowledge sync and /market-cache), buy terminals at or near the telemetry location first, and always says how old
+the prices are. Nothing is fetched, nothing is sent to the game, and no model is called.
+"""
+import math
+import re
+import time
+from .trade_here import TIERS,cached,levels,search
+
+SAVED_WINDOW=24*3600     # use caches saved in the last day; sync refreshes 8 commodities every 30 minutes
+REPORT_AGE=48*3600       # and UEX reports up to two days old; the answer always says how old they are
+SPOKEN=2;TYPED=5
+NO_BUDGET=1e12
+
+KIND=r"(?:trade|trading|cargo|hauling|haul|commodity|money[- ]?making)"
+TRIP=r"(?:runs?|routes?|loops?)"
+ASK=re.compile(r"\b"+KIND+r" "+TRIP+r"\b"
+               r"|\b(?:best|good|top|most profitable|profitable)(?: "+KIND+r")? (?:"+TRIP+r"|trades?|hauls?)\b(?! ?(?:ships?|vehicles?)\b)"
+               r"|\bwhat (?:should|can|do) (?:i|we) (?:haul|trade|carry)\b|\bwhere (?:should|can|do) (?:i|we) (?:trade|haul)\b"
+               r"|\bwhat(?:'s| is) worth (?:hauling|trading)\b")
+# Not a trade question: mission, combat, mining or racing "runs", or a check ("run a pre-flight check").
+OTHER=re.compile(r"\b(?:mission|contract|bounty|mining|mine|salvage|race|racing|pre-?flight|check|diagnostic|test|bunker|delivery)\b")
+SCU=re.compile(r"(\d+(?:\.\d+)?)\s*(k\s*)?scu\b")
+MONEY=re.compile(r"(?:(?:budget|spend|spending|up to|with|have|got)\s+(?:of\s+)?)?(\d+(?:\.\d+)?)\s*(k|thousand|m|mil|million)?\s*(a?uec|credits)?\b")
+PLACE=re.compile(r"\b(?:from|at|starting at|out of)\s+(?P<place>[a-z0-9][a-z0-9 '\-]{1,59}?)(?=\s+(?:with|using|for|and|on|in my)\b|[?.!,]|$)")
+HERE=frozenset(('here','this place','this station','where i am','where we are','my location','my current location'))
+
+
+def clean(text):
+    t=text.casefold().replace('\u2019',"'")
+    t=re.sub(r'(?<=\d),(?=\d{3}\b)','',t)          # 96,000 -> 96000
+    t=re.sub(r'^(?:(?:hey |ok |okay )?(?:nexus|copilot|co-pilot)[, ]+)?(?:please |can you |could you |tell me |give me |show me )*','',t.strip(),count=1)
+    return re.sub(r'\s+',' ',t)
+
+
+def parse(text):
+    """{'scu': float|None, 'budget': float|None, 'place': str|None} for a trade-route question, else None. Pure."""
+    if not isinstance(text,str) or not 3<=len(text.strip())<=200:return None
+    t=clean(text)
+    if not ASK.search(t) or OTHER.search(t):return None
+    scu=None;budget=None
+    match=SCU.search(t)
+    if match:
+        scu=float(match[1])*(1000 if match[2] else 1)
+        t=t[:match.start()]+' '+t[match.end():]
+    for m in MONEY.finditer(t):
+        # A bare number is only money with a unit ("200k", "50000 auec") or after budget/spend words.
+        said=m.group(0).strip()
+        if not (m[2] or m[3] or re.match(r'(?:budget|spend|spending|up to)\b',said)):continue
+        unit={'k':1e3,'thousand':1e3,'m':1e6,'mil':1e6,'million':1e6}.get(m[2] or '',1)
+        budget=float(m[1])*unit;break
+    if scu is not None and not 0<scu<=1e6:return None
+    if budget is not None and not 0<budget<=1e12:return None
+    place=None
+    match=PLACE.search(t)
+    if match:
+        name=match['place'].strip(" '-")
+        name=re.sub(r'^(?:the|my)\s+','',name)
+        if name and name not in HERE and not re.fullmatch(r'[\d. ]+',name):place=name
+    return {'scu':scu,'budget':budget,'place':place}
+
+
+def ago(seconds):
+    s=max(0,seconds)
+    if s<90:return 'just now'
+    if s<5400:return f'{s/60:.0f} minutes ago'
+    if s<172800:return f'{s/3600:.0f} hours ago'
+    return f'{s/86400:.0f} days ago'
+
+
+def version_key(v):
+    return tuple(int(n) for n in re.findall(r'\d+',v)[:4]),v
+
+
+def stamp(row):
+    t=row.get('date_modified') if isinstance(row,dict) else None
+    return t if type(t) in (int,float) and math.isfinite(t) and 0<t<=253402300799 else None
+
+
+def ship_cargo(kb,values):
+    from .ship_catalog import by_class
+    try:row=by_class(kb,values.get('ship_class'))
+    except (OSError,ValueError):row=None
+    cargo=row.get('cargo_capacity') if row else None
+    return float(cargo) if type(cargo) in (int,float) and 0<cargo<=1e6 else None
+
+
+def reply(kb,ask,values=None,*,spoken=False,now=None):
+    """Plain-language answer from saved prices. values: latest fresh telemetry ({} when not connected)."""
+    values=values or {};now=time.time() if now is None else now
+    if ask.get('place'):
+        try:names=levels(ask['place'].title())
+        except ValueError:return 'I did not catch the place. Try: best run from Area18 with 96 SCU.'
+        where=names[-1]
+    else:
+        live=values.get('location_names')
+        if not (isinstance(live,tuple) and live and all(isinstance(n,str) and n.strip() for n in live)):
+            return ('I do not know where you are yet. Connect game telemetry, or name the place: best run from Area18 with 96 SCU.')
+        names=[n.strip() for n in live][:8];where=names[-1]
+    capacity=ask.get('scu');cargo_note=''
+    if capacity is None:
+        capacity=ship_cargo(kb,values)
+        if capacity is None:return 'How much cargo? Say for example: best run from here with 96 SCU.'
+        cargo_note=f' (your ship holds {capacity:g} SCU)'
+    budget=ask.get('budget');balance=values.get('actor_uec_balance');budget_note=''
+    if budget is None and type(balance) is int and balance>0:budget=float(balance);budget_note=' with your balance'
+    if budget is None:budget=NO_BUDGET;budget_note=' (budget not limited; add one, for example "with 200k")'
+    records,_=cached(kb,now,math.inf)
+    if not records:
+        return ('I have no saved commodity prices yet. They fill in with automatic knowledge sync (Diagnostics), '
+                'or type /market-cache followed by a commodity name.')
+    fresh=[r for r in records if now-r[1]<=SAVED_WINDOW]
+    if not fresh:
+        return (f'My saved prices are old: the newest was saved {ago(now-max(r[1] for r in records))}. '
+                'Turn on automatic knowledge sync in Diagnostics, or refresh with /market-cache, then ask again.')
+    versions={r.get('game_version') for _,_,rows in fresh for r in rows if isinstance(r,dict) and isinstance(r.get('game_version'),str) and r['game_version'].strip()}
+    if not versions:return 'The saved prices have no game version, so I cannot match them. Refresh prices and ask again.'
+    patch=max(versions,key=version_key)
+    found,_,_=search(fresh,patch,capacity,budget,0,REPORT_AGE,names,now)
+    found.sort(key=lambda f:f[:2])
+    head=f'Best run from {where} with {capacity:g} SCU{cargo_note}{budget_note}'
+    if not found:
+        return (head+f': nothing profitable in the {len(fresh)} commodities I have prices for (game version {patch}). '
+                'Try another place, a bigger budget, or let price sync run longer.')
+    picks=found[:SPOKEN if spoken else TYPED]
+    def line(f):
+        tier,_,commodity,buy,sell,units,net,_,_,system,fetched,origin,target=f
+        reported=[t for t in (stamp(origin),stamp(target)) if t is not None]
+        age=f'prices reported {ago(now-min(reported))}' if reported else 'report age unknown'
+        jump=f', needs a jump to {system}' if system else ''
+        return commodity,buy,sell,units,net,jump,age,ago(now-fetched),tier
+    if spoken:
+        commodity,buy,sell,units,net,jump,age,saved,tier=line(picks[0])
+        text=(f'{head}: {commodity}. Buy {units} SCU at {buy}, sell at {sell}{jump}, about {net:,.0f} aUEC profit. '
+              f'{age.capitalize()}, saved {saved}.')
+        if tier: text+=f' Nothing better starts right at {where}; that buy is {TIERS[tier].lower()}.'
+        if len(picks)>1:
+            c2,_,s2,_,n2,_,_,_,_=line(picks[1]);text+=f' Next best: {c2} to {s2}, about {n2:,.0f}.'
+        return text+' Check prices in game before you buy.'
+    lines=[head+f': from {len(fresh)} saved UEX commodity price sets, game version {patch}. Community reports, not live prices.']
+    for n,f in enumerate(picks,1):
+        commodity,buy,sell,units,net,jump,age,saved,tier=line(f)
+        lines.append(f'{n}. {commodity}: buy {units} SCU at {buy} ({TIERS[tier].lower()}), sell at {sell}{jump}. About {net:,.0f} aUEC profit; {age}, saved {saved}.')
+    stale=len(records)-len(fresh)
+    if stale:lines.append(f'{stale} commodities were skipped because their prices were saved more than a day ago.')
+    lines.append('Single trips only. Check prices, stock, legality and travel time in game before buying. For full control use /trade-here or /trade-loop.')
+    return '\n'.join(lines)

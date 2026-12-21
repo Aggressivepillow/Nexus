@@ -1806,6 +1806,11 @@ class Window(QWidget):
                 parts=[spoken(current) if current is not None else '',self.live_state.spoken_debrief()]
                 return 'reply',' '.join(p for p in parts if p) or 'No session, combat or travel to report yet.'
             return 'reply',(report(current,True)+'\n' if current is not None else '')+self.live_state.session_debrief()
+        if routed is not None and routed[0]=='trade':
+            import sqlite3
+            from .trade_ask import reply as trade_reply
+            try:return 'reply',trade_reply(self.kb,routed[1],values if fresh else {},spoken=origin=='voice')
+            except (sqlite3.Error,OSError,ValueError,TypeError) as exc:return 'reply',f'I could not read the saved prices ({type(exc).__name__}).'
         if routed is not None:return routed
         answer_text=status_answer(text,values,fresh,status if connected else 'telemetry not connected')
         return ('reply',answer_text) if answer_text is not None else None

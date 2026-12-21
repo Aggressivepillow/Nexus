@@ -38,20 +38,25 @@ def closeness(row,names):
     if len(folded)>1 and folded[0] and folded[0]==key(row.get('star_system_name')):return 2
     return None
 
-def report(kb,patch,capacity,budget,fees,max_age_minutes,location,*,now=None):
-    if not isinstance(patch,str) or not patch.strip() or len(patch)>120 or patch.casefold()=='unknown':raise ValueError('Exact known game patch required.')
-    if any(type(v) not in (int,float) or not math.isfinite(v) or not 0<=v<=1e12 for v in (capacity,budget,fees)) or fees>budget or capacity<=0:raise ValueError('Invalid cargo, budget or fees.')
-    if type(max_age_minutes) not in (int,float) or not 1<=max_age_minutes<=1440:raise ValueError('Source age limit must be 1 to 1440 minutes.')
-    names=levels(location);now=time.time() if now is None else now
+def cached(kb,now,ttl=TTL):
+    """([(commodity, fetched, rows)] saved within ttl seconds, count skipped as older), or (None, 0) with no cache table."""
     with kb.connect() as db:
-        if not db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='market_cache'").fetchone():return 'No cached market reports; refresh UEX prices first (/market-cache commodity).'
+        if not db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='market_cache'").fetchone():return None,0
         records=db.execute('SELECT commodity,fetched,body FROM market_cache ORDER BY commodity LIMIT ?',(CACHE_LIMIT+1,)).fetchall()
     if len(records)>CACHE_LIMIT:raise ValueError('Cache exceeds supported commodity limit.')
-    found=[];skipped=0;work=0;placed=0;total=0
+    kept=[];skipped=0
     for commodity,fetched,body in records:
-        if type(fetched) not in (int,float) or not 0<=now-fetched<=TTL:skipped+=1;continue
+        if type(fetched) not in (int,float) or not 0<=now-fetched<=ttl:skipped+=1;continue
         rows=json.loads(body)
         if not isinstance(rows,list) or len(rows)>500:raise ValueError('Invalid cached report set.')
+        kept.append((commodity,fetched,rows))
+    return kept,skipped
+
+def search(records,patch,capacity,budget,fees,max_age_seconds,names,now):
+    """(found, terminal rows, rows with location names). Each found entry: (tier, -net, commodity, buy terminal, sell terminal,
+    SCU, net, buy age text, sell age text, other system or None, cache fetched time, buy row, sell row)."""
+    found=[];work=0;placed=0;total=0
+    for commodity,fetched,rows in records:
         work+=len(rows)**2
         if work>MAX_PAIR_WORK:raise ValueError('Market cache too large for this search; clear old commodities.')
         by_terminal={}
@@ -60,11 +65,22 @@ def report(kb,patch,capacity,budget,fees,max_age_minutes,location,*,now=None):
                 by_terminal.setdefault(r['terminal_name'].strip().casefold(),r);total+=1
                 placed+=any(isinstance(r.get(f),str) for f in LOCAL+BODY)
         tier=lambda r:closeness(r,names)
-        results,_=spread_candidates(rows,commodity,patch,capacity,budget,fees,now=now,max_age=max_age_minutes*60,origin=lambda r:tier(r) is not None,limit=50)
+        results,_=spread_candidates(rows,commodity,patch,capacity,budget,fees,now=now,max_age=max_age_seconds,origin=lambda r:tier(r) is not None,limit=50)
         for net,buy,sell,units,buy_age,sell_age in results:
             origin=by_terminal.get(buy.strip().casefold(),{});target=by_terminal.get(sell.strip().casefold(),{})
             far=origin.get('star_system_name') and target.get('star_system_name') and key(origin['star_system_name'])!=key(target['star_system_name'])
-            found.append((tier(origin),-net,commodity,buy,sell,units,net,buy_age,sell_age,target.get('star_system_name') if far else None))
+            found.append((tier(origin),-net,commodity,buy,sell,units,net,buy_age,sell_age,target.get('star_system_name') if far else None,fetched,origin,target))
+    return found,total,placed
+
+def report(kb,patch,capacity,budget,fees,max_age_minutes,location,*,now=None):
+    if not isinstance(patch,str) or not patch.strip() or len(patch)>120 or patch.casefold()=='unknown':raise ValueError('Exact known game patch required.')
+    if any(type(v) not in (int,float) or not math.isfinite(v) or not 0<=v<=1e12 for v in (capacity,budget,fees)) or fees>budget or capacity<=0:raise ValueError('Invalid cargo, budget or fees.')
+    if type(max_age_minutes) not in (int,float) or not 1<=max_age_minutes<=1440:raise ValueError('Source age limit must be 1 to 1440 minutes.')
+    names=levels(location);now=time.time() if now is None else now
+    records,skipped=cached(kb,now)
+    if records is None:return 'No cached market reports; refresh UEX prices first (/market-cache commodity).'
+    found,total,placed=search(records,patch,capacity,budget,fees,max_age_minutes*60,names,now)
+    found=[f[:10] for f in found]
     lines=[f'Trade from {" > ".join(names)} [{patch}]: cached UEX reports up to {max_age_minutes:g} min old, {capacity:g} SCU, budget {budget:,.0f} aUEC.']
     if skipped:lines.append(f'{skipped} commodity caches older than an hour skipped; refresh them for better results.')
     if total and not placed:lines.append('These caches have no UEX location names (fetched before this version), so only terminal names were matched. Refresh prices for planet and system matching.')
