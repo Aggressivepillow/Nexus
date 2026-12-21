@@ -111,6 +111,16 @@ class ShipPortsTests(unittest.TestCase):
                 report = export(kb, ['ships'], 'v1', Path(folder) / 'q.json')
             self.assertIn('No differences', report); self.assertEqual(opener.asked, [IDS[0]])
 
+    def test_salvage_list_leaves_out_tractor_beams(self):
+        from sc_copilot.gameplay import industry
+        with tempfile.TemporaryDirectory() as folder:
+            kb = Knowledge(Path(folder) / 'kb.sqlite')
+            with kb.connect() as db:
+                db.executemany("INSERT INTO records VALUES ('items_SalvageHead',?,?,'test','v1')",
+                               [(n, json.dumps({'name': n, 'size': 3})) for n in ('SureGrip S3 Tractor Beam', 'Test Salvage Head')])
+            text = industry(kb, 'salvage', 3)
+            self.assertIn('Test Salvage Head', text); self.assertNotIn('Tractor', text)
+
 
 if __name__ == '__main__':
     unittest.main()

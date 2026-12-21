@@ -925,7 +925,7 @@ Nexus has no planner for them.
 - Salvage heads, ship modules, life support units, ground vehicle missile launchers and removable chips. The Wiki lists them
   outside its item groups, so earlier versions never had them and `/salvage` found nothing.
 - What is mounted inside turrets, missile racks and tool arms. The Wiki's ship list leaves this out, so **My tool fits** stayed
-  empty for ships such as the Vulture and Prospector. Nexus now reads each ship's own page: about 300 pages, a few minutes in the
+  empty for ships such as the Vulture and Prospector and `/loadout` listed no turret guns. Nexus now reads each ship's own page: about 300 pages, a few minutes in the
   background, once per game version.
 
 Existing installs fetch both the first time 0.9.5 opens.

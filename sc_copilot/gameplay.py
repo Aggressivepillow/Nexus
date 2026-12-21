@@ -98,7 +98,7 @@ def missions(kb, term):
 
 def industry(kb, kind, size):
     category = {'mining':'items_WeaponMining','salvage':'items_SalvageHead'}[kind]
-    rows = [r for r in records(kb,category) if r.get('size')==size]
+    rows = [r for r in records(kb,category) if r.get('size')==size and 'tractor beam' not in str(r.get('name','')).casefold()]   # the Wiki files S3 tractor beams under SalvageHead
     return '\n'.join([f'{kind} S{size} snapshot equipment; compare in-game compatibility.']+[f"{r['name']}: {json.dumps(r.get('mining_laser') or r.get('description_data') or {})[:900]}{provenance(r)}" for r in rows[:10]]) if rows else 'No equipment of that size found.'
 
 

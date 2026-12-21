@@ -2,7 +2,7 @@
 
 The Wiki's ship list names only a ship's outer ports. The guns in a turret, the missiles in a rack, and the mining laser
 or salvage head on a tool arm (with its module slots) are on each ship's own page (/api/vehicles/<uuid>). Without them
-"My tool fits" and the missile and weapon advisors have nothing to read. attach() reads those pages after the list
+"My tool fits" finds no tools and /loadout lists no turret guns. attach() reads those pages after the list
 download, keeps only the weapon, missile and tool branches in a short form, and reuses what is stored for the same ship
 and game version, so only the first download of a game version pays for the extra pages (one per ship, a few minutes).
 A page that fails leaves that ship's inner ports unknown (null, as in the list); they are retried at the next download.
