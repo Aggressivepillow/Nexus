@@ -7,6 +7,20 @@ Live in-game results, one row per step in [`PLAYTEST.md`](PLAYTEST.md). Fill thi
 - **Note:** what happened, especially for a fail. Never paste the telemetry passphrase, character handle or file paths.
 - When a step fails, attach the scrubbed bug report or self-test report to the fix, and link the fix in the note.
 
+## 2026-12-21 Windows session on 0.9.0
+
+| Step | Result | Observation |
+|---|---|---|
+| P04 | fail | The player heard Kokoro stop during the ten-tip Gladius answer, then reported speech again. The final answer could restart playback. Retest on 0.9.1. |
+| P33 | partial | Starter cargo question finished with numbered sources by 7 s. It recommended a Liberator using a lore entry and unrelated missions. Repeat in flight. |
+| P43 | pass | Draft visible and Kokoro reporting playback by 3.7 s, before the final sourced text. |
+| P46 | pass | Omnisky III Cannon listed Tactical Strike Group Needed as guaranteed in the local 4.10.3 snapshot. Live drop unverified. |
+| P47 | partial | No terminal price for P4-AR Rifle. Quantanium and Cutlass Black still pending. |
+| P49 | pass | Dedicated setting checked. Ollama reported 100% GPU for qwen2.5:14b. Warm self-test took 0.0 s loading, 1.2 s to first words and 2.1 s overall. Physical GPU identity unverified. |
+
+Self-test returned 10 passes, a microphone busy warning and two failures while the game was offline.
+P08 and P14 were restored from the successful 0.8.9 self-test on December 20. After launch the player confirmed live ship readings (P08). Nexus listed 190 game actions (P14 pass). With tracking enabled, the Sabre Raven seat exit arrived 24.8 seconds before seat entry (P11 pass).
+
 ## Session
 
 | Field | Value |

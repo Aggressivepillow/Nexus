@@ -3888,6 +3888,7 @@ class Window(QWidget):
                 if note:self.voice_trace.note(note)
             if generation!=self.followup_generation or not self.background_authorized(origin):
                 self.stream_sentences=None;self.stream_token+=1;return
+            if self.stream_token!=token:return  # Stopped or superseded while writing.
             # Only successful wake-origin playback earns one follow-up.
             followup=origin=='wake' and self.followup_voice.isChecked() and self.background_wake_active()
             if not picked and self.end_stream_speech(value,followup):
@@ -4515,11 +4516,13 @@ class Window(QWidget):
             self.cancel_generation_button.setEnabled(False)
             self.generation_progress.clear()
             if self.live_token==live:self.live_token-=1;self.output.endLive()
-            spoke=bool(speak_stream) and not cancel.is_set() and not picked and self.stream_token==speech and self.end_stream_speech(text,False)
+            # Finishing the stream also advances the token, so check first.
+            stopped=self.stream_token!=speech
+            spoke=speak_stream and not cancel.is_set() and not picked and not stopped and self.end_stream_speech(text,False)
             if speak_stream and not spoke and self.stream_token==speech:self.stream_sentences=None;self.stream_token+=1
             if cancel.is_set():self.output.appendPlainText('Generation cancelled.')
             elif picked:self.show_reply(self.propose_chat_action(picked[0],'model'))
-            elif spoke:self.output.appendReply(text)
+            elif stopped or spoke:self.output.appendReply(text)
             else:self.show_command_reply(q,text)
         if self.run_job(work,finished):
             self.generation_cancel=cancel

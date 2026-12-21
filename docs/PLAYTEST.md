@@ -1,6 +1,6 @@
 # In-game play-test checklist
 
-Generated from `sc_copilot/playtest.py` for Nexus 0.9.0; regenerate with `python -m sc_copilot.playtest > docs/PLAYTEST.md`.
+Generated from `sc_copilot/playtest.py` for Nexus 0.9.1; regenerate with `python -m sc_copilot.playtest > docs/PLAYTEST.md`.
 
 One walk through every live feature. In Nexus, press **Play-test** under the glance strip (or Diagnostics >
 **Play-test checklist**) to record pass, fail or skip with a short note per step; results stay in
@@ -45,7 +45,7 @@ unsafe for your character or ship (P25 to P27 can cost you a ship).
 |---|---|---|---|
 | P09 | Shields and hull tiles | Sit in the pilot seat and power on. Compare the Shields and Hull tiles with the in-game HUD. | The numbers match the HUD to within a few percent. Ship name is right. |
 | P10 | Fuel tiles | Compare the H2 fuel and QT fuel tiles with the HUD fuel gauges. | Both match the HUD to within a few percent. |
-| P11 | Seat and gameplay events | Leave the seat, then sit down again. Operations > Review gameplay event receipts. | Seat exit and seat entry are listed, in order. |
+| P11 | Seat and gameplay events | While parked, open Operations > Review gameplay event receipts to enable tracking if needed. Leave the pilot seat, sit down again, then press Review gameplay event receipts again. | Seat exit and seat entry are listed, in order. |
 | P12 | Flight warnings | Open Flight warnings, tick Use official game telemetry, and fly a landing approach with gear up, then lower it. | Altitude and sink callouts while descending, a gear-up warning near the ground, and silence once the gear is down. |
 | P13 | Glance readable from the game seat | From your normal seat, glance up at Nexus during flight. | You can read the badge word and the tiles without leaning in. CAUTION and CRITICAL stand out. |
 

@@ -236,3 +236,4 @@ Guided play-test: Diagnostics > Play-test checklist opens on P04 (RETEST); Show 
 Session log: say 'I finished the bounty contract for 25k', ask 'how much have I made tonight', type /session-night and /session-week, say 'good night'; reopen Nexus next day for last night's summary
 Trade run: with telemetry and synced prices, say 'best run from here with 96 SCU'; check the place, profit and price age; type 'best trade route from Area18 with 96 SCU'.
 Version 0.9.0 (PRs 35-64): About / self-test report shows 0.9.0; run the guided play-test (Diagnostics > Play-test checklist) and export the report.
+0.9.1: Stop speech during long typed and spoken answers, then verify offline self-test skips telemetry and preserves prior results.
