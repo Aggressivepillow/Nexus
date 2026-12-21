@@ -64,7 +64,7 @@ jobs:
       - run: pip install -r requirements-voice.txt
       - run: pip check
       - name: Full suite on the target platform; no skips allowed
-        timeout-minutes: 8
+        timeout-minutes: 12   # suite takes ~7-8 min on hosted Windows runners; 8 left no margin
         run: python scripts/run_tests.py --max-skips 0
       - name: Desktop smoke test
         timeout-minutes: 3
