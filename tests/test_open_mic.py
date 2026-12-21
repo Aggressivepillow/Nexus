@@ -76,27 +76,38 @@ class FakeRecorder:
 
 @unittest.skipUnless(importlib.util.find_spec('PySide6'), 'Qt not installed')
 class OpenMicWindowTests(unittest.TestCase):
-    def setUp(self):
+    # One window for the whole class: each desktop.Window is slow to build on Windows CI, which runs near its time limit.
+    @classmethod
+    def setUpClass(cls):
         os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
         from PySide6.QtWidgets import QApplication
         from sc_copilot import desktop
-        self.desktop=desktop
-        self.app=QApplication.instance() or QApplication([])
-        self.tmp=tempfile.TemporaryDirectory()
-        self.data=patch.object(desktop,'DATA',Path(self.tmp.name));self.data.start()
-        self.w=desktop.Window()
-        self.w.copilot_saved=[False]*4
-        self.w.copilot_enabling=True
-        self.w.tray_wake.setChecked(True);self.w.followup_voice.setChecked(True);self.w.speak_alerts.setChecked(True)
-        self.w.copilot_enabling=False
-        self.w.background_wake_deadline=self.w.conversation_deadline=time.monotonic()+600
-        self.w.whisper_path.setText(self.tmp.name)
-        self.w.recorder=FakeRecorder()
+        cls.desktop=desktop
+        cls.app=QApplication.instance() or QApplication([])
+        cls.tmp=tempfile.TemporaryDirectory()
+        cls.data=patch.object(desktop,'DATA',Path(cls.tmp.name));cls.data.start()
+        cls.w=desktop.Window()
+        cls.w.copilot_enabling=True
+        cls.w.tray_wake.setChecked(True);cls.w.followup_voice.setChecked(True);cls.w.speak_alerts.setChecked(True)
+        cls.w.copilot_enabling=False
+        cls.w.whisper_path.setText(cls.tmp.name)
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.w.copilot_saved=None;cls.w.open_capture=False;cls.w.recorder=FakeRecorder()
+        cls.w.close();cls.app.processEvents()
+        cls.data.stop();cls.tmp.cleanup()
+
+    def setUp(self):
+        w=self.w
+        w.copilot_saved=[False]*4
+        w.background_wake_deadline=w.conversation_deadline=time.monotonic()+600
+        w.recorder=FakeRecorder();w.open_capture=False;w.open_heard=False;w.voice_worker=None;w.voice_trace=None
+        w.background_capture=False;w.background_origin=None;w.background_pending=None;w.followup_pending=False
+        w.listen_mode.setCurrentIndex(w.listen_mode.findData('always'))
 
     def tearDown(self):
-        self.w.copilot_saved=None;self.w.open_capture=False;self.w.recorder.stream=None
-        self.w.close();self.app.processEvents()
-        self.data.stop();self.tmp.cleanup()
+        self.w.timer.stop();self.w.endpoint_timer.stop();self.w.conversation_timer.stop()
 
     def test_setting_is_shown_and_defaults_to_always(self):
         self.assertEqual(self.w.listen_mode.currentData(),'always')
