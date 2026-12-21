@@ -112,7 +112,7 @@ def night_kind(text):
 
 
 def route(text,values=None):
-    """('ask', slash command) | ('reply', text) | ('recap', None) | ('night', kind) | ('trade', trade_ask.parse result) | None. values: latest fresh telemetry, used for rumor location."""
+    """('ask', slash command) | ('reply', text) | ('recap', None) | ('night', kind) | ('trade', trade_ask.parse result) | ('refuel', refuel_ask.parse result) | None. values: latest fresh telemetry, used for rumor location."""
     phrase=normalized(text)
     if not phrase or len(phrase)>120:return None
     from .item_value import parse as value_question
@@ -120,6 +120,9 @@ def route(text,values=None):
     from .trade_ask import parse as trade_question
     trade=trade_question(text)
     if trade is not None:return 'trade',trade   # "best run from here with 96 SCU": saved prices, answered locally (trade_ask)
+    from .refuel_ask import parse as refuel_question
+    refuel=refuel_question(text)
+    if refuel is not None:return 'refuel',refuel   # "where can I refuel?": saved location records (refuel_ask)
     phrase=re.sub(r'^(?:(?:hey |ok |okay )?nexus[, ]+)?(?:please |can you |could you )*','',phrase,count=1)
     match=EXPLORE.match(phrase)
     if match:return 'ask','/explore-mode '+(match['mode'] or match['mode2'])
@@ -154,8 +157,10 @@ def wake_command(text,warnings=(),*,catalog=(),bindings=None,memory=None):
     from .action_intent import instruction
     from .timed_reminders import parse as reminder_parse
     from .mfd_layouts import kind as mfd_kind
+    from .glance import view_request
     phrase=normalized(text)
-    if (mfd:=mfd_kind(text)) is not None:kind='mfd' if mfd in ('save','clear') else 'mfd_help'
+    if view_request(text) is not None:kind='view'
+    elif (mfd:=mfd_kind(text)) is not None:kind='mfd' if mfd in ('save','clear') else 'mfd_help'
     elif topic(text) is not None:kind='status'
     elif route(text) is not None:kind='shortcut'
     elif phrase in CONFIRM_PHRASES or phrase in CANCEL_PHRASES:kind='confirm'

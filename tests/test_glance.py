@@ -69,6 +69,16 @@ class GlanceTests(unittest.TestCase):
         self.assertEqual(readout('Receiving frames',{'environment_breathable':True},True).ship,'On foot')
         self.assertEqual(set(WORDS),set(LEVELS))
 
+class ViewRequestTests(unittest.TestCase):
+    def test_whole_phrases_only(self):
+        from sc_copilot.copilot_voice import wake_command
+        from sc_copilot.glance import view_request
+        for text,kind in (('Glance view.','on'),('Nexus, switch to glance view','on'),('open the glance mode','on'),('normal view','off'),('go back to normal view','off'),
+                          ('turn off glance view','off'),('make the tiles bigger','bigger'),('bigger numbers','bigger'),('make the glance tiles smaller','smaller')):
+            self.assertEqual(view_request(text),kind,text);self.assertEqual(wake_command(text),'view',text)
+        for text in ('what is glance view','take a glance at my view','make the ship bigger','third person view','view','','x'*81,None):self.assertIsNone(view_request(text),text)
+        self.assertIsNone(wake_command('glance view',('low confidence',)))   # uncertain speech changes nothing
+
 @unittest.skipUnless(importlib.util.find_spec('PySide6'),'Qt not installed')
 class GlanceStripTests(unittest.TestCase):
     def test_strip_renders_levels_with_words(self):

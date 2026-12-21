@@ -4,6 +4,7 @@ Pure logic (no Qt) so it is unit tested; `glance_qt.GlanceStrip` renders it. Lev
 every tile and the banner also carry a word (OK, CAUTION, CRITICAL, NO SIGNAL, OFF).
 """
 import math
+import re
 from dataclasses import dataclass
 from .condition_events import THRESHOLDS
 from .fuel_advisor import LOW as FUEL_LOW,CRITICAL as FUEL_CRITICAL
@@ -115,3 +116,19 @@ def readout(status,values,fresh,limits=None):
     if len(warnings)>MAX_LIGHTS:alerts.append(f'+{len(warnings)-MAX_LIGHTS} more')
     headline=ship+'  ·  '+(', '.join(alerts) if alerts else 'all monitored systems nominal')   # the badge carries the level word
     return Readout(level,headline,ship,tuple(tiles),warnings)
+
+
+# Spoken or typed view changes, so glance view works while the game has focus (play-test P02). Whole phrases only.
+LEAD=re.compile(r"^(?:(?:hey |ok |okay )?(?:nexus|copilot|co-pilot)[, ]+)?(?:please |can you |could you )*")
+VIEW=(('on',re.compile(r"^(?:(?:show|open|start|enter|go to|switch to|turn on|bring up|give me)(?: me)? )?(?:the )?glance (?:view|mode)(?: on)?$|^switch (?:on )?(?:the )?glance (?:view|mode)(?: on)?$")),
+      ('off',re.compile(r"^(?:close|exit|leave|hide|stop|turn off|switch off)(?: the)? glance (?:view|mode)$|^glance (?:view|mode) off$|^turn (?:the )?glance (?:view|mode) off$"
+                        r"|^(?:(?:show|open|go to|go back to|switch to|switch back to|back to|return to)(?: me)? )?(?:the )?(?:normal|full|standard) view$")),
+      ('bigger',re.compile(r"^(?:make|turn) (?:the |my )?(?:glance )?(?:tiles?|numbers|view) (?:bigger|larger)$|^(?:bigger|larger) (?:glance )?(?:tiles|numbers)$")),
+      ('smaller',re.compile(r"^(?:make|turn) (?:the |my )?(?:glance )?(?:tiles?|numbers|view) smaller$|^smaller (?:glance )?(?:tiles|numbers)$")))
+
+
+def view_request(text):
+    """'on', 'off', 'bigger' or 'smaller' for a glance-view phrase, else None. Pure."""
+    if not isinstance(text,str) or len(text)>80:return None
+    phrase=LEAD.sub('',' '.join(text.casefold().strip().rstrip('.?!').split()),count=1)
+    return next((kind for kind,pattern in VIEW if pattern.match(phrase)),None)

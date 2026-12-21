@@ -1887,6 +1887,11 @@ class Window(QWidget):
             from .trade_ask import reply as trade_reply
             try:return 'reply',trade_reply(self.kb,routed[1],values if fresh else {},spoken=origin=='voice')
             except (sqlite3.Error,OSError,ValueError,TypeError) as exc:return 'reply',f'I could not read the saved prices ({type(exc).__name__}).'
+        if routed is not None and routed[0]=='refuel':
+            import sqlite3
+            from .refuel_ask import reply as refuel_reply
+            try:return 'reply',refuel_reply(self.kb,routed[1],values if fresh else {},spoken=origin=='voice')
+            except (sqlite3.Error,OSError,ValueError,TypeError) as exc:return 'reply',f'I could not read the saved locations ({type(exc).__name__}).'
         if routed is not None:return routed
         answer_text=status_answer(text,values,fresh,status if connected else 'telemetry not connected')
         return ('reply',answer_text) if answer_text is not None else None
@@ -2043,7 +2048,8 @@ class Window(QWidget):
         """Conversation layer (conversation.handle). Returns (reply or None, text to run again or None)."""
         from .conversation import handle
         self.anticipator.activity(time.monotonic())
-        reply=self.tip_command(text)
+        reply=self.view_command(text)
+        if reply is None:reply=self.tip_command(text)
         if reply is None:reply=self.mfd_command(text)
         if reply is not None:return self.voice_lines().wrap(reply,'note'),None
         reply=self.banter_command(text)
@@ -4775,6 +4781,21 @@ class Window(QWidget):
         self.glance_smaller.setVisible(on);self.glance_larger.setVisible(on)
         if self.glance_view_button.isChecked()!=on:self.glance_view_button.setChecked(on)
         self.window_settings.setValue('glance_view','1' if on else '0')
+
+    def view_command(self,text):
+        """"glance view", "normal view", "make the tiles bigger": Nexus's own window only. Reply text, or None for other text."""
+        from .glance import view_request
+        kind=view_request(text)
+        if kind is None:return None
+        shown=self.glance_view_button.isChecked()
+        if kind in ('on','off'):
+            on=kind=='on'
+            if shown==on:return 'Glance view is already '+kind+'.'
+            self.glance_view_button.setChecked(on)
+            return 'Glance view on. Say "normal view" to go back.' if on else 'Back to the normal view.'
+        before=self.glance.scale;self.step_glance_size(1 if kind=='bigger' else -1)
+        if self.glance.scale==before:return 'The glance tiles are already at their '+('largest' if kind=='bigger' else 'smallest')+' size.'
+        return f'Glance tiles at {self.glance.scale:.0%}.'+('' if shown else ' Say "glance view" to see them.')
 
     def step_glance_size(self,direction):
         """One size step for the glance-view tiles (applies in glance view); remembered in window.ini."""

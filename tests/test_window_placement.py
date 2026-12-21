@@ -84,6 +84,13 @@ class WindowPersistenceTests(unittest.TestCase):
             w=desktop.Window()
             self.assertFalse(w.glance_larger.isVisibleTo(w));w.set_glance_view(True);self.assertTrue(w.glance_larger.isVisibleTo(w))
             w.step_glance_size(1);w.step_glance_size(1);self.assertEqual(w.glance.scale,1.5);w.window_settings.sync()
+            # The same by voice or typed (play-test P02): works without window focus and never reaches the game action path.
+            said=lambda text:w.conversation_command(text,'voice')[0]
+            on=w.glance_view_button.isChecked()
+            said('normal view');self.assertFalse(w.glance_view_button.isChecked());self.assertIn('already off',said('normal view'))
+            self.assertIn('Glance view on',said('glance view'));self.assertTrue(w.glance_view_button.isChecked())
+            self.assertIn('175%',said('make the tiles bigger'));said('bigger tiles');self.assertIn('largest',said('bigger tiles'))
+            said('smaller tiles');self.assertIn('150%',said('make the tiles smaller'));w.glance_view_button.setChecked(on);w.window_settings.sync()
             w.close();app.processEvents()
             again=desktop.Window();self.assertEqual(again.glance.scale,1.5)
             again.window_settings.setValue('glance_scale','99');again.restore_window_placement();self.assertEqual(again.glance.scale,1.5)

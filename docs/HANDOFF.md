@@ -5,13 +5,9 @@ conversations. [`CLAUDE.md`](../CLAUDE.md) holds the rules; this file holds the 
 
 ## Where things stand
 
-- **0.9.2** is PR #66 (branch codex/readable-controls, which includes codex/playtest-090): fixes for replay after Stop
-  speech and offline diagnostics overwriting P08/P14, plus the sectioned controls. **0.9.3** (branch
-  claude/starter-ship-evidence, stacked on it) fixes the P33 starter cargo answer. See PLAYTEST-RESULTS.md for the
-  December 21 Windows run. The owner approved merging these once CI passes (2026-12-21).
-- Last merged version **0.9.0** (`sc_copilot/release.py`, bumped in PR #65 for the play-test build; covers PRs #35 to #64, which
-  still reported 0.8.9). `main` has every pull request through #65 merged; merged `claude/*` branches were deleted
-  2026-12-21.
+- `main` has every pull request through #66 (**0.9.2**, merged 2026-12-21). **0.9.3** is PR #67 (P33 starter cargo answer)
+  and **0.9.4** (branch claude/glance-voice-refuel, stacked on it) adds spoken glance view control and refuel stops. See
+  PLAYTEST-RESULTS.md for the December 21 Windows run of 0.9.0. The owner approved merging once CI passes (2026-12-21).
 - Almost everything from PR #32 on is tested only in CI: the next step is the owner's in-game run of the guided
   play-test (59 steps, Play-test tab, PR #62) and pasting its exported report into the project thread.
 - Star Citizen 5.0 is out and the owner is play-testing on Windows. Live results go in
@@ -59,6 +55,11 @@ with `GGML_VK_VISIBLE_DEVICES`. Settings > Hardware has the "AI on its own GPU" 
   Starter role or a pledge price up to $65. Checked against the 311 live Wiki ship records, not with a real Ollama model.
   "Best fighter" and similar questions still use text search.
 
+000. **Glance view by voice and refuel stops (0.9.4, not yet live-tested).** `glance.view_request` / `Window.view_command`:
+    "glance view", "normal view", "make the tiles bigger/smaller", typed or spoken, so P02 no longer needs window focus.
+    `refuel_ask.py`: "where can I refuel?", "refuel stations in Pyro", "nearest gas station near Lorville", from Wiki
+    location descriptions that mention refueling (42 stations in the 4.10.3 records; amenities are empty in the list API).
+    No distances, so it goes by planet, then system. Landing zones are not listed because their records do not say.
 000. **Nightly summary and player-reported contracts (owner request 2026-12-21, not yet live-tested).** Built on
     `session_log.py` (telemetry session log) instead of a new store: `Tracker.report` keeps contracts the player says they
     finished ("I finished the bounty contract for 25k", parsed in `session_memory.FINISHED`, returned by `conversation.handle`
@@ -173,7 +174,7 @@ with `GGML_VK_VISIBLE_DEVICES`. Settings > Hardware has the "AI on its own GPU" 
    CLAUDE.md and THREAT-MODEL.md updated to record the owner decision (reverses "memory only"). Scrubbing in reports
    unchanged. Unit tests in `tests/test_passphrase_store.py`.
 5. **Stealth / signature advice** was deferred until 5.0 shipped; revisit it against the live 5.0 data.
-6. Known gaps: no refuel-location data for the situation brief;
+6. Known gaps: the situation brief does not use the refuel stops from `refuel_ask.py` yet;
    alert speech is held back while the wake listener is armed, so co-pilot mode speaks ordinary alerts rarely.
 7. The partial-feature backlog in [`REMAINING-FEATURE-GAPS.md`](REMAINING-FEATURE-GAPS.md) and
    [`FEATURE-CLOSURE.md`](FEATURE-CLOSURE.md).
@@ -244,4 +245,5 @@ with `GGML_VK_VISIBLE_DEVICES`. Settings > Hardware has the "AI on its own GPU" 
 | 62 | Guided play-test: new steps, re-test marks, voice timings, report export |
 | 63 | Windows CI tests split into 3 shards |
 | 66 | 0.9.1 fixes for speech replay and offline telemetry diagnostics; 0.9.2 searchable Operations sections, seat summary, larger text |
-| Pending | 0.9.3 starter and cargo ship questions answered from ranked ship records |
+| 67 | 0.9.3 starter and cargo ship questions answered from ranked ship records |
+| Pending | 0.9.4 glance view and tile size by voice; refuel stops from saved location records |
