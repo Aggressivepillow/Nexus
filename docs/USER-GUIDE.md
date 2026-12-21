@@ -785,6 +785,13 @@ Open **Operations → Achievements and sounds** to see progress, preview both ef
 
 Kill tracking is opt-in for each session. Enter your exact character handle, choose the current Game.log, and leave Nexus running. The panel can be closed. Tracking starts at the end of the file and counts new timestamped Actor Death records naming you as killer. It ignores self-kills, unrelated deaths and duplicate events. A game build that omits those records cannot provide kill feedback. Select the file again after rotation. A burst of kills in one poll plays one hit sound. The tracker retains event hashes and counts, with no raw log lines, file path or handle saved. Stop in the panel or enable private mode to end tracking.
 
+## Voice training and scheduled checks in co-pilot mode
+
+Since 0.9.13 you no longer have to turn co-pilot mode off for these. Listening pauses while you record a training phrase, add a
+vocabulary name or edit corrections and voice profiles, and comes back by itself. Scheduled price, trade, patch and app-update
+checks run while Nexus only waits for you to speak. They still wait while you talk, during a fight, while an action needs
+confirming, and while the window is hidden.
+
 ## Combat coach
 
 Since 0.9.12 Nexus gives short dogfighting tips while telemetry is connected, for pilots who are still learning. It is on by

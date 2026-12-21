@@ -5,7 +5,11 @@ conversations. [`CLAUDE.md`](../CLAUDE.md) holds the rules; this file holds the 
 
 ## Where things stand
 
-- **0.9.12** (branch claude/combat-coach): `combat_coach.py`, dogfighting tips for a new pilot (owner request): `Coach` picks a tip
+- **0.9.13** (branch claude/copilot-jobs): voice training, vocabulary and corrections, the crew briefing and the scheduled price,
+  trade, patch and app-update checks work while co-pilot mode waits for speech. `idle_for_checks` (not during a fight),
+  `hold_listening` pauses listening while a voice dialog is open. `idle_for_maintenance` still guards queued knowledge updates and
+  the integrity check. Tested with a fake microphone only.
+- 0.9.12 (PR #76): `combat_coach.py`, dogfighting tips for a new pilot (owner request): `Coach` picks a tip
   from the player's own ship state, `reply`/`topic` answer basics before the model, `/dogfight`, setting `combat_coach` (on),
   "combat coach off" by voice. Reads `ifcs_coupled` and `ifcs_esp`. Thresholds and advice are untested in a real fight.
 - 0.9.11 (PR #75): the owner heard no combat callouts in Arena Commander because the combat watch was
@@ -16,7 +20,7 @@ conversations. [`CLAUDE.md`](../CLAUDE.md) holds the rules; this file holds the 
 - 0.9.10 (PR #74): `terrain_watch.py` speaks "Pull up" and the ship's proximity light four times a
   second whenever telemetry runs (`Window.terrain_tick`); before, "Pull up" needed the Flight warnings window and proximity was
   only drawn. Thresholds and when the proximity light turns on are unverified in flight. No telemetry field locates walls.
-- `main` has every pull request through #75 (**0.9.11**, merged 2026-12-21). 0.9.9 (PR #73) fixes the
+- `main` has every pull request through #76 (**0.9.12**, merged 2026-12-21). 0.9.9 (PR #73) fixes the
   owner's in-game reports on 0.9.6: `voice_request.wanted` accepts "what's", "tell me about", "lore on" (only "what is" counted
   before, so the question was dropped silently); every drop keeps its reason in the listening line (`voice_note`) and pauses say
   why (`show_not_listening`); the learned background carries over quiet cycles; `kokoro_g2p.Sound` says unknown words instead of
@@ -29,8 +33,7 @@ conversations. [`CLAUDE.md`](../CLAUDE.md) holds the rules; this file holds the 
   suit the id (`_fits`), so "lock target" or "stop mining mode" send nothing. 0.9.7 turned the
   comms effect off by default (`comms_off_applied` switches off a saved effect once; packs leave it off) and stops always-listening
   from counting as a recording (`Window.voice_in_use`: self-test warning, loadout and configuration editors, resource
-  monitor, local reminders). `idle_for_maintenance` (scheduled price, trade and patch checks), voice training and local
-  vocabulary still wait for co-pilot mode to stop. 0.9.6 added
+  monitor, local reminders). 0.9.6 added
   the event calendar, player deals, org operations and base projects below. 0.9.5 is the
   "everything that doesn't need me in the game" batch below. See PLAYTEST-RESULTS.md for the December 21 Windows run of
   0.9.0. The owner approved merging once CI passes (2026-12-21).
@@ -304,4 +307,5 @@ with `GGML_VK_VISIBLE_DEVICES`. Settings > Hardware has the "AI on its own GPU" 
 | 73 | 0.9.9 dropped voice questions, spelled-out words, in-universe answers without openers, repair stops, lore evidence |
 | 74 | 0.9.10 automatic pull-up and proximity warnings; landing gear and flight warning results recorded |
 | 75 | 0.9.11 combat callouts on by default, power advice, downed/death/respawn lines |
-| Pending | 0.9.12 combat coach: dogfighting tips and basics for a new pilot |
+| 76 | 0.9.12 combat coach: dogfighting tips and basics for a new pilot |
+| Pending | 0.9.13 voice training, vocabulary and scheduled checks work in co-pilot mode |
