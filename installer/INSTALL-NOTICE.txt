@@ -40,5 +40,6 @@ Support and privacy questions
 - https://github.com/Aggressivepillow/Nexus/issues
 
 Licences
+- Nexus itself is open source under the MIT licence (NEXUS-LICENSE.txt).
 - Nexus includes third-party software under its own licences, and the Star Citizen SDK telemetry schema
   under the Star Citizen Developer Terms and Licence. See the "licenses" folder in the install folder.
