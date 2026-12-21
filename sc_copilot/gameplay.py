@@ -359,6 +359,10 @@ def command(kb, question):
         from .keybinds import command as keybind_command, HELP as KEYBIND_HELP
         from .sticks import command as sticks_command, HELP as STICKS_HELP
         from .mining import command as mining_command, HELP as MINING_HELP
+        from . import base_plan,event_calendar,org_play,player_market
+        for module in (event_calendar,player_market,org_play,base_plan):
+            result=module.command(kb,verb,args)
+            if result is not None:return result
         mined=mining_command(kb,verb,args)
         if mined is not None:return mined
         for advisor in (keybind_command,sticks_command,economy_command,report_command,config_command,signature_command,weapon_command,redundancy_command,joint_command,ship_command,engineering_command,fuel_command,sprint_command,completion_command,cache_command,here_command,loop_command,catalog_command):
@@ -373,7 +377,7 @@ def command(kb, question):
             if result is not None: return result
         player=player_command(kb,verb,args)
         if player is not None: return player
-        if verb=='/help': return '/material-discovery version | material; /patch-field-compare category | reference | target | name; /craft-plan version | item | batches | optional inventory JSON; /blueprint item (newest stored version) or /blueprint version | item; /item-shops version | item; /item-value item (what it is worth, offline); /item-sell item (where to sell it, offline); /location-info version | name; /find-facility version | amenity | optional system; /guide [topic]; /patch-notes [patch] [LIVE|PTU|EPTU]; /planner-help [search terms] — searchable planner catalog; '+MINING_HELP+'; '+ECONOMY_HELP+'; '+REPORT_HELP+'; '+CONFIG_HELP+'; '+SIGNATURE_HELP+'; '+WEAPON_HELP+'; '+REDUNDANCY_HELP+'; '+JOINT_HELP+'; '+SHIP_HELP+'; '+ENGINEERING_HELP+'; '+SPRINT_HELP+'; /profile-set tools | on/off; /profile-set memory | on/off; '+COMPLETION_HELP+'; '+CACHE_HELP+'; '+HERE_HELP+'; '+LOOP_HELP+'; '+CATALOG_HELP+'; '+FLEET_HELP+'; '+TRAIN_HELP+'; '+KEYBIND_HELP+'; '+STICKS_HELP+'; '+MISSION_HELP+'; /demo; '+PLAYER_HELP+'; '+HELP+'; '+PLAN_HELP+'; '+ADVANCED_HELP+'; /generation-plan ship | total power target | total cooling target'
+        if verb=='/help': return '/material-discovery version | material; /patch-field-compare category | reference | target | name; /craft-plan version | item | batches | optional inventory JSON; /blueprint item (newest stored version) or /blueprint version | item; /item-shops version | item; /item-value item (what it is worth, offline); /item-sell item (where to sell it, offline); /location-info version | name; /find-facility version | amenity | optional system; /guide [topic]; /patch-notes [patch] [LIVE|PTU|EPTU]; /planner-help [search terms] — searchable planner catalog; '+'; '.join(m.HELP for m in (event_calendar,player_market,org_play,base_plan))+'; '+MINING_HELP+'; '+ECONOMY_HELP+'; '+REPORT_HELP+'; '+CONFIG_HELP+'; '+SIGNATURE_HELP+'; '+WEAPON_HELP+'; '+REDUNDANCY_HELP+'; '+JOINT_HELP+'; '+SHIP_HELP+'; '+ENGINEERING_HELP+'; '+SPRINT_HELP+'; /profile-set tools | on/off; /profile-set memory | on/off; '+COMPLETION_HELP+'; '+CACHE_HELP+'; '+HERE_HELP+'; '+LOOP_HELP+'; '+CATALOG_HELP+'; '+FLEET_HELP+'; '+TRAIN_HELP+'; '+KEYBIND_HELP+'; '+STICKS_HELP+'; '+MISSION_HELP+'; /demo; '+PLAYER_HELP+'; '+HELP+'; '+PLAN_HELP+'; '+ADVANCED_HELP+'; /generation-plan ship | total power target | total cooling target'
         if verb=='/generation-plan':
             from .optimizer import generation_plan
             if len(args)!=3: raise ValueError('Use /generation-plan ship | power target | cooling target')

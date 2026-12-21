@@ -4,7 +4,7 @@ A personal, local-first desktop companion for Star Citizen on Windows. Formerly 
 that, SC Co-Pilot). Unofficial fan project, not affiliated with or endorsed by Cloud Imperium Games. Nexus's own code is MIT licensed ([`LICENSE`](LICENSE); the Star Citizen SDK parts keep CIG's terms).
 Third-party licences and the open items before a public release: [`docs/THIRD-PARTY-LICENCES.md`](docs/THIRD-PARTY-LICENCES.md).
 
-> **Status: preview 0.9.5, unsigned, not a stable release.** CI builds and tests the app on Windows. No live game,
+> **Status: preview 0.9.6, unsigned, not a stable release.** CI builds and tests the app on Windows. No live game,
 > local AI, audio or GPU hardware acceptance, independent security audit, or signed release is claimed.
 > See [Personal-only release review](docs/PERSONAL-RELEASE-REVIEW.md) and [Release gates](docs/RELEASE-GATES.md).
 
@@ -51,6 +51,14 @@ for conversation (no paid AI API), and deterministic offline advisors that work 
   which the answer names.
 - **Station services, claims, contracts and FPS weapons:** "nearest clinic", "refineries in Stanton", "how long is the claim on my
   Carrack?", "what racing contracts are there?", "best sniper rifle". From saved Wiki records; not live availability.
+- **Event calendar:** "what events are coming up?", "when is Invictus?", "XenoThreat contracts". Dates are the usual ones from past
+  years until you save CIG's real dates with `/event-set`. Nexus cannot see which events are on.
+- **Trading with other players:** say "I sold a P4-AR to a player for 12k" to keep a record, `/deals` for totals, `/transfer-plan`
+  to split a large payment, and `/player-price` to ask UEX what players charge (one internet request, only when you type it).
+- **Org operations:** `/op-add` plans an operation with roles; sign-ups, attendance, a spoken reminder 30 minutes before and
+  `/op-split` for the pay shares. Kept on this PC only; nothing is sent to other players.
+- **Base projects:** `/base-add` tracks materials for a future base or any big build, with trips and saved prices. Base building is
+  not in the game yet and no costs are published, so you enter the amounts.
 - **Trade loops from here:** `/trade-loop 4.5 | ship | balance | 0 | 120 | live | 10` pairs a cached UEX trade that
   buys near you with a return trade that sells back at your location (or an empty run home), sized to your cargo, and
   ranks loops that fit your quantum fuel (keeping a 20% reserve) by aUEC per jump. UEX gives no distances, so jumps are

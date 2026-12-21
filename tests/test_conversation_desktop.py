@@ -157,4 +157,22 @@ class ConversationDesktopTests(unittest.TestCase):
         self.assertIn("Last night's summary", self.w.output.toPlainText())
         self.assertFalse(self.w.show_last_night())
 
+    def test_calendar_at_launch_and_player_deals(self):
+        from datetime import date, timedelta
+        from sc_copilot import event_calendar, player_market
+        w = self.w
+        soon = date.today() + timedelta(days=2)
+        event_calendar.command(w.kb, '/event-set', ['Org Race Night', str(soon), str(soon)])
+        self.assertTrue(w.show_calendar())
+        self.assertIn('Org Race Night', w.output.toPlainText())
+        self.assertNotIn('Org Race Night', event_calendar.notice(w.kb) or '')
+        w.private_conversation.setChecked(True)
+        self.assertIn('Private mode is on', w.copilot_route('I sold a P4-AR to a player for 12k')[1])
+        self.assertIn('No player deals saved', player_market.command(w.kb, '/deals', []))
+        w.private_conversation.setChecked(False)
+        self.assertIn('12,000', w.copilot_route('I sold a P4-AR to a player for 12k')[1])
+        self.assertIn('P4-AR', player_market.command(w.kb, '/deals', []))
+        self.assertIn("isn't in the game yet", w.copilot_route('can I build a base yet?', 'voice')[1])
+        self.assertIn('no org operation', w.copilot_route('when is our next op', 'voice')[1])
+
 if __name__ == '__main__': unittest.main()

@@ -1901,6 +1901,13 @@ class Window(QWidget):
             module={'service':service_ask,'claim':claim_ask,'contracts':contract_ask,'gun':gun_ask}[routed[0]]
             try:return 'reply',module.reply(self.kb,routed[1],values if fresh else {},spoken=origin=='voice')
             except (sqlite3.Error,OSError,ValueError,TypeError) as exc:return 'reply',f'I could not read the saved records ({type(exc).__name__}).'
+        if routed is not None and routed[0] in ('market','deal','events','org','base'):
+            import sqlite3
+            from . import base_plan,event_calendar,org_play,player_market
+            if routed[0]=='deal' and self.private_conversation.isChecked():return 'reply','Private mode is on, so I did not save that deal.'
+            module={'events':event_calendar,'org':org_play,'base':base_plan}.get(routed[0],player_market)
+            try:return 'reply',module.reply(self.kb,routed[1],values if fresh else {},spoken=origin=='voice')
+            except (sqlite3.Error,OSError,ValueError,TypeError) as exc:return 'reply',f'I could not read or save your records ({type(exc).__name__}).'
         if routed is not None and routed[0]=='refuel':
             import sqlite3
             from .refuel_ask import reply as refuel_reply
@@ -2361,6 +2368,17 @@ class Window(QWidget):
         self.output.appendPlainText('Last night\'s summary\n'+found[1])
         mark_shown(found[0],private=self.private_conversation.isChecked(),path=path)
         return True
+
+    def show_calendar(self):
+        """At launch: events that are on or a week away, the next org operation, and its spoken reminder."""
+        import sqlite3
+        from . import event_calendar,org_play
+        try:
+            lines=[l for l in (event_calendar.notice(self.kb,mark=not self.private_conversation.isChecked()),org_play.notice(self.kb)) if l]
+            org_play.remind(self.kb,self.timed_reminders)
+        except (sqlite3.Error,OSError,ValueError):return False   # damaged records must not stop the launch
+        for line in lines:self.output.appendPlainText(line)
+        return bool(lines)
 
     def finish_game_session(self,ended,speak=True):
         """Show, save and (optionally) speak the recap of game sessions that just ended. Returns the spoken recap or ''."""
@@ -4912,6 +4930,6 @@ def main():
     QTimer.singleShot(2500,window.auto_whisper)
     QTimer.singleShot(3000,window.auto_knowledge)
     QTimer.singleShot(5000,window.start_telemetry_on_launch)
-    QTimer.singleShot(2000,window.show_last_night)
+    QTimer.singleShot(2000,window.show_last_night);QTimer.singleShot(2500,window.show_calendar)
     QTimer.singleShot(6000,window.sticks_tick);window.sticks_timer.start()
     return app.exec()

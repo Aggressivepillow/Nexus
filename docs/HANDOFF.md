@@ -5,7 +5,8 @@ conversations. [`CLAUDE.md`](../CLAUDE.md) holds the rules; this file holds the 
 
 ## Where things stand
 
-- `main` has every pull request through #68 (**0.9.4**, merged 2026-12-21). **0.9.5** (branch claude/work-planner) is the
+- `main` has every pull request through #69 (**0.9.5**, merged 2026-12-21). **0.9.6** (branch claude/org-events-economy-bases) adds
+  the event calendar, player deals, org operations and base projects below. 0.9.5 is the
   "everything that doesn't need me in the game" batch below. See PLAYTEST-RESULTS.md for the December 21 Windows run of
   0.9.0. The owner approved merging once CI passes (2026-12-21).
 - Almost everything from PR #32 on is tested only in CI: the next step is the owner's in-game run of the guided
@@ -55,13 +56,23 @@ with `GGML_VK_VISIBLE_DEVICES`. Settings > Hardware has the "AI on its own GPU" 
   Starter role or a pledge price up to $65. Checked against the 311 live Wiki ship records, not with a real Ollama model.
   "Best fighter" and similar questions are ranked since 0.9.5 (below).
 
+000. **The four missing categories (0.9.6, owner request 2026-12-21, not yet live-tested).** The Wiki has no records for these, so
+    they use published dates and the player's own entries. CIG still lists in-game org tools, player trading and base building as
+    upcoming (checked 2026-12-21), so nothing here reads or controls a game system.
+    - `event_calendar.py`: usual yearly dates (`USUAL`), player dates (`/event-set`), one launch line per event and year.
+      Review `USUAL` once a year.
+    - `player_market.py`: deals by voice or `/deal-add`, transfer splitting (limits are player reports), `/player-price` (explicit
+      UEX GET, no key; UEX was unreachable from the dev container, so check one live request on the owner's PC).
+    - `org_play.py`: operations, sign-ups, attendance, pay split, reminder through `ReminderBook`.
+    - `base_plan.py`: status text with its check date (`CHECKED`, `STATUS`; update when CIG ships base building) and material projects.
+    - `claim_ask.py` corrected: Alpha 4.8 removed paying to shorten a claim; 0.9.5 still quotes the old fee.
 000. **Offline batch (0.9.5, owner request 2026-12-21, not yet live-tested).** Checked against live Wiki data for 4.10.3
     (311 ships, 2,034 locations, 5,166 missions, 1,634 blueprints, 1,480 lore articles all downloaded), not in the game.
     - `work_ask.py`: missions or trade, from finished contracts (`session_log` entries now keep `seconds`) and saved prices.
     - `refuel_ask.py`: stops between two places, on the way, in `/route` and in the low-fuel heads-up.
     - `ship_pick.ranked`: "best fighter", "fastest ship" and so on by one stated measure.
     - `service_ask.py`, `claim_ask.py`, `contract_ask.py`, `gun_ask.py`: station services, insurance claims, contracts by
-      activity, FPS weapons. No usable Wiki data for base building, org play, seasonal events or player economy.
+      activity, FPS weapons. Base building, org play, seasonal events and player economy followed in 0.9.6 (above).
     - **Knowledge gaps found and fixed:** five item types are in no Wiki item group (`wiki_refresh.UNGROUPED_ITEMS`; `/salvage`
       never had data), and the ship list omits everything inside turrets, racks and tool arms, so `tool_fit` found no mounts
       in downloaded data. `ship_ports.attach` reads each ship's page once per game version. `missing_extra` makes existing
@@ -259,4 +270,5 @@ with `GGML_VK_VISIBLE_DEVICES`. Settings > Hardware has the "AI on its own GPU" 
 | 66 | 0.9.1 fixes for speech replay and offline telemetry diagnostics; 0.9.2 searchable Operations sections, seat summary, larger text |
 | 67 | 0.9.3 starter and cargo ship questions answered from ranked ship records |
 | 68 | 0.9.4 glance view and tile size by voice; refuel stops from saved location records |
-| Pending | 0.9.5 missions or trade, trip refuel stops, ship and weapon rankings, station services, claims, contracts by activity; missing item types and inner ship ports downloaded; no guard reloads |
+| 69 | 0.9.5 missions or trade, trip refuel stops, ship and weapon rankings, station services, claims, contracts by activity; missing item types and inner ship ports downloaded; no guard reloads |
+| Pending | 0.9.6 event calendar, player deals and transfer plans, org operations, base material projects; insurance claim answer corrected |
