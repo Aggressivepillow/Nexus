@@ -21,10 +21,21 @@ FACE_GAP=40
 FACE_COOLDOWN=20
 MISSILE_COOLDOWN=8
 MAX_PENDING=8
-URGENT,INFO=2,1  # Notice levels: URGENT is worth speaking, INFO is shown only.
+CRITICAL,URGENT,INFO=3,2,1  # Notice levels: CRITICAL cuts into Nexus's own speech, URGENT is worth speaking, INFO is shown only.
+# Callouts and short power advice during an engagement (owner request 2026-12-21). Each threshold speaks once until the
+# value has recovered. Telemetry reports power on/off only, not how it is split, and offers no action to split it, so the
+# advice is for the pilot's own hands.
+SHIELD_STEPS=((3,CRITICAL,'Shields down! Break off.'),(25,URGENT,'Shields {:.0f} percent. Put more power into shields.'),(50,URGENT,'Shields {:.0f} percent.'))
+HULL_STEPS=((25,CRITICAL,'Hull {:.0f} percent. Get out of there.'),(50,URGENT,'Hull {:.0f} percent.'),(75,URGENT,'Hull {:.0f} percent.'))
+REARM=20
+LIGHTS={'cooling':'Cooling warning. Ease off the guns.','power':'Power plant warning.','weapons':'Weapons warning.','thrusters':'Thruster warning.'}
+STEADY,STEADY_SHIELD=15,90   # seconds into an engagement, and shield percent, before suggesting weapon power
 
 def lit(value):
     return isinstance(value,str) and ('_MAJOR_' in value or '_MINOR_' in value)
+
+def major(value):
+    return isinstance(value,str) and '_MAJOR_' in value
 
 def pct(value):
     return value if type(value) in (int,float) and math.isfinite(value) and 0<=value<=100 else None
@@ -62,6 +73,7 @@ class Engagement:
     face_lows:dict=field(default_factory=dict)
     ended:float|None=None
     interrupted:bool=False
+    told:set=field(default_factory=set)   # one-off callouts already given in this engagement
 
     def observe(self,shield,hull,decoys,noise):
         if shield is not None:
@@ -112,6 +124,43 @@ def systems_check(values,engagement):
     return ['Post-combat systems check:']+['- '+i for i in items]
 
 
+class Life:
+    """Lines for the game's own downed, dead and respawn events. Leaving a seat, a match ending or lost telemetry sends
+    other events or none, so they say nothing here. Whether the ship itself was destroyed is not reported."""
+    DOWNED=('You are down. Hang in there.','You are hurt badly. Stay with me.')
+    DEAD=("They got us. I'll be here when you're back.","That's us gone. Shake it off, we go again.","We're done for. See you in a moment.")
+    BACK=("Welcome back. Let's have another go.",'Good to have you back.','And we are back.')
+    def __init__(self):self.state=None;self.deaths=0;self.pending=[]
+    def update(self,events,now):
+        for kind in events:
+            if kind=='GAME_EVENT_TYPE_ACTOR_DEAD' and self.state!='dead':
+                self.pending.append((CRITICAL,self.DEAD[self.deaths%len(self.DEAD)],now));self.state='dead';self.deaths+=1
+            elif kind=='GAME_EVENT_TYPE_ACTOR_DOWNED' and self.state is None:
+                self.pending.append((CRITICAL,self.DOWNED[self.deaths%len(self.DOWNED)],now));self.state='downed'
+            elif kind in ('GAME_EVENT_TYPE_ACTOR_RESPAWN','GAME_EVENT_TYPE_ACTOR_SPAWN'):
+                if self.state=='dead':self.pending.append((URGENT,self.BACK[(self.deaths-1)%len(self.BACK)],now))
+                self.state=None
+    def drain(self,now):
+        result=tuple((level,message) for level,message,stamp in self.pending if 0<=now-stamp<=TTL)
+        self.pending=[];return result
+
+
+class Speaker:
+    """Which callout to say now: the most serious fresh one, spaced out, and never late."""
+    GAP=4            # seconds between ordinary callouts; critical ones do not wait
+    def __init__(self):self.waiting=[];self.last=None
+    def add(self,notices,now):
+        self.waiting+=[(level,message,now) for level,message in notices if level>=URGENT]
+    def next(self,now,*,talking=False):
+        self.waiting=[w for w in self.waiting if 0<=now-w[2]<=TTL]
+        if not self.waiting:return None
+        best=max(self.waiting,key=lambda w:w[0])
+        if best[0]<CRITICAL and (talking or self.last is not None and 0<=now-self.last<self.GAP):return None
+        self.waiting=[w for w in self.waiting if w is not best and w[0]>=CRITICAL] if best[0]>=CRITICAL else [w for w in self.waiting if w is not best]
+        self.last=now
+        return best[1]
+
+
 class Tracker:
     """Follow one vehicle's engagement across frames. Callouts are advisory; nothing is sent to the game."""
     def __init__(self):
@@ -122,6 +171,7 @@ class Tracker:
     def reset(self):
         self.close(interrupted=True)
         self.ship=None;self.received=None;self.window=deque();self.hit=False;self.missile=False;self.values={}
+        self.steps={};self.lights=None;self.stock={}
 
     def close(self,*,interrupted,now=None):
         engagement,self.current=getattr(self,'current',None),None
@@ -132,6 +182,36 @@ class Tracker:
 
     def notice(self,level,message,now):
         self.pending.append((level,message,now))
+
+    def crossed(self,key,value,steps,speak):
+        """The step to call out when value has just fallen to it. The first reading only sets the baseline."""
+        first=key not in self.steps;said=self.steps.setdefault(key,set())
+        if value is None:return None
+        said-={s for s in said if value>s+REARM}
+        new=[s for s in steps if value<=s[0] and s[0] not in said]
+        if first or speak:said.update(s[0] for s in new)
+        return new[0] if new and speak and not first else None
+
+    def once(self,engaged,key,level,message,now):
+        if key not in engaged.told:engaged.told.add(key);self.notice(level,message,now)
+
+    def callouts(self,values,engaged,shield,hull,decoys,noise,now):
+        for key,value,steps in (('shield',shield,SHIELD_STEPS),('hull',hull,HULL_STEPS)):
+            step=self.crossed(key,value,steps,engaged is not None)
+            if step:self.notice(step[1],step[2].format(value),now)
+        lights={k for k in LIGHTS if major(values.get('warning_'+k))}
+        new=lights-self.lights if self.lights is not None else set();self.lights=lights
+        for label,left in (('flares',decoys),('chaff',noise)):
+            before=self.stock.get(label)
+            if left is not None:self.stock[label]=left
+            if left==0 and before:self.notice(URGENT,f'Out of {label}.',now)
+        if engaged is None:return
+        for name in LIGHTS:
+            if name in new:self.once(engaged,name,URGENT,LIGHTS[name],now)
+        if values.get('boost_critical') is True:self.once(engaged,'boost',URGENT,'Boost is spent. More power to engines brings it back faster.',now)
+        if (now-engaged.started>=STEADY and shield is not None and shield>=STEADY_SHIELD and now-engaged.last_threat<=8
+            and values.get('power_weapons') is not False):
+            self.once(engaged,'steady',URGENT,'Shields are holding. You can put more power into weapons.',now)
 
     def update(self,values,now):
         ship=values.get('ship_class') if isinstance(values,dict) else None
@@ -166,7 +246,8 @@ class Tracker:
         if missile and not self.missile and now-self.last_missile>=MISSILE_COOLDOWN:
             self.last_missile=now
             stock=', '.join(p for p in (f'{decoys} flares' if decoys is not None else None,f'{noise} chaff' if noise is not None else None) if p)
-            self.notice(URGENT,'Missile warning. '+(stock+' reported.' if stock else 'Countermeasure counts unknown.'),now)
+            self.notice(CRITICAL,'Missile warning. '+(stock+' reported.' if stock else 'Countermeasure counts unknown.'),now)
+        self.callouts(values,engaged,shield,hull,decoys,noise,now)
         if engaged is not None and now-self.last_face>=FACE_COOLDOWN:
             seen={key[7:-4]:pct(values.get(key)) for key in FACE_FIELDS if pct(values.get(key)) is not None}
             if len(seen)>=2:

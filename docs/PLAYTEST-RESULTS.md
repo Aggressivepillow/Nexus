@@ -34,6 +34,7 @@ The owner reported: landing gear, the sink rate warning and the gear position re
 |---|---|---|
 | P12 | partial | Sink rate warning and gear reminder worked. No "pull up" or collision callout was heard while moving around in a hangar: on 0.9.6 those needed the Flight warnings window. Automatic since 0.9.10. Altitude callouts were not mentioned. |
 | P15 | partial | Landing gear worked. Asking for self-destruct and then cancelling was not mentioned; test it on 0.9.8 or later. |
+| P23 | fail | Arena Commander, several kills: shield and hull numbers moved, but no combat warning, power suggestion, kill sound or line on dying. The combat watch was off by default; on since 0.9.11. |
 | P29 | partial | "Frame rate seems fine" with Nexus running: an impression, no numbers and no comparison with it disconnected. |
 
 ## 2026-12-21 Windows session on 0.9.0

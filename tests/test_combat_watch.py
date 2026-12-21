@@ -1,5 +1,5 @@
 import unittest
-from sc_copilot.combat_watch import Tracker,faces,systems_check,Engagement,URGENT,INFO,CALM
+from sc_copilot.combat_watch import Tracker,faces,systems_check,Engagement,Life,Speaker,CRITICAL,URGENT,INFO,CALM
 from sc_copilot.live_telemetry import LiveState
 from sc_copilot.notice_priority import select_voice
 
@@ -35,7 +35,7 @@ class TrackerTests(unittest.TestCase):
         t=Tracker()
         t.update(frame(missile='MAJOR_FLASHING',decoy_amount=24,noise_amount=12),1)
         notices=t.drain(1)
-        self.assertIn((URGENT,'Missile warning. 24 flares, 12 chaff reported.'),notices)
+        self.assertIn((CRITICAL,'Missile warning. 24 flares, 12 chaff reported.'),notices)
         self.assertTrue(any(level==INFO and 'Engagement detected' in m for level,m in notices))
         t.update(frame(missile='NOMINAL',decoy_amount=22,noise_amount=12),2)
         t.update(frame(missile='MAJOR_ON',decoy_amount=20,noise_amount=12),3)   # Within cooldown: counted, not spoken.
@@ -105,6 +105,45 @@ class TrackerTests(unittest.TestCase):
         t.update(frame(shield=float('nan'),hull=500,hit='MAJOR_ON'),6)
         self.assertEqual(t.current.min_shield,100)
         self.assertEqual(t.drain(float('inf')),())
+
+    def said(self,frames,step=1.0):
+        """Spoken-level callouts frame by frame."""
+        t=Tracker();out=[]
+        for i,f in enumerate(frames):
+            t.update(f,1+i*step);out+=[m for level,m in t.drain(1+i*step) if level>=URGENT]
+        return out
+
+    def test_shield_and_hull_steps_speak_once_until_recovered(self):
+        hit={'hit':'MAJOR_ON'}
+        self.assertEqual(self.said([frame(100),frame(48,**hit),frame(45,**hit),frame(20,**hit),frame(0,**hit),frame(0,90,**hit),frame(0,70,**hit),frame(0,20,**hit)]),
+                         ['Shields 48 percent.','Shields 20 percent. Put more power into shields.','Shields down! Break off.','Hull 70 percent.','Hull 20 percent. Get out of there.'])
+        self.assertEqual(self.said([frame(100),frame(40,**hit),frame(80,**hit),frame(40,**hit)]).count('Shields 40 percent.'),2)
+        self.assertEqual(self.said([frame(30,60),frame(29,59,**hit)]),[])        # already low when we got in
+        self.assertEqual(self.said([frame(100),frame(97),frame(94)],2),[])      # no fight
+
+    def test_lights_countermeasures_boost_and_power_advice(self):
+        hot={'warning_cooling':'ANNUNCIATOR_STATE_MAJOR_ON'};hit={'hit':'MAJOR_ON'}
+        out=self.said([frame(decoy_amount=2,**hit),frame(decoy_amount=0,**hit,**hot),frame(**hit),frame(**hit,**hot),frame(**hit,boost_critical=True),frame(**hit,boost_critical=True)])
+        self.assertEqual(out,['Out of flares.','Cooling warning. Ease off the guns.','Boost is spent. More power to engines brings it back faster.'])
+        self.assertEqual(self.said([frame(**hot),frame(**hot)]),[])             # outside a fight the light stays on screen only
+        steady=self.said([frame(**hit)]*20)
+        self.assertEqual(steady,['Shields are holding. You can put more power into weapons.'])
+
+    def test_speaker_spaces_callouts_and_lets_critical_through(self):
+        s=Speaker();s.add(((INFO,'text'),(URGENT,'a'),(CRITICAL,'b')),10)
+        self.assertEqual(s.next(10,talking=True),'b');self.assertIsNone(s.next(11))
+        s.add(((URGENT,'c'),),12);self.assertIsNone(s.next(13));self.assertIsNone(s.next(14,talking=True));self.assertEqual(s.next(14.5),'c')
+        s.add(((URGENT,'late'),),20);self.assertIsNone(s.next(30))
+
+    def test_death_and_respawn_lines(self):
+        def e(k):return 'GAME_EVENT_TYPE_ACTOR_'+k
+        life=Life();life.update((e('LEAVE_SEAT'),e('RESPAWN'),e('SPAWN')),1);self.assertEqual(life.drain(1),())
+        life.update((e('DOWNED'),),2);self.assertIn('down',life.drain(2)[0][1])
+        life.update((e('DEAD'),e('DEAD')),3);dead=life.drain(3);self.assertEqual(len(dead),1);self.assertEqual(dead[0][0],CRITICAL)
+        life.update((e('RESPAWN'),),4);self.assertIn('back',life.drain(4)[0][1])
+        life.update((e('DEAD'),),5);self.assertNotEqual(life.drain(5),dead)
+        s=LiveState(combat_alerts=True);s.update({},1,events=(e('DEAD'),));self.assertEqual(len(s.drain_combat_notices(1)),1)
+        s.set_combat(False);s.update({},2,events=(e('DEAD'),));self.assertEqual(s.drain_combat_notices(2),())
 
     def test_clean_systems_check(self):
         e=Engagement('X',0,0,100,100,100,100)

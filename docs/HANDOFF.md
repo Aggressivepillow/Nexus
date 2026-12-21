@@ -5,10 +5,15 @@ conversations. [`CLAUDE.md`](../CLAUDE.md) holds the rules; this file holds the 
 
 ## Where things stand
 
-- **0.9.10** (branch claude/pull-up-warnings): `terrain_watch.py` speaks "Pull up" and the ship's proximity light four times a
+- **0.9.11** (branch claude/combat-callouts): the owner heard no combat callouts in Arena Commander because the combat watch was
+  opt-in and had to be ticked before each connection. `combat_callouts` setting (on), `Tracker.callouts`, `Speaker` (spacing,
+  critical first), `Life` (downed, dead, respawn events), `Window.combat_tick` four times a second. The owner confirmed that shield
+  and hull numbers move in Arena Commander; its events are unconfirmed. The kill sound reads `Actor Death` lines that players
+  report were removed from Game.log, and telemetry has no kills. Do not bring back background log watching without asking.
+- 0.9.10 (PR #74): `terrain_watch.py` speaks "Pull up" and the ship's proximity light four times a
   second whenever telemetry runs (`Window.terrain_tick`); before, "Pull up" needed the Flight warnings window and proximity was
   only drawn. Thresholds and when the proximity light turns on are unverified in flight. No telemetry field locates walls.
-- `main` has every pull request through #73 (**0.9.9**, merged 2026-12-21). 0.9.9 (PR #73) fixes the
+- `main` has every pull request through #74 (**0.9.10**, merged 2026-12-21). 0.9.9 (PR #73) fixes the
   owner's in-game reports on 0.9.6: `voice_request.wanted` accepts "what's", "tell me about", "lore on" (only "what is" counted
   before, so the question was dropped silently); every drop keeps its reason in the listening line (`voice_note`) and pauses say
   why (`show_not_listening`); the learned background carries over quiet cycles; `kokoro_g2p.Sound` says unknown words instead of
@@ -302,5 +307,6 @@ with `GGML_VK_VISIBLE_DEVICES`. Settings > Hardware has the "AI on its own GPU" 
 | 71 | 0.9.7 comms effect off by default, saved effect switched off once; waiting for speech no longer counts as recording |
 | 72 | 0.9.8 destructive game actions always confirmed and matched only by explicit words |
 | 73 | 0.9.9 dropped voice questions, spelled-out words, in-universe answers without openers, repair stops, lore evidence |
-| Pending | 0.9.10 automatic pull-up and proximity warnings; landing gear and flight warning results recorded |
+| 74 | 0.9.10 automatic pull-up and proximity warnings; landing gear and flight warning results recorded |
+| Pending | 0.9.11 combat callouts on by default, power advice, downed/death/respawn lines |
 | Pending | Stealth and signature answers from ship records and live power states |
