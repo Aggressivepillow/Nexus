@@ -1,6 +1,6 @@
 # In-game play-test checklist
 
-Generated from `sc_copilot/playtest.py` for Nexus 0.9.6; regenerate with `python -m sc_copilot.playtest > docs/PLAYTEST.md`.
+Generated from `sc_copilot/playtest.py` for Nexus 0.9.7; regenerate with `python -m sc_copilot.playtest > docs/PLAYTEST.md`.
 
 One walk through every live feature. In Nexus, press **Play-test** under the glance strip (or Diagnostics >
 **Play-test checklist**) to record pass, fail or skip with a short note per step; results stay in
@@ -102,8 +102,8 @@ unsafe for your character or ship (P25 to P27 can cost you a ship).
 | Step | Check | Do | Expect |
 |---|---|---|---|
 | P37 | Kokoro voice (Emma) | Settings > Voice > Download Kokoro voice (click it again if you downloaded Kokoro before: it adds a 3 MB pronunciation file). Pick Nexus signature and click Test Kokoro voice. Then ask "what is a Drake Cutlass Black" with speech on. | A natural British voice, not the Windows voice. Ship and maker names are said as words, not spelled out letter by letter. Note any name it says wrong. |
-| P38 | Personality packs | Settings > General > Personality pack: pick each pack (Nexus, Wingman, Chief, Ghost, Rook, Netrunner, Hikari) and click Hear this pack. Keep the one you like and press Save settings. | Each pack sounds clearly different (voice, comms effect and short lines such as "Copy." for Wingman). Note any pack that sounds wrong or robotic. |
-| P39 | Comms effect | Settings > Voice > Comms effect: try Off, Helmet mic, Ship comms, Long-range radio and Datalink, clicking Test Kokoro voice each time. | Ship comms has a short squelch click at the start and end. Every setting is still easy to understand over game audio. |
+| P38 | Personality packs | Settings > General > Personality pack: pick each pack (Nexus, Wingman, Chief, Ghost, Rook, Netrunner, Hikari) and click Hear this pack. Keep the one you like and press Save settings. | Each pack sounds clearly different (voice and short lines such as "Copy." for Wingman). Note any pack that sounds wrong or robotic. |
+| P39 | Comms effect | Settings > Voice > Comms effect: try Off, Helmet mic, Ship comms, Long-range radio and Datalink, clicking Test Kokoro voice each time. | It starts on Off. Ship comms has a short squelch click at the start and end. Every setting is still easy to understand over game audio. |
 | P40 | Banter and jokes (voice) | In co-pilot mode say "tell me a joke", then ask "are you alive?". Set Settings > General > Banter and jokes to Off and ask for a joke again. | An original joke in the pack's style and a hidden reply. With Banter Off, actions get no funny remarks, but asking for a joke still works. |
 | P41 | Always listening, no wake word (voice) | Press Co-pilot mode. Without a wake word say "status report". Then talk to a friend or play a video with speech for a minute. | "Status report" is answered without a wake word. Other talk gets no reply (the status line says "Voice not sent"), and Nexus never answers its own voice. |
 | P42 | Voice answer speed (voice) | In co-pilot mode ask five things: "how is my fuel", "what is a Gladius", "where am I", "what should I do next" and one question of your own. Then open Diagnostics > Voice timings. | Status answers start within about 2 seconds of you stopping talking; AI answers start speaking before the whole answer is written. The step records the timings; note any answer that felt slow. |

@@ -242,3 +242,4 @@ Version 0.9.0 (PRs 35-64): About / self-test report shows 0.9.0; run the guided 
 0.9.4: With the game focused say 'glance view', 'make the tiles bigger' and 'normal view'; ask 'where can I refuel?' in flight and check the stations in the starmap.
 0.9.5: After launch wait for the ship update, then open My tool fits in a Vulture or Prospector; ask 'what is the best fighter', 'should I run missions or trade', 'nearest clinic'.
 0.9.6: Ask 'what events are coming up?' and 'can I build a base yet?'; say 'I sold a P4-AR to a player for 12k' then /deals; try /player-price P4-AR once and /op-add with a start time.
+0.9.7: After the upgrade a spoken reply should sound clean with no radio effect or click; Settings > Voice > Comms effect shows Off.

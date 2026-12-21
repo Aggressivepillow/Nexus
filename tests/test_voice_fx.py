@@ -57,9 +57,11 @@ class EffectTests(unittest.TestCase):
 
     def test_settings_validate_effect(self):
         from sc_copilot.settings import validate
-        self.assertEqual(validate({})['comms_effect'],'ship')
-        self.assertEqual(validate({'comms_effect':'radio'})['comms_effect'],'radio')
-        self.assertEqual(validate({'comms_effect':'loud'})['comms_effect'],'ship')
+        self.assertEqual(validate({})['comms_effect'],'off')
+        for effect in ('ship','radio'):
+            old=validate({'comms_effect':effect});self.assertEqual(old['comms_effect'],'off')             # saved before 0.9.7: off once
+            self.assertEqual(validate({**old,'comms_effect':effect})['comms_effect'],effect)              # chosen afterwards: kept
+        self.assertEqual(validate({'comms_effect':'loud','comms_off_applied':True})['comms_effect'],'off')
 
 
 class FakeEngine:

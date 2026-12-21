@@ -21,8 +21,10 @@ DEFAULTS['proactive_muted']=[]
 # without them speech falls back to Piper or the Windows voice.
 DEFAULTS['kokoro_enabled']=True
 DEFAULTS['kokoro_voice']='nexus_signature'
-# Ship comms effect on the Kokoro voice (voice_fx.EFFECTS), owner request 2026-12-20.
-DEFAULTS['comms_effect']='ship'
+# Comms effect on the Kokoro voice (voice_fx.EFFECTS). Owner request 2026-12-21: off by default. A file saved before this
+# (no comms_off_applied) is switched off once, because the old default or a personality pack may have set it; later choices are kept.
+DEFAULTS['comms_effect']='off'
+DEFAULTS['comms_off_applied']=True
 DEFAULTS['endpoint_ms']=700          # stop listening after this pause; 0 keeps the fixed 8 s capture
 # Owner decision 2026-12-20: game actions run without a second "confirm action", except self-destruct.
 DEFAULTS['action_confirm']='risky'
@@ -79,6 +81,7 @@ def validate(raw):
         result['kokoro_voice']=DEFAULTS['kokoro_voice']
     if raw.get('kokoro_signature_applied') is not True and result['kokoro_voice']==OLD_SIGNATURE_VOICE:
         result['kokoro_voice']=DEFAULTS['kokoro_voice']
+    if raw.get('comms_off_applied') is not True:result['comms_effect']=DEFAULTS['comms_effect']
     return result
 
 MAX_SETTINGS_BYTES = 1024 * 1024

@@ -5,7 +5,7 @@ in the frequency domain with a smooth (Butterworth-shaped) response, so there is
 sentences. Noise is seeded per call, so the same sentence always sounds the same and tests are deterministic.
 """
 EFFECTS={'off':'Off (clean voice)','helmet':'Helmet mic (light)','ship':'Ship comms','radio':'Long-range radio (heavy)','datalink':'Datalink (digital, crunchy)'}
-DEFAULT_EFFECT='ship'      # owner liked the ship comms idea, 2026-12-20
+DEFAULT_EFFECT='off'       # owner request 2026-12-21; was 'ship'
 # low/high: band edges in Hz; order: steepness; presence: dB boost near 2 kHz; drive: tanh saturation;
 # hiss: noise level under speech; echo: (delay ms, gain) of one early reflection; squelch: click+noise burst at the ends.
 PRESETS={'helmet':dict(low=110,high=7600,order=2,presence=1.5,drive=1.3,hiss=0.0012,echo=(6,0.12),squelch=0.0),
