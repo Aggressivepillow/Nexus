@@ -24,6 +24,9 @@ Developer Terms and Licence*. Relevant to a public release:
   contact (installer `INSTALL-NOTICE.txt`, shown as the first wizard page). Section 4 also says tools that connect to
   the game must not "change game files": the optional StarStrings installer (`starstrings.py`) writes `global.ini`
   and `user.cfg` in the LIVE folder. **Owner decision needed before a public release.**
+  Flight sticks (`sticks.py`, 2026-12-21) only reads game files; its optional corrected layout copy is a new file the
+  player names in a Save dialog (default: their own Controls\Mappings export folder), never an overwrite and never
+  `actionmaps.xml`.
 - The developer must be 18+ and accept the terms (owner's responsibility).
 
 ## Bundled components

@@ -266,6 +266,39 @@ Files are size-capped (8 MB), DTDs and entities are refused, names and inputs ar
 shown. Tested with sample keybind and defaults files and a fake game folder; not yet checked against a real 5.0
 export, so action names come straight from your file and some may read as internal ids.
 
+## Flight sticks
+
+With two sticks (HOSAS), Star Citizen calls them js1 and js2 in the order Windows lists them, and every joystick
+binding follows that number, not the stick. When the order changes (for example after plugging one in first), left and
+right controls trade places. **Operations > Flight sticks** helps with that. It only reads files and never presses keys
+or changes game settings.
+
+- **What it reads.** Each stick's product name and USB ids (VKB's vendor id is 231D) as the game records them in
+  `<options type="joystick" instance="1" Product="...">`, both in your exported layout (Controls\Mappings, the newest
+  one or the file chosen for the cheat sheet) and in the game's active `Profiles\default\actionmaps.xml`.
+- **The check.** Swapped means a stick has a different number in the game's profile than in your layout, or your left
+  stick does not have the number you chose under **Left stick ... should be**. The left stick is found from its name
+  (VKB names end in L or R, other makers say LH or Left) or picked from the list. The window, the Command deck and a
+  spoken notice (with Speak alerts on) say so once at launch and again whenever the game rewrites actionmaps.xml
+  (checked every 30 seconds, local file only). **Tell me when my sticks look swapped** turns that off.
+- **Fix 1, in the game (no files changed).** **Copy console fix** copies `pp_resortdevices joystick 1 2`. In the
+  Universe or Arena Commander press ~, paste or type it, press Enter. Community guides report the game keeps that order
+  until you reset your controls.
+- **Fix 2, a corrected layout.** **Save corrected layout copy...** opens a Save dialog in the Mappings folder with a new
+  name such as `layout_mine_swapped_exported.xml`. The copy trades every js1 and js2 binding and the per-stick options
+  (inverts, curves stay with their stick); nothing else changes, and saving it again swaps back. Nexus never overwrites a
+  file and never writes actionmaps.xml. Load it in Options > Keybindings > Advanced Controls Customization > Control
+  Profiles.
+- **Both sticks show the same name.** Then neither Nexus nor the game can tell them apart. Give each stick its own name
+  or product id in the maker's tool (VKBDevCfg for VKB), then export your controls again.
+- **Cheat sheet.** When the sides are known, the ship controls cheat sheet says "Left stick: button 3" instead of
+  "Joystick 1: button 3".
+- In chat or by voice: `/sticks`, "are my sticks swapped?", "which stick is js1?".
+
+Tested with sample files in the game's format (from public VKB dual-stick layouts) and a fake game folder. Not yet
+checked on a real PC: whether the game rewrites actionmaps.xml with the new order as soon as it starts, or only when
+you leave the options menu or exit, is not confirmed, so the launch notice may lag one session.
+
 ## Troubleshooting and protection
 
 - If you ask a question while a long job runs (for example **Import verified knowledge update**; knowledge downloads run on their own job and do not block questions), the Command deck shows "Waiting: … is still running" and sends the question automatically when the job finishes. Greyed-out buttons mean a job is running; its progress is on the Diagnostics tab.

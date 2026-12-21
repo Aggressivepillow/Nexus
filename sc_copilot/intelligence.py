@@ -143,6 +143,7 @@ def route_question(kb, question, profile):
     elif q in ('missile defense','missile warning'): cmd='/training missile defense'
     elif (match:=re.fullmatch(r"(?:(?:what|which) missions? (?:unlocks?|gives?|rewards?) (?:me )?(?:the )?(.{2,100}?) blueprint|how (?:do|can) i (?:unlock|get) (?:the )?(.{2,100}?) blueprint|where (?:do|can) i get (?:the )?(.{2,100}?) blueprint)[?.!]?",question.strip(),re.I)):
         cmd='/blueprint '+next(g for g in match.groups() if g).strip()   # owner request 2026-12-20: which missions unlock a blueprint
+    elif re.fullmatch(r"(?:are|is) my (?:flight )?(?:sticks|joysticks|hosas) (?:swapped|reversed|backwards|mixed up|the wrong way round)\??|(?:check|show) my (?:flight )?(?:sticks|joysticks|stick order|joystick order)|which (?:stick|joystick) is js ?[12]\??|(?:my )?(?:sticks|joysticks) (?:are )?(?:swapped|reversed)",q):cmd='/sticks'   # owner request 2026-12-21
     elif q in ('show my keybinds','show ship controls','show my ship controls','keybind cheat sheet','show keybind cheat sheet','what are my keybinds?','what are my ship controls?'): cmd='/keybind-sheet'
     elif (match:=re.fullmatch(r'(?:show |give me )?(?:the |a )?(?:profession workflow|advanced workflow|workflow) for ([a-z ]{1,40})[?.]?',q)):
         from .profession_workflow import WORKFLOWS
