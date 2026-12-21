@@ -35,8 +35,8 @@ class MatchTests(unittest.TestCase):
         # Owner decision 2026-12-19: combat ids are matched like any other; Gate still needs a separate confirmation.
         self.assertEqual(picked('toggle missile mode'),'v_toggle_missile_mode')
         self.assertEqual(picked('start attack'),'v_attack1')
-        for text in ('fire missiles','self destruct','eject'):  # no command verb: not an instruction
-            with self.subTest(text=text):self.assertIsNone(match(text,CATALOG))
+        self.assertIsNone(match('fire missiles',CATALOG))  # no command verb: not an instruction
+        self.assertEqual((picked('self destruct'),picked('eject')),('v_self_destruct','v_eject'))  # named outright; always confirmed
 
     def test_unknown_object_and_ambiguity(self):
         self.assertEqual(match('start a trade run',CATALOG),('none',None))

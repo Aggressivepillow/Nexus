@@ -4,7 +4,7 @@ While co-pilot mode is on and the listening mode is 'always', the microphone sta
 (voice_endpoint.Endpointer) decides when a command was spoken. Each spoken phrase is transcribed locally and goes through
 exactly the same filters as words said after the wake phrase (copilot_voice.wake_command, background_allowed): chatter
 that is not a question or a co-pilot command is dropped quietly, uncertain speech never sends a game action, and
-self-destruct still asks for "confirm action". Audio is never saved. Pure helpers here; the Qt glue is in desktop.py.
+actions that can't be undone still ask for "confirm action". Audio is never saved. Pure helpers here; the Qt glue is in desktop.py.
 """
 from .voice_endpoint import FRAME,RATE
 

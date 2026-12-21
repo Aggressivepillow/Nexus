@@ -4,7 +4,7 @@ A personal, local-first desktop companion for Star Citizen on Windows. Formerly 
 that, SC Co-Pilot). Unofficial fan project, not affiliated with or endorsed by Cloud Imperium Games. Nexus's own code is MIT licensed ([`LICENSE`](LICENSE); the Star Citizen SDK parts keep CIG's terms).
 Third-party licences and the open items before a public release: [`docs/THIRD-PARTY-LICENCES.md`](docs/THIRD-PARTY-LICENCES.md).
 
-> **Status: preview 0.9.7, unsigned, not a stable release.** CI builds and tests the app on Windows. No live game,
+> **Status: preview 0.9.8, unsigned, not a stable release.** CI builds and tests the app on Windows. No live game,
 > local AI, audio or GPU hardware acceptance, independent security audit, or signed release is claimed.
 > See [Personal-only release review](docs/PERSONAL-RELEASE-REVIEW.md) and [Release gates](docs/RELEASE-GATES.md).
 
@@ -73,7 +73,7 @@ for conversation (no paid AI API), and deterministic offline advisors that work 
   [User guide](docs/USER-GUIDE.md#session-log-and-earnings).
 - **Confirmed game actions (opt-in):** voice, typed or button requests for actions the game allows (landing gear,
   scanner ping, lights, countermeasures, target cycling and similar), including plain words like "turn on the lights". Since
-  0.8.8 each request sends one action at once; self-destruct still asks for "confirm action" (configurable). The local AI
+  0.8.8 each request sends one action at once; self-destruct, eject, emergency exit and jettison always ask for "confirm action". The local AI
   can suggest which listed action you meant, but you confirm its pick. Combat actions
   are allowed too, with the same confirmation; never automated.
 - **AI on a second GPU:** Settings > Hardware > **AI runs on its own GPU** keeps the model loaded and stops RAM/CPU
@@ -193,7 +193,7 @@ In short:
 - **Game actions.** Also set Game Telemetry Actions to Yes. **List game actions the game allows**, then type
   `/action v_invoke_ping` or say a bound phrase such as "toggle landing gear". Nexus shows the pending action; it
   is sent only when you say "confirm action" or press **Confirm pending game action** within 15 seconds.
-  Every action the game lists is allowed, combat, targeting and self-destruct included, each with its own confirmation.
+  Every action the game lists is allowed, combat and targeting included; self-destruct, eject, emergency exit and jettison always wait for a confirmation.
 - The official stream has no kill events, so the achievements kill counter still reads `Game.log`. The stream
   reports incoming missile and hit warning lights, but not who is targeting you.
 

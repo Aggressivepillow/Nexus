@@ -5,7 +5,10 @@ conversations. [`CLAUDE.md`](../CLAUDE.md) holds the rules; this file holds the 
 
 ## Where things stand
 
-- `main` has every pull request through #70 (**0.9.6**, merged 2026-12-21). **0.9.7** (branch claude/comms-effect-off) turns the
+- `main` has every pull request through #71 (**0.9.7**, merged 2026-12-21). **0.9.8** (branch claude/safe-destructive-actions):
+  self-destruct, eject, emergency exit and jettison always need "confirm action", also under "never ask", and are matched only by
+  whole explicit phrases (`action_intent.EXPLICIT`, tests/test_destructive_actions.py holds the live 190-id list); a verb must
+  suit the id (`_fits`), so "lock target" or "stop mining mode" send nothing. 0.9.7 turned the
   comms effect off by default (`comms_off_applied` switches off a saved effect once; packs leave it off) and stops always-listening
   from counting as a recording (`Window.voice_in_use`: self-test warning, loadout and configuration editors, resource
   monitor, local reminders). `idle_for_maintenance` (scheduled price, trade and patch checks), voice training and local
@@ -34,6 +37,7 @@ conversations. [`CLAUDE.md`](../CLAUDE.md) holds the rules; this file holds the 
 | 2026-12-18 | Official CIG telemetry API (gRPC `127.0.0.1:2942`, passphrase) read-only, plus game actions the user asks for and then confirms. No automation, loops or timers. |
 | 2026-12-18 | The local model may *propose* one allowed action id from the player's own words; never confirm or send. |
 | 2026-12-19 | Combat, targeting and destructive actions unblocked, same single-use confirmation (PR #28). |
+| 2026-12-21 | Self-destruct, eject, emergency exit and jettison always wait for "confirm action" (supersedes the next game-action row for those ids). |
 | 2026-12-20 | Game actions run straight from the player's request, no second confirmation, except self-destruct and model-picked ids (PR #32, setting `action_confirm`). |
 | 2026-12-20 | Co-pilot mode listens without a wake word by default (`open_mic.py`, `listen_mode` 'always'/'wake'); speech goes through the same filters as after the wake phrase, other talk is ignored quietly. Not yet tested with a real mic or game. |
 | 2026-12-19 | Voice on by default; co-pilot mode starts at launch (Settings opt-out). Saved choices are never overwritten on upgrade. |
@@ -276,4 +280,5 @@ with `GGML_VK_VISIBLE_DEVICES`. Settings > Hardware has the "AI on its own GPU" 
 | 68 | 0.9.4 glance view and tile size by voice; refuel stops from saved location records |
 | 69 | 0.9.5 missions or trade, trip refuel stops, ship and weapon rankings, station services, claims, contracts by activity; missing item types and inner ship ports downloaded; no guard reloads |
 | 70 | 0.9.6 event calendar, player deals and transfer plans, org operations, base material projects; insurance claim answer corrected |
-| Pending | 0.9.7 comms effect off by default, saved effect switched off once; waiting for speech no longer counts as recording |
+| 71 | 0.9.7 comms effect off by default, saved effect switched off once; waiting for speech no longer counts as recording |
+| Pending | 0.9.8 destructive game actions always confirmed and matched only by explicit words |

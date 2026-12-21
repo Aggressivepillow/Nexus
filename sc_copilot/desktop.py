@@ -308,7 +308,7 @@ class Window(QWidget):
         self.glance_larger=QPushButton('A+');self.glance_larger.setToolTip('Larger glance tiles (Ctrl+=)');self.glance_larger.clicked.connect(lambda:self.step_glance_size(1))
         for b in (self.glance_smaller,self.glance_larger):b.setVisible(False);glance_row.addWidget(b)
         self.copilot_button=QPushButton('Co-pilot mode');self.copilot_button.setCheckable(True)
-        self.copilot_button.setToolTip('Hands-free: always listening (or wake word), spoken replies and spoken alerts together. Game actions you ask for run at once; self-destruct still needs "confirm action".')
+        self.copilot_button.setToolTip('Hands-free: always listening (or wake word), spoken replies and spoken alerts together. Game actions you ask for run at once; self-destruct, eject and jettison always need "confirm action".')
         self.copilot_button.toggled.connect(self.set_copilot_mode);glance_row.addWidget(self.copilot_button);glance_row.addStretch(1)
         self.copilot_saved=None;self.copilot_timer=QTimer(self);self.copilot_timer.setInterval(30000);self.copilot_timer.timeout.connect(self.copilot_tick)
         # Owner request 2026-12-20: the live displays are built into the Command deck; Ctrl+L or "Pop out" opens them
@@ -482,7 +482,7 @@ class Window(QWidget):
         ol.section('Live telemetry details',ResponsiveActions())
         self.live_status=QLabel('Experimental telemetry disabled.');self.live_status.setWordWrap(True);ol.addWidget(self.live_status)
         ol.section('Game actions',ResponsiveActions())
-        ol.addWidget(WrappedNote('Game actions (optional): also set Game Telemetry Actions to Yes in the game. Nexus sends one action per request (only self-destruct asks you to confirm), and never on its own.'))
+        ol.addWidget(WrappedNote('Game actions (optional): also set Game Telemetry Actions to Yes in the game. Nexus sends one action per request (self-destruct, eject, emergency exit and jettison always ask you to confirm), and never on its own.'))
         button(ol,'List game actions the game allows',self.list_game_actions,False)
         button(ol,'Bind a voice phrase to a game action',self.bind_game_action,False)
         button(ol,'Confirm pending game action',self.confirm_game_action,False)
@@ -607,8 +607,8 @@ class Window(QWidget):
         self.proactive_level.setToolTip('Short spoken heads-ups from live telemetry before things happen (arrival, contract steps, refuel). Advice only: nothing is sent to the game.')
         self.proactive_level.currentIndexChanged.connect(self.set_proactive_level);form.addRow('Proactive co-pilot tips',self.proactive_level)
         self.action_confirm=PageComboBox()
-        for label,value in (('Run at once; ask first only for self-destruct','risky'),
-                            ('Always ask "confirm action" first','all'),('Never ask (every request runs at once)','never')):
+        for label,value in (('Run at once; ask first for eject, jettison and self-destruct','risky'),
+                            ('Always ask "confirm action" first','all'),('Never ask, except eject, jettison and self-destruct','never')):
             self.action_confirm.addItem(label,value)
         self.action_confirm.setCurrentIndex(max(0,self.action_confirm.findData(settings['action_confirm'])))
         form.addRow(heading('Actions and startup'))
@@ -1923,7 +1923,7 @@ class Window(QWidget):
         if on:
             if self.copilot_saved is None and not getattr(self,'copilot_auto',False) and QMessageBox.question(self,'Turn on co-pilot mode?',
                 'Co-pilot mode listens for commands (always, or after your wake phrase: Settings > Voice), speaks replies and alerts, and keeps listening '
-                'until you turn it off. Audio is not saved. Game actions you ask for run at once; self-destruct still needs "confirm action". Continue?')!=QMessageBox.StandardButton.Yes:
+                'until you turn it off. Audio is not saved. Game actions you ask for run at once; self-destruct, eject and jettison always need "confirm action". Continue?')!=QMessageBox.StandardButton.Yes:
                 self.copilot_button.blockSignals(True);self.copilot_button.setChecked(False);self.copilot_button.blockSignals(False)
                 if getattr(self,'copilot_tray_action',None) is not None:self.copilot_tray_action.setChecked(False)
                 return
@@ -2114,14 +2114,14 @@ class Window(QWidget):
         return None,None
 
     def send_chain(self,actions,origin):
-        """Up to three actions from one sentence (owner decision 2026-12-20). All or nothing: self-destruct, a model pick
+        """Up to three actions from one sentence (owner decision 2026-12-20). All or nothing: a destructive action, a model pick
         or the 'always confirm' setting stops the chain before anything is sent; each send still passes the rate limits."""
         from .game_actions import needs_confirmation
         if not actions:return 'Nothing to send.'
         if len(actions)==1:return self.propose_chat_action(actions[0],origin)
         mode=self.action_confirm.currentData()
         if any(needs_confirmation(a.name,mode,origin) for a in actions):
-            return ('Self-destruct can\'t be part of a multi-part command. Nothing sent; say it on its own.'
+            return ('An action that can\'t be undone can\'t be part of a multi-part command. Nothing sent; say it on its own.'
                     if mode!='all' else 'Game actions are set to ask first, so I can only take them one at a time. Nothing sent.')
         if self.action_worker is not None:return 'A game action request is still in progress. Nothing new sent.'
         passphrase=self.telemetry_passphrase
@@ -2161,7 +2161,7 @@ class Window(QWidget):
         except (PermissionError,ValueError) as exc:return str(exc)
         return self.send_or_ask(proposal)
     def send_or_ask(self,proposal):
-        """Actions go straight to the game (owner decision 2026-12-20); self-destruct and model-picked ones wait for
+        """Actions go straight to the game (owner decision 2026-12-20); destructive and model-picked ones wait for
         "confirm action". Either way one player request sends at most one action, through the same rate limits."""
         from .game_actions import needs_confirmation
         if needs_confirmation(proposal.action,self.action_confirm.currentData(),proposal.origin):return proposal.describe()

@@ -127,10 +127,10 @@ if __name__=='__main__':unittest.main()
 
 
 class ConfirmationModeTests(unittest.TestCase):
-    """Owner decision 2026-12-20: actions run at once, except self-destruct and anything the local model picked."""
+    """Owner decision 2026-12-20: actions run at once, except destructive ones (2026-12-21) and anything the local model picked."""
     def test_default_asks_only_for_self_destruct_and_model_picks(self):
         from sc_copilot.game_actions import needs_confirmation
-        for name in ('v_toggle_landing_system','v_eject','v_power_toggle','v_weapon_fire_group_1','v_lights'):
+        for name in ('v_toggle_landing_system','v_power_toggle','v_weapon_fire_group_1','v_lights'):
             with self.subTest(name=name):self.assertFalse(needs_confirmation(name))
         self.assertTrue(needs_confirmation('v_self_destruct'))
         self.assertTrue(needs_confirmation('v_lights',origin='model'))
@@ -139,7 +139,7 @@ class ConfirmationModeTests(unittest.TestCase):
     def test_modes(self):
         from sc_copilot.game_actions import needs_confirmation
         self.assertTrue(needs_confirmation('v_lights','all'))
-        self.assertFalse(needs_confirmation('v_self_destruct','never'))
+        self.assertTrue(needs_confirmation('v_self_destruct','never'));self.assertFalse(needs_confirmation('v_lights','never'))
         self.assertTrue(needs_confirmation('v_self_destruct','never',origin='model'))
         self.assertTrue(needs_confirmation('v_lights','bogus'))
 

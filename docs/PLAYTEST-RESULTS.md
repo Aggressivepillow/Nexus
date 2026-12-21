@@ -24,7 +24,7 @@ The self-test does not send game actions, so no action was tried in the game.
 
 **Found while reading the action code (0.9.6 and 0.9.7, simulated with this action list, nothing sent to a game):** with the default
 setting, `v_eject`, `v_emergency_exit` and `v_jettison_volatile_cargo` run without confirmation, and the word matching is too loose:
-"open the cargo" picks `v_jettison_volatile_cargo` and "stop eject" picks `v_eject`. Waiting for the owner's decision.
+"open the cargo" picks `v_jettison_volatile_cargo` and "stop eject" picks `v_eject`. Fixed in 0.9.8.
 
 ## 2026-12-21 Windows session on 0.9.0
 

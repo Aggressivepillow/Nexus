@@ -334,7 +334,7 @@ class Runner:
         data.update(listed=len(self.catalog),allowed=len(allowed),refused_ids=sorted({a.name for a in self.catalog}-names)[:120],
                     allowed_ids=sorted(names)[:200],report=catalog_report(self.catalog))
         if not self.catalog:raise AssertionError('The game listed no actions. Set Game Telemetry Actions = Yes in the game options.')
-        return f'The game lists {len(self.catalog)} actions; Nexus allows {len(allowed)}, each only after you confirm it.'
+        return f'The game lists {len(self.catalog)} actions; Nexus allows {len(allowed)}, and those that can\'t be undone always wait for your confirmation.'
 
     # Safety rules that need no game.
     def action_confirmation(self,data):
@@ -346,12 +346,14 @@ class Runner:
         data['proposed']=proposed
         if len(proposed)!=3:raise AssertionError('A listed action was not offered for confirmation.')
         if (parse('/action Bad-Id',catalog,{}) or ('',))[0]!='refuse':raise AssertionError('A malformed action id was not refused: tell the developer straight away.')
+        from .game_actions import CONFIRM_MODES,needs_confirmation
+        if not all(needs_confirmation(n,m) for n in ('v_self_destruct','v_eject','v_emergency_exit','v_jettison_volatile_cargo') for m in CONFIRM_MODES):raise AssertionError('An action that can\'t be undone would run without asking: tell the developer straight away.')
         clock=[0.0];gate=Gate(clock=lambda:clock[0]);gate.propose(catalog[0]);clock[0]=16.0
         try:gate.confirm();raise AssertionError('An expired proposal was confirmed: tell the developer straight away.')
         except TimeoutError:pass
         try:gate.confirm();raise AssertionError('A confirmation was reused: tell the developer straight away.')
         except LookupError:pass
-        return 'Combat and normal ids become proposals only; an expired or reused confirmation sends nothing, and malformed ids are refused.'
+        return 'Requested ids become proposals first; self-destruct, eject and jettison always wait for you; an expired or reused confirmation sends nothing, and malformed ids are refused.'
 
     def report_redaction(self,data):
         from . import bug_report

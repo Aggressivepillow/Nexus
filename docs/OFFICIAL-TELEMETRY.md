@@ -55,14 +55,14 @@ time and reconnects on its own after that. The alert choices are locked while yo
     the list, and it can't confirm or send anything.
 - **Since 0.8.8 (owner decision 2026-12-20) a request runs at once**: one request sends one action, and the output
   says what it is doing (for example "Lowering the landing gear"). Two exceptions wait for "confirm action" (or **Confirm pending game action**) within 15 seconds:
-  self-destruct, and any id the local AI picked. "cancel action" drops a pending one; a new request replaces it.
+  self-destruct, eject, emergency exit, jettison, and any id the local AI picked. "cancel action" drops a pending one; a new request replaces it.
   Settings > Voice > **Game actions from voice or chat** can switch back to always asking, or to never asking.
   Speech Whisper marks as uncertain is never sent as an action.
 - Limits: one request (or confirmation) sends one action. The same action can't be sent again within 1 s, and no more than 10
   actions go out per minute. The game adds its own 200 ms limit.
 - **Combat actions:** since 2026-12-19 (owner decision) Nexus allows every action the game lists, including weapon,
   missile, countermeasure, targeting, turret, gimbal, ejection and self-destruct ids. They follow the same rule as
-  every other action (only self-destruct asks first by default) and count against the same limits. Only malformed ids are refused.
+  every other action (except that self-destruct, eject, emergency exit and jettison always ask first) and count against the same limits. Only malformed ids are refused.
 - **Never:** loops, timers, macros, sequences, or actions triggered by telemetry, alerts or a model on its own. The
   model's only role is the proposal step above, for a request you made, and you confirm what it picked. This follows
   CIG's Developer Terms section 4: "Send only documented commands that the player deliberately initiates… A display
