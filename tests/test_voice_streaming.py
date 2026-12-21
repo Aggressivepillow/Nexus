@@ -109,11 +109,12 @@ class DesktopStreamingTests(unittest.TestCase):
 
     def test_personality_pack_fills_voice_settings_and_lines(self):
         w=self.w
-        self.assertEqual(w.pack.currentData(),'nexus');self.assertEqual(w.comms_effect.currentData(),'ship')
+        self.assertEqual(w.pack.currentData(),'nexus');self.assertEqual(w.comms_effect.currentData(),'off')
         self.assertEqual(w.kokoro_voice.currentData(),'nexus_signature')
         w.pack.setCurrentIndex(w.pack.findData('wingman'));w.apply_pack()
         self.assertEqual(w.persona.currentText(),'military');self.assertEqual(w.kokoro_voice.currentData(),'wingman')
-        self.assertEqual(w.comms_effect.currentData(),'radio')
+        self.assertEqual(w.comms_effect.currentData(),'off')                # a pack never turns the effect on
+        w.comms_effect.setCurrentIndex(w.comms_effect.findData('ship'));w.apply_pack();self.assertEqual(w.comms_effect.currentData(),'radio')
         self.assertIn(w.voice_lines().wrap('Done.','status'),('Copy. Done.','Affirm. Done.','Roger. Done.'))
         w.pack.setCurrentIndex(w.pack.findData('custom'));w.apply_pack()
         self.assertEqual(w.kokoro_voice.currentData(),'wingman')            # Custom keeps what is there

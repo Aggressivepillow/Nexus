@@ -1625,7 +1625,7 @@ class Window(QWidget):
 
     def sample_resources(self):
         if self.closing:return
-        if not self.resource_monitor_enabled.isChecked() or self.resource_worker is not None or self.reminder_worker is not None or self.worker is not None or self.voice_worker is not None or self.recorder.stream is not None or self.wake_armed:return
+        if not self.resource_monitor_enabled.isChecked() or self.resource_worker is not None or self.reminder_worker is not None or self.worker is not None or self.voice_in_use():return
         from .resource_monitor import collect
         worker=Worker(lambda:json.dumps(collect()))
         worker.resource_profile=preferences(self.kb);worker.resource_epoch=self.resource_epoch
@@ -1675,13 +1675,13 @@ class Window(QWidget):
         self.run_job(performance_report,self.dashboard_status.setText)
 
     def apply_pack(self):
-        """Fill Personality, Kokoro voice and Comms effect from the chosen pack; each can still be changed afterwards."""
+        """Fill Personality and Kokoro voice from the chosen pack, and its comms style unless Comms effect is off; each can still be changed afterwards."""
         from .personality_packs import get
         pack=get(self.pack.currentData())
         if pack is None:return
         self.persona.setCurrentText(pack.persona)
         self.kokoro_voice.setCurrentIndex(max(0,self.kokoro_voice.findData(pack.voice)))
-        self.comms_effect.setCurrentIndex(max(0,self.comms_effect.findData(pack.effect)))
+        if self.comms_effect.currentData()!='off':self.comms_effect.setCurrentIndex(max(0,self.comms_effect.findData(pack.effect)))   # off stays off
         self.settings_message(f'{pack.title} pack selected. Use Hear this pack, then Save settings.')
 
     def edit_pronunciations(self):
@@ -2944,11 +2944,11 @@ class Window(QWidget):
             try: self.output.appendPlainText(f'Exported {export_session(self.kb,path)} journal entries.')
             except (OSError,ValueError) as exc: QMessageBox.warning(self,'Export failed',str(exc))
     def open_loadout_editor(self):
-        if self.worker is not None or self.recorder.stream is not None or (self.voice_worker and self.voice_worker.isRunning()) or self.wake_armed:return
+        if self.worker is not None or self.voice_in_use():return
         from .editor_qt import LoadoutEditor
         LoadoutEditor(self.kb,self).exec()
     def open_recursive_editor(self):
-        if self.worker is not None or self.recorder.stream is not None or (self.voice_worker and self.voice_worker.isRunning()) or self.wake_armed:return
+        if self.worker is not None or self.voice_in_use():return
         from .configuration_qt import ConfigurationEditor
         ConfigurationEditor(self.kb,self).exec()
     def full_import_blocked(self):
@@ -3081,7 +3081,7 @@ class Window(QWidget):
             validate_configuration(self.gpu_adapter.text().strip(),self.gpu_bound.isChecked(),self.resource_fields['vram_total'].value(),self.resource_fields['vram_reserve'].value())
             from .game_input_policy import validate_mappings
             command_keys=validate_mappings({phrase:field.text() for phrase,field in self.voice_command_keys.items()},strict=True)
-            save(self.settings_path,dict(ai_gpu_default_applied=True,voice_command_keys=command_keys,model=self.model.text().strip(),whisper_path=self.whisper_path.text().strip(),voice=self.voice.text().strip(),wake_phrase=self.wake_phrase.text().strip(),wake_copilot_applied=True,listen_mode=self.listen_mode.currentData() or 'always',telemetry_on_launch=self.telemetry_launch.isChecked(),rate=self.rate.value(),volume=self.volume.value(),speak_replies=self.speak_replies.isChecked(),speak_alerts=self.speak_alerts.isChecked(),proactive_level=self.proactive_level.currentData(),proactive_muted=sorted(self.anticipator.muted),copilot_on_launch=self.copilot_on_launch.isChecked(),action_confirm=self.action_confirm.currentData(),whisper_auto_download=self.whisper_auto.isChecked(),alerts=self.alerts.isChecked(),overlay_opacity=self.legacy_overlay_opacity,ui_font_size=self.ui_font_size.value(),piper_executable=self.piper_executable.text(),piper_model=self.piper_model.text(),kokoro_enabled=self.kokoro_enabled.isChecked(),kokoro_voice=self.kokoro_voice.currentData() or 'nexus_signature',kokoro_emma_applied=True,kokoro_signature_applied=True,comms_effect=self.comms_effect.currentData() or 'off',endpoint_ms=self.endpoint_value(),**{'piper_'+name:field.text() for name,field in self.piper_personas.items()}))
+            save(self.settings_path,dict(ai_gpu_default_applied=True,voice_command_keys=command_keys,model=self.model.text().strip(),whisper_path=self.whisper_path.text().strip(),voice=self.voice.text().strip(),wake_phrase=self.wake_phrase.text().strip(),wake_copilot_applied=True,listen_mode=self.listen_mode.currentData() or 'always',telemetry_on_launch=self.telemetry_launch.isChecked(),rate=self.rate.value(),volume=self.volume.value(),speak_replies=self.speak_replies.isChecked(),speak_alerts=self.speak_alerts.isChecked(),proactive_level=self.proactive_level.currentData(),proactive_muted=sorted(self.anticipator.muted),copilot_on_launch=self.copilot_on_launch.isChecked(),action_confirm=self.action_confirm.currentData(),whisper_auto_download=self.whisper_auto.isChecked(),alerts=self.alerts.isChecked(),overlay_opacity=self.legacy_overlay_opacity,ui_font_size=self.ui_font_size.value(),piper_executable=self.piper_executable.text(),piper_model=self.piper_model.text(),kokoro_enabled=self.kokoro_enabled.isChecked(),kokoro_voice=self.kokoro_voice.currentData() or 'nexus_signature',kokoro_emma_applied=True,kokoro_signature_applied=True,comms_effect=self.comms_effect.currentData() or 'off',comms_off_applied=True,endpoint_ms=self.endpoint_value(),**{'piper_'+name:field.text() for name,field in self.piper_personas.items()}))
             preferences(self.kb,'callsign',self.callsign.text().strip());preferences(self.kb,'pack',self.pack.currentData() or 'custom')
             preferences(self.kb,'home',self.home_location.text().strip());preferences(self.kb,'banter',self.banter.currentData() or 'some')
             preferences(self.kb,'persona',self.persona.currentText()); preferences(self.kb,'performance',self.performance.currentText()); preferences(self.kb,'tools','on' if self.model_tools.isChecked() else 'off'); preferences(self.kb,'memory','on' if self.older_memory.isChecked() else 'off')
@@ -4731,7 +4731,7 @@ class Window(QWidget):
         else:self.reminder_timer.stop()
     def check_local_reminders(self):
         if self.closing:return
-        if not self.local_reminders.isChecked() or self.resource_worker is not None or self.worker is not None or self.reminder_worker is not None or self.recorder.stream is not None or self.wake_armed or self.voice_worker is not None:return
+        if not self.local_reminders.isChecked() or self.resource_worker is not None or self.worker is not None or self.reminder_worker is not None or self.voice_in_use():return
         from .completion import local_notices
         session=self.reminder_session
         self.reminder_worker=Worker(lambda:json.dumps(local_notices(self.kb),ensure_ascii=False))
@@ -4756,6 +4756,9 @@ class Window(QWidget):
         """The wake listener is only waiting for the phrase (or an always-listening capture for speech): nothing is being recorded, transcribed or tested."""
         if self.open_listening_only():return True
         return self.wake_armed and self.recorder.stream is None and not self.wake_capture and self.wake_trial is None and self.voice_worker is None
+    def voice_in_use(self):
+        """Someone is speaking, being transcribed or being asked for the wake phrase. Co-pilot mode waiting for speech does not count, or it would block these jobs all the time."""
+        return self.voice_worker is not None or self.capturing() or self.wake_armed and not self.wake_listening_only()
     def conversation_busy(self):
         """A spoken exchange is in progress. In co-pilot mode the listening window is always open, so only an actual
         capture or a pending follow-up counts; otherwise the whole hands-free window does (unchanged)."""

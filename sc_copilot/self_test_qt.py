@@ -6,9 +6,10 @@ from PySide6.QtCore import QProcess
 def busy_operations(window):
     """What is running right now, by name only. Read on the UI thread."""
     speech=getattr(window,'speech',None);neural=getattr(window,'neural',None);recorder=getattr(window,'recorder',None)
+    waiting=getattr(window,'open_listening_only',None);listening=waiting is not None and bool(waiting())   # always-listening with nobody speaking holds nothing up
     checks=(('a question or background job',getattr(window,'worker',None) is not None),
             ('voice transcription',getattr(window,'voice_worker',None) is not None),
-            ('microphone recording',recorder is not None and getattr(recorder,'stream',None) is not None),
+            ('microphone recording',recorder is not None and getattr(recorder,'stream',None) is not None and not listening),
             ('local reminders',getattr(window,'reminder_worker',None) is not None),
             ('resource monitor',getattr(window,'resource_worker',None) is not None),
             ('a game action',getattr(window,'action_worker',None) is not None),
