@@ -9,6 +9,7 @@ import tempfile
 import threading
 import time
 import unittest
+from sc_copilot.intelligence import preferences
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
@@ -54,12 +55,14 @@ class SpokenAnswerTests(unittest.TestCase):
         self.assertEqual(validate({'endpoint_ms':0})['endpoint_ms'],0)
         self.assertEqual(validate({'endpoint_ms':100})['endpoint_ms'],700)
         self.assertEqual(validate({'kokoro_voice':'bm_george'})['kokoro_voice'],'bm_george')
-        self.assertEqual(validate({'kokoro_voice':'../evil'})['kokoro_voice'],'bf_emma')
+        self.assertEqual(validate({'kokoro_voice':'../evil'})['kokoro_voice'],'nexus_signature')
 
-    def test_emma_replaces_only_the_old_default_voice_once(self):
-        self.assertEqual(validate({})['kokoro_voice'],'bf_emma')
-        self.assertEqual(validate({'kokoro_voice':'af_heart'})['kokoro_voice'],'bf_emma')  # saved before the change
+    def test_old_default_voices_move_to_the_signature_blend_once(self):
+        self.assertEqual(validate({})['kokoro_voice'],'nexus_signature')
+        self.assertEqual(validate({'kokoro_voice':'af_heart'})['kokoro_voice'],'nexus_signature')  # saved before Emma
         self.assertEqual(validate({'kokoro_voice':'af_heart','kokoro_emma_applied':True})['kokoro_voice'],'af_heart')  # chosen later
+        self.assertEqual(validate({'kokoro_voice':'bf_emma','kokoro_emma_applied':True})['kokoro_voice'],'nexus_signature')  # old default
+        self.assertEqual(validate({'kokoro_voice':'bf_emma','kokoro_signature_applied':True})['kokoro_voice'],'bf_emma')  # chosen later
         self.assertEqual(validate({'kokoro_voice':'am_puck'})['kokoro_voice'],'am_puck')
 
 
@@ -102,6 +105,48 @@ class DesktopStreamingTests(unittest.TestCase):
         self.assertEqual(spoken,['Shields are at full power.','Fuel','Heads-up: hydrogen at 20%.'])
         self.kokoro.end.assert_called_once();self.assertEqual(w.followup_playback,('kokoro',w.followup_generation))
         self.assertFalse(w.end_stream_speech('x',followup=False))   # nothing streaming any more
+
+    def test_personality_pack_fills_voice_settings_and_lines(self):
+        w=self.w
+        self.assertEqual(w.pack.currentData(),'nexus');self.assertEqual(w.comms_effect.currentData(),'ship')
+        self.assertEqual(w.kokoro_voice.currentData(),'nexus_signature')
+        w.pack.setCurrentIndex(w.pack.findData('wingman'));w.apply_pack()
+        self.assertEqual(w.persona.currentText(),'military');self.assertEqual(w.kokoro_voice.currentData(),'wingman')
+        self.assertEqual(w.comms_effect.currentData(),'radio')
+        self.assertIn(w.voice_lines().wrap('Done.','status'),('Copy. Done.','Affirm. Done.','Roger. Done.'))
+        w.pack.setCurrentIndex(w.pack.findData('custom'));w.apply_pack()
+        self.assertEqual(w.kokoro_voice.currentData(),'wingman')            # Custom keeps what is there
+        lines=w.voice_lines();self.assertIs(lines,w.voice_lines())          # rotation state kept between replies
+        with patch.object(w,'speak') as speak:
+            w.pack.setCurrentIndex(w.pack.findData('ghost'));w.pack_sample()
+        speak.assert_called_once_with('Ghost is awake. All quiet on every channel.')
+        w.comms_effect.setCurrentIndex(w.comms_effect.findData('helmet'))
+        folder=Path(self.tmp.name)/'kokoro';folder.mkdir()
+        with patch('sc_copilot.kokoro_setup.installed',return_value=True),patch('sc_copilot.kokoro_setup.has_fallback',return_value=True),\
+             patch('sc_copilot.kokoro_qt.KokoroPlayback') as playback:
+            w.kokoro=None;w.kokoro_playback()
+        self.assertEqual(playback.return_value.configure.call_args.args[3:],('wingman','helmet'))
+
+    def test_banter_jokes_home_and_easter_eggs(self):
+        w=self.w;w.private_conversation.setChecked(False)
+        reply,redo=w.conversation_command('tell me a joke','voice')
+        self.assertIsNone(redo);self.assertTrue(reply.startswith("Here's one.") or reply.split('.')[0] in ('Right then','On it'),reply)
+        self.assertNotEqual(w.conversation_command('another joke','voice')[0],reply)
+        self.assertEqual(w.conversation_command('where is home','voice')[0][:24],"You haven't told me wher")
+        self.assertIn('Home is Area18',w.conversation_command('my home is Area18','voice')[0])
+        self.assertEqual(w.home_location.text(),'Area18');self.assertEqual(preferences(w.kb)['home'],'Area18')
+        self.assertEqual(w.conversation_command('where is my home','voice')[0],'Home is Area18.')
+        self.assertIn('Area18',w.conversation_command('take me home','voice')[0])
+        self.assertIn('Area18',w.voice_lines().prompt_rule())
+        self.assertIn('spreadsheet',w.conversation_command('are you sentient','voice')[0])
+        w.pack.setCurrentIndex(w.pack.findData('rook'))
+        self.assertIn('sleep schedule',w.conversation_command('are you alive','voice')[0])   # sarcastic pack
+        w.banter.setCurrentIndex(w.banter.findData('off'))
+        self.assertIsNone(w.conversation_command('are you alive','voice')[0])               # eggs off, joke still on request
+        self.assertIsNotNone(w.conversation_command('tell me a joke','voice')[0])
+        w.conversation_command('forget my home','voice');self.assertEqual(w.home_location.text(),'')
+        w.private_conversation.setChecked(True)
+        self.assertIn('Private mode',w.conversation_command('my home is Lorville','voice')[0])
 
     def test_background_answer_streams_into_kokoro(self):
         w=self.w;kokoro=self.kokoro
