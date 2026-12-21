@@ -24,6 +24,22 @@ class VoiceLatencyTests(unittest.TestCase):
         self.assertIn('Median wait from end of speech to first spoken word: 1.8s over 1',report())
         t.finish();self.assertEqual(len(voice_latency.HISTORY),1)
 
+    def test_since_and_brief_for_playtest_steps(self):
+        voice_latency.HISTORY.clear();self.addCleanup(voice_latency.HISTORY.clear)
+        def trace(start,waits):
+            clock=[start];t=voice_latency.Trace(clock=lambda:clock[0])
+            for step,dt in zip(('speech_end','transcribed','first_text','first_audio'),waits):clock[0]+=dt;t.mark(step)
+            t.finish();return t
+        trace(10,(1,0.5,1.0,0.5));trace(50,(1,0.3,0.6,0.3));trace(60,(1,0.4,2.0,0.6))
+        self.assertEqual(voice_latency.brief([]),'')
+        self.assertEqual(len(voice_latency.since(40)),2)
+        text=voice_latency.brief(voice_latency.since(40))
+        self.assertIn('2 voice answers: 3.0s to first spoken word (1.2-3.0s)',text);self.assertIn('(medians)',text)
+        self.assertIn('transcribe 0.4s',text)
+        single=voice_latency.brief(voice_latency.since(55));self.assertIn('1 voice answer: 3.0s',single);self.assertNotIn('medians',single)
+        silent=voice_latency.Trace(clock=lambda:70.0);silent.mark('speech_end');silent.mark('transcribed')
+        self.assertIn('none reached a spoken reply',voice_latency.brief([silent]))
+
     def test_model_note(self):
         self.assertIn('Model load 6.2s',model_note({'load_duration_ms':6200,'generated_tokens_per_second':31.4}))
         self.assertEqual(model_note({'load_duration_ms':20}),'')
