@@ -1,11 +1,15 @@
 # Handoff notes
 
-State of Nexus as of 2026-12-19, written so another assistant (or person) can pick up the work without the earlier
+State of Nexus as of 2026-12-21, written so another assistant (or person) can pick up the work without the earlier
 conversations. [`CLAUDE.md`](../CLAUDE.md) holds the rules; this file holds the state and the history behind them.
 
 ## Where things stand
 
-- Version **0.8.9** (`sc_copilot/release.py`). `main` has every pull request through #31 merged; 0.8.8 is draft PR #32 and 0.8.9 builds on it.
+- Version **0.8.9** (`sc_copilot/release.py`). `main` has every pull request through #64 merged (no open PRs, every
+  remaining `claude/*` branch is fully merged). `VERSION` has not been bumped since PR #34, so builds from PRs #35 to #64
+  still report 0.8.9; bump it with the next release.
+- Almost everything from PR #32 on is tested only in CI: the next step is the owner's in-game run of the guided
+  play-test (59 steps, Play-test tab, PR #62) and pasting its exported report into the project thread.
 - Star Citizen 5.0 is out and the owner is play-testing on Windows. Live results go in
   [`PLAYTEST-RESULTS.md`](PLAYTEST-RESULTS.md).
 - Live-confirmed so far: on 0.8.5 telemetry connected and the game listed 190 actions, but Whisper failed with a PyAV 19
@@ -60,19 +64,19 @@ with `GGML_VK_VISIBLE_DEVICES`. Settings > Hardware has the "AI on its own GPU" 
     power groups, H2/QT fuel (<25 % flagged), hull (<90 %), shields, warning lights, gear (up while landed flagged), lights,
     issues first. "are my doors locked", "is my gear down", "are the lights on" answer one item. Mission preflights and the
     player-confirmed checklist stay in `ship_preflight`; without a live frame "run preflight" falls through to that review.
-000. **Trade run questions (owner request 2026-12-21, branch `claude/trade-route-helper`, not yet live-tested).**
+000. **Trade run questions (owner request 2026-12-21, PR #60, not yet live-tested).**
     `trade_ask.py` answers "best run from here with 96 SCU" (typed, or voice via `copilot_voice.route` -> ('trade', ...)
     handled in `Window.copilot_route`) from the saved `market_cache` only: caches saved in the last 24 h, UEX reports up to
     48 h old, newest game version in them, ranked with `trade_here.search` (buy here, same body, same system). Says report
     and saved age. No SCU -> ship cargo from `ship_class`; no budget -> balance, else unlimited. `trade_here` split into
     `cached`/`search` (report output unchanged). Sync saves 8 commodities per 30 min, so coverage grows over ~12 h.
-000. **Casual item value questions (owner request 2026-12-20, branch `claude/item-value-questions`, not yet live-tested).**
+000. **Casual item value questions (owner request 2026-12-20, PR #53, not yet live-tested).**
     `item_value.py` answers "can I sell this?", "what's a P4-AR worth?", "where can I sell Quantanium?" (typed, or after
     the wake word as a read-only voice shortcut via `copilot_voice.route`) from local data only: `uex_prices` stored in
     Wiki item and ship records (newest patch only), and the commodity `market_cache` filled by knowledge sync. "It"/"this"
     reuses the last item for 5 minutes (memory only); with none, Nexus asks for the name (telemetry has no held item).
     Also `/item-value` and `/item-sell`. Item sell prices are sparse in UEX data; Wiki data can lag the live patch.
-000. **Public-release prep (2026-12-20, branch `claude/release-licence-audit`).** `scripts/licence_audit.py` audits the
+000. **Public-release prep (2026-12-20, PRs #49, #51, #54).** `scripts/licence_audit.py` audits the
     bundled dependency closure and writes `licenses/THIRD-PARTY-NOTICES.txt` (Windows build runs it before PyInstaller;
     `--strict` is the public-release gate; the Windows build runs it). Kokoro no longer uses kokoro-onnx/phonemizer/espeak-ng
     (GPL): `kokoro_g2p` (Misaki lexicon, rule tagger instead of spaCy, Nexus `LEXICON` of Star Citizen names, g2p_en GRU
@@ -91,8 +95,8 @@ with `GGML_VK_VISIBLE_DEVICES`. Settings > Hardware has the "AI on its own GPU" 
     overwrite, never actionmaps.xml). Operations > Flight sticks (`sticks_qt.py`), `/sticks`, chat phrases, launch +
     30 s actionmaps.xml mtime check (`Window.sticks_tick`), cheat sheet says Left/Right stick. Unconfirmed: when the
     game rewrites actionmaps.xml after enumerating sticks. Live check: unplug both, plug right first, start game, Reload.
-000. **Comms effect, signature voice, personality packs (owner request 2026-12-20, branch `claude/comms-voice-personas`, built on PR 51).** `voice_fx.py` (numpy FFT band-pass, presence bump, tanh drive, seeded hiss, squelch click/release; presets helmet/ship/radio/datalink (bitcrush); setting `comms_effect`, default `ship`), applied per sentence on the Kokoro synth thread; `Speaker.close_reply` queues the release burst after a reply's last sentence (`KokoroPlayback.end`). `kokoro_voice.BLENDS`: weighted style-vector mixes; accent follows the first part; default `nexus_signature` (Emma 0.7 + Isabella 0.3), stock Emma moved once (`kokoro_signature_applied`). `personality_packs.py`: 7 packs incl. Netrunner and Hikari (persona, voice, effect, model tone, openers, quips, good night); kb preference `pack` (missing = `nexus`, `custom` = none); `persona_lines.Voice(style,callsign,pack)` and `core.answer` prompt use it; Settings > General > Personality pack + Hear this pack (`Window.apply_pack`, `pack_sample`). `banter.py`: jokes on request, easter eggs (sarcastic variants for pack sarcasm 2), action remarks every 4th/2nd action at banter some/lots (none around eject/self-destruct), model humour rule; kb preferences `banter` (default some) and `home` ("my home is X", `Window.banter_command`, not saved in private mode). Not tested live in game or on Windows audio.
-000. **Faster answers (owner request 2026-12-20, branch `claude/faster-chat-answers`).** Measured on the owner's PC (Ollama 0.40.25, qwen2.5:14b, Light, `scripts/measure_chat_latency.ps1`): Ollama loads a model warmed with no options at ctx 8192, so the first 4096-context chat reloaded it (~9.8 s of the 14 s); any later num_ctx switch reloads again. With a steady context a 725-token prompt takes 1.4 to 2.2 s fresh, ~30 ms when repeated, and replies stream at ~29 tok/s. Fixes: `lifecycle(num_ctx=)` for `warm_model` and the Diagnostics load button, the self-test load uses the chat context, `action_intent.model_pick` keeps the answer's context, `sprint.model_evidence` caps planning at `PLAN_PREDICT` (160). Typed replies stream into `BoundedOutput` (`beginLive`/`appendLive`/`endLive`, negative `live_token`) and, with Speak replies + Kokoro, into the same `SentenceStream` path as voice (`Window.typed_speech_stream`). Written replies get `core.WRITTEN_LEAD` (answer first). Self-test now reports first-words time and load/prompt/writing split. Still possible: the Resource guard (adaptive) can switch profiles and so context sizes, which reloads the model.
+000. **Comms effect, signature voice, personality packs (owner request 2026-12-20, PR #52, built on PR #51).** `voice_fx.py` (numpy FFT band-pass, presence bump, tanh drive, seeded hiss, squelch click/release; presets helmet/ship/radio/datalink (bitcrush); setting `comms_effect`, default `ship`), applied per sentence on the Kokoro synth thread; `Speaker.close_reply` queues the release burst after a reply's last sentence (`KokoroPlayback.end`). `kokoro_voice.BLENDS`: weighted style-vector mixes; accent follows the first part; default `nexus_signature` (Emma 0.7 + Isabella 0.3), stock Emma moved once (`kokoro_signature_applied`). `personality_packs.py`: 7 packs incl. Netrunner and Hikari (persona, voice, effect, model tone, openers, quips, good night); kb preference `pack` (missing = `nexus`, `custom` = none); `persona_lines.Voice(style,callsign,pack)` and `core.answer` prompt use it; Settings > General > Personality pack + Hear this pack (`Window.apply_pack`, `pack_sample`). `banter.py`: jokes on request, easter eggs (sarcastic variants for pack sarcasm 2), action remarks every 4th/2nd action at banter some/lots (none around eject/self-destruct), model humour rule; kb preferences `banter` (default some) and `home` ("my home is X", `Window.banter_command`, not saved in private mode). Not tested live in game or on Windows audio.
+000. **Faster answers (owner request 2026-12-20, PR #48).** Measured on the owner's PC (Ollama 0.40.25, qwen2.5:14b, Light, `scripts/measure_chat_latency.ps1`): Ollama loads a model warmed with no options at ctx 8192, so the first 4096-context chat reloaded it (~9.8 s of the 14 s); any later num_ctx switch reloads again. With a steady context a 725-token prompt takes 1.4 to 2.2 s fresh, ~30 ms when repeated, and replies stream at ~29 tok/s. Fixes: `lifecycle(num_ctx=)` for `warm_model` and the Diagnostics load button, the self-test load uses the chat context, `action_intent.model_pick` keeps the answer's context, `sprint.model_evidence` caps planning at `PLAN_PREDICT` (160). Typed replies stream into `BoundedOutput` (`beginLive`/`appendLive`/`endLive`, negative `live_token`) and, with Speak replies + Kokoro, into the same `SentenceStream` path as voice (`Window.typed_speech_stream`). Written replies get `core.WRITTEN_LEAD` (answer first). Self-test now reports first-words time and load/prompt/writing split. Still possible: the Resource guard (adaptive) can switch profiles and so context sizes, which reloads the model.
 000. **Voice-pack polish and pronunciation list (owner request 2026-12-21, not yet heard on Windows).** Every pack in
     `personality_packs.py` now has 5 openers per kind, 8+ remarks, rotating quips (`pick`), extra greetings ("Hear this
     pack" takes turns), its own jokes and its own easter-egg replies (`Pack.eggs`, keys from `banter.EGGS`, which gained
@@ -123,7 +127,7 @@ with `GGML_VK_VISIBLE_DEVICES`. Settings > Hardware has the "AI on its own GPU" 
     Whisper threads 2/4 (gameplay/desktop). Kokoro text-to-phoneme is `kokoro_g2p` (no GPL code, see item 000). Whisper stays on the CPU: CTranslate2 GPU is CUDA-only.
     Live check: Diagnostics > Voice timings after a few wake-word questions; aim for under 3 s from end of speech to
     first word.
-0. **0.8.8 (this branch, not yet live-tested):** wake-word speech now reaches the deterministic co-pilot handlers
+0. **0.8.8 (PR #32, not yet live-tested):** wake-word speech now reaches the deterministic co-pilot handlers
    (`copilot_voice.wake_command`) instead of being dropped by `game_input_policy.background_allowed`; dropped speech
    is explained in the output; co-pilot mode speaks alerts and replies while the listener only waits for the phrase
    (`Window.wake_listening_only`, `conversation_busy`); Nexus cutting off its own speech no longer shows "Speech failed";
@@ -152,7 +156,7 @@ with `GGML_VK_VISIBLE_DEVICES`. Settings > Hardware has the "AI on its own GPU" 
    CLAUDE.md and THREAT-MODEL.md updated to record the owner decision (reverses "memory only"). Scrubbing in reports
    unchanged. Unit tests in `tests/test_passphrase_store.py`.
 5. **Stealth / signature advice** was deferred until 5.0 shipped; revisit it against the live 5.0 data.
-6. Known gaps: no voice trade shortcut yet (needs cargo SCU); no refuel-location data for the situation brief;
+6. Known gaps: no refuel-location data for the situation brief;
    alert speech is held back while the wake listener is armed, so co-pilot mode speaks ordinary alerts rarely.
 7. The partial-feature backlog in [`REMAINING-FEATURE-GAPS.md`](REMAINING-FEATURE-GAPS.md) and
    [`FEATURE-CLOSURE.md`](FEATURE-CLOSURE.md).
@@ -198,3 +202,27 @@ with `GGML_VK_VISIBLE_DEVICES`. Settings > Hardware has the "AI on its own GPU" 
 | 19, 20, 22, 23 | Trade loops, refinery timers and rock values, session earnings, voice reminders |
 | 24, 25, 26 | Whisper download and fixes, voice on by default (0.8.5, 0.8.6) |
 | 27, 28 | Refused action ids listed, then all game-listed actions allowed with confirmation (0.8.7) |
+| 29, 30 | Handoff notes, play-test results, bug reports saved to the Desktop |
+| 31 | Always-on wake listening, DPAPI-encrypted telemetry passphrase |
+| 32 | Co-pilot voice, alerts and actions fixed; requested actions run without a second confirmation (0.8.8) |
+| 33, 36, 47 | Proactive tips (arrival, contract steps, low fuel), then landing callouts, idle nudge, reputation, "stop suggesting that" |
+| 34 | End-of-speech detection, streamed replies, local Kokoro voice (0.8.9) |
+| 35 | Callsign, session memory with undo, spoken clarification, multi-part commands |
+| 37, 41, 43, 50 | Knowledge base downloads when missing and refreshes at launch; blueprints; parallel downloads |
+| 38 | Update check points at the renamed Nexus repository |
+| 39 | Events button, shields CAUTION and glance size play-test fixes |
+| 40, 41, 44 | AI on its own GPU by default, wake phrase "copilot", telemetry passphrase prompt and auto-connect |
+| 42, 45, 46 | Live displays (Ship, Quantum, Body, Status, Tools) in the Command deck; mining gadgets, blueprint unlocks |
+| 48 | Faster answers: streamed typed replies, no 10 s model reload |
+| 49, 51, 54 | Licence audit, GPL-free Kokoro (Misaki, British, Emma), MIT licence |
+| 52, 64 | Comms effect, personality packs, banter; more pack lines, easter eggs, pronunciation list |
+| 53 | Casual item value and selling questions |
+| 55 | Spoken pre-flight check from telemetry |
+| 56 | Always listening without a wake word |
+| 57 | Power plans (travel, combat, stealth, mining) |
+| 58 | Flight stick left/right (js1/js2) swap detection and fix |
+| 59 | Voice MFD help and per-ship MFD layout reminders |
+| 60 | Trade run questions from saved prices |
+| 61 | Nightly session summary, player-reported contracts |
+| 62 | Guided play-test: new steps, re-test marks, voice timings, report export |
+| 63 | Windows CI tests split into 3 shards |
