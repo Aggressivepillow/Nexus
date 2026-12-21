@@ -98,7 +98,7 @@ def missions(kb, term):
 
 def industry(kb, kind, size):
     category = {'mining':'items_WeaponMining','salvage':'items_SalvageHead'}[kind]
-    rows = [r for r in records(kb,category) if r.get('size')==size]
+    rows = [r for r in records(kb,category) if r.get('size')==size and 'tractor beam' not in str(r.get('name','')).casefold()]   # the Wiki files S3 tractor beams under SalvageHead
     return '\n'.join([f'{kind} S{size} snapshot equipment; compare in-game compatibility.']+[f"{r['name']}: {json.dumps(r.get('mining_laser') or r.get('description_data') or {})[:900]}{provenance(r)}" for r in rows[:10]]) if rows else 'No equipment of that size found.'
 
 
@@ -115,7 +115,11 @@ def trade(capacity, budget, buy, sell, fees):
 
 def route(kb, origin, destination):
     rows = [named(kb,'locations',n) for n in (origin,destination)]
-    return '\n'.join([f"{r['name']}: system {r.get('system') or 'unknown'}, parent {at(r,'parent','name') or 'unknown'}{provenance(r)}" for r in rows]+['Endpoint lookup only. No validated distance, jump graph, fuel requirement or travel time. Plan the actual route in the in-game starmap.'])
+    from .refuel_ask import along,area,locations
+    places=locations(kb);ends=[area(places,r['name']) for r in rows]
+    # A name in several systems ("Pyro Gateway") says nothing certain about where to refuel.
+    stops=along(places,ends) if all(isinstance(e,list) for e in ends) and len({r['name'].casefold() for r in rows})==2 else []
+    return '\n'.join([f"{r['name']}: system {r.get('system') or 'unknown'}, parent {at(r,'parent','name') or 'unknown'}{provenance(r)}" for r in rows]+(stops+['Stops come from station descriptions in the location records; services are not verified live.'] if stops else [])+['Endpoint lookup only. No validated distance, jump graph, fuel requirement or travel time. Plan the actual route in the in-game starmap.'])
 
 
 def inventory(kb, action, args):

@@ -112,17 +112,24 @@ def night_kind(text):
 
 
 def route(text,values=None):
-    """('ask', slash command) | ('reply', text) | ('recap', None) | ('night', kind) | ('trade', trade_ask.parse result) | ('refuel', refuel_ask.parse result) | None. values: latest fresh telemetry, used for rumor location."""
+    """('ask', slash command) | ('reply', text) | ('recap', None) | ('night', kind) | ('trade', trade_ask.parse result) | ('refuel', refuel_ask.parse result) | ('work', work_ask.parse result) | ('service'|'claim'|'contracts'|'gun', parse result of that *_ask module) | None. values: latest fresh telemetry, used for rumor location."""
     phrase=normalized(text)
     if not phrase or len(phrase)>120:return None
     from .item_value import parse as value_question
     if value_question(text) is not None:return 'ask',text.strip()   # "can I sell this?", "what's it worth?": answered locally
+    from .work_ask import parse as work_question
+    work=work_question(text)
+    if work is not None:return 'work',work   # "should I run missions or trade?": session log and saved prices (work_ask)
     from .trade_ask import parse as trade_question
     trade=trade_question(text)
     if trade is not None:return 'trade',trade   # "best run from here with 96 SCU": saved prices, answered locally (trade_ask)
     from .refuel_ask import parse as refuel_question
     refuel=refuel_question(text)
     if refuel is not None:return 'refuel',refuel   # "where can I refuel?": saved location records (refuel_ask)
+    from . import service_ask,claim_ask,contract_ask,gun_ask
+    for name,module in (('service',service_ask),('claim',claim_ask),('contracts',contract_ask),('gun',gun_ask)):   # saved Wiki records, read-only
+        asked=module.parse(text)
+        if asked is not None:return name,asked
     phrase=re.sub(r'^(?:(?:hey |ok |okay )?nexus[, ]+)?(?:please |can you |could you )*','',phrase,count=1)
     match=EXPLORE.match(phrase)
     if match:return 'ask','/explore-mode '+(match['mode'] or match['mode2'])

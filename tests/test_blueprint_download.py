@@ -34,16 +34,25 @@ class BlueprintTargetTests(unittest.TestCase):
         targets, _ = auto.plan([], 'v2', NOW, extra=BLUEPRINT_TARGETS, **fresh)     # a version change already includes them
         self.assertEqual(targets, auto.GAME)
         scope = auto.scope(BLUEPRINT_TARGETS)                                      # catch-up must not postpone game data
-        self.assertEqual(scope, dict(game=False, archive=False, blueprints=True))
+        self.assertEqual(scope, dict(game=False, archive=False, blueprints=True, items=False))
         self.assertEqual(auto.records(dict(state='updated', version='v1', **scope), 5), {})
         self.assertIn('blueprints refreshed', auto.summary(dict(state='updated', version='v1', **scope)))
 
     def test_missing_extra_reads_the_database(self):
         with tempfile.TemporaryDirectory() as folder:
             kb = Knowledge(Path(folder) / 'kb.sqlite')
-            self.assertEqual(auto.missing_extra(kb), BLUEPRINT_TARGETS)
+            self.assertEqual(auto.missing_extra(kb), auto.LATER)
             with kb.connect() as db:
                 db.execute("INSERT INTO records VALUES ('blueprints_index','X','{}','test','v1')")
+            self.assertEqual(auto.missing_extra(kb), auto.UNGROUPED_ITEMS)
+            with kb.connect() as db:
+                db.executemany("INSERT INTO records VALUES (?,'X','{}','test','v1')", [(c,) for c in auto.UNGROUPED_ITEMS])
+            self.assertEqual(auto.missing_extra(kb), ())
+            with kb.connect() as db:
+                db.execute("INSERT INTO records VALUES ('ships','Old','{}','test','v1')")   # stored without inner ports
+            self.assertEqual(auto.missing_extra(kb), ('ships',))
+            with kb.connect() as db:
+                db.execute("INSERT INTO records VALUES ('ships','New','{\"inner_ports\": true}','test','v1')")
             self.assertEqual(auto.missing_extra(kb), ())
 
 
@@ -100,8 +109,8 @@ class TotalPercentTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             kb = Knowledge(Path(folder) / 'kb.sqlite')
             with kb.connect() as db:
-                db.executemany("INSERT INTO records VALUES (?,?,'{}','test','v1')",
-                               [(c, c) for c in auto.CORE + BLUEPRINT_TARGETS])
+                db.executemany("INSERT INTO records VALUES (?,?,'{\"inner_ports\": true}','test','v1')",
+                               [(c, c) for c in auto.CORE + auto.LATER])
             lines = []
             result = auto.run(kb, last=NOW, last_version='v1', archive_last=NOW, now=NOW, progress=lines.append,
                               discover=lambda: 'v1', acquire=lambda *a, **k: self.fail('nothing due'))

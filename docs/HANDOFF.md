@@ -5,9 +5,9 @@ conversations. [`CLAUDE.md`](../CLAUDE.md) holds the rules; this file holds the 
 
 ## Where things stand
 
-- `main` has every pull request through #66 (**0.9.2**, merged 2026-12-21). **0.9.3** is PR #67 (P33 starter cargo answer)
-  and **0.9.4** (branch claude/glance-voice-refuel, stacked on it) adds spoken glance view control and refuel stops. See
-  PLAYTEST-RESULTS.md for the December 21 Windows run of 0.9.0. The owner approved merging once CI passes (2026-12-21).
+- `main` has every pull request through #68 (**0.9.4**, merged 2026-12-21). **0.9.5** (branch claude/work-planner) is the
+  "everything that doesn't need me in the game" batch below. See PLAYTEST-RESULTS.md for the December 21 Windows run of
+  0.9.0. The owner approved merging once CI passes (2026-12-21).
 - Almost everything from PR #32 on is tested only in CI: the next step is the owner's in-game run of the guided
   play-test (59 steps, Play-test tab, PR #62) and pasting its exported report into the project thread.
 - Star Citizen 5.0 is out and the owner is play-testing on Windows. Live results go in
@@ -53,8 +53,21 @@ with `GGML_VK_VISIBLE_DEVICES`. Settings > Hardware has the "AI on its own GPU" 
 - Retest P33 on 0.9.3 outside and during flight. `ship_pick.py` recognises starter and cargo ship questions and gives the
   model up to four ranked ship records (cargo, role, crew, prices) instead of text search hits. Starter means the Wiki's
   Starter role or a pledge price up to $65. Checked against the 311 live Wiki ship records, not with a real Ollama model.
-  "Best fighter" and similar questions still use text search.
+  "Best fighter" and similar questions are ranked since 0.9.5 (below).
 
+000. **Offline batch (0.9.5, owner request 2026-12-21, not yet live-tested).** Checked against live Wiki data for 4.10.3
+    (311 ships, 2,034 locations, 5,166 missions, 1,634 blueprints, 1,480 lore articles all downloaded), not in the game.
+    - `work_ask.py`: missions or trade, from finished contracts (`session_log` entries now keep `seconds`) and saved prices.
+    - `refuel_ask.py`: stops between two places, on the way, in `/route` and in the low-fuel heads-up.
+    - `ship_pick.ranked`: "best fighter", "fastest ship" and so on by one stated measure.
+    - `service_ask.py`, `claim_ask.py`, `contract_ask.py`, `gun_ask.py`: station services, insurance claims, contracts by
+      activity, FPS weapons. No usable Wiki data for base building, org play, seasonal events or player economy.
+    - **Knowledge gaps found and fixed:** five item types are in no Wiki item group (`wiki_refresh.UNGROUPED_ITEMS`; `/salvage`
+      never had data), and the ship list omits everything inside turrets, racks and tool arms, so `tool_fit` found no mounts
+      in downloaded data. `ship_ports.attach` reads each ship's page once per game version. `missing_extra` makes existing
+      installs fetch both at the next launch.
+    - **Resource guard reloads:** `Ollama.eased` keeps a loaded model's context and only lowers the reply cap; `core._WARM`
+      tracks what this app last loaded. Tested with a fake server, not real Ollama.
 000. **Glance view by voice and refuel stops (0.9.4, not yet live-tested).** `glance.view_request` / `Window.view_command`:
     "glance view", "normal view", "make the tiles bigger/smaller", typed or spoken, so P02 no longer needs window focus.
     `refuel_ask.py`: "where can I refuel?", "refuel stations in Pyro", "nearest gas station near Lorville", from Wiki
@@ -114,7 +127,7 @@ with `GGML_VK_VISIBLE_DEVICES`. Settings > Hardware has the "AI on its own GPU" 
     30 s actionmaps.xml mtime check (`Window.sticks_tick`), cheat sheet says Left/Right stick. Unconfirmed: when the
     game rewrites actionmaps.xml after enumerating sticks. Live check: unplug both, plug right first, start game, Reload.
 000. **Comms effect, signature voice, personality packs (owner request 2026-12-20, PR #52, built on PR #51).** `voice_fx.py` (numpy FFT band-pass, presence bump, tanh drive, seeded hiss, squelch click/release; presets helmet/ship/radio/datalink (bitcrush); setting `comms_effect`, default `ship`), applied per sentence on the Kokoro synth thread; `Speaker.close_reply` queues the release burst after a reply's last sentence (`KokoroPlayback.end`). `kokoro_voice.BLENDS`: weighted style-vector mixes; accent follows the first part; default `nexus_signature` (Emma 0.7 + Isabella 0.3), stock Emma moved once (`kokoro_signature_applied`). `personality_packs.py`: 7 packs incl. Netrunner and Hikari (persona, voice, effect, model tone, openers, quips, good night); kb preference `pack` (missing = `nexus`, `custom` = none); `persona_lines.Voice(style,callsign,pack)` and `core.answer` prompt use it; Settings > General > Personality pack + Hear this pack (`Window.apply_pack`, `pack_sample`). `banter.py`: jokes on request, easter eggs (sarcastic variants for pack sarcasm 2), action remarks every 4th/2nd action at banter some/lots (none around eject/self-destruct), model humour rule; kb preferences `banter` (default some) and `home` ("my home is X", `Window.banter_command`, not saved in private mode). Not tested live in game or on Windows audio.
-000. **Faster answers (owner request 2026-12-20, PR #48).** Measured on the owner's PC (Ollama 0.40.25, qwen2.5:14b, Light, `scripts/measure_chat_latency.ps1`): Ollama loads a model warmed with no options at ctx 8192, so the first 4096-context chat reloaded it (~9.8 s of the 14 s); any later num_ctx switch reloads again. With a steady context a 725-token prompt takes 1.4 to 2.2 s fresh, ~30 ms when repeated, and replies stream at ~29 tok/s. Fixes: `lifecycle(num_ctx=)` for `warm_model` and the Diagnostics load button, the self-test load uses the chat context, `action_intent.model_pick` keeps the answer's context, `sprint.model_evidence` caps planning at `PLAN_PREDICT` (160). Typed replies stream into `BoundedOutput` (`beginLive`/`appendLive`/`endLive`, negative `live_token`) and, with Speak replies + Kokoro, into the same `SentenceStream` path as voice (`Window.typed_speech_stream`). Written replies get `core.WRITTEN_LEAD` (answer first). Self-test now reports first-words time and load/prompt/writing split. Still possible: the Resource guard (adaptive) can switch profiles and so context sizes, which reloads the model.
+000. **Faster answers (owner request 2026-12-20, PR #48).** Measured on the owner's PC (Ollama 0.40.25, qwen2.5:14b, Light, `scripts/measure_chat_latency.ps1`): Ollama loads a model warmed with no options at ctx 8192, so the first 4096-context chat reloaded it (~9.8 s of the 14 s); any later num_ctx switch reloads again. With a steady context a 725-token prompt takes 1.4 to 2.2 s fresh, ~30 ms when repeated, and replies stream at ~29 tok/s. Fixes: `lifecycle(num_ctx=)` for `warm_model` and the Diagnostics load button, the self-test load uses the chat context, `action_intent.model_pick` keeps the answer's context, `sprint.model_evidence` caps planning at `PLAN_PREDICT` (160). Typed replies stream into `BoundedOutput` (`beginLive`/`appendLive`/`endLive`, negative `live_token`) and, with Speak replies + Kokoro, into the same `SentenceStream` path as voice (`Window.typed_speech_stream`). Written replies get `core.WRITTEN_LEAD` (answer first). Self-test now reports first-words time and load/prompt/writing split. The Resource guard no longer switches the context of a loaded model (0.9.5).
 000. **Voice-pack polish and pronunciation list (owner request 2026-12-21, not yet heard on Windows).** Every pack in
     `personality_packs.py` now has 5 openers per kind, 8+ remarks, rotating quips (`pick`), extra greetings ("Hear this
     pack" takes turns), its own jokes and its own easter-egg replies (`Pack.eggs`, keys from `banter.EGGS`, which gained
@@ -166,7 +179,7 @@ with `GGML_VK_VISIBLE_DEVICES`. Settings > Hardware has the "AI on its own GPU" 
    - Co-pilot mode keeps the wake listener re-arming continuously (deadline refreshed while the mode is on).
    - Wake-origin status questions ("how's my fuel", "status report", etc.) now force a telemetry answer even if the general background filter would discard them.
    - Docs and HANDOFF updated. "No audio is saved" unchanged.
-   Remaining: full live verification of the wake-to-follow-up path on Windows with a real mic; user-guide wording still needs a pass.
+   Remaining: full live verification of the wake-to-follow-up path on Windows with a real mic.
 4. **Remember the telemetry passphrase (owner request 2026-12-20)** across Nexus updates and game sessions.
    **Implemented:** `sc_copilot/passphrase_store.py` uses Windows DPAPI (`CryptProtectData`/`CryptUnprotectData` via
    `ctypes`) to store the passphrase encrypted for the current user in `telemetry_passphrase.dpapi` under the data
@@ -174,8 +187,7 @@ with `GGML_VK_VISIBLE_DEVICES`. Settings > Hardware has the "AI on its own GPU" 
    CLAUDE.md and THREAT-MODEL.md updated to record the owner decision (reverses "memory only"). Scrubbing in reports
    unchanged. Unit tests in `tests/test_passphrase_store.py`.
 5. **Stealth / signature advice** was deferred until 5.0 shipped; revisit it against the live 5.0 data.
-6. Known gaps: the situation brief does not use the refuel stops from `refuel_ask.py` yet;
-   alert speech is held back while the wake listener is armed, so co-pilot mode speaks ordinary alerts rarely.
+6. Known gap: alert speech is held back while the wake listener is armed, so co-pilot mode speaks ordinary alerts rarely.
 7. The partial-feature backlog in [`REMAINING-FEATURE-GAPS.md`](REMAINING-FEATURE-GAPS.md) and
    [`FEATURE-CLOSURE.md`](FEATURE-CLOSURE.md).
 
@@ -246,4 +258,5 @@ with `GGML_VK_VISIBLE_DEVICES`. Settings > Hardware has the "AI on its own GPU" 
 | 63 | Windows CI tests split into 3 shards |
 | 66 | 0.9.1 fixes for speech replay and offline telemetry diagnostics; 0.9.2 searchable Operations sections, seat summary, larger text |
 | 67 | 0.9.3 starter and cargo ship questions answered from ranked ship records |
-| Pending | 0.9.4 glance view and tile size by voice; refuel stops from saved location records |
+| 68 | 0.9.4 glance view and tile size by voice; refuel stops from saved location records |
+| Pending | 0.9.5 missions or trade, trip refuel stops, ship and weapon rankings, station services, claims, contracts by activity; missing item types and inner ship ports downloaded; no guard reloads |

@@ -4,7 +4,7 @@ A personal, local-first desktop companion for Star Citizen on Windows. Formerly 
 that, SC Co-Pilot). Unofficial fan project, not affiliated with or endorsed by Cloud Imperium Games. Nexus's own code is MIT licensed ([`LICENSE`](LICENSE); the Star Citizen SDK parts keep CIG's terms).
 Third-party licences and the open items before a public release: [`docs/THIRD-PARTY-LICENCES.md`](docs/THIRD-PARTY-LICENCES.md).
 
-> **Status: preview 0.9.4, unsigned, not a stable release.** CI builds and tests the app on Windows. No live game,
+> **Status: preview 0.9.5, unsigned, not a stable release.** CI builds and tests the app on Windows. No live game,
 > local AI, audio or GPU hardware acceptance, independent security audit, or signed release is claimed.
 > See [Personal-only release review](docs/PERSONAL-RELEASE-REVIEW.md) and [Release gates](docs/RELEASE-GATES.md).
 
@@ -45,6 +45,12 @@ for conversation (no paid AI API), and deterministic offline advisors that work 
 - **Ask for a trade run:** say or type "best run from here with 96 SCU" (or "best trade route from Area18 with 96 SCU and 200k").
   Nexus answers from the UEX prices it has already saved, starting with buys at your location, and says how old the prices
   are. No cargo size uses your ship's hold; no budget uses your balance. Nothing is fetched. Tested with sample data only.
+- **Missions or trade:** ask "should I run missions or trade?" or "what pays best for the next hour?". Nexus compares the pay
+  and time of contracts you finished with the best saved trade run from here. Past results only, not available contracts.
+- **Best ship for a job:** "best fighter", "fastest ship", "best solo mining ship". Ranked by one number from the ship records,
+  which the answer names.
+- **Station services, claims, contracts and FPS weapons:** "nearest clinic", "refineries in Stanton", "how long is the claim on my
+  Carrack?", "what racing contracts are there?", "best sniper rifle". From saved Wiki records; not live availability.
 - **Trade loops from here:** `/trade-loop 4.5 | ship | balance | 0 | 120 | live | 10` pairs a cached UEX trade that
   buys near you with a return trade that sells back at your location (or an empty run home), sized to your cargo, and
   ranks loops that fit your quantum fuel (keeping a 20% reserve) by aUEC per jump. UEX gives no distances, so jumps are

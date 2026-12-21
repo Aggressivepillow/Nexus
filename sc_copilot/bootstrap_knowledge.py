@@ -4,7 +4,8 @@ Each target is an independent validated additive transaction. No snapshot,
 arbitrary URL, model download, or game access is required.
 
 Coverage: ships, game locations, missions, every player-relevant item group
-(bucketed into items_TYPE categories), creatures and characters from the
+(bucketed into items_TYPE categories) and the item types in no group
+(salvage heads, ship modules ...), creatures and characters from the
 community wiki, and the full English Galactapedia (lore), and crafting blueprints (recipes: ingredients, craft time, unlocking missions).
 """
 from concurrent.futures import ThreadPoolExecutor, wait, FIRST_COMPLETED
@@ -12,11 +13,11 @@ from contextvars import copy_context
 import sqlite3
 
 from .automatic_refresh import run as refresh
-from .wiki_refresh import discover_default_version, ITEM_GROUPS
+from .wiki_refresh import discover_default_version, ITEM_GROUPS, UNGROUPED_ITEMS
 from .provider_retry import RateLimited
 
 CORE_TARGETS = ('ships', 'locations', 'missions')
-ITEM_TARGETS = tuple('group:' + g for g in ITEM_GROUPS)
+ITEM_TARGETS = tuple('group:' + g for g in ITEM_GROUPS) + UNGROUPED_ITEMS
 BLUEPRINT_TARGETS = ('blueprints_index',)   # owner request 2026-12-20: crafting blueprints in the knowledge base
 ARCHIVE_TARGETS = ('lifeforms', 'galactapedia_index', 'lore')
 TARGETS = CORE_TARGETS + ITEM_TARGETS + BLUEPRINT_TARGETS + ARCHIVE_TARGETS

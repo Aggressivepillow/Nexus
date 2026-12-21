@@ -5,7 +5,7 @@ import re
 import tempfile
 from collections import defaultdict
 from pathlib import Path
-from .wiki_refresh import ITEM_GROUPS, fetch_category, discover_default_version
+from .wiki_refresh import ITEM_GROUPS, UNGROUPED_ITEMS, fetch_category, discover_default_version
 from .automatic_refresh import run, integrity_gate
 from .delta import apply_delta, LIMIT, APPLY_LOCK
 from .index_refresh import export_index, merge_index, INDEXES
@@ -14,7 +14,7 @@ from .market_schedule import discover_catalog, rotate, refresh
 
 TARGETS=('ships','locations','missions','lifeforms')+tuple('group:'+g for g in ITEM_GROUPS)+(
     'commodities_index','galactapedia_index','comm_links_index',
-    'commodities_details','galactapedia_details','comm_links_details','market','blueprints_index')
+    'commodities_details','galactapedia_details','comm_links_details','market','blueprints_index')+UNGROUPED_ITEMS
 ARCHIVES={'lifeforms','galactapedia_index','comm_links_index','galactapedia_details','comm_links_details'}
 
 # Independent target deadlines; one admitted job at a time, with round-robin

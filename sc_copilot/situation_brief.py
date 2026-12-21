@@ -60,15 +60,29 @@ def live_parts(values,now_ms=None):
     return parts
 
 
-def heads_up(values,fresh,limits=None,now_ms=None):
-    """Urgent items worth mentioning even when the player asked about something else. Most severe first."""
+def refuel_near(kb,values):
+    """'; refuel stops nearby: ...' from the saved location records (refuel_ask), or '' when nothing is known."""
+    if kb is None:return ''
+    from .refuel_ask import low_fuel_stops
+    try:near=low_fuel_stops(kb,values)
+    except (sqlite3.Error,OSError,ValueError,TypeError):return ''
+    return '' if not near else '; you can refuel right here' if near=='here' else '; stops nearby: '+clip(near,110)
+
+
+def heads_up(values,fresh,limits=None,now_ms=None,kb=None):
+    """Urgent items worth mentioning even when the player asked about something else. Most severe first. With kb, the
+    first fuel item also names refuel stops from the saved location records (read only when fuel is low)."""
     if not fresh or not values:return []
     limits=limits or DEFAULT_LIMITS
-    items=[]
+    items=[];stops=None
     for key,label in (('quantum_fuel_pct','Quantum fuel'),('hydrogen_fuel_pct','Hydrogen fuel'),('hull_pct','Hull'),('shield_pct','Shields')):
         v=values.get(key)
         if number(v) and percent_level(key,v,limits)!='ok':
-            items.append((percent_level(key,v,limits),f'{label} is at {v:.0f}%'+('; refuel before your next jump' if 'fuel' in key else '')))
+            tail=''
+            if 'fuel' in key:
+                tail='; refuel before your next jump'
+                if stops is None:stops=refuel_near(kb,values);tail+=stops
+            items.append((percent_level(key,v,limits),f'{label} is at {v:.0f}%'+tail))
     for name,level in lit(values)[:3]:items.append((level,f'{name.replace("_"," ")} warning light is on'))
     crime=values.get('crime_stat')
     if type(crime) is int and crime>0:items.append(('caution',f'you have CrimeStat {crime}; avoid security checkpoints and armistice landing zones'))
@@ -95,7 +109,7 @@ def brief(values,fresh,kb=None,*,light=True,limits=None,now_ms=None):
     parts=live_parts(values,now_ms) if fresh and values else []
     owned=hangar(kb) if kb is not None else ''
     if owned:parts.append(owned)
-    warn=heads_up(values,fresh,limits,now_ms)
+    warn=heads_up(values,fresh,limits,now_ms,kb)
     # Heads-up first so clipping to the light budget never drops it.
     text=('Heads-up: '+'; '.join(warn)+' | ' if warn else '')+(('Live: ' if fresh and values else 'No live telemetry; ')+'; '.join(parts) if parts else '')
     text=text.rstrip(' |')

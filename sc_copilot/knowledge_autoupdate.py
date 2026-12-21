@@ -7,8 +7,10 @@ the parts that can have changed (owner request 2026-12-20: "update new info only
   last game-data update is older than GAME_STALE;
 - lore archive (creatures/NPCs, Galactapedia): when the last archive update is older than ARCHIVE_STALE (it does not
   follow game versions);
-- crafting blueprints (game data, owner request 2026-12-20): with the game data, and at once when none are stored yet,
-  so an install from before blueprints were added gets them on its next launch;
+- crafting blueprints (game data, owner request 2026-12-20) and the item types outside the Wiki's item groups (salvage
+  heads, ship modules ...): with the game data, and at once when none are stored yet, so an install from before they
+  were added gets them on its next launch; the ships again when none has its turret and tool-arm contents yet
+  (ship_ports.unread);
 - otherwise nothing but the one version request.
 Progress lines carry "(total N% complete)" for the Diagnostics progress bar (owner request 2026-12-20).
 Each category is still a validated, additive transaction that commits only added or changed rows (unchanged
@@ -21,6 +23,7 @@ import re
 import time
 
 from .bootstrap_knowledge import TARGETS, ARCHIVE_TARGETS, BLUEPRINT_TARGETS, total_note
+from .wiki_refresh import UNGROUPED_ITEMS
 
 DAY = 24 * 3600
 GAME_STALE = 7 * DAY
@@ -28,6 +31,7 @@ ARCHIVE_STALE = 7 * DAY
 CORE = ('ships', 'locations', 'missions')
 GAME = tuple(t for t in TARGETS if t not in ARCHIVE_TARGETS)
 ARCHIVE = ARCHIVE_TARGETS
+LATER = UNGROUPED_ITEMS + BLUEPRINT_TARGETS   # added after first installs
 _COMPLETED = re.compile(r'Completed (\d+)/(\d+) targets; (\d+) failed')
 _TOTAL = re.compile(r'\(total (\d{1,3})% complete\)')
 
@@ -47,9 +51,11 @@ def missing_core(kb):
 
 
 def missing_extra(kb):
-    """Game-data targets added after first installs (blueprints) that have no local rows yet."""
+    """Game-data targets added after first installs (LATER: blueprints, salvage heads ...) that have no local rows yet."""
+    from .ship_ports import unread
+    again = ('ships',) if unread(kb) else ()   # ships stored before their turrets, racks and tool arms were read
     with kb.connect() as db:
-        return tuple(t for t in BLUEPRINT_TARGETS
+        return again + tuple(t for t in LATER
                      if not db.execute('SELECT 1 FROM records WHERE category=? LIMIT 1', (t,)).fetchone())
 
 
@@ -70,7 +76,7 @@ def plan(missing, version, now, *, last=0, last_version='', archive_last=0, extr
     else:
         absent = tuple(t for t in extra if t in GAME)
         if absent:
-            parts.append(absent); reasons.append('blueprints missing' if absent == BLUEPRINT_TARGETS else 'missing ' + ', '.join(absent))
+            parts.append(absent); reasons.append(' and '.join(name for name, group in (('blueprints', BLUEPRINT_TARGETS), ('some item types', UNGROUPED_ITEMS), ('ship turret and tool-arm details', ('ships',))) if set(group) & set(absent)) + ' missing')
     if _old(archive_last, now, ARCHIVE_STALE):
         parts.append(ARCHIVE); reasons.append('lore over 7 days old')
     chosen = {t for part in parts for t in part}
@@ -78,11 +84,11 @@ def plan(missing, version, now, *, last=0, last_version='', archive_last=0, extr
 
 
 def scope(targets):
-    """Which launch timestamps a successful run refreshes: game, archive or both. A blueprints-only catch-up
+    """Which launch timestamps a successful run refreshes: game, archive or both. A catch-up of LATER targets
     (missing_extra) refreshes neither, so it does not postpone the next full game-data check."""
     chosen = set(targets)
-    return dict(game=bool(chosen & (set(GAME) - set(BLUEPRINT_TARGETS))), archive=bool(chosen & set(ARCHIVE)),
-                blueprints=bool(chosen & set(BLUEPRINT_TARGETS)))
+    return dict(game=set(CORE) <= chosen, archive=bool(chosen & set(ARCHIVE)),
+                blueprints=bool(chosen & set(BLUEPRINT_TARGETS)), items=bool(chosen & {'ships', *UNGROUPED_ITEMS}))
 
 
 def completed(report):
@@ -136,6 +142,7 @@ def run(kb, *, last=0, last_version='', archive_last=0, now=None, cancel=None, p
 def _parts(result):
     return ' and '.join(n for n, on in (('game data', result.get('game')),
                                         ('blueprints', result.get('blueprints') and not result.get('game')),
+                                        ('missing ship and item details', result.get('items') and not result.get('game')),
                                         ('lore', result.get('archive'))) if on) or 'knowledge'
 
 

@@ -50,6 +50,10 @@ def export_vehicle_delta(kb,version,destination,*,opener=None):
 
 ITEM_GROUPS=('weapons','weapon-attachments','clothes','armor','food','medical','mining-modifiers','fps-items','vehicle-weapons','vehicle-items','vehicle-flair-items','vehicle-components')
 
+# Item types the Wiki lists under none of the groups above (checked 2026-12-21): salvage heads (/salvage needs them),
+# ship modules, life support generators, ground vehicle missile launchers and removable chips. Fetched by exact type.
+UNGROUPED_ITEMS=('items_SalvageHead','items_Module','items_LifeSupportGenerator','items_GroundVehicleMissileLauncher','items_RemovableChip')
+
 # The provider paginates with OFFSET over non-unique sort keys, so rows that tie
 # at a page boundary can be returned twice while a neighbour is skipped. Each
 # pass uses a different provider-supported order; the union of passes is
@@ -70,7 +74,7 @@ def fetch_category(category,version,*,opener=None,max_pages=200,pause=0.1,item_g
     elif category=='items_group' and item_group in ITEM_GROUPS:
         endpoint='items';params['filter[category]']=item_group;params['include']='shops';params['page[size]']=100
     elif re.fullmatch(r'items_[A-Za-z0-9_]{1,80}',category):
-        endpoint='items';kind=category[6:];params['filter[type]']=kind
+        endpoint='items';kind=category[6:];params['filter[type]']=kind;params['include']='shops';params['page[size]']=100
     else:raise ValueError('Supported: ships, locations, missions or exact items_TYPE category.')
     if type(max_passes) is not int or not 1<=max_passes<=8:raise ValueError('Invalid pass limit.')
     opener=opener or urllib.request.build_opener(NoRedirect(),urllib.request.ProxyHandler({}))

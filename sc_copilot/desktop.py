@@ -1858,7 +1858,7 @@ class Window(QWidget):
         if not (self.live_worker is not None and self.live_stop is not None and not self.live_stop.is_set()):values,fresh={},False
         light=preferences(self.kb).get('performance','light') in ('light','offline')
         limits=self.manual_awareness.limits
-        return {'situation':brief(values,fresh,self.kb,light=light,limits=limits),'heads_up':tuple(heads_up(values,fresh,limits))}
+        return {'situation':brief(values,fresh,self.kb,light=light,limits=limits),'heads_up':tuple(heads_up(values,fresh,limits,kb=self.kb))}
 
     def copilot_route(self,text,origin='typed'):
         """Live status answers, recap and voice shortcuts. ('reply', text) | ('ask', slash command) | None."""
@@ -1887,6 +1887,20 @@ class Window(QWidget):
             from .trade_ask import reply as trade_reply
             try:return 'reply',trade_reply(self.kb,routed[1],values if fresh else {},spoken=origin=='voice')
             except (sqlite3.Error,OSError,ValueError,TypeError) as exc:return 'reply',f'I could not read the saved prices ({type(exc).__name__}).'
+        if routed is not None and routed[0]=='work':
+            import sqlite3
+            from .session_log import load
+            from .work_ask import reply as work_reply
+            current=self.session_tracker.current()
+            sessions=load(DATA/'session_log.json')+([current] if current is not None else [])
+            try:return 'reply',work_reply(self.kb,routed[1],values if fresh else {},sessions,trips=self.learned_trips(),limits=self.manual_awareness.limits,spoken=origin=='voice')
+            except (sqlite3.Error,OSError,ValueError,TypeError) as exc:return 'reply',f'I could not compare missions and trade ({type(exc).__name__}).'
+        if routed is not None and routed[0] in ('service','claim','contracts','gun'):
+            import sqlite3
+            from . import service_ask,claim_ask,contract_ask,gun_ask
+            module={'service':service_ask,'claim':claim_ask,'contracts':contract_ask,'gun':gun_ask}[routed[0]]
+            try:return 'reply',module.reply(self.kb,routed[1],values if fresh else {},spoken=origin=='voice')
+            except (sqlite3.Error,OSError,ValueError,TypeError) as exc:return 'reply',f'I could not read the saved records ({type(exc).__name__}).'
         if routed is not None and routed[0]=='refuel':
             import sqlite3
             from .refuel_ask import reply as refuel_reply
@@ -2322,6 +2336,15 @@ class Window(QWidget):
         self.live_timer.stop();self.set_live_options(True)
         self.refresh_observation_overlay()
         return True
+
+    def learned_trips(self):
+        """Timed direct trips for the selected ship (trip_learning), or {} in private mode or when unreadable."""
+        from .mission_lifecycle import ledger_for,private_mode
+        from .trip_learning import samples
+        ship=getattr(getattr(self,'hud_history',None),'ship','')
+        if private_mode(self) or not ship:return {}
+        try:return samples(ledger_for(self).records(ship),ship)
+        except OSError:return {}
 
     def tonight_sessions(self):
         """(night key, tonight's saved sessions plus the one in progress)."""

@@ -31,7 +31,7 @@ class RefuelTests(unittest.TestCase):
     def test_parse(self):
         for text,place in (('Where can I refuel?',None),('nearest gas station',None),('Hey Nexus, find me a fuel station',None),('refuel stations in Pyro','pyro'),
                            ('where can I refuel near Lorville','lorville'),('where is the nearest refuel station in the Stanton system','stanton'),
-                           ('closest place to refuel from here',None)):
+                           ('nearest gas station to Lorville','lorville'),('closest place to refuel from here',None)):
             self.assertEqual(parse(text),{'place':place},text)
         for text in ('how is my fuel','how do I refuel my ship','what fuel does a cutlass use','where is my fuel gauge','where can I sell quantum fuel',
                      'show my fuel','low fuel','is there any fuel left','','x'*161,None):self.assertIsNone(parse(text),text)
@@ -52,6 +52,35 @@ class RefuelTests(unittest.TestCase):
         self.assertIn('more than one Pyro Gateway',self.ask('where can I refuel near Pyro Gateway'))
         self.assertIn('None of the stations',self.ask('where can I refuel near Nowhere'))
         with tempfile.TemporaryDirectory() as d:self.assertIn('no refuel stations',reply(Knowledge(Path(d)/'e.sqlite3'),{'place':None},LIVE))
+
+    def test_trip(self):
+        for text,ask in (('where can I refuel between Hurston and Pyro',{'place':'pyro','start':'hurston'}),
+                         ('any gas stations on the way to Lorville?',{'place':'lorville','start':None}),
+                         ('where can I refuel on the way from here to Pyro',{'place':'pyro','start':None})):
+            self.assertEqual(parse(text),ask,text)
+        text=self.ask('where can I refuel between Lorville and Pyro',{})
+        self.assertIn('Refuel stops around Hurston: Everus Harbor (at Hurston) or HUR-L1 Green Glade Station.',text)
+        self.assertIn('Refuel stops in the Pyro system: Endgame.',text)
+        self.assertIn('Pyro Gateway in Stanton lists refueling before the jump to Pyro.',text);self.assertIn('no distances',text)
+        self.assertEqual(self.ask('where can I refuel on the way to Aberdeen').count('Everus Harbor'),1)   # both ends at one planet
+        self.assertIn('do not know where you are',self.ask('where can I refuel on the way to Pyro',{}))
+        self.assertIn("don't know a place called Narnia",self.ask('where can I refuel on the way to Narnia'))
+
+    def test_route_command_names_stops(self):
+        from sc_copilot.gameplay import command
+        text=command(self.kb,'/route Lorville | Endgame')
+        self.assertIn('Refuel stops around Hurston: Everus Harbor',text);self.assertIn('before the jump to Pyro',text)
+        self.assertIn('services are not verified live',text);self.assertIn('No validated distance',text)
+
+    def test_low_fuel_brief_names_stops(self):
+        from sc_copilot.situation_brief import brief,heads_up
+        low={**LIVE,'quantum_fuel_pct':5.0,'hydrogen_fuel_pct':5.0}
+        items=heads_up(low,True,kb=self.kb)
+        self.assertIn('stops nearby: Everus Harbor (at Hurston) or HUR-L1',items[0]);self.assertNotIn('stops nearby',items[1])
+        self.assertIn('Everus Harbor',brief(low,True,self.kb));self.assertNotIn('Everus',brief({**LIVE,'quantum_fuel_pct':90.0},True,self.kb))
+        self.assertIn('refuel right here',heads_up({**low,'location_names':('Stanton','Hurston','Everus Harbor')},True,kb=self.kb)[0])
+        self.assertTrue(heads_up({'quantum_fuel_pct':5.0},True,kb=self.kb)[0].endswith('before your next jump'))
+        self.assertTrue(heads_up(low,True)[0].endswith('before your next jump'))
 
     def test_voice_routing(self):
         self.assertEqual(route('where can I refuel?'),('refuel',{'place':None}))
