@@ -231,6 +231,7 @@ MFD layouts: in a ship say 'save MFD layout left shields right power', leave and
 Comms effect and packs: Settings > General > Personality pack Wingman, Hear this pack (radio squelch, clipped lines); Settings > Voice > Comms effect Ship comms, Test Kokoro voice
 Banter and home: say 'tell me a joke', 'are you alive', 'my home is Area18' then 'where is home'; try the Netrunner and Hikari packs
 Flight sticks: Operations > Flight sticks with both VKB sticks; swap plug order, start the game, Reload; Copy console fix; save corrected layout copy.
+Voice-pack polish: press Hear this pack 3 times per pack (new greetings); ask 'how are you', 'tell me a secret', 'flip a coin' in Rook and Hikari; Settings > Voice > Pronunciations, add 'Olisar = OH-lih-sar', Hear this line
 Guided play-test: Diagnostics > Play-test checklist opens on P04 (RETEST); Show > New features only; voice steps show timings; Export report saves to Desktop and clipboard.
 Session log: say 'I finished the bounty contract for 25k', ask 'how much have I made tonight', type /session-night and /session-week, say 'good night'; reopen Nexus next day for last night's summary
 Trade run: with telemetry and synced prices, say 'best run from here with 96 SCU'; check the place, profit and price age; type 'best trade route from Area18 with 96 SCU'.

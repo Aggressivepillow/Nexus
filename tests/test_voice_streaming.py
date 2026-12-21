@@ -10,6 +10,7 @@ import threading
 import time
 import unittest
 from sc_copilot.intelligence import preferences
+from sc_copilot.personality_packs import PACKS
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
@@ -120,6 +121,8 @@ class DesktopStreamingTests(unittest.TestCase):
         with patch.object(w,'speak') as speak:
             w.pack.setCurrentIndex(w.pack.findData('ghost'));w.pack_sample()
         speak.assert_called_once_with('Ghost is awake. All quiet on every channel.')
+        with patch.object(w,'speak') as speak:w.pack_sample()
+        speak.assert_called_once_with(PACKS['ghost'].greetings[0])                   # next press, next greeting
         w.comms_effect.setCurrentIndex(w.comms_effect.findData('helmet'))
         folder=Path(self.tmp.name)/'kokoro';folder.mkdir()
         with patch('sc_copilot.kokoro_setup.installed',return_value=True),patch('sc_copilot.kokoro_setup.has_fallback',return_value=True),\
@@ -130,7 +133,7 @@ class DesktopStreamingTests(unittest.TestCase):
     def test_banter_jokes_home_and_easter_eggs(self):
         w=self.w;w.private_conversation.setChecked(False)
         reply,redo=w.conversation_command('tell me a joke','voice')
-        self.assertIsNone(redo);self.assertTrue(reply.startswith("Here's one.") or reply.split('.')[0] in ('Right then','On it'),reply)
+        self.assertIsNone(redo);self.assertTrue(reply.startswith(("Here's one.","Right, here's one.")),reply)
         self.assertNotEqual(w.conversation_command('another joke','voice')[0],reply)
         self.assertEqual(w.conversation_command('where is home','voice')[0][:24],"You haven't told me wher")
         self.assertIn('Home is Area18',w.conversation_command('my home is Area18','voice')[0])
@@ -186,6 +189,18 @@ class DesktopStreamingTests(unittest.TestCase):
             w.speak('Landing gear down. Clear to land [2].',followup=True)
         self.kokoro.speak.assert_called_once_with(['Landing gear down.','Clear to land.'])
         self.assertEqual(w.followup_playback,('kokoro',w.followup_generation))
+
+    def test_other_voices_read_the_players_pronunciations(self):
+        from sc_copilot import pronunciations
+        w=self.w;w.kokoro_enabled.setChecked(False);w.neural_enabled.setChecked(False)
+        pronunciations.save(self.tmp.name,'Olisar = OH-lih-sar')
+        with patch.object(self.desktop,'speech_command',return_value=('powershell',[])),\
+             patch.object(self.desktop,'speech_request',return_value=b'x') as request,patch.object(w.speech,'start'):
+            w.speak('Course set for Olisar.')
+        self.assertEqual(request.call_args.args[0],'Course set for oh lih sar.')
+        with patch.object(w,'kokoro_playback',side_effect=lambda:setattr(w,'kokoro',self.kokoro) or self.kokoro):
+            w.kokoro_enabled.setChecked(True);w.speak('Course set for Olisar.')
+        self.kokoro.speak.assert_called_once_with(['Course set for Olisar.'])   # Kokoro uses its phoneme list instead
 
     def test_missing_kokoro_files_fall_back_with_one_note(self):
         w=self.w
