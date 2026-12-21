@@ -117,6 +117,10 @@ for conversation (no paid AI API), and deterministic offline advisors that work 
   mining or salvage sections only for ships that do that work. It follows the ship in live telemetry. Read-only:
   it never presses keys or changes game settings. Also `/keybind-sheet [ship]`. See the
   [User guide](docs/USER-GUIDE.md#ship-controls-cheat-sheet).
+- **MFD layouts per ship:** say "save MFD layout left shields, right power" in a ship (or add "for the Cutlass Black")
+  and Nexus reminds you of that layout each time you board it. Star Citizen 5.0 offers apps no MFD actions, so Nexus
+  cannot change MFD pages itself; asking it to ("switch the left MFD to shields") gets your own MFD keybinds instead.
+  See the [User guide](docs/USER-GUIDE.md#mfd-layouts-per-ship).
 - **Flight sticks (left/right swap check):** Star Citizen numbers joysticks js1 and js2 in the order Windows lists
   them, so dual sticks can trade places between sessions and reverse your controls. Operations > Flight sticks shows
   which stick (by name and USB id) has which number in your exported layout and in the game's active profile, says when
