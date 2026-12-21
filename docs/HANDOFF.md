@@ -38,6 +38,14 @@ with `GGML_VK_VISIBLE_DEVICES`. Settings > Hardware has the "AI on its own GPU" 
 
 ## Open work
 
+000. **Nightly summary and player-reported contracts (owner request 2026-12-21, not yet live-tested).** Built on
+    `session_log.py` (telemetry session log) instead of a new store: `Tracker.report` keeps contracts the player says they
+    finished ("I finished the bounty contract for 25k", parsed in `session_memory.FINISHED`, returned by `conversation.handle`
+    as `('finished', (title, payout))`) as `Session.reported`, the player's word, never in earned/spent; it starts a session
+    when telemetry is off. Nights run 06:00-06:00 local (`night_of`). `/session-night`, `/session-week`; voice "nightly
+    summary", "how much have I made tonight", "how long have I been playing", "how many contracts have I finished"
+    (`copilot_voice.NIGHT`, read-only kind). "Good night" now speaks the whole night and marks it shown (`shown` in
+    `session_log.json`); `Window.show_last_night` prints last night's summary once at launch. Private mode saves nothing.
 000. **MFD voice help and per-ship layouts (owner request 2026-12-21, not yet live-tested).** The official 5.0 action
     list has no MFD actions (checked a published 5.0 PTU `ListTriggerableActions` dump, 191 actions), so Nexus cannot
     switch MFD pages. `mfd_layouts.py`: "switch the left MFD to shields" answers with the player's MFD keybinds
