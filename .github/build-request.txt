@@ -232,3 +232,4 @@ Comms effect and packs: Settings > General > Personality pack Wingman, Hear this
 Banter and home: say 'tell me a joke', 'are you alive', 'my home is Area18' then 'where is home'; try the Netrunner and Hikari packs
 Flight sticks: Operations > Flight sticks with both VKB sticks; swap plug order, start the game, Reload; Copy console fix; save corrected layout copy.
 Voice-pack polish: press Hear this pack 3 times per pack (new greetings); ask 'how are you', 'tell me a secret', 'flip a coin' in Rook and Hikari; Settings > Voice > Pronunciations, add 'Olisar = OH-lih-sar', Hear this line
+Session log: say 'I finished the bounty contract for 25k', ask 'how much have I made tonight', type /session-night and /session-week, say 'good night'; reopen Nexus next day for last night's summary

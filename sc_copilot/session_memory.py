@@ -20,6 +20,10 @@ RANKS=('trainee','rookie','junior','member','experienced','senior','master','ass
 # Leading words the player says before the point ("no, come on, I've got the Railen").
 LEAD=re.compile(r"^(?:(?:no|nah|yes|yeah|well|ok|okay|so|hey|look|listen|come on|alright|right|actually|nexus)[,. ]+)+")
 CONTRACT=re.compile(r"^i(?: have|'ve| just)? (?:taken|took|accepted|grabbed|picked up|got|have) (?P<n>a couple of|a couple|couple of|an?|one|two|three|four|five|six|seven|eight|nine|ten|some|several|\d{1,2})?\s*(?:new )?(?:missions?|contracts?|jobs?)(?:[,:.]? (?:to |that |which )?(?P<what>.+))?$")
+# "I just finished the bounty contract for 25k": kept in the game session log as the player's word (session_log.Tracker.report).
+FINISHED=re.compile(r"^i(?:'ve| have)?(?: just)? (?:finished|completed|turned in|handed in|wrapped up|done) (?:the |a |an |my |that |this |another |one )?"
+                    r"(?P<what>[a-z0-9][a-z0-9 .'\-]{0,50}?)?\s*(?P<kind>contract|mission|job|bounty|delivery|haul)s?"
+                    r"(?:,? (?:and )?(?:got paid|got|it paid|that paid|paid|for|worth|made) (?P<price>\d[\d,]*(?:\.\d+)?\s*(?:k|thousand)?)(?: auec| uec| credits)?)?$")
 PURCHASE=re.compile(r"^i (?:just )?(?:bought|purchased|picked up) (?:an? |the |my )?(?P<item>[a-z0-9][a-z0-9 .'\-]{1,60}?)(?: for (?P<price>\d[\d,]*(?:\.\d+)?\s*k?)(?: auec| uec| credits)?)?$")
 RANK=re.compile(r"^i(?:'m| am)(?: still| now)? (?:a |an )?(?P<rank>"+'|'.join(RANKS)+r")(?: (?:with|at|for|in) (?P<org>[a-z0-9][a-z0-9 .'\-]{1,40}))?$")
 SHIP=re.compile(r"^i(?:'m| am) (?:flying|hauling in|hauling with|in|using|taking) (?:an? |the |my )(?P<ship>[a-z0-9][a-z0-9 .'\-]{1,40})$")
@@ -44,6 +48,7 @@ def clean(text):
 def price(raw):
     if not raw:return None
     raw=raw.replace(',','').strip()
+    if raw.endswith('thousand'):raw=raw[:-8].strip()+'k'
     try:value=float(raw[:-1].strip())*1000 if raw.endswith('k') else float(raw)
     except ValueError:return None
     return int(value) if 0<value<10**10 else None
@@ -107,13 +112,19 @@ class SessionMemory:
 
     # Player statements ---------------------------------------------------------------------------------------
     def note(self,text,*,private=False):
-        """Parse a player statement. Returns ('note', reply) | ('fleet', ship) | None. Nothing kept in private mode."""
+        """Parse a player statement. Returns ('note', reply) | ('fleet', ship) | ('finished', (title, payout)) | None.
+        Nothing kept in private mode."""
         phrase=LEAD.sub('',str(text).casefold().strip().rstrip('.!'),count=1).replace('’',"'")
         if not phrase or len(phrase)>200 or '?' in phrase or QUESTIONISH.search(phrase):return None
         match=FLEET.match(phrase)
         if match:
             ship=clean(match['a'] or match['b'])
             return ('fleet',ship) if not private else ('note',f'Private mode is on, so I won\'t save the {ship} to your hangar.')
+        match=FINISHED.match(phrase)
+        if match:
+            title=clean(' '.join(p for p in (match['what'],match['kind']) if p))
+            if private:return 'note',f'Nice work on the {title}. Private mode is on, so I won\'t log it.'
+            return 'finished',(title,price(match['price']))
         kind=None;reply=None
         match=CONTRACT.match(phrase)
         if match:

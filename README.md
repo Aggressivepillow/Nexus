@@ -252,10 +252,11 @@ See the [Threat model](docs/THREAT-MODEL.md).
 ```bash
 python -m unittest discover -s tests -v   # ~1,090 tests; Qt tests skip without PySide6
 python scripts/run_tests.py --max-skips 0 # what CI runs: fails if Qt or gRPC tests would be skipped
+python scripts/run_tests.py --shard 2/3   # one of three equal parts (Windows CI runs the 3 parts on 3 runners)
 python scripts/source_security.py         # source policy gate
 ```
 
-The Tests workflow runs on every push and pull request: the full suite with headless Qt and a coverage floor plus
+The Tests workflow runs on every pull request and every push to `main`: the full suite with headless Qt and a coverage floor plus
 the desktop and old-data smoke tests on Linux, and the full suite plus the real Windows speech engine (rendered to
 a WAV file, since runners have no speakers) on Windows. Still manual: the live game, a real microphone and
 speakers, Piper, a real Ollama model and the installed app on your own PC. The chat request path itself (prompt,

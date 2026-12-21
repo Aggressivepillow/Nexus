@@ -5,6 +5,12 @@ CI uses this runner so that a broken dependency install cannot silently turn ~50
 
     python scripts/run_tests.py                 # same as unittest discover, prints skip reasons
     python scripts/run_tests.py --max-skips 0   # CI: every test must actually run
+    python scripts/run_tests.py --shard 2/3     # CI: the second of three equal parts (Windows runs 3 at once)
+
+Sharding deals single tests out in turn (test 1 to shard 1, test 2 to shard 2, ...), sorted by id, so the slow
+desktop-window classes are split evenly and every test lands in exactly one shard. --max-skips applies per shard.
+Run shards on separate machines, not as parallel processes on one: some tests serve a fake Ollama on its fixed
+port 127.0.0.1:11434 and skip as "n/a" when that port is taken.
 """
 import argparse
 import sys
@@ -16,11 +22,32 @@ ROOT=Path(__file__).resolve().parents[1]
 NOT_APPLICABLE='n/a on this platform'
 
 
+def shard_spec(text):
+    try: index,count=(int(part) for part in text.split('/'))
+    except ValueError: raise argparse.ArgumentTypeError('use INDEX/COUNT, for example 2/3') from None
+    if not 1<=index<=count: raise argparse.ArgumentTypeError('INDEX must be from 1 to COUNT')
+    return index,count
+
+
+def flatten(suite):
+    for item in suite:
+        if isinstance(item,unittest.TestSuite): yield from flatten(item)
+        else: yield item
+
+
+def shard(suite,index,count):
+    """The tests of shard index (1-based) of count, dealt out in turn over the tests sorted by id."""
+    tests=sorted(flatten(suite),key=lambda test:test.id())
+    # A module that fails to import is a test too (unittest's _FailedTest), so it fails whichever shard it lands in.
+    return unittest.TestSuite(t for i,t in enumerate(tests) if i%count==index-1)
+
+
 def main(argv=None):
     parser=argparse.ArgumentParser(description=__doc__,formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('--max-skips',type=int,default=None,help='fail if more tests than this are skipped')
     parser.add_argument('-v','--verbose',action='store_true')
     parser.add_argument('-k',dest='patterns',action='append',default=None,help='only run tests matching this substring')
+    parser.add_argument('--shard',type=shard_spec,default=None,metavar='INDEX/COUNT',help='run only this part of the suite')
     args=parser.parse_args(argv)
     # Tests import sibling test modules, and the package must resolve from the repo root.
     for path in (str(ROOT),str(ROOT/'tests')):
@@ -28,6 +55,9 @@ def main(argv=None):
     loader=unittest.TestLoader()
     if args.patterns: loader.testNamePatterns=[f'*{p}*' for p in args.patterns]
     suite=loader.discover(str(ROOT/'tests'),top_level_dir=str(ROOT/'tests'))
+    if args.shard:
+        suite=shard(suite,*args.shard)
+        print(f'Shard {args.shard[0]}/{args.shard[1]}: {suite.countTestCases()} tests',flush=True)
     result=unittest.TextTestRunner(verbosity=2 if args.verbose else 1).run(suite)
     if result.skipped:
         print(f'\n{len(result.skipped)} skipped test(s):')

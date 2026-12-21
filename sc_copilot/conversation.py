@@ -5,6 +5,7 @@ Pure apart from the SessionMemory it is given and read-only database lookups. It
 actions come back as a result for desktop.py to put through game_actions.Gate (rate limits, self-destruct
 confirmation), and a hangar write comes back as ('fleet', ship) only after the player said yes.
 Results: None | ('reply', text) | ('redo', text) | ('actions', [Action]) | ('undo', Action) | ('recap', text) | ('fleet', ship)
+| ('finished', (title, payout))
 | ('power', plan): a power_plans plan the player named, or said yes to after a power tip (desktop.run_power_plan).
 """
 import re
@@ -134,6 +135,7 @@ def handle(memory,text,*,kb=None,catalog=(),words=None,voice=None,private=False,
         if noted[0]=='fleet':
             memory.ask('fleet',noted[1])
             return say(f'You know your own hangar better than my records. Add the {noted[1]} to your saved hangar? Say yes or no.')
+        if noted[0]=='finished':return noted
         return say(noted[1])
     # 5. Grounded facts and a follow-up question when a plan needs the ship.
     if kb is not None:

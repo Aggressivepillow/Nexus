@@ -13,7 +13,33 @@ permissions:
   contents: read
   actions: read
 jobs:
+  tests:
+    # The full suite as 3 shards on 3 runners at once (one job took close to its 8-minute limit). The build below
+    # only starts when every shard passes, so the release gate is unchanged.
+    name: Regression suite (shard ${{ matrix.shard }}/3)
+    runs-on: windows-2025
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    env:
+      QT_QPA_PLATFORM: offscreen
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: pip install -r requirements-voice.txt
+      - run: pip check
+      - name: Require Qt and run shard ${{ matrix.shard }} of 3 of the full regression suite
+        timeout-minutes: 8
+        run: |
+          python -c "import PySide6; from PySide6.QtWidgets import QApplication"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python scripts/run_tests.py --max-skips 0 -v --shard ${{ matrix.shard }}/3
   build:
+    needs: tests
     runs-on: windows-2025
     timeout-minutes: 35
     env:
@@ -27,12 +53,8 @@ jobs:
         run: python -m compileall -q sc_copilot tests scripts launch.py
       - run: pip install -r requirements-voice.txt 'pyinstaller>=6,<7' pip-audit
       - run: pip check
-      - name: Require Qt and run full regression suite
-        timeout-minutes: 8
-        run: |
-          python -c "import PySide6; from PySide6.QtWidgets import QApplication"
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          python scripts/run_tests.py --max-skips 0 -v
+      - name: Require Qt in the packaging environment (the regression suite ran in the tests job)
+        run: python -c "import PySide6; from PySide6.QtWidgets import QApplication"
       - name: Focused source security policy (release gate)
         run: python scripts/source_security.py
       - name: Dependency vulnerability report and build-environment SBOM (release gate)
