@@ -38,7 +38,7 @@ Decision (2026-12-20): a request runs at once, with no second confirmation, exce
 | `sc_copilot/planner_catalog.py` | Discovery catalog for the Planner tab (title, verb, example, category, effect). |
 | `sc_copilot/self_test.py` | Diagnostics > Run self-test: checks with pass/warn/fail/skip and timings, play-test auto-fill (`PLAYTEST` map), scrubbed report. Qt glue in `self_test_qt.py` (own worker, not `run_job`). |
 | `sc_copilot/release.py` | `VERSION` (single source of truth; CI checks the installer name against it). |
-| `tests/` | ~200 `unittest` files, ~1,090 tests. |
+| `tests/` | ~275 `unittest` files, ~1,800 tests. |
 | `docs/` | Feature specs, acceptance matrix, release gates, threat model, user guide. |
 | `scripts/` | Release tooling: `source_security.py`, `artifact_manifest.py`, `acceptance_packet.py`, install/upgrade verifiers. |
 | `installer/SC-CoPilot.iss` | Inno Setup per-user installer. |
