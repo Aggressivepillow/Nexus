@@ -43,7 +43,7 @@ class DesktopLiveWatchTests(unittest.TestCase):
             w.live_state.update({'ship_class':'X','location_names':here,'actor_uec_balance':900,'quantum_fuel_pct':64.4},t0+1.5)
             self.assertEqual(w.live_trade_command('/trade-loop 4.5 | ship | balance | 0 | 60 | live | 10'),'/trade-loop 4.5 | ship | 900 | 0 | 60 | 64 | 10 | Stanton > Crusader > Grim HEX')
             w.live_worker=None
-            for box in (w.combat_alerts,w.travel_alerts):self.assertFalse(box.isChecked())
+            self.assertFalse(w.travel_alerts.isChecked());self.assertTrue(w.combat_alerts.isChecked())   # on since 0.9.11
 
 
 if __name__=='__main__':unittest.main()

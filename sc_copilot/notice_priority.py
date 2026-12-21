@@ -18,7 +18,7 @@ def rank_voice(*,combat=(),travel=(),survival=(),engineering=(),fuel=(),assessme
         add(0,message)
     for severity,message in combat:
         # Missile, shield-face and engagement-end callouts outrank engineering lights for the same warning.
-        if severity==2:
+        if severity>=2:
             add(1,message)
     for severity,message in engineering:
         if severity==2:

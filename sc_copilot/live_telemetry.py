@@ -106,6 +106,8 @@ class LiveState:
         self.event_tracker=EventTracker() if gameplay_events else None
         from .combat_watch import Tracker as CombatTracker
         self.combat_tracker=CombatTracker() if combat_alerts else None
+        from .combat_watch import Life
+        self.life_calls=Life()
         from .travel_watch import Tracker as TravelTracker
         self.travel_tracker=TravelTracker() if travel_alerts else None
         self.condition_pending={};self.condition_last={}
@@ -130,7 +132,7 @@ class LiveState:
             if self.fuel_tracker is not None:self.fuel_tracker.update(self.values,self.received)
             if self.engineering_tracker is not None:self.engineering_tracker.update(self.values,self.received)
             if self.survival_tracker is not None:self.survival_tracker.update(self.values,self.received)
-            if self.combat_tracker is not None:self.combat_tracker.update(self.values,self.received)
+            if self.combat_tracker is not None:self.combat_tracker.update(self.values,self.received);self.life_calls.update(events,self.received)
             if self.travel_tracker is not None:self.travel_tracker.update(self.values,self.received)
             if self.detector is not None:
                 # A discontinuity invalidates queued comparisons even between identical classes.
@@ -184,11 +186,19 @@ class LiveState:
 
     def drain_combat_notices(self,now=None):
         with self.lock:
-            return self.combat_tracker.drain(time.monotonic() if now is None else now) if self.combat_tracker is not None else ()
+            now=time.monotonic() if now is None else now
+            return self.life_calls.drain(now)+self.combat_tracker.drain(now) if self.combat_tracker is not None else ()
+
+    def set_combat(self,on):
+        """Turn the combat watch on or off while connected."""
+        from .combat_watch import Tracker as CombatTracker
+        with self.lock:
+            if on and self.combat_tracker is None:self.combat_tracker=CombatTracker()
+            elif not on:self.combat_tracker=None
 
     def combat_report(self,now=None):
         with self.lock:
-            return self.combat_tracker.report(time.monotonic() if now is None else now) if self.combat_tracker is not None else 'Combat watch is off for this session. Tick it before connecting telemetry.'
+            return self.combat_tracker.report(time.monotonic() if now is None else now) if self.combat_tracker is not None else 'Combat watch is off for this session. Tick it under Operations.'
 
     def drain_travel_notices(self,now=None):
         with self.lock:

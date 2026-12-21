@@ -52,7 +52,8 @@ class Awards(QDialog):
         layout.addWidget(self.volume)
         note = QLabel('Optional kill tracking reads new Actor Death entries in your chosen Game.log. '
                       'Only kills credited to your handle count. Tracking continues when this panel closes '
-                      'until stopped, private mode starts or the app exits. Muting sound keeps counting.')
+                      'until stopped, private mode starts or the app exits. Muting sound keeps counting. '
+                      'Players report that recent Star Citizen builds no longer write these entries; then nothing is counted.')
         note.setWordWrap(True)
         layout.addWidget(note)
         self.handle = QLineEdit()
