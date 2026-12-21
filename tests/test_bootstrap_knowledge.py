@@ -159,6 +159,6 @@ class ParallelSafetyTests(unittest.TestCase):
         report=knowledge_sync.group_update('kb','food','v1',fetcher=lambda *a,**k:rows,updater=updater)
         self.assertEqual(held,[True,True])
         self.assertIn('items_Food: ok',report)
-        from sc_copilot import blueprint_unlocks
-        for fn in (wiki_refresh.fetch_vehicles,wiki_refresh.fetch_category,index_refresh.fetch_index,lore.fetch_all,blueprint_unlocks.attach):
+        from sc_copilot import blueprint_unlocks, ship_ports
+        for fn in (wiki_refresh.fetch_vehicles,wiki_refresh.fetch_category,index_refresh.fetch_index,lore.fetch_all,blueprint_unlocks.attach,ship_ports.attach):
             self.assertLessEqual(inspect.signature(fn).parameters['pause'].default,.1)

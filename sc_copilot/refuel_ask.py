@@ -16,6 +16,7 @@ ASK=(re.compile(r"\bwhere(?:'s| is| are| can| could| should| do| would)?\b(?: (?
      re.compile(r"\b(?:nearest|closest|nearby|any|find|good) (?:me )?(?:(?:the|a|an|nearest|closest|nearby) )*"+STOP+r" (?:to|for|that can|where i can) (?:a |get )?"+FUEL+r"\b"),
      re.compile(r"^(?:refuel(?:ing|ling)?|fuel|gas) (?:stations?|stops?)\b"))
 PLACE=re.compile(r"\b(?:near(?: to)?|close to|closest to|around|in|from|at|by) (?P<place>[a-z0-9][a-z0-9 '&\-]{1,59}?)(?=[?.!,]|$)")
+NEAREST_TO=re.compile(r"\b(?:nearest|closest)\b.{1,40}? to (?P<place>[a-z0-9][a-z0-9 '&\-]{1,59})$")
 BETWEEN=(re.compile(r"\bbetween (?P<start>[a-z0-9][a-z0-9 '&\-]{1,59}?) and (?P<end>[a-z0-9][a-z0-9 '&\-]{1,59})$"),
          re.compile(r"\b(?:on (?:the|my|our) way|en route|along the way|on (?:the|a|my) (?:trip|route))(?: from (?P<start>[a-z0-9][a-z0-9 '&\-]{1,59}?))? to (?P<end>[a-z0-9][a-z0-9 '&\-]{1,59})$"))
 HERE=frozenset(('here','me','us','this place','where i am','where we are','my location','this system','the area','this area'))
@@ -34,6 +35,17 @@ def system_name(row):
     return re.sub(r'\s+system$','',system.strip(),flags=re.I) if isinstance(system,str) else ''
 
 
+def place_in(t,words):
+    """The place named in a folded question ("near Lorville", "nearest clinic to Area18"), or None for here."""
+    place=None
+    for pattern in (NEAREST_TO,PLACE):
+        for match in pattern.finditer(t):
+            name=re.sub(r'^(?:the|my)\s+','',match['place'].strip(" '-"))
+            name=re.sub(r'\s+(?:system|right now|now|please)$','',name)
+            if name and name not in HERE and not re.search(words,name):place=name
+    return place
+
+
 def parse(text):
     """{'place': str|None} for a refuel-stop question, with 'start' (None: from here) and place as the end when it names a
     trip ("on the way to Area18", "between Hurston and microTech"), else None. Pure."""
@@ -45,12 +57,7 @@ def parse(text):
     if trip is not None:
         start,end=(re.sub(r'^(?:the|my)\s+|\s+(?:system|right now|now|please)$','',v.strip(" '-")) if v else None for v in (trip['start'],trip['end']))
         return {'place':end,'start':None if start in HERE else start}
-    place=None
-    for match in PLACE.finditer(t):
-        name=re.sub(r'^(?:the|my)\s+','',match['place'].strip(" '-"))
-        name=re.sub(r'\s+(?:system|right now|now|please)$','',name)
-        if name and name not in HERE and not re.search(FUEL,name):place=name
-    return {'place':place}
+    return {'place':place_in(t,FUEL)}
 
 
 def locations(kb):

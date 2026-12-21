@@ -65,7 +65,7 @@ def reconcile(existing,incoming,category,version):
 
 def export(kb,categories,version,destination,*,fetcher=None):
     from .wiki_refresh import fetch_category
-    fetcher=fetcher or fetch_category
+    live=fetcher is None;fetcher=fetcher or fetch_category
     categories=list(dict.fromkeys(categories))
     if not 1<=len(categories)<=10:raise ValueError('Choose 1–10 reconciliation categories.')
     for category in categories:validate_scope(category,version)
@@ -87,7 +87,11 @@ def export(kb,categories,version,destination,*,fetcher=None):
     changes={};lines=['Patch reconciliation proposal; no knowledge changed.']
     total=0
     for category in categories:
-        rows,counts=reconcile(originals[category],fetcher(category,version),category,version)
+        incoming=fetcher(category,version)
+        if live and category=='ships':   # The list has outer ports only; guns, racks and tool arms are on each ship's page.
+            from .ship_ports import attach
+            lines.append(attach(incoming,version,originals[category]))
+        rows,counts=reconcile(originals[category],incoming,category,version)
         lines.append(category+': '+', '.join(f'{k}={v}' for k,v in counts.items()))
         if counts['added'] or counts['changed'] or counts['exact_duplicates']:
             total+=len(json.dumps(rows,ensure_ascii=False,allow_nan=False).encode('utf-8'))

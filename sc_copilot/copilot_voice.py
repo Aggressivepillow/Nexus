@@ -112,7 +112,7 @@ def night_kind(text):
 
 
 def route(text,values=None):
-    """('ask', slash command) | ('reply', text) | ('recap', None) | ('night', kind) | ('trade', trade_ask.parse result) | ('refuel', refuel_ask.parse result) | ('work', work_ask.parse result) | None. values: latest fresh telemetry, used for rumor location."""
+    """('ask', slash command) | ('reply', text) | ('recap', None) | ('night', kind) | ('trade', trade_ask.parse result) | ('refuel', refuel_ask.parse result) | ('work', work_ask.parse result) | ('service'|'claim'|'contracts'|'gun', parse result of that *_ask module) | None. values: latest fresh telemetry, used for rumor location."""
     phrase=normalized(text)
     if not phrase or len(phrase)>120:return None
     from .item_value import parse as value_question
@@ -126,6 +126,10 @@ def route(text,values=None):
     from .refuel_ask import parse as refuel_question
     refuel=refuel_question(text)
     if refuel is not None:return 'refuel',refuel   # "where can I refuel?": saved location records (refuel_ask)
+    from . import service_ask,claim_ask,contract_ask,gun_ask
+    for name,module in (('service',service_ask),('claim',claim_ask),('contracts',contract_ask),('gun',gun_ask)):   # saved Wiki records, read-only
+        asked=module.parse(text)
+        if asked is not None:return name,asked
     phrase=re.sub(r'^(?:(?:hey |ok |okay )?nexus[, ]+)?(?:please |can you |could you )*','',phrase,count=1)
     match=EXPLORE.match(phrase)
     if match:return 'ask','/explore-mode '+(match['mode'] or match['mode2'])

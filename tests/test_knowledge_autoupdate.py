@@ -15,10 +15,10 @@ WEEK = 7 * DAY
 NOW = 100 * DAY
 
 
-def seed(kb, categories=auto.CORE + ('blueprints_index',)):
+def seed(kb, categories=auto.CORE + auto.LATER):
     with kb.connect() as db:
-        db.executemany("INSERT INTO records(category,name,body,source,version) VALUES (?,?,'fixture','test','v1')",
-                       [(cat, f'{cat} {i}') for i, cat in enumerate(categories)])
+        db.executemany("INSERT INTO records(category,name,body,source,version) VALUES (?,?,?,'test','v1')",
+                       [(cat, f'{cat} {i}', '{"inner_ports": true}') for i, cat in enumerate(categories)])
 
 
 def report(successes, failures, total=len(TARGETS)):
@@ -83,6 +83,20 @@ class RunTests(unittest.TestCase):
         self.assertEqual(result['state'], 'current')
         self.assertEqual(auto.records(result, NOW), {})
         self.assertIn('up to date', auto.summary(result))
+
+    def test_item_types_added_later_are_fetched_once_without_postponing_the_full_check(self):
+        seed(self.kb, auto.CORE + ('blueprints_index',))   # an install from before these item types were downloaded
+        self.assertEqual(auto.missing_extra(self.kb), auto.UNGROUPED_ITEMS)
+        seen = []
+        def acquire(kb, **k):
+            seen.append(k['targets']); return report(len(k['targets']), 0, len(k['targets']))
+        result = auto.run(self.kb, last=NOW - DAY, last_version='v1', archive_last=NOW - DAY, now=NOW,
+                          discover=lambda: 'v1', acquire=acquire)
+        self.assertEqual(seen, [auto.UNGROUPED_ITEMS])
+        self.assertEqual((result['state'], result['game'], result['items'], result['blueprints']), ('updated', False, True, False))
+        self.assertIn('some item types missing', result['report']); self.assertIn('missing ship and item details refreshed', auto.summary(result))
+        self.assertEqual(auto.records(result, NOW), {})
+        self.assertIn('blueprints and some item types missing', auto.plan([], 'v1', NOW, last=NOW - DAY, last_version='v1', archive_last=NOW - DAY, extra=auto.LATER)[1])
 
     def test_new_game_version_fetches_game_data_only(self):
         seed(self.kb)

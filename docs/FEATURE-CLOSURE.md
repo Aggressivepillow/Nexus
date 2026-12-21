@@ -45,7 +45,7 @@ Verified baseline: Windows Build #7, source `4a6cbe4baa764e87773718f672b635732c9
 | F032 | Power and cooling model matches observed resource allocation behavior including failure | Measured game engineering states and network topology |
 | F033 | Warning and countermeasure guidance corresponds to verified game mechanics and trigger | Sanitized game event and current-patch observation |
 | F034 | Distinguish actual observed signatures from calculated proxies and verify resource tradeoffs | Recorded game signatures under controlled states |
-| F036 | Lights change only through an official action the game lists, after a separate confirmation | Live `/actions` output naming the lights action and one confirmed toggle in game |
+| F036 | Lights change only through an official action the game lists, when the player asks | Live `/actions` output naming the lights action and one toggle in game |
 | F038 | Trigger systems review only on a confirmed supported post-combat event, no false or repeated triggers | Actual sanitized event sequence and negative fixtures |
 | F039 | Validate UEX interface, attribution, throttling, schema and cache expiry | Direct provider integration tests |
 | F040 | Combine verified trade quotes with feasible navigation, cargo and stock/demand limits | Dated provider reports and route fixtures |
@@ -57,7 +57,7 @@ Verified baseline: Windows Build #7, source `4a6cbe4baa764e87773718f672b635732c9
 | F047 | Official stream fields, units and freshness match what the live game shows; fields the schema lacks stay unknown | Live session on a 5.0 build with the official API, stall and reconnect observations |
 | F050 | Official client connects to a live 5.0 game with the passphrase, survives game restarts and stops on a rejected passphrase | Real loopback session with the game, interruption and wrong-passphrase tests |
 | F051 | Proactive voice alerts are opt-in, deduplicated, accurate and stop cleanly | Windows audio plus event/reminder fixtures |
-| F053 | Every action the game lists is shown minus blocked ids; each confirmed request sends exactly one action and respects rate limits | Live `/actions` output, confirmed landing gear and scanner ping tests in game, refusal of a blocked id |
+| F053 | Every action the game lists is shown; each request sends only the actions it names (up to three) and respects rate limits; self-destruct and AI-picked ids wait for a confirmation | Live `/actions` output, landing gear and scanner ping tests in game, self-destruct held until confirmed |
 | F060 | Import supported actual Open Hangar/Hangar Sync format without credentials; preserve duplicates and validate identities | Sanitized authorized export examples and schema docs |
 | F061 | Distinguish owned, available, unavailable and unknown using actual player-confirmed state | Player-confirmed hangar availability examples |
 | F062 | Track player-confirmed faction/org roles and provenance, persistence and updates | Authorized manual/export data; no credential scraping |
@@ -80,8 +80,8 @@ Verified baseline: Windows Build #7, source `4a6cbe4baa764e87773718f672b635732c9
 
 | ID | Gate / decision |
 |---|---|
-| F037 | Manual self-destruct confirmation/cancel information only; destructive action ids are blocked and never sent. |
-| F057 | One voice phrase maps to one confirmed official action; multi-step voice macros stay off by design. |
+| F037 | The official self-destruct action always waits for a separate confirmation and is never sent by Nexus on its own. |
+| F057 | One voice phrase maps to one official action, and a sentence can name up to three; stored multi-step macros stay off by design. |
 
 ## Retired requirements
 

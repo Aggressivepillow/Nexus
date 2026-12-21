@@ -73,7 +73,7 @@ Not tested on real hardware: Nexus can't see which GPU Ollama actually uses, so 
 
 ## Co-pilot mode (hands-free)
 
-Press **Co-pilot mode** next to Glance view (or use the tray menu). After one confirmation it turns on, for this session only: the tray wake phrase (re-armed every 10 minutes until you turn the mode off), one follow-up question after a spoken answer, spoken replies and spoken alerts. Turning it off restores your previous voice settings and disarms the microphone. It needs a Whisper model folder (Settings > Voice) and the system tray; typed questions work without them.
+Press **Co-pilot mode** next to Glance view (or use the tray menu). After one confirmation it turns on: listening (no wake word by default, see **Always listening** below), one follow-up question after a spoken answer, spoken replies and spoken alerts. The microphone session renews itself until you turn the mode off. Turning it off restores your previous voice settings and disarms the microphone. It needs a Whisper model folder (Settings > Voice) and the system tray; typed questions work without them.
 
 What you can say or type:
 
@@ -88,7 +88,7 @@ What you can say or type:
 
 **Situation awareness.** Every AI answer, typed or spoken, also gets one short line about where you are right now, without you mentioning it: ship and shields, hull and fuel, location and jurisdiction, CrimeStat, quantum travel, the tracked contract with time left, balance, lit warning lights and the ships saved in your hangar. Urgent items (fuel, hull or shields below your HUD limits, CrimeStat, a contract with 10 minutes or less, warning lights) are added as a "Heads-up" at the end of the answer if the AI didn't already mention them. In the Light profile this line is kept to about 360 characters so it fits the small model's budget. It uses only telemetry and records already on this PC.
 
-**Faster, natural voice (0.8.9).** After the wake phrase Nexus stops listening about 0.7 seconds after you stop talking (change it in Settings > Voice > Stop listening after a pause; Off keeps the old fixed 8 seconds). Voice questions get a short spoken answer, and Nexus starts speaking the first sentence while the AI is still writing the rest; the full answer is still in the text output. For a natural voice, open Settings > Voice, click **Download Kokoro voice** (about 199 MB, once), pick a voice (Emma, British, is the default) and click **Test Kokoro voice**. Kokoro runs on this PC with no internet after the download. UK voices use British pronunciation. If you downloaded Kokoro before this update, click Download Kokoro voice once more: it adds only a small pronunciation file (3 MB) for unusual words, which Kokoro otherwise spells out. To fix how a name is said, see **Pronunciations** below. If its files are missing Nexus uses Piper (if enabled) or the Windows voice. To see where a slow answer spent its time, open Diagnostics > **Voice timings**. If it shows a long model load, check that Settings > "AI runs on its own GPU" is ticked (the default) so the model stays loaded.
+**Faster, natural voice (0.8.9).** Nexus stops listening about 0.7 seconds after you stop talking (change it in Settings > Voice > Stop listening after a pause; Off keeps the fixed 8 seconds after a wake phrase; always-listening uses 0.7 seconds). Voice questions get a short spoken answer, and Nexus starts speaking the first sentence while the AI is still writing the rest; the full answer is still in the text output. For a natural voice, open Settings > Voice, click **Download Kokoro voice** (about 199 MB, once), pick a voice (Emma, British, is the default) and click **Test Kokoro voice**. Kokoro runs on this PC with no internet after the download. UK voices use British pronunciation. If you downloaded Kokoro before this update, click Download Kokoro voice once more: it adds only a small pronunciation file (3 MB) for unusual words, which Kokoro otherwise spells out. To fix how a name is said, see **Pronunciations** below. If its files are missing Nexus uses Piper (if enabled) or the Windows voice. To see where a slow answer spent its time, open Diagnostics > **Voice timings**. If it shows a long model load, check that Settings > "AI runs on its own GPU" is ticked (the default) so the model stays loaded.
 
 **Comms effect, Nexus's own voice and personality packs.** Settings > General > **Personality pack** picks a whole co-pilot character at once: Nexus (warm, quick, British, the default), Wingman (clipped flight-lead brevity on a long-range radio), Chief (gruff ship engineer on a helmet mic), Ghost (calm, softly spoken ship intelligence), Rook (cheeky, laid-back fixer), Netrunner (wired-in cyberpunk hacker on a digital datalink) and Hikari (cheerful Japanese co-pilot who mixes in simple Japanese words such as hai and ganbatte). A pack sets the Personality, the Kokoro voice and the comms effect, and changes Nexus's short spoken lines (for example Wingman says "Copy." where Nexus says "On it."). Click **Hear this pack**, then Save settings. You can still change each setting afterwards; **Custom** keeps your own choices. Each pack's voice is a blend of Kokoro voices, so it does not sound like stock Kokoro: the default is "Nexus signature" (mostly Emma), with "Nexus soft" and "Nexus synthetic" as alternatives in Settings > Voice > Kokoro voice. If your voice was still the stock Emma default it moves to Nexus signature once. Settings > Voice > **Comms effect** makes Kokoro sound like it comes over the ship's comms: Off, Helmet mic (light), Ship comms (the default, with a short squelch click at the start and end of each reply), Long-range radio (heavy) or Datalink (digital and crunchy, used by Netrunner). The effect applies to Kokoro only, not Piper or the Windows voice. Tested in automated tests and with rendered samples; not yet tested in a live game session.
 
@@ -100,9 +100,9 @@ What you can say or type:
 
 **Always listening, no wake word (owner request 2026-12-20).** Co-pilot mode now listens all the time by default: just say the command ("status report", "landing gear down", "how is my fuel?"), no "copilot" first. Nexus waits for someone to speak, stops about 0.7 seconds after you pause (12 seconds at most per command), transcribes it on this PC and handles it exactly like words said after the wake phrase. Talk that is not a question or a co-pilot command (chatting with friends, game audio) is ignored without a reply; the status line shows "Voice not sent". Uncertain speech still never sends a game action, and self-destruct still needs "confirm action". The microphone pauses while Nexus speaks, so it does not hear itself. Audio is never saved. Because it hears everything, a friend or a speaker saying a clear command or question can trigger it: use headphones, or switch Settings > Voice > **Co-pilot listening** to "Wake phrase first" to go back to the wake word. Uses the microphone chosen in Settings > Voice. Tested only with synthetic audio in automated tests; not yet tested with a real microphone, background noise or the game.
 
-**What happens after the wake phrase (0.8.8).** The phrases above are answered by Nexus itself, so they work even though they are not questions. Other speech is sent to the AI only when it is a clear question ("how", "what", "where" and so on). If Nexus hears you but does not send what you said, the output says what it heard and why (not a question, uncertain recognition, or voice hints turned on). "Confirm action" and reminder changes are never accepted from uncertain speech.
+**What Nexus does with what it hears (0.8.8).** This is the same with and without a wake word. The phrases above are answered by Nexus itself, so they work even though they are not questions. Other speech is sent to the AI only when it is a clear question ("how", "what", "where" and so on). If it hears a wake phrase but does not send what you said, the output says what it heard and why (not a question, uncertain recognition, or voice hints turned on). "Confirm action" and reminder changes are never accepted from uncertain speech.
 
-**Spoken alerts in co-pilot mode.** While Nexus is only waiting for the wake phrase, an alert or reply pauses the listener, speaks, and listening resumes afterwards. Alerts still wait while you are speaking, while Nexus is transcribing, and during a follow-up question.
+**Spoken alerts in co-pilot mode.** While Nexus is only waiting for you to speak (or for the wake phrase), an alert or reply pauses the listener, speaks, and listening resumes afterwards. Alerts still wait while you are speaking, while Nexus is transcribing, and during a follow-up question.
 
 **Game actions load on connect.** When telemetry starts receiving frames, Nexus asks the game once for its action list, so "turn on the lights" or "toggle landing gear" work without typing `/actions` first. This only reads the list; it does not send anything by itself.
 
@@ -119,7 +119,7 @@ Nexus talks back like a co-pilot, without making things up.
 - **Your fleet.** "I've got the Railen, it's part of my fleet" or "add the Carrack to my hangar": Nexus asks once, and saves the ship to your hangar only after you say yes.
 - **Follow-up questions.** For a hauling plan with no ship known ("how many contracts can I stack?"), Nexus asks "What ship are you hauling in?" and answers once you name one.
 - **Facts from records.** "How much cargo does the Railen hold?" is answered from the ship record, not the AI. In AI answers, any SCU, aUEC, XP or reputation number that isn't in the records or context it was given is listed as **Unverified** at the end.
-- **When it didn't catch you.** Instead of going quiet after the wake phrase, Nexus says so out loud: "Rustvile doesn't ring a bell. Did you mean Rustville?" Say yes, or spell it in NATO letters ("romeo uniform sierra tango..."). Suggestions only come from names Nexus already has (ships, places, the game's action list). Uncertain speech still never sends an action or saves a note.
+- **When it didn't catch you.** Instead of going quiet after a wake phrase or a follow-up, Nexus says so out loud: "Rustvile doesn't ring a bell. Did you mean Rustville?" Say yes, or spell it in NATO letters ("romeo uniform sierra tango..."). Suggestions only come from names Nexus already has (ships, places, the game's action list). Uncertain speech still never sends an action or saves a note.
 - **Good night.** "Good night" or "logging off" gives a spoken recap: actions sent, contracts and purchases you mentioned, ships added, things it didn't catch, plus the session log's time and earnings.
 
 Session memory stays in memory only: it is never written to disk or logs and is gone when Nexus closes. In private mode Nexus keeps no notes (the list of sent actions stays, so undo still works).
@@ -686,11 +686,17 @@ This supersedes older game-log, overlay and live-telemetry instructions. No exte
 Settings > Commands now contains 30 exact phrases in flight/navigation, engineering/utility and cockpit/communications groups. Configure actual game bindings yourself, using a single key or modifier chord, then Save settings. The profile persists locally. Use Recognition practice or the command deck to preview commands. No input is emitted; the global recording shortcut is reserved. The profile does not authorize live telemetry or simulated game input.
 
 
+### Two ways to talk without a key
+- **Co-pilot mode** (recommended, on at launch): always listening, or "Wake phrase first" in Settings > Voice > **Co-pilot listening**. It renews itself until you turn it off.
+- **Tray wake session**: wake phrase only, for ten minutes at a time. See below.
+
+A game action you ask for by voice or text runs at once. Self-destruct, and any action the local AI picked for you, still waits for "confirm action". Settings can require it for every action. One sentence can name up to three actions.
+
 ### Background wake-word session
-Enable the separate tray wake consent in Settings > Voice. Use the tray action Arm background wake conversation (10 min). This works without the global hotkey. The microphone is rearmed between responses only during the bounded session, and disarming cancels pending transcripts. This is repeated wake-word interaction, not an open-microphone continuous conversation. Physical microphone and speech validation remains required.
+This is separate from co-pilot mode; you don't need it when co-pilot mode is on. Enable the separate tray wake consent in Settings > Voice. Use the tray action Arm background wake conversation (10 min). This works without the global hotkey. The microphone is rearmed between responses only during the bounded session, and disarming cancels pending transcripts. This is repeated wake-word interaction, not an open-microphone continuous conversation. Physical microphone and speech validation remains required.
 
 ### Optional natural follow-up
-During an explicitly armed ten-minute tray wake session, enable the separate follow-up checkbox to allow one eight-second recording after the answer to a wake-origin question. No new wake phrase is required for that single follow-up. The microphone waits until speech playback finishes, and returns to wake-word mode afterward. Use Interrupt AI speech or Disarm microphone in the tray. No open-ended continuous microphone chain or live game controls are enabled.
+During an explicitly armed ten-minute tray wake session, enable the separate follow-up checkbox to allow one eight-second recording after the answer to a wake-origin question. No new wake phrase is required for that single follow-up. The microphone waits until speech playback finishes, and returns to wake-word mode afterward. Use Interrupt AI speech or Disarm microphone in the tray. This session has no open microphone; co-pilot mode's always-listening does.
 
 
 ### Manual situational awareness and background alerts
@@ -873,3 +879,60 @@ or by voice. Nexus compares:
 
 It also says when to refuel first. These are your past results, not a forecast. Nexus cannot see which contracts are on
 offer, and time spent before you tracked a contract is not counted. Not yet tested in a live game.
+
+## Best fighter, fastest ship and other rankings
+
+Ask **what's the best fighter?**, **best solo light fighter**, **fastest ship**, **ship with the most shields** or **longest
+quantum range**. Nexus ranks the ship records saved on this PC and always says which number it ranked by:
+
+- Fighters: the pilot's sustained weapon damage times hull plus shield health, with the default loadout. Missiles, turrets,
+  handling and price are not in the ranking.
+- Mining: ore capacity. Salvage and hauling: cargo. Exploration: quantum range. Racing: SCM speed. Medical: best bed tier.
+  Interception and data running: top speed.
+
+One number never settles "best", so the answer lists several ships with their figures. Tested with the live Wiki records,
+not in the game.
+
+## Clinics, refineries and other station services
+
+Ask **nearest clinic**, **where can I refine ore?**, **refineries in Stanton**, **where can I restock missiles?** or
+**where can I buy ship components near Lorville?** Without a place, Nexus uses your location from game telemetry. It lists
+stations whose saved Wiki description names the service, nearest planet first, because the records have no distances.
+Cities such as Area18 have no service list in those records.
+
+## Insurance claims
+
+Ask **how long is the claim on my Cutlass Black?** or **what does it cost to expedite a Carrack?** Nexus gives the claim
+time, the expedited time and the fee from the ship record. The game's own terminal decides, and its timer can differ.
+
+## Contracts by activity
+
+Ask **what racing contracts are there?**, **any medical missions in Stanton?** or **what missions are there for boarding?**
+Activities: racing, medical, data, boarding, refueling, repair, courier, ground combat, bounty, salvage, mining, hauling and
+investigation. Nexus shows the recorded pay, typical time, systems and standing. Many records have no pay, and they don't say
+what a contract terminal offers right now.
+
+## FPS weapons
+
+Ask **best sniper rifle**, **what SMG should I use?** or **best FPS weapon**. Snipers, crossbows and launchers are ranked by
+damage per shot, the rest by damage per second. Recoil, spread and armor are not in the ranking.
+
+Base building, organization play, seasonal events and the player economy have no usable records in the Wiki data yet, so
+Nexus has no planner for them.
+
+## What the knowledge download now includes (0.9.5)
+
+- Salvage heads, ship modules, life support units, ground vehicle missile launchers and removable chips. The Wiki lists them
+  outside its item groups, so earlier versions never had them and `/salvage` found nothing.
+- What is mounted inside turrets, missile racks and tool arms. The Wiki's ship list leaves this out, so **My tool fits** stayed
+  empty for ships such as the Vulture and Prospector. Nexus now reads each ship's own page: about 300 pages, a few minutes in the
+  background, once per game version.
+
+Existing installs fetch both the first time 0.9.5 opens.
+
+## When memory runs low
+
+With the optional RAM/CPU protection on, Nexus used to switch to a smaller AI context when memory was short, which made
+Ollama reload the model (about 10 seconds). While the model is loaded it now only shortens the answer. A model that isn't
+loaded still starts with the smaller settings, and below 2 GB of free memory Nexus still answers from saved knowledge only.
+Tested with a stand-in for Ollama.

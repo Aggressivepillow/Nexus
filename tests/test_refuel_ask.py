@@ -31,7 +31,7 @@ class RefuelTests(unittest.TestCase):
     def test_parse(self):
         for text,place in (('Where can I refuel?',None),('nearest gas station',None),('Hey Nexus, find me a fuel station',None),('refuel stations in Pyro','pyro'),
                            ('where can I refuel near Lorville','lorville'),('where is the nearest refuel station in the Stanton system','stanton'),
-                           ('closest place to refuel from here',None)):
+                           ('nearest gas station to Lorville','lorville'),('closest place to refuel from here',None)):
             self.assertEqual(parse(text),{'place':place},text)
         for text in ('how is my fuel','how do I refuel my ship','what fuel does a cutlass use','where is my fuel gauge','where can I sell quantum fuel',
                      'show my fuel','low fuel','is there any fuel left','','x'*161,None):self.assertIsNone(parse(text),text)

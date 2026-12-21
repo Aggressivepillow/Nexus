@@ -3,6 +3,7 @@ import math
 import os
 import re
 import sqlite3
+import time
 import urllib.error
 import urllib.request
 import zipfile
@@ -115,6 +116,15 @@ def strip_thinking(content):
     return THINK_BLOCK.sub('',content,count=1).lstrip() if isinstance(content,str) else content
 
 
+_WARM={}   # model name: (num_ctx, num_gpu, monotonic time Ollama unloads it), from this app's own last answer
+
+
+def keep_seconds(keep):
+    """Seconds for an Ollama keep_alive value such as '3m' or '30m'; 0 when it unloads at once or is unreadable."""
+    match=re.fullmatch(r'(\d{1,4})([smh]?)',str(keep))
+    return int(match[1])*{'':1,'s':1,'m':60,'h':3600}[match[2]] if match else 0
+
+
 class Ollama:
     def __init__(self, model='qwen2.5:3b', performance='light', *, cpu_threads=None, gpu_layers=None):
         from .intelligence import PROFILES
@@ -137,6 +147,20 @@ class Ollama:
         provider.performance=performance
         provider.temperature=temperature
         return provider
+    def is_warm(self,clock=time.monotonic):
+        """True while Ollama still has this model loaded with this context, as far as this app's own answers tell."""
+        ctx,gpu,until=_WARM.get(self.model,(None,None,0))
+        return ctx==self.performance[0] and gpu==self.options.get('num_gpu') and clock()<until
+    def eased(self,mode,profile):
+        """This provider for one request under the resource guard, and whether the loaded model was kept.
+
+        A different context size makes Ollama reload the model (about 10 s) and needs its memory again. So while the
+        model is loaded only the reply cap drops; a model that is not loaded is loaded with the smaller profile."""
+        from copy import copy
+        from .intelligence import PROFILES
+        eased=copy(self);small=PROFILES[mode];kept=self.configured(profile).is_warm()
+        eased.performance=(self.performance[0],min(self.performance[1],small[1]),self.performance[2]) if kept else small
+        return eased,kept
     def chat(self, messages):
         return self._chat(messages)
     def _chat(self, messages, cancel=None, progress=None, on_text=None):
@@ -155,7 +179,7 @@ class Ollama:
                 from .streaming import read_stream
                 content,payload=read_stream(response,cancel,progress,on_text)
                 from .inference_metrics import parse_metrics
-                self.last_metrics=parse_metrics(payload)
+                self.last_metrics=parse_metrics(payload);self._loaded(ctx,keep)
                 return content
             raw = response.read(2*1024*1024+1)
             if len(raw)>2*1024*1024: raise ValueError('Local model response too large')
@@ -166,8 +190,10 @@ class Ollama:
             if isinstance(content,str) and not content.strip() and payload['message'].get('thinking'):raise ValueError(THINKING_ONLY)
             if not isinstance(content,str) or len(content)>MAX_MODEL_CHARS or not content.strip(): raise ValueError('Invalid model response content')
             from .inference_metrics import parse_metrics
-            self.last_metrics=parse_metrics(payload)
+            self.last_metrics=parse_metrics(payload);self._loaded(ctx,keep)
             return content
+    def _loaded(self,ctx,keep):
+        _WARM[self.model]=(ctx,self.options.get('num_gpu'),time.monotonic()+keep_seconds(keep))
 
 def local_embeddings(texts,*,keep_alive='0'):
     """One bounded batch, using an explicitly installed local embedding model."""
@@ -454,8 +480,9 @@ def answer(question, knowledge, provider, context='', *, situation='', heads_up=
             if gpu_mode!=effective:reason+=' / NVIDIA GPU pressure'
             effective=gpu_mode
         if effective!=selected:
-            adaptive_notice=f'Resource guard: {selected} → {effective} for this request ({reason}).'
-            provider=None if effective=='offline' else Ollama(provider.model,effective)
+            if effective=='offline':provider=None;kept=False
+            else:provider,kept=provider.eased(effective,profile)
+            adaptive_notice=f'Resource guard: {selected} → {effective} for this request ({reason}).'+(' Shorter answer only; the loaded model stays as it is, so it does not reload.' if kept else '')
     if isinstance(provider,Ollama):provider=provider.configured(profile)
     if isinstance(provider,Ollama) and spoken:
         # Read aloud mid-flight: a short reply starts sooner and finishes sooner.
