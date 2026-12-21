@@ -125,4 +125,36 @@ class ConversationDesktopTests(unittest.TestCase):
             w.submit_background_voice('good night', origin='wake')
         self.assertEqual(spoken.call_args[0][0], 'Good night, Vega. Tonight: 1 game action sent.')
 
+    def test_finished_contract_is_logged_and_good_night_reads_the_night(self):
+        w = self.w
+        w.persona.setCurrentText('balanced')
+        with patch.object(w, 'speak') as spoken:
+            w.submit_background_voice('I just finished the bounty contract for 25k', origin='wake')
+            self.assertIn('Logged the bounty contract as finished for 25,000 aUEC', spoken.call_args[0][0])
+            self.assertEqual(w.session_tracker.current().reported, [{'title': 'bounty contract', 'payout': 25000}])
+            w.submit_background_voice('how many contracts have I finished tonight', origin='wake')
+            self.assertIn('1 you told me about: bounty contract', spoken.call_args[0][0])
+            w.submit_background_voice('good night', origin='wake')
+            self.assertIn('Good night, Vega.', spoken.call_args[0][0])
+            self.assertIn('1 contract finished, counting the ones you told me about', spoken.call_args[0][0])
+        self.assertIn('You said you finished: 1', w.output.toPlainText())
+        from sc_copilot import session_log
+        self.assertEqual(session_log.shown(Path(self.tmp.name) / 'session_log.json'), session_log.night_of(time.time()))
+
+    def test_private_mode_does_not_log_a_finished_contract(self):
+        w = self.w
+        w.private_conversation.setChecked(True)
+        w.question.setText('I finished the bounty contract'); w.ask()
+        self.assertIn("Private mode is on, so I won't log it", w.output.toPlainText())
+        self.assertIsNone(w.session_tracker.current())
+
+    def test_last_night_summary_shown_once_at_launch(self):
+        from sc_copilot import session_log
+        path = Path(self.tmp.name) / 'session_log.json'
+        yesterday = time.time() - 86400
+        session_log.save([session_log.Session(yesterday, yesterday + 3600, 3600.0, 1000, 6000, 5000, 0)], path)
+        self.assertTrue(self.w.show_last_night())
+        self.assertIn("Last night's summary", self.w.output.toPlainText())
+        self.assertFalse(self.w.show_last_night())
+
 if __name__ == '__main__': unittest.main()

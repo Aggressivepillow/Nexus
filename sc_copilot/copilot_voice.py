@@ -94,9 +94,25 @@ EXPLORE=re.compile(r'^(?:turn\s+)?(?:rumou?r|explore)\s+mode\s+(?P<mode>on|off)$
 BRIEFING=re.compile(r'^(?:what should (?:i|we) do(?: next| now)?|what(?:\'s| is) next|give me a briefing|briefing|daily briefing)$')
 RECAP=re.compile(r'^(?:session (?:recap|debrief|summary)|debrief(?: me)?|recap|how did (?:i|we) do|what did (?:i|we) earn(?: today| this session)?)$')
 
+# Questions about tonight across sessions (session_log.answer): ('night', kind).
+TONIGHT=r"(?: so far)?(?: tonight| today| this evening)?(?: so far)?"
+NIGHT=(('night',re.compile(r"^(?:(?:give me |read me )?(?:the |a |my )?(?:nightly|night'?s|tonight'?s|evening) (?:summary|recap|report|debrief)"
+                            r"|how(?:'s| is| has| did) (?:my |the )?(?:night|evening|tonight) (?:going|been|gone|go)|how am i doing tonight)$")),
+       ('earned',re.compile(r"^(?:how much (?:money |auec |uec )?(?:have i|did i|i've|have we|did we) (?:made|make|earned|earn)"
+                            r"|what(?:'s| is| are) my (?:earnings|takings|profit)|what (?:have i|did i) (?:made|make)(?! of))"+TONIGHT+"$")),
+       ('played',re.compile(r"^how long (?:have i|have we|did i|i've) (?:been )?(?:play(?:ing|ed)|on|flying|online)(?: for)?"+TONIGHT+"$")),
+       ('contracts',re.compile(r"^(?:how many|what|which) (?:contracts|missions|jobs) (?:have i|did i|i've|have we) (?:finished|completed|done|turned in|finish|complete)"+TONIGHT+"$")))
+
+
+def night_kind(text):
+    phrase=re.sub(r'^(?:(?:hey |ok |okay )?nexus[, ]+)?','',normalized(text).replace('’',"'"),count=1)
+    for kind,pattern in NIGHT:
+        if pattern.match(phrase):return kind
+    return None
+
 
 def route(text,values=None):
-    """('ask', slash command) | ('reply', text) | ('recap', None) | None. values: latest fresh telemetry, used for rumor location."""
+    """('ask', slash command) | ('reply', text) | ('recap', None) | ('night', kind) | None. values: latest fresh telemetry, used for rumor location."""
     phrase=normalized(text)
     if not phrase or len(phrase)>120:return None
     from .item_value import parse as value_question
@@ -113,6 +129,8 @@ def route(text,values=None):
         return ('ask','/rumor '+place.strip()) if place else ('reply','Name a place, for example: tell me a rumor about Aberdeen.')
     if BRIEFING.match(phrase):return 'ask','/briefing'
     if RECAP.match(phrase):return 'recap',None
+    kind=night_kind(phrase)
+    if kind:return 'night',kind
     return None
 
 
