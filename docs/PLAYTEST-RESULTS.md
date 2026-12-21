@@ -32,7 +32,7 @@ The owner reported: landing gear, the sink rate warning and the gear position re
 
 | Step | Result | Observation |
 |---|---|---|
-| P12 | partial | Sink rate warning and gear reminder worked. Altitude callouts and silence once the gear is down were not mentioned. |
+| P12 | partial | Sink rate warning and gear reminder worked. No "pull up" or collision callout was heard while moving around in a hangar: on 0.9.6 those needed the Flight warnings window. Automatic since 0.9.10. Altitude callouts were not mentioned. |
 | P15 | partial | Landing gear worked. Asking for self-destruct and then cancelling was not mentioned; test it on 0.9.8 or later. |
 | P29 | partial | "Frame rate seems fine" with Nexus running: an impression, no numbers and no comparison with it disconnected. |
 

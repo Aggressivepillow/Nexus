@@ -247,3 +247,4 @@ Version 0.9.0 (PRs 35-64): About / self-test report shows 0.9.0; run the guided 
 0.9.8: Without confirming, say 'eject' (only a pending action, then 'cancel action'); 'stop eject' and 'open the cargo' must do nothing.
 0.9.9: In co-pilot mode ask "what's the lore on Stanton"; mumble something else and check the listening line says why it was not sent.
 0.9.9: Ask "when is Invictus" and "nearest repair station": words are spoken, not spelled, no "Lovely", no "the game", and it says exact distance is not available.
+0.9.10: With telemetry connected, move close to a hangar wall (proximity warning if the ship's light turns on), then dive gently towards a moon from 1 km: "Pull up" must be spoken without opening Flight warnings.
