@@ -60,7 +60,8 @@ def _text(raw):
     if not isinstance(raw,(bytes,bytearray)):raise ValueError('Keybind file must be read as bytes.')
     if len(raw)>MAX_XML:raise ValueError('Keybind file is larger than 8 MB.')
     if raw[:7]==b'CryXmlB':raise ValueError('This is a binary CryXML file. Convert it to text XML first (for example with unforge).')
-    text=raw.decode('utf-8-sig',errors='replace')
+    utf16=raw[:2] in (b'\xff\xfe',b'\xfe\xff')   # the game's built-in layouts are UTF-16
+    text=raw.decode('utf-16' if utf16 else 'utf-8-sig',errors='replace')
     if re.search(r'<!\s*(DOCTYPE|ENTITY)',text,re.I):raise ValueError('Keybind file contains a DTD or entity, which Nexus refuses.')
     return text
 
@@ -155,12 +156,13 @@ def key_label(token):
     return t.replace('_',' ')
 
 
-def input_label(device,key,mode=''):
-    """('kb1','lalt+n','double tap') -> 'Left Alt + N (double tap)'. Joysticks keep their instance number."""
+def input_label(device,key,mode='',names=None):
+    """('kb1','lalt+n','double tap') -> 'Left Alt + N (double tap)'. Joysticks keep their instance number, or the
+    stick's side from sticks.names_for ({'js1': 'Left stick'}) when known."""
     if not key:return 'cleared'
     prefix,num=device[:2],device[2:]
     text=' + '.join(key_label(p) for p in key.split('+') if p)
-    if prefix=='js':text=f'Joystick {num}: {text}'
+    if prefix=='js':text=f'{(names or {}).get(device) or "Joystick "+num}: {text}'
     elif prefix=='gp':text='Gamepad: '+text
     return text+(f' ({mode})' if mode else '')
 
@@ -195,7 +197,7 @@ def ship_roles(ship,record=None):
 def is_ship_map(mname):return mname.startswith(SHIP_MAPS)
 
 
-def sections(binds,ship='',roles=None,labels=None,devices=('kb','mo','js','gp')):
+def sections(binds,ship='',roles=None,labels=None,devices=('kb','mo','js','gp'),names=None):
     """Ordered [(title, [(label, [input text, ...]), ...]), ...] plus the role sections hidden for this ship."""
     roles=set(roles or ());hidden=set();groups={}
     for (mname,aname),by_device in binds.items():
@@ -203,7 +205,7 @@ def sections(binds,ship='',roles=None,labels=None,devices=('kb','mo','js','gp'))
         role=next((r for r,keys in ROLE_MAPS.items() if any(k in mname for k in keys)),None)
         if role and ship and role not in roles:
             hidden.add(section_title(mname));continue
-        inputs=[input_label(d,k,m) for d,(k,m) in sorted(by_device.items()) if d[:2] in devices and k]
+        inputs=[input_label(d,k,m,names) for d,(k,m) in sorted(by_device.items()) if d[:2] in devices and k]
         if not inputs:continue
         groups.setdefault(mname,[]).append((action_label(aname,labels,(mname,aname)),inputs))
     rank={m:i for i,m in enumerate(ORDER)}
@@ -231,8 +233,8 @@ class Sheet:
         return f'Ship controls{" - "+self.ship if self.ship else ""} ({self.source or "no keybind file"})'
 
 
-def sheet(binds,ship='',roles=None,labels=None,source='',defaults_used=False,manual=(),notes=()):
-    groups,hidden=sections(binds,ship,roles,labels)
+def sheet(binds,ship='',roles=None,labels=None,source='',defaults_used=False,manual=(),notes=(),names=None):
+    groups,hidden=sections(binds,ship,roles,labels,names=names)
     return Sheet(ship,source,groups,hidden,tuple(manual),list(notes),defaults_used)
 
 
@@ -346,10 +348,13 @@ def build(data_dir,ship='',record=None,live=None,manual=()):
     """Read the chosen or newest keybind file (plus optional defaults) into a Sheet. Bad files become notes, never errors."""
     state=load_state(data_dir);live=live if live is not None else game_dir(data_dir)
     path=Path(state['file']) if state.get('file') and Path(state['file']).is_file() else next(iter(find_sources(live)),None)
-    rebinds={};source='';notes=[]
+    rebinds={};source='';notes=[];names={}
     if path is not None:
         try:rebinds=_parsed(path,parse_rebinds);source=path.name[:80]
         except (OSError,ValueError,ET.ParseError) as exc:notes.append(f'Keybind file not read: {exc if isinstance(exc,ValueError) else type(exc).__name__}.')
+        from . import sticks
+        try:names=sticks.names_for(_parsed(path,sticks.joysticks),sticks.load_state(data_dir).get('left_key',''))
+        except (OSError,ValueError):names={}
     defaults,label_keys={},{}
     if state.get('defaults'):
         try:defaults,label_keys=_parsed(state['defaults'],parse_defaults)
@@ -365,7 +370,7 @@ def build(data_dir,ship='',record=None,live=None,manual=()):
             resolved=load_labels(ini,set(label_keys.values()))
             if ckey:_CACHE[ckey]=resolved
         labels={k:resolved[v.casefold()] for k,v in label_keys.items() if v.casefold() in resolved}
-    return sheet(merge(defaults,rebinds),ship,ship_roles(ship,record),labels,source,bool(defaults),manual,notes)
+    return sheet(merge(defaults,rebinds),ship,ship_roles(ship,record),labels,source,bool(defaults),manual,notes,names)
 
 
 def declared_ship(kb):

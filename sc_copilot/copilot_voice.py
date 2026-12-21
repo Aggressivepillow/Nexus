@@ -25,6 +25,9 @@ GENERAL=re.compile(r'\b(?:best|which|compare|buy|recommend|price|cost|does a|do 
 
 
 def topic(text):
+    from .telemetry_preflight import kind
+    checked=kind(text)   # pre-flight check and door/gear/lights questions (telemetry_preflight)
+    if checked is not None:return checked
     phrase=normalized(text)
     if not phrase or len(phrase)>120 or phrase.startswith('/') or GENERAL.search(phrase) or not OWN.search(phrase):return None
     for name,pattern in TOPICS:
@@ -42,6 +45,12 @@ def status_answer(text,values,fresh,status='disconnected'):
     """Short spoken answer, or None when text isn't a question about the player's own live state."""
     name=topic(text)
     if name is None:return None
+    if name in ('preflight','doors','gear','lights'):
+        from .telemetry_preflight import answer
+        from .ship_preflight import parse_preflight
+        # No live frame: "run preflight" still gets the player-reported review (ship_voice via Window.hud_command).
+        if name=='preflight' and (not fresh or not values) and parse_preflight(normalized(text)):return None
+        return answer(text,values,fresh,status)
     if not fresh or not values:
         return f'I have no live telemetry right now ({status}). Connect official game telemetry in Operations, then ask again.'
     from .actor_situation import where,describe

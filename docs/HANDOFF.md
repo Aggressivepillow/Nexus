@@ -45,6 +45,12 @@ with `GGML_VK_VISIBLE_DEVICES`. Settings > Hardware has the "AI on its own GPU" 
     `Window.conversation_command` (typed and voice) and `copilot_voice.wake_command` (`mfd_help` read-only, saves need clear
     speech). If the game ever lists ids with `mfd`/`screen`, change requests fall through to the action path. Live check:
     `/actions` on the current live build for any MFD ids.
+000. **Spoken pre-flight check (owner request 2026-12-21, not yet live-tested).** `telemetry_preflight.py`, routed through
+    `copilot_voice.topic`/`status_answer` (so typed, wake word and follow-up all reach it, read-only, no model call):
+    "run a pre-flight check" / "preflight" / "are we ready to take off" reads doors+locks (one combined state in SDK 5.0.4),
+    power groups, H2/QT fuel (<25 % flagged), hull (<90 %), shields, warning lights, gear (up while landed flagged), lights,
+    issues first. "are my doors locked", "is my gear down", "are the lights on" answer one item. Mission preflights and the
+    player-confirmed checklist stay in `ship_preflight`; without a live frame "run preflight" falls through to that review.
 000. **Casual item value questions (owner request 2026-12-20, branch `claude/item-value-questions`, not yet live-tested).**
     `item_value.py` answers "can I sell this?", "what's a P4-AR worth?", "where can I sell Quantanium?" (typed, or after
     the wake word as a read-only voice shortcut via `copilot_voice.route`) from local data only: `uex_prices` stored in
@@ -62,6 +68,14 @@ with `GGML_VK_VISIBLE_DEVICES`. Settings > Hardware has the "AI on its own GPU" 
     2026-12-20: Nexus's own code is MIT (`LICENSE`, SDK parts excluded); StarStrings stays despite CIG section 4. Still open:
     a real support/privacy contact (now GitHub issues). Details in [`THIRD-PARTY-LICENCES.md`](THIRD-PARTY-LICENCES.md).
     Windows build and installer passed on PR 51 (not installed on real hardware).
+000. **Flight sticks (owner request 2026-12-21, PR #58, not yet live-tested).** Owner has dual VKB
+    SCG Premium sticks; Star Citizen sometimes swaps js1/js2. `sticks.py` reads each stick's name and USB ids from
+    `<options type="joystick" instance= Product=>` in the exported layout and the active actionmaps.xml, reports swaps
+    (layout vs active, or the player's chosen left stick and js number in `sticks.json`), copies the game's console fix
+    `pp_resortdevices joystick a b`, and writes a js-swapped layout copy only as a new file via a Save dialog (never
+    overwrite, never actionmaps.xml). Operations > Flight sticks (`sticks_qt.py`), `/sticks`, chat phrases, launch +
+    30 s actionmaps.xml mtime check (`Window.sticks_tick`), cheat sheet says Left/Right stick. Unconfirmed: when the
+    game rewrites actionmaps.xml after enumerating sticks. Live check: unplug both, plug right first, start game, Reload.
 000. **Comms effect, signature voice, personality packs (owner request 2026-12-20, branch `claude/comms-voice-personas`, built on PR 51).** `voice_fx.py` (numpy FFT band-pass, presence bump, tanh drive, seeded hiss, squelch click/release; presets helmet/ship/radio/datalink (bitcrush); setting `comms_effect`, default `ship`), applied per sentence on the Kokoro synth thread; `Speaker.close_reply` queues the release burst after a reply's last sentence (`KokoroPlayback.end`). `kokoro_voice.BLENDS`: weighted style-vector mixes; accent follows the first part; default `nexus_signature` (Emma 0.7 + Isabella 0.3), stock Emma moved once (`kokoro_signature_applied`). `personality_packs.py`: 7 packs incl. Netrunner and Hikari (persona, voice, effect, model tone, openers, quips, good night); kb preference `pack` (missing = `nexus`, `custom` = none); `persona_lines.Voice(style,callsign,pack)` and `core.answer` prompt use it; Settings > General > Personality pack + Hear this pack (`Window.apply_pack`, `pack_sample`). `banter.py`: jokes on request, easter eggs (sarcastic variants for pack sarcasm 2), action remarks every 4th/2nd action at banter some/lots (none around eject/self-destruct), model humour rule; kb preferences `banter` (default some) and `home` ("my home is X", `Window.banter_command`, not saved in private mode). Not tested live in game or on Windows audio.
 000. **Faster answers (owner request 2026-12-20, branch `claude/faster-chat-answers`).** Measured on the owner's PC (Ollama 0.40.25, qwen2.5:14b, Light, `scripts/measure_chat_latency.ps1`): Ollama loads a model warmed with no options at ctx 8192, so the first 4096-context chat reloaded it (~9.8 s of the 14 s); any later num_ctx switch reloads again. With a steady context a 725-token prompt takes 1.4 to 2.2 s fresh, ~30 ms when repeated, and replies stream at ~29 tok/s. Fixes: `lifecycle(num_ctx=)` for `warm_model` and the Diagnostics load button, the self-test load uses the chat context, `action_intent.model_pick` keeps the answer's context, `sprint.model_evidence` caps planning at `PLAN_PREDICT` (160). Typed replies stream into `BoundedOutput` (`beginLive`/`appendLive`/`endLive`, negative `live_token`) and, with Speak replies + Kokoro, into the same `SentenceStream` path as voice (`Window.typed_speech_stream`). Written replies get `core.WRITTEN_LEAD` (answer first). Self-test now reports first-words time and load/prompt/writing split. Still possible: the Resource guard (adaptive) can switch profiles and so context sizes, which reloads the model.
 000. **Power plans (owner request 2026-12-21, not yet live-tested).** `power_plans.py`: travel, combat, stealth and
