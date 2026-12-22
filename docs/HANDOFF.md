@@ -5,7 +5,8 @@ conversations. [`CLAUDE.md`](../CLAUDE.md) holds the rules; this file holds the 
 
 ## Where things stand
 
-- **0.9.22** is the build with PRs #108 (understanding new wordings), #109 (stick buttons), #110 (radio chatter and own sounds), #111 (what each crew member can do), #112 (day and
+- **0.9.23** is the build with PR #116 (voices from the player's own recording). Not tried on Windows by hand, with a real microphone or beside the game.
+- **0.9.22** (PR #118, Windows build 51180221762) has PRs #108 (understanding new wordings), #109 (stick buttons), #110 (radio chatter and own sounds), #111 (what each crew member can do), #112 (day and
   night), #113 (Wingman's smaller settings), #114 (ChatGPT plan, off until sign-in), #115 (colour themes) and #117 (asking about a screenshot). Joined here: a crew member's switches also limit what the model may look up
   (`Crew.uses`), and hiding private details covers the ChatGPT account. Not tried on Windows by hand, with a real ChatGPT sign-in, a stick or in the game.
 - **Day and night at a place (owner request 2026-12-22, branch claude/local-time, no version bump).** `local_time.py`, slash `/local-time`, route kinds `sun` and
@@ -22,6 +23,11 @@ conversations. [`CLAUDE.md`](../CLAUDE.md) holds the rules; this file holds the 
   `event_sounds.py` turns the same log events and telemetry into 19 events through a `Reactor` of its own; files are copied to `DATA/sounds`, so no path is saved.
   Open: not tried with a microphone, speakers or the game; whether the pace suits the owner; the lines will become familiar, so more can be added.
 - **0.9.21** (PR #107, Windows build 51174730708, link sent 2026-12-22) has PRs #103 (Settings restyle), #104 (your own crew), #105 (main menu, chat and the other pages) and #106 (money log). Not seen
+- **Voices from a recording (owner request 2026-12-22, branch claude/voice-cloning, no version bump).** `pocket_voice.py` (Pocket TTS int8 ONNX, WAV reading,
+  voice store in DATA/own_voices), `pocket_setup.py` (pinned download, about 158 MB, button only), `own_voice_qt.py` (Settings > Voice > Your own voices),
+  settings `own_voice` and `own_voice_warnings` (off: warnings keep the acted recordings, owner decision 2026-12-22). Ship computer only; Kokoro stays loaded and takes over if the own voice fails. Checked in a cloud Linux container on a slow 4-core Xeon
+  with 2 threads: real download, first sound 0.4 to 0.5 s, no gaps, about 650 MB of memory, Whisper read the lines back, and the speaker-similarity score of a
+  copy to its synthetic source was 0.76 to 0.84. Not checked: the owner's PC, beside the game, a real microphone, a real person's voice, or anyone listening.
   on Windows by hand or tried in the game.
 - **Wingman's smaller settings (owner request 2026-12-22, branch claude/wingman-settings, on top of the 0.9.21 branch, no version bump).** The owner sent videos of every Wingman
   setting and wants the same or better. Built: talk and stop keys (`hotkey.py`, `keys_qt.py`), pages Audio devices and Star Citizen, and the rest in `everyday.py`,
@@ -554,3 +560,5 @@ with `GGML_VK_VISIBLE_DEVICES`. Settings > Hardware has the "AI on its own GPU" 
 | 114 | Open questions through the player's own ChatGPT plan |
 | 115 | Colour themes and a light look |
 | 117 | Asking about a screenshot, read by a picture model on this PC |
+| 116 | Voices made from the player's own recording |
+| 118 | 0.9.22 release |

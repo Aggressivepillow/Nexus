@@ -34,6 +34,7 @@ ACCEPTED={}
 # match by prefix.
 QT=('LGPL-3.0-only.txt','GPL-3.0-only.txt')
 FALLBACK_TEXTS={'pyside6':QT,'shiboken6':QT,'ctranslate2':('ctranslate2-LICENSE.txt',),'tokenizers':('Apache-2.0.txt',),
+                'sentencepiece':('Apache-2.0.txt',),
                 'espeakng-loader':('GPL-3.0-only.txt',)}
 # Parts of the build that are not Python distributions.
 EXTRA=(('PyInstaller bootloader','GPL-2.0-or-later WITH Bootloader-exception','The exception allows distributing the bootloader with any program, under any licence. https://pyinstaller.org/en/stable/license.html'),

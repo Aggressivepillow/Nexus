@@ -281,3 +281,4 @@ Version 0.9.0 (PRs 35-64): About / self-test report shows 0.9.0; run the guided 
 0.9.22: Settings > Display: try the light look and two other colours, and open every page: all text is easy to read.
 0.9.22: Settings > Local AI > Continue with ChatGPT: sign in, ask an open question, and check that the answer names ChatGPT and what was sent.
 0.9.22: Settings > Local AI > Set up picture model, take a screenshot in the game, then say "look at my screenshot": the answer matches the picture.
+0.9.23: Settings > Voice > Your own voices: download voice copying, record yourself for 20 seconds, press Test the chosen voice, and listen for gaps while the game runs.

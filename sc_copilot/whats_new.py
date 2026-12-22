@@ -15,6 +15,7 @@ NOTES={
               'Radio chatter between other ships and your crew, and your own sounds for events. Both are under Settings > Character.',
               'Ask "look at my screenshot" and I read the newest one you took, once a picture model is set up under Settings > Local AI.',
               'If you want, sign in with your ChatGPT plan under Settings > Local AI, and it answers open questions. Off until you sign in.'),
+    '0.9.23':('I can speak with a voice made from your own recording, under Settings > Voice > Your own voices.',),
 }
 MAX_VERSIONS=3
 

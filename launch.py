@@ -35,6 +35,9 @@ def launch():
             if importlib.util.find_spec('misaki'):  # Kokoro text-to-phoneme: misaki data and num2words must be bundled
                 from sc_copilot.kokoro_g2p import Phonemizer
                 assert Phonemizer().phonemize('Nexus online, 40 SCU.').startswith('nˈɛksəs')
+            if importlib.util.find_spec('sentencepiece'):  # reads text for voices made from a recording
+                import sentencepiece
+                assert sentencepiece.SentencePieceProcessor
             from sc_copilot.voice_clips import plan  # without its recordings the app silently falls back to the live voice
             assert plan(['Shields down!','Break off.']) is not None,'voice_clips.zip is missing from the package'
             window.close(); app.processEvents()

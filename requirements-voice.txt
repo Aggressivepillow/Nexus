@@ -6,3 +6,5 @@ faster-whisper>=1.1,<2
 # GPL phonemizer. num2words (LGPL-2.1) reads numbers; the Windows build ships it as plain replaceable .py files.
 misaki>=0.9.4,<0.10
 num2words>=0.5.13,<0.6
+# Voices made from the player's own recording (pocket_voice.py, Pocket TTS on onnxruntime): reads text into tokens.
+sentencepiece>=0.2,<0.3
