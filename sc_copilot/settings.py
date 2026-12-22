@@ -17,6 +17,9 @@ DEFAULTS['proactive_level']='normal'
 DEFAULTS['combat_callouts']=True
 # Owner request 2026-12-21: dogfighting tips for a new pilot (combat_coach.py), with their own switch.
 DEFAULTS['combat_coach']=True
+# Owner request 2026-12-22: Nexus comments on what happens (reactions.py) and reads Game.log live for it (game_log.py).
+DEFAULTS['reactions']=True
+DEFAULTS['game_log']=True
 # Owner request 2026-12-22: "stop talking" is heard while Nexus speaks (stop_talking.py).
 DEFAULTS['voice_stop']=True
 # Tip kinds the player muted with "stop suggesting that" (anticipation.KINDS); "resume tips" clears them.

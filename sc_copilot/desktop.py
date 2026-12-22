@@ -515,6 +515,8 @@ class Window(QWidget):
         self.combat_alerts=QCheckBox('Combat watch: spoken missile, shield, hull and cooling callouts, power advice, after-action');self.combat_alerts.setChecked(settings['combat_callouts']);self.combat_alerts.toggled.connect(self.set_combat_callouts);ol.addWidget(self.combat_alerts)
         self.combat_coach=QCheckBox('Combat coach: short spoken dogfighting tips for new pilots, during and after a fight');self.combat_coach.setChecked(settings['combat_coach']);self.combat_coach.toggled.connect(self.set_combat_coach);ol.addWidget(self.combat_coach)
         self.travel_alerts=QCheckBox('Travel watch: quantum fuel per jump and range, armistice and CrimeStat changes, your threat reports on arrival (session only)');self.travel_alerts.setChecked(False);ol.addWidget(self.travel_alerts)
+        from .reactions_qt import ReactionFeed
+        self.reactions=ReactionFeed(self,ol,DATA,settings)   # started by the launcher, after the window is up
         ol.section('Seat and gameplay events',ResponsiveActions())
         self.gameplay_events=QCheckBox('Track seat and gameplay events for this session');self.gameplay_events.setChecked(False);ol.addWidget(self.gameplay_events)
         self.seat_events=QLabel('Press Review to enable tracking before you leave your seat.')
@@ -2116,6 +2118,11 @@ class Window(QWidget):
         if coach is not None:
             self.combat_coach.setChecked(coach)
             return "Combat coach is on. I'll give you a short tip now and then in a fight." if coach else 'Combat coach is off.'+(' You still get the danger callouts.' if self.combat_alerts.isChecked() else '')
+        from .reactions import switch as reactions_switch
+        reacting=reactions_switch(text)
+        if reacting is not None:
+            self.reactions.enabled.setChecked(reacting)
+            return "I'll comment on what happens." if reacting else "I'll keep my comments to myself."+(' You still get the danger callouts.' if self.combat_alerts.isChecked() else '')
         request=tip_request(text)
         if request=='stop':
             kind,reply=self.anticipator.mute_last(time.monotonic())
@@ -3240,7 +3247,7 @@ class Window(QWidget):
             validate_configuration(self.gpu_adapter.text().strip(),self.gpu_bound.isChecked(),self.resource_fields['vram_total'].value(),self.resource_fields['vram_reserve'].value())
             from .game_input_policy import validate_mappings
             command_keys=validate_mappings({phrase:field.text() for phrase,field in self.voice_command_keys.items()},strict=True)
-            save(self.settings_path,dict(ai_gpu_default_applied=True,voice_command_keys=command_keys,model=self.model.text().strip(),whisper_path=self.whisper_path.text().strip(),voice=self.voice.text().strip(),wake_phrase=self.wake_phrase.text().strip(),wake_copilot_applied=True,listen_mode=self.listen_mode.currentData() or 'always',telemetry_on_launch=self.telemetry_launch.isChecked(),rate=self.rate.value(),volume=self.volume.value(),speak_replies=self.speak_replies.isChecked(),speak_alerts=self.speak_alerts.isChecked(),combat_callouts=self.combat_alerts.isChecked(),combat_coach=self.combat_coach.isChecked(),voice_stop=self.voice_stop.isChecked(),proactive_level=self.proactive_level.currentData(),proactive_muted=sorted(self.anticipator.muted),copilot_on_launch=self.copilot_on_launch.isChecked(),action_confirm=self.action_confirm.currentData(),whisper_auto_download=self.whisper_auto.isChecked(),alerts=self.alerts.isChecked(),overlay_opacity=self.legacy_overlay_opacity,ui_font_size=self.ui_font_size.value(),piper_executable=self.piper_executable.text(),piper_model=self.piper_model.text(),kokoro_enabled=self.kokoro_enabled.isChecked(),kokoro_voice=self.kokoro_voice.currentData() or 'nexus_signature',kokoro_emma_applied=True,kokoro_signature_applied=True,voice_expression=self.voice_expression.currentData(),voice_clips=self.voice_clips.isChecked(),comms_effect=self.comms_effect.currentData() or 'off',comms_off_applied=True,endpoint_ms=self.endpoint_value(),**{'piper_'+name:field.text() for name,field in self.piper_personas.items()}))
+            save(self.settings_path,dict(ai_gpu_default_applied=True,voice_command_keys=command_keys,model=self.model.text().strip(),whisper_path=self.whisper_path.text().strip(),voice=self.voice.text().strip(),wake_phrase=self.wake_phrase.text().strip(),wake_copilot_applied=True,listen_mode=self.listen_mode.currentData() or 'always',telemetry_on_launch=self.telemetry_launch.isChecked(),rate=self.rate.value(),volume=self.volume.value(),speak_replies=self.speak_replies.isChecked(),speak_alerts=self.speak_alerts.isChecked(),combat_callouts=self.combat_alerts.isChecked(),combat_coach=self.combat_coach.isChecked(),reactions=self.reactions.enabled.isChecked(),game_log=self.reactions.log.isChecked(),voice_stop=self.voice_stop.isChecked(),proactive_level=self.proactive_level.currentData(),proactive_muted=sorted(self.anticipator.muted),copilot_on_launch=self.copilot_on_launch.isChecked(),action_confirm=self.action_confirm.currentData(),whisper_auto_download=self.whisper_auto.isChecked(),alerts=self.alerts.isChecked(),overlay_opacity=self.legacy_overlay_opacity,ui_font_size=self.ui_font_size.value(),piper_executable=self.piper_executable.text(),piper_model=self.piper_model.text(),kokoro_enabled=self.kokoro_enabled.isChecked(),kokoro_voice=self.kokoro_voice.currentData() or 'nexus_signature',kokoro_emma_applied=True,kokoro_signature_applied=True,voice_expression=self.voice_expression.currentData(),voice_clips=self.voice_clips.isChecked(),comms_effect=self.comms_effect.currentData() or 'off',comms_off_applied=True,endpoint_ms=self.endpoint_value(),**{'piper_'+name:field.text() for name,field in self.piper_personas.items()}))
             preferences(self.kb,'callsign',self.callsign.text().strip());preferences(self.kb,'pack',self.pack.currentData() or 'custom')
             preferences(self.kb,'home',self.home_location.text().strip());preferences(self.kb,'banter',self.banter.currentData() or 'some')
             preferences(self.kb,'persona',self.persona.currentText()); preferences(self.kb,'performance',self.performance.currentText()); preferences(self.kb,'tools','on' if self.model_tools.isChecked() else 'off'); preferences(self.kb,'memory','on' if self.older_memory.isChecked() else 'off')
@@ -5253,7 +5260,7 @@ class Window(QWidget):
             self.setEnabled(False)
             for timer in (self.transition_timer,self.resource_timer,self.integrity_timer,self.delta_timer,
                           self.acquisition_timer,self.knowledge_sync_timer,self.release_timer,self.market_timer,self.trade_alert_timer,self.price_alert_timer,
-                          self.reminder_timer,self.patch_timer,self.live_timer,self.ollama_timer,self.terrain_timer,self.timed_reminder_timer):
+                          self.reminder_timer,self.patch_timer,self.live_timer,self.ollama_timer,self.terrain_timer,self.timed_reminder_timer,self.reactions.timer):
                 timer.stop()
             self.pending_delta=None;self.pending_acquisition=None;self.acquisition_repeat=0
             self.market_schedule=None;self.market_cursor=0
@@ -5273,7 +5280,7 @@ class Window(QWidget):
         if self.live_worker is not None and not self.live_worker.isRunning():self.stop_live_telemetry()
         if self.watcher is not None and not self.watcher.isRunning():self.stop_watch()
         busy=any(w is not None for w in (self.worker,self.voice_worker,self.reminder_worker,
-                                         self.resource_worker,self.live_worker,self.watcher,self.action_worker,self.self_test_worker,self.whisper_worker,self.knowledge_worker))
+                                         self.resource_worker,self.live_worker,self.watcher,self.action_worker,self.self_test_worker,self.whisper_worker,self.knowledge_worker,self.reactions.worker))
         audio_busy=self.wake.state()!=QProcess.ProcessState.NotRunning or self.speech.state()!=QProcess.ProcessState.NotRunning or (self.neural is not None and self.neural.process.state()!=QProcess.ProcessState.NotRunning)
         if busy or audio_busy:
             self.voice_status.setText('Closing safely; waiting for active operations.')
@@ -5323,7 +5330,7 @@ def main():
     QTimer.singleShot(4000,window.start_copilot_on_launch);window.watch_ollama()
     QTimer.singleShot(2500,window.auto_whisper)
     QTimer.singleShot(3000,window.auto_knowledge)
-    QTimer.singleShot(5000,window.start_telemetry_on_launch)
+    QTimer.singleShot(5000,window.start_telemetry_on_launch);QTimer.singleShot(5500,window.reactions.start)
     QTimer.singleShot(2000,window.show_last_night);QTimer.singleShot(2500,window.show_calendar)
     QTimer.singleShot(6000,window.sticks_tick);window.sticks_timer.start()
     code=app.exec();lock.unlock();return code
