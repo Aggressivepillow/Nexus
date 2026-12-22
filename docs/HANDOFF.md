@@ -5,6 +5,12 @@ conversations. [`CLAUDE.md`](../CLAUDE.md) holds the rules; this file holds the 
 
 ## Where things stand
 
+- **0.9.15** (branch claude/ollama-notice). `stop_talking.py`: while Nexus speaks in always-listening co-pilot mode, a second microphone stream
+  looks only for "stop talking" and similar (`Window.stop_tick`, setting `voice_stop`); it calls `interrupt_voice_reply`, so later warnings and a pending
+  action are untouched. It shares the Whisper model through `Transcriber.lock`. `ollama_watch.py`: banner, one spoken line and a **Start Ollama** button when
+  Ollama does not answer; `start()` runs only from that button. Tested with fakes only.
+- **Play-test 2026-12-22 on 0.9.11:** "Hull 6 percent. Get out of there." was spoken; the proximity light lit without a voice (fixed in 0.9.14, below); the owner finds
+  the callouts flat (separate work on voice emotion). Ollama was not running after the update, which only the self-test said.
 - **0.9.14** (PR #79) is the build with PRs #78 (security and reliability), #79 (displays that follow the situation), #80 (stealth answers)
   and #81 (answer check). None of it is live-tested.
 - **Silent proximity, pull-up and "shields down" callouts (play-test 2026-12-22, ships in 0.9.14).** The game leaves a false flag or a

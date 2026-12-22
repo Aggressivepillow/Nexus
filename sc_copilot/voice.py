@@ -3,6 +3,7 @@ import base64
 import json
 import os
 import sys
+import threading
 import wave
 import io
 from pathlib import Path
@@ -91,9 +92,11 @@ def model_audio(pcm):
 
 class Transcriber:
     def __init__(self):
-        self.model = None; self.path = None; self.threads = None
+        self.model = None; self.path = None; self.threads = None; self.lock = threading.RLock()   # the stop listener shares it
         self.last_warnings=('no recognition diagnostics',)
     def transcribe(self, pcm, model_path, *, cpu_threads=2, vocabulary=()):
+        with self.lock:return self._transcribe(pcm, model_path, cpu_threads=cpu_threads, vocabulary=vocabulary)
+    def _transcribe(self, pcm, model_path, *, cpu_threads=2, vocabulary=()):
         self.last_warnings=('no recognition diagnostics',)
         if type(cpu_threads) is not int or not 1<=cpu_threads<=4:raise ValueError('Voice thread limit must be 1–4.')
         if len(pcm) < RATE: return ''  # less than half a second
@@ -126,8 +129,9 @@ class Transcriber:
         return ' '.join(parts)[:4000]
 
     def transcribe_review(self,pcm,model_path,*,cpu_threads=2,vocabulary=()):
-        text=self.transcribe(pcm,model_path,cpu_threads=cpu_threads,vocabulary=vocabulary)
-        return json.dumps({'text':text,'warnings':list(self.last_warnings)},ensure_ascii=True)
+        with self.lock:
+            text=self.transcribe(pcm,model_path,cpu_threads=cpu_threads,vocabulary=vocabulary)
+            return json.dumps({'text':text,'warnings':list(self.last_warnings)},ensure_ascii=True)
 
 # Static script, never concatenate user/model content into PowerShell code.
 SPEAK_SCRIPT = r'''
