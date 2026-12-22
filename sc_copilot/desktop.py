@@ -2052,7 +2052,7 @@ class Window(QWidget):
         boxes=(self.speak_replies,self.speak_alerts,self.tray_wake,self.followup_voice)
         if on:
             if self.copilot_saved is None and not getattr(self,'copilot_auto',False) and QMessageBox.question(self,'Turn on co-pilot mode?',
-                'Co-pilot mode listens for commands (always, or after your wake phrase: Settings > Voice), speaks replies and alerts, and keeps listening '
+                'Co-pilot mode listens for commands (always, or after your wake phrase: Settings > Listening), speaks replies and alerts, and keeps listening '
                 'until you turn it off. Audio is not saved. Game actions you ask for run at once; self-destruct, eject and jettison always need "confirm action". Continue?')!=QMessageBox.StandardButton.Yes:
                 self.copilot_button.blockSignals(True);self.copilot_button.setChecked(False);self.copilot_button.blockSignals(False)
                 if getattr(self,'copilot_tray_action',None) is not None:self.copilot_tray_action.setChecked(False)
@@ -2064,7 +2064,7 @@ class Window(QWidget):
             finally:self.copilot_enabling=False
             self.copilot_timer.start();self.copilot_tick()
             self.warm_voice();self.warm_model()
-            missing=[] if self.whisper_path.text().strip() else ['select a Whisper model folder in Settings > Voice for voice commands']
+            missing=[] if self.whisper_path.text().strip() else ['select a Whisper model folder in Settings > Listening for voice commands']
             if self.tray is None:missing.append('the system tray is unavailable, so only typed questions work')
             self.output.appendPlainText('Co-pilot mode on. Try: "status report", "how is my fuel", "where am I", "turn on the lights", '
                                         '"what should I do next", "tell me a rumor", "session recap".'+(' To finish setup: '+'; '.join(missing)+'.' if missing else ''))
@@ -2081,7 +2081,7 @@ class Window(QWidget):
         self.copilot_auto=True
         try:self.copilot_button.setChecked(True)
         finally:self.copilot_auto=False
-        self.output.appendPlainText('Co-pilot mode started automatically. Turn this off in Settings > Voice.')
+        self.output.appendPlainText('Co-pilot mode started automatically. Turn this off in Settings > Alerts.')
         return True
 
     def copilot_tick(self):
@@ -3501,7 +3501,7 @@ class Window(QWidget):
         if self.closing:return
         if text.startswith('WHISPER_OK '):self.use_downloaded_whisper(text[len('WHISPER_OK '):])
         else:
-            self.settings_message(text[:300]);self.output.appendPlainText(text[:300]+' Try Settings > Voice > Download Whisper model.')
+            self.settings_message(text[:300]);self.output.appendPlainText(text[:300]+' Try Settings > Listening > Download Whisper model.')
     def use_downloaded_whisper(self,path):
         """Select the model and save only whisper_path, so other unsaved edits in Settings stay drafts."""
         if self.whisper_path.text().strip():return
@@ -5396,7 +5396,7 @@ def main():
     marker=DATA/'setup-seen'
     if not marker.exists():
         QMessageBox.information(window,'Welcome — first-run checklist',
-            '1. The knowledge base downloads from the Star Citizen Wiki in the background (about 5–10 minutes) and updates when Nexus opens; turn that off in the Knowledge tab.\n2. Install Ollama from ollama.com, then use Settings > Local AI > Set up local AI (or select Offline in Settings).\n3. Optional voice: select a complete local Whisper model folder.\n4. Optional background voice: review Settings > Voice. Live game integrations are blocked.\nCo-pilot mode (wake phrase listening, spoken replies and alerts) starts when Nexus opens; turn it off in Settings > Voice. If no Whisper folder is set, the base.en voice model (145 MB) downloads from Hugging Face; turn that off in Settings > Voice. No audio is saved and no cloud AI is used.')
+            '1. The knowledge base downloads from the Star Citizen Wiki in the background (about 5–10 minutes) and updates when Nexus opens; turn that off in the Knowledge tab.\n2. Install Ollama from ollama.com, then use Settings > Local AI > Set up local AI (or select Offline in Settings).\n3. Optional voice: select a complete local Whisper model folder.\n4. Optional background voice: review Settings > Listening. Live game integrations are blocked.\nCo-pilot mode (wake phrase listening, spoken replies and alerts) starts when Nexus opens; turn it off in Settings > Alerts. If no Whisper folder is set, the base.en voice model (145 MB) downloads from Hugging Face; turn that off in Settings > Listening. No audio is saved and no cloud AI is used.')
         window.show_setup()
         try:marker.write_text(VERSION,encoding='utf-8')
         except OSError:pass

@@ -8,7 +8,7 @@ One small JSON file in the data folder on this PC. No network and no model: only
 The microphone hears the whole room, so speech gets stricter rules than typing: uncertain recognition never saves, a
 "remember" that isn't clearly the player talking about themselves or to Nexus by name is asked back first, a purchase or ship
 is kept only when it is in the records, and every fact saved is said out loud so "forget that" can undo it. Private mode saves, uses and
-reads nothing, but can still delete. Settings > General > What Nexus remembers lists, edits and deletes everything.
+reads nothing, but can still delete. Settings > Memory > What Nexus remembers lists, edits and deletes everything.
 """
 import datetime
 import json

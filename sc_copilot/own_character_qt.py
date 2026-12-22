@@ -1,4 +1,4 @@
-"""Settings > General > Write your own character. Rules, storage and prompt text are in own_character.py."""
+"""Settings > Character > Write your own character. Rules, storage and prompt text are in own_character.py."""
 import sqlite3
 
 from PySide6.QtCore import Signal

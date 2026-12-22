@@ -244,6 +244,7 @@ class SettingsPages(QWidget):
         """Icons only when the window is too narrow for the words."""
         line=self.fontMetrics().averageCharWidth();self.narrow=self.width()<line*85
         for item in self.menu.items:item.narrow=self.narrow;item.setToolTip(item.title if self.narrow else '');item.updateGeometry()
+        if self.narrow and self.search.text():self.search.clear()   # Or the pages would stay filtered with no box to clear.
         self.search.setVisible(not self.narrow);widest=max((item.sizeHint().width() for item in self.menu.items),default=0)
         self.side.setFixedWidth(widest+26 if self.narrow else max(widest+44,line*24))
     def resizeEvent(self,event):super().resizeEvent(event);self.fit()
