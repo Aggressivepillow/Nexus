@@ -119,7 +119,7 @@ What you can say or type:
 
 **Banter, jokes and your home.** Say "tell me a joke" any time for an original Star Citizen joke, in the pack's style. Settings > Character > **Banter and jokes**: Sometimes (default) adds a funny remark after about one in four actions and lets the AI add the odd joke; Lots makes that about one in two and more playful; Off keeps Nexus serious (jokes still work when you ask). Chief, Rook and Netrunner are the sarcastic ones; Nexus and Wingman are dry; Ghost and Hikari are kind. There are hidden replies to find (try asking Nexus if it is alive, how it is, what its name is, to tell you a secret, or to flip a coin), and each pack answers many of them in its own way, with its own jokes and backstory. **Hear this pack** plays a different greeting each time you press it. Humour never replaces a fact, a number or a warning, and there are no jokes around ejecting or self-destruct. Say "my home is Area18" (or fill in Settings > Character > **Home location**) and Nexus remembers it: "where is home" and "take me home" answer with it, and the AI knows it too. "Forget my home" clears it; private mode does not save it. Nexus can't plot the route for you.
 
-**Pronunciations.** If Nexus says a ship, place or other name wrongly, open Settings > Voice > **Pronunciations**. Write one name per line as `Name = how it sounds`, with hyphens between syllables and the stressed syllable in capitals, for example `Quantanium = kwon-TAY-nee-um`. Put the cursor on the line and click **Hear this line** to save and hear it. Your lines win over the built-in list and work with every voice: Kokoro turns the spelling into its own phonemes, while Piper and the Windows voice read the spelling instead. Advanced: Kokoro phonemes between slashes (`Pyro = /pˈIɹO/`) work with Kokoro only. The list is `pronunciations.txt` in the Nexus data folder; bad lines are pointed out and nothing is saved until they are fixed. Tested in CI and the Linux container only, not yet by ear on Windows.
+**Pronunciations.** If Nexus says a ship, place or other name wrongly, open Settings > Star Citizen > **How names are said**. Write one name per line as `Name = how it sounds`, with hyphens between syllables and the stressed syllable in capitals, for example `Quantanium = kwon-TAY-nee-um`. Put the cursor on the line and click **Hear this line** to save and hear it. Your lines win over the built-in list and work with every voice: Kokoro turns the spelling into its own phonemes, while Piper and the Windows voice read the spelling instead. Advanced: Kokoro phonemes between slashes (`Pyro = /pˈIɹO/`) work with Kokoro only. The list is `pronunciations.txt` in the Nexus data folder; bad lines are pointed out and nothing is saved until they are fixed. Tested in CI and the Linux container only, not yet by ear on Windows.
 
 **Faster typed answers.** Typed AI answers now appear word by word as the AI writes them; when the answer is complete the draft is replaced by the checked version (citations, sources and any Unverified note). With **Speak replies** on and Kokoro downloaded, Nexus starts speaking the first sentence while the rest is still being written. Nexus also loads the model with the same context size it answers with: on the owner's PC (qwen2.5:14b, Light) a mismatch made Ollama reload the model for about 10 seconds, which was most of the 14-second answer. Tested in automated tests and with a timing script against the owner's Ollama; not yet tested in a live game session.
 
@@ -847,6 +847,27 @@ vocabulary name or edit corrections and voice profiles, and comes back by itself
 checks run while Nexus only waits for you to speak. They still wait while you talk, during a fight, while an action needs
 confirming, and while the window is hidden.
 
+## Your keys, your devices and your words
+
+These are the smaller settings that came with the new Settings pages. Each one is saved as you change it. They are tested automatically
+and in pictures of the window, but not yet by hand on Windows, with a real microphone or beside the game.
+
+- **Talk key and stop key** (Settings > Listening): pick any F key except F12, or a combination with Ctrl or Alt. Plain letters, digits and arrows are
+  refused because the game needs them. The talk key can be held, or pressed once to start and once to stop. The stop key makes Nexus stop talking.
+- **Microphone sensitivity** (Settings > Listening): Normal is how Nexus worked before. Higher hears a softer voice and more noise, lower ignores more noise.
+- **Longest sentence** (Settings > Listening): 5 to 25 seconds, 12 to begin with. Always listening answers after that long even if you are still talking.
+- **Also stop talking when I say** (Settings > Listening): your own phrases, for example "zip it". They work only as a whole sentence.
+- **Audio devices**: your microphone and speaker with a test for each. Nexus remembers them by name and tells you when one is missing. The microphone test
+  records three seconds, says how loud it was and throws the sound away. The Windows voice always uses the Windows default speaker.
+- **Star Citizen**: the game folder Nexus found, a button to choose another, the reaction and game log switches, and **Names I should recognise when you
+  speak**. Up to 20 names are given to speech recognition as hints. That helps with unusual names and does not guarantee them.
+- **A short line when an answer takes a while** (Settings > Alerts): after about four seconds Nexus says something like "One moment." It needs the Kokoro voice.
+- **Answer size and speed** (Settings > Local AI): shows how many tokens the model read and wrote, and how fast, under each AI answer.
+- **Copy and Clear** appear in the corner of the chat when the mouse is over it, and in its right-click menu. Clear empties the screen, not what Nexus remembers.
+- **Hide my callsign, home and folders on screen** (Settings > Display): for streaming. It covers the chat, the results box and those settings fields. It does not
+  cover other tabs, small status lines or windows that open on their own, Nexus can still say your callsign aloud, and it can't hide anything the game shows.
+- **What is new**: after an update the chat shows what changed, once. Settings > Display turns that off or shows it again.
+
 ## Reactions
 
 Nexus speaks up when something happens: a contract accepted, finished or failed, an armistice zone, a new jurisdiction, CrimeStat,
@@ -854,13 +875,13 @@ a fine, an injury, a hangar that is ready, money coming in or going out, the end
 lose. The first sentence always states the fact. If your local AI model is already loaded, Nexus may add one short remark in the
 personality you chose. It stays quiet about small things in a fight and leaves about 20 seconds between comments.
 
-- Turn it off with Operations > **Reactions**, or say "stop commenting" and "start commenting". Danger callouts are separate.
+- Turn it off with Settings > Star Citizen > **Reactions**, or say "stop commenting" and "start commenting". Danger callouts are separate.
 - Contracts, fines, injuries, hangar calls, jurisdictions and destroyed ships come from Star Citizen's `Game.log`, and are only noticed
-  while Operations > **Read the game log live** is ticked. It is on by default. CIG has not approved it: the license
+  while Settings > Star Citizen > **Read the game log live** is on. It is on by default. CIG has not approved it: the license
   agreement bars unauthorized software that "collects information from or through the Game", and any penalty would land on your account.
-  Untick it if you don't want that risk. Nexus finds the file by itself, only reads it, and saves nothing from it except your kill count.
+  Switch it off if you don't want that risk. Nexus finds the file by itself, only reads it, and saves nothing from it except your kill count.
 - Without the log, Nexus still comments on armistice zones, CrimeStat, money, arrivals, ships you board, food and water.
-- If the game is not found, choose its LIVE folder under StarStrings. The log must be in English.
+- If the game is not found, choose its LIVE folder at the top of that page. The log must be in English.
 - Trades are noticed as money leaving or entering your wallet, not by what was bought or sold.
 
 ## Combat coach

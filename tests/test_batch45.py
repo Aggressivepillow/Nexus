@@ -63,5 +63,5 @@ class Batch45Tests(unittest.TestCase):
         msg=answer('/briefing',kb,None,'Log: readable; build ID: 67890')
         self.assertIn('player-declared',msg); self.assertIn('differs',msg); self.assertIn('Verify stock',msg)
     def test_hold_key_non_windows(self):
-        from sc_copilot.hotkey import hold_key_down
-        with patch('sc_copilot.hotkey.sys.platform','linux'):self.assertFalse(hold_key_down())
+        from sc_copilot.hotkey import GlobalKey
+        with patch('sc_copilot.hotkey.sys.platform','linux'):self.assertFalse(GlobalKey().held())
