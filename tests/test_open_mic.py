@@ -142,6 +142,30 @@ class OpenMicWindowTests(unittest.TestCase):
         with patch('sc_copilot.editor_qt.LoadoutEditor') as editor:w.open_loadout_editor()
         editor.assert_not_called()
 
+    def test_training_and_vocabulary_work_while_copilot_waits_for_speech(self):
+        w=self.w;w.arm_open_listen();self.assertTrue(w.voice_profile_idle())
+        def ask(*_a,**_k):
+            self.assertIsNone(w.recorder.stream);w.conversation_tick();w.copilot_tick();self.assertIsNone(w.recorder.stream)   # paused while the dialog is open
+            return 'Gladius',True
+        with patch.object(self.desktop.QInputDialog,'getText',side_effect=ask) as text,patch.object(w,'run_job') as job:
+            w.add_voice_vocabulary();job.assert_called_once()
+            with patch.object(self.desktop.QInputDialog,'getItem',return_value=('Gladius',True)):job.call_args.args[1]('["Gladius"]')
+        text.assert_called_once();self.assertIn('Gladius',w.voice_terms);w.voice_terms.clear();self.assertEqual(w.listening_hold,0)
+        w.conversation_tick();self.assertTrue(w.open_listening_only())                                          # listening resumes
+        w.start_voice_training();self.assertIsNotNone(w.training_reference);self.assertTrue(w.capturing())
+        self.assertFalse(w.voice_profile_idle());w.copilot_tick();self.assertIsNotNone(w.training_reference)       # co-pilot mode leaves the trial alone
+        w.cancel_voice_training();self.assertIsNone(w.training_reference)
+
+    def test_scheduled_checks_run_while_copilot_waits_but_not_in_a_fight(self):
+        w=self.w;w.arm_open_listen();w.live_worker=object()
+        try:
+            with patch.object(w,'isVisible',return_value=True):
+                self.assertFalse(w.idle_for_maintenance());self.assertTrue(w.idle_for_checks())
+                w.coach.tracker.update({'ship_class':'AEGS_Gladius','warning_hit':'ANNUNCIATOR_STATE_MAJOR_ON'},1);self.assertFalse(w.idle_for_checks())
+                w.coach.tracker.reset();self.assertTrue(w.idle_for_checks())
+                w.recorder.endpointer.feed(quiet(1000)+tone(1200));self.assertFalse(w.idle_for_checks())
+        finally:w.live_worker=None
+
     def test_quiet_cycle_is_not_transcribed(self):
         w=self.w
         w.arm_open_listen();w.recorder.pcm=quiet(15000);w.recorder.endpointer.feed(w.recorder.pcm)

@@ -90,6 +90,7 @@ ENTRIES = (
     Entry('Clear operational lessons', '/lessons-clear', 'confirm', 'Crew & player records', 'Changes local records'),
     Entry('Add journal note', '/journal-add', 'Your note', 'Crew & player records', 'Changes local records'),
     Entry('Generation combination search', '/generation-plan', 'Gladius | 18 | 40', 'Engineering & outfitting', 'Local advisor'),
+    Entry('Dogfighting basics', '/dogfight', 'vector', 'Combat & weapons', 'Local advisor'),
     Entry('Training topic', '/training', 'pvp', 'Combat & weapons', 'Local advisor'),
     Entry('Ship practice guide', '/train-ship', 'Gladius', 'Combat & weapons', 'Local advisor'),
     Entry('Save keybind reference', '/keybind-set', 'Lights | Your key', 'Crew & player records', 'Changes local records'),

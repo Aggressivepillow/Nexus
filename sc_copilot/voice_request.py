@@ -13,6 +13,7 @@ QUESTION=re.compile(r"^(?:(?:what|which|where|when|why|how|is|are|does|do|can|co
                     r"|(?:what|where|when|why|how|who)(?:'?s|'?re|'?d|'?ll)\s|(?:isn|aren|doesn|don|can|couldn|shouldn|wouldn)'t\s(?!worry|bother|do|tell|forget))")
 TELL=re.compile(r"^(?:tell (?:me|us) (?:about|the|more|what|which|where|when|why|how|who|if|something)\b|explain |describe |talk to me about "
                 r"|(?:i want|i'd like|i would like|i wanna|i need) to know\b|(?:the |any |some )?(?:lore|history|backstory|background|info|information) (?:on|of|about|behind|for) "
+                r"|teach me |(?:give me |any |got any |i need |i want )?(?:some |more )?(?:combat|dog ?fight(?:ing)?|fighting) (?:tips|advice|help|basics|lessons?|coaching)\b"
                 r"|(?:give me|read me|got any) (?:the |some |any )?(?:lore|history|backstory|background|info|information|details)\b)")
 
 IDLE=re.compile(r"^(?:who (?:cares|knows|asked)|so what|can't (?:believe|wait|complain)|how about (?:that|no))\b")

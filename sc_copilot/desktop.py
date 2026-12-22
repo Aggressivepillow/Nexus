@@ -1,5 +1,7 @@
+import functools
 import sys
 import time
+from contextlib import contextmanager
 import threading
 import sqlite3
 from PySide6.QtCore import QObject, QThread, Signal, Slot, QTimer, QProcess, Qt, QSettings, QUrl
@@ -198,6 +200,14 @@ class Watcher(QThread):
     def __init__(self,*args,**kwargs):
         raise PermissionError('Live game log monitoring is not authorized in this build.')
 
+def listening_paused(method):
+    """Run a voice dialog with co-pilot listening paused (Window.hold_listening)."""
+    @functools.wraps(method)
+    def run(self):   # no extra arguments, so a button's clicked(bool) is not passed on
+        with self.hold_listening():return method(self)
+    return run
+
+
 class Window(QWidget):
     def __init__(self):
         super().__init__()
@@ -240,6 +250,8 @@ class Window(QWidget):
         from .terrain_watch import TerrainWatch
         from .combat_watch import Speaker
         self.terrain_watch=TerrainWatch();self.combat_speaker=Speaker()
+        from .combat_coach import Coach
+        self.coach=Coach()
         self.terrain_timer=QTimer(self);self.terrain_timer.setInterval(250);self.terrain_timer.timeout.connect(self.terrain_tick)
         self.worker = None;self.job_label=None;self.queued_question=None
         from .resource_monitor import SessionMonitor
@@ -314,7 +326,7 @@ class Window(QWidget):
         self.copilot_button=QPushButton('Co-pilot mode');self.copilot_button.setCheckable(True)
         self.copilot_button.setToolTip('Hands-free: always listening (or wake word), spoken replies and spoken alerts together. Game actions you ask for run at once; self-destruct, eject and jettison always need "confirm action".')
         self.copilot_button.toggled.connect(self.set_copilot_mode);glance_row.addWidget(self.copilot_button);glance_row.addStretch(1)
-        self.open_floor=None;self.voice_note=('',0.0);self.not_listening='';self.copilot_saved=None;self.copilot_timer=QTimer(self);self.copilot_timer.setInterval(30000);self.copilot_timer.timeout.connect(self.copilot_tick)
+        self.open_floor=None;self.voice_note=('',0.0);self.not_listening='';self.copilot_saved=None;self.listening_hold=0;self.copilot_timer=QTimer(self);self.copilot_timer.setInterval(30000);self.copilot_timer.timeout.connect(self.copilot_tick)
         # Owner request 2026-12-20: the live displays are built into the Command deck; Ctrl+L or "Pop out" opens them
         # in their own window. Play-test and Report bug moved to the Diagnostics tab (Ctrl+Shift+B still works).
         self.live_displays_shortcut=QShortcut(QKeySequence('Ctrl+L'),self);self.live_displays_shortcut.activated.connect(self.open_live_displays)
@@ -466,6 +478,7 @@ class Window(QWidget):
         self.engineering_alerts=QCheckBox('Experimental engineering warning alerts (session only)');self.engineering_alerts.setChecked(False);ol.addWidget(self.engineering_alerts)
         self.survival_alerts=QCheckBox('Experimental atmosphere warning alerts (session only)');self.survival_alerts.setChecked(False);ol.addWidget(self.survival_alerts)
         self.combat_alerts=QCheckBox('Combat watch: spoken missile, shield, hull and cooling callouts, power advice, after-action');self.combat_alerts.setChecked(settings['combat_callouts']);self.combat_alerts.toggled.connect(self.set_combat_callouts);ol.addWidget(self.combat_alerts)
+        self.combat_coach=QCheckBox('Combat coach: short spoken dogfighting tips for new pilots, during and after a fight');self.combat_coach.setChecked(settings['combat_coach']);self.combat_coach.toggled.connect(self.set_combat_coach);ol.addWidget(self.combat_coach)
         self.travel_alerts=QCheckBox('Travel watch: quantum fuel per jump and range, armistice and CrimeStat changes, your threat reports on arrival (session only)');self.travel_alerts.setChecked(False);ol.addWidget(self.travel_alerts)
         ol.section('Seat and gameplay events',ResponsiveActions())
         self.gameplay_events=QCheckBox('Track seat and gameplay events for this session');self.gameplay_events.setChecked(False);ol.addWidget(self.gameplay_events)
@@ -1049,7 +1062,7 @@ class Window(QWidget):
         QDesktopServices.openUrl(QUrl(RELEASE_PAGE))
 
     def release_tick(self):
-        if not self.release_optin.isChecked() or not self.idle_for_maintenance():return
+        if not self.release_optin.isChecked() or not self.idle_for_checks():return
         try:due=int(self.release_settings.value('due',0))
         except (TypeError,ValueError):due=0
         now=int(time.time())
@@ -1959,7 +1972,7 @@ class Window(QWidget):
         return True
 
     def copilot_tick(self):
-        if self.copilot_saved is None or self.closing or self.background_wake_active():return
+        if self.copilot_saved is None or self.closing or self.background_wake_active() or self.listening_hold or self.wake_trial is not None:return
         self.start_background_conversation()
 
     def voice_lines(self):
@@ -2023,6 +2036,11 @@ class Window(QWidget):
     def tip_command(self,text):
         """"stop suggesting that", "resume tips" and "forget my reputation". Reply text, or None for other text."""
         from .conversation import tip_request
+        from .combat_coach import switch
+        coach=switch(text)
+        if coach is not None:
+            self.combat_coach.setChecked(coach)
+            return "Combat coach is on. I'll give you a short tip now and then in a fight." if coach else 'Combat coach is off.'+(' You still get the danger callouts.' if self.combat_alerts.isChecked() else '')
         request=tip_request(text)
         if request=='stop':
             kind,reply=self.anticipator.mute_last(time.monotonic())
@@ -2314,11 +2332,32 @@ class Window(QWidget):
 
     def set_combat_callouts(self,on):
         """Remember the choice right away and apply it to the running telemetry session."""
+        self.live_state.set_combat(on);self.remember_choice('combat_callouts',on)
+
+    def set_combat_coach(self,on):
+        from .combat_coach import Coach
+        self.coach=Coach();self.remember_choice('combat_coach',on)
+
+    def remember_choice(self,key,on):
         from .settings import load,save
-        self.live_state.set_combat(on)
         try:
-            current=load(self.settings_path);current['combat_callouts']=on;save(self.settings_path,current)
-        except OSError as exc:self.output.appendPlainText('Could not save the combat watch choice ('+type(exc).__name__+').')
+            current=load(self.settings_path);current[key]=on;save(self.settings_path,current)
+        except OSError as exc:self.output.appendPlainText('Could not save that choice ('+type(exc).__name__+').')
+
+    def coach_tick(self):
+        """A dogfighting tip when nobody is talking and no combat callout was just given. Safety callouts always go first."""
+        if self.closing or not self.combat_coach.isChecked():return
+        now=time.monotonic();_,values,fresh=self.live_state.snapshot()
+        spoken=self.speak_alerts.isChecked()
+        busy=(self.capturing() or self.voice_worker is not None or self.action_gate.pending is not None or bool(self.combat_speaker.waiting)
+              or self.combat_speaker.last is not None and now-self.combat_speaker.last<self.combat_speaker.GAP or self.talking())
+        tip=self.coach.update(values if fresh else {},now,quiet=not (spoken and busy))
+        if tip is None:return
+        self.output.appendPlainText('Combat coach: '+tip)
+        if spoken:self.speak(tip)
+
+    def talking(self):
+        return self.speech.state()!=QProcess.ProcessState.NotRunning or bool(self.neural and self.neural.active or self.kokoro is not None and self.kokoro.active)
 
     def combat_tick(self):
         """Show new combat notices and say the most serious fresh one. True when one was spoken."""
@@ -2326,8 +2365,7 @@ class Window(QWidget):
         for _,message in notices:self.output.appendPlainText('Combat watch: '+message)
         self.combat_speaker.add(notices,now)
         if self.closing or not self.speak_alerts.isChecked() or self.capturing() or self.voice_worker is not None or self.action_gate.pending is not None:return False
-        talking=self.speech.state()!=QProcess.ProcessState.NotRunning or bool(self.neural and self.neural.active or self.kokoro is not None and self.kokoro.active)
-        message=self.combat_speaker.next(now,talking=talking)
+        message=self.combat_speaker.next(now,talking=self.talking())
         if message is None:return False
         self.speak(message);return True
 
@@ -2336,7 +2374,7 @@ class Window(QWidget):
         because three seconds later they are useless; they never cut into the player's own words."""
         _,values,fresh=self.live_state.snapshot()
         message=self.terrain_watch.update(values if fresh else {},time.monotonic())
-        if message is None and not self.closing:self.combat_tick()
+        if message is None and not self.closing and not self.combat_tick():self.coach_tick()
         if message is None or self.closing:return
         self.output.appendPlainText('Flight warning: '+message)
         window=getattr(self,'flight_watch',None)
@@ -2861,9 +2899,8 @@ class Window(QWidget):
         else:self.patch_timer.stop()
     def scheduled_patch_check(self):
         if self.closing:return
-        if not self.patch_schedule.isChecked() or time.monotonic()<self.next_patch_check or not self.idle_for_maintenance():return
+        if not self.patch_schedule.isChecked() or time.monotonic()<self.next_patch_check or not self.idle_for_checks():return
         if self.worker is not None:return
-        if self.wake_armed or self.recorder.stream is not None or (self.voice_worker and self.voice_worker.isRunning()):return
         self.next_patch_check=time.monotonic()+self.patch_interval.value()*3600
         self.discover_patch()
     def rollback_knowledge(self):
@@ -3116,7 +3153,7 @@ class Window(QWidget):
             validate_configuration(self.gpu_adapter.text().strip(),self.gpu_bound.isChecked(),self.resource_fields['vram_total'].value(),self.resource_fields['vram_reserve'].value())
             from .game_input_policy import validate_mappings
             command_keys=validate_mappings({phrase:field.text() for phrase,field in self.voice_command_keys.items()},strict=True)
-            save(self.settings_path,dict(ai_gpu_default_applied=True,voice_command_keys=command_keys,model=self.model.text().strip(),whisper_path=self.whisper_path.text().strip(),voice=self.voice.text().strip(),wake_phrase=self.wake_phrase.text().strip(),wake_copilot_applied=True,listen_mode=self.listen_mode.currentData() or 'always',telemetry_on_launch=self.telemetry_launch.isChecked(),rate=self.rate.value(),volume=self.volume.value(),speak_replies=self.speak_replies.isChecked(),speak_alerts=self.speak_alerts.isChecked(),combat_callouts=self.combat_alerts.isChecked(),proactive_level=self.proactive_level.currentData(),proactive_muted=sorted(self.anticipator.muted),copilot_on_launch=self.copilot_on_launch.isChecked(),action_confirm=self.action_confirm.currentData(),whisper_auto_download=self.whisper_auto.isChecked(),alerts=self.alerts.isChecked(),overlay_opacity=self.legacy_overlay_opacity,ui_font_size=self.ui_font_size.value(),piper_executable=self.piper_executable.text(),piper_model=self.piper_model.text(),kokoro_enabled=self.kokoro_enabled.isChecked(),kokoro_voice=self.kokoro_voice.currentData() or 'nexus_signature',kokoro_emma_applied=True,kokoro_signature_applied=True,comms_effect=self.comms_effect.currentData() or 'off',comms_off_applied=True,endpoint_ms=self.endpoint_value(),**{'piper_'+name:field.text() for name,field in self.piper_personas.items()}))
+            save(self.settings_path,dict(ai_gpu_default_applied=True,voice_command_keys=command_keys,model=self.model.text().strip(),whisper_path=self.whisper_path.text().strip(),voice=self.voice.text().strip(),wake_phrase=self.wake_phrase.text().strip(),wake_copilot_applied=True,listen_mode=self.listen_mode.currentData() or 'always',telemetry_on_launch=self.telemetry_launch.isChecked(),rate=self.rate.value(),volume=self.volume.value(),speak_replies=self.speak_replies.isChecked(),speak_alerts=self.speak_alerts.isChecked(),combat_callouts=self.combat_alerts.isChecked(),combat_coach=self.combat_coach.isChecked(),proactive_level=self.proactive_level.currentData(),proactive_muted=sorted(self.anticipator.muted),copilot_on_launch=self.copilot_on_launch.isChecked(),action_confirm=self.action_confirm.currentData(),whisper_auto_download=self.whisper_auto.isChecked(),alerts=self.alerts.isChecked(),overlay_opacity=self.legacy_overlay_opacity,ui_font_size=self.ui_font_size.value(),piper_executable=self.piper_executable.text(),piper_model=self.piper_model.text(),kokoro_enabled=self.kokoro_enabled.isChecked(),kokoro_voice=self.kokoro_voice.currentData() or 'nexus_signature',kokoro_emma_applied=True,kokoro_signature_applied=True,comms_effect=self.comms_effect.currentData() or 'off',comms_off_applied=True,endpoint_ms=self.endpoint_value(),**{'piper_'+name:field.text() for name,field in self.piper_personas.items()}))
             preferences(self.kb,'callsign',self.callsign.text().strip());preferences(self.kb,'pack',self.pack.currentData() or 'custom')
             preferences(self.kb,'home',self.home_location.text().strip());preferences(self.kb,'banter',self.banter.currentData() or 'some')
             preferences(self.kb,'persona',self.persona.currentText()); preferences(self.kb,'performance',self.performance.currentText()); preferences(self.kb,'tools','on' if self.model_tools.isChecked() else 'off'); preferences(self.kb,'memory','on' if self.older_memory.isChecked() else 'off')
@@ -3354,6 +3391,7 @@ class Window(QWidget):
         except Exception as exc:self.voice_status.setText('Audio output enumeration failed: '+type(exc).__name__)
     def check_voice_configuration(self):
         from .voice_diagnostics import report
+        if self.wake_listening_only():self.stop_wake()   # co-pilot mode opens it again afterwards
         if not self.voice_profile_idle() or self.wake_armed or self.wake.state()!=QProcess.ProcessState.NotRunning or self.speech.state()!=QProcess.ProcessState.NotRunning or (self.neural and self.neural.active or self.kokoro is not None and self.kokoro.active):
             self.voice_status.setText('Stop voice capture, wake, playback and active operations before checking configuration.');return
         args=dict(device=self.mic.currentData(),whisper=self.whisper_path.text().strip(),phrase=self.wake_phrase.text(),neural=self.neural_enabled.isChecked(),executable=self.piper_executable.text().strip(),voices={'piper_model':self.piper_model.text(),**{'piper_'+name:field.text() for name,field in self.piper_personas.items()}},persona=self.persona.currentText(),volume=self.volume.value())
@@ -3460,6 +3498,7 @@ class Window(QWidget):
             self.conversation_deadline=self.background_wake_deadline
         if (not self.isVisible() and not self.background_wake_active()) or time.monotonic()+60>self.conversation_deadline:
             self.disarm_conversation();return
+        if self.listening_hold:return   # a voice training or vocabulary dialog is open
         if self.wake_armed or self.recorder.stream is not None or self.voice_worker is not None or self.worker is not None or self.question.text().strip() or self.speech.state()!=QProcess.ProcessState.NotRunning or (self.neural and self.neural.active or self.kokoro is not None and self.kokoro.active) or self.dialogue_queue:
             self.show_not_listening();return
         self.not_listening=''
@@ -3488,7 +3527,8 @@ class Window(QWidget):
         if self.wake_armed or self.recorder.stream is not None or self.voice_worker is not None:return
         self.stop_speech();self.dialogue_queue=[('balanced','Pilot: Confirm ready for departure.'),('military','Gunner: Station check complete in this demonstration.'),('balanced','Pilot: Acknowledged. Verify actual crew readiness in game.')];self.dialogue_deadline=time.monotonic()+180;self.dialogue_timer.start();self.dialogue_tick()
     def start_crew_briefing(self):
-        if not self.isVisible() or self.worker is not None or self.wake_armed or self.recorder.stream is not None or self.voice_worker is not None or self.question.text().strip() or self.conversation_deadline>time.monotonic() or self.speech.state()!=QProcess.ProcessState.NotRunning or (self.neural and self.neural.active or self.kokoro is not None and self.kokoro.active) or self.dialogue_queue:
+        if self.wake_listening_only():self.stop_wake()
+        if not self.isVisible() or self.worker is not None or self.wake_armed or self.recorder.stream is not None or self.voice_worker is not None or self.question.text().strip() or self.conversation_busy() or self.speech.state()!=QProcess.ProcessState.NotRunning or (self.neural and self.neural.active or self.kokoro is not None and self.kokoro.active) or self.dialogue_queue:
             self.voice_status.setText('Finish active conversation, draft or audio before starting a crew briefing.');return
         from .fleet_tools import crew_briefing
         try:lines=crew_briefing(self.kb)
@@ -3607,12 +3647,15 @@ class Window(QWidget):
     def toggle_recording(self):
         if self.recorder.stream is not None:self.finish_recording()
         else:self.begin_recording()
+    @listening_paused
     def add_voice_vocabulary(self):
-        if self.worker is not None or self.voice_worker is not None or self.recorder.stream is not None:return
+        if not self.voice_profile_idle():self.vocabulary_status.setText('Another operation is active; try again when it finishes.');return
         query,ok=QInputDialog.getText(self,'Local vocabulary','Search a ship, location or equipment name:')
         if not ok:return
         from .voice_vocabulary import candidates
         def choose(result):
+            with self.hold_listening():review(result)
+        def review(result):
             try:names=json.loads(result)
             except ValueError:self.vocabulary_status.setText(result);return
             if not names:self.vocabulary_status.setText('No matching supported names in local knowledge.');return
@@ -3629,9 +3672,20 @@ class Window(QWidget):
         self.voice_terms.clear();self.voice_hints.setChecked(False)
         self.vocabulary_status.setText('Additional terms cleared; hints disabled.')
 
-    def voice_profile_idle(self):
-        return not self.closing and self.worker is None and self.voice_worker is None and self.recorder.stream is None
+    @contextmanager
+    def hold_listening(self):
+        """Co-pilot listening pauses while a voice dialog is open, so it can't act on what is said meanwhile or cancel the review;
+        the next conversation tick resumes it."""
+        self.listening_hold+=1
+        try:
+            if self.wake_listening_only():self.stop_wake()
+            yield
+        finally:self.listening_hold-=1
 
+    def voice_profile_idle(self):
+        return not self.closing and self.worker is None and self.voice_worker is None and not self.capturing()
+
+    @listening_paused
     def add_voice_correction(self):
         if not self.voice_profile_idle():return
         source,ok=QInputDialog.getText(self,'Recognized phrase','Enter the incorrectly recognized phrase:')
@@ -3651,6 +3705,7 @@ class Window(QWidget):
         self.voice_rules=list(rules)
         self.voice_profile_status.setText(f'Unsaved session profile: {len(self.voice_rules)} correction rules.')
 
+    @listening_paused
     def review_training_candidate(self):
         if not self.voice_profile_idle():return
         if not self.training_candidates:
@@ -3659,6 +3714,7 @@ class Window(QWidget):
         self.approve_voice_rule(source,replacement)
         self.training_candidates=()
 
+    @listening_paused
     def remove_voice_correction(self):
         if not self.voice_profile_idle() or not self.voice_rules:return
         choices=[f'{a} → {b}' for a,b in self.voice_rules]
@@ -3667,6 +3723,7 @@ class Window(QWidget):
             self.voice_rules.pop(choices.index(choice))
             self.voice_profile_status.setText(f'Unsaved session profile: {len(self.voice_rules)} correction rules.')
 
+    @listening_paused
     def save_voice_profile(self):
         if not self.voice_profile_idle():return
         from .voice_profiles import names,name_key,save
@@ -3682,6 +3739,7 @@ class Window(QWidget):
         except (ValueError,OSError) as exc:self.voice_profile_status.setText(str(exc))
         except Exception as exc:self.voice_profile_status.setText('Profile save failed: '+type(exc).__name__)
 
+    @listening_paused
     def load_voice_profile(self):
         if not self.voice_profile_idle():return
         from .voice_profiles import names,load
@@ -3697,6 +3755,7 @@ class Window(QWidget):
             self.voice_profile_status.setText(f'Loaded {name}: {len(rules)} correction rules. Assistance remains off until enabled.')
         except Exception as exc:self.voice_profile_status.setText('Profile load failed: '+type(exc).__name__)
 
+    @listening_paused
     def delete_voice_profile(self):
         if not self.voice_profile_idle():return
         from .voice_profiles import names,delete
@@ -3733,7 +3792,7 @@ class Window(QWidget):
         except Exception as exc:self.noise_status.setText('Calibration unavailable: '+type(exc).__name__)
 
     def start_voice_training(self):
-        if self.recorder.stream is not None or self.worker is not None or self.voice_worker is not None:
+        if not self.voice_profile_idle():
             self.training_result.setPlainText('Finish the active operation first.');return
         if not self.whisper_path.text().strip():
             self.training_result.setPlainText('Select a complete local Whisper model in Settings first.');return
@@ -4364,6 +4423,13 @@ class Window(QWidget):
         self.delta_timer.stop();self.pending_delta=None;self.diagnostics.setPlainText('Queued delta cancelled. Already running operations are not interrupted.')
     def idle_for_maintenance(self):
         return not (self.closing or not self.isVisible() or self.worker is not None or self.resource_worker is not None or self.watcher or self.live_worker is not None or self.reminder_worker is not None or self.wake_armed or self.conversation_deadline>time.monotonic() or self.recorder.stream is not None or self.voice_worker is not None or self.knowledge_worker is not None or self.question.text().strip() or self.speech.state()!=QProcess.ProcessState.NotRunning or (self.neural and self.neural.active or self.kokoro is not None and self.kokoro.active) or self.dialogue_queue)
+    def idle_for_checks(self):
+        """Short scheduled price, trade, patch and app-update checks. Co-pilot mode merely waiting for speech, telemetry and the log
+        monitor do not hold them back; someone talking, a pending action, another job or a fight does."""
+        fighting=self.coach.tracker.current is not None or self.live_state.combat_tracker is not None and self.live_state.combat_tracker.current is not None
+        return not (self.closing or not self.isVisible() or fighting or self.worker is not None or self.voice_in_use() or self.conversation_busy() or self.listening_hold
+                    or self.resource_worker is not None or self.reminder_worker is not None or self.knowledge_worker is not None or self.action_gate.pending is not None
+                    or self.question.text().strip() or self.talking() or self.dialogue_queue)
     def apply_queued_delta(self):
         if self.pending_delta is None or not self.idle_for_maintenance():return
         path,digest=self.pending_delta
@@ -4451,7 +4517,7 @@ class Window(QWidget):
     def refresh_market_when_idle(self):
         if self.market_schedule is None:return
         names,minutes,due=self.market_schedule
-        if time.monotonic()<due or not self.idle_for_maintenance() or self.pending_delta is not None:return
+        if time.monotonic()<due or not self.idle_for_checks() or self.pending_delta is not None:return
         from .market_schedule import refresh,rotate
         batch,next_cursor=rotate(names,self.market_cursor) if isinstance(names,tuple) else (names,0)
         from .refresh_coordination import coordinated
@@ -4474,7 +4540,7 @@ class Window(QWidget):
         self.trade_alert_timer.stop();self.trade_alert_session+=1;self.trade_alert_config=None;self.trade_alert_seen={}
         self.diagnostics.setPlainText('Trade opportunity alerts disabled.')
     def scan_trade_alerts(self):
-        if self.trade_alert_config is None or time.monotonic()<self.trade_alert_due or not self.idle_for_maintenance() or self.pending_delta is not None:return
+        if self.trade_alert_config is None or time.monotonic()<self.trade_alert_due or not self.idle_for_checks() or self.pending_delta is not None:return
         from .trade_alerts import scan
         config=self.trade_alert_config;session=self.trade_alert_session
         if self.run_job(lambda:json.dumps(scan(self.kb,config),ensure_ascii=False),lambda text:self.deliver_trade_alerts(text,session)):
@@ -4505,7 +4571,7 @@ class Window(QWidget):
         self.price_alert_timer.stop();self.price_alert_session+=1;self.price_alert_config=None;self.price_alert_seen=set()
         self.diagnostics.setPlainText('Price change alerts disabled.')
     def scan_price_alerts(self):
-        if self.price_alert_config is None or time.monotonic()<self.price_alert_due or not self.idle_for_maintenance() or self.pending_delta is not None:return
+        if self.price_alert_config is None or time.monotonic()<self.price_alert_due or not self.idle_for_checks() or self.pending_delta is not None:return
         from .price_alerts import scan
         config=self.price_alert_config;session=self.price_alert_session
         if self.run_job(lambda:json.dumps(scan(self.kb,config),ensure_ascii=False),lambda text:self.deliver_price_alerts(text,session)):

@@ -34,6 +34,10 @@ class SignatureAskTests(unittest.TestCase):
             self.assertIsNone(parse(text),text)
         self.assertEqual([parse(t)['channel'] for t in ('what is EM signature','what is infrared','what is my cross section','explain signatures')],['em','ir','cs',None])
 
+    def test_hiding_in_a_fight_is_not_a_dogfighting_question(self):
+        from sc_copilot.combat_coach import topic
+        self.assertIsNone(topic('how do I stay hidden in a fight'));self.assertIsNone(parse('how do I escape a fight'))
+
     def test_explains_each_signature_in_plain_words(self):
         for text,word in (('what is infrared signature','heat your ship gives off'),('what is EM signature','electrical noise'),('what is cross-section','how big you look')):
             for spoken in (True,False):self.assertIn(word,self.ask(text,spoken=spoken))

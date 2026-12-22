@@ -118,6 +118,9 @@ def route_question(kb, question, profile):
     from .item_value import reply as item_value   # owner request 2026-12-20: casual "can I sell this?" / "what's it worth?"
     value=item_value(kb,question)
     if value is not None:return value
+    from .combat_coach import reply as coach_reply   # owner request 2026-12-21: dogfighting basics in plain words
+    coached=coach_reply(question)
+    if coached is not None:return coached
     if q in ('show my mission board','show mission board','list my missions','my active missions'): cmd='/mission-board'
     elif q in ('show my progress','show mission progress','how am i progressing?'): cmd='/progress'
     elif q in ('audit knowledge','check knowledge quality','show knowledge audit'): cmd='/knowledge-audit'
