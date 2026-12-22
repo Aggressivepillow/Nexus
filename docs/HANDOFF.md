@@ -382,3 +382,4 @@ with `GGML_VK_VISIBLE_DEVICES`. Settings > Hardware has the "AI on its own GPU" 
 | 85 | 0.9.16 urgent, calm and light delivery, with recorded acted warnings and jokes |
 | 83 | Ship-state questions answered from live telemetry; a question can never set off an action |
 | 84 | Interface and animation polish: gliding displays, compact header with a state mark, live display in glance view |
+| 89 | One session plan: contracts, trade runs, travel time and refuel stops |
