@@ -90,6 +90,9 @@ for conversation (no paid AI API), and deterministic offline advisors that work 
   2 minutes), stop monitoring or close Nexus. `/session` shows the session so far, `/session-log` your saved sessions,
   `/session-end` ends and saves one now. Only the tracked contract is visible to Nexus. See the
   [User guide](docs/USER-GUIDE.md#session-log-and-earnings).
+- **Money log:** every wallet change Nexus sees while telemetry is connected, kept between sessions on this PC. It cannot see what you bought
+  or sold, so you say it ("I sold 96 SCU of Agricium for 250k") and can then ask "what did I spend money on this week?". See the
+  [User guide](docs/USER-GUIDE.md#money-log). Not yet tested in the live game.
 - **Confirmed game actions (opt-in):** voice, typed or button requests for actions the game allows (landing gear,
   scanner ping, lights, countermeasures, target cycling and similar), including plain words like "turn on the lights". Since
   0.8.8 each request sends one action at once; self-destruct, eject, emergency exit and jettison always ask for "confirm action". The local AI

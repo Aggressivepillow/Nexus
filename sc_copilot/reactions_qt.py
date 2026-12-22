@@ -91,8 +91,9 @@ class ReactionFeed:
         reacting=self.enabled.isChecked()
         owner.anticipator.log_live=reacting and self.reader is not None and self.reader.status=='reading' and self.reader.player is not None
         alive=owner.live_state.life is None
-        owner.crew.desk.update(values)
+        owner.crew.desk.update(values);owner.money.update(values,now)
         for event in found:
+            owner.money.event(event,now)
             owner.crew.desk.event(event,now)
             if event.kind=='kill':self.kill(event,now)
             elif reacting:self.reactor.event(event,now,ship=self.ship(event.name) if event.kind=='ship-lost' else '',tracked=bool(values.get('contract_title')),alive=alive)

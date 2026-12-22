@@ -172,6 +172,11 @@ with `GGML_VK_VISIBLE_DEVICES`. Settings > Hardware has the "AI on its own GPU" 
 
 ## Open work
 
+- **Money log (owner request 2026-12-22, branch claude/money-log, no version bump, not live-tested).** `money_log.py`: `Keeper` gets telemetry and live-log events from
+  `ReactionFeed.tick` (also with reactions off) and the player's words from `Window.conversation_command`. Telemetry has only the balance and the tracked contract, so
+  goods, quantity, shop and payer are never seen. `matching` ties words to a wallet change (3%, 10 minutes, either order). `SessionMemory.money` lets `wake_command`
+  judge speech without side effects (`hears`). It replaces nothing: `session_log` keeps its totals, `player_market` its deals (spoken ones go to both).
+  Live check: whether the balance moves in one step per sale, whether a loading screen shows a false balance, and the contract and fine messages.
 - **Displays that follow the situation (owner request 2026-12-21, 0.9.14, branch claude/adaptive-displays, not live-tested).**
   `situations.py`: scenes on top of `live_displays.activity` (landing, landed, hangar, ground), `Follower` (instant for danger
   and quantum, 8 s hold after combat, otherwise 1 s), tiles per scene, spoken view names ("view", never "mode": those are game
@@ -463,3 +468,4 @@ with `GGML_VK_VISIBLE_DEVICES`. Settings > Hardware has the "AI on its own GPU" 
 | 98 | 0.9.18 release with PRs #95 to #97, and test windows freed after each test |
 | 100 | 0.9.19 release |
 | 101 | Corrected answers from the first answer check on the owner's PC, and more records in each prompt |
+| 104 | Money log: every wallet change kept between sessions, and what the player says it was for |
