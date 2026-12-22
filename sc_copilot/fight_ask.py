@@ -2,7 +2,8 @@
 
 Built for a pilot who is new to combat. The advice comes from comparing two saved Wiki ship records: the enemy's and the ship
 the player flies (telemetry, else the ship they set, else an ordinary single-seat fighter): combat speed, turn rate, shields
-and hull, guns, turrets, missiles, EMP and jump-blocking gear. The rules of thumb follow combat_coach.py.
+and hull, guns, turrets, missiles, EMP and jump-blocking gear, on both sides. For the ship being flown, telemetry adds its
+current damage, switched-off weapons or shields, and travel mode. The rules of thumb follow combat_coach.py.
 
 Records hold factory loadouts, so another player's ship can differ, and telemetry never says who the enemy is or where. The
 "even or not" line multiplies guns by staying power on both sides: a rough guide to who wins a straight trade of fire, not a
@@ -10,6 +11,7 @@ prediction. None of it has been tested in a real fight. Read-only: nothing is se
 """
 import re
 from statistics import median
+from .combat_watch import pct
 from .ship_catalog import by_class,ships
 from .planning import ports
 from .ship_facts import named,ship_list,tokens
@@ -132,11 +134,47 @@ def carries(row,kind):
     return any(p.get('type')==kind and isinstance(p.get('equipped_item'),dict) for p in ports(row))
 
 
-def study(foe,own,rows):
-    """Everything the wording needs, from the two records."""
+NAV='VEHICLE_MASTER_MODE_NAVIGATION'
+WEAK_SHIELD,WEAK_HULL=25,50   # percent; below either, repair or recover first
+
+
+def damaged(own,values):
+    """Shields and hull left, from the live percentages. A shield that is only switched off is not damage."""
+    hull,shield=pct(values.get('hull_pct')),pct(values.get('shield_pct'));full=nested(own,'health')
+    if not full:return None
+    off=values.get('power_shield_generators') is False or values.get('master_mode')==NAV or values.get('landed') is True
+    return full*(100 if hull is None else hull)/100+(nested(own,'shield_hp') or 0)*(100 if shield is None or off else shield)/100
+
+
+def condition(values):
+    """What to put right on the player's ship before a fight. Only states telemetry reported; a landed ship is not judged on what is switched off."""
+    out=[];hull,shield=pct(values.get('hull_pct')),pct(values.get('shield_pct'))
+    if hull is not None and hull<=WEAK_HULL:out.append(f'Your hull is at {hull:.0f} percent, so repair before you pick this fight.')
+    if values.get('landed') is True:return out
+    if values.get('master_mode')==NAV:return out+["You're in NAV, where your weapons and shields are off. Switch to SCM first."]
+    off=[label for key,label in (('power_weapons','weapons'),('power_shield_generators','shields')) if values.get(key) is False]
+    if off:out.append(f"Your {' and '.join(off)} are switched off. Turn them on first.")
+    if shield is not None and shield<=WEAK_SHIELD and 'shields' not in off:out.append(f'Your shields are at {shield:.0f} percent, so let them recover first.')
+    return out
+
+
+def strengths(foe,own):
+    """What the player's own ship can use against this one, most useful first."""
+    if not own:return []
+    out=[];missiles=int(nested(own,'weaponry','missiles','count') or 0);turrets=nested(own,'weaponry','turret_sustained_dps')
+    if carries(own,'EMP') and (nested(foe,'size_class') or 0)<=SMALL:out.append('Use your EMP: charge it as you close in, set it off within a few hundred meters, then shoot while they are shut down.')
+    if missiles:out.append(f"You can carry {missiles} missile{'s' if missiles>1 else ''}. Fire one as you close in, so they have to dodge instead of shooting.")
+    if turrets and crewed(own):out.append(f'With someone in your turrets you gain about {turrets:,.0f} damage a second.')
+    if carries(own,'QuantumInterdictionGenerator'):out.append("You can block their jump, so they can't easily run from you.")
+    return out
+
+
+def study(foe,own,rows,values=None):
+    """Everything the wording needs, from the two records. values: telemetry, only when own is the ship being flown."""
     theirs=figures(foe);mine=figures(own,alone=True) if own else ordinary(rows)
+    if own and values:mine['staying']=damaged(own,values)
     size=nested(foe,'size_class') or 0
-    return {'theirs':theirs,'mine':mine,'known':own is not None,'odds':odds(mine,theirs) if mine['guns'] else 'unarmed' if own else None,
+    return {'condition':condition(values) if own and values else [],'strengths':strengths(foe,own),'theirs':theirs,'mine':mine,'known':own is not None,'odds':odds(mine,theirs) if mine['guns'] else 'unarmed' if own else None,
             'turn':compare(mine['turn'],theirs['turn']),'speed':compare(mine['speed'],theirs['speed']),
             'turrets':turret_guns(foe),'crewed':crewed(foe),'missiles':int(nested(foe,'weaponry','missiles','count') or 0),
             'ordnance':'missiles, torpedoes or bombs' if size>=5 or 'bomber' in str(foe.get('role')).casefold() else 'missiles',
@@ -174,7 +212,7 @@ def leaving(s):
 
 def special(s):
     out=[]
-    if s['emp']:out.append('It carries an EMP, a pulse that shuts your ship down. If it starts charging, get well away.')
+    if s['emp']:out.append('Watch for its EMP, a pulse that shuts your ship down. If it starts charging, get well away.')
     if s['jam']:out.append('It can block your jump, so get some distance before you try quantum travel.')
     return out
 
@@ -194,7 +232,9 @@ def reply(kb,ask,values=None,*,spoken=False):
     own=mine(kb,ask['own'],values,names,rows,flown)
     if own:own={**own,'name':tidy(own['name'])}
     if not any(figures(foe).values()):return f"My record for the {foe['name']} has no combat numbers."
-    s=study(foe,own,list(rows.values()))
+    # Damage and switches belong to the ship being flown, not to another one the player asked about.
+    live=values if own and values and own.get('class_name') and own['class_name']==(flown or by_class(kb,values.get('ship_class')) or {}).get('class_name') else None
+    s=study(foe,own,list(rows.values()),live)
     # A family name picks one version; say which.
     asked=set(tokens(ask['foe']));exact=len(found)==1 or all(t in asked for t in tokens(foe['name']))
     note='' if exact else f"That's for the {foe['name']}. Other versions can differ."
@@ -214,12 +254,13 @@ def mine(kb,words,values,names,rows,flown=None):
 def say(foe,own,s,note,mode):
     if mode=='escape':
         return ' '.join([leaving(s),*special(s),'Drop a flare if it has a lock on you, and get out of its line of fire before you switch to NAV.' if s['missiles'] else 'Get out of its line of fire before you switch to NAV.',note]).strip()
-    parts=[verdict(foe,own,s)]
+    parts=[*s['condition'],verdict(foe,own,s)]
     if s['odds'] not in ('avoid','unarmed'):
         parts.append(position(s))
-        if s['sides']:parts.append('Its shield has separate sides, so keep hitting the same one.')
+        if s['strengths']:parts.append(s['strengths'][0])
+        elif s['sides']:parts.append('Its shield has separate sides, so keep hitting the same one.')
     parts+=special(s)
-    if s['missiles']>=MANY:parts.append(f"It can carry {s['missiles']} {s['ordnance']}, so keep your flares ready.")
+    if s['missiles']>=MANY and not s['strengths']:parts.append(f"It can carry {s['missiles']} {s['ordnance']}, so keep your flares ready.")
     parts.append(leaving(s))
     return ' '.join(parts+[note]).strip()
 
@@ -227,9 +268,11 @@ def say(foe,own,s,note,mode):
 def write(foe,own,s,note,mode):
     lines=[((leaving(s) if mode=='escape' else verdict(foe,own,s))+' '+note).strip()]
     if mode=='fight':
+        lines+=['- Your ship right now: '+text[:1].lower()+text[1:] for text in s['condition']]
         if s['odds'] in ('avoid','unarmed'):lines.append('- If you have to: '+position(s)[:1].lower()+position(s)[1:])
         else:lines.append('- Where to be: '+position(s)[:1].lower()+position(s)[1:])
         lines.append('- Its shield: '+('it has separate sides. Pick one side and keep hitting it, because the others stay full.' if s['sides'] else 'one bubble all around, so every hit counts the same wherever it lands.'))
+    if mode=='fight':lines+=['- Your '+own['name']+': '+text[:1].lower()+text[1:] for text in s['strengths']]
     if s['missiles']:lines.append(f"- It can carry {s['missiles']} {s['ordnance']}. When you hear the missile warning, drop a flare and change direction.")
     lines+=['- '+text for text in special(s)]
     if mode=='fight':lines.append('- Getting out: '+leaving(s)[:1].lower()+leaving(s)[1:])
@@ -238,6 +281,8 @@ def write(foe,own,s,note,mode):
     them=lambda key,unit:f"{s['theirs'][key]:,.0f}{unit}" if s['theirs'][key] else 'not recorded'
     me='your '+own['name'] if own else 'an ordinary fighter'
     lines.append(f"The {foe['name']} next to {me}: "+'; '.join(f"{label} {them(key,unit)} to {s['mine'][key]:,.0f}" if s['mine'][key] else f'{label} {them(key,unit)}' for label,key,unit in numbers)+'.')
+    if own and carries(own,'EMP'):lines.append('Your EMP hits every ship around you, friends included.')
+    if s['condition'] or s['mine']['staying']!=(staying(own) if own else s['mine']['staying']):lines.append('Your shields and hull are counted as they are now.')
     if own and crewed(own):lines.append('Your guns are counted without turrets that need a second person.')
     if not own:lines.append('Sit in your ship with telemetry connected, or say which ship you fly, and I can compare it with yours.')
     lines.append(f"From the Wiki ship records (game version {foe.get('version') or 'unknown'}), with factory equipment. Another pilot may have changed theirs, and I can't see enemy ships. This is a rough guide, not tested in a real fight.")
