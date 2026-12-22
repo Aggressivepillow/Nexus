@@ -28,6 +28,7 @@ for conversation (no paid AI API), and deterministic offline advisors that work 
   `Game.log` lines while enabled.
 - **Your own crew:** add as many crew members as you like, each with a name, voice, job and story. Call them by name or job ("Mira, how are
   my shields?"); everyone else's words stay with the ship computer, and ship actions keep the same confirmations.
+  Switches on their page decide what each of them may do; everything is on until you switch it off.
 - **Traffic controller:** Marlow, a second character with their own voice, answers "Control", "Tower" or "ATC", places your landing or
   departure call when you ask, and calls out your hangar. They only report what the game accepted or the game log showed. Not tried in the game yet.
 - **Reactions:** Nexus comments in character on contracts, zones, injuries, money, arrivals, kills and lost ships, from the

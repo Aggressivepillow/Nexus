@@ -11,7 +11,7 @@ from dataclasses import replace
 
 from PySide6.QtWidgets import QPushButton
 
-from . import controller,crew_members
+from . import controller,crew_members,crew_skills
 from .kokoro_voice import VOICES
 from .settings_qt import Switch
 
@@ -20,7 +20,7 @@ SAMPLE='Control here, Marlow speaking. Hold clear of the doors until your hangar
 
 class Controller:
     def __init__(self,owner,form,combo,settings):
-        self.owner=owner;self.desk=controller.Desk();self.calling=None;self.last=None;self.speaking=None;self.turn=0;self.lines={};self.phrasing={}
+        self.owner=owner;self.desk=controller.Desk();self.calling=None;self.last=None;self.speaking=self.asked=None;self.turn=0;self.lines={};self.phrasing={}
         self.enabled=Switch('Traffic controller: answers "Control", "Tower" or "ATC" and handles landing calls');self.enabled.setChecked(settings['controller'])
         self.voices=combo
         for key,label in VOICES.items():combo.addItem(label,key)
@@ -97,7 +97,7 @@ class Controller:
 
     def named(self,who,text):
         """Words to run again for the same member."""
-        return text if who is None or who.control else f'{who.name}, {text}'
+        return text if who is None or who.control and not who.off else f'{who.name}, {text}'
 
     def wants(self,text,warnings=(),origin='wake'):
         """An open microphone heard this: is it one of the crew's own phrases? Badly heard words never send or change
@@ -179,9 +179,25 @@ class Controller:
     @contextmanager
     def floor(self,who):
         """While who has the floor, the instant lines (Window.voice_lines) are theirs."""
-        before,self.speaking=self.speaking,self.facts(who)
+        before=self.speaking,self.asked;self.speaking,self.asked=self.facts(who),who
         try:yield
-        finally:self.speaking=before
+        finally:self.speaking,self.asked=before
+
+    def sheet(self,who):
+        """The character sheet of who, with whom to ask instead when some skills are off."""
+        made=who.sheet()
+        return {**made,'helpers':{skill:crew_skills.helper(skill,who,self.crew()) for skill in who.off}} if who.off else made
+
+    def denied(self,skill):
+        """The refusal of whoever was called when the player switched skill off for them, else None. The ship computer has no limits."""
+        return crew_skills.denied(self.sheet(self.asked),skill) if self.asked is not None and self.asked.off else None
+
+    def denied_command(self,command):
+        return crew_skills.denied_command(self.sheet(self.asked),command) if self.asked is not None and self.asked.off else None
+
+    def uses(self):
+        """The lookups the model may pick for whoever was called, or None for all. Read it before a worker starts: asked is only set on the floor."""
+        return crew_skills.uses(self.sheet(self.asked)) if self.asked is not None and self.asked.off else None
 
     def speaking_pack(self):return crew_members.pack(self.speaking.sheet())
 
@@ -193,7 +209,7 @@ class Controller:
     def label(self,who):return '' if who is None else 'Control: ' if who.control else who.name+': '
     def args(self,who):
         if who is None:return {}
-        return {'speaker':controller.CHARACTER if who.control and self.changed is None else who.sheet()}
+        return {'speaker':controller.CHARACTER if who.control and self.changed is None else self.sheet(who)}
 
     def took(self,who,text):
         """who starts to say text; short follow-ups are for them now."""

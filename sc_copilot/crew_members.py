@@ -5,13 +5,14 @@ The microphone is always open, so a member answers only when they are called: by
 "... , Mira?"), or in a short follow-up right after they spoke. Everything else stays with the ship computer.
 
 Being called changes who says the answer, never what may be done: the words after the name take the same way as any other request,
-through the same action gate, limits and confirmations. Marlow, the traffic controller, is the row with job 'control'; what they may
+through the same action gate, limits and confirmations. The player can switch skills off for a member
+(crew_skills.py); that only takes things away. Marlow, the traffic controller, is the row with job 'control'; what they may
 claim is in controller.py. Pure apart from the local database: nothing here speaks or sends.
 """
 import re
 from dataclasses import dataclass,replace
 
-from . import controller
+from . import controller,crew_skills
 from .own_character import called,clean as clean_sheet,pack as own_pack
 
 CONTROL='control'
@@ -63,6 +64,7 @@ class Member:
     manner:str='warm'
     enabled:bool=True
     id:int=0
+    off:tuple=()          # the skills the player switched off (crew_skills.SKILLS)
     loose:bool=False      # the name is not also a ship's, so "Mira how ..." without a pause is a call too
 
     @property
@@ -78,7 +80,8 @@ class Member:
 
     def sheet(self):
         """What core.answer needs to answer as them."""
-        return {'name':self.name,'manner':self.manner,'backstory':self.backstory,'attitude':self.attitude,'job':self.job,'title':self.role}
+        return {'name':self.name,'manner':self.manner,'backstory':self.backstory,'attitude':self.attitude,'job':self.job,'title':self.role,
+                **({'skills':crew_skills.left(self.off)} if self.off else {})}
 
 
 def marlow(voice=controller.VOICE,enabled=True):
@@ -96,7 +99,7 @@ def clean(raw):
     if job==OTHER:
         from .own_character import NAME
         if not NAME.fullmatch(title) or len(title)>MAX_TITLE:raise ValueError(f'Write the job in 1 to {MAX_TITLE} letters, digits, spaces, apostrophes or hyphens, for example Bounty hunter.')
-    return Member(job=job,voice=voice,title=title,enabled=raw.get('enabled') is not False,**sheet)
+    return Member(job=job,voice=voice,title=title,enabled=raw.get('enabled') is not False,off=crew_skills.clean(raw.get('off')),**sheet)
 
 
 def folded(word):return ' '.join(re.split(r'[ \-]+',word.casefold()))
@@ -119,7 +122,7 @@ def check(member,others,computer=''):
     if folded(member.name)==folded(controller.CHARACTER['name']):raise ValueError('Marlow is the traffic controller. Pick another name, so it is clear who you mean.')
 
 
-COLUMNS=('id','name','job','title','voice','enabled','backstory','attitude','manner')
+COLUMNS=('id','name','job','title','voice','enabled','backstory','attitude','manner','off')
 
 
 def _row(row):
@@ -128,13 +131,18 @@ def _row(row):
     except (ValueError,TypeError):return None       # a damaged row is left out, not guessed at
 
 
+def _columns(db):
+    """What to select. A crew saved before 2026-12-22 has no column for switched-off skills; then nothing is off."""
+    return ','.join(COLUMNS if any(row[1]=='off' for row in db.execute('PRAGMA table_info(crew_members)')) else COLUMNS[:-1])
+
+
 def _exists(db):return db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='crew_members'").fetchone() is not None
 
 
 def load(kb):
     """Everyone the player made or changed, oldest first. The row with job 'control' is their version of the traffic controller."""
     with kb.connect() as db:
-        rows=db.execute(f"SELECT {','.join(COLUMNS)} FROM crew_members ORDER BY id LIMIT ?",(MAX_MEMBERS+1,)).fetchall() if _exists(db) else []
+        rows=db.execute(f"SELECT {_columns(db)} FROM crew_members ORDER BY id LIMIT ?",(MAX_MEMBERS+1,)).fetchall() if _exists(db) else []
     return [m for m in map(_row,rows) if m is not None]
 
 
@@ -143,13 +151,14 @@ def save(kb,member,computer=''):
     with kb.connect() as db:
         db.execute('BEGIN IMMEDIATE')
         db.execute('CREATE TABLE IF NOT EXISTS crew_members (id INTEGER PRIMARY KEY, name TEXT NOT NULL, job TEXT NOT NULL, title TEXT NOT NULL, voice TEXT NOT NULL, '
-                   'enabled INTEGER NOT NULL, backstory TEXT NOT NULL, attitude TEXT NOT NULL, manner TEXT NOT NULL)')
+                   'enabled INTEGER NOT NULL, backstory TEXT NOT NULL, attitude TEXT NOT NULL, manner TEXT NOT NULL, off TEXT NOT NULL DEFAULT \'\')')
+        if 'off' not in _columns(db).split(','):db.execute("ALTER TABLE crew_members ADD COLUMN off TEXT NOT NULL DEFAULT ''")
         others=[m for m in map(_row,db.execute(f"SELECT {','.join(COLUMNS)} FROM crew_members ORDER BY id LIMIT ?",(MAX_MEMBERS+1,))) if m is not None]
         check(member,others,computer)
         if member.control:member=replace(member,id=next((m.id for m in others if m.control),0))
         if not member.id and len(others)>=MAX_MEMBERS:raise ValueError(f'The crew is full at {MAX_MEMBERS}.')
-        values=(member.name,member.job,member.title,member.voice,int(member.enabled),member.backstory,member.attitude,member.manner)
-        ident=db.execute(f"INSERT OR REPLACE INTO crew_members ({','.join(COLUMNS)}) VALUES (?,?,?,?,?,?,?,?,?)",(member.id or None,)+values).lastrowid
+        values=(member.name,member.job,member.title,member.voice,int(member.enabled),member.backstory,member.attitude,member.manner,','.join(member.off))
+        ident=db.execute(f"INSERT OR REPLACE INTO crew_members ({','.join(COLUMNS)}) VALUES (?,?,?,?,?,?,?,?,?,?)",(member.id or None,)+values).lastrowid
     return replace(member,id=ident)
 
 

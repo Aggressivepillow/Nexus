@@ -24,6 +24,12 @@ conversations. [`CLAUDE.md`](../CLAUDE.md) holds the rules; this file holds the 
   unless the model takes it for a fixed question (`Window.work_out_voice`). `copilot_voice.SEEKS`: "almost out of gas, anywhere to top up?" is no longer answered with the fuel gauge.
   Check answers has a third part for this (`SAYINGS`). Measured with qwen2.5:14b on a CPU in the build container: the model's own choice was right for 22 of 24 new wordings, and 26 of
   26 ordinary questions were left alone. The wording list was also used to write the prompt, so expect less on new sentences. Not tried on the owner's PC, by microphone or in the game.
+- **What each crew member can do (owner request 2026-12-22, "all the same features/settings" as Wingman AI; branch claude/crew-skills, no version bump).** `crew_skills.py`
+  has eight skills and maps slash verbs, `copilot_voice.route` kinds, `conversation.kind` kinds and record categories to them. Only what is off is saved (column `off` of
+  `crew_members`, added to older tables on the next save). `Crew.floor` remembers who was called (`asked`), and `crew.denied(skill)` refuses in the window's handlers before anything
+  is proposed, saved or read; `core.answer` leaves the same things out of the prompt and `sprint.model_evidence` out of the tool list. The ship computer, confirmations and
+  Marlow's landing calls are never limited. New slash commands need a skill in `VERBS` or a Planner category; a test checks it. `USES` is for `understand.py` (PR #108):
+  pass `only=crew_skills.uses(sheet)` to `understand.resolve`. Open: how well a small model keeps to the line about what is not its job; tests use no real model.
 - **Settings restyle (owner request 2026-12-22, branch claude/settings-restyle, no version bump).** The owner wants the interface to look more like Wingman AI
   V3. Settings is now a side menu with search, one subject per page and cards (`settings_qt.py`); original design in Nexus's own colours, nothing taken from
   Wingman. The old General page became Character, Memory and Display, and Voice became Voice, Listening and Alerts. The readout tiles fold away on that tab (`Window.fold_glance`).
@@ -499,6 +505,7 @@ with `GGML_VK_VISIBLE_DEVICES`. Settings > Hardware has the "AI on its own GPU" 
 | 98 | 0.9.18 release with PRs #95 to #97, and test windows freed after each test |
 | 100 | 0.9.19 release |
 | 101 | Corrected answers from the first answer check on the owner's PC, and more records in each prompt |
+| 111 | Switches for what each crew member can do, everything on by default |
 | 106 | Money log: every wallet change kept between sessions, and what the player says it was for |
 | 104 | Your own crew: members with a name, voice and job, called by name or job |
 | 102 | 0.9.20 release, and kill callouts said even when their sound starts slowly |
