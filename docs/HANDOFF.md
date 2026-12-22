@@ -5,6 +5,10 @@ conversations. [`CLAUDE.md`](../CLAUDE.md) holds the rules; this file holds the 
 
 ## Where things stand
 
+- **One session plan (F040 to F042, F044; branch claude/run-plan, version set by the next release).** `run_plan.py`: `/run-plan` and "plan my next two hours"
+  (`work_ask.parse` adds `plan`, then `run_plan.session`) search one route over entered contracts, saved trade runs and refuel stops, with
+  shared cargo, budget, time and a 20% fuel reserve. Unmeasured legs are jump counts from names (8 min, 10% each) and are
+  marked as guessed. Open: live check of travel times and fuel per jump against a real session; tests use fixtures only.
 - **0.9.16** (branch claude/voice-emotion, owner request: the hull warning sounded flat). Each spoken line has a mood
   (`voice_mood.py`, `Window.speak(mood=)`); `kokoro_mood.py` adds pitch and effort inputs to the Kokoro ONNX in memory.
   Warnings and jokes play from `voice_clips.zip` (`voice_clips.py`, recorded by `scripts/record_voice_clips.py`); the

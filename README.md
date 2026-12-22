@@ -51,6 +51,10 @@ for conversation (no paid AI API), and deterministic offline advisors that work 
 - **Ask for a trade run:** say or type "best run from here with 96 SCU" (or "best trade route from Area18 with 96 SCU and 200k").
   Nexus answers from the UEX prices it has already saved, starting with buys at your location, and says how old the prices
   are. No cargo size uses your ship's hold; no budget uses your balance. Nothing is fetched. Tested with sample data only.
+- **One plan for the session:** ask "plan my next two hours" or "plan a cargo run with refuel stops". Nexus orders the best saved
+  trade runs near you, refuel stops when your quantum fuel needs them, and your best past contract into one timed plan.
+  `/run-plan` does the same with the contracts you have open (place, pay, minutes, cargo). It uses your saved legs and learned
+  trips first and marks every travel time or fuel figure it had to guess. Not tested in the live game.
 - **Missions or trade:** ask "should I run missions or trade?" or "what pays best for the next hour?". Nexus compares the pay
   and time of contracts you finished with the best saved trade run from here. Past results only, not available contracts.
 - **Best ship for a job:** "best fighter", "fastest ship", "best solo mining ship". Ranked by one number from the ship records,
