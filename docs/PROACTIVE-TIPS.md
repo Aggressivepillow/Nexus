@@ -70,7 +70,7 @@ them all back. With uncertain speech recognition the command is ignored, like ot
 |---|---|---|
 | Travel | "travel power", "power plan travel" | weapons off |
 | Combat | "combat power" | SCM mode, weapons on, shields on |
-| Stealth | "stealth power" | stealth master mode, weapons off |
+| Stealth | "stealth power" | weapons off; stealth mode by hand (no action for it in the owner's 0.9.14 list) |
 | Mining / salvage | "mining power", "salvage power" | weapons off, so the tool gets the power |
 
 "What power plans do you have" lists them. Power tips (kind `power`, mute with "stop suggesting that"):
