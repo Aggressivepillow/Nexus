@@ -60,10 +60,11 @@ class ActorFieldTests(unittest.TestCase):
             frame.actor.environment.external_temperature=-20
             frame.actor.environment.breathable_atmosphere=True
             result=live.project(frame)
-            self.assertEqual(result,{'actor_health_current':80.,'actor_health_max':100.,'actor_oxygen_max':100.,'actor_heart_rate_raw':75.,'environment_temperature_raw':-20.,'environment_breathable':True})
+            self.assertEqual(result,{'actor_health_current':80.,'actor_health_max':100.,'actor_oxygen_current':0.,'actor_oxygen_max':100.,'actor_heart_rate_raw':75.,'actor_gravity_raw':0.,'actor_pressure_raw':0.,
+                                     'actor_intoxication_level':0,'environment_temperature_raw':-20.,'environment_radiation_raw':0.,'environment_breathable':True})
             state=compose(telemetry=('Receiving frames',result,100),now=101)
             self.assertIn('Health: current 80.0, max 100.0',report(state))
-            self.assertIn('Oxygen: current unknown, max 100.0',report(state))
+            self.assertIn('Oxygen: current 0.0, max 100.0',report(state))
             self.assertIn('environment_breathable: True',report(state))
             self.assertIn('actor_health_current: structurally compatible',live.inspect_schema(path))
 
@@ -75,7 +76,8 @@ class ActorFieldTests(unittest.TestCase):
             frame.actor.vitals.heart_rate=float('inf')
             frame.actor.environment.external_temperature=3.4e38
             frame.actor.environment.breathable_atmosphere=False
-            self.assertEqual(live.project(frame),{})
+            # Unreadable numbers stay unknown; what the two blocks left out is the game's zero or no.
+            self.assertEqual(live.project(frame),{'actor_gravity_raw':0.,'actor_pressure_raw':0.,'actor_intoxication_level':0,'environment_radiation_raw':0.,'environment_breathable':False})
             state=compose(telemetry=('Receiving frames',{'actor_health_current':80,'environment_breathable':True},100),now=104)
             self.assertIn('Health: current unknown',report(state))
             self.assertIn('environment_breathable: unknown',report(state))

@@ -31,7 +31,7 @@ def report(state):
     return '\n'.join(lines)
 
 class Tracker:
-    """Only an explicitly present false flag can trigger. Never infer from absence."""
+    """Only a "not breathable" from an environment block that arrived can trigger (actor_fields.ZEROES); a missing block never does."""
     def __init__(self):
         self.last_notified=-math.inf
         self.reset()

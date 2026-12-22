@@ -26,8 +26,16 @@ conversations. [`CLAUDE.md`](../CLAUDE.md) holds the rules; this file holds the 
   locked?", speed, power, mode and similar from telemetry, yes or no first, without the model. `Window.ship_question` runs first in `ask` and
   `submit_background_voice`, and `ship_state.asks` makes both action matchers refuse a question (`NeverAnActionTests` holds the question and command
   pairs; add one for every new wording). Spoken "gear up" and "gear up?" look alike, since the question mark is Whisper's guess: `short_reply`
-  says the state and offers the change, and only "yes" sends it. Filled-in false and zero readings sit under the separate `ship_state` key so alerts and
-  displays are unchanged. Tested with synthetic frames in the official format; not yet with the live game or a microphone.
+  says the state and offers the change, and only "yes" sends it. Its filled-in readings sit under the separate `ship_state` key; alerts and displays
+  have had their own since the "Missing readings" change below. Tested with synthetic frames in the official format; not yet with the live game or a microphone.
+- **Missing readings, the rest of the 0.9.14 fault** (branch claude/missing-readings, no version bump). A left-out "no" or zero now counts, when its
+  block arrived, for lights, `spooled`, boost, hydrogen fuel, speed, climb rate, air density, heading (`flight_fields.DEFINITE`), breathable air, radiation,
+  outside temperature, vitals (`actor_fields.ZEROES`), weapon flags and the first weapon group. Before, the "air not breathable" warning could never fire and
+  an empty hydrogen tank or 0% oxygen vanished from alerts and displays. Doors, gear, quantum state and quantum fuel were already right. Still unknown on
+  purpose: a wallet of 0 (sent before the wallet is known), radar altitude 0 (no ground below), hydrogen 0 in ground vehicles, gravlevs and boats (may have no tank), an
+  empty gauge. Tests: `test_missing_readings.py`, frames in the official format sent as bytes; not flown. Check live: whether the "air not
+  breathable" alert (opt-in) also fires while seated in a sealed cockpit. Known and untouched: `anticipation.arrival` reads `quantum_spooled` as
+  "a jump is spooling", but the SDK says it means the master mode has finished switching, so "gear is still down" can come at the wrong time.
 - **Security and reliability review** (branch claude/security-reliability, no version bump, ships with the next build). Fixed:
   damaged or locked files overwritten with defaults, reminders lost on a failed save, a removed operation or refinery job
   cancelling another reminder, telemetry ending silently after 4 hours or one bad frame, "Confirmation received." when nothing
@@ -378,3 +386,4 @@ with `GGML_VK_VISIBLE_DEVICES`. Settings > Hardware has the "AI on its own GPU" 
 | 85 | 0.9.16 urgent, calm and light delivery, with recorded acted warnings and jokes |
 | 83 | Ship-state questions answered from live telemetry; a question can never set off an action |
 | 84 | Interface and animation polish: gliding displays, compact header with a state mark, live display in glance view |
+| 88 | Left-out "no" and zero readings (air, fuel, boost, speed, vitals, lights, weapons) read as such when their block arrived |

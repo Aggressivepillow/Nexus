@@ -58,6 +58,9 @@ def flight_fixture(path):
     path.write_bytes(files.SerializeToString())
     return files
 
+DIALS={'speed_raw':0.0,'vertical_speed_indicator_raw':0.0,'atmospheric_density_raw':0.0,'heading_raw':0.0}   # an instruments block that says no more
+LIGHTS_OFF={'vehicle_lights_enabled':False}
+
 def shared(values):
     """The readings alerts and displays use, without the filled-in ones kept apart for direct questions (test_ship_state.py)."""
     return {key:value for key,value in values.items() if key!='ship_state'}
@@ -76,7 +79,7 @@ class FlightFieldTests(unittest.TestCase):
             frame.vehicle.state.doors.lock_state=99
             frame.vehicle.state.doors.open_state=0
             frame.vehicle.state.lights_enabled=False
-            self.assertEqual(shared(live.project(frame)),{})
+            self.assertEqual(shared(live.project(frame)),LIGHTS_OFF)   # the ship arrived without the flag: off
             state=compose(telemetry=('Receiving frames',projected,100),now=104)
             self.assertIsNone(state.get('door_lock_state'))
 
@@ -91,7 +94,7 @@ class FlightFieldTests(unittest.TestCase):
             frame.vehicle.state.annunciators.thr=99
             projected=live.project(frame)
             off={'power_'+k:False for k in POWER_SYSTEMS if k!='engines'}
-            self.assertEqual(shared(projected),{**off,'power_engines':True,'warning_power':'ANNUNCIATOR_STATE_MAJOR_FLASHING','warning_cooling':'ANNUNCIATOR_STATE_OFF'})
+            self.assertEqual(shared(projected),{**off,**LIGHTS_OFF,'power_engines':True,'warning_power':'ANNUNCIATOR_STATE_MAJOR_FLASHING','warning_cooling':'ANNUNCIATOR_STATE_OFF'})
             state=compose(telemetry=('Receiving frames',projected,100),now=101)
             self.assertTrue(state.get('power_engines').value)
             self.assertIs(state.get('power_coolers').value,False)
@@ -123,7 +126,7 @@ class FlightFieldTests(unittest.TestCase):
             state=compose(telemetry=('Receiving frames',projected,100),now=101)
             self.assertEqual(state.get('speed_raw').value,250.5)
             self.assertIn('units unverified',state.get('speed_raw').scope)
-            self.assertIsNone(state.get('boost_critical'))
+            self.assertIs(state.get('boost_critical').value,False)   # the boost block arrived
 
     def test_compatible_fields_and_state_projection(self):
         with tempfile.TemporaryDirectory() as d:
@@ -137,7 +140,7 @@ class FlightFieldTests(unittest.TestCase):
             frame.vehicle.state.flight.state.is_landed=True
             frame.vehicle.state.master_mode.mode=2
             result=live.project(frame)
-            self.assertEqual(shared(result),{'hydrogen_fuel_pct':75.,'quantum_fuel_pct':50.,'landing_gear':'VEHICLE_COMPONENT_DEPLOYMENT_STATE_DEPLOYED','landed':True,'master_mode':'VEHICLE_MASTER_MODE_SCM'})
+            self.assertEqual(shared(result),{**LIGHTS_OFF,**DIALS,'quantum_spooled':False,'hydrogen_fuel_pct':75.,'quantum_fuel_pct':50.,'landing_gear':'VEHICLE_COMPONENT_DEPLOYMENT_STATE_DEPLOYED','landed':True,'master_mode':'VEHICLE_MASTER_MODE_SCM'})
             state=compose(telemetry=('Receiving frames',result,100),now=101)
             self.assertEqual(state.get('hydrogen_fuel_pct').value,75)
             self.assertTrue(state.get('landed').value)
@@ -152,7 +155,7 @@ class FlightFieldTests(unittest.TestCase):
             frame.vehicle.state.flight.instruments.quantum_fuel=1.5
             frame.vehicle.state.flight.state.is_landed=False
             frame.vehicle.state.flight.state.gear=99
-            self.assertEqual(shared(live.project(frame)),{'landed':False})   # the state block arrived, so an absent flag is the game's no
+            self.assertEqual(shared(live.project(frame)),{**LIGHTS_OFF,**DIALS,'hydrogen_fuel_pct':0,'landed':False})   # these blocks arrived, so what they leave out is the game's no or zero
             state=compose(telemetry=('Receiving frames',{'landed':True,'hydrogen_fuel_pct':70},100),now=104)
             self.assertIsNone(state.get('landed'))
             self.assertIsNone(state.get('hydrogen_fuel_pct'))
