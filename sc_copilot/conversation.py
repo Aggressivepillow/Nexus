@@ -6,6 +6,7 @@ actions come back as a result for desktop.py to put through game_actions.Gate (r
 confirmation), and a hangar write comes back as ('fleet', ship) only after the player said yes.
 Results: None | ('reply', text) | ('redo', text) | ('actions', [Action]) | ('undo', Action) | ('recap', text) | ('fleet', ship)
 | ('finished', (title, payout))
+| ('money', (kind, what, amount, place)): a trade or reward the player said yes to logging (money_log.Keeper.reply)
 | ('power', plan): a power_plans plan the player named, or said yes to after a power tip (desktop.run_power_plan).
 """
 import re
@@ -103,6 +104,7 @@ def handle(memory,text,*,kb=None,catalog=(),words=None,voice=None,private=False,
             if yes:return say(long_memory.answer_pending(memory,what,value))
             if long_memory.FORGET_LAST.match(phrase):return say('Okay, I won\'t keep it.')
         elif what=='fleet' and yes:return 'fleet',value
+        elif what=='money' and yes:return 'money',value
         elif what=='power' and yes:return 'power',value
         elif what=='slot':
             ship=one_ship(kb,text)
@@ -155,6 +157,8 @@ def handle(memory,text,*,kb=None,catalog=(),words=None,voice=None,private=False,
         found=closest(letters,words or {})
         return say(f'You spelled {letters}.'+(' Closest names I know: '+', '.join(found)+'.' if found else ' That isn\'t a name in my records.'),'status')
     # 4. Things the player tells Nexus.
+    from .player_market import parse as market
+    if (market(text) or ('',))[0]=='deal':return None   # "I bought a P4-AR from a player for 12k" is saved as a deal (copilot_route)
     before=long_memory.snapshot(memory)
     # "Remember that I'm junior with Covalex" is a rank, kept by reputation.py like "I'm junior with Covalex".
     noted=memory.note(asked[1] if asked is not None and asked[0]=='add' else text,private=private)
