@@ -6,7 +6,6 @@ ore prices and kg-per-SCU figures the player saved with /ore-set. Results are es
 """
 import json
 import math
-import os
 import re
 import time
 import uuid
@@ -62,10 +61,8 @@ def load(file=None):
 
 
 def save(data,file=None):
-    file=Path(file or path());file.parent.mkdir(parents=True,exist_ok=True)
-    temp=file.with_suffix('.tmp')
-    temp.write_text(json.dumps(data,indent=1,sort_keys=True),encoding='utf-8')
-    os.replace(temp,file)
+    from .safe_store import write
+    write(file or path(),json.dumps(data,indent=1,sort_keys=True),format=FORMAT,limit=MAX_BYTES)
 
 
 def ore_key(name):
@@ -149,7 +146,7 @@ def schedule(job,book,*,now=None):
 
 def cancel(jobs,book):
     for j in jobs:
-        if book is not None and j.get('reminder') is not None:book.cancel(j['reminder'])
+        if book is not None and j.get('reminder') is not None:book.cancel(j['reminder'],due=j['ready'])
 
 
 def set_ore(data,name,price,kg):

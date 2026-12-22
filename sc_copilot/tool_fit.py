@@ -16,7 +16,6 @@ import math
 import os
 import re
 import sqlite3
-import tempfile
 from dataclasses import dataclass,field
 
 TOOL_TYPES=('WeaponMining','SalvageHead','TractorBeam')
@@ -261,15 +260,8 @@ class Fits:
         if len(data)>MAX_FITS:raise ValueError('Too many saved fits.')
         text=json.dumps(data,indent=1,sort_keys=True)
         if len(text.encode())>MAX_BYTES:raise ValueError('Saved fits too large.')
-        folder=os.path.dirname(self.path) or '.';os.makedirs(folder,exist_ok=True)
-        fd,tmp=tempfile.mkstemp(dir=folder,prefix='.tool_fits.',suffix='.tmp')
-        try:
-            with os.fdopen(fd,'w',encoding='utf-8') as f:f.write(text)
-            os.replace(tmp,self.path)
-        except OSError:
-            try:os.unlink(tmp)
-            except OSError:pass
-            raise
+        from .safe_store import write
+        write(self.path,text,limit=MAX_BYTES)
         self.data=data
 
 

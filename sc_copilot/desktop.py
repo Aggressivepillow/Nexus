@@ -13,7 +13,7 @@ from .intelligence import preferences, clear_preferences, PERSONAS, ai_own_gpu
 from .awareness import LogMonitor, discover_logs, NoticeGate, process_status
 from .neural import model_for_persona
 from .voice import Recorder, Transcriber, devices, speech_command, speech_request, MAX_SECONDS, wake_command, wake_request
-from .settings import load, save
+from .settings import load, save, update, problem
 from .hotkey import GlobalVoiceHotkey, hold_key_down
 from .delta import manifest, apply_delta
 from .advanced import journal_event
@@ -213,7 +213,7 @@ class Window(QWidget):
         super().__init__()
         from .wheel_guard import FormWheelGuard
         self.wheel_guard=FormWheelGuard(self)
-        self.closing=False
+        self.closing=False;self.unexpected={}
         self.shutdown_timer=QTimer(self);self.shutdown_timer.setSingleShot(True);self.shutdown_timer.timeout.connect(self.close)
         self.foreground_callback=None
         self.setWindowTitle('Nexus | '+VERSION+' preview')
@@ -277,11 +277,12 @@ class Window(QWidget):
         self.settings_path = DATA/'desktop-settings.json'
         self.sync_settings_path=DATA/'sync-presets.json'
         settings = load(self.settings_path)
-        if not settings['ai_gpu_default_applied']:
+        self.settings_problem=problem(self.settings_path)   # shown once the window is up (show_settings_problem)
+        if not settings['ai_gpu_default_applied'] and not self.settings_problem:
             # "AI runs on its own GPU" became the default (2026-12-20): reset an old saved 'off' once, then never again.
             try:
                 from .intelligence import apply_own_gpu_default
-                apply_own_gpu_default(self.kb);settings['ai_gpu_default_applied']=True;save(self.settings_path,settings)
+                apply_own_gpu_default(self.kb);settings['ai_gpu_default_applied']=True;update(self.settings_path,ai_gpu_default_applied=True)
             except (OSError,ValueError,sqlite3.Error):pass
         self.recorder = Recorder(); self.transcriber = Transcriber(); self.voice_worker = None
         self.training_reference=None
@@ -1758,10 +1759,8 @@ class Window(QWidget):
         self.live_status.setText('Stored telemetry passphrase forgotten. You will be asked next time.')
 
     def configure_telemetry_launch(self,enabled):
-        from .settings import load,save
-        saved=load(self.settings_path);saved['telemetry_on_launch']=bool(enabled)
-        try:save(self.settings_path,saved)
-        except OSError:pass
+        try:update(self.settings_path,telemetry_on_launch=bool(enabled))
+        except OSError as exc:self.live_status.setText('That choice was not saved ('+type(exc).__name__+'), so it lasts until Nexus closes.')
     def start_telemetry_on_launch(self):
         """Owner requests 2026-12-20: connect at launch with the stored (DPAPI) passphrase; when none is stored, ask for it
         once (then it is saved). Read-only telemetry; official_telemetry.monitor waits and retries until the game is running."""
@@ -1797,7 +1796,7 @@ class Window(QWidget):
         history=History(self.kb) if self.live_record.isChecked() and not self.private_conversation.isChecked() else None
         stop=threading.Event();state=self.live_state;self.telemetry_failure=None;self.actions_auto_tried=False
         def work():
-            result=monitor(passphrase,stop,state,history=history)
+            result=monitor(passphrase,stop,state,history=history,max_seconds=24*3600)
             if 'rejected the passphrase' in result:self.telemetry_failure=result
             return result
         self.live_stop=stop;self.live_worker=Worker(work);self.set_live_options(False)
@@ -1809,6 +1808,9 @@ class Window(QWidget):
     def telemetry_finished(self,text):
         # A rejected passphrase must be pasted again; a stale one is never retried.
         if 'rejected the passphrase' in text:self.drop_rejected_passphrase()
+        elif text!='Telemetry stopped.' and not self.closing:
+            # It ended without the player stopping it: say so, or the displays and callouts just go quiet.
+            self.telemetry_failure='Game telemetry stopped by itself: '+text+' Press Operations > Connect official game telemetry to start it again.'
 
     def timed_reminder_command(self,text):
         """Typed or spoken reminder requests (set, list, cancel, clear). Returns a reply, or None if not about reminders."""
@@ -1849,7 +1851,7 @@ class Window(QWidget):
         result=parse(text,self.action_catalog,self.action_bindings)
         if result is None:return None
         kind,detail=result
-        if kind=='confirm':self.confirm_game_action();return 'Confirmation received.'
+        if kind=='confirm':return self.send_pending_action() or 'Confirmed. Sending it now.'
         if kind=='cancel':return 'Pending game action cancelled. Nothing sent.' if self.action_gate.cancel() else 'No pending game action.'
         if kind=='list':self.list_game_actions();return 'Asking the game which actions it allows…'
         if kind=='refuse':return detail
@@ -2078,7 +2080,7 @@ class Window(QWidget):
 
     def save_muted_tips(self):
         try:
-            current=load(self.settings_path);current['proactive_muted']=sorted(self.anticipator.muted);save(self.settings_path,current)
+            update(self.settings_path,proactive_muted=sorted(self.anticipator.muted))
         except OSError as exc:self.output.appendPlainText('Could not save muted tips ('+type(exc).__name__+').')
 
     def remember_ranks(self,before):
@@ -2222,7 +2224,7 @@ class Window(QWidget):
             except ConnectionError as exc:return 'ERROR\nCould not load the game action list: '+str(exc)+' Say "list game actions" or type /actions to retry.'
             self.action_catalog=catalog
             if not catalog:return 'The game listed no actions. Set Game Telemetry Actions to Yes in the game options, then type /actions.'
-            return f'Game actions ready: {len(allowed_actions(catalog))} listed by the game. Say one (for example "landing gear down"), then "confirm action".'
+            return f'Game actions ready: {len(allowed_actions(catalog))} listed by the game. Say one, for example "landing gear down".'
         self.start_action_worker(work,switch=False)
     def start_action_worker(self,work,switch=True):
         self.action_worker=Worker(work)
@@ -2264,7 +2266,7 @@ class Window(QWidget):
         self.output.appendPlainText('Pending game action cancelled. Nothing sent.' if self.action_gate.cancel() else 'No pending game action.')
 
     def bind_game_action(self):
-        from .game_actions import allowed_actions,clean_bindings,save_bindings,normalized
+        from .game_actions import allowed_actions,clean_bindings,save_bindings,normalized,needs_confirmation,destructive
         choices=sorted(a.name for a in allowed_actions(self.action_catalog))
         if not choices:
             self.output.appendPlainText('List game actions first, with telemetry and Game Telemetry Actions enabled.');return
@@ -2279,7 +2281,7 @@ class Window(QWidget):
         except OSError as exc:
             self.output.appendPlainText('Could not save bindings ('+type(exc).__name__+').');return
         self.action_bindings=cleaned
-        self.output.appendPlainText(f'Bound “{phrase}” to {action}. Saying it proposes the action; you still confirm each time.')
+        self.output.appendPlainText(f'Bound “{phrase}” to {action}. '+('It can\'t be undone, so Nexus always asks for "confirm action" first.' if needs_confirmation(action,self.action_confirm.currentData()) and destructive(action) else 'Nexus asks for "confirm action" each time.' if needs_confirmation(action,self.action_confirm.currentData()) else 'Saying it sends the action at once, with no second question.'))
 
     def refresh_live_status(self):
         if self.live_worker is None:return
@@ -2339,9 +2341,7 @@ class Window(QWidget):
         self.coach=Coach();self.remember_choice('combat_coach',on)
 
     def remember_choice(self,key,on):
-        from .settings import load,save
-        try:
-            current=load(self.settings_path);current[key]=on;save(self.settings_path,current)
+        try:update(self.settings_path,**{key:on})
         except OSError as exc:self.output.appendPlainText('Could not save that choice ('+type(exc).__name__+').')
 
     def coach_tick(self):
@@ -3146,6 +3146,8 @@ class Window(QWidget):
     def save_settings(self):
         if self.worker is not None:
             self.settings_message('Finish the active operation before saving settings.');return
+        if self.settings_problem=='locked':
+            self.settings_message('Not saved: these are default settings, because your saved ones could not be read when Nexus opened. Close and reopen Nexus first.');return
         try:
             from .core import validate_local_model
             validate_local_model(self.model.text().strip())
@@ -3370,7 +3372,7 @@ class Window(QWidget):
         if self.whisper_path.text().strip():return
         self.whisper_path.setText(path)
         try:
-            saved=load(self.settings_path);saved['whisper_path']=path;save(self.settings_path,saved)
+            update(self.settings_path,whisper_path=path)
             self.settings_message('Whisper base.en is ready and selected for voice commands.')
         except OSError as exc:self.settings_message(f'Whisper selected but not saved ({type(exc).__name__}). Click Save settings.')
         self.output.appendPlainText('Whisper voice model ready. Say your wake phrase to talk to Nexus.')
@@ -4955,6 +4957,21 @@ class Window(QWidget):
         self.voice_profile_status.setText('Voice profiles and session rules cleared.')
         self.clear_noise_calibration();self.reset_wake_trials()
         self.disarm_conversation();self.stop_speech()
+    def show_settings_problem(self):
+        """At launch: say when saved settings could not be used, instead of quietly running on defaults."""
+        if not self.settings_problem:return False
+        self.output.appendPlainText('Your settings file is damaged, so Nexus is using default settings. The next save keeps the damaged file in the data folder as desktop-settings.json.damaged-<time>. Check Settings, then save.'
+                                    if self.settings_problem=='damaged' else
+                                    'Another program is holding your settings file, so Nexus is using default settings for now. Your saved settings are unchanged: close Nexus and open it again before you save settings.')
+        return True
+
+    def report_unexpected(self,kind):
+        """An error no handler caught. Type only: messages and traces can include personal paths or data."""
+        now=time.monotonic();last=self.unexpected.get(kind)
+        self.unexpected[kind]=now
+        if self.closing or last is not None and now-last<60:return   # a timer can raise the same error many times a second
+        self.output.appendPlainText(f'Something went wrong inside Nexus ({kind}). The last thing you asked for may not have happened. If it keeps happening, use Diagnostics > Report bug.')
+
     def update_glance(self,now=None):
         from .glance import readout
         self.glance.show_readout(readout(*self.live_state.snapshot(now),self.manual_awareness.limits))
@@ -5058,8 +5075,35 @@ class Window(QWidget):
         if self.tray:self.tray.hide()
         event.accept()
 
+class ErrorRelay(QObject):
+    """Carries the type name of an uncaught error from any thread to the window."""
+    caught=Signal(str)
+
+def show_uncaught_errors(window):
+    """Errors in button and timer handlers used to vanish in the installed app, which has no console."""
+    relay=ErrorRelay(window);relay.caught.connect(window.report_unexpected)
+    def hook(kind,value,trace):
+        try:relay.caught.emit(kind.__name__)
+        except RuntimeError:pass   # the window is already gone
+        if sys.stderr is not None:sys.__excepthook__(kind,value,trace)   # run from source: keep the trace in the console
+    sys.excepthook=hook
+    threading.excepthook=lambda args:hook(args.exc_type,args.exc_value,args.exc_traceback)
+    return relay
+
+def only_instance():
+    """A lock held while Nexus runs, or None when another Nexus already uses this data folder. Two at once would both hear
+    a spoken command and send it twice, and overwrite each other's saved files. A lock left by a crash is taken over."""
+    from PySide6.QtCore import QLockFile
+    DATA.mkdir(parents=True,exist_ok=True)
+    lock=QLockFile(str(DATA/'nexus.lock'));lock.setStaleLockTime(0)
+    if lock.tryLock(500):return lock
+    return None if lock.error()==QLockFile.LockError.LockFailedError else lock   # a lock that can't be created must not stop Nexus
+
 def main():
-    app=QApplication(sys.argv); window=Window(); window.show()
+    app=QApplication(sys.argv);lock=only_instance()
+    if lock is None:
+        QMessageBox.information(None,'Nexus is already running','Nexus is already open. Look for its window or its icon in the system tray by the clock.');return 0
+    window=Window(); window.show();show_uncaught_errors(window);window.show_settings_problem()
     marker=DATA/'setup-seen'
     if not marker.exists():
         QMessageBox.information(window,'Welcome — first-run checklist',
@@ -5075,4 +5119,4 @@ def main():
     QTimer.singleShot(5000,window.start_telemetry_on_launch)
     QTimer.singleShot(2000,window.show_last_night);QTimer.singleShot(2500,window.show_calendar)
     QTimer.singleShot(6000,window.sticks_tick);window.sticks_timer.start()
-    return app.exec()
+    code=app.exec();lock.unlock();return code

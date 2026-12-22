@@ -8,9 +8,7 @@ deletes it. No network.
 """
 import datetime
 import json
-import os
 import re
-import tempfile
 from pathlib import Path
 
 MAX_ORGS=30
@@ -62,13 +60,8 @@ class Reputation:
     def save(self):
         if self.path is None or self.private:return False
         try:
-            self.path.parent.mkdir(parents=True,exist_ok=True)
-            fd,tmp=tempfile.mkstemp(dir=self.path.parent,prefix='.reputation-')
-            try:
-                with os.fdopen(fd,'w',encoding='utf-8') as f:json.dump({'orgs':list(self.entries.values())},f,indent=1)
-                os.replace(tmp,self.path)
-            finally:
-                if os.path.exists(tmp):os.unlink(tmp)
+            from .safe_store import write
+            write(self.path,json.dumps({'orgs':list(self.entries.values())},indent=1),limit=MAX_BYTES)
         except OSError:return False
         return True
 
