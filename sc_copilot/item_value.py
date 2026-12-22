@@ -163,6 +163,16 @@ def body(db,rowid):
     return value if isinstance(value,dict) else None
 
 
+def item_body(db,name,rowid,category):
+    """The stored record for an item name. Some names are stored twice, once without any price: the priced one answers."""
+    first=body(db,rowid)
+    if first is None or first.get('uex_prices') and any(quotes(first,k)[0] for k in ('price_buy','price_sell')):return first
+    for other, in db.execute('SELECT rowid FROM records WHERE category=? AND name=? AND rowid<>? ORDER BY rowid DESC LIMIT 8',(category,name,rowid)):
+        record=body(db,other)
+        if record is not None and any(quotes(record,k)[0] for k in ('price_buy','price_sell')):return record
+    return first
+
+
 def money(v):
     return f'{v:,.2f} aUEC' if v<1000 and v!=int(v) else f'{v:,.0f} aUEC'
 
@@ -276,7 +286,7 @@ def lookup(kb,mode,query,*,now=None):
         # "What's Quantanium worth" is about the ore, not the water bottle or crate named after it.
         if ' '.join(words(query)) in COMMODITIES and ibest and match_score(query,ibest[0])[0]:ibest,iothers=[],[]
         if ibest and match_score(query,ibest[0])[0]==0:
-            record=body(db,items[ibest[0]][0])
+            record=item_body(db,ibest[0],*items[ibest[0]])
             if record is not None:return item_reply(mode,ibest[0],record),ibest[0]
         ships=ship_names(db,query);sbest,_=find_name(ships,query)
         if len(ships)==1 and not sbest:sbest=list(ships)
@@ -292,7 +302,7 @@ def lookup(kb,mode,query,*,now=None):
             if len(ibest)>1:
                 options=ibest[:3]
                 return 'Which one? '+(', '.join(options[:-1])+' or '+options[-1])+'?',None
-            record=body(db,items[ibest[0]][0])
+            record=item_body(db,ibest[0],*items[ibest[0]])
             if record is not None:
                 reply=item_reply(mode,ibest[0],record)
                 if iothers:reply+=f'\n{len(iothers)} other variant'+('s' if len(iothers)!=1 else '')+' share that name; say the full name for a different one.'
@@ -306,6 +316,9 @@ def lookup(kb,mode,query,*,now=None):
 
 def reply(kb,text,*,now=None):
     """The answer to a casual value question, or None when text is not one (or a weak one with no local match)."""
+    from .shop_ask import reply as shops   # a kind of gear or a place: "where can I buy armor", "what can I buy at Area18"
+    listed=shops(kb,text)
+    if listed is not None:return listed
     parsed=parse(text)
     if parsed is None:return None
     mode,query,strong=parsed

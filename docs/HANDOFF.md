@@ -126,8 +126,9 @@ with `GGML_VK_VISIBLE_DEVICES`. Settings > Hardware has the "AI on its own GPU" 
     history. On the real 4.10.3 records 13 of the first 41 questions came out right before the fixes and all 41 after; two stealth questions came with PR #80. **Part 2 has not run on
     the owner's PC**: ask for the `Nexus-answer-check-*.json` file and fix what it finds. When an answer is wrong in play, add a
     `Case` first. New sources in `core.answer`: `ship_facts` (named ship), `part_pick` (best part, no model), `field_notes`
-    (how-to notes from guides up to 4.10, recheck after patches), `evidence.trim` (drops unrelated hits). Known gaps: no shop
-    list for "where can I buy armor", and nothing on orgs.
+    (how-to notes from guides up to 4.10, recheck after patches), `evidence.trim` (drops unrelated hits). Shops
+    ("where can I buy armor?", `shop_ask.py`) and organizations (`org_ask.py`) were added 2026-12-22, also without the model.
+    The org texts carry a read date and need a recheck when in-ship org tools arrive (planned for release 1.0).
 
 - Check new Operations search, seat event summary and larger text on the upper monitor in 0.9.2.
 
