@@ -110,23 +110,25 @@ def ship_names(kb, question, profile):
 EXPEDITION_FOLLOWUPS=frozenset(('what is next for that expedition?','what is next for that expedition',"what's next for that expedition?",'show that expedition again','what is the next expedition step?','what is the next expedition step'))
 
 
-def route_question(kb, question, profile):
-    """Deterministic, local-only read advisor selection. No arbitrary execution."""
+def route_question(kb, question, profile, speaker=None):
+    """Deterministic, local-only read advisor selection. No arbitrary execution.
+    speaker: the crew member who was asked; what the player switched off for them gets their refusal (crew_skills)."""
+    from .crew_skills import denied,denied_command
     from .gameplay import command
     q=question.lower().strip(); cmd=None
     if len(q)>2000 or '|' in q or '\n' in q: return None
     from .item_value import reply as item_value   # owner request 2026-12-20: casual "can I sell this?" / "what's it worth?"
     value=item_value(kb,question)
-    if value is not None:return value
+    if value is not None:return denied(speaker,'trade') or value
     from .combat_coach import reply as coach_reply   # owner request 2026-12-21: dogfighting basics in plain words
     coached=coach_reply(question)
-    if coached is not None:return coached
+    if coached is not None:return denied(speaker,'combat') or coached
     from .org_ask import reply as org_reply   # player organizations, guild halls and the factions of a system
     org=org_reply(kb,question)
-    if org is not None:return org
+    if org is not None:return denied(speaker,'lore') or org
     from .part_pick import reply as best_part   # "best size 3 shield", "best quantum drive for my Cutlass Black"
     part=best_part(kb,question,profile)
-    if part is not None:return part
+    if part is not None:return denied(speaker,'gear') or part
     if q in ('show my mission board','show mission board','list my missions','my active missions'): cmd='/mission-board'
     elif q in ('show my progress','show mission progress','how am i progressing?'): cmd='/progress'
     elif q in ('audit knowledge','check knowledge quality','show knowledge audit'): cmd='/knowledge-audit'
@@ -212,5 +214,6 @@ def route_question(kb, question, profile):
                 if m: cmd='/missions '+m[1].strip()
     if not cmd: return None
     # Never route network requests, state changes or arbitrary commands from natural language.
+    if refused:=denied_command(speaker,cmd):return refused
     # The answer comes first; where it came from follows it.
     return command(kb,cmd)+f'\n\nOffline advisor ({cmd})'

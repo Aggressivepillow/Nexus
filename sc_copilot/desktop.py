@@ -1945,6 +1945,8 @@ class Window(QWidget):
         if kind=='cancel':return 'Pending game action cancelled. Nothing sent.' if self.action_gate.cancel() else 'No pending game action.'
         if kind=='list':self.list_game_actions();return 'Asking the game which actions it allows…'
         if kind=='refuse':return detail
+        denied=self.crew.denied('actions')
+        if denied:return denied
         action,hold=detail
         try:proposal=self.action_gate.propose(action,hold_ms=hold,origin=origin)
         except (PermissionError,ValueError) as exc:return str(exc)
@@ -1966,6 +1968,8 @@ class Window(QWidget):
             if not marked and (command or not live[1]) and parse(text,self.action_catalog,self.action_bindings) is not None:return None
         else:reply,command=state_answer(text,*live),None
         if reply is None:return None
+        denied=self.crew.denied('ship')
+        if denied:return denied
         self.anticipator.activity(time.monotonic());self.session_memory.take()   # an older open question lapses
         if command:self.session_memory.ask('clarify',(command,None,text.strip()[:200]))
         return reply
@@ -1976,6 +1980,8 @@ class Window(QWidget):
         from .action_intent import match,choose_reply
         result=match(text,self.action_catalog)
         if result is None or result[0]=='none':return None
+        denied=self.crew.denied('actions')
+        if denied:return denied
         kind,detail=result
         if kind=='choose':return choose_reply(detail)
         return self.propose_chat_action(detail,origin)
@@ -1993,12 +1999,18 @@ class Window(QWidget):
         """Live status answers, recap and voice shortcuts. ('reply', text) | ('ask', slash command) | None."""
         from .copilot_voice import status_answer,route
         from .session_log import command as session_command
+        denied=self.crew.denied('memory') if text.strip().lower().startswith('/session') else None
+        if denied:return 'reply',denied
         handled=session_command(text,self.session_tracker,private=self.private_conversation.isChecked(),path=DATA/'session_log.json')
         if handled is not None:return 'reply',(handled[1] or handled[0]) if origin=='voice' else handled[0]
         status,values,fresh=self.live_state.snapshot()
         connected=self.live_worker is not None and self.live_stop is not None and not self.live_stop.is_set()
         if not connected:fresh,values=False,{}
         routed=route(text,values if fresh else None)
+        if routed is not None:
+            from .crew_skills import ROUTES
+            denied=None if routed[0]=='fight' else self.crew.denied_command(routed[1]) if routed[0]=='ask' and routed[1].startswith('/') else self.crew.denied({**ROUTES,'ask':'trade','reply':'lore'}.get(routed[0]))
+            if denied:return 'reply',denied
         if routed is not None and routed[0]=='night':
             from .session_log import answer as night_answer,night_report
             key,found=self.tonight_sessions()
@@ -2029,7 +2041,7 @@ class Window(QWidget):
             from .fight_ask import reply as fight_reply
             try:fought=fight_reply(self.kb,routed[1],values if fresh else {},spoken=origin=='voice')
             except (sqlite3.Error,OSError,ValueError,TypeError) as exc:return 'reply',f'I could not read the saved ship records ({type(exc).__name__}).'
-            if fought is not None:return 'reply',fought
+            if fought is not None:return 'reply',self.crew.denied('combat') or fought
             routed=None   # no ship in it ("how do I beat the heat"): an ordinary question
         if routed is not None and routed[0] in ('service','claim','contracts','gun','signature'):
             import sqlite3
@@ -2051,7 +2063,7 @@ class Window(QWidget):
             except (sqlite3.Error,OSError,ValueError,TypeError) as exc:return 'reply',f'I could not read the saved locations ({type(exc).__name__}).'
         if routed is not None:return routed
         answer_text=status_answer(text,values,fresh,status if connected else 'telemetry not connected')
-        return ('reply',answer_text) if answer_text is not None else None
+        return ('reply',self.crew.denied('ship') or answer_text) if answer_text is not None else None
 
     def set_copilot_mode(self,on):
         """One switch for hands-free play. Session only; restores the previous voice settings when turned off."""
@@ -2220,6 +2232,14 @@ class Window(QWidget):
         for org,rank in self.session_memory.ranks.items():
             if org and before.get(org)!=rank:self.reputation.state(org,rank)
 
+    def denied_talk(self,text):
+        """The refusal when the member who was called may not do what this phrase asks of the conversation layer, else None. Changes nothing."""
+        if self.crew.asked is None or not self.crew.asked.off:return None
+        from .conversation import kind
+        from .crew_skills import TALK
+        found=kind(self.session_memory,text,self.action_catalog);pending=self.session_memory.pending[0] if found=='reply' else ''
+        skill={'remember':'memory','forget_all':'memory','fleet':'gear','power':'actions'}.get(pending) if pending else TALK.get(found)
+        return self.crew.denied(skill) if skill else None
     def conversation_command(self,text,origin):
         """Conversation layer (conversation.handle). Returns (reply or None, text to run again or None)."""
         from .conversation import handle
@@ -2230,11 +2250,15 @@ class Window(QWidget):
         if reply is not None:return self.voice_lines().wrap(reply,'note'),None
         reply=self.banter_command(text)
         if reply is not None:self.light_line=reply;return reply,None
+        denied=self.denied_talk(text)
+        if denied:return denied,None
         before=dict(self.session_memory.ranks)
         result=handle(self.session_memory,text,kb=self.kb,catalog=self.action_catalog,words=self.conversation_words(),
                       voice=self.voice_lines(),private=self.private_conversation.isChecked(),profile_ship=preferences(self.kb).get('ship') or None,spoken=origin=='voice')
         self.remember_ranks(before)
         if result is None:return None,None
+        pending=self.session_memory.pending
+        if pending and pending[0]=='slot' and (denied:=self.crew.denied('trade')):self.session_memory.take();return denied,None   # no "what ship?" for a plan they won't make
         kind,value=result
         if kind=='reply':return value,None
         if kind=='redo':return None,value
@@ -2272,6 +2296,8 @@ class Window(QWidget):
         """Up to three actions from one sentence (owner decision 2026-12-20). All or nothing: a destructive action, a model pick
         or the 'always confirm' setting stops the chain before anything is sent; each send still passes the rate limits."""
         from .game_actions import needs_confirmation
+        denied=self.crew.denied('actions')
+        if denied:return denied
         if not actions:return 'Nothing to send.'
         if len(actions)==1:return self.propose_chat_action(actions[0],origin)
         mode=self.action_confirm.currentData()
@@ -2304,6 +2330,8 @@ class Window(QWidget):
         """A power plan the player named or said yes to (power_plans.py): only the steps not already in place, from the
         game's own action list, through send_chain (rate limits, all or nothing). Started by the player's words only."""
         from .power_plans import resolve,summary,LABELS
+        denied=self.crew.denied('actions')
+        if denied:return denied
         _,values,fresh=self.live_state.snapshot()
         if not self.action_catalog:return 'Nexus has no game action list yet. Connect telemetry with Game Telemetry Actions on. Nothing sent.'
         actions,done,missing=resolve(plan,values if fresh else {},self.action_catalog)
@@ -2312,6 +2340,8 @@ class Window(QWidget):
         return f'{LABELS[plan].capitalize()} power: '+reply+summary(plan,actions,done,missing)
 
     def propose_chat_action(self,action,origin):
+        denied=self.crew.denied('actions')
+        if denied:return denied
         try:proposal=self.action_gate.propose(action,origin=origin)
         except (PermissionError,ValueError) as exc:return str(exc)
         return self.send_or_ask(proposal)
@@ -4153,11 +4183,15 @@ class Window(QWidget):
         if reviewed and warnings:self.voice_status.setText('Recognition uncertain: '+', '.join(warnings)+'. Review before sending.')
 
     def hud_command(self,text):
-        from .manual_awareness import voice_response
+        from .manual_awareness import voice_reading,voice_response
         from .ship_voice import parse,respond,selection_response
         command=parse(text)
+        denied=self.crew.denied('ship')
         if command is None:
-            return voice_response(self.manual_awareness,text,time.monotonic())
+            if denied and voice_reading(text) is not None:return denied      # nothing is noted down
+            reported=voice_response(self.manual_awareness,text,time.monotonic());return denied if denied and reported is not None else reported
+        denied=self.crew.denied('travel') if command[0].startswith('mission-') else denied
+        if denied:return denied
         from .mission_lifecycle import active_kind, command_response as mission_response
         dashboard=getattr(self,'ship_status',None)
         default_mission=active_kind(self,dashboard.preflight_mission() if dashboard else '')
@@ -4277,7 +4311,7 @@ class Window(QWidget):
         monitor=self.resource_monitor if self.resource_monitor_enabled.isChecked() else None
         private=self.private_conversation.isChecked()
         timings=None if private else self.inference_session
-        notes=self.session_notes(text);crew_args=self.crew.args(who)
+        notes=self.session_notes(text);crew_args=self.crew.args(who);act=not control and self.crew.denied('actions') is None
         picked=[];metrics=[]
         import threading
         cancel=threading.Event();self.voice_cancel=cancel
@@ -4290,7 +4324,7 @@ class Window(QWidget):
         def work():
             profile=preferences(self.kb)
             provider=Ollama(model,profile.get('performance','light'))
-            action=self.model_action(text,provider,profile) if origin!='followup' and not control else None
+            action=self.model_action(text,provider,profile) if origin!='followup' and act else None
             if action is not None:picked.append(action);return ''
             anchor=reference(self.kb,previous[0],text) if origin=='followup' and previous and 0<=time.monotonic()-previous[1]<=60 and not private and profile.get('private')!='on' else None
             return answer(text,self.kb,provider,context,**aware,resource_monitor=monitor,voice_followup=origin=='followup',voice_reference=anchor,inference_session=timings,
@@ -5010,7 +5044,7 @@ class Window(QWidget):
         model=self.model.text().strip(); context=self.current_context();aware=self.situation_args()
         monitor=self.resource_monitor if self.resource_monitor_enabled.isChecked() else None
         timings=None if self.private_conversation.isChecked() else self.inference_session
-        notes=self.session_notes(q);crew_args=self.crew.args(who)
+        notes=self.session_notes(q);crew_args=self.crew.args(who);act=not control and self.crew.denied('actions') is None
         from threading import Event
         cancel=Event()
         self.generation_chars=0
@@ -5024,7 +5058,7 @@ class Window(QWidget):
         def work():
             profile=preferences(self.kb)
             provider=Ollama(model,profile.get('performance','light'))
-            action=self.model_action(q,provider,profile) if not control else None
+            action=self.model_action(q,provider,profile) if act else None
             if action is not None:picked.append(action);return ''
             return answer(q,self.kb,provider,context,**aware,resource_monitor=monitor,inference_session=timings,cancel=cancel,progress=progress,session_notes=notes,**crew_args,
                           on_text=None if control else lambda delta:feed.text.emit(delta,live))

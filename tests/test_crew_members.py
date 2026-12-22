@@ -110,7 +110,7 @@ class ModelTests(Base):
 
 
 @unittest.skipUnless(importlib.util.find_spec('PySide6'),'Qt not installed')
-class WindowTests(unittest.TestCase):
+class WindowBase(unittest.TestCase):
     def setUp(self):
         os.environ.setdefault('QT_QPA_PLATFORM','offscreen')
         from PySide6.QtWidgets import QApplication
@@ -136,6 +136,9 @@ class WindowTests(unittest.TestCase):
         with patch.object(self.desktop,'answer',fake),patch.object(self.w,'run_job',side_effect=lambda work,done:done(work()) or True):said=self.hear(text)
         return said,asked
 
+
+@unittest.skipUnless(importlib.util.find_spec('PySide6'),'needs PySide6')
+class WindowTests(WindowBase):
     def test_each_answers_in_their_own_voice(self):
         said,asked=self.answered('Mira, how do I choose a cooler?');self.assertEqual(said,('Fine.','af_heart'));self.assertEqual(asked['question'],'how do I choose a cooler?');self.assertEqual(asked['speaker']['name'],'Mira')
         self.assertEqual(self.answered('Gunner, how do I choose a missile?')[0][1],'am_puck');self.assertIn('Dax: Fine.',self.w.output.toPlainText())
