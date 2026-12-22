@@ -26,8 +26,9 @@ for conversation (no paid AI API), and deterministic offline advisors that work 
   Voice never auto-executes commands; you review the draft first.
 - **Achievements and sounds:** local achievements and an opt-in kill-feedback sound that reads new
   `Game.log` lines while enabled.
-- **Reactions:** Nexus comments in character on armistice zones, CrimeStat, money, arrivals, boarding a ship, food and water,
-  from the official telemetry. The switch is under Operations.
+- **Reactions:** Nexus comments in character on contracts, zones, injuries, money, arrivals, kills and lost ships, from the
+  telemetry and from `Game.log` (contracts, injuries, kills, lost ships), which it reads live and never changes. CIG has not
+  approved log reading; it is on by default and has its own switch under Operations.
 - **Official game telemetry (opt-in):** read-only connection to CIG's Star Citizen 5.0 telemetry API on this computer,
   feeding shield/hull, low-fuel, engineering warning panel (including incoming missile and hit indicators), atmosphere
   and gameplay event alerts, plus a combat watch, on by default (missile, shield, hull, cooling and countermeasure callouts, short power advice, downed/death/respawn lines, engagement end,
@@ -283,7 +284,7 @@ This is a single-user build. These earlier features are retired from the support
 
 - Peer sharing, LAN crew exchange, network listeners and remote reporting.
 - Unofficial game telemetry adapters and game endpoint probes (only CIG's official API is used, see above).
-- Automatic background `Game.log` monitoring (log reads now happen only in specific opt-in panels).
+- The old automatic `Game.log` watcher (replaced by the live reader under Reactions, which you can switch off).
 - Overlays, keystroke injection and macros. Game actions go only through the official action API, one
   confirmed action at a time.
 

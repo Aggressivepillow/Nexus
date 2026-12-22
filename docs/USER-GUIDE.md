@@ -836,13 +836,18 @@ confirming, and while the window is hidden.
 
 ## Reactions
 
-Nexus speaks up when the official telemetry shows that something happened: an armistice zone, CrimeStat, money coming in or going
-out, the end of a quantum jump, a ship you board, or that you need food or water. The first sentence always states the fact. If
-your local AI model is already loaded, Nexus may add one short remark in the personality you chose. It stays quiet about small
-things in a fight and leaves about 20 seconds between comments.
+Nexus speaks up when something happens: a contract accepted, finished or failed, an armistice zone, a new jurisdiction, CrimeStat,
+a fine, an injury, a hangar that is ready, money coming in or going out, the end of a quantum jump, a ship you board, destroy or
+lose. The first sentence always states the fact. If your local AI model is already loaded, Nexus may add one short remark in the
+personality you chose. It stays quiet about small things in a fight and leaves about 20 seconds between comments.
 
-- Telemetry has to be connected. When Travel watch is on, it reports armistice and CrimeStat changes instead.
 - Turn it off with Operations > **Reactions**, or say "stop commenting" and "start commenting". Danger callouts are separate.
+- Contracts, fines, injuries, hangar calls, jurisdictions and destroyed ships come from Star Citizen's `Game.log`, and are only noticed
+  while Operations > **Read the game log live** is ticked. It is on by default. CIG has not approved it: the license
+  agreement bars unauthorized software that "collects information from or through the Game", and any penalty would land on your account.
+  Untick it if you don't want that risk. Nexus finds the file by itself, only reads it, and saves nothing from it except your kill count.
+- Without the log, Nexus still comments on armistice zones, CrimeStat, money, arrivals, ships you board, food and water.
+- If the game is not found, choose its LIVE folder under StarStrings. The log must be in English.
 - Trades are noticed as money leaving or entering your wallet, not by what was bought or sold.
 
 ## Combat coach

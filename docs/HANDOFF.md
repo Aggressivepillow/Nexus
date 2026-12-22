@@ -7,14 +7,15 @@ conversations. [`CLAUDE.md`](../CLAUDE.md) holds the rules; this file holds the 
 
 - **0.9.17** is the build with PRs #84 to #86 and #88 to #93, merged together and tested as one. The owner approved merging finished work once
   every check passes (2026-12-22); big changes in direction still need a question first.
-- **Reactions (owner request 2026-12-22, branch claude/live-reactions, no version bump).** The owner named Wingman AI as the
-  example. `reactions.py` picks one line at a time from official telemetry changes (CrimeStat, armistice, wallet, arrival, boarding,
-  food and water); `reactions_qt.ReactionFeed` ticks twice a second. The fact is a fixed sentence; the loaded model may add a
-  remark, which `checked` refuses when it holds a number, a new name, advice or a question. Not tried in play or with a real model.
-  Wingman AI Core is GPLv3: ideas only, never its code, prompts or log rules.
-- **Live `Game.log` reader: on hold, do not merge.** Built on the unmerged branch claude/game-log-reader (contracts, injuries, hangar
-  calls, kills, lost ships). The owner first approved it, then asked whether CIG allows it (2026-12-22). No permission was found: RSI's
-  EULA bars unauthorized third-party software that "collects information from or through the Game". It waits for the owner's decision.
+- **Reactions and the live game log (owner requests 2026-12-22, branch claude/live-reactions, built on the 0.9.17 branch, no version bump).** The owner named
+  Wingman AI as the example and approved reading `Game.log` live (read only). After seeing that CIG gives no permission for it (EULA section I bars
+  unauthorized software that "collects information from or through the Game"), the owner kept it and chose on by default, with a switch and a note (`game_log`, `reactions_qt.NOTE`). `game_log.py` turns visor messages and `<Vehicle Destroyed>` lines into
+  typed events; `reactions.py` picks one line at a time from them and from telemetry changes (CrimeStat, armistice, wallet, arrival, boarding, food and
+  water); `reactions_qt.ReactionFeed` ticks twice a second. The fact is a fixed sentence; the loaded model may add a remark, which `checked` refuses when it
+  holds a number, a new name, advice or a question. Kills come from the log, so they are called out and counted only while it is on. Parsed correctly on 14 of the owner's
+  logs. Seen in them: contract accepted, armistice, monitored space, jurisdiction, emergency services, kills, lost ships. Not seen yet, wording taken from
+  the English text file: contract complete, failed and shared, objectives, injuries, bleeding, hangar, fines, impounding. Buying and selling is only seen as
+  wallet changes. Not tried in play or with a real model. Wingman AI Core is GPLv3: ideas only, never its code, prompts or log rules.
 - **One session plan (F040 to F042, F044; branch claude/run-plan, version set by the next release).** `run_plan.py`: `/run-plan` and "plan my next two hours"
   (`work_ask.parse` adds `plan`, then `run_plan.session`) search one route over entered contracts, saved trade runs and refuel stops, with
   shared cargo, budget, time and a 20% fuel reserve. Unmeasured legs are jump counts from names (8 min, 10% each) and are
@@ -78,7 +79,7 @@ conversations. [`CLAUDE.md`](../CLAUDE.md) holds the rules; this file holds the 
   opt-in and had to be ticked before each connection. `combat_callouts` setting (on), `Tracker.callouts`, `Speaker` (spacing,
   critical first), `Life` (downed, dead, respawn events), `Window.combat_tick` four times a second. The owner confirmed that shield
   and hull numbers move in Arena Commander; its events are unconfirmed. The kill sound reads `Actor Death` lines that players
-  report were removed from Game.log, and telemetry has no kills. Do not bring back background log watching without asking.
+  report were removed from Game.log, and telemetry has no kills. The owner approved live log reading on 2026-12-22; ship kills come from `<Vehicle Destroyed>` lines while its switch is on (`game_log.py`).
 - 0.9.10 (PR #74): `terrain_watch.py` speaks "Pull up" and the ship's proximity light four times a
   second whenever telemetry runs (`Window.terrain_tick`); before, "Pull up" needed the Flight warnings window and proximity was
   only drawn. Thresholds and when the proximity light turns on are unverified in flight. No telemetry field locates walls.
@@ -115,7 +116,7 @@ conversations. [`CLAUDE.md`](../CLAUDE.md) holds the rules; this file holds the 
 
 | Date | Decision |
 |---|---|
-| 2026-12-22 | Wingman AI is the example for how Nexus should feel. Live `Game.log` reading was approved, then put on hold the same day over CIG's terms. Simulated key presses, overlays and cloud AI stay out. |
+| 2026-12-22 | Wingman AI is the example for how Nexus should feel. Read `Game.log` live, read only, on by default, with a switch and a note that CIG has not approved it (`game_log.py`). Simulated key presses, overlays and cloud AI stay out. |
 | 2026-12-21 | Divide controls into labeled sections and enlarge text and normal-view telemetry tiles for second-monitor use. |
 | 2026-12-21 | Answers start with the answer (no "Lovely") and stay in-universe: no "the game". Setup and errors stay literal. |
 | 2026-12-18 | App renamed to **Nexus**. Keep `AppId`, install dir and the `SC-CoPilot` data dir for upgrades. Personal use only. |
