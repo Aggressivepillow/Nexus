@@ -650,7 +650,7 @@ class Window(QWidget):
         for key,(label,_) in EXPRESSION.items():self.voice_expression.addItem(label,key)
         self.voice_expression.setCurrentIndex(max(0,self.voice_expression.findData(settings['voice_expression'])));form.addRow('Emotion (Kokoro voice)',self.voice_expression)
         self.voice_expression.currentIndexChanged.connect(lambda _:self.stop_speech())
-        self.voice_clips=QCheckBox('Acted voice for warnings and jokes (recorded; Nexus voices only)');self.voice_clips.setChecked(settings['voice_clips']);form.addRow(self.voice_clips)
+        self.voice_clips=QCheckBox('Acted voice for warnings (recorded; Nexus voices only)');self.voice_clips.setChecked(settings['voice_clips']);form.addRow(self.voice_clips)
         self.voice_clips.toggled.connect(lambda _:self.stop_speech())
         kokoro_warn=QPushButton('Test an urgent warning');kokoro_warn.clicked.connect(lambda:self.speak('Hull 6 percent. Get out of there.',mood='urgent'));form.addRow(kokoro_warn)
         from .kokoro_setup import SIZE_MB as KOKORO_MB
@@ -2435,14 +2435,15 @@ class Window(QWidget):
 
     def combat_tick(self):
         """Show new combat notices and say the most serious fresh one. True when one was spoken."""
-        from .combat_watch import CRITICAL
+        from .combat_watch import CRITICAL,Life
         now=time.monotonic();notices=self.live_state.drain_combat_notices()
         for _,message in notices:self.output.appendPlainText('Combat watch: '+message)
         self.combat_speaker.add(notices,now)
         if self.closing or not self.speak_alerts.isChecked() or self.capturing() or self.voice_worker is not None or self.action_gate.pending is not None:return False
         message=self.combat_speaker.next(now,talking=self.talking())
         if message is None:return False
-        self.speak(message,mood='urgent' if self.combat_speaker.level>=CRITICAL else 'alert');return True
+        mood='calm' if message in Life.DEAD+Life.BACK else 'urgent' if self.combat_speaker.level>=CRITICAL else 'alert'   # nothing to shout about once it is over
+        self.speak(message,mood=mood);return True
 
     def terrain_tick(self):
         """Pull-up and collision callouts, four times a second. They cut into Nexus's own speech and skip the notice cooldown,

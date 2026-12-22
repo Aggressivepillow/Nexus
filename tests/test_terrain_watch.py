@@ -2,6 +2,7 @@
 import importlib.util
 import os
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -123,6 +124,10 @@ class DesktopTerrainTests(unittest.TestCase):
                 with patch.object(w,'speak') as speak:
                     self.assertTrue(w.combat_tick());speak.assert_called_once_with('Missile warning. 5 flares reported.',mood='urgent')
                     self.assertFalse(w.combat_tick())
+                from sc_copilot.combat_watch import CRITICAL,Life
+                w.combat_speaker.add(((CRITICAL,Life.DEAD[0]),),time.monotonic())
+                with patch.object(w.live_state,'drain_combat_notices',return_value=()),patch.object(w,'speak') as speak:
+                    w.combat_tick();speak.assert_called_once_with(Life.DEAD[0],mood='calm')      # not shouted
                 w.combat_alerts.setChecked(False)
                 self.assertFalse(desktop.load(w.settings_path)['combat_callouts']);self.assertIsNone(w.live_state.combat_tracker)
             finally:w.close();app.processEvents()
