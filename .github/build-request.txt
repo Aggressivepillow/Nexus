@@ -263,3 +263,7 @@ Version 0.9.0 (PRs 35-64): About / self-test report shows 0.9.0; run the guided 
 0.9.17: Ask for a joke: it comes in the everyday voice, while "Hull 6 percent. Get out of there." keeps the acted one.
 0.9.17: Ask "how do I fight a Gladius?", "where can I buy armor?" and "plan my next two hours".
 0.9.17: Land normally with the gear down: no "landing gear is still down" tip.
+0.9.18: Accept a contract and enter an armistice zone: Nexus comments on each, and stays quiet on other matters in a fight.
+0.9.18: Destroy a ship in the open world: the kill is called out by ship name. Operations has a switch to stop reading the game log.
+0.9.18: Say "remember that my org is Red Wind", restart Nexus and ask "what's my org?".
+0.9.18: Settings > General > Write your own character: save one, talk to it by its name and ask "who are you?".

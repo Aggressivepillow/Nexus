@@ -5,14 +5,16 @@ conversations. [`CLAUDE.md`](../CLAUDE.md) holds the rules; this file holds the 
 
 ## Where things stand
 
+- **0.9.18** is the build with PRs #95 (reactions and the live game log), #96 (memory between sessions) and #97 (write your own character), merged
+  together and tested as one. None of it has been tried in the game.
+- **0.9.17** (PR #94, Windows build 51051156730, link sent 2026-12-22, not yet confirmed installed) has PRs #84 to #86 and #88 to #93. The owner
+  approved merging finished work once every check passes (2026-12-22); big changes in direction still need a question first.
 - **Memory between sessions** (owner request 2026-12-22, branch claude/lasting-memory, no version bump, ships with the next build). `long_memory.py`:
   explicit "remember that ..." facts plus the last goal, ship, purchases and confirmed ships, in `DATA/memory.json` through `safe_store`; dialog in
   `long_memory_qt.py`. `SessionMemory.lasting` holds the store, so `conversation.kind` and `handle` both reach it. Nothing is inferred by the model.
   Open mic: `clearly_meant` decides save or ask back, `known_item` / `one_ship` guard purchases and ships, and `wake_command` checks `saves` first so
   uncertain speech never changes the file. `LongMemory.prompt` gives the model at most 170 of its 400 characters of notes. Open: how often
   room talk triggers "Should I remember this", and whether a small model uses the notes well; tests use no microphone or model.
-- **0.9.17** is the build with PRs #84 to #86 and #88 to #93, merged together and tested as one. The owner approved merging finished work once
-  every check passes (2026-12-22); big changes in direction still need a question first.
 - **Reactions and the live game log (owner requests 2026-12-22, branch claude/live-reactions, built on the 0.9.17 branch, no version bump).** The owner named
   Wingman AI as the example and approved reading `Game.log` live (read only). After seeing that CIG gives no permission for it (EULA section I bars
   unauthorized software that "collects information from or through the Game"), the owner kept it and chose on by default, with a switch and a note (`game_log`, `reactions_qt.NOTE`). `game_log.py` turns visor messages and `<Vehicle Destroyed>` lines into
@@ -434,3 +436,5 @@ with `GGML_VK_VISIBLE_DEVICES`. Settings > Hardware has the "AI on its own GPU" 
 | 86 | Stealth power says to switch stealth mode by hand when the ship lists no action |
 | 90 | Where to buy gear, and questions about organizations |
 | 97 | Write your own co-pilot character: name, backstory and attitude |
+| 94 | 0.9.17 release with PRs #88 to #93 |
+| 95 | Reactions to what happens in play, and the live read-only game log |
