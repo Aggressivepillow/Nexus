@@ -52,6 +52,8 @@ for conversation (no paid AI API), and deterministic offline advisors that work 
   and time of contracts you finished with the best saved trade run from here. Past results only, not available contracts.
 - **Best ship for a job:** "best fighter", "fastest ship", "best solo mining ship". Ranked by one number from the ship records,
   which the answer names.
+- **Stealth and signatures:** "how do I stay hidden?", "how stealthy is my ship?", "what is EM signature?". Plain-word advice from
+  saved Wiki ship records and which systems telemetry reports as on; not live signature readings or detection distances.
 - **Station services, claims, contracts and FPS weapons:** "nearest clinic", "nearest repair station", "how long is the claim on my
   Carrack?", "what racing contracts are there?", "best sniper rifle". From saved Wiki records; not live availability.
 - **Event calendar:** "what events are coming up?", "when is Invictus?", "XenoThreat contracts". Dates are the usual ones from past
