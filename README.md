@@ -299,7 +299,9 @@ This is a single-user build. These earlier features are retired from the support
 
 ## Privacy and security
 
-- Local inference only: Ollama over loopback, no proxy, no redirects; cloud-labelled model names are rejected.
+- Local AI by default: Ollama over loopback, no proxy, no redirects; cloud-labelled model names are rejected.
+- Optional: sign in with your own ChatGPT Plus or Pro plan (Settings > Local AI) and ChatGPT writes the answers to open questions. Off until you
+  sign in, never used in private mode, and each such answer says so and lists what was sent. Tested against a stand-in for OpenAI only, not yet with a real account.
 - No background network calls except these launch checks, each with an off switch: the knowledge base downloads from
   the Star Citizen Wiki if it is empty, and at later launches fetches only what can have changed: game data after a
   new Wiki game version (or weekly), lore weekly (Knowledge tab), and Whisper `base.en` downloads if no voice model is set (Settings > Listening). Price lookups

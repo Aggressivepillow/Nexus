@@ -85,6 +85,22 @@ If the game runs on one graphics card and Ollama on another (for example the gam
 
 Not tested on real hardware: Nexus can't see which GPU Ollama actually uses, so step 4 is the check.
 
+## Answers from your ChatGPT plan (optional)
+
+With a ChatGPT Plus or Pro plan you can let ChatGPT write the answers to open questions. Your local model stays the default until you sign in, and it answers whenever ChatGPT can't.
+
+1. Open **Settings > Local AI**, go to **ChatGPT plan (optional)** and choose **Continue with ChatGPT**. Your browser opens OpenAI's own page; Nexus never sees your password.
+2. Allow Nexus to use your plan. Nexus then lists the models your plan offers and picks the first one. Choose another under **ChatGPT model**.
+3. Ask as usual. The line by the chat box says **Using ChatGPT plan**, and each answer ends with what was sent.
+
+- **What is sent:** your question as text, matching public records, how your character speaks, and up to four earlier questions that ChatGPT answered in the last half hour. Two switches add your ship and location, or your callsign, home, profile and what Nexus remembers. Your wallet, money log, game log, inventory and voice recordings are never added. **See exactly what was sent last** shows the whole request.
+- **What never uses it:** warnings, callouts, reactions, ship commands, slash commands, the traffic controller and everything Nexus answers from saved data. In private mode nothing is sent.
+- **Spoken questions** use it too. The microphone is always open in co-pilot mode, so a misheard remark can be sent; turn that switch off to keep speech on this PC.
+- **Limits:** questions count toward your plan. At the limit Nexus uses the local model for half an hour, then tries again. Nexus never buys credits. If you allow paid credits in your ChatGPT settings, OpenAI decides when they are used.
+- **Sign out** cancels the sign-in with OpenAI and deletes it here. You can also disconnect Nexus in your ChatGPT settings.
+
+A Claude plan can't be used this way, because Anthropic doesn't allow it in other apps. This was tested against a stand-in for OpenAI, not yet with a real account.
+
 ## Co-pilot mode (hands-free)
 
 Press **Co-pilot mode** next to Glance view (or use the tray menu). After one confirmation it turns on: listening (no wake word by default, see **Always listening** below), one follow-up question after a spoken answer, spoken replies and spoken alerts. The microphone session renews itself until you turn the mode off. Turning it off restores your previous voice settings and disarms the microphone. It needs a Whisper model folder (Settings > Listening) and the system tray; typed questions work without them.

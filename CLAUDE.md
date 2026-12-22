@@ -47,6 +47,7 @@ Decision (2026-12-20): a request runs at once, with no second confirmation, exce
 | `sc_copilot/long_memory.py` | What Nexus remembers between sessions (`DATA/memory.json`): "remember that ...", last goal, ship and purchases; recall, forget, stricter rules for speech. Dialog in `long_memory_qt.py`. |
 | `sc_copilot/money_log.py` | Every wallet change and what the player says it was for (`DATA/money_log.json`, `Keeper`, fed by `reactions_qt`). Unexplained stays unexplained, the player's word stays out of the wallet totals. Dialog in `money_log_qt.py`. |
 | `sc_copilot/crew_members.py`, `controller.py`, `controller_qt.py`, `crew_editor_qt.py` | The crew beside the ship computer: members the player makes (table `crew_members`), the traffic controller, `Window.crew` (who is called and who answers) and the editor widget. A member only changes who says an answer, never what is allowed. Not `crew_qt.py` and the other `crew_*` planners. |
+| `sc_copilot/chatgpt.py`, `chatgpt_signin.py`, `chatgpt_qt.py` | Optional answers from the player's own ChatGPT plan: `Plan.write` is called once, at the end of `core.answer(cloud=)`; `request` builds everything that is sent; the sign-in is OpenAI's documented flow for open-source apps. |
 | `sc_copilot/release.py` | `VERSION` (single source of truth; CI checks the installer name against it). |
 | `tests/` | ~275 `unittest` files, ~1,800 tests. |
 | `docs/` | Feature specs, acceptance matrix, release gates, threat model, user guide. |
@@ -110,7 +111,7 @@ These are enforced by `scripts/source_security.py`, tests, or `docs/THREAT-MODEL
 
 - **No** `eval`/`exec`, `os.system`/`os.popen`, `pickle`/`marshal` loads, `yaml.unsafe_load`, raw
   `socket` APIs, or `grpc` channels/servers. Sole exception: `grpc.insecure_channel(TARGET)` in
-  `sc_copilot/official_telemetry.py` with module constant `TARGET='127.0.0.1:2942'` (checked by `source_security.py`). No `subprocess(..., shell=True)`. No `verify=False`.
+  `sc_copilot/official_telemetry.py` with module constant `TARGET='127.0.0.1:2942'` (checked by `source_security.py`). No listeners, except the sign-in answer on `127.0.0.1` in `chatgpt_signin.py`, open only during a sign-in (also checked). No `subprocess(..., shell=True)`. No `verify=False`.
 - **No game input except official actions the player asks for.** The app never sends keystrokes, never reads game memory and
   never injects overlays (`game_input_policy.py` is recognition only). The only path to the game is
   `game_actions.Gate` -> `official_telemetry.trigger`: at most one action per explicit user request (owner decision 2026-12-20: one sentence may name up to 3, `conversation.parts` / `Window.send_chain`, all or nothing, never a destructive id), only actions the game
@@ -121,14 +122,15 @@ These are enforced by `scripts/source_security.py`, tests, or `docs/THREAT-MODEL
   instruction (`action_intent.model_pick`, origin `model`); that always creates a proposal the player confirms, never a send.
 - Official telemetry schema: regenerate `sc_copilot/official_schema.py` with `scripts/build_official_schema.py`
   (needs `grpcio-tools`) after updating the vendored protos in `third_party/`. Keep the CIG licence alongside them.
-- **Local inference only.** Ollama is reached over loopback with no proxy and no redirects (`core.NoRedirect`);
+- **Local inference by default.** Sole exception (owner request 2026-12-22): the free-form answer may come from the owner's ChatGPT plan, off until they sign in (`chatgpt.py`). Keep it that way: only OpenAI's documented sign-in and public API, never an unofficial login; nothing sent in private mode; money, `Game.log` text, raw telemetry, inventory and advisor results never sent; ship and profile only with their switches; the answer says it came from ChatGPT and what was sent; the local model is the fallback; warnings, callouts, reactions, tool picking and actions never use it; no tools in the request. Anthropic does not allow a Claude plan login in other apps, so don't build one.
+  Ollama is reached over loopback with no proxy and no redirects (`core.NoRedirect`);
   cloud-labelled model names are rejected. Model output is untrusted and cannot trigger mutations. Changes
   happen only through explicit slash commands from the user.
 - **Network is opt-in and explicit** (e.g. `/prices` to UEX, knowledge updates). No background calls. Sole exception (owner decision 2026-12-19): when no Whisper folder is set, `Window.auto_whisper` fetches `base.en` at launch via `whisper_setup` (pinned SHA-256, Hugging Face hosts only); Settings > Voice can turn it off. Second exception (owner request 2026-12-20): `Window.auto_knowledge` (`knowledge_autoupdate.py`) runs the Wiki knowledge acquisition at launch: everything when core categories are empty, else game-data targets after a Wiki game version change or 7 days and lore targets after 7 days; Diagnostics can turn it off. Third exception (owner request 2026-12-20): persistent automatic knowledge sync (`Window.knowledge_sync_tick`, `knowledge_sync.py`, public Wiki and UEX) is on by default, applied once over an earlier "no" (`sync_default_applied`); Diagnostics > Disable automatic knowledge sync keeps it off. Telemetry connects at launch (`Window.start_telemetry_on_launch`, Operations opt-out) with the stored DPAPI passphrase; when none is stored it asks once and saves it (owner request 2026-12-20). When the game rejects the passphrase (changed or regenerated), the stored one is forgotten and Nexus asks for the current one (`refresh_live_status`); Cancel stops asking.
 - **Privacy:** don't log user data, raw `Game.log` lines, file paths, character handles, tokens or stack
   traces (see `launch.py`, which records only the exception type). Respect private mode. The telemetry
   passphrase may be stored encrypted with Windows DPAPI for the current user (owner decision 2026-12-20;
-  see `passphrase_store.py`); it is never written in plain text, logs or reports. Keep reads bounded
+  see `passphrase_store.py`), and so may the ChatGPT sign-in (`chatgpt-signin.json`); neither is ever written in plain text, logs or reports. Keep reads bounded
   (size and line caps) and inputs validated.
 - Imported knowledge, provider responses, logs and model text are untrusted data. Validate, bound, and use
   transactions for writes.

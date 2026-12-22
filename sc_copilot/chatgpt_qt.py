@@ -14,7 +14,7 @@ from .wheel_guard import PageComboBox
 ABOUT=('Let ChatGPT write the answers to open questions, on your own ChatGPT Plus or Pro plan. There is no key to copy and nothing to pay to Nexus. '
        'Warnings, callouts, ship commands and saved data never use it, and your local model takes over whenever ChatGPT can not answer.')
 SENDS=('Each question goes to OpenAI with matching public records, how your character speaks, and the last few questions ChatGPT answered. What you say is sent as text, never as sound. '
-       'Money, game log lines, saved inventory and lasting memories stay here unless you type them yourself or switch on the last switch. Private mode sends nothing. The model can only write: it can not act in the verse.')
+       'Your money, game log and inventory are never added. Private mode sends nothing. ChatGPT can only write: it can not press anything in your ship.')
 WELCOME=('Nexus now uses your ChatGPT plan for open questions.\n\nThey count toward the same limits as your other ChatGPT use. You can see and manage that in your ChatGPT settings. '
          'Nexus never buys credits, but if you allow paid credits there, OpenAI decides when they are used.')
 

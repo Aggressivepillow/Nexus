@@ -210,7 +210,7 @@ class Window(QWidget):
         self.mark_words=QLabel('Ready');self.mark_words.setObjectName('quiet');self.mark_words.setStyleSheet('font-size: 13px;');self.core_mark=CoreMark(self.mark_state,self.mark_words.setText)
         for part in (self.core_mark,brand,self.mark_words):self.brand_row.addWidget(part,0,Qt.AlignmentFlag.AlignCenter)
         self.subtitle=QLabel('Unofficial fan project');self.subtitle.setObjectName('quiet');self.subtitle.setStyleSheet('font-size: 11px;');self.subtitle.setWordWrap(True);self.subtitle.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.subtitle.setToolTip('Unofficial fan project • Read-only game integration • Local AI')
+        self.subtitle.setToolTip('Unofficial fan project • Read-only game integration • AI on this PC, plus ChatGPT only if you sign in')
         self.status=QLabel(self.context);self.status.setWordWrap(True);self.status.setObjectName('quiet');self.status.setAlignment(Qt.AlignmentFlag.AlignRight|Qt.AlignmentFlag.AlignVCenter)
         # Shown only while Ollama is off (ollama_watch.py).
         self.ollama_banner=QWidget();ollama_row=QHBoxLayout(self.ollama_banner);ollama_row.setContentsMargins(0,0,0,0)
@@ -5342,7 +5342,7 @@ def main():
     marker=DATA/'setup-seen'
     if not marker.exists():
         QMessageBox.information(window,'Welcome — first-run checklist',
-            '1. The knowledge base downloads from the Star Citizen Wiki in the background (about 5–10 minutes) and updates when Nexus opens; turn that off in the Knowledge tab.\n2. Install Ollama from ollama.com, then use Settings > Local AI > Set up local AI (or select Offline in Settings).\n3. Optional voice: select a complete local Whisper model folder.\n4. Optional background voice: review Settings > Listening. Live game integrations are blocked.\nCo-pilot mode (wake phrase listening, spoken replies and alerts) starts when Nexus opens; turn it off in Settings > Alerts. If no Whisper folder is set, the base.en voice model (145 MB) downloads from Hugging Face; turn that off in Settings > Listening. No audio is saved and no cloud AI is used.')
+            '1. The knowledge base downloads from the Star Citizen Wiki in the background (about 5–10 minutes) and updates when Nexus opens; turn that off in the Knowledge tab.\n2. Install Ollama from ollama.com, then use Settings > Local AI > Set up local AI (or select Offline in Settings).\n3. Optional voice: select a complete local Whisper model folder.\n4. Optional background voice: review Settings > Listening. Live game integrations are blocked.\nCo-pilot mode (wake phrase listening, spoken replies and alerts) starts when Nexus opens; turn it off in Settings > Alerts. If no Whisper folder is set, the base.en voice model (145 MB) downloads from Hugging Face; turn that off in Settings > Listening. No audio is saved and no cloud AI is used unless you sign in to ChatGPT in Settings > Local AI.')
         window.show_setup()
         try:marker.write_text(VERSION,encoding='utf-8')
         except OSError:pass

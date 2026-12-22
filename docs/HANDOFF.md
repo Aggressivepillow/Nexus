@@ -162,7 +162,7 @@ conversations. [`CLAUDE.md`](../CLAUDE.md) holds the rules; this file holds the 
 
 | Date | Decision |
 |---|---|
-| 2026-12-22 | Wingman AI is the example for how Nexus should feel. Read `Game.log` live, read only, on by default, with a switch and a note that CIG has not approved it (`game_log.py`). Simulated key presses, overlays and cloud AI stay out. |
+| 2026-12-22 | Wingman AI is the example for how Nexus should feel. Read `Game.log` live, read only, on by default, with a switch and a note that CIG has not approved it (`game_log.py`). Simulated key presses and overlays stay out. Cloud AI only as the owner's own plan (later the same day): ChatGPT through OpenAI's sign-in, off until used; Anthropic allows no plan login in other apps. |
 | 2026-12-21 | Divide controls into labeled sections and enlarge text and normal-view telemetry tiles for second-monitor use. |
 | 2026-12-21 | Answers start with the answer (no "Lovely") and stay in-universe: no "the game". Setup and errors stay literal. |
 | 2026-12-18 | App renamed to **Nexus**. Keep `AppId`, install dir and the `SC-CoPilot` data dir for upgrades. Personal use only. |
@@ -185,6 +185,13 @@ with `GGML_VK_VISIBLE_DEVICES`. Settings > Hardware has the "AI on its own GPU" 
 `qwen2.5:3b`; the owner chose a larger model (`qwen2.5:7b` to `14b`) for the second card.
 
 ## Open work
+
+- **Answers from the owner's ChatGPT plan (owner request 2026-12-22, branch claude/chatgpt-plan, no version bump).** `chatgpt_signin.py` (OpenAI's flow for open-source apps
+  that run locally, https://developers.openai.com/siwc/token-sharing-open-source: no app registration, key or approval; Nexus qualifies as MIT and local), `chatgpt.py`
+  (`Plan`, `request`) and `chatgpt_qt.py` (card in Settings > Local AI, line by the chat box). One call in `core.answer`, after every matcher and tool; `None` means the local model
+  goes on as before. Choices are in `chatgpt.json`, tokens encrypted in `chatgpt-signin.json`. Tested against a stand-in only. **Open:** the first real sign-in on the
+  owner's PC (whether OpenAI accepts a random callback port at first registration is not stated in its docs; its example uses 1455), answer speed by voice, and which plan the owner
+  has. The button has no ChatGPT logo; OpenAI's guidelines ask for its approved button formats. The model list is read at sign-in and on request only.
 
 - **Money log (owner request 2026-12-22, branch claude/money-log, no version bump, not live-tested).** `money_log.py`: `Keeper` gets telemetry and live-log events from
   `ReactionFeed.tick` (also with reactions off) and the player's words from `Window.conversation_command`. Telemetry has only the balance and the tracked contract, so
