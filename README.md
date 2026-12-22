@@ -217,7 +217,7 @@ The SC Telemetry Deck bridge still works as an alternative source for Flight war
 
 **Second monitor.** While connected, the glance strip under the header shows a level badge (OK, CAUTION,
 CRITICAL, NO SIGNAL) and large tiles that follow your situation, in flight for shields, hull, fuel and warning lights. **Glance view** (Ctrl+G)
-hides the tabs for an upper monitor, and Nexus reopens where you last closed it (falling back to a connected screen).
+hides the tabs for an upper monitor and fills the space with the live display, and Nexus reopens where you last closed it (falling back to a connected screen).
 Rendered offscreen in CI only; not yet checked on real multi-monitor Windows hardware.
 
 **Tabs (owner request 2026-12-20):** the main screen keeps the header, glance strip, Glance view and
@@ -232,18 +232,23 @@ hull and shield bars, gear, lights, doors, boost and warning chips), **Quantum**
 tunnel with time and distance left, then an arrival flash), **Body** (a figure tinted by overall health, a heartbeat
 trace at the reported rate, condition tags such as low oxygen, too cold, hungry or intoxicated pointing at the body,
 and vitals) and **Status** (CrimeStat, armistice and jurisdiction, and the game's FPS, frame times, GPU, video memory,
-ping, packet loss and server FPS with short history lines). With **Switch tabs with activity** on, it jumps to the
+ping, packet loss and server FPS with short history lines). With **Auto-switch tabs** on, it jumps to the
 tab that fits when you start quantum travel, leave your seat, get downed, fly, fight, mine, salvage or scan; the
 badge and effects (mining beam, salvage beams, scan rings, combat reticle) change with the activity.
 **Displays that follow you.** The four glance tiles change with the situation too: shields, hull and fuel in flight;
 weakest shield side and decoys in combat; speed, height, sink rate and gear with the gear down; doors when landed or in a
 hangar; time and distance left in quantum travel; health, oxygen, food and water on foot. The badge and headline keep
-watching shields, hull and fuel while other tiles show. Changes fade over about a quarter of a second. Danger and quantum
+watching shields, hull and fuel while other tiles show. Changes fade over about a third of a second. Danger and quantum
 travel switch at once, other changes must last about a second, and combat stays for 8 seconds after the last hit. The box
 beside Glance view follows you, never switches, or pins one view ("combat view", "automatic view" by voice). **Motion:
 Reduced** stops fades and moving effects; Match Windows follows Windows' Animation effects setting. The ship outline follows
 its role in the knowledge base. Tested offscreen only: how the game names hangars, and frame-rate cost on the owner's PC,
 are unconfirmed.
+**Movement.** Dials, gauges and shield arcs glide between telemetry frames (about four a second) instead of jumping; percentages
+in words always show the reported value at once. Displays draw up to 60 times a second and slow down to 30 or 20 by themselves when
+drawing takes too long. A shield side that just lost strength flashes, critical tiles breathe, tabs and buttons fade, and pages glide
+under the mouse wheel. The mark beside the name shows whether Nexus is ready, listening, hearing you, thinking or speaking; it follows
+Nexus's state, not the sound level. **Motion: Reduced** turns all of this off.
 What it cannot show: the game sends no pitch, roll or position, so climb angle and bank are estimates from vertical
 speed and turn rate and are labelled as such, and it reports overall health only, not injuries per body part.
 Performance needs the game's telemetry debug info (`server.game.telemetry.debug.displayinfo` in `user.cfg`).
