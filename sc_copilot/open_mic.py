@@ -10,7 +10,7 @@ from .voice_endpoint import FRAME,RATE
 
 MODES={'always':'Always listening (no wake word)','wake':'Wake phrase first'}
 NO_SPEECH_MS=15000       # one listening cycle; when nobody speaks it ends quietly and the next one starts
-MAX_SPEECH_MS=12000      # longest command once speech starts (the 30 s audio buffer stays the hard ceiling)
+MAX_SPEECH_MS=12000      # longest command once speech starts, unless the player sets another limit (the 30 s audio buffer stays the hard ceiling)
 PRE_ROLL_FRAMES=10       # keep 300 ms before speech started, so the first word is not clipped
 SILENCE_MS=700           # used when Settings > Voice end-of-speech is set to the fixed 8 s capture
 
@@ -32,7 +32,12 @@ def trimmed(pcm,speech_start_frame):
     return bytes(pcm[start:])
 
 
-def speech_too_long(endpointer):
+def waiting_ms(longest_ms):
+    """How long one cycle waits for speech, so that waiting plus the longest sentence fits the 30 s buffer."""
+    return min(NO_SPEECH_MS,29000-longest_ms)
+
+
+def speech_too_long(endpointer,longest_ms=MAX_SPEECH_MS):
     """True once the player has talked for longer than one command may last."""
     if endpointer is None or not endpointer.started or endpointer.speech_start_frame is None:return False
-    return (endpointer.frames-endpointer.speech_start_frame+1)*FRAME*1000//RATE>=MAX_SPEECH_MS
+    return (endpointer.frames-endpointer.speech_start_frame+1)*FRAME*1000//RATE>=longest_ms

@@ -1,7 +1,7 @@
 """The text areas: a bounded read-only log, and the chat, which draws each message as a card."""
 from PySide6.QtCore import QRectF,Qt
 from PySide6.QtGui import QColor,QPainter,QPen,QTextCursor
-from PySide6.QtWidgets import QPlainTextEdit
+from PySide6.QtWidgets import QApplication,QHBoxLayout,QPlainTextEdit,QPushButton,QWidget
 from .theme import COLORS
 
 class BoundedOutput(QPlainTextEdit):
@@ -9,9 +9,10 @@ class BoundedOutput(QPlainTextEdit):
         super().__init__()
         from .resource_limits import MAX_DISPLAY_BLOCKS
         self.setMaximumBlockCount(MAX_DISPLAY_BLOCKS)
+    cover=staticmethod(lambda text:text)      # everyday_qt puts a filter here while private details are hidden
     def appendPlainText(self,text):
         from .resource_limits import display_excerpt,MAX_DISPLAY_CHARS
-        super().appendPlainText(display_excerpt(text))
+        super().appendPlainText(display_excerpt(self.cover(text)))
         excess=self.document().characterCount()-1-MAX_DISPLAY_CHARS
         if excess>0:
             cursor=QTextCursor(self.document())
@@ -24,7 +25,7 @@ class BoundedOutput(QPlainTextEdit):
         from PySide6.QtGui import QTextCharFormat,QFont
         cursor=QTextCursor(self.document())
         cursor.movePosition(QTextCursor.MoveOperation.End)
-        for line in display_excerpt(text).split('\n'):
+        for line in display_excerpt(self.cover(text)).split('\n'):
             cursor.insertBlock()
             heading=re.match(r'^#{1,6}\s+(.+)$',line)
             if heading:line=heading[1]
@@ -43,9 +44,9 @@ class BoundedOutput(QPlainTextEdit):
         self.ensureCursorVisible()
     def setPlainText(self,text):
         from .resource_limits import display_excerpt
-        super().setPlainText(display_excerpt(text))
+        super().setPlainText(display_excerpt(self.cover(text)))
     # Live draft of a reply that is still being written: shown as it streams, then replaced by the checked reply.
-    live_end=None;live_size=0
+    live_end=None;live_size=0;draft=True      # draft False: only the finished, covered reply is shown
     def beginLive(self):
         self.endLive()
         cursor=QTextCursor(self.document());cursor.movePosition(QTextCursor.MoveOperation.End);cursor.insertBlock()
@@ -55,7 +56,7 @@ class BoundedOutput(QPlainTextEdit):
     def appendLive(self,delta):
         from .resource_limits import MAX_DISPLAY_CHARS
         cursor=self.live_end
-        if cursor is None or not isinstance(delta,str) or not delta:return
+        if cursor is None or not self.draft or not isinstance(delta,str) or not delta:return
         room=min(MAX_DISPLAY_CHARS//2,8000)-self.live_size
         if room<=0:return
         bar=self.verticalScrollBar();follow=bar.value()>=bar.maximum()-4
@@ -73,8 +74,8 @@ class BoundedOutput(QPlainTextEdit):
 
 NOTE,YOU,NEXUS,CONTROL=1,2,3,4   # Kept as a block's user state. A block without one belongs to the message above it.
 ASKED=('You: ','Voice command: ','Background question: ')
-CARDS={YOU:('#352d45','#5d4d78'),NEXUS:(COLORS['surface'],'#3a3743'),CONTROL:('#20302f','#3b5a57')}
-BARS={NEXUS:COLORS['accent'],CONTROL:'#7fe3e0'}
+CARDS={YOU:('you','you_edge'),NEXUS:('surface','edge'),CONTROL:('control_bg','control_edge')}      # names in theme.COLORS
+BARS={NEXUS:'accent',CONTROL:'control'}
 
 
 def kinds(text):
@@ -88,7 +89,28 @@ def kinds(text):
 
 class ChatLog(BoundedOutput):
     """The conversation. The text stays plain, so copying and searching work as before; the cards are painted behind it."""
-    def __init__(self):super().__init__();self.setObjectName('chat');self.document().setDocumentMargin(20)
+    def __init__(self):
+        super().__init__();self.setObjectName('chat');self.document().setDocumentMargin(20)
+        self.tools=QWidget(self);self.tools.setObjectName('chatTools');row=QHBoxLayout(self.tools);row.setContentsMargins(4,4,4,4);row.setSpacing(4)
+        self.copy_button=QPushButton('Copy');self.copy_button.setToolTip('Copy the whole chat');self.copy_button.clicked.connect(self.copy_all)
+        self.clear_button=QPushButton('Clear');self.clear_button.setToolTip('Empty the chat on screen. What Nexus remembers stays.');self.clear_button.clicked.connect(self.wipe)
+        for button in (self.copy_button,self.clear_button):button.setFocusPolicy(Qt.FocusPolicy.NoFocus);row.addWidget(button)
+        self.tools.hide()
+    def copy_all(self):QApplication.clipboard().setText(self.toPlainText())
+    def wipe(self):
+        live=self.live_end is not None;self.clear();self.live_end=None;self.live_size=0
+        if live:self.beginLive()      # an answer that is still being written goes on
+        self.tools.hide()
+    def enterEvent(self,event):
+        if self.toPlainText().strip():self.tools.adjustSize();self.tools.show();self.tools.raise_();self.dock()
+        super().enterEvent(event)
+    def leaveEvent(self,event):self.tools.hide();super().leaveEvent(event)
+    def dock(self):self.tools.move(self.viewport().geometry().right()-self.tools.width()-10,self.viewport().geometry().top()+8)
+    def resizeEvent(self,event):super().resizeEvent(event);self.dock()
+    def contextMenuEvent(self,event):
+        menu=self.createStandardContextMenu();menu.addSeparator()      # the same two for the keyboard's menu key
+        for text,run in (('Copy whole chat',self.copy_all),('Clear chat',self.wipe)):menu.addAction(text).triggered.connect(lambda _=False,run=run:run())
+        menu.exec(event.globalPos());menu.deleteLater()
     def mark(self,text,reply=False):
         """Remember who said the lines that were just added at the end."""
         lines=text.count('\n')+1;start=self.document().blockCount()-lines
@@ -107,12 +129,12 @@ class ChatLog(BoundedOutput):
         return NOTE
     def appendPlainText(self,text):
         from .resource_limits import display_excerpt
-        text=display_excerpt(text);new=kinds(text)
+        text=display_excerpt(self.cover(text));new=kinds(text)
         if new and new[0][0]==0 and self.document().characterCount()>1 and (new[0][1]!=NOTE or self.kind_of(self.document().lastBlock())!=NOTE):text='\n'+text
         super().appendPlainText(text);self.mark(text)
     def appendReply(self,text):
         from .resource_limits import display_excerpt
-        self.gap();super().appendReply(text);self.mark(display_excerpt(text),True)
+        self.gap();super().appendReply(text);self.mark(display_excerpt(self.cover(text)),True)
     def beginLive(self):
         self.endLive();self.gap();super().beginLive();self.live_end.block().setUserState(NEXUS)
     def paintEvent(self,event):
@@ -131,5 +153,5 @@ class ChatLog(BoundedOutput):
         self.card(p,kind,top,bottom);p.end();super().paintEvent(event)
     def card(self,p,kind,top,bottom):
         if top is None or kind not in CARDS:return
-        fill,edge=CARDS[kind];box=QRectF(6.5,top-5,self.viewport().width()-13,bottom-top+10);p.setBrush(QColor(fill));p.setPen(QPen(QColor(edge),1));p.drawRoundedRect(box,9,9)
-        if kind in BARS:p.setPen(Qt.PenStyle.NoPen);p.setBrush(QColor(BARS[kind]));p.drawRoundedRect(QRectF(box.left(),box.top()+7,3,max(4,box.height()-14)),1.5,1.5)
+        fill,edge=CARDS[kind];box=QRectF(6.5,top-5,self.viewport().width()-13,bottom-top+10);p.setBrush(QColor(COLORS[fill]));p.setPen(QPen(QColor(COLORS[edge]),1));p.drawRoundedRect(box,9,9)
+        if kind in BARS:p.setPen(Qt.PenStyle.NoPen);p.setBrush(QColor(COLORS[BARS[kind]]));p.drawRoundedRect(QRectF(box.left(),box.top()+7,3,max(4,box.height()-14)),1.5,1.5)

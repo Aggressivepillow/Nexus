@@ -225,4 +225,14 @@ class ConversationDesktopTests(unittest.TestCase):
         self.assertIn("isn't in the game yet", w.copilot_route('can I build a base yet?', 'voice')[1])
         self.assertIn('no org operation', w.copilot_route('when is our next op', 'voice')[1])
 
+    def test_day_and_night_from_a_reported_sunset(self):
+        w = self.w
+        self.assertIn("don't know yet", w.copilot_route('is it night at Lorville?')[1])
+        w.private_conversation.setChecked(True)
+        self.assertIn('Private mode is on', w.copilot_route('the sun is setting at Lorville')[1])
+        w.private_conversation.setChecked(False)
+        self.assertIn("don't know yet", w.copilot_route('is it night at Lorville?')[1])
+        self.assertIn('Got it: sunset', w.copilot_route('the sun is setting at Lorville', 'voice')[1])
+        self.assertIn('Sunrise at Lorville is in about 1 hour', w.copilot_route('when is sunrise at Lorville?', 'voice')[1])
+
 if __name__ == '__main__': unittest.main()

@@ -4,7 +4,7 @@ A personal, local-first desktop companion for Star Citizen on Windows. Formerly 
 that, SC Co-Pilot). Unofficial fan project, not affiliated with or endorsed by Cloud Imperium Games. Nexus's own code is MIT licensed ([`LICENSE`](LICENSE); the Star Citizen SDK parts keep CIG's terms).
 Third-party licences and the open items before a public release: [`docs/THIRD-PARTY-LICENCES.md`](docs/THIRD-PARTY-LICENCES.md).
 
-> **Status: preview 0.9.21, unsigned, not a stable release.** CI builds and tests the app on Windows. No live game,
+> **Status: preview 0.9.22, unsigned, not a stable release.** CI builds and tests the app on Windows. No live game,
 > local AI, audio or GPU hardware acceptance, independent security audit, or signed release is claimed.
 > See [Personal-only release review](docs/PERSONAL-RELEASE-REVIEW.md) and [Release gates](docs/RELEASE-GATES.md).
 
@@ -28,11 +28,15 @@ for conversation (no paid AI API), and deterministic offline advisors that work 
   `Game.log` lines while enabled.
 - **Your own crew:** add as many crew members as you like, each with a name, voice, job and story. Call them by name or job ("Mira, how are
   my shields?"); everyone else's words stay with the ship computer, and ship actions keep the same confirmations.
+  Switches on their page decide what each of them may do; everything is on until you switch it off.
 - **Traffic controller:** Marlow, a second character with their own voice, answers "Control", "Tower" or "ATC", places your landing or
   departure call when you ask, and calls out your hangar. They only report what the game accepted or the game log showed. Not tried in the game yet.
 - **Reactions:** Nexus comments in character on contracts, zones, injuries, money, arrivals, kills and lost ships, from the
   telemetry and from `Game.log` (contracts, injuries, kills, lost ships), which it reads live and never changes. CIG has not
-  approved log reading; it is on by default and has its own switch under Operations.
+  approved log reading; it is on by default and has its own switch under Settings > Star Citizen.
+- **Radio chatter:** now and then a short made-up exchange between other ships, the traffic controller or your crew, over a radio sound.
+  Quiet in fights, during warnings, while landing and while you or Nexus talk; "radio chatter off" stops it. Not tried in the game yet.
+- **Your own sounds:** pick a sound file for events such as a destroyed ship, a finished contract or a missile warning.
 - **Official game telemetry (opt-in):** read-only connection to CIG's Star Citizen 5.0 telemetry API on this computer,
   feeding shield/hull, low-fuel, engineering warning panel (including incoming missile and hit indicators), atmosphere
   and gameplay event alerts, plus a combat watch, on by default (missile, shield, hull, cooling and countermeasure callouts, short power advice, downed/death/respawn lines, engagement end,
@@ -72,6 +76,8 @@ for conversation (no paid AI API), and deterministic offline advisors that work 
   saved Wiki ship records and which systems telemetry reports as on; not live signature readings or detection distances.
 - **Station services, claims, contracts and FPS weapons:** "nearest clinic", "nearest repair station", "how long is the claim on my
   Carrack?", "what racing contracts are there?", "best sniper rifle". From saved Wiki records; not live availability.
+- **Day and night:** tell Nexus once "the sun is setting at Lorville" and it can answer "is it night at Lorville?" or "when is
+  sunrise?" for the places it knows on that planet or moon in Stanton. It never guesses before a sighting. Not tried in the game yet.
 - **Event calendar:** "what events are coming up?", "when is Invictus?", "XenoThreat contracts". Dates are the usual ones from past
   years until you save CIG's real dates with `/event-set`. Nexus cannot see which events are on.
 - **Trading with other players:** say "I sold a P4-AR to a player for 12k" to keep a record, `/deals` for totals, `/transfer-plan`
@@ -135,6 +141,9 @@ for conversation (no paid AI API), and deterministic offline advisors that work 
 - **Local AI setup:** Settings > Local AI > **Set up local AI** checks Ollama and the model, offers to download it
   through Ollama, and sends one test message, asking before each step. Reasoning models (qwen3, deepseek-r1) are asked
   not to think so their reply fits the budget.
+- **Ask about a screenshot:** say or type "look at my screenshot", or press **Screenshot…** beside the question box. A picture
+  model on this PC (3.3 GB download, asked first) reads the newest screenshot you took. Nexus never captures the screen. See
+  [the guide](docs/USER-GUIDE.md#asking-about-a-screenshot). Not yet tried on the owner's PC or graphics card.
 - **Pull-up and proximity warnings:** spoken automatically from official telemetry; walls are only known from the ship's own
   proximity light. Not yet tested in flight.
 - **Flight warnings and incident review:** optional altitude, sink-rate, gear and radiation (Geiger) callouts from the
@@ -152,6 +161,8 @@ for conversation (no paid AI API), and deterministic offline advisors that work 
   memory, a real chat answer, the knowledge database, Windows speech (and Whisper, if set), the game telemetry port,
   frames and action list. Each check shows pass, warn, fail or skip with its time, fills the play-test steps the code
   can settle, and saves a scrubbed report to share (also copied to your Desktop).
+- **In your own words:** when no fixed wording fits, your local model picks which of Nexus's read-only lookups you mean, and follow-ups such as
+  "and what about the Taurus?" repeat the last question with the new name (`understand.py`). It never picks a game action.
 - **Check answers:** Diagnostics > Check answers puts 50 common questions with known good answers through Nexus. First it
   checks, without the AI model, that typed and spoken wordings reach the right records and that those hold the answer. Then
   your own Ollama model answers about 25 of them and each reply is graded: right answer, answer first, in-universe, no ship
@@ -299,7 +310,9 @@ This is a single-user build. These earlier features are retired from the support
 
 ## Privacy and security
 
-- Local inference only: Ollama over loopback, no proxy, no redirects; cloud-labelled model names are rejected.
+- Local AI by default: Ollama over loopback, no proxy, no redirects; cloud-labelled model names are rejected.
+- Optional: sign in with your own ChatGPT Plus or Pro plan (Settings > Local AI) and ChatGPT writes the answers to open questions. Off until you
+  sign in, never used in private mode, and each such answer says so and lists what was sent. Tested against a stand-in for OpenAI only, not yet with a real account.
 - No background network calls except these launch checks, each with an off switch: the knowledge base downloads from
   the Star Citizen Wiki if it is empty, and at later launches fetches only what can have changed: game data after a
   new Wiki game version (or weekly), lore weekly (Knowledge tab), and Whisper `base.en` downloads if no voice model is set (Settings > Listening). Price lookups

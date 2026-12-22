@@ -1,6 +1,7 @@
 """Validated local settings; never stores credentials or recorded audio."""
 import json
 from pathlib import Path
+from .theme import LOOKS,THEMES
 DEFAULTS = dict(model='qwen2.5:3b', whisper_path='', voice='', wake_phrase='copilot', rate=0, volume=80, speak_replies=True, speak_alerts=True, alerts=False, piper_executable='', piper_model='', piper_balanced='', piper_military='', piper_technical='', piper_immersive='')
 
 DEFAULTS['overlay_opacity']=100
@@ -17,15 +18,26 @@ DEFAULTS['proactive_level']='normal'
 DEFAULTS['combat_callouts']=True
 # Owner request 2026-12-21: dogfighting tips for a new pilot (combat_coach.py), with their own switch.
 DEFAULTS['combat_coach']=True
+# Owner request 2026-12-22: the local model works out new wordings and picks one of Nexus's own answers (understand.py).
+DEFAULTS['understand']=True
 # Owner request 2026-12-22: Nexus comments on what happens (reactions.py).
 DEFAULTS['reactions']=True
 # Live Game.log reading (game_log.py), kill counting included. On by default by owner decision 2026-12-22, knowing CIG has not approved it.
 DEFAULTS['game_log']=True
+# Ask about a screenshot (screenshot_ask.py): the local picture model, and a folder other than the game's own.
+DEFAULTS['vision_model']='qwen3-vl:4b-instruct'
+DEFAULTS['screenshot_folder']=''
 # Owner request 2026-12-22: "stop talking" is heard while Nexus speaks (stop_talking.py).
 DEFAULTS['voice_stop']=True
 # Owner request 2026-12-22: a crew beside the ship computer, first a traffic controller with their own voice (controller.py).
 DEFAULTS['controller']=True
 DEFAULTS['controller_voice']='controller_bright'
+# Owner request 2026-12-22 (Wingman AI's features): made-up radio chatter (chatter.py) and the player's own sounds (event_sounds.py).
+DEFAULTS['chatter']=True
+DEFAULTS['chatter_often']='some'
+DEFAULTS['chatter_volume']=55         # percent of the voice volume
+DEFAULTS['event_sounds']=True         # silent until the player picks a file
+DEFAULTS['event_sounds_volume']=70
 # Tip kinds the player muted with "stop suggesting that" (anticipation.KINDS); "resume tips" clears them.
 DEFAULTS['proactive_muted']=[]
 # Natural local voice and hands-free end of speech (2026-12-20). Kokoro needs its files (Settings > Voice download);
@@ -59,6 +71,17 @@ OLD_SIGNATURE_VOICE='bf_emma'
 DEFAULTS['telemetry_on_launch']=True
 # Owner request 2026-12-20: co-pilot mode listens all the time, no wake word ('always'); 'wake' keeps the wake phrase.
 DEFAULTS['listen_mode']='always'
+# Owner request 2026-12-22 (Wingman's settings): the player's own talk key and a key that stops Nexus talking (hotkey.py).
+DEFAULTS['talk_key']='Ctrl+Alt+F9'
+DEFAULTS['talk_key_on']=False
+DEFAULTS['talk_hold']=False
+DEFAULTS['stop_key']=''
+# The same request: small choices from everyday.py and whats_new.py. mic_name and speaker_name are device names ('' is the Windows default).
+DEFAULTS.update(mic_name='',speaker_name='',mic_sensitivity=50,longest_speech=12,own_words=[],stop_phrases=[],slow_line=True,answer_stats=False,hide_private=False,whats_new=True,whats_new_seen='')
+# Owner request 2026-12-22: a flight stick, throttle or mouse button for the same two jobs (buttons.py), '' for none.
+DEFAULTS['talk_button']=''
+DEFAULTS['silence_button']=''
+DEFAULTS.update(theme='lilac',look='dark')      # colours: theme.THEMES and theme.LOOKS
 VOICE_ON=('speak_replies','speak_alerts','copilot_on_launch')
 DEFAULTS.update({'piper_'+name:'' for name in ('abathur','cyberpunk','casual','engineer','veteran','netrunner')})
 
@@ -71,7 +94,9 @@ def validate(raw):
         if type(val) is type(default):
             if isinstance(val,str) and len(val)>4096: continue
             if key=='rate' and not -10<=val<=10: continue
-            if key=='volume' and not 0<=val<=100: continue
+            if key in ('volume','event_sounds_volume') and not 0<=val<=100: continue
+            if key=='chatter_volume' and not 10<=val<=100:continue
+            if key=='chatter_often' and val not in ('rare','some','often'):continue
             if key=='overlay_opacity' and not 30<=val<=100:continue
             if key=='ui_font_size' and not 13<=val<=22:continue
             if key=='proactive_level' and val not in ('off','quiet','normal','chatty'):continue
@@ -85,10 +110,24 @@ def validate(raw):
             if key=='voice_expression' and val not in ('full','half','off'):continue
             if key=='action_confirm' and val not in ('risky','all','never'):continue
             if key=='listen_mode' and val not in ('always','wake'):continue
+            if key in ('talk_key','stop_key'):
+                from .hotkey import clean
+                val=clean(val)
+                if not val and key=='talk_key':continue
+            if key in ('theme','look') and val not in (THEMES if key=='theme' else LOOKS):continue
+            if key=='mic_sensitivity' and not 0<=val<=100 or key=='longest_speech' and not 5<=val<=25 or key in ('mic_name','speaker_name','whats_new_seen') and len(val)>200:continue
+            if key in ('own_words','stop_phrases'):
+                from . import everyday
+                val=everyday.words(val) if key=='own_words' else everyday.phrases(val)
+            if key in ('talk_button','silence_button'):
+                from .buttons import parse
+                val=val if parse(val) else ''
             if key=='proactive_muted':
                 from .anticipation import KINDS
                 val=sorted({k for k in val[:32] if isinstance(k,str) and k in KINDS})
             result[key]=validate_mappings(val) if key=='voice_command_keys' else val
+    if result['stop_key']==result['talk_key']:result['stop_key']=''
+    if result['silence_button']==result['talk_button']:result['silence_button']=''
     if raw.get('wake_copilot_applied') is not True and result['wake_phrase'].strip().casefold()==OLD_WAKE:
         result['wake_phrase']=DEFAULTS['wake_phrase']
     if raw.get('kokoro_emma_applied') is not True and result['kokoro_voice']==OLD_KOKORO_VOICE:

@@ -274,3 +274,10 @@ Version 0.9.0 (PRs 35-64): About / self-test report shows 0.9.0; run the guided 
 0.9.21: Open every page of the new menu and Settings beside the game: nothing cut off, the search finds "volume", and the game's frame rate does not drop.
 0.9.21: Settings > Character > Your crew: add an engineer, then say "Engineer, how are my shields?": they answer in their own voice.
 0.9.21: Say "I sold 96 SCU of Agricium for 250k" after a sale, then open Settings > Memory > Money log.
+0.9.22: Settings > Listening > Talk and stop keys: pick a stick, throttle or mouse button, then talk with it while the game is in front.
+0.9.22: Settings > Character > Radio chatter > Hear an example, then play for 15 minutes: chatter stays silent in a fight and while you talk.
+0.9.22: Say "I'm nearly out of gas, anywhere to top up?", then "and what about Hurston?": both get a place to refuel.
+0.9.22: Say "is it night at Lorville?", then report "the sun is setting at Lorville" when you see it, and ask again.
+0.9.22: Settings > Display: try the light look and two other colours, and open every page: all text is easy to read.
+0.9.22: Settings > Local AI > Continue with ChatGPT: sign in, ask an open question, and check that the answer names ChatGPT and what was sent.
+0.9.22: Settings > Local AI > Set up picture model, take a screenshot in the game, then say "look at my screenshot": the answer matches the picture.

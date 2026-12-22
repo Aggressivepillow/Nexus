@@ -9,7 +9,7 @@ from dataclasses import replace
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QComboBox,QDialog,QFrame,QHBoxLayout,QLabel,QLineEdit,QListWidget,QMessageBox,QPlainTextEdit,QPushButton,QScrollArea,QVBoxLayout,QWidget
 
-from . import crew_members as crew
+from . import crew_members as crew,crew_skills
 from .controller_qt import SAMPLE
 from .kokoro_voice import VOICES
 from .settings_qt import Switch
@@ -46,6 +46,11 @@ class CrewEditor(QWidget):
         for label,field in ((QLabel('Name'),self.name),(self.job_label,self.job),(self.title_label,self.title),(QLabel('Voice'),self.voice)):self.place(form,label,field)
         self.hear_button=self.button('Hear them',self.hear);form.addWidget(self.hear_button)
         self.about=note();form.addWidget(self.about)
+        self.skills_button=self.button('',lambda:self.fold(not self.skills_box.isVisibleTo(self.skills_box.parentWidget())));form.addWidget(self.skills_button)
+        self.skills_box=QFrame();box=QVBoxLayout(self.skills_box);box.setContentsMargins(12,4,4,8);form.addWidget(self.skills_box)
+        self.skills_note=note();box.addWidget(self.skills_note);self.skills={}
+        for key,(title,what,*_) in crew_skills.SKILLS.items():self.skills[key]=Switch(f'{title}: {what}');box.addWidget(self.skills[key])
+        self.skills_box.hide()
         for label,field in ((self.attitude_count,self.attitude),(self.backstory_count,self.backstory),(QLabel('Quick replies'),self.manner)):self.place(form,label,field)
         form.addStretch(1)
         self.status=note();outer.addWidget(self.status)
@@ -53,7 +58,7 @@ class CrewEditor(QWidget):
         self.save_button=self.button('Save',self.store);self.save_button.setProperty('primary',True);bottom.addWidget(self.save_button)
         self.example_button=self.button('Fill in an example',self.example);bottom.addWidget(self.example_button);bottom.addStretch(1);self.bottom=bottom
         for signal in (self.name.textChanged,self.title.textChanged,self.attitude.textChanged,self.backstory.textChanged,self.job.currentIndexChanged,
-                       self.voice.currentIndexChanged,self.manner.currentIndexChanged,self.on.toggled):signal.connect(self.refresh)
+                       self.voice.currentIndexChanged,self.manner.currentIndexChanged,self.on.toggled,*(s.toggled for s in self.skills.values())):signal.connect(self.refresh)
         self.reload()
 
     @staticmethod
@@ -68,6 +73,8 @@ class CrewEditor(QWidget):
 
     @staticmethod
     def place(form,label,field):label.setBuddy(field);form.addWidget(label);form.addWidget(field)
+
+    def fold(self,shown):self.skills_box.setVisible(shown);self.refresh()
 
     # The list -----------------------------------------------------------------------------------------------------------
     def reload(self,ident=None):
@@ -90,13 +97,15 @@ class CrewEditor(QWidget):
         self.row=row;m=self.people[row];self.filling=True
         self.on.setChecked(m.enabled);self.name.setText(m.name);self.title.setText(m.title);self.attitude.setPlainText(m.attitude);self.backstory.setPlainText(m.backstory)
         for field,key in ((self.voice,m.voice),(self.manner,m.manner)):field.setCurrentIndex(max(0,field.findData(key)))
+        for key,switch in self.skills.items():switch.setChecked(key not in m.off)
         if not m.control:self.job.setCurrentIndex(max(0,self.job.findData(m.job)))
         self.job.setVisible(not m.control);self.job_label.setVisible(not m.control);self.remove_button.setEnabled(not m.control)
         self.filling=False;self.original=self.values();self.refresh();self.area.verticalScrollBar().setValue(0)
 
     def values(self):
         return {'name':self.name.text(),'job':crew.CONTROL if self.people[self.row].control else self.job.currentData(),'title':self.title.text(),'voice':self.voice.currentData(),
-                'enabled':self.on.isChecked(),'attitude':self.attitude.toPlainText(),'backstory':self.backstory.toPlainText(),'manner':self.manner.currentData()}
+                'enabled':self.on.isChecked(),'attitude':self.attitude.toPlainText(),'backstory':self.backstory.toPlainText(),'manner':self.manner.currentData(),
+                'off':tuple(key for key,switch in self.skills.items() if not switch.isChecked())}
 
     def changed(self):return self.values()!=self.original
 
@@ -106,6 +115,10 @@ class CrewEditor(QWidget):
         self.example_button.setEnabled(v['job'] not in (crew.OTHER,crew.CONTROL))
         for key,field,label in (('attitude',self.attitude,self.attitude_count),('backstory',self.backstory,self.backstory_count)):
             used=len(' '.join(field.toPlainText().split()));label.setText(f'{key.title()} ({used} of {LIMITS[key]} characters)'+(': shorten it to save' if used>LIMITS[key] else ''))
+        shown=self.skills_box.isVisibleTo(self.skills_box.parentWidget());on=len(crew_skills.SKILLS)-len(v['off'])
+        self.skills_button.setText(('Hide' if shown else 'Choose')+' what they can do ('+('everything is on' if not v['off'] else f'{on} of {len(crew_skills.SKILLS)} on')+')')
+        self.skills_note.setText('Switch off what they should leave to somebody else. They say so when you ask, and your ship computer can still do everything.'
+                                 +(' Landing and departure calls always stay with them.' if v['job']==crew.CONTROL else ''))
         if v['job']==crew.CONTROL:lines=['Handles landing and departure calls. Answers to '+(v['name'].strip() or 'their name')+', Control, Tower and ATC.']
         else:
             words=[v['name'].strip() or 'their name']+([v['title'].strip() or 'their job'] if other else [crew.JOBS[v['job']][0],*crew.JOBS[v['job']][1]])

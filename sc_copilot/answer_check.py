@@ -140,6 +140,33 @@ CASES=(
 )
 
 
+@dataclass(frozen=True)
+class Saying:
+    """A wording no fixed matcher knows, and the question Nexus should take it for (understand.py)."""
+    id:str
+    text:str
+    means:str
+    before:str=''         # the question asked just before it
+    reply:str=''          # and the start of its answer
+
+
+SAYINGS=(
+ Saying('say-refuel',"I'm almost out of gas, anywhere to top up by Crusader?",'where can I refuel near Crusader'),
+ Saying('say-repair','my hull is chewed up, who can patch my ship up around Hurston','where can I repair my ship near Hurston'),
+ Saying('say-clinic','I got shot in the leg, is there a doctor near microTech?','where is the nearest clinic to microTech'),
+ Saying('say-cargo','I have 96 scu free, what should I fill it with?','best trade run with 96 scu'),
+ Saying('say-hours','I only have two hours tonight, what do I do with them','plan my next 2 hours'),
+ Saying('say-fuel','how am I doing on juice','how is my fuel'),
+ Saying('say-wanted','do the cops want me','what is my crimestat'),
+ Saying('say-rich','how rich am I','what is my balance'),
+ Saying('say-claim','if I lose my Carrack how long till I get another','how long is the claim on a Carrack'),
+ Saying('say-compare','Gladius or Arrow, how do they stack up','compare Gladius vs Arrow'),
+ Saying('follow-ship','and what about the Gladius?','how fast is the Gladius','how fast is the Arrow'),
+ Saying('follow-place','and near Crusader?','where can I refuel near Crusader','where can I refuel near Hurston'),
+ Saying('follow-there','is there a hospital there too?','where is the nearest clinic to Hurston','where can I refuel near Hurston','Closest: Everus Harbor.'),
+)
+
+
 def no_changes(action,table,_column,database,_trigger):
     """SQLite authorizer: rows of the player's own tables are read-only."""
     writes=action in (sqlite3.SQLITE_INSERT,sqlite3.SQLITE_UPDATE,sqlite3.SQLITE_DELETE)
@@ -360,6 +387,7 @@ def check_sources(path,*,progress=None,cancel=None,cases=CASES):
 def check_model(path,model,*,progress=None,cancel=None,cases=CASES,provider=None):
     """Part 2: ask the player's own model, worded as it would be spoken."""
     from .intelligence import preferences
+    from .understand import resolve
     kb=Quiet(path);out=[];profile=preferences(kb)
     provider=provider or Listener(model,profile.get('performance') if profile.get('performance') not in (None,'','offline') else 'light',True)
     asked=[case for case in cases if case.route=='model']
@@ -369,6 +397,8 @@ def check_model(path,model,*,progress=None,cancel=None,cases=CASES,provider=None
         def ask():
             why=unknown(kb,case)
             if why:return result(case,'model',SKIP,[why],question)
+            meant=resolve(provider,kb,question,profile)   # as the window does it (understand.py): none of these is a new wording
+            if meant is not None:return result(case,'model',BAD,[f'Was understood as "{meant[0]}".'],question)
             started=time.monotonic();got=trace(kb,question,provider,spoken=True,cancel=cancel)
             if DOWN.search(got.reply) or got.route!='model':
                 return result(case,'model',SKIP,[got.reply.split('Offline search results')[0].strip()[:200] or 'The model gave no answer.'],question)
@@ -378,6 +408,28 @@ def check_model(path,model,*,progress=None,cancel=None,cases=CASES,provider=None
         out.append(entry)
         if progress is not None:progress(f'{i} of {len(asked)}  '+line(entry))
         if STOPPED.search(' '.join(entry['problems'])) and entry['status']==SKIP:break   # the rest would say the same
+    return out
+
+
+def check_sayings(path,model,*,progress=None,cancel=None,sayings=SAYINGS,provider=None):
+    """Part 3: does Nexus take a new wording for the right question? Only the understanding is graded, not the answer."""
+    from .intelligence import preferences
+    from .understand import follow_up,pick,settled,taken
+    kb=Quiet(path);out=[];profile=preferences(kb)
+    provider=provider or Listener(model,profile.get('performance') if profile.get('performance') not in (None,'','offline') else 'light',True)
+    provider=provider.configured(profile) if hasattr(provider,'configured') else provider
+    for i,saying in enumerate(sayings,1):
+        if cancel is not None and cancel.is_set():break
+        case=Case(saying.id,'New wordings',(saying.text,),'model')
+        shown_as=saying.text+(f' (after "{saying.before}")' if saying.before else '')
+        def ask():
+            started=time.monotonic();got=follow_up(kb,saying.text,saying.before) if saying.before else None
+            if got is None and (taken(saying.text) or settled(kb,saying.text,profile)):got=saying.text   # a fixed wording has it first
+            if got is None:got=pick(provider,kb,saying.text,saying.before,saying.reply)
+            right=got is not None and got.casefold()==saying.means.casefold()
+            return {**result(case,'sayings',GOOD if right else BAD,[] if right else [f'Taken for "{got}", expected "{saying.means}".' if got else f'Not understood, expected "{saying.means}".'],shown_as),'seconds':round(time.monotonic()-started,1)}
+        entry=guarded(case,'sayings',ask);out.append(entry)
+        if progress is not None:progress(f'{i} of {len(sayings)}  '+line(entry))
     return out
 
 
@@ -395,7 +447,7 @@ def line(entry):
 def summary(results):
     """The result for the Diagnostics pane."""
     out=[]
-    for part,title in (('records','Records and routing (no AI model)'),('model','Your AI model\'s answers')):
+    for part,title in (('records','Records and routing (no AI model)'),('model','Your AI model\'s answers'),('sayings','New wordings your AI model understood')):
         rows=[r for r in results if r['part']==part]
         if not rows:continue
         count={s:sum(r['status']==s for r in rows) for s in (GOOD,BAD,LOOK,SKIP)}

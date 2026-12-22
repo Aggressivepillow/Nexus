@@ -5,13 +5,14 @@ from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox, QFileDialog, 
                                QVBoxLayout, QWidget)
 from . import keybinds, sticks
 from .core import DATA
+from .theme import COLORS
 
 HINT=('How it works: Star Citizen numbers sticks js1 and js2 in the order Windows lists them, and your bindings follow '
       'the number. Nexus reads your exported layout and the game\'s active profile (actionmaps.xml) to see which stick '
       'has which number. The game updates actionmaps.xml itself, so after plugging sticks in or out, start the game once '
       'and press Reload. If both sticks show the same name, give each its own name or product id in the maker\'s tool '
       '(VKBDevCfg for VKB) and export your controls again.')
-COLORS={'ok':'#8fdc8f','swapped':'#ff9a6b','same':'#ffd479','unknown':'#9aa4ad','none':'#9aa4ad'}
+INK={'ok':'ok','swapped':'critical','same':'caution'}      # names in theme.COLORS; anything else is quiet
 
 
 class SticksWindow(QWidget):
@@ -41,7 +42,7 @@ class SticksWindow(QWidget):
     def refresh(self):
         self.report=report=sticks.build(DATA)
         c=report.check;state=sticks.load_state(DATA)
-        color=COLORS.get(c.status,'#9aa4ad')
+        color=COLORS[INK.get(c.status,'muted')]
         self.headline.setText(f'<span style="font-size:18px; color:{color}"><b>{sticks.STATUS_TEXT.get(c.status,c.status)}</b></span>')
         self.text.setPlainText(sticks.render(report))
         self.left.clear();self.left.addItem('From the stick names',''); seen=set()

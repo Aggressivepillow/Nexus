@@ -5,13 +5,62 @@ conversations. [`CLAUDE.md`](../CLAUDE.md) holds the rules; this file holds the 
 
 ## Where things stand
 
-- **0.9.21** is the build with PRs #103 (Settings restyle), #104 (your own crew), #105 (main menu, chat and the other pages) and #106 (money log). Not seen
+- **0.9.22** is the build with PRs #108 (understanding new wordings), #109 (stick buttons), #110 (radio chatter and own sounds), #111 (what each crew member can do), #112 (day and
+  night), #113 (Wingman's smaller settings), #114 (ChatGPT plan, off until sign-in), #115 (colour themes) and #117 (asking about a screenshot). Joined here: a crew member's switches also limit what the model may look up
+  (`Crew.uses`), and hiding private details covers the ChatGPT account. Not tried on Windows by hand, with a real ChatGPT sign-in, a stick or in the game.
+- **Day and night at a place (owner request 2026-12-22, branch claude/local-time, no version bump).** `local_time.py`, slash `/local-time`, route kinds `sun` and
+  `sighting` (saved, so never from uncertain speech or in private mode). No source for the sun's current position holds up for 5.0: VerseTime's correction angles are
+  GPL-3.0, last changed 2026-07-10, and the update before that (for 4.7) moved Hurston by 35 degrees, about 15 minutes. So the player reports one sunrise or sunset per planet and the rest is worked out.
+  Day lengths, coordinates and sun height come from an MIT database (2022/23); day lengths match the Wiki's pages for the 14 bodies that list one, and the geometry matched
+  VerseTime's to within 3 minutes below 85 degrees latitude (423 comparisons). Open: not tried in the game, so day lengths and sun height in 5.0 are unconfirmed; two sightings on one
+  planet, some days apart, would confirm them. Pyro and Nyx have no source Nexus may use.
+- **Radio chatter and the player's own sounds (owner request 2026-12-22: Wingman's features, "maybe improve on them"; branch claude/radio-chatter-and-sounds, on top of
+  0.9.21, no version bump).** `chatter.py` holds our own written lines and picks speakers and voices; `chatter_qt.ChatterFeed` decides when to be quiet (its own
+  `combat_watch.Tracker`, so it works with callouts off) and says one line at a time through `Window.speak(radio=)`, so the microphone reopens between lines. Lines are fixed instead of
+  model-written, so none can pass for a command, a warning or a clearance; the tests check each one. `Window.transcript` drops an echo of the last line. On by default was Claude's choice; the owner heard a sample
+  on 2026-12-22 and called it okay.
+  `event_sounds.py` turns the same log events and telemetry into 19 events through a `Reactor` of its own; files are copied to `DATA/sounds`, so no path is saved.
+  Open: not tried with a microphone, speakers or the game; whether the pace suits the owner; the lines will become familiar, so more can be added.
+- **0.9.21** (PR #107, Windows build 51174730708, link sent 2026-12-22) has PRs #103 (Settings restyle), #104 (your own crew), #105 (main menu, chat and the other pages) and #106 (money log). Not seen
   on Windows by hand or tried in the game.
+- **Wingman's smaller settings (owner request 2026-12-22, branch claude/wingman-settings, on top of the 0.9.21 branch, no version bump).** The owner sent videos of every Wingman
+  setting and wants the same or better. Built: talk and stop keys (`hotkey.py`, `keys_qt.py`), pages Audio devices and Star Citizen, and the rest in `everyday.py`,
+  `everyday_qt.py` and `whats_new.py` (`Window.everyday`). `save_settings` now uses `settings.update`, so a setting saved by `remember_choice` survives Save. Own words go
+  to Whisper as hints without forcing a review (`transcription_hints` stays for the session list). The slow-answer line opens the Kokoro stream (`begin_stream`) and
+  `stream_filler` tells `end_stream_speech` that nothing of the answer was said yet. `ReactionFeed` moved from Operations to Settings > Star Citizen with its CIG note.
+  Notes for 0.9.22 are already in `whats_new.NOTES`; adjust them if another version ships this. Not tried on Windows, with a microphone or in the game. Next: colour themes and a light mode.
+- **Stick, throttle and mouse buttons (owner request 2026-12-22, branch claude/stick-buttons, on top of claude/wingman-settings, no version bump).** `buttons.py` reads
+  them with Windows Raw Input (`RIDEV_INPUTSINK`, one thread, message-only window), so the game keeps every press; mouse buttons 3 to 5 are polled every 15 ms. `buttons_qt.py` has the
+  picker rows in Settings > Listening > Talk and stop keys. Settings `talk_button`, `silence_button`. In co-pilot mode a talk press during play is handled like always listening
+  (no `tray_voice` needed). Open: only the start, device list and stop were run on Windows (CI, no stick attached); decoding real stick reports and use beside the game are not tested.
+- **Understanding new wordings (owner request 2026-12-22, branch claude/understand-you, no version bump).** `understand.py`: `follow_up` swaps the ship, place or size
+  in the last question without a model; `resolve` asks the local model to name one read-only entry of `USES`, checks every detail against the player's own words and returns a
+  fixed question, which goes through the ordinary helpers. It cannot reach a game action, a deal or a setting. `only=` limits the entries (for crew members). On by default:
+  Settings > Memory > Understand new wordings. With open listening, `maybe` lets a sentence through to the model only when it asks for something and is about flying, and nothing is said
+  unless the model takes it for a fixed question (`Window.work_out_voice`). `copilot_voice.SEEKS`: "almost out of gas, anywhere to top up?" is no longer answered with the fuel gauge.
+  Check answers has a third part for this (`SAYINGS`). Measured with qwen2.5:14b on a CPU in the build container: the model's own choice was right for 22 of 24 new wordings, and 26 of
+  26 ordinary questions were left alone; all 57 model questions of Check answers stay unchanged. The wording list was also used to write the prompt; of 13 other sentences 11 were taken right ("what is the damage to my wallet" still reads the hull; "new guns ... who sells them" was fixed after). Not tried on the owner's PC, by microphone or in the game.
+- **What each crew member can do (owner request 2026-12-22, "all the same features/settings" as Wingman AI; branch claude/crew-skills, no version bump).** `crew_skills.py`
+  has eight skills and maps slash verbs, `copilot_voice.route` kinds, `conversation.kind` kinds and record categories to them. Only what is off is saved (column `off` of
+  `crew_members`, added to older tables on the next save). `Crew.floor` remembers who was called (`asked`), and `crew.denied(skill)` refuses in the window's handlers before anything
+  is proposed, saved or read; `core.answer` leaves the same things out of the prompt and `sprint.model_evidence` out of the tool list. The ship computer, confirmations and
+  Marlow's landing calls are never limited. New slash commands need a skill in `VERBS` or a Planner category; a test checks it. `USES` is for `understand.py` (PR #108):
+  pass `only=crew_skills.uses(sheet)` to `understand.resolve`. Open: how well a small model keeps to the line about what is not its job; tests use no real model.
+- **Colour themes and light look (same request, branch claude/colour-themes, on top of claude/wingman-settings, no version bump).** `theme.py` holds a dark and a light set; `tinted` makes the other
+  themes by turning the hue at equal luminance, so contrast stays the same (`tests/test_theme.py` checks every theme in both looks). `COLORS` and `SCREEN` change in place, so never copy a
+  colour at import. Live displays use `SCREEN` and stay dark. `Window.change_colours` applies a change at once. Arrow and tick pictures for the light look come from
+  `scripts/build_icons.py`. Seen in offscreen pictures only; the window's title bar still follows Windows.
 - **Settings restyle (owner request 2026-12-22, branch claude/settings-restyle, no version bump).** The owner wants the interface to look more like Wingman AI
   V3. Settings is now a side menu with search, one subject per page and cards (`settings_qt.py`); original design in Nexus's own colours, nothing taken from
   Wingman. The old General page became Character, Memory and Display, and Voice became Voice, Listening and Alerts. The readout tiles fold away on that tab (`Window.fold_glance`).
   Checked in offscreen pictures at 860, 1280 and 1920 px and text size 19; not yet seen on Windows. The owner
   picked this look on 2026-12-22 and asked for the rest to match.
+- **Ask about a screenshot (owner request 2026-12-22, branch claude/ask-screenshot, no version bump, ships with the next build).** `screenshot_ask.py`
+  (`parse`, newest file, one `/api/chat` request with the picture and `keep_alive` 0) and `screenshot_ask_qt.py` (`Window.screenshots`: settings, button,
+  answer). Only on request, only a file the player saved; no capture, no folder watching, no tools or actions from the answer. The default model
+  `qwen3-vl:4b-instruct` (3.3 GB) can't share the owner's 12 GB card with `qwen2.5:14b`, so Ollama swaps them and `reload_chat` loads the chat model
+  back. Checked with the real model on Ollama 0.40.23, CPU only, on a picture of Nexus's money log (not a game screenshot): 4 of 4 answers right,
+  4.7 GB in memory, released after each answer. An earlier prompt made it claim "crime stat 0" for a picture that shows none, hence the wording of `RULES`. Open: real speed, graphics memory and reading quality on the RX 6700 XT (Vulkan), and the voice route with a real microphone.
 - **Interface restyle (same request, branch claude/interface-restyle, on top of the settings branch, no version bump).** The tabs are now a menu down the left
   (`settings_qt.Rail`; `Window.tabs` is still the `ClickTabWidget`, its bar is hidden). Operations, Diagnostics, Knowledge, Planner, Dashboards and Voice Training use the same cards
   (`card_page`, `CardColumn`) and switches. The chat draws message cards behind plain text (`chat_qt.ChatLog`; who spoke is the block's user state). The
@@ -162,7 +211,7 @@ conversations. [`CLAUDE.md`](../CLAUDE.md) holds the rules; this file holds the 
 
 | Date | Decision |
 |---|---|
-| 2026-12-22 | Wingman AI is the example for how Nexus should feel. Read `Game.log` live, read only, on by default, with a switch and a note that CIG has not approved it (`game_log.py`). Simulated key presses, overlays and cloud AI stay out. |
+| 2026-12-22 | Wingman AI is the example for how Nexus should feel. Read `Game.log` live, read only, on by default, with a switch and a note that CIG has not approved it (`game_log.py`). Simulated key presses and overlays stay out. Cloud AI only as the owner's own plan (later the same day): ChatGPT through OpenAI's sign-in, off until used; Anthropic allows no plan login in other apps. |
 | 2026-12-21 | Divide controls into labeled sections and enlarge text and normal-view telemetry tiles for second-monitor use. |
 | 2026-12-21 | Answers start with the answer (no "Lovely") and stay in-universe: no "the game". Setup and errors stay literal. |
 | 2026-12-18 | App renamed to **Nexus**. Keep `AppId`, install dir and the `SC-CoPilot` data dir for upgrades. Personal use only. |
@@ -185,6 +234,13 @@ with `GGML_VK_VISIBLE_DEVICES`. Settings > Hardware has the "AI on its own GPU" 
 `qwen2.5:3b`; the owner chose a larger model (`qwen2.5:7b` to `14b`) for the second card.
 
 ## Open work
+
+- **Answers from the owner's ChatGPT plan (owner request 2026-12-22, branch claude/chatgpt-plan, no version bump).** `chatgpt_signin.py` (OpenAI's flow for open-source apps
+  that run locally, https://developers.openai.com/siwc/token-sharing-open-source: no app registration, key or approval; Nexus qualifies as MIT and local), `chatgpt.py`
+  (`Plan`, `request`) and `chatgpt_qt.py` (card in Settings > Local AI, line by the chat box). One call in `core.answer`, after every matcher and tool; `None` means the local model
+  goes on as before. Choices are in `chatgpt.json`, tokens encrypted in `chatgpt-signin.json`. Tested against a stand-in only. **Open:** the first real sign-in on the
+  owner's PC (whether OpenAI accepts a random callback port at first registration is not stated in its docs; its example uses 1455), answer speed by voice, and which plan the owner
+  has. The button has no ChatGPT logo; OpenAI's guidelines ask for its approved button formats. The model list is read at sign-in and on request only.
 
 - **Money log (owner request 2026-12-22, branch claude/money-log, no version bump, not live-tested).** `money_log.py`: `Keeper` gets telemetry and live-log events from
   `ReactionFeed.tick` (also with reactions off) and the player's words from `Window.conversation_command`. Telemetry has only the balance and the tracked contract, so
@@ -317,7 +373,7 @@ with `GGML_VK_VISIBLE_DEVICES`. Settings > Hardware has the "AI on its own GPU" 
     `conversation_intent`). All lines original. `pronunciations.py`: the player's `pronunciations.txt` in the data folder
     (`Name = kwon-TAY-nee-um`, or `/phonemes/` for Kokoro), phonics rules turn the spelling into Kokoro phonemes
     (`kokoro_g2p.Phonemizer.use_list`, re-read when the file changes), Piper/Windows voices get the spelling swapped in
-    (`respell` in `Window.speak`). Editor: Settings > Voice > Pronunciations (`pronunciations_qt.py`).
+    (`respell` in `Window.speak`). Editor: Settings > Star Citizen > How names are said (`pronunciations_qt.py`).
 000. **Power plans (owner request 2026-12-21, not yet live-tested).** `power_plans.py`: travel, combat, stealth and
     mining plans by voice ("combat power"), plus power tips in `anticipation.py` (weapons powered in quantum, weapons off
     after dropping to SCM, taking fire with weapons/shields off). "Yes" within 30 s runs the tip's plan via
@@ -482,8 +538,19 @@ with `GGML_VK_VISIBLE_DEVICES`. Settings > Hardware has the "AI on its own GPU" 
 | 98 | 0.9.18 release with PRs #95 to #97, and test windows freed after each test |
 | 100 | 0.9.19 release |
 | 101 | Corrected answers from the first answer check on the owner's PC, and more records in each prompt |
+| 111 | Switches for what each crew member can do, everything on by default |
+| 112 | Day or night, local time, sunrise and sunset at places in Stanton, from a sunrise or sunset the player reports |
 | 106 | Money log: every wallet change kept between sessions, and what the player says it was for |
 | 104 | Your own crew: members with a name, voice and job, called by name or job |
 | 102 | 0.9.20 release, and kill callouts said even when their sound starts slowly |
 | 103 | Settings rebuilt with a side menu, search, cards and switches |
 | 105 | Main menu on the left, message cards in the chat, and matching cards on every page |
+| claude/radio-chatter-and-sounds | Radio chatter between other ships and the crew, and the player's own sounds on events |
+| 107 | 0.9.21 release |
+| 108 | Questions in the player's own words, and follow-ups |
+| 109 | Stick, throttle and mouse buttons for talk and stop talking |
+| 110 | Radio chatter and the player's own event sounds |
+| 113 | Wingman's smaller settings: keys, devices, game folder, own words, privacy |
+| 114 | Open questions through the player's own ChatGPT plan |
+| 115 | Colour themes and a light look |
+| 117 | Asking about a screenshot, read by a picture model on this PC |

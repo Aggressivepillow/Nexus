@@ -23,6 +23,9 @@ TOPICS=(
 OWN=re.compile(r'\b(?:my|our|we|i|me|the ship|status|sitrep|eta|where am i|where are we)\b')
 GENERAL=re.compile(r'^(?:how (?:do|can|should|would) (?:i|we|you) (?!do(?:ing)?\b|look\b|stand\b)|how to |why )|\b(?:best|which|compare|buy|recommend|price|cost|does a|do the|of a|for a)\b')
 
+# "I'm almost out of gas, anywhere to top up?" asks for a place or for help, not for the gauge (understand.py works it out).
+SEEKS=re.compile(r"\b(?:anywhere|somewhere|any place|nearest|closest|who (?:can|could|will|would|fixes|sells)|where (?:can|could|do|should|would|might) (?:i|we)|how did my)\b")
+
 
 def topic(text):
     from .ship_state import asks
@@ -34,7 +37,7 @@ def known_topic(text):
     checked=kind(text)   # pre-flight check and door/gear/lights questions (telemetry_preflight)
     if checked is not None:return checked
     phrase=normalized(text)
-    if not phrase or len(phrase)>120 or phrase.startswith('/') or GENERAL.search(phrase) or not OWN.search(phrase):return None
+    if not phrase or len(phrase)>120 or phrase.startswith('/') or GENERAL.search(phrase) or SEEKS.search(phrase) or not OWN.search(phrase):return None
     for name,pattern in TOPICS:
         if name=='fuel' and TOPICS[1][1].search(phrase):return 'quantum_fuel'
         if pattern.search(phrase):return name
@@ -120,7 +123,7 @@ def night_kind(text):
 
 
 def route(text,values=None):
-    """('ask', slash command) | ('reply', text) | ('recap', None) | ('night', kind) | ('trade', trade_ask.parse result) | ('refuel', refuel_ask.parse result) | ('work', work_ask.parse result) | ('service'|'claim'|'contracts'|'gun'|'signature'|'fight', parse result of that *_ask module) | ('market'|'events'|'org'|'base', parse result of that module) | ('deal', player_market.parse result, which saves a record) | None. values: latest fresh telemetry, used for rumor location."""
+    """('ask', slash command) | ('reply', text) | ('recap', None) | ('night', kind) | ('trade', trade_ask.parse result) | ('refuel', refuel_ask.parse result) | ('work', work_ask.parse result) | ('service'|'claim'|'contracts'|'gun'|'signature'|'fight'|'sun'|'sighting', parse result of that *_ask module) | ('market'|'events'|'org'|'base', parse result of that module) | ('deal', player_market.parse result, which saves a record) | None. values: latest fresh telemetry, used for rumor location."""
     phrase=normalized(text)
     if not phrase or len(phrase)>120:return None
     from . import base_plan,event_calendar,org_play,player_market
@@ -142,6 +145,9 @@ def route(text,values=None):
     for name,module in (('service',service_ask),('claim',claim_ask),('contracts',contract_ask),('gun',gun_ask),('signature',signature_ask)):   # saved Wiki records, read-only
         asked=module.parse(text)
         if asked is not None:return name,asked
+    from .local_time import parse as sun_question
+    sun=sun_question(text)
+    if sun is not None:return ('sighting' if sun['what'].startswith('saw ') else 'sun'),sun   # "is it night at Lorville?"; a reported sunset is saved (local_time)
     from .fight_ask import parse as fight_question
     fight=fight_question(text)
     if fight is not None:return 'fight',fight   # "how do I fight a Gladius?": ship records; the reply is None when no ship is named (fight_ask)
@@ -185,13 +191,15 @@ def wake_command(text,warnings=(),*,catalog=(),bindings=None,memory=None):
     phrase=normalized(text)
     from .stop_talking import asked as stop_asked
     if stop_asked(text):return 'quiet'   # before every other reading: "stop" is never a game action
+    from .screenshot_ask import parse as about_screenshot
+    if about_screenshot(text) is not None:return None if warnings else 'look'   # one local model look at a picture they took
     from .long_memory import saves,kind as memory_kind
     if memory is not None and saves(text) and memory_kind(memory,text) is not None:kind='remember'   # first, so uncertain speech never changes the memory
     elif (money:=memory.money.hears(text) if memory is not None and memory.money is not None else None) is not None:kind='shortcut' if money=='ask' else 'money'   # likewise
     elif view_request(text) is not None or mode_request(text) is not None:kind='view'
     elif (mfd:=mfd_kind(text)) is not None:kind='mfd' if mfd in ('save','clear') else 'mfd_help'
     elif topic(text) is not None:kind='status'
-    elif (routed:=route(text)) is not None:kind='deal' if routed[0]=='deal' else 'shortcut'   # a deal is saved, so uncertain speech never adds one
+    elif (routed:=route(text)) is not None:kind='deal' if routed[0] in ('deal','sighting') else 'shortcut'   # these are saved, so uncertain speech never adds one
     elif phrase in CONFIRM_PHRASES or phrase in CANCEL_PHRASES:kind='confirm'
     elif action_parse(text,catalog or (),bindings or {}) is not None:kind='action'
     elif short_phrase(text) is not None:kind='offer'   # "gear up": says the state and offers the change, so not for uncertain speech

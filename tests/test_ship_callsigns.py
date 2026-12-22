@@ -18,7 +18,7 @@ class CallsignTests(unittest.TestCase):
         self.addCleanup(folder.cleanup)
         self.data=Path(folder.name)
         self.path=self.data/'hud-history.sqlite3'
-        self.owner=Mock(hud_history=HudHistory(),manual_awareness=ManualAwareness())
+        self.owner=Mock(hud_history=HudHistory(),manual_awareness=ManualAwareness());self.owner.crew.denied.return_value=None
         self.settings=Mock()
         self.settings.allKeys.return_value=[]
         self.settings.value.return_value=None

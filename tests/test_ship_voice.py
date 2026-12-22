@@ -59,7 +59,7 @@ class ShipVoiceTests(unittest.TestCase):
         from sc_copilot import desktop
         app=QApplication.instance() or QApplication([])
         with tempfile.TemporaryDirectory() as d,patch.object(desktop,'DATA',Path(d)):
-            owner=SimpleNamespace(manual_awareness=ManualAwareness(),hud_history=SimpleNamespace(ship='Zeus'))
+            owner=SimpleNamespace(crew=SimpleNamespace(denied=lambda skill:None),manual_awareness=ManualAwareness(),hud_history=SimpleNamespace(ship='Zeus'))
             def send(text):return desktop.Window.hud_command(owner,text)
             self.assertIn('applied to Zeus',send('Switch to combat warning preset'))
             settings=QSettings(str(Path(d)/'ship-status.ini'),QSettings.Format.IniFormat)

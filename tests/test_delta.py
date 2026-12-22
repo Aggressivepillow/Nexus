@@ -5,7 +5,7 @@ import unittest
 from pathlib import Path
 from sc_copilot.core import Knowledge
 from sc_copilot.delta import manifest, apply_delta
-from sc_copilot.hotkey import GlobalVoiceHotkey, HOTKEY_ID, WM_HOTKEY
+from sc_copilot.hotkey import GlobalKey, HOTKEY_ID, WM_HOTKEY
 
 class DeltaTests(unittest.TestCase):
     def setUp(self):
@@ -29,4 +29,4 @@ class DeltaTests(unittest.TestCase):
     def test_new_category(self):
         self.apply({'new':{'base_sha256':hashlib.sha256(b'').hexdigest(),'records':[{'name':'New'}]}});self.assertIn('new',manifest(self.kb))
     def test_hotkey_disabled_and_match(self):
-        hotkey=GlobalVoiceHotkey();self.assertFalse(hotkey.matches(WM_HOTKEY,HOTKEY_ID));hotkey.hwnd=1;self.assertTrue(hotkey.matches(WM_HOTKEY,HOTKEY_ID));self.assertFalse(hotkey.matches(0,HOTKEY_ID))
+        hotkey=GlobalKey();self.assertFalse(hotkey.matches(WM_HOTKEY,HOTKEY_ID));hotkey.hwnd=1;self.assertTrue(hotkey.matches(WM_HOTKEY,HOTKEY_ID));self.assertFalse(hotkey.matches(0,HOTKEY_ID))

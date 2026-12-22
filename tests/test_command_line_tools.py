@@ -75,11 +75,11 @@ class HotkeyTests(unittest.TestCase):
 
     def test_unavailable_off_windows(self):
         with patch.object(sys,'platform','linux'):
-            with self.assertRaises(OSError): hotkey.GlobalVoiceHotkey().enable(1)
-            self.assertFalse(hotkey.hold_key_down())
+            with self.assertRaises(OSError): hotkey.GlobalKey().enable(1)
+            self.assertFalse(hotkey.GlobalKey().held())
 
     def test_registers_alt_ctrl_f9_without_repeat_and_matches_only_its_message(self):
-        user32=FakeUser32(); key=hotkey.GlobalVoiceHotkey()
+        user32=FakeUser32(); key=hotkey.GlobalKey()
         self.assertFalse(key.matches(hotkey.WM_HOTKEY,hotkey.HOTKEY_ID))
         with self.windows(user32):
             key.enable(42); key.enable(42)
@@ -87,14 +87,14 @@ class HotkeyTests(unittest.TestCase):
             self.assertEqual(user32.RegisterHotKey.call_args.args,(42,hotkey.HOTKEY_ID,0x0001|0x0002|0x4000,0x78))
             self.assertTrue(key.matches(hotkey.WM_HOTKEY,hotkey.HOTKEY_ID))
             self.assertFalse(key.matches(hotkey.WM_HOTKEY,hotkey.HOTKEY_ID+1)); self.assertFalse(key.matches(0x100,hotkey.HOTKEY_ID))
-            self.assertTrue(hotkey.hold_key_down()); user32.GetAsyncKeyState.assert_called_with(0x78)
+            self.assertTrue(key.held()); user32.GetAsyncKeyState.assert_called_with(0x78)
             key.disable(); key.disable()
             self.assertEqual(user32.UnregisterHotKey.call_count,1); self.assertIsNone(key.hwnd)
 
     def test_registration_and_unregistration_failures_raise(self):
         with self.windows(FakeUser32(ok=0)):
-            key=hotkey.GlobalVoiceHotkey()
-            with self.assertRaisesRegex(OSError,'already registered'): key.enable(7)
+            key=hotkey.GlobalKey()
+            with self.assertRaisesRegex(OSError,'already used'): key.enable(7)
             self.assertIsNone(key.hwnd)
             key.hwnd=7
             with self.assertRaisesRegex(OSError,'unregister'): key.disable()

@@ -85,6 +85,22 @@ If the game runs on one graphics card and Ollama on another (for example the gam
 
 Not tested on real hardware: Nexus can't see which GPU Ollama actually uses, so step 4 is the check.
 
+## Answers from your ChatGPT plan (optional)
+
+With a ChatGPT Plus or Pro plan you can let ChatGPT write the answers to open questions. Your local model stays the default until you sign in, and it answers whenever ChatGPT can't.
+
+1. Open **Settings > Local AI**, go to **ChatGPT plan (optional)** and choose **Continue with ChatGPT**. Your browser opens OpenAI's own page; Nexus never sees your password.
+2. Allow Nexus to use your plan. Nexus then lists the models your plan offers and picks the first one. Choose another under **ChatGPT model**.
+3. Ask as usual. The line by the chat box says **Using ChatGPT plan**, and each answer ends with what was sent.
+
+- **What is sent:** your question as text, matching public records, how your character speaks, and up to four earlier questions that ChatGPT answered in the last half hour. Two switches add your ship and location, or your callsign, home, profile and what Nexus remembers. Your wallet, money log, game log, inventory and voice recordings are never added. **See exactly what was sent last** shows the whole request.
+- **What never uses it:** warnings, callouts, reactions, ship commands, slash commands, the traffic controller and everything Nexus answers from saved data. In private mode nothing is sent.
+- **Spoken questions** use it too. The microphone is always open in co-pilot mode, so a misheard remark can be sent; turn that switch off to keep speech on this PC.
+- **Limits:** questions count toward your plan. At the limit Nexus uses the local model for half an hour, then tries again. Nexus never buys credits. If you allow paid credits in your ChatGPT settings, OpenAI decides when they are used.
+- **Sign out** cancels the sign-in with OpenAI and deletes it here. You can also disconnect Nexus in your ChatGPT settings.
+
+A Claude plan can't be used this way, because Anthropic doesn't allow it in other apps. This was tested against a stand-in for OpenAI, not yet with a real account.
+
 ## Co-pilot mode (hands-free)
 
 Press **Co-pilot mode** next to Glance view (or use the tray menu). After one confirmation it turns on: listening (no wake word by default, see **Always listening** below), one follow-up question after a spoken answer, spoken replies and spoken alerts. The microphone session renews itself until you turn the mode off. Turning it off restores your previous voice settings and disarms the microphone. It needs a Whisper model folder (Settings > Listening) and the system tray; typed questions work without them.
@@ -101,6 +117,7 @@ What you can say or type:
 - **Voice reminders**: "remind me in 20 minutes to check my refinery", "remind me to sell cargo in an hour and a half", "remind me at 9:30 pm to log off". See [Voice reminders](#voice-reminders).
 - **Rumor mode**: "tell me a rumor about Aberdeen" (or "any rumors" to use your current location from telemetry), and "rumor mode on" / "rumor mode off" to switch Explore framing for AI answers. Rumors are leads from imported location records, never invented discoveries.
 - **Session recap**: "session recap", "debrief me" or "what did I earn today". Spoken, it gives time played, aUEC earned and spent, contracts finished, then the one-sentence combat and travel debrief; typed, the full session summary plus the monitoring debrief with combat and travel lines. See [Session log and earnings](#session-log-and-earnings).
+- **In your own words**: "I'm almost out of gas, anywhere to top up by Crusader?" works like "where can I refuel near Crusader". See [In your own words](#in-your-own-words).
 - Anything else goes to the advisors and the local AI as before. Settings > Memory > **Allow up to 3 read-only advisors** lets the AI call advisors (ships, loadouts, navigation and others) for a question; it stays off when an observed game build is in context, because advisor data isn't version-matched.
 
 **Situation awareness.** Every AI answer, typed or spoken, also gets one short line about where you are right now, without you mentioning it: ship and shields, hull and fuel, location and jurisdiction, CrimeStat, quantum travel, the tracked contract with time left, balance, lit warning lights and the ships saved in your hangar. Urgent items (fuel, hull or shields below your HUD limits, CrimeStat, a contract with 10 minutes or less, warning lights) are added as a "Heads-up" at the end of the answer if the AI didn't already mention them. In the Light profile this line is kept to about 360 characters so it fits the small model's budget. It uses only telemetry and records already on this PC.
@@ -111,7 +128,7 @@ What you can say or type:
 
 **Traffic controller.** Marlow is a second crew member with their own voice, on by default. No wake word or setup is needed: start with "Control", "Tower", "ATC" or "traffic control", or just say something only a controller would be asked, such as "requesting landing", "requesting departure", "am I cleared to land?" or "which hangar is mine?". Everything else stays with Nexus, and "Nexus, am I cleared to land?" gets Nexus. A landing or departure call uses the game's own action, once, because you asked; it needs telemetry with Game Telemetry Actions on, and Nexus says so when the call can't be made or fails. Marlow never says you are cleared unless the hangar message appeared in the live game log, can't see the hangar number, and forgets a call after 10 minutes or once you land or take off. Hangar and impound messages are read in Marlow's voice. Free questions ("Tower, how do I land?") go to the local AI in Marlow's character, and sentences that claim a clearance are removed before you hear them. Settings > Character > **Your crew** has the switch, the voice and a sample; "turn off the traffic controller" works too. Piper and Windows voices have only one voice, so there the line starts with "Traffic control". Tested without the game, a microphone or a real model. Kokoro voices now pause at commas and between sentences; urgent warnings do not wait.
 
-**Your crew.** Settings > Character > **Your crew** > **Add or change crew members** lets you add as many people as you like, each with a name, a voice and a job (engineer, gunner, navigator, quartermaster, medic, first officer, science officer, or one you write yourself), plus an attitude and a backstory. **Fill in an example** gives you someone to start from, and **Hear them** plays the voice. There is still no wake word, so a crew member answers only when you call them, by name or by job: "Mira, how are my shields?", "Engineer, status report", "How do I use this gun, Dax?". A short follow-up within 30 seconds ("and the shields?", "why?", "thanks") stays with whoever just spoke; everything else goes to your ship computer. If a name is also a ship, pause after it or say "hey" first. Two people can't share a name, and nobody speaks with the ship computer's voice. "Who's on my crew?" lists them. Ask a crew member for a ship action and it works exactly as if you had asked Nexus, including the "confirm action" step for anything that can't be undone. Warnings always come from the ship computer. Marlow is on the list too: you can change the name, voice and story or take them off duty, but landing calls stay their job. Clearing personal memory deletes the crew. Tested without the game, a microphone or a real model.
+**Your crew.** Settings > Character > **Your crew** > **Add or change crew members** lets you add as many people as you like, each with a name, a voice and a job (engineer, gunner, navigator, quartermaster, medic, first officer, science officer, or one you write yourself), plus an attitude and a backstory. **Fill in an example** gives you someone to start from, and **Hear them** plays the voice. There is still no wake word, so a crew member answers only when you call them, by name or by job: "Mira, how are my shields?", "Engineer, status report", "How do I use this gun, Dax?". A short follow-up within 30 seconds ("and the shields?", "why?", "thanks") stays with whoever just spoke; everything else goes to your ship computer. If a name is also a ship, pause after it or say "hey" first. Two people can't share a name, and nobody speaks with the ship computer's voice. "Who's on my crew?" lists them. Ask a crew member for a ship action and it works exactly as if you had asked Nexus, including the "confirm action" step for anything that can't be undone. **Choose what they can do** opens eight switches: ship controls, live ship readings, ships and gear, trading and prices, missions and travel, fighting advice, lore and people, and your history. Everything is on until you switch it off. A member turns down what is off and says who to ask instead ("Trading isn't my department. Ask Bram or your ship computer."), and your local AI isn't given those records or readings when it answers as them. The ship computer can always do everything, and reminders and small talk always work. A switch only takes something away: it never skips a confirmation. If something is off, your AI is told to pass the question on, but it can still say something about it from its own general knowledge. Warnings always come from the ship computer. Marlow is on the list too: you can change the name, voice and story or take them off duty, but landing calls stay their job. Clearing personal memory deletes the crew. Tested without the game, a microphone or a real model.
 
 **Write your own character.** Settings > Character > **Write your own character** opens an editor for a name, an attitude (up to 240 characters) and a backstory (up to 800), plus a style for the quick replies such as "Noted." and the lines after a ship action. **Fill in an example** shows one to start from, and **Save and use** switches to it at once. Your local AI then answers under that name and in that attitude; ask "what's your story?" to hear the backstory. She also answers to the name ("Aurora, how's my fuel?"). If the name is also a ship, say "hey Aurora" or pause after it, so "Aurora MR cargo" is still a question about the ship. The voice, comms effect and recorded warnings don't change, and the character is told never to change facts, numbers or warnings. In Light performance everyday answers use the attitude and about the first 240 characters of the backstory, so ship and lore records still fit. One character is kept on this PC; clearing memory deletes it. How well it stays in character depends on your model. Tested in automated tests only, not yet with a live model or by voice.
 
@@ -119,11 +136,13 @@ What you can say or type:
 
 **Banter, jokes and your home.** Say "tell me a joke" any time for an original Star Citizen joke, in the pack's style. Settings > Character > **Banter and jokes**: Sometimes (default) adds a funny remark after about one in four actions and lets the AI add the odd joke; Lots makes that about one in two and more playful; Off keeps Nexus serious (jokes still work when you ask). Chief, Rook and Netrunner are the sarcastic ones; Nexus and Wingman are dry; Ghost and Hikari are kind. There are hidden replies to find (try asking Nexus if it is alive, how it is, what its name is, to tell you a secret, or to flip a coin), and each pack answers many of them in its own way, with its own jokes and backstory. **Hear this pack** plays a different greeting each time you press it. Humour never replaces a fact, a number or a warning, and there are no jokes around ejecting or self-destruct. Say "my home is Area18" (or fill in Settings > Character > **Home location**) and Nexus remembers it: "where is home" and "take me home" answer with it, and the AI knows it too. "Forget my home" clears it; private mode does not save it. Nexus can't plot the route for you.
 
-**Pronunciations.** If Nexus says a ship, place or other name wrongly, open Settings > Voice > **Pronunciations**. Write one name per line as `Name = how it sounds`, with hyphens between syllables and the stressed syllable in capitals, for example `Quantanium = kwon-TAY-nee-um`. Put the cursor on the line and click **Hear this line** to save and hear it. Your lines win over the built-in list and work with every voice: Kokoro turns the spelling into its own phonemes, while Piper and the Windows voice read the spelling instead. Advanced: Kokoro phonemes between slashes (`Pyro = /pˈIɹO/`) work with Kokoro only. The list is `pronunciations.txt` in the Nexus data folder; bad lines are pointed out and nothing is saved until they are fixed. Tested in CI and the Linux container only, not yet by ear on Windows.
+**Pronunciations.** If Nexus says a ship, place or other name wrongly, open Settings > Star Citizen > **How names are said**. Write one name per line as `Name = how it sounds`, with hyphens between syllables and the stressed syllable in capitals, for example `Quantanium = kwon-TAY-nee-um`. Put the cursor on the line and click **Hear this line** to save and hear it. Your lines win over the built-in list and work with every voice: Kokoro turns the spelling into its own phonemes, while Piper and the Windows voice read the spelling instead. Advanced: Kokoro phonemes between slashes (`Pyro = /pˈIɹO/`) work with Kokoro only. The list is `pronunciations.txt` in the Nexus data folder; bad lines are pointed out and nothing is saved until they are fixed. Tested in CI and the Linux container only, not yet by ear on Windows.
 
 **Faster typed answers.** Typed AI answers now appear word by word as the AI writes them; when the answer is complete the draft is replaced by the checked version (citations, sources and any Unverified note). With **Speak replies** on and Kokoro downloaded, Nexus starts speaking the first sentence while the rest is still being written. Nexus also loads the model with the same context size it answers with: on the owner's PC (qwen2.5:14b, Light) a mismatch made Ollama reload the model for about 10 seconds, which was most of the 14-second answer. Tested in automated tests and with a timing script against the owner's Ollama; not yet tested in a live game session.
 
 **Always listening, no wake word (owner request 2026-12-20).** Co-pilot mode now listens all the time by default: just say the command ("status report", "landing gear down", "how is my fuel?"), no "copilot" first. Nexus waits for someone to speak, stops about 0.7 seconds after you pause (12 seconds at most per command), transcribes it on this PC and handles it exactly like words said after the wake phrase. Talk that is not a question or a co-pilot command (chatting with friends, game audio) is ignored without a reply; the listening line shows what was last heard and why it was not sent for a minute. If a question sounded unclear, Nexus asks you to repeat it. Contractions ("what's the lore on Stanton"), "tell me about Hurston" and "lore on Stanton" count as questions since 0.9.9, and saying "Nexus" first lets any request through. Uncertain speech still never sends a game action, and self-destruct, eject, emergency exit and jettison always need "confirm action". The microphone pauses while Nexus speaks, so it does not hear itself; the one exception is **Stop talking** below. Audio is never saved. Because it hears everything, a friend or a speaker saying a clear command or question can trigger it: use headphones, or switch Settings > Listening > **Co-pilot listening** to "Wake phrase first" to go back to the wake word. Uses the microphone chosen in Settings > Listening. Tested only with synthetic audio in automated tests; not yet tested with a real microphone, background noise or the game.
+
+**A stick, throttle or mouse button to talk.** In Settings > Listening > Talk and stop keys, press **Choose button** beside *Talk button* and then the button itself. A second button can stop Nexus while it speaks. Both stay set after a restart and work while Star Citizen is in front. *Hold it while you talk* applies to the button too. The game also gets every press, so pick a button that does nothing in the game. On a mouse only the middle and side buttons can be chosen. A hat switch works only when the stick reports it as buttons. If a stick moves to another USB port, Nexus finds it again by its model, unless two of the same model are plugged in. If a mouse button does nothing in flight, check whether the game runs as administrator: Windows then hides it from Nexus. Not yet tried with a real stick or the game.
 
 **Stop talking (0.9.15).** Say "stop talking", "stop", "be quiet", "that's enough" or "Nexus, stop" while it speaks. It drops what is being said, and the rest of an answer that is still being written. Later warnings still speak, and a game action that waits for confirmation is not touched ("cancel action" does that). "Stop mining" and similar are ordinary commands. While Nexus speaks, the chosen microphone listens only for these phrases, on this PC; anything else is thrown away and nothing is saved. Expect about a second before it stops. With a headset it hears only you. Through speakers it also hears Nexus, so say "stop talking" rather than just "stop". It works while co-pilot mode is always listening; Settings > Listening > **Stop Nexus by voice** turns it off. You can also type "stop". Tested with synthetic audio only, not with a real microphone.
 
@@ -243,6 +262,24 @@ starting "Self-test:". A result you recorded yourself is never changed. The repo
 rules: no passphrase, tokens, paths, emails, user name, chat history or audio. Tested with fake Ollama, game and
 speech engines; not yet run on your PC.
 
+## In your own words
+
+When none of Nexus's fixed wordings fit, your local AI model works out which of Nexus's own lookups you mean: refueling, repair,
+clinics, trade runs, contracts, fighting or escaping a ship, best parts and guns, prices, insurance claims, your ship's state and
+a few more. Nexus shows it as `Understood as: where can I refuel near Crusader`, then answers from its records as usual.
+
+- **Follow-ups.** For two minutes after a question, "and what about the Taurus?", "and near Crusader?" or "and size 2?" repeats
+  that question with the new ship, place or size. That needs no AI model. "Is there a hospital there too?" also works, with the model.
+- **What it can't do.** It only picks questions. It never sends a game action, saves a deal or changes a setting, and it only uses
+  names and numbers you said. If the model isn't sure, your question is answered the way it was before.
+- **Always listening.** Without the name "Nexus", a sentence such as "my hull is chewed up, who can patch my ship up?" reaches the model only
+  when it asks for something and mentions flying (a ship, a place, fuel, cargo and so on). If the model doesn't take it for one of
+  Nexus's questions, Nexus stays silent. Start with "Nexus, ..." for anything it lets pass.
+- **Speed.** Warnings, callouts, commands and the fixed wordings never wait for it. A question in a new wording takes one
+  extra short model call, and so do some ordinary questions.
+- **Privacy.** The last question and the start of its answer stay in memory only. Private mode keeps none.
+- **Turn it off** in Settings > Memory > **Understand new wordings**. Follow-ups that need no model keep working.
+
 ## Check answers
 
 **Diagnostics > Check answers** asks Nexus 50 common questions with known good answers (starter ships, ship facts, prices,
@@ -254,6 +291,8 @@ best parts, missions or trade, refuel and clinic stops, shops, organizations, ev
    depending on the model. A reply is wrong when the known good answer is missing, it opens with filler, it says "the game",
    it uses a stock phrase ("Smooth sailing, Captain"), it talks about its own records, or it names a ship that was not in its
    records. **Look** means it has a number the check could not find in the records.
+3. **New wordings.** Your model gets 13 questions and follow-ups no fixed wording knows ("how am I doing on juice"), and must take each for the
+   right one. Skipped when the model answered nothing in part 2.
 
 Press the button again to stop. The questions use your settings with private mode on: your chat history is not read, nothing
 is added to it, and no game action is sent. The report is saved as `reports/Nexus-answer-check-<date>-<time>.json` in the
@@ -847,6 +886,29 @@ vocabulary name or edit corrections and voice profiles, and comes back by itself
 checks run while Nexus only waits for you to speak. They still wait while you talk, during a fight, while an action needs
 confirming, and while the window is hidden.
 
+## Your keys, your devices and your words
+
+These are the smaller settings that came with the new Settings pages. Each one is saved as you change it. They are tested automatically
+and in pictures of the window, but not yet by hand on Windows, with a real microphone or beside the game.
+
+- **Talk key and stop key** (Settings > Listening): pick any F key except F12, or a combination with Ctrl or Alt. Plain letters, digits and arrows are
+  refused because the game needs them. The talk key can be held, or pressed once to start and once to stop. The stop key makes Nexus stop talking.
+- **Microphone sensitivity** (Settings > Listening): Normal is how Nexus worked before. Higher hears a softer voice and more noise, lower ignores more noise.
+- **Longest sentence** (Settings > Listening): 5 to 25 seconds, 12 to begin with. Always listening answers after that long even if you are still talking.
+- **Also stop talking when I say** (Settings > Listening): your own phrases, for example "zip it". They work only as a whole sentence.
+- **Audio devices**: your microphone and speaker with a test for each. Nexus remembers them by name and tells you when one is missing. The microphone test
+  records three seconds, says how loud it was and throws the sound away. The Windows voice always uses the Windows default speaker.
+- **Star Citizen**: the game folder Nexus found, a button to choose another, the reaction and game log switches, and **Names I should recognise when you
+  speak**. Up to 20 names are given to speech recognition as hints. That helps with unusual names and does not guarantee them.
+- **A short line when an answer takes a while** (Settings > Alerts): after about four seconds Nexus says something like "One moment." It needs the Kokoro voice.
+- **Answer size and speed** (Settings > Local AI): shows how many tokens the model read and wrote, and how fast, under each AI answer.
+- **Copy and Clear** appear in the corner of the chat when the mouse is over it, and in its right-click menu. Clear empties the screen, not what Nexus remembers.
+- **Hide my callsign, home, folders and ChatGPT account on screen** (Settings > Display): for streaming. It covers the chat, the results box and those settings fields. It does not
+  cover other tabs, small status lines or windows that open on their own, Nexus can still say your callsign aloud, and it can't hide anything the game shows.
+- **Colours** (Settings > Display): a dark or a light look, or the same as Windows, and six colour themes. Dark grey and lilac stays the default. The change shows at once.
+  Warnings keep their colours, and the live displays stay dark like a cockpit screen.
+- **What is new**: after an update the chat shows what changed, once. Settings > Display turns that off or shows it again.
+
 ## Reactions
 
 Nexus speaks up when something happens: a contract accepted, finished or failed, an armistice zone, a new jurisdiction, CrimeStat,
@@ -854,14 +916,36 @@ a fine, an injury, a hangar that is ready, money coming in or going out, the end
 lose. The first sentence always states the fact. If your local AI model is already loaded, Nexus may add one short remark in the
 personality you chose. It stays quiet about small things in a fight and leaves about 20 seconds between comments.
 
-- Turn it off with Operations > **Reactions**, or say "stop commenting" and "start commenting". Danger callouts are separate.
+- Turn it off with Settings > Star Citizen > **Reactions**, or say "stop commenting" and "start commenting". Danger callouts are separate.
 - Contracts, fines, injuries, hangar calls, jurisdictions and destroyed ships come from Star Citizen's `Game.log`, and are only noticed
-  while Operations > **Read the game log live** is ticked. It is on by default. CIG has not approved it: the license
+  while Settings > Star Citizen > **Read the game log live** is on. It is on by default. CIG has not approved it: the license
   agreement bars unauthorized software that "collects information from or through the Game", and any penalty would land on your account.
-  Untick it if you don't want that risk. Nexus finds the file by itself, only reads it, and saves nothing from it except your kill count.
+  Switch it off if you don't want that risk. Nexus finds the file by itself, only reads it, and saves nothing from it except your kill count.
 - Without the log, Nexus still comments on armistice zones, CrimeStat, money, arrivals, ships you board, food and water.
-- If the game is not found, choose its LIVE folder under StarStrings. The log must be in English.
+- If the game is not found, choose its LIVE folder at the top of that page. The log must be in English.
 - Trades are noticed as money leaving or entering your wallet, not by what was bought or sold.
+
+## Radio chatter
+
+Now and then you hear two to four short lines between other ships, the traffic controller or members of your crew. It is all made up,
+for atmosphere: nobody is talking to you and none of it is real information. The other ships' names are invented too. Station talk is
+only heard while you are landed or in an armistice zone, and crew talk only when you have made at least two crew members.
+
+- Settings > Character > **Radio chatter** has the switch (on by default), how often, how loud, and **Hear an example**.
+- Say "radio chatter off", "radio chatter on", "less radio chatter" or "more radio chatter". "Stop talking" ends the exchange you hear.
+- It stays quiet in a fight, during warnings, while your gear is down for landing, and for 45 seconds after you or Nexus spoke. A warning
+  cuts it off. Between lines the microphone listens again, and the exchange ends when you start to talk.
+- It needs the Kokoro voices and game telemetry, because without telemetry Nexus can't tell when you are in a fight.
+
+## Your own sounds
+
+Settings > Voice > **Your own sounds**: pick something that happens, then **Choose a sound** (WAV, MP3, OGG, FLAC or M4A, up to 20 MB). Nexus keeps
+its own copy in its data folder, so you can move or delete the original.
+
+- Up to 10 seconds are played, one sound at a time; a more important event cuts off a less important one. Nexus does not listen while a
+  sound plays, and a sound waits up to 3 seconds for you to finish talking. It gets quieter while Nexus speaks.
+- Events marked "game log" need Operations > **Read the game log live**. The rest come from game telemetry.
+- Your own sound for "You destroyed a ship" replaces the kill sound under Achievements and sounds.
 
 ## Combat coach
 
@@ -999,6 +1083,22 @@ the search box is hidden. While Settings is open the readout tiles are folded aw
 Under **Settings > Display > Interface text size**, choose 13 to 22 pixels and press **Save settings**.
 Normal-view telemetry tiles grow with window width. New profiles start at 19 pixels. Existing profiles keep their saved size.
 
+## Asking about a screenshot
+
+Take a screenshot in Star Citizen, then say or type a question that mentions it: "look at my screenshot", "what does this screenshot say I should
+do?". Nexus opens the newest PNG or JPEG in the game's own screenshot folder, or the folder chosen under **Settings > Local AI > Screenshots**.
+"That screenshot" means the one you last asked about. **Screenshot…** beside the question box asks about any picture you pick.
+
+- **First use:** it needs a picture model, `qwen3-vl:4b-instruct` (3.3 GB). Nexus asks before downloading it. Any other Ollama model that sees
+  pictures can be named instead; `qwen3-vl:8b-instruct` reads small text better but needs a 12 GB card to itself.
+- **Graphics memory:** about 4.7 GB while it looks (measured without a graphics card). A 12 GB card can't hold it beside `qwen2.5:14b` (8.8 GB), so Ollama swaps the two.
+  Expect a wait for the picture model to load, and about 10 seconds for the chat model to come back. The wait has not been measured on that card.
+- **Privacy:** the picture is shrunk in memory and read by Ollama on this PC. It is not copied, kept or sent anywhere. The question and answer
+  join the chat history unless private mode is on.
+- **Accuracy:** small print and numbers can be misread. Check them yourself. The answer never sets off a game action.
+- **CIG's rules:** CIG has not approved this. Its license agreement does not mention screenshots, but it bars unauthorized software that "collects
+  information from or through the Game". Nexus reads only a file you saved, never the running game, but any penalty would land on your account.
+
 ## Asking for a starter or cargo ship
 
 Ask **what is a good starter ship for cargo**, **what is the best cargo ship** or **best starter ship for mining**.
@@ -1108,6 +1208,20 @@ Ask **how long is the claim on my Cutlass Black?** or **what does it cost to cla
 time from the ship record. Since Alpha 4.8 you can no longer pay to shorten a claim: the factory loadout is free and takes the
 full time, and getting your insured loadout back costs aUEC with a shorter wait. Nexus does not know that price, so it does not
 quote one (0.9.5 still quoted the old fee). The game's own terminal decides.
+
+## Day and night
+
+Ask **is it night at Lorville?**, **what's the local time at Area18?**, **when is sunrise at New Babbage?** or **how long is a day
+on Daymar?** With telemetry connected, **is it night here?** works too.
+
+The first time, Nexus says it doesn't know yet. When you next see the sun touch the horizon, say **the sun is setting at Lorville**
+(or **rising**). From then on it works out day and night for every place it knows on the same planet or moon. Each planet and moon
+needs its own sighting. This is because updates move the sun, and no openly licensed source says where it stands now. If you
+report another sunrise or sunset later, Nexus tells you how far off it was and uses the new one.
+
+Answers are good to about 5 minutes if you report the moment well; mountains and buildings near you hide the sun earlier. After 14
+days Nexus warns that the sighting is old. It covers 16 planets and moons in Stanton. Pyro, Nyx and space stations are not
+covered. Sightings are kept in `sun_sightings.json` on your PC, and private mode saves none. `/local-time Lorville` gives the same answer.
 
 ## Contracts by activity
 

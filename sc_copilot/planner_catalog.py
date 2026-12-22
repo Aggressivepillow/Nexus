@@ -157,6 +157,7 @@ ENTRIES = (
     Entry('Category update history', '/update-history', '', 'Knowledge & exploration', 'Local advisor'),
     Entry('Save measured fuel edge', '/fuel-edge-set', 'Aberdeen | Hurston | 5 | 30', 'Navigation & fuel', 'Changes local records'),
     Entry('Remove fuel edge', '/fuel-edge-remove', 'Aberdeen | Hurston', 'Navigation & fuel', 'Changes local records'),
+    Entry('Day or night and local time at a place', '/local-time', 'Lorville', 'Navigation & fuel', 'Local advisor'),
     Entry('Record refuel stop', '/refuel-set', 'Hurston | 3', 'Navigation & fuel', 'Changes local records'),
     Entry('Remove refuel stop', '/refuel-remove', 'Hurston', 'Navigation & fuel', 'Changes local records'),
     Entry('Show fuel network', '/fuel-network', '', 'Navigation & fuel', 'Local advisor'),

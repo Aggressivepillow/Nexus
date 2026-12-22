@@ -201,7 +201,8 @@ class DesktopTipCommandTests(unittest.TestCase):
             private=types.SimpleNamespace(isChecked=lambda:False)
             logged=[]
             w=types.SimpleNamespace(anticipator=a,reputation=rep,settings_path=path,private_conversation=private,
-                                    session_memory=SessionMemory(),output=types.SimpleNamespace(appendPlainText=logged.append))
+                                    session_memory=SessionMemory(),output=types.SimpleNamespace(appendPlainText=logged.append),
+                                    chatter=types.SimpleNamespace(command=lambda text:None))
             w.save_muted_tips=lambda:desktop.Window.save_muted_tips(w)
             self.assertIn('nothing to stop',desktop.Window.tip_command(w,'stop suggesting that'))
             a.update(air(400,-6),0);a.spoken(a.update(air(140,-6),1)[0],1)

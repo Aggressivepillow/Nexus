@@ -17,8 +17,10 @@ CALIBRATION_FRAMES=8          # first 240 ms learn the background level
 MAX_FLOOR=1200                # never learn a background louder than ordinary speech
 
 class Endpointer:
-    def __init__(self,*,silence_ms=700,no_speech_ms=4000,min_speech_ms=250,floor=None):
+    def __init__(self,*,silence_ms=700,no_speech_ms=4000,min_speech_ms=250,floor=None,sensitivity=50):
         if not 200<=silence_ms<=3000 or not 1000<=no_speech_ms<=30000:raise ValueError('Invalid end-of-speech timing.')
+        if not 0<=sensitivity<=100:raise ValueError('Invalid microphone sensitivity.')
+        self.demand=2**((50-sensitivity)/25)      # 50 keeps the measured defaults; 100 needs a quarter of the loudness, 0 four times
         self.silence_frames=max(1,silence_ms*RATE//1000//FRAME)
         self.no_speech_frames=no_speech_ms*RATE//1000//FRAME
         self.min_speech_frames=max(1,min_speech_ms*RATE//1000//FRAME)
@@ -27,7 +29,7 @@ class Endpointer:
         self.done=False;self.reason=None;self.speech_end_frame=None;self.speech_start_frame=None
 
     def threshold(self):
-        return max(MIN_RMS,(self.floor or 0)*RATIO)
+        return max(MIN_RMS*self.demand,(self.floor or 0)*(1+(RATIO-1)*self.demand))
 
     def feed(self,data):
         """Add raw PCM bytes; returns True once speech has ended (or never started in time)."""
