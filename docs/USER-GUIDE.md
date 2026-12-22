@@ -45,8 +45,8 @@ weakest shield side and decoys in combat; speed, height, sink rate and gear with
 hangar; time and distance left in quantum travel; health, oxygen, food and water on foot. The badge and headline keep
 watching shields, hull and fuel while other tiles show. Changes fade over about a third of a second. Danger and quantum
 travel switch at once, other changes must last about a second, and combat stays for 8 seconds after the last hit. The box
-beside Glance view follows you, never switches, or pins one view ("combat view", "automatic view" by voice). **Motion:
-Reduced** stops fades and moving effects; Match Windows follows Windows' Animation effects setting. The ship outline follows
+beside Glance view follows you, never switches, or pins one view ("combat view", "automatic view" by voice). **Settings > Display >
+Motion: Reduced** stops fades and moving effects; Match Windows follows Windows' Animation effects setting. The ship outline follows
 its role in the knowledge base. Tested offscreen only: how the game names hangars, and frame-rate cost on the owner's PC,
 are unconfirmed.
 **Movement.** Dials, gauges and shield arcs glide between telemetry frames (about four a second) instead of jumping; percentages
@@ -976,12 +976,42 @@ While official game telemetry is connected, Nexus keeps a log of each play sessi
 
 Tested with unit tests and synthetic telemetry only, not yet in the live game.
 
+## Money log
+
+The session log keeps totals. The money log keeps every single wallet change, and what it was for when that is known.
+
+What Nexus can see:
+
+- **Each change of your wallet**, to the aUEC, with the time and place, while telemetry is connected.
+- **Contract payments**, when the contract you track shows all objectives done, or the live log reports one complete. If the
+  tracked contract only disappeared before the money came, the entry says "likely".
+- **Fines**, when the live log names the amount and exactly that amount leaves your wallet.
+
+What it cannot see: what you bought or sold, how much of it, in which shop, or who paid you. Those changes are listed as unexplained
+until you say what they were. Changes while telemetry is off are missed.
+
+- **Tell Nexus:** "I sold 96 SCU of Agricium for 250k", "I bought a P4-AR for 5k", "I paid 5k for repairs", "I got paid 30k for the escort".
+  Right after a change, "that was for a P4-AR" is enough. If your wallet moved by about that much (within 3%) in the last 10 minutes, Nexus uses
+  the wallet's exact figure. If not, it keeps your word in a separate total that is never mixed with the wallet figures.
+- **Ask:** "what did I spend money on this week?", "how much did I make from Agricium?", "what did I sell yesterday?", "what was my last sale?", or
+  `/money`, `/money today`, `/money month`, `/money all`. Without a period you get the last 7 days. Days run from 6 AM to 6 AM.
+- **Change or delete:** **Settings > Memory > Money log**. Double-click a reason to change it. "Take that out of my money log" undoes your last words.
+- **Speech:** uncertain recognition logs nothing. If the item is not in the records and no wallet change fits, Nexus asks first.
+- **Privacy:** one readable file on this PC, `money_log.json` in the data folder, not encrypted or uploaded. It includes place names.
+  Private mode logs nothing. It holds 3,000 entries; older ones are folded into totals. **Clear memory** does not delete it; the Money log window does.
+
+Tested with synthetic telemetry and typed or simulated spoken text only, not yet in the live game. The wording of the log's "contract complete" and fine
+messages has not been seen in a real log yet.
+
 ## Finding controls on a second monitor
 
 Use the section picker at the top of Operations or type a word like **seat**, **fuel** or **sticks**.
 Search shows whole sections so related controls stay together. Clear the search to show everything.
 For seat changes, press **Review gameplay event receipts** to enable tracking before leaving the seat.
 The last two seat changes appear in **Seat and gameplay events**. Press Review again for the full Command deck report.
+
+The main pages are in the menu down the left side of the window. In the chat your own words are on lilac cards, Nexus answers on grey ones and the
+traffic controller on green ones; plain lines are notes from the program.
 
 **Settings** has a menu on the left: Character, Voice, Listening, Alerts, Memory, Local AI, Hardware, Display, Commands and Advanced. Type
 in **Find a setting** to search every page at once; it matches titles, labels, switches and buttons. In a narrow window the menu shows icons only and

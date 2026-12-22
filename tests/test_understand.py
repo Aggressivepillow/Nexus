@@ -108,7 +108,7 @@ class CheckedTests(Base):
                 (use('trade_run', scu=96), 'I have 96 scu free, what goes in it', 'best trade run with 96 scu'),
                 (use('plan', hours=2), 'I only have two hours tonight', 'plan my next 2 hours'),
                 (use('escape', ship='Cutlass'), 'a cutty is all over me', 'how do I escape a cutlass black'),
-                (use('escape', ship='Cutty'), 'a Cutty is all over me', 'how do I escape a cutty'),
+                (use('escape', ship='Cutty'), 'a Cutty is all over me', 'how do I escape a cutlass black'),
                 (use('buy', item='guns'), 'I need new guns, who sells them', 'where can I buy guns'),
                 (use('my_ship', about='crimestat'), 'do the cops want me', 'what is my crimestat'),
                 ({'use': 'fuel'}, 'how am I doing on juice', 'how is my fuel')):
