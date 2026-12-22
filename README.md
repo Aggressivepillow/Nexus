@@ -37,6 +37,8 @@ for conversation (no paid AI API), and deterministic offline advisors that work 
 - **Combat coach:** short spoken dogfighting tips for a pilot who is still learning, during a fight and one after it, with
   its own switch. Terms such as matching a vector or strafing are explained the first time. It only knows your own ship, never
   where an enemy is. Ask "how do I match their vector?" or "give me combat tips", or use `/dogfight [topic]`.
+- **How to fight one ship:** "how do I fight a Gladius?", "can my Sabre beat a Cutlass Black?" or "how do I escape a Mantis?"
+  compares the saved ship records with the ship you're flying and says where to be, what to watch for and when to leave.
 - **Travel watch (opt-in):** learns quantum fuel per jump from your own jumps, tells you the range left, warns when a
   jump may be too long for the tank, and reads your saved threat reports when you arrive somewhere.
 - **Hangar and CCUs:** import a HangarXPLOR `shiplist.json` or `.csv` (one row per ship, pledge LTI and warbond
@@ -134,7 +136,7 @@ for conversation (no paid AI API), and deterministic offline advisors that work 
   memory, a real chat answer, the knowledge database, Windows speech (and Whisper, if set), the game telemetry port,
   frames and action list. Each check shows pass, warn, fail or skip with its time, fills the play-test steps the code
   can settle, and saves a scrubbed report to share (also copied to your Desktop).
-- **Check answers:** Diagnostics > Check answers puts 49 common questions with known good answers through Nexus. First it
+- **Check answers:** Diagnostics > Check answers puts 50 common questions with known good answers through Nexus. First it
   checks, without the AI model, that typed and spoken wordings reach the right records and that those hold the answer. Then
   your own Ollama model answers about 25 of them and each reply is graded: right answer, answer first, in-universe, no ship
   that was not in its records. A pass covers these questions only. Your chat history is not read or changed.

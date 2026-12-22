@@ -1980,6 +1980,13 @@ class Window(QWidget):
             sessions=load(DATA/'session_log.json')+([current] if current is not None else [])
             try:return 'reply',work_reply(self.kb,routed[1],values if fresh else {},sessions,trips=self.learned_trips(),limits=self.manual_awareness.limits,spoken=origin=='voice')
             except (sqlite3.Error,OSError,ValueError,TypeError) as exc:return 'reply',f'I could not compare missions and trade ({type(exc).__name__}).'
+        if routed is not None and routed[0]=='fight':
+            import sqlite3
+            from .fight_ask import reply as fight_reply
+            try:fought=fight_reply(self.kb,routed[1],values if fresh else {},spoken=origin=='voice')
+            except (sqlite3.Error,OSError,ValueError,TypeError) as exc:return 'reply',f'I could not read the saved ship records ({type(exc).__name__}).'
+            if fought is not None:return 'reply',fought
+            routed=None   # no ship in it ("how do I beat the heat"): an ordinary question
         if routed is not None and routed[0] in ('service','claim','contracts','gun','signature'):
             import sqlite3
             from . import service_ask,claim_ask,contract_ask,gun_ask,signature_ask

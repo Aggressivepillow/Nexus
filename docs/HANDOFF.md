@@ -6,6 +6,12 @@ conversations. [`CLAUDE.md`](../CLAUDE.md) holds the rules; this file holds the 
 ## Where things stand
 
 - **0.9.16** (PRs #84 and #85; owner request: the hull warning sounded flat). Each spoken line has a mood
+- **How to fight one ship** (branch claude/enemy-ship-tips, F027, no version bump, ships with the next build). `fight_ask.py` answers
+  "how do I fight a Gladius?" from two saved ship records (the enemy's, and the player's: named, else telemetry, else the profile ship,
+  else the median single-seat fighter), through `copilot_voice.route` like the other `*_ask` modules. `parse` is pure and can't tell a
+  ship from "a cold", so `reply` returns None when no ship is named and the question goes on as usual. `odds` is guns times staying power
+  on both sides; its limits (`EDGE`, `EVEN`, `AVOID`) are a judgement, not measured. Tried on the live Wiki records (4.10.3), not in a fight.
+- **0.9.16** (branch claude/voice-emotion, owner request: the hull warning sounded flat). Each spoken line has a mood
   (`voice_mood.py`, `Window.speak(mood=)`); `kokoro_mood.py` adds pitch and effort inputs to the Kokoro ONNX in memory.
   Warnings (not jokes or the lines after a death: owner found them over the top) play from `voice_clips.zip` (`voice_clips.py`, recorded by `scripts/record_voice_clips.py`); the
   owner picked this "new voice" from samples and kept the everyday voice (a closer blend sounded like yelling).
@@ -398,3 +404,4 @@ with `GGML_VK_VISIBLE_DEVICES`. Settings > Hardware has the "AI on its own GPU" 
 | 84 | Interface and animation polish: gliding displays, compact header with a state mark, live display in glance view |
 | 88 | Left-out "no" and zero readings (air, fuel, boost, speed, vitals, lights, weapons) read as such when their block arrived |
 | 91 | Safe saving for key bindings, sticks, pronunciations, patch day, sync presets and StarStrings settings |
+| 93 | How to fight one ship, from its record and the ship being flown |

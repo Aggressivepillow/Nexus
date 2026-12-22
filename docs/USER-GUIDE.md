@@ -235,7 +235,7 @@ speech engines; not yet run on your PC.
 
 ## Check answers
 
-**Diagnostics > Check answers** asks Nexus 49 common questions with known good answers (starter ships, ship facts, prices,
+**Diagnostics > Check answers** asks Nexus 50 common questions with known good answers (starter ships, ship facts, prices,
 best parts, missions or trade, refuel and clinic stops, shops, organizations, events, base building, lore, how things work, staying hidden).
 
 1. **Records and routing, no AI model.** Every wording, typed and spoken, must be acted on, reach the same place, and hand
@@ -849,6 +849,20 @@ default. Turn it off with Operations > **Combat coach**, or say "combat coach of
 
 The game's telemetry has no enemies, so the coach cannot tell you where a target is or how it moves. The advice follows community
 guides for Alpha 4.6 to 4.10 and CIG's SDK 5.0.4 notes. It has only been tested with made-up telemetry, not in a real fight.
+
+### How to fight one ship
+
+Ask "how do I fight a Gladius?", "what's the weakness of the Constellation?", "can my Sabre beat a Cutlass Black?", "I'm fighting
+a Mantis, what do I do?" or "how do I escape a Buccaneer?", by voice or typed, or use `/dogfight Gladius`. No AI model is needed.
+
+- Nexus compares the two saved ship records: combat speed, turn rate, shields and hull, guns, turrets, missiles, EMP and gear
+  that blocks quantum jumps. It says whether to take the fight, where to be, what to watch for and how to leave.
+- Your side is the ship you name ("in my Gladius"), else the one you're flying while telemetry is connected, else the one saved
+  with `/profile-set ship | Gladius`. Otherwise it compares with an ordinary single-seat fighter and says so.
+- "Cutlass" alone means the Cutlass Black, and Nexus says which version it used.
+
+The numbers are for factory equipment, so another pilot's ship can differ. The odds are a rough guide from guns, shields and hull.
+Nexus cannot see enemy ships, and none of this has been tested in a real fight.
 
 ### Pull-up and proximity warnings
 
