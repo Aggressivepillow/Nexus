@@ -5,6 +5,10 @@ conversations. [`CLAUDE.md`](../CLAUDE.md) holds the rules; this file holds the 
 
 ## Where things stand
 
+- **Stick, throttle and mouse buttons (owner request 2026-12-22, branch claude/stick-buttons, on top of claude/wingman-settings, no version bump).** `buttons.py` reads
+  them with Windows Raw Input (`RIDEV_INPUTSINK`, one thread, message-only window), so the game keeps every press; mouse buttons 3 to 5 are polled every 15 ms. `buttons_qt.py` has the
+  picker rows in Settings > Listening > Talk and stop keys. Settings `talk_button`, `silence_button`. In co-pilot mode a talk press during play is handled like always listening
+  (no `tray_voice` needed). Open: only the start, device list and stop were run on Windows (CI, no stick attached); decoding real stick reports and use beside the game are not tested.
 - **Settings restyle (owner request 2026-12-22, branch claude/settings-restyle, no version bump).** The owner wants the interface to look more like Wingman AI
   V3. Settings is now a side menu with search, one subject per page and cards (`settings_qt.py`); original design in Nexus's own colours, nothing taken from
   Wingman. The old General page became Character, Memory and Display, and Voice became Voice, Listening and Alerts. The readout tiles fold away on that tab (`Window.fold_glance`).

@@ -64,6 +64,9 @@ DEFAULTS['talk_key']='Ctrl+Alt+F9'
 DEFAULTS['talk_key_on']=False
 DEFAULTS['talk_hold']=False
 DEFAULTS['stop_key']=''
+# Owner request 2026-12-22: a flight stick, throttle or mouse button for the same two jobs (buttons.py), '' for none.
+DEFAULTS['talk_button']=''
+DEFAULTS['silence_button']=''
 VOICE_ON=('speak_replies','speak_alerts','copilot_on_launch')
 DEFAULTS.update({'piper_'+name:'' for name in ('abathur','cyberpunk','casual','engineer','veteran','netrunner')})
 
@@ -94,11 +97,15 @@ def validate(raw):
                 from .hotkey import clean
                 val=clean(val)
                 if not val and key=='talk_key':continue
+            if key in ('talk_button','silence_button'):
+                from .buttons import parse
+                val=val if parse(val) else ''
             if key=='proactive_muted':
                 from .anticipation import KINDS
                 val=sorted({k for k in val[:32] if isinstance(k,str) and k in KINDS})
             result[key]=validate_mappings(val) if key=='voice_command_keys' else val
     if result['stop_key']==result['talk_key']:result['stop_key']=''
+    if result['silence_button']==result['talk_button']:result['silence_button']=''
     if raw.get('wake_copilot_applied') is not True and result['wake_phrase'].strip().casefold()==OLD_WAKE:
         result['wake_phrase']=DEFAULTS['wake_phrase']
     if raw.get('kokoro_emma_applied') is not True and result['kokoro_voice']==OLD_KOKORO_VOICE:
