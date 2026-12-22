@@ -859,6 +859,9 @@ a Mantis, what do I do?" or "how do I escape a Buccaneer?", by voice or typed, o
   that blocks quantum jumps. It says whether to take the fight, where to be, what to watch for and how to leave.
 - Your side is the ship you name ("in my Gladius"), else the one you're flying while telemetry is connected, else the one saved
   with `/profile-set ship | Gladius`. Otherwise it compares with an ordinary single-seat fighter and says so.
+- It uses what your own ship can do against that enemy: EMP, missiles, blocking their jump, and turrets if someone sits in them.
+- When you're flying it, your ship's state counts too: damage lowers the odds, and Nexus first tells you about a weak hull or
+  shields, weapons or shields that are switched off, or being in NAV.
 - "Cutlass" alone means the Cutlass Black, and Nexus says which version it used.
 
 The numbers are for factory equipment, so another pilot's ship can differ. The odds are a rough guide from guns, shields and hull.

@@ -87,9 +87,28 @@ class FightAskTests(unittest.TestCase):
 
     def test_turrets_and_big_ships(self):
         said=self.ask('how do I fight a Cutlass Black',LIVE,spoken=True)
-        self.assertIn('even from behind',said);self.assertNotIn('Get behind',said);self.assertIn('16 missiles',said)
+        self.assertIn('even from behind',said);self.assertNotIn('Get behind',said);self.assertIn('16 missiles',self.ask('how do I fight a Cutlass Black',LIVE))
         self.assertEqual(turret_guns(next(s for s in SHIPS if s['name']=='Arrow')),0)   # the pilot's own gun
         said=self.ask('how do I beat a Hammerhead',LIVE,spoken=True);self.assertTrue(said.startswith("Don't take the Hammerhead alone."));self.assertIn('separate sides',self.ask('how do I beat a Hammerhead'))
+
+    def test_uses_what_the_players_own_ship_can_do(self):
+        self.assertIn('Use your EMP',self.ask('how do I fight a Gladius',LIVE,spoken=True))
+        self.assertNotIn('Use your EMP',self.ask('how do I beat a Hammerhead',LIVE))   # too big to count on it
+        self.assertIn('You can carry 6 missiles',self.ask('how do I fight a Mantis in my Gladius',spoken=True))
+        full=self.ask('can my Cutlass Black beat a Gladius');self.assertIn('someone in your turrets',full);self.assertNotIn('block their jump',full)
+        self.assertIn('block their jump',self.ask('can my Mantis beat a Gladius'));self.assertNotIn("EMP",self.ask("how do I fight a Gladius"))
+
+    def test_current_state_of_the_ship_being_flown(self):
+        say=lambda text='how do I fight a Gladius',**state:self.ask(text,{**LIVE,**state},spoken=True)
+        self.assertTrue(say(hull_pct=40.0).startswith('Your hull is at 40 percent'));self.assertIn('shields are at 10 percent',say(shield_pct=10.0))
+        self.assertIn('Your weapons and shields are switched off',say(power_weapons=False,power_shield_generators=False,shield_pct=0.0))
+        self.assertIn('Switch to SCM first',say(master_mode='VEHICLE_MASTER_MODE_NAVIGATION',shield_pct=0.0))
+        for state in ({},{'hull_pct':100.0,'shield_pct':100.0,'power_weapons':True},{'landed':True,'power_weapons':False,'shield_pct':0.0},{'hull_pct':'x','shield_pct':None}):
+            self.assertTrue(say(**state).startswith('An even match'),state)
+        self.assertIn('should win a straight trade of fire with your Sabre Raven',say(hull_pct=30.0,shield_pct=20.0))   # damage counts in the odds
+        self.assertIn('counted as they are now',self.ask('how do I fight a Gladius',{**LIVE,'hull_pct':70.0}))
+        # Another ship than the one being flown is judged on its record alone.
+        self.assertNotIn('40 percent',say('how do I fight a Mantis in my Gladius',hull_pct=40.0))
 
     def test_special_gear_only_when_fitted(self):
         self.assertIn('EMP',self.ask('how do I fight a Sabre Raven',spoken=True));self.assertIn('block your jump',self.ask('how do I escape a Mantis',spoken=True))
