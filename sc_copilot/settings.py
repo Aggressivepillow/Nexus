@@ -27,7 +27,7 @@ DEFAULTS['voice_stop']=True
 DEFAULTS['controller']=True
 DEFAULTS['controller_voice']='controller_bright'
 # Owner request 2026-12-22 (Wingman AI's features): made-up radio chatter (chatter.py) and the player's own sounds (event_sounds.py).
-DEFAULTS['chatter']=False             # off until the owner has picked a sound: the first version was not what they meant (2026-12-22)
+DEFAULTS['chatter']=True
 DEFAULTS['chatter_often']='some'
 DEFAULTS['chatter_volume']=55         # percent of the voice volume
 DEFAULTS['event_sounds']=True         # silent until the player picks a file
