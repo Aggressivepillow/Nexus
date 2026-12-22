@@ -14,6 +14,7 @@ from unittest import mock
 
 from sc_copilot import kokoro_mood,voice_clips
 from sc_copilot.kokoro_voice import Speaker
+from sc_copilot.speech_stream import SentenceStream
 from sc_copilot.voice_mood import EXPRESSION,MOODS,READY,mood_for_warning,tone,words
 
 HAS_NUMPY=all(importlib.util.find_spec(m) for m in ('misaki','num2words','numpy'))
@@ -145,9 +146,17 @@ class RecordingTests(unittest.TestCase):
             s=Speaker(factory,Output,lambda kind,gen:kind=='finished' and done.set());s.configure()
             s.say('Break off.','urgent',True);self.assertTrue(done.wait(5));self.assertIsNone(s.error)
 
-    def test_every_warning_and_joke_is_in_the_shipped_recordings(self):
+    def test_jokes_and_lines_after_a_death_stay_in_the_everyday_voice(self):
+        from sc_copilot.banter import INTROS,JOKES
+        from sc_copilot.combat_watch import Life
         have=voice_clips._index(str(voice_clips.PACK))
-        self.assertEqual([s for s in voice_clips.lines() if s not in have],[])
+        for text in (*JOKES,*INTROS.values(),*Life.DEAD,*Life.BACK,'Shields are holding. You can put more power into weapons.'):
+            stream=SentenceStream('high')
+            self.assertIsNone(voice_clips.plan(stream.feed(text)+stream.finish()),text)
+
+    def test_every_warning_is_in_the_shipped_recordings(self):
+        have=voice_clips._index(str(voice_clips.PACK))
+        self.assertEqual(sorted(voice_clips.lines()),sorted(have))
 
 
 class ReadyTests(unittest.TestCase):

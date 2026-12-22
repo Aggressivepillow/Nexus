@@ -109,7 +109,7 @@ What you can say or type:
 
 **Comms effect, Nexus's own voice and personality packs.** Settings > General > **Personality pack** picks a whole co-pilot character at once: Nexus (warm, quick, British, the default), Wingman (clipped flight-lead brevity on a long-range radio), Chief (gruff ship engineer on a helmet mic), Ghost (calm, softly spoken ship intelligence), Rook (cheeky, laid-back fixer), Netrunner (wired-in cyberpunk hacker on a digital datalink) and Hikari (cheerful Japanese co-pilot who mixes in simple Japanese words such as hai and ganbatte). A pack sets the Personality and the Kokoro voice, and changes Nexus's short spoken lines (for example Wingman says "Copy." where Nexus says "On it."). Click **Hear this pack**, then Save settings. You can still change each setting afterwards; **Custom** keeps your own choices. Each pack's voice is a blend of Kokoro voices, so it does not sound like stock Kokoro: the default is "Nexus signature" (mostly Emma), with "Nexus soft" and "Nexus synthetic" as alternatives in Settings > Voice > Kokoro voice. If your voice was still the stock Emma default it moves to Nexus signature once. Settings > Voice > **Comms effect** makes Kokoro sound like it comes over the ship's comms. It is off by default since 0.9.7, and an earlier saved effect is switched off once on upgrade. While it is off, packs leave it off; when it is on, choosing a pack also picks that pack's style. The choices are Off, Helmet mic (light), Ship comms (with a short squelch click at the start and end of each reply), Long-range radio (heavy) or Datalink (digital and crunchy, used by Netrunner). The effect applies to Kokoro only, not Piper or the Windows voice. Tested in automated tests and with rendered samples; not yet tested in a live game session.
 
-**How she says it (0.9.16).** A reply is calm, a joke is lighter, a heads-up is firmer and a warning such as "Hull 6 percent. Get out of there." is urgent. Warnings and jokes are played from recordings in an acted voice, so they start at once; answers are still made live by Kokoro, so the two voices are not identical. Settings > Voice has **Emotion** (Full, Gentle, Off) for the live voice and **Acted voice for warnings and jokes** to switch the recordings off. Recordings are used only with the Nexus voices, and ignore the speech speed setting. A missile warning from the recordings leaves out the flare count, which stays on screen. **Test an urgent warning** plays the hull line.
+**How she says it (0.9.16).** A reply is calm, a joke is lighter, a heads-up is firmer and a warning such as "Hull 6 percent. Get out of there." is urgent. Warnings are played from recordings in an acted voice, so they start at once; answers, jokes and everything else are made live in the everyday Kokoro voice, so the two voices are not identical. Settings > Voice has **Emotion** (Full, Gentle, Off) for the live voice and **Acted voice for warnings** to switch the recordings off. Recordings are used only with the Nexus voices, and ignore the speech speed setting. A missile warning from the recordings leaves out the flare count, which stays on screen. **Test an urgent warning** plays the hull line.
 
 **Banter, jokes and your home.** Say "tell me a joke" any time for an original Star Citizen joke, in the pack's style. Settings > General > **Banter and jokes**: Sometimes (default) adds a funny remark after about one in four actions and lets the AI add the odd joke; Lots makes that about one in two and more playful; Off keeps Nexus serious (jokes still work when you ask). Chief, Rook and Netrunner are the sarcastic ones; Nexus and Wingman are dry; Ghost and Hikari are kind. There are hidden replies to find (try asking Nexus if it is alive, how it is, what its name is, to tell you a secret, or to flip a coin), and each pack answers many of them in its own way, with its own jokes and backstory. **Hear this pack** plays a different greeting each time you press it. Humour never replaces a fact, a number or a warning, and there are no jokes around ejecting or self-destruct. Say "my home is Area18" (or fill in Settings > General > **Home location**) and Nexus remembers it: "where is home" and "take me home" answer with it, and the AI knows it too. "Forget my home" clears it; private mode does not save it. Nexus can't plot the route for you.
 
@@ -235,7 +235,7 @@ speech engines; not yet run on your PC.
 
 ## Check answers
 
-**Diagnostics > Check answers** asks Nexus 49 common questions with known good answers (starter ships, ship facts, prices,
+**Diagnostics > Check answers** asks Nexus 50 common questions with known good answers (starter ships, ship facts, prices,
 best parts, missions or trade, refuel and clinic stops, shops, organizations, events, base building, lore, how things work, staying hidden).
 
 1. **Records and routing, no AI model.** Every wording, typed and spoken, must be acted on, reach the same place, and hand
@@ -849,6 +849,23 @@ default. Turn it off with Operations > **Combat coach**, or say "combat coach of
 
 The game's telemetry has no enemies, so the coach cannot tell you where a target is or how it moves. The advice follows community
 guides for Alpha 4.6 to 4.10 and CIG's SDK 5.0.4 notes. It has only been tested with made-up telemetry, not in a real fight.
+
+### How to fight one ship
+
+Ask "how do I fight a Gladius?", "what's the weakness of the Constellation?", "can my Sabre beat a Cutlass Black?", "I'm fighting
+a Mantis, what do I do?" or "how do I escape a Buccaneer?", by voice or typed, or use `/dogfight Gladius`. No AI model is needed.
+
+- Nexus compares the two saved ship records: combat speed, turn rate, shields and hull, guns, turrets, missiles, EMP and gear
+  that blocks quantum jumps. It says whether to take the fight, where to be, what to watch for and how to leave.
+- Your side is the ship you name ("in my Gladius"), else the one you're flying while telemetry is connected, else the one saved
+  with `/profile-set ship | Gladius`. Otherwise it compares with an ordinary single-seat fighter and says so.
+- It uses what your own ship can do against that enemy: EMP, missiles, blocking their jump, and turrets if someone sits in them.
+- When you're flying it, your ship's state counts too: damage lowers the odds, and Nexus first tells you about a weak hull or
+  shields, weapons or shields that are switched off, or being in NAV.
+- "Cutlass" alone means the Cutlass Black, and Nexus says which version it used.
+
+The numbers are for factory equipment, so another pilot's ship can differ. The odds are a rough guide from guns, shields and hull.
+Nexus cannot see enemy ships, and none of this has been tested in a real fight.
 
 ### Pull-up and proximity warnings
 

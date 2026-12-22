@@ -1,4 +1,9 @@
 """Experimental in-game character observations; not real-world health data.
+
+The game leaves a false flag or a zero out of its messages (proto3), so inside a vitals or environment block that did arrive
+an absent plain value is the game's own "no" or zero (ZEROES): air not breathable, no gravity, vacuum. A gauge counts only
+with its maximum; an empty gauge is no reading. The aUEC balance is not filled in: 0 is also what the game sends before the
+wallet is known (session_log). Enums and the seat name have no "no" value and stay unknown.
 Reference: https://gist.github.com/zolij/5191b9c4ca28c6b476bb679dca34e2a9
 """
 import math
@@ -27,6 +32,9 @@ FIELDS={
     'environment_breathable':('actor.environment.breathable_atmosphere','bool'),
 }
 
+ZEROES={**{'actor_'+g+'_current':0.0 for g in GAUGES},'actor_heart_rate_raw':0.0,'actor_gravity_raw':0.0,'actor_pressure_raw':0.0,'actor_intoxication_level':0,
+        'environment_temperature_raw':0.0,'environment_radiation_raw':0.0,'environment_breathable':False}
+
 def matches(field,kind,key=None):
     if kind=='enum':return compatible(field,kind,ENUMS[key])
     if kind=='identifier':return field is not None and field.type==F.TYPE_STRING
@@ -47,12 +55,19 @@ def valid(key,value):
 def coverage(descriptor):
     return tuple((key,matches(descriptor_at(descriptor,path),kind,key)) for key,(path,kind) in FIELDS.items())
 
+def absent_value(frame,present,key,path):
+    """The default a ZEROES field has when its block arrived without it, else None."""
+    if key not in ZEROES:return None
+    block=path.rpartition('.')[0]
+    return ZEROES[key] if present(frame,block+'.max' if key.endswith('_current') else block) is not None else None
+
 def project(frame,present):
     result={}
     for key,(path,kind) in FIELDS.items():
         field=descriptor_at(frame.DESCRIPTOR,path)
         if not matches(field,kind,key):continue
         value=present(frame,path)
+        if value is None:value=absent_value(frame,present,key,path)
         if kind=='enum':
             member=field.enum_type.values_by_number.get(value) if type(value) is int else None
             value=member.name if member is not None else None
@@ -74,5 +89,5 @@ def report(state):
         if any(key=='actor_'+g+'_'+part for g in GAUGES for part in ('current','max')):continue
         lines.append(key+': '+label(read(key)))
     lines.append('Reported activity, role and seat do not establish authority, actual location or player identity. Reported balance is not a verified ledger or spendable amount.')
-    lines.append('No inferred medical state, oxygen duration, safe atmosphere or death. Units and gauge direction require verification; absent proto3 defaults are unknown.')
+    lines.append('No inferred medical state, oxygen duration, safe atmosphere or death. Units and gauge direction require verification; a group the game did not send is unknown.')
     return '\n'.join(lines)

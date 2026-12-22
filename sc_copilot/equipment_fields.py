@@ -35,15 +35,14 @@ def project(frame,present):
     weapons_ok,cm_ok,preset_ok=coverage(frame.DESCRIPTOR)
     if preset_ok:
         v=present(frame,'weapons.preset_index')
+        if v is None and present(frame,'weapons') is not None:v=0   # 0-based, so the first group is the one left out
         if valid('weapon_preset_index',v):result['weapon_preset_index']=v
     if weapons_ok:
         rows=present(frame,'weapons.weapons')
         if rows is not None and 0<len(rows)<=LIMIT:
             result['weapon_entries_reported']=len(rows)
             for key,source in [('weapon_powered_reported','is_powered'),('weapon_ready_reported','ready_to_fire'),('weapon_preset_members_reported','contained_in_preset')]:
-                flags=[present(row,source) for row in rows]
-                if any(type(v) is bool for v in flags):
-                    result[key]=sum(v is True for v in flags)
+                result[key]=sum(present(row,source) is True for row in rows)   # a listed weapon without the flag is the game's "no"
     if cm_ok:
         rows=present(frame,'weapons.countermeasures')
         if rows is not None and 0<len(rows)<=LIMIT:
@@ -64,5 +63,5 @@ def report(state):
     for field in FIELDS:
         item=state.get(field)
         lines.append(field+': '+str(item.value if item is not None and item.source=='experimental local telemetry' and valid(field,item.value) else 'unknown'))
-    lines.append('Reported positive flags are not total installed equipment or a readiness guarantee. Missing flags, empty lists and duplicate countermeasure types are not treated as zero inventory. Ballistic and missile ammunition quantities are not established.')
+    lines.append('Reported positive flags are not total installed equipment or a readiness guarantee. Empty lists and duplicate countermeasure types are not treated as zero inventory. Ballistic and missile ammunition quantities are not established.')
     return '\n'.join(lines)

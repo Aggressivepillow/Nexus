@@ -14,15 +14,17 @@ renamed actions in a patch still appear with a readable name instead of being dr
 """
 import html
 import json
-import os
 import re
 import sqlite3
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from . import safe_store
+
 HELP='/keybind-sheet [ship] - ship controls from your exported Star Citizen keybinds (read-only)'
 STATE_NAME='keybinds.json'
+MAX_STATE=16*1024
 MAX_XML=8*1024*1024
 MAX_INI=96*1024*1024
 MAX_ACTIONS=20000
@@ -302,24 +304,26 @@ def find_sources(live):
     return sorted(found,key=stamp,reverse=True)[:MAX_FILES]
 
 
+def read_state(data_dir):
+    """Saved choices. Raises OSError when the file exists but can't be read, so a save never drops the other choice."""
+    value=safe_store.read(Path(data_dir)/STATE_NAME,limit=MAX_STATE)
+    return {k:v for k,v in value.items() if k in ('file','defaults') and isinstance(v,str) and len(v)<=400}
+
+
 def load_state(data_dir):
-    try:
-        raw=(Path(data_dir)/STATE_NAME).read_bytes()
-        value=json.loads(raw.decode('utf-8')) if len(raw)<=16*1024 else {}
-        return {k:v for k,v in value.items() if k in ('file','defaults') and isinstance(v,str) and len(v)<=400} if isinstance(value,dict) else {}
-    except (OSError,ValueError):return {}
+    try:return read_state(data_dir)
+    except OSError:return {}
 
 
 def set_option(data_dir,key,value):
     if key not in ('file','defaults'):raise ValueError('Unknown keybind option.')
-    state=load_state(data_dir)
+    state=read_state(data_dir)
     if value:
         p=Path(str(value))
         if p.suffix.casefold()!='.xml' or not p.is_file():raise ValueError('Choose an .xml keybind file.')
         state[key]=str(p)
     else:state.pop(key,None)
-    path=Path(data_dir)/STATE_NAME;path.parent.mkdir(parents=True,exist_ok=True)
-    tmp=path.with_suffix('.tmp');tmp.write_text(json.dumps(state,indent=1),encoding='utf-8');os.replace(tmp,path)
+    safe_store.write(Path(data_dir)/STATE_NAME,json.dumps(state,indent=1),limit=MAX_STATE)
     return state
 
 

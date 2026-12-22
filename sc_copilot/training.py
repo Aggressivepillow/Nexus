@@ -33,7 +33,11 @@ HELP='/training topic; /train-ship name; /keybinds; /keybind-set action | key; /
 
 
 def command(kb,verb,args):
-    from .combat_coach import command as coach_command
+    from .combat_coach import BASICS,command as coach_command
+    if verb=='/dogfight' and len(args)==1 and args[0].casefold() not in BASICS:
+        from .fight_ask import command as fight_command   # /dogfight Gladius
+        fought=fight_command(kb,args[0]) if args[0].strip() else None
+        if fought is not None:return fought
     coached=coach_command(verb,args)
     if coached is not None:return coached
     if verb=='/training':

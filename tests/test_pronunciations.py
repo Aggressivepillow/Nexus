@@ -4,6 +4,7 @@ import os
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 from unittest import mock
 
 from sc_copilot import pronunciations as pr
@@ -107,7 +108,10 @@ class EditorTests(unittest.TestCase):
         self.assertEqual(pr.load(tmp.name),{'Olisar':('sounds','OH-lih-sar')})
         cursor.movePosition(QTextCursor.MoveOperation.End);editor.text.setTextCursor(cursor);editor.hear()
         self.assertIn('cursor',editor.status.text());self.assertEqual(len(spoken),1)
-        editor.close();app.processEvents()
+        editor.close()
+        with patch('sc_copilot.pronunciations_qt.read',side_effect=PermissionError(13,'in use')):busy=PronunciationEditor(tmp.name,spoken.append)
+        self.assertIn('in use',busy.status.text());self.assertFalse(busy.hear_button.isEnabled());self.assertFalse(busy.save())
+        self.assertEqual(list(pr.load(tmp.name)),['Olisar']);busy.close();app.processEvents()
 
 
 if __name__=='__main__':unittest.main()

@@ -5,14 +5,21 @@ conversations. [`CLAUDE.md`](../CLAUDE.md) holds the rules; this file holds the 
 
 ## Where things stand
 
+- **0.9.17** is the build with PRs #84 to #86 and #88 to #93, merged together and tested as one. The owner approved merging finished work once
+  every check passes (2026-12-22); big changes in direction still need a question first.
 - **One session plan (F040 to F042, F044; branch claude/run-plan, version set by the next release).** `run_plan.py`: `/run-plan` and "plan my next two hours"
   (`work_ask.parse` adds `plan`, then `run_plan.session`) search one route over entered contracts, saved trade runs and refuel stops, with
   shared cargo, budget, time and a 20% fuel reserve. Unmeasured legs are jump counts from names (8 min, 10% each) and are
   marked as guessed. Open: live check of travel times and fuel per jump against a real session; tests use fixtures only.
-- **0.9.16** (PRs #84 and #85; owner request: the hull warning sounded flat). Each spoken line has a mood
+- **How to fight one ship** (branch claude/enemy-ship-tips, F027, no version bump, ships with the next build). `fight_ask.py` answers
+  "how do I fight a Gladius?" from two saved ship records (the enemy's, and the player's: named, else telemetry, else the profile ship,
+  else the median single-seat fighter), plus live damage, power and NAV state of the ship being flown, through `copilot_voice.route` like the other `*_ask` modules. `parse` is pure and can't tell a
+  ship from "a cold", so `reply` returns None when no ship is named and the question goes on as usual. `odds` is guns times staying power
+  on both sides; its limits (`EDGE`, `EVEN`, `AVOID`) are a judgement, not measured. Tried on the live Wiki records (4.10.3), not in a fight.
+- **0.9.16** (PRs #84 and #85; built but not sent, because it told jokes in the emergency voice; owner request: the hull warning sounded flat). Each spoken line has a mood
   (`voice_mood.py`, `Window.speak(mood=)`); `kokoro_mood.py` adds pitch and effort inputs to the Kokoro ONNX in memory.
-  Warnings and jokes play from `voice_clips.zip` (`voice_clips.py`, recorded by `scripts/record_voice_clips.py`); the
-  owner picked this "new voice" from samples. Open: a live voice closer to it (send a sample before changing the default).
+  Warnings (not jokes or the lines after a death: owner found them over the top) play from `voice_clips.zip` (`voice_clips.py`, recorded by `scripts/record_voice_clips.py`); the
+  owner picked this "new voice" from samples and kept the everyday voice (a closer blend sounded like yelling).
   Not yet heard on the owner's PC or in game.
 - **0.9.15** (PRs #82 and #83, Windows build 50960500911, not yet confirmed installed). `stop_talking.py`: while Nexus speaks in always-listening co-pilot mode, a second microphone stream
   looks only for "stop talking" and similar (`Window.stop_tick`, setting `voice_stop`); it calls `interrupt_voice_reply`, so later warnings and a pending
@@ -30,14 +37,27 @@ conversations. [`CLAUDE.md`](../CLAUDE.md) holds the rules; this file holds the 
   locked?", speed, power, mode and similar from telemetry, yes or no first, without the model. `Window.ship_question` runs first in `ask` and
   `submit_background_voice`, and `ship_state.asks` makes both action matchers refuse a question (`NeverAnActionTests` holds the question and command
   pairs; add one for every new wording). Spoken "gear up" and "gear up?" look alike, since the question mark is Whisper's guess: `short_reply`
-  says the state and offers the change, and only "yes" sends it. Filled-in false and zero readings sit under the separate `ship_state` key so alerts and
-  displays are unchanged. Tested with synthetic frames in the official format; not yet with the live game or a microphone.
+  says the state and offers the change, and only "yes" sends it. Its filled-in readings sit under the separate `ship_state` key; alerts and displays
+  have had their own since the "Missing readings" change below. Tested with synthetic frames in the official format; not yet with the live game or a microphone.
+- **Missing readings, the rest of the 0.9.14 fault** (branch claude/missing-readings, no version bump). A left-out "no" or zero now counts, when its
+  block arrived, for lights, `spooled`, boost, hydrogen fuel, speed, climb rate, air density, heading (`flight_fields.DEFINITE`), breathable air, radiation,
+  outside temperature, vitals (`actor_fields.ZEROES`), weapon flags and the first weapon group. Before, the "air not breathable" warning could never fire and
+  an empty hydrogen tank or 0% oxygen vanished from alerts and displays. Doors, gear, quantum state and quantum fuel were already right. Still unknown on
+  purpose: a wallet of 0 (sent before the wallet is known), radar altitude 0 (no ground below), hydrogen 0 in ground vehicles, gravlevs and boats (may have no tank), an
+  empty gauge. Tests: `test_missing_readings.py`, frames in the official format sent as bytes; not flown. Check live: whether the "air not
+  breathable" alert (opt-in) also fires while seated in a sealed cockpit. Also fixed: `anticipation.arrival` read
+  `quantum_spooled` as "a jump is spooling", but the SDK says it means the master mode has finished switching, so "gear is still down" could come
+  on any landing. It now needs quantum state `aligning`.
+- **Safe file saving finished** (branch claude/safe-settings-files, no version bump). Key bindings, sticks, pronunciations, patch day,
+  sync presets and StarStrings now save through `safe_store.write`. A store that changes one entry must read with a function that
+  raises when the file is in use (`safe_store.read`, each module's `read_state`); `load_state` hides that and is for display only. The
+  pronunciation editor no longer shows the starter template when the list is in use. StarStrings' game files and backups keep their own
+  one-step write (`_atomic_write`), since they are not Nexus stores. Tested with simulated locks and damage on Linux, not on the owner's PC.
 - **Security and reliability review** (branch claude/security-reliability, no version bump, ships with the next build). Fixed:
   damaged or locked files overwritten with defaults, reminders lost on a failed save, a removed operation or refinery job
   cancelling another reminder, telemetry ending silently after 4 hours or one bad frame, "Confirmation received." when nothing
   was waiting, silent start-up and uncaught errors, and two copies running at once (`nexus.lock`). New JSON stores should use
-  `safe_store.write`; single settings changes use `settings.update`, never load then save. Not yet converted: keybinds, sticks,
-  pronunciations, patch day, sync settings and StarStrings. Tested on Linux and CI only, not on the owner's PC. It does not
+  `safe_store.write`; single settings changes use `settings.update`, never load then save. Tested on Linux and CI only, not on the owner's PC. It does not
   replace the independent review a public release needs. The 15 s confirmation window includes Nexus speaking the prompt.
 - **0.9.13** (branch claude/copilot-jobs): voice training, vocabulary and corrections, the crew briefing and the scheduled price,
   trade, patch and app-update checks work while co-pilot mode waits for speech. `idle_for_checks` (not during a fight),
@@ -381,7 +401,13 @@ with `GGML_VK_VISIBLE_DEVICES`. Settings > Hardware has the "AI on its own GPU" 
 | 80 | Stealth and signature answers from ship records and live power states |
 | 81 | Answer check: 43 common questions with known good answers, and fixes for the wrong ones |
 | 82 | 0.9.15 "stop talking" while Nexus speaks, and a notice with a start button when Ollama is off |
-| 85 | 0.9.16 urgent, calm and light delivery, with recorded acted warnings and jokes |
+| 85 | 0.9.16 urgent, calm and light delivery, with recorded acted warnings |
+| 92 | Jokes and lines after a death stay in the everyday voice |
 | 83 | Ship-state questions answered from live telemetry; a question can never set off an action |
 | 84 | Interface and animation polish: gliding displays, compact header with a state mark, live display in glance view |
+| 88 | Left-out "no" and zero readings (air, fuel, boost, speed, vitals, lights, weapons) read as such when their block arrived |
+| 91 | Safe saving for key bindings, sticks, pronunciations, patch day, sync presets and StarStrings settings |
+| 93 | How to fight one ship, from its record and the ship being flown |
 | 89 | One session plan: contracts, trade runs, travel time and refuel stops |
+| 86 | Stealth power says to switch stealth mode by hand when the ship lists no action |
+| 90 | Where to buy gear, and questions about organizations |

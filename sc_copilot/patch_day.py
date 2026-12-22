@@ -20,9 +20,10 @@ import stat
 import time
 from pathlib import Path
 
-from . import starstrings
+from . import safe_store,starstrings
 
 STATE_NAME='patch_day.json'
+MAX_STATE=64*1024
 SHADER_PARENT='Star Citizen'
 BUILD_DIR_RE=re.compile(r'^(sc-alpha|sc-beta|sc-|starcitizen)[\w.\-]*$',re.IGNORECASE)
 MAX_SCAN_FILES=200_000
@@ -32,22 +33,21 @@ STEPS=('shaders','starstrings','knowledge')
 
 # ---- state -----------------------------------------------------------------------------------------------------
 
-def load_state(data_dir):
-    try:
-        path=Path(data_dir)/STATE_NAME
-        if path.stat().st_size>64*1024:return {}
-        data=json.loads(path.read_text(encoding='utf-8'))
-    except (OSError,ValueError):return {}
-    if not isinstance(data,dict):return {}
-    out={}
+def read_state(data_dir):
+    """Last run and build. Raises OSError when the file exists but can't be read, so a save never drops the other one."""
+    data=safe_store.read(Path(data_dir)/STATE_NAME,limit=MAX_STATE);out={}
     if isinstance(data.get('build'),str) and len(data['build'])<=80:out['build']=data['build']
     if isinstance(data.get('last_run'),int):out['last_run']=data['last_run']
     return out
 
 
+def load_state(data_dir):
+    try:return read_state(data_dir)
+    except OSError:return {}
+
+
 def save_state(data_dir,state):
-    path=Path(data_dir)/STATE_NAME;path.parent.mkdir(parents=True,exist_ok=True)
-    tmp=path.with_suffix('.tmp');tmp.write_text(json.dumps({k:state[k] for k in ('build','last_run') if k in state}),encoding='utf-8');os.replace(tmp,path)
+    safe_store.write(Path(data_dir)/STATE_NAME,json.dumps({k:state[k] for k in ('build','last_run') if k in state}),limit=MAX_STATE)
 
 
 # ---- shader cache ----------------------------------------------------------------------------------------------
@@ -156,7 +156,8 @@ def new_build(data_dir,drives=None):
     The first sighting is recorded silently so a fresh install does not nag."""
     build,_=game_build(data_dir,drives)
     if not build:return ''
-    state=load_state(data_dir)
+    try:state=read_state(data_dir)
+    except OSError:return ''   # in use: not a first sighting
     if not state.get('build'):
         state['build']=build
         try:save_state(data_dir,state)
@@ -166,7 +167,7 @@ def new_build(data_dir,drives=None):
 
 
 def mark_done(data_dir,build,now=None):
-    state=load_state(data_dir);state['last_run']=int(now if now is not None else time.time())
+    state=read_state(data_dir);state['last_run']=int(now if now is not None else time.time())
     if build:state['build']=build
     save_state(data_dir,state)
 

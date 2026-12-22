@@ -6,7 +6,7 @@ become a command ("are my doors locked?" next to "lock my doors").
 
 The official schema leaves a false switch or a zero reading out of the frame (proto3), as long as the group around it was
 sent. project() fills those in from the SDK 5.0.4 definition, so "lights off" and "standing still" are known states and not
-"not reported" (flight_fields.DEFINITE does the same for power and landed). A group the ship did not send stays unknown and is said to be. Doors are one combined state, not per hatch.
+"not reported" (flight_fields.DEFINITE does the same for the shared readings that alerts and displays use). A group the ship did not send stays unknown and is said to be. Doors are one combined state, not per hatch.
 """
 import math
 import re
