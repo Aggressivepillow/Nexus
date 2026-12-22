@@ -103,7 +103,6 @@ class Anticipator:
         self.spoken_at=[];self.pending=[];self.last=None;self.last_shown=None
         self.muted={k for k in muted if k in KINDS} if isinstance(muted,(list,tuple,set,frozenset)) else set()
         self.reputation=reputation
-        self.log_live=False   # reactions.py announces accepted and finished contracts from the live log
         self.reset()
 
     def reset(self):
@@ -203,9 +202,7 @@ class Anticipator:
         previous=self.contract;self.contract=(ident,done,objective)
         if self.allowed(NORMAL) and previous is not None:
             if previous[0]!=ident:
-                first=f' First up: {objective}.' if objective else ''
-                message=first.strip() if self.log_live else f'Now tracking {title}.'+first
-                if message:self.add(out,Tip('contract',('contract-new',ident),message,now+30,priority=4))
+                self.add(out,Tip('contract',('contract-new',ident),f'Now tracking {title}.'+(f' First up: {objective}.' if objective else ''),now+30,priority=4))
                 entry=self.reputation.match(values.get('contract_giver')) if self.reputation is not None else None
                 if entry and self.allowed(CHATTY):
                     self.add(out,Tip('reputation',('rep-new',ident),f"A job for {title_case(entry['org'])}. You told me you're {entry['rank']} with them.",now+30,priority=6))
@@ -216,7 +213,7 @@ class Anticipator:
                 else:
                     count=f'{done} of {total}' if total else f'{done}'
                     message=self.say(f'Nice, that\'s {count} done.',f'Objective done, {count}.')+(f' Next up: {objective}.' if objective else '')
-                if not (self.log_live and total and done>=total):self.add(out,Tip('contract',('contract-step',ident,done),message,now+30,priority=3))
+                self.add(out,Tip('contract',('contract-step',ident,done),message,now+30,priority=3))
             elif objective and previous[2] and objective!=previous[2] and done==previous[1]:
                 self.add(out,Tip('contract',('contract-objective',ident,objective),f'Next up: {objective}.',now+30,priority=4))
         end=values.get('contract_ends_ms')
