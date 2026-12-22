@@ -156,6 +156,14 @@ the code, not confirmed root causes. Fix, then re-run the step in game.
 | P31 | The Save report file dialog never appeared. | Fixed in PR 29: **Save report** saves straight to `reports/` in the data folder plus a Desktop copy; **Save as…** keeps the dialog. |
 | Telemetry | The connection log alternates "Connected; waiting for frames" and "not reachable" 25 times (about every 15 s), with the last frames about 11 minutes before the report. | Probably the game was closed or out of a session, and `official_telemetry.monitor` kept retrying (by design, capped at 15 s). Check whether it also happens with the game running. |
 
+## Self-tests on the owner's PC, 2026-12-22 (0.9.14)
+
+- Game closed: 10 passed, 0 failed, 3 skipped (they need the game). `qwen2.5:14b` 100% on the GPU, 37 tokens/s, Whisper 0.7 s.
+- Game running (RSI Apollo Medivac): 13 of 13 passed. 85 telemetry fields, 190 actions listed, chat round trip 3.2 s. It filled in P03, P17, P31 and P32.
+- The action list has `v_power_set_shields_on`/`_off`, `v_master_mode_set_scm`, `_set_nav` and `_cycle`, but no `v_master_mode_set_stealth`.
+  The stealth power plan therefore only switches weapons off and says that stealth mode is missing.
+- Still open in flight: proximity, "Pull up" and "Shields down" callouts after the 0.9.14 fix.
+
 ## Extra checks
 
 Checks added during play-testing that are not (yet) steps in `sc_copilot/playtest.py`. To make one permanent, add it
