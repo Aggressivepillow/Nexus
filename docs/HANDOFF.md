@@ -5,7 +5,7 @@ conversations. [`CLAUDE.md`](../CLAUDE.md) holds the rules; this file holds the 
 
 ## Where things stand
 
-- **0.9.16** (branch claude/voice-emotion, owner request: the hull warning sounded flat). Each spoken line has a mood
+- **0.9.16** (PRs #84 and #85; owner request: the hull warning sounded flat). Each spoken line has a mood
   (`voice_mood.py`, `Window.speak(mood=)`); `kokoro_mood.py` adds pitch and effort inputs to the Kokoro ONNX in memory.
   Warnings and jokes play from `voice_clips.zip` (`voice_clips.py`, recorded by `scripts/record_voice_clips.py`); the
   owner picked this "new voice" from samples. Open: a live voice closer to it (send a sample before changing the default).
