@@ -167,13 +167,17 @@ class QtTests(unittest.TestCase):
                 super().__init__();self.window_settings=QSettings(path,QSettings.Format.IniFormat);self.glance=type('G',(),{'still':False})();self.updates=0
                 self.build_display_controls(QHBoxLayout(self))
             def update_glance(self):self.updates+=1
-        with tempfile.TemporaryDirectory() as folder:
+        from sc_copilot import motion_qt
+        # The host's own Windows setting must not decide the result (it is off on Windows Server).
+        with tempfile.TemporaryDirectory() as folder,patch.object(motion_qt,'windows_animations',return_value=True) as windows:
             path=str(Path(folder)/'window.ini');window=Stub(path);self.assertEqual((window.display_mode,window.still),(AUTO,False))
             self.assertIn('Landing view pinned',window.view_command('landing view'));self.assertEqual(window.display_mode,'landing');self.assertEqual(window.updates,1)
             window.motion_box.setCurrentIndex(window.motion_box.findData('reduced'));self.assertTrue(window.still and window.glance.still);window.window_settings.sync()
             again=Stub(path);self.assertEqual((again.display_mode,again.still),('landing',True))
             self.assertIn('follow',again.view_command('automatic view'));self.assertEqual(again.display_mode,AUTO)
             again.window_settings.setValue('display_mode','junk');self.assertEqual(Stub(path).display_mode,AUTO)
+            again.motion_box.setCurrentIndex(again.motion_box.findData('windows'));self.assertFalse(again.still)
+            windows.return_value=False;self.assertTrue(Stub(path).still)   # Match Windows with Animation effects off.
             for w in (window,again):w.window_settings.sync()
 
 
