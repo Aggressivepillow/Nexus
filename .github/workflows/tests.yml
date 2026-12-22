@@ -15,7 +15,7 @@ jobs:
   linux:
     name: Linux (headless Qt, coverage, smoke)
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 25
     env:
       QT_QPA_PLATFORM: offscreen
       PIP_DISABLE_PIP_VERSION_CHECK: '1'
@@ -35,7 +35,9 @@ jobs:
       - name: Source security policy
         run: python scripts/source_security.py
       - name: Full suite with Qt and gRPC; no skips allowed; coverage floor
-        timeout-minutes: 12   # 5 to 8+ minutes depending on the hosted runner's speed
+        timeout-minutes: 16   # 7 to 12 minutes depending on the hosted runner's speed (PR 96 hit the old 12-minute limit with no failing test)
+        env:
+          COVERAGE_CORE: sysmon   # Python 3.12's monitoring: same line coverage, about a fifth less time
         run: |
           python -c "from PySide6.QtWidgets import QApplication; import grpc"
           coverage run --source=sc_copilot scripts/run_tests.py --max-skips 0
