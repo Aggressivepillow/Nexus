@@ -16,6 +16,12 @@ TELL=re.compile(r"^(?:tell (?:me|us) (?:about|the|more|what|which|where|when|why
                 r"|teach me |(?:give me |any |got any |i need |i want )?(?:some |more )?(?:combat|dog ?fight(?:ing)?|fighting) (?:tips|advice|help|basics|lessons?|coaching)\b"
                 r"|(?:give me|read me|got any) (?:the |some |any )?(?:lore|history|backstory|background|info|information|details)\b)")
 
+# Said without a question word: "best solo mining ship", "compare the Gladius and the Arrow", "I'm new, what should I buy?"
+PICK=re.compile(r"^(?:the )?(?:best|fastest|cheapest|biggest|largest|strongest|nearest|closest) (?!of (?:luck|all|both|the)\b|part\b|friend|day\b|bet\b|thing\b|regards|wishes|case\b|way\b|man\b|i\b|we\b|if\b)[\w'-]+(?: [\w'-]+)*$"
+                r"|^(?:a )?good (?:solo |cheap )?(?:starter|starting|beginner|first|cargo|mining|salvage|medical|solo|hauling|exploration) (?:ship|fighter|hauler|miner)\b"
+                r"|^(?:compare|recommend|suggest) (?:me )?(?:(?:the|a|an|some|my) )?[\w'-]+")
+NEWCOMER=re.compile(r"^(?:i'?m|i am|we'?re) (?:new|a beginner|just starting|starting out|a new player)[\w ]*[,.]? (?=(?:what|which|where|how|should|can)\b)")
+
 IDLE=re.compile(r"^(?:who (?:cares|knows|asked)|so what|can't (?:believe|wait|complain)|how about (?:that|no))\b")
 
 
@@ -32,4 +38,5 @@ def wanted(text):
     """True for a spoken question or request for information. Slash commands and command separators never pass."""
     phrase,named=folded(text)
     if not phrase or any(c in phrase for c in '/;|') or IDLE.match(phrase):return False
-    return bool(QUESTION.match(phrase+' ') and ' ' in phrase or TELL.match(phrase+' ') or named and len(phrase.split())>1)
+    phrase=NEWCOMER.sub('',phrase,count=1)
+    return bool(PICK.match(phrase) or QUESTION.match(phrase+' ') and ' ' in phrase or TELL.match(phrase+' ') or named and len(phrase.split())>1)

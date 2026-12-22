@@ -770,6 +770,8 @@ class Window(QWidget):
         dl.addWidget(heading('Testing and reports'))
         self.self_test_button=button(dl,'Run self-test (checks this PC, fills play-test steps, saves a report)',self.run_self_test,False)
         self.self_test_button.setToolTip('Ollama and GPU, a real chat answer, knowledge database, speech, telemetry and actions. Pass or fail with timings. Works while other jobs run.')
+        self.answer_check_button=button(dl,'Check answers (common questions with known good answers, then your AI model)',self.run_answer_check,False)
+        self.answer_check_button.setToolTip('Asks Nexus about 40 common questions and grades the replies: right records, right answer, no invented ships. Press again to stop. Your chat history is not touched.')
         self.playtest_button=button(dl,'Play-test checklist (in game)',self.open_playtest)
         button(dl,'Voice timings (where the delay is, last 20 voice answers)',self.show_voice_timings,False)
         self.report_bug_button=button(dl,'Report bug (Ctrl+Shift+B; scrubbed report with recent telemetry)',lambda:self.open_bug_report(),False)
@@ -4083,7 +4085,11 @@ class Window(QWidget):
             if action_reply is None:
                 routed=self.copilot_route(text,'voice')
                 # Voice shortcuts map only to deterministic local commands (briefing, rumor, explore mode); no model call.
-                if routed is not None:action_reply=answer(routed[1],self.kb,None,self.current_context()) if routed[0]=='ask' else self.voice_lines().wrap(routed[1],'status')
+                # A price question that matches no saved item ("where can I buy armor") is an ordinary question for the model below.
+                if routed is not None and routed[0]=='ask' and not routed[1].startswith('/'):
+                    from .item_value import reply as value_reply
+                    action_reply=value_reply(self.kb,routed[1])
+                elif routed is not None:action_reply=answer(routed[1],self.kb,None,self.current_context()) if routed[0]=='ask' else self.voice_lines().wrap(routed[1],'status')
             if action_reply is None and not self.action_catalog:
                 from .action_intent import instruction
                 if instruction(text) is not None:
@@ -4355,6 +4361,10 @@ class Window(QWidget):
             except Exception:pass
             self.voice_status.setText("Recording discarded; microphone off.")
         if self.tray is not None:self.hide()
+    def run_answer_check(self):
+        from .answer_check_qt import start
+        start(self)
+
     def run_self_test(self):
         from .self_test_qt import start
         return start(self)

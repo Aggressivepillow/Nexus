@@ -447,6 +447,8 @@ def answer(question, knowledge, provider, context='', *, situation='', heads_up=
     if len(question)>8000:return 'Conversational request exceeds 8,000 characters. Shorten the question or use an explicit planner command.'
     routed = route_question(knowledge, question, profile)
     if routed is not None:
+        if spoken:   # web addresses and command names are for the screen
+            routed=re.sub(r' ?\[snapshot [^\]\n]*\]','',routed);routed=re.sub(r'\n\nOffline advisor \([^\n]*\)$','',routed)
         if 'build ID:' in context: routed += '\n'+snapshot_match(knowledge,context)+'\nDeterministic advisor may use historical or manual data; verify its individual version tags.'
         if knowledge.remember(question,routed,stamp=stamp) is False:routed+='\n\nConversation retention limit reached; this exchange was not saved. Existing history retained.'
         return routed
@@ -522,9 +524,13 @@ def answer(question, knowledge, provider, context='', *, situation='', heads_up=
     aliases={'qt':'quantum travel drive','em':'electromagnetic signature','ir':'infrared signature','scu':'cargo capacity'}
     expansion=' '.join(aliases[word] for word in dict.fromkeys(re.findall(r'\w+',question.casefold())) if word in aliases)
     query=question+' '+expansion if expansion and len(question)+1+len(expansion)<=8000 else question
+    query=re.sub(r'\bquantanium\b','quantainium',query,flags=re.I)   # the records' spelling
     semantic_used=False;corpus_used=False;pick_note=''
     from .ship_pick import picks
     from .lore import picks as lore_picks
+    from .ship_facts import picks as ship_facts
+    from .field_notes import picks as how_to,RULE as HOW_TO
+    noted=how_to(question)
     if patch_unresolved:
         hits=[]
     elif anchor:
@@ -536,18 +542,24 @@ def answer(question, knowledge, provider, context='', *, situation='', heads_up=
     elif (chosen:=picks(knowledge,question,version=version)) is not None:
         # Starter/cargo ship questions: rank ship records; text search returns lore and missions (play-test P33).
         hits,pick_note=chosen
+        named=ship_facts(knowledge,question,version=version)   # "is the Avenger Titan a good starter": that ship first
+        if named is not None:hits=(named[0]+[row for row in hits if row[1] not in {r[1] for r in named[0]}])[:4]
+    elif (ship:=ship_facts(knowledge,question,version=version)) is not None:
+        hits,pick_note=ship;hits=(hits+noted)[:4]
+    elif noted:hits,pick_note=noted,HOW_TO
     elif (about:=lore_picks(knowledge,question,version=version)) is not None:hits=about
     else:
         semantic_enabled=(isinstance(provider,Ollama) and profile.get('semantic')=='on'
                           and provider.performance[0]>=8192 and 0<len(question)<=2000 and not adaptive_notice)
         corpus_enabled=(isinstance(provider,Ollama) and provider.performance[0]>=12288
                         and profile.get('vector')=='on' and not adaptive_notice and 0<len(question)<=1986)
-        hits=knowledge.search(query,limit=12 if semantic_enabled else 4,version=version)
+        from .evidence import terms,trim
+        hits=trim(query,knowledge.search(' '.join(terms(query)) or query,limit=20,version=version),limit=12 if semantic_enabled else 4)
         if corpus_enabled:
             from .vector_index import search as vector_search,merge
             vectors=vector_search(knowledge,question,version=version)
             if vectors:
-                hits=merge(hits,vectors);corpus_used=True
+                hits=trim(query,merge(hits,vectors));corpus_used=True
         # Avoid embedding the same question twice after successful corpus retrieval.
         if not corpus_used:
             if semantic_enabled:hits,semantic_used=hybrid_rank(question,hits,embed=local_embeddings)

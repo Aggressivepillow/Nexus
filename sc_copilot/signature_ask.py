@@ -36,7 +36,7 @@ WHICH=(('ir',re.compile(r"\binfra-?\s?red\b|\b(?:ir|heat) (?:signatures?|emissio
        ('cs',re.compile(r"\bcross[- ]?sections?\b|\bcs signatures?\b")))
 TOPIC=re.compile(r"\b(?:signatures?|emissions?)\b")
 QUESTION=re.compile(r"^(?:what|what's|whats|how|how's|why|is|are|am|do|does|can|which|should|will|explain|tell|teach|help|lower|reduce|drop|cut)\b")
-HIDE=re.compile(r"\bstealthy\b|\b(?:stay|be|keep|remain) (?:hidden|undetected|unseen|off (?:the |their )?radar)\b|\b(?:avoid|escape) (?:detection|being (?:seen|detected|spotted))\b"
+HIDE=re.compile(r"\bstealthy\b|\bhide (?:my ship )?from (?:(?:the|their|enemy|other) )*(?:radar|scanners?|ships|enem(?:y|ies)|players|pirates|them)\b|\b(?:stay|be|keep|remain) (?:hidden|undetected|unseen|off (?:the |their )?radar)\b|\b(?:avoid|escape) (?:detection|being (?:seen|detected|spotted))\b"
                 r"|\bundetect(?:ed|able)\b|\b(?:easy|easier|hard|harder|difficult) to (?:detect|spot|see|find)\b|\bgiv(?:es|ing) (?:me|us) away\b"
                 r"|\b(?:sneak|slip) (?:past|by|up)\b|\bshow(?:ing)? up on (?:their |enemy )?(?:radar|scanners?)\b"
                 r"|\b(?:how|tips?|advice|explain|teach|help)\b.{0,30}\bstealth\b|\bstealth (?:tips?|advice|work)\b")

@@ -34,7 +34,7 @@ JOBS=(('mining',re.compile(r"\bmin(?:e|ing|ers?)\b",re.I),re.compile('mining',re
       ('troop transport and boarding',re.compile(r"\b(?:dropships?|troops?|boarding|marines?)\b",re.I),re.compile('dropship',re.I)))
 # Paint, event and reward editions of a ship crowd out other ships in a short list.
 EDITION=re.compile(r"\b(?:wikelo|pyam|best in show|bis|alliance|executive edition)\b",re.I)
-SOLO=re.compile(r"\b(?:solo|single[- ]?(?:seat|pilot)(?:er)?|one[- ]?(?:man|person|player)|alone|by myself|on my own)\b",re.I)
+SOLO=re.compile(r"\b(?:solo|single[- ]?(?:seat|pilot)(?:er)?|one[- ]?(?:man|person|player)|alone|on your own|by myself|on my own)\b",re.I)
 WEIGHT=re.compile(r"\b(light|medium|heavy|stealth)\b",re.I)
 CLASSES=('light fighter','medium fighter','heavy fighter','stealth fighter')
 
@@ -86,6 +86,7 @@ MEASURES={'fight':(fight,'the pilot\'s sustained weapon damage times hull plus s
           'scm':(lambda r:nested(r,'speed','scm'),'SCM speed (handling is listed, not ranked)'),
           'ore':(lambda r:number(r.get('ore_capacity')),'ore capacity'),
           'cargo':(lambda r:number(r.get('cargo_capacity')),'cargo capacity'),
+          'size':(lambda r:nested(r,'sizes','length'),'length'),
           'medical':(medical,'best medical bed tier (T1 is the best), then the number of those beds')}
 JOB_MEASURE={'mining':'ore','salvage':'cargo','combat':'fight','exploration':'range','medical':'medical','racing':'scm','interception':'top speed','refueling':'range',
              'data running':'top speed','bombing':'missiles','gunship':'fight','troop transport and boarding':'hull'}
@@ -103,6 +104,7 @@ def rank_want(question):
     measure=next((name for name,pattern in SUPER if pattern.search(question)),None)
     if measure is None and not ASK.search(question):return None
     job=next((j for j in reversed(JOBS) if j[1].search(question)),None)
+    if measure is None and job is None and re.search(r'\b(?:biggest|largest) ',question,re.I):measure='size'
     if measure is None and job is None:return None
     weight=WEIGHT.search(question)
     return measure or JOB_MEASURE[job[0]],job,weight[1].casefold() if weight else '',bool(SOLO.search(question))
@@ -139,8 +141,14 @@ def newest_of(rows):
     newest={}
     for row in rows:
         old=newest.get(row['name'].casefold())
-        if old is None or patch(row.get('version'))>patch(old.get('version')):newest[row['name'].casefold()]=row
+        # Showroom and event copies share the name and extend the class name, so the shorter class name is the ordinary ship.
+        order=lambda r:(patch(r.get('version')),-len(str(r.get('class_name') or '')))
+        if old is None or order(row)>order(old):newest[row['name'].casefold()]=row
     return list(newest.values())
+
+
+def value_of(row,measure):
+    return MEASURES[measure][0](row)
 
 
 def rank_facts(row,measure):
@@ -153,6 +161,7 @@ def rank_facts(row,measure):
     if measure in ('fight','missiles') and missiles:parts.append(f'missile damage {missiles:,.0f}')
     reach=nested(row,'quantum','quantum_range')
     if measure=='range' and reach:parts.append(f'quantum range {reach/1e9:,.0f} Gm')
+    if measure=='size':parts.append(f'length {value_of(row,measure):,.0f} m')
     if measure=='ore' and number(row.get('ore_capacity')):parts.append(f'ore {row["ore_capacity"]:,g} SCU')
     if measure=='medical':
         beds=nested(row,'seating','medical_beds',row.get('max_medical_tier'));parts.append(f'medical beds {beds or "unknown count"} x {row.get("max_medical_tier")}')
@@ -197,7 +206,7 @@ def picks(kb,question,*,version=None,limit=4):
     """(rows shaped like Knowledge.search, how they were chosen) or None when this is not such a question or nothing fits."""
     asked=want(question)
     if asked is None:return ranked(kb,question,version=version,limit=limit)
-    starter,cargo,job=asked;fits=[]
+    starter,cargo,job=asked;fits=[];bed=bool(re.search(r'\bbeds?\b',question,re.I))
     for row in ships(kb):
         if version is not None and row.get('version')!=version:continue
         if not flyable(row):continue
@@ -206,6 +215,7 @@ def picks(kb,question,*,version=None,limit=4):
         if starter and 'starter' not in role.casefold() and not (price and price<=STARTER_PRICE):continue
         if cargo and not number(row.get('cargo_capacity')):continue
         if job and not job[2].search(role):continue
+        if bed and not nested(row,'seating','beds'):continue
         fits.append(row)
     fits=newest_of(fits)
     if not fits:return None
@@ -222,5 +232,6 @@ def picks(kb,question,*,version=None,limit=4):
     chosen='flight-ready ships with a quantum drive'
     if starter:chosen+=f', labelled Starter or with a pledge price up to ${STARTER_PRICE}'
     if job:chosen+=f', with a {job[0]} role'
+    if bed:chosen+=', with a bed'
     chosen+=', ranked by '+('cargo capacity' if cargo else 'pledge price, lowest first')
     return rows,f'Evidence selection: local ship records; {chosen}. Recommend only from these ships.'

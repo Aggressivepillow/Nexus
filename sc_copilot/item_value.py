@@ -39,6 +39,9 @@ PATTERNS=tuple((m,s,re.compile(p)) for m,s,p in (
     ('value',True,r"(?:value|price) check (?P<x>.+?)"),
     ('buy',True,r"how much (?:does|do|would|will) (?P<x>.+?) cost"),
     ('buy',True,r"what (?:does|do|would) (?P<x>.+?) cost"),
+    ('rent',False,r"how much (?:does it cost|is it|would it cost|do i pay)? ?to rent (?P<x>.+?)"),
+    ('rent',False,r"(?:where|how) (?:can|could|do|should) (?:i|we) rent (?P<x>.+?)"),
+    ('buy',False,r"how much (?:does it cost|is it|would it cost)? ?to buy (?P<x>.+?)"),
     ('buy',False,r"(?:where|how) (?:can|could|do|should) (?:i|we) buy (?P<x>.+?)"),
     ('value',False,r"how much (?:is|are) (?P<x>.+?)"),
 ))
@@ -66,14 +69,26 @@ def parse(text):
         if not m:continue
         x=TRAIL.sub('',ARTICLES.sub('',m['x'].strip(' ,"\''))).strip(' ,"\'')
         if x.endswith(' worth'):continue
-        if not x or x in PRONOUNS:return mode,'',strong
+        if not x or x in PRONOUNS:
+            # "where can I buy armor" asks for a shop, not about the last item talked about.
+            if x and mode in ('buy','rent') and x not in ('it','this','that','them','they') and not re.search(r'\b(?:this|that|these|those|my)\b',m['x']):return None
+            return mode,'',strong
         if len(x)>80 or re.search(r'\b(?:i|me|my ship|we|you|fuel|time|left|long|far)\b',x) and not strong:return None
         return mode,x,strong
     return None
 
 
+# Records say Quantainium and pilots (and Whisper) say Quantanium; RMC and CMAT are how everyone says the salvage goods.
+SPELLING={'quantanium':'quantainium','quantainum':'quantainium','quantinium':'quantainium'}
+SHORT={'rmc':'recycled material composite','cmat':'construction materials','cmats':'construction materials'}
+COMMODITIES=frozenset(('quantainium','gold','titanium','laranite','agricium','bexalite','taranite','borase','beryl','hephaestanite','copper','iron','tungsten','diamond',
+                       'corundum','quartz','aluminum','recycled material composite','construction materials','medical supplies','stims','scrap','waste'))
+# A query with one of these means the item, not the ship it is made for.
+SHIP_ITEM=re.compile(r'\b(?:armou?r|paints?|liver(?:y|ies)|skins?|models?|posters?|plush\w*|turrets?|racks?|coolers?|shields?|thrusters?|tanks?|modules?)\b')
+
+
 def words(text):
-    return [w for w in re.split(r'[^0-9a-z]+',text.casefold()) if w]
+    return [SPELLING.get(w,w) for w in re.split(r'[^0-9a-z]+',text.casefold()) if w]
 
 
 def plural(w):
@@ -98,7 +113,7 @@ def find_name(names,query):
 
 def like_terms(query):
     q=words(query)[:6]
-    return ' AND '.join(['lower(name) LIKE ?']*len(q)),['%'+plural(w)+'%' for w in q]
+    return ' AND '.join(['lower(name) LIKE ?']*len(q)),['%'+plural(w).replace('quantainium','quanta%nium')+'%' for w in q]
 
 
 def item_names(db,query):
@@ -120,8 +135,12 @@ def ship_names(db,query):
         from .ship_aliases import resolve
         canonical=resolve(db,query)
         if canonical:
-            row=db.execute("SELECT rowid,category FROM records WHERE category IN ('ships','vehicles') AND name=? ORDER BY rowid DESC LIMIT 1",(canonical,)).fetchone()
-            if row:out={canonical:tuple(row)}
+            rows=db.execute("SELECT rowid,category FROM records WHERE category IN ('ships','vehicles') AND name=? ORDER BY rowid DESC LIMIT 20",(canonical,)).fetchall()
+            if len(rows)>1:
+                from .ship_catalog import standard
+                found=[(r,b) for r in rows if (b:=body(db,r[0])) is not None];chosen=standard([b for _,b in found])
+                rows=[r for r,b in found if b is chosen] or rows
+            if rows:out={canonical:tuple(rows[0])}
     except ValueError:pass
     return out
 
@@ -215,9 +234,10 @@ def item_reply(mode,name,record):
 def ship_reply(mode,name,record):
     buys,info=quotes(record,'price_buy');rents,rinfo=quotes(record,'price_rent');lines=[]
     if mode=='sell':lines.append(f"You can't sell the {name} for aUEC in game. Ships can only be melted on the RSI website for store credit.")
-    if buys:lines.append(f'In game it costs {money(buys[0][0])}'+(f' at {where(buys[0][1],buys[0][2])}.' if len(buys)<=1 else f', cheapest at {where(buys[0][1],buys[0][2])}.'))
+    if mode=='rent' and not rents:lines.append(f'No terminal reports renting out the {name}.')
+    if buys:lines.append(f'{"To buy, it" if mode=="rent" else f"The {name}" if not lines else "In game it"} costs {money(buys[0][0])}'+(f' at {where(buys[0][1],buys[0][2])}.' if len(buys)<=1 else f', cheapest at {where(buys[0][1],buys[0][2])}.'))
     elif mode!='sell':lines.append(f'No shop reports selling the {name} for aUEC right now.')
-    if rents:lines.append(f'Rental from {money(rents[0][0])} at {where(rents[0][1],rents[0][2])}.')
+    if rents:lines.insert(0 if mode=='rent' else len(lines),(f'You can rent the {name} from' if mode=='rent' else 'Rental from')+f' {money(rents[0][0])} at {where(rents[0][1],rents[0][2])}.')
     msrp=record.get('msrp')
     if positive(msrp):lines.append(f'Pledge price is ${msrp:,.2f} on RSI.')
     tail=source_line(info or rinfo)
@@ -246,19 +266,24 @@ def commodity_reply(mode,name,fetched,raw,now):
 
 def lookup(kb,mode,query,*,now=None):
     """(reply, matched name) or (None, None) when nothing local matches the words."""
-    now=time.time() if now is None else now
+    now=time.time() if now is None else now;query=SHORT.get(query,query)
     with kb.connect() as db:
         cache=commodity_rows(db)
         best,_=find_name(cache,query)
         if best and match_score(query,best[0])[0]==0:
             fetched,raw=cache[best[0]];return commodity_reply(mode,best[0],fetched,raw,now),best[0]
         items=item_names(db,query);ibest,iothers=find_name(items,query)
+        # "What's Quantanium worth" is about the ore, not the water bottle or crate named after it.
+        if ' '.join(words(query)) in COMMODITIES and ibest and match_score(query,ibest[0])[0]:ibest,iothers=[],[]
         if ibest and match_score(query,ibest[0])[0]==0:
             record=body(db,items[ibest[0]][0])
             if record is not None:return item_reply(mode,ibest[0],record),ibest[0]
         ships=ship_names(db,query);sbest,_=find_name(ships,query)
         if len(ships)==1 and not sbest:sbest=list(ships)
-        if sbest and (len(sbest)==1 or match_score(query,sbest[0])[0]==0) and not ibest:
+        # The ship's own name means the ship, not its armor plates or paint ("how much does an Avenger Titan cost").
+        whole=bool(sbest) and not SHIP_ITEM.search(query) and (match_score(re.sub(r'^misc ','',sbest[0].casefold()),query) or (1,))[0]==0
+        if mode=='rent' and not sbest:return None,None   # only ships are rented
+        if sbest and (len(sbest)==1 or match_score(query,sbest[0])[0]==0) and (whole or not ibest):
             record=body(db,ships[sbest[0]][0])
             if record is not None:return ship_reply(mode,sbest[0],record),sbest[0]
         if best:
@@ -272,7 +297,7 @@ def lookup(kb,mode,query,*,now=None):
                 reply=item_reply(mode,ibest[0],record)
                 if iothers:reply+=f'\n{len(iothers)} other variant'+('s' if len(iothers)!=1 else '')+' share that name; say the full name for a different one.'
                 return reply,ibest[0]
-        catalog=commodity_catalog(db);cbest,_=find_name(catalog,query)
+        catalog=commodity_catalog(db)|{c.capitalize() for c in COMMODITIES};cbest,_=find_name(catalog,query)
         if cbest:
             return (f"{cbest[0]} is a trade commodity, but I don't have saved prices for it yet. Knowledge sync fills them in over time, "
                     f'or type /prices {cbest[0]} to look it up now.'),cbest[0]
