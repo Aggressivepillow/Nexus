@@ -35,7 +35,7 @@ conversations. [`CLAUDE.md`](../CLAUDE.md) holds the rules; this file holds the 
   Settings > Memory > Understand new wordings. With open listening, `maybe` lets a sentence through to the model only when it asks for something and is about flying, and nothing is said
   unless the model takes it for a fixed question (`Window.work_out_voice`). `copilot_voice.SEEKS`: "almost out of gas, anywhere to top up?" is no longer answered with the fuel gauge.
   Check answers has a third part for this (`SAYINGS`). Measured with qwen2.5:14b on a CPU in the build container: the model's own choice was right for 22 of 24 new wordings, and 26 of
-  26 ordinary questions were left alone. The wording list was also used to write the prompt, so expect less on new sentences. Not tried on the owner's PC, by microphone or in the game.
+  26 ordinary questions were left alone; all 57 model questions of Check answers stay unchanged. The wording list was also used to write the prompt; of 13 other sentences 11 were taken right ("what is the damage to my wallet" still reads the hull; "new guns ... who sells them" was fixed after). Not tried on the owner's PC, by microphone or in the game.
 - **What each crew member can do (owner request 2026-12-22, "all the same features/settings" as Wingman AI; branch claude/crew-skills, no version bump).** `crew_skills.py`
   has eight skills and maps slash verbs, `copilot_voice.route` kinds, `conversation.kind` kinds and record categories to them. Only what is off is saved (column `off` of
   `crew_members`, added to older tables on the next save). `Crew.floor` remembers who was called (`asked`), and `crew.denied(skill)` refuses in the window's handlers before anything
