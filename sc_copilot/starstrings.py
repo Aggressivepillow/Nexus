@@ -23,6 +23,8 @@ import urllib.request
 import zipfile
 from pathlib import Path
 
+from . import safe_store
+
 REPO_PAGE='https://github.com/MrKraken/StarStrings'
 RELEASE_API='https://api.github.com/repos/MrKraken/StarStrings/releases/tags/latest'
 ASSET='StarStrings-LIVE.zip'
@@ -37,6 +39,7 @@ MIN_INI=200*1024
 MIN_KEYS=5000
 MAX_CFG=256*1024
 STATE_NAME='starstrings.json'
+MAX_STATE=64*1024
 BACKUP_DIR='starstrings-backups'
 KEEP_BACKUPS=5
 LANGUAGE_LINE='g_language = english'
@@ -114,25 +117,24 @@ def find_user_cfg(live):
 
 # ---- state -----------------------------------------------------------------------------------------------------
 
+def read_state(data_dir):
+    """Saved choices and install record. Raises OSError when the file exists but can't be read, so a save never drops them."""
+    return safe_store.read(Path(data_dir)/STATE_NAME,limit=MAX_STATE)
+
+
 def load_state(data_dir):
-    path=Path(data_dir)/STATE_NAME
-    try:
-        raw=path.read_bytes()
-        if len(raw)>64*1024:return {}
-        value=json.loads(raw.decode('utf-8'))
-        return value if isinstance(value,dict) else {}
-    except (OSError,ValueError):return {}
+    try:return read_state(data_dir)
+    except OSError:return {}
 
 
 def save_state(data_dir,state):
-    path=Path(data_dir)/STATE_NAME;path.parent.mkdir(parents=True,exist_ok=True)
     keep={k:state[k] for k in ('game_dir','check_on_launch','auto_install','installed','last_check') if k in state}
-    _atomic_write(path,json.dumps(keep,indent=1,sort_keys=True).encode('utf-8'))
+    safe_store.write(Path(data_dir)/STATE_NAME,json.dumps(keep,indent=1,sort_keys=True),limit=MAX_STATE)
 
 
 def set_option(data_dir,key,value):
     if key not in ('game_dir','check_on_launch','auto_install'):raise ValueError('Unknown StarStrings option.')
-    state=load_state(data_dir)
+    state=read_state(data_dir)
     if key=='game_dir':
         if value:state['game_dir']=str(normalise_game_dir(value))
         else:state.pop('game_dir',None)
@@ -271,11 +273,14 @@ def ensure_language(text):
 # ---- install ---------------------------------------------------------------------------------------------------
 
 def _atomic_write(path,data):
+    """For the game's own files and their backups, which are not Nexus stores (those use safe_store.write)."""
     path=Path(path);path.parent.mkdir(parents=True,exist_ok=True)
     tmp=path.with_name(path.name+'.nexus-tmp')
-    with tmp.open('wb') as stream:
-        stream.write(data);stream.flush();os.fsync(stream.fileno())
-    os.replace(tmp,path)
+    try:
+        with tmp.open('wb') as stream:
+            stream.write(data);stream.flush();os.fsync(stream.fileno())
+        os.replace(tmp,path)
+    finally:tmp.unlink(missing_ok=True)
 
 
 def sha256_bytes(data):return hashlib.sha256(data).hexdigest()
@@ -304,6 +309,8 @@ def _prune(root,keep=KEEP_BACKUPS):
 def install(live,ini_bytes,release,data_dir,build='',now=None):
     """Back up then write global.ini and user.cfg. Returns a short report. Raises OSError/ValueError."""
     live=normalise_game_dir(live);validate_ini(ini_bytes)
+    try:state=read_state(data_dir)   # before the game folder changes
+    except OSError as exc:raise ValueError('The saved StarStrings settings are in use by another program. Try again in a moment.') from exc
     ini=target_ini(live);cfg=find_user_cfg(live)
     cfg_old=b''
     if cfg.exists():
@@ -315,15 +322,14 @@ def install(live,ini_bytes,release,data_dir,build='',now=None):
     stamp=time.strftime('%Y%m%d-%H%M%S',time.localtime(now or time.time()))
     backup=Path(data_dir)/BACKUP_DIR/stamp;backup.mkdir(parents=True,exist_ok=True)
     manifest={'ini_existed':ini.exists(),'cfg_existed':cfg.exists(),'cfg_name':cfg.name,'live':str(live)}
-    if ini.exists():(backup/'global.ini').write_bytes(ini.read_bytes())
-    if cfg.exists():(backup/'user.cfg').write_bytes(cfg_old)
-    (backup/'manifest.json').write_text(json.dumps(manifest),encoding='utf-8')
+    if ini.exists():_atomic_write(backup/'global.ini',ini.read_bytes())
+    if cfg.exists():_atomic_write(backup/'user.cfg',cfg_old)
+    _atomic_write(backup/'manifest.json',json.dumps(manifest).encode('utf-8'))
     _atomic_write(ini,ini_bytes)
     if change!='unchanged':
         bom=b'\xef\xbb\xbf' if cfg_old.startswith(b'\xef\xbb\xbf') else b''
         _atomic_write(cfg,bom+new_cfg.encode('utf-8'))
     _prune(Path(data_dir)/BACKUP_DIR)
-    state=load_state(data_dir)
     state['installed']={'name':release.get('name',''),'published_at':release.get('published_at',''),'sha256':sha256_bytes(ini_bytes),
                         'zip_sha256':release.get('sha256') or '','build':build,'installed_at':int(now or time.time()),'live':str(live)}
     save_state(data_dir,state)
@@ -341,6 +347,7 @@ def restore_latest(data_dir):
     try:dirs=sorted((d for d in root.iterdir() if d.is_dir() and (d/'manifest.json').is_file()),key=lambda d:d.name)
     except OSError:dirs=[]
     if not dirs:raise ValueError('No StarStrings backup to restore.')
+    state=read_state(data_dir)   # before the game folder changes
     d=dirs[-1];m=json.loads((d/'manifest.json').read_text(encoding='utf-8'))
     live=normalise_game_dir(m.get('live',''));ini=target_ini(live)
     cfg=find_user_cfg(live)
@@ -350,7 +357,7 @@ def restore_latest(data_dir):
     elif cfg.exists():cfg.unlink()
     for f in d.iterdir():f.unlink()
     d.rmdir()
-    state=load_state(data_dir);state.pop('installed',None);save_state(data_dir,state)
+    state.pop('installed',None);save_state(data_dir,state)
     return 'Restored global.ini and user.cfg from before the last StarStrings install. Restart Star Citizen to apply.'
 
 
@@ -407,7 +414,8 @@ def check(data_dir,op=None,drives=None):
     try:release=fetch_release(op)
     except urllib.error.HTTPError as exc:return report+f'\nStarStrings release check unavailable (HTTP {exc.code}).',None,False
     except (OSError,ValueError) as exc:return report+f'\nStarStrings release check unavailable ({type(exc).__name__}).',None,False
-    state['last_check']=int(time.time());save_state(data_dir,state)
+    try:state=read_state(data_dir);state['last_check']=int(time.time());save_state(data_dir,state)
+    except OSError:pass   # only the time of this check is lost
     update=is_update(release,state);build=fetch_build(release,op)
     target=f' (for {build})' if build else ''
     tail=[f'New StarStrings release available: {release["name"]}{target}.' if update and state.get('installed') else

@@ -1,12 +1,11 @@
 """Local synchronization presets. Loading a preset does not authorize network access."""
 import json
-import os
-import tempfile
 from pathlib import Path
 from .scheduled_refresh import validate_batch
 from .automatic_refresh import scope
 from .market_schedule import validate_names,selection
 from .core import strict_small_json
+from . import safe_store
 
 LIMIT=64*1024
 
@@ -36,14 +35,9 @@ def validate(raw):
 
 
 def save(path,raw):
-    data=json.dumps(validate(raw),ensure_ascii=False,allow_nan=False).encode('utf-8')
-    if len(data)>LIMIT:raise ValueError('Preset exceeds size limit.')
-    path=Path(path)
-    fd,tmp=tempfile.mkstemp(prefix='.sync-',dir=path.parent)
-    try:
-        with os.fdopen(fd,'wb') as stream:stream.write(data)
-        os.replace(tmp,path)
-    finally:Path(tmp).unlink(missing_ok=True)
+    text=json.dumps(validate(raw),ensure_ascii=False,allow_nan=False)
+    if len(text.encode('utf-8'))>LIMIT:raise ValueError('Preset exceeds size limit.')
+    safe_store.write(path,text,limit=LIMIT)
 
 
 def load(path):

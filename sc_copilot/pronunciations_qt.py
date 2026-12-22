@@ -12,14 +12,21 @@ class PronunciationEditor(QDialog):
         note=QLabel('One name per line: Name = how it sounds. Use hyphens between syllables and CAPITALS for the stressed one, '
                     'for example Quantanium = kwon-TAY-nee-um. Your lines win over the built-in names and work with every voice; '
                     'phonemes between slashes work with Kokoro only.');note.setWordWrap(True);layout.addWidget(note)
-        self.text=QPlainTextEdit();self.text.setPlainText(read(data_dir));layout.addWidget(self.text)
+        self.text=QPlainTextEdit();layout.addWidget(self.text)
         self.status=QLabel('');self.status.setWordWrap(True);layout.addWidget(self.status)
         row=QHBoxLayout();layout.addLayout(row)
         for label,fn in (('Save',self.save),('Hear this line',self.hear),('Close',self.close)):
             b=QPushButton(label);b.clicked.connect(fn);row.addWidget(b)
-        self.hear_button=row.itemAt(1).widget();self.hear_button.setEnabled(speak is not None)
+        self.locked=False
+        try:self.text.setPlainText(read(data_dir))
+        except OSError:
+            self.locked=True;self.text.setReadOnly(True)
+            self.status.setText('Your list is in use by another program, so it can\'t be edited now. Close that program and open this window again.')
+        row.itemAt(0).widget().setEnabled(not self.locked)
+        self.hear_button=row.itemAt(1).widget();self.hear_button.setEnabled(speak is not None and not self.locked)
 
     def save(self):
+        if self.locked:return False
         text=self.text.toPlainText()
         if len(text.encode('utf-8'))>MAX_BYTES:self.status.setText(f'The list is over {MAX_BYTES//1000} KB.');return False
         try:problems=save(self.data_dir,text)

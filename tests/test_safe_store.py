@@ -2,7 +2,8 @@
 import json,tempfile,unittest
 from pathlib import Path
 from unittest.mock import patch
-from sc_copilot import game_actions,mfd_layouts,mining,org_play,safe_store,session_log,settings
+from sc_copilot import (game_actions,keybinds,mfd_layouts,mining,org_play,patch_day,pronunciations,safe_store,session_log,
+                        settings,starstrings,sticks,sync_settings)
 from sc_copilot.reputation import Reputation
 from sc_copilot.timed_reminders import ReminderBook,handle
 
@@ -50,6 +51,77 @@ class StoreTests(Folder):
             with self.subTest(name):
                 (self.root/name).write_bytes(b'{"half":');save(self.root/name)
                 self.assertEqual(self.aside(name)[0].read_bytes(),b'{"half":');json.loads((self.root/name).read_text())
+
+
+class FolderStoreTests(Folder):
+    """Stores named by the data folder: (file, a healthy file, change one entry, read it back, what must be there after)."""
+    PRESET={'format':1,'wiki':None,'market':{'catalog':True,'names':[],'minutes':30}}
+
+    def cases(self):
+        layout=self.root/'layout.xml';layout.write_text('<a/>');d=self.root
+        return {'keybinds.json':({'defaults':'old.xml'},lambda:keybinds.set_option(d,'file',layout),lambda:keybinds.load_state(d),{'defaults':'old.xml','file':str(layout)}),
+                'sticks.json':({'left_key':'k','left_js':2},lambda:sticks.save_state(d,notify=False),lambda:sticks.load_state(d),{'left_key':'k','left_js':2,'notify':False}),
+                'patch_day.json':({'build':'b1'},lambda:patch_day.mark_done(d,'',now=5),lambda:patch_day.load_state(d),{'build':'b1','last_run':5}),
+                'starstrings.json':({'installed':{'name':'n'}},lambda:starstrings.set_option(d,'check_on_launch',True),lambda:starstrings.load_state(d),{'installed':{'name':'n'},'check_on_launch':True}),
+                'sync-presets.json':(self.PRESET,lambda:sync_settings.save(d/'sync-presets.json',self.PRESET),lambda:sync_settings.load(d/'sync-presets.json'),self.PRESET)}
+
+    def test_a_change_keeps_the_other_entries_and_leaves_no_extra_file(self):
+        for name,(old,change,load,want) in self.cases().items():
+            with self.subTest(name):
+                (self.root/name).write_text(json.dumps(old));change();self.assertEqual(load(),want);self.assertEqual(self.aside(name),[])
+        self.assertEqual({p.name for p in self.root.iterdir()},{*self.cases(),'layout.xml'})
+
+    def test_a_damaged_file_is_kept(self):
+        for name,(_,change,load,_want) in self.cases().items():
+            for raw in (b'{"half":',b'\0'*50,b'['*5000):
+                with self.subTest(name,raw=raw[:8]):
+                    (self.root/name).write_bytes(raw);change();self.assertEqual(self.aside(name)[-1].read_bytes(),raw);self.assertTrue(load())
+                    for p in self.aside(name):p.unlink()
+
+    def test_a_file_in_use_while_reading_is_not_replaced_after_it_is_free_again(self):
+        real=Path.open
+        for name,(old,change,_,_want) in self.cases().items():
+            if name=='sync-presets.json':continue   # replaced as a whole, never read first
+            with self.subTest(name):
+                path=self.root/name;path.write_text(json.dumps(old));before=path.read_bytes();tries=[]
+                def once(p,*a,**k):
+                    if p==path and not tries:tries.append(1);raise LOCKED
+                    return real(p,*a,**k)
+                with patch.object(Path,'open',once),self.assertRaises(PermissionError):change()
+                self.assertEqual(path.read_bytes(),before)
+
+    def test_a_failed_swap_keeps_the_old_file(self):
+        for name,(old,change,_,_want) in self.cases().items():
+            with self.subTest(name):
+                (self.root/name).write_text(json.dumps(old))
+                with patch.object(safe_store.os,'replace',side_effect=LOCKED),self.assertRaises(PermissionError):change()
+                self.assertEqual(json.loads((self.root/name).read_text()),old)
+        self.assertFalse([p for p in self.root.iterdir() if p.name.startswith('.')])
+
+    def test_a_busy_patch_day_file_is_not_a_first_sighting(self):
+        patch_day.save_state(self.root,{'build':'b1','last_run':5})
+        with patch.object(patch_day,'game_build',return_value=('b2',None)):
+            with patch.object(patch_day,'read_state',side_effect=LOCKED):self.assertEqual(patch_day.new_build(self.root),'')
+            self.assertEqual(patch_day.new_build(self.root),'b2')
+
+
+class PronunciationTests(Folder):
+    def setUp(self):super().setUp();self.path=pronunciations.path(self.root)
+
+    def test_an_ordinary_list_is_replaced_and_a_damaged_one_kept(self):
+        pronunciations.save(self.root,'Olisar = OH-lih-sar');pronunciations.save(self.root,'Pyro = PIE-roh')
+        self.assertEqual(self.aside(self.path.name),[]);self.assertEqual(list(pronunciations.load(self.root)),['Pyro'])
+        self.path.write_text('not a valid line but still the text of the player');pronunciations.save(self.root,'Pyro = PIE-roh')
+        self.assertEqual(self.aside(self.path.name),[])   # plain text the editor showed: nothing is hidden from the player
+        for raw in (b'\0'*80,'Olisar = OH-lih-sar'.encode('utf-16'),b'#'*(pronunciations.MAX_BYTES+1)):
+            self.path.write_bytes(raw);pronunciations.save(self.root,'Pyro = PIE-roh')
+            self.assertEqual(self.aside(self.path.name)[-1].read_bytes(),raw);self.assertEqual(list(pronunciations.load(self.root)),['Pyro'])
+            for p in self.aside(self.path.name):p.unlink()
+
+    def test_a_list_in_use_is_not_shown_as_the_template(self):
+        self.assertEqual(pronunciations.read(self.root),pronunciations.TEMPLATE)
+        pronunciations.save(self.root,'Olisar = OH-lih-sar')
+        with patch.object(Path,'open',side_effect=LOCKED),self.assertRaises(PermissionError):pronunciations.read(self.root)
 
 
 class SettingsTests(Folder):

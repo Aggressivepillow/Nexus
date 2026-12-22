@@ -11,9 +11,10 @@ phonetics knowledge. The
 Windows voice and Piper get the same spelling swapped into the text instead (phoneme lines only work with Kokoro).
 The file is untrusted input: size, line and entry caps, strict character sets, and bad lines are reported, not used.
 """
-import os
 import re
 from pathlib import Path
+
+from . import safe_store
 
 FILE='pronunciations.txt'
 MAX_BYTES=64_000
@@ -79,20 +80,26 @@ def load(data_dir):
 
 
 def read(data_dir):
-    """Text for the editor: the file, or the starter template."""
+    """Text for the editor: the file, or the starter template. Raises OSError when the list exists but can't be read:
+    showing the template then would let Save replace the player's list with it."""
+    file=path(data_dir)
     try:
-        file=path(data_dir)
         if file.stat().st_size<=MAX_BYTES:return file.read_text(encoding='utf-8',errors='replace')
-    except OSError:pass
+    except FileNotFoundError:pass
     return TEMPLATE
+
+
+def _damaged(raw):
+    """Not plain UTF-8 text (saved in another encoding, or filled with zeros by a crash)."""
+    try:return '\0' in raw.decode('utf-8')
+    except UnicodeDecodeError:return True
 
 
 def save(data_dir,text):
     """Write the list if every line is valid. Returns the problems; nothing is written when there are any."""
     entries,problems=parse(text)
     if problems:return problems
-    file=path(data_dir);file.parent.mkdir(parents=True,exist_ok=True)
-    tmp=file.with_suffix('.tmp');tmp.write_text(text if text.endswith('\n') else text+'\n',encoding='utf-8');os.replace(tmp,file)
+    safe_store.write(path(data_dir),text if text.endswith('\n') else text+'\n',limit=MAX_BYTES,check=_damaged)
     _cache.clear()
     return []
 

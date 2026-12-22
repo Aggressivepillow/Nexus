@@ -177,6 +177,22 @@ class InstallTests(unittest.TestCase):
         self.assertIn('unavailable',ss.check(self.data,offline)[0])
         self.assertIn('HTTP 404',ss.install_latest(self.data,Opener({ss.RELEASE_API:urllib.error.HTTPError(ss.RELEASE_API,404,'nf',{},None)})))
 
+    def test_settings_in_use_stop_an_install_and_restore_before_the_game_folder_changes(self):
+        live=live_dir(self.root,b'a=1\n');ss.set_option(self.data,'game_dir',str(live));busy=PermissionError(13,'in use')
+        with patch.object(ss,'read_state',side_effect=busy):
+            with self.assertRaisesRegex(ValueError,'in use'):ss.install(live,INI,{'name':'r1'},self.data)
+            self.assertFalse(ss.target_ini(live).exists());self.assertFalse((self.data/ss.BACKUP_DIR).exists())
+        ss.install(live,INI,{'name':'r1'},self.data)
+        with patch.object(ss,'read_state',side_effect=busy),self.assertRaises(PermissionError):ss.restore_latest(self.data)
+        self.assertEqual(ss.target_ini(live).read_bytes(),INI)
+        with patch.object(ss,'read_state',side_effect=busy):self.assertIn('Latest StarStrings release',ss.check(self.data,Opener(routes(make_zip())),drives=[str(self.root)])[0])
+        self.assertEqual(ss.load_state(self.data)['installed']['name'],'r1')
+
+    def test_a_failed_game_file_write_leaves_the_old_file_and_no_temporary_one(self):
+        live=live_dir(self.root,b'a=1\n')
+        with patch.object(ss.os,'replace',side_effect=PermissionError(13,'in use')),self.assertRaises(PermissionError):ss._atomic_write(live/'user.cfg',b'x')
+        self.assertEqual((live/'user.cfg').read_bytes(),b'a=1\n');self.assertFalse(list(live.rglob('*.nexus-tmp')))
+
     def test_missing_folder_reports_without_network(self):
         op=Opener({})
         self.assertIn('not found',ss.install_latest(self.data,op,drives=[]));self.assertEqual(op.urls,[])
