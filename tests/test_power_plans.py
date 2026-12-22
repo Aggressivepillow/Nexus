@@ -67,6 +67,18 @@ class ResolveTests(unittest.TestCase):
         actions, _, missing = resolve('stealth', {'master_mode': SCM, 'power_weapons': True}, catalog)
         self.assertEqual(actions, []); self.assertEqual(missing, ['STEALTH mode', 'weapons off'])
         self.assertTrue(summary('stealth', actions, [], missing).startswith('Nothing sent for stealth.'))
+        self.assertIn('do that one by hand', summary('stealth', actions, [], missing))
+
+    def test_stealth_mode_by_hand_when_not_listed(self):
+        # The list from the owner's 0.9.14 self-test has no set-stealth action; cycling could land in another mode.
+        catalog = tuple(Action(n, 'c', False) for n in ('v_master_mode_cycle', 'v_master_mode_set_nav', 'v_master_mode_set_scm',
+                                                        'v_power_set_weapons_off', 'v_power_set_weapons_on'))
+        actions, done, missing = resolve('stealth', {'master_mode': SCM, 'power_weapons': True}, catalog)
+        self.assertEqual([a.name for a in actions], ['v_power_set_weapons_off'])
+        self.assertEqual(summary('stealth', actions, done, missing), ' I have no command for stealth mode, so switch to it by hand if your ship has it.')
+        self.assertIn('by hand', describe_plans())
+        _, done, missing = resolve('stealth', {'master_mode': 'VEHICLE_MASTER_MODE_STEALTH', 'power_weapons': False}, catalog)
+        self.assertEqual((len(done), missing), (2, []))
 
     def test_malformed_ids_are_ignored_and_unknown_plan_refused(self):
         actions, _, missing = resolve('travel', {'power_weapons': True}, (Action('v_power_set_weapons_off;', 'c', False),))
