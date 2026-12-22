@@ -1,0 +1,56 @@
+name: Scan a preview artifact
+# One-off, approved by the owner 2026-12-22: compares two finished Windows previews and scans them with Microsoft Defender.
+on:
+  push:
+    branches: [claude/scan-installer]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  scan:
+    runs-on: windows-2025
+    timeout-minutes: 45
+    steps:
+      - name: Download, compare and scan
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $root = Join-Path $env:RUNNER_TEMP 'preview'; New-Item -ItemType Directory $root | Out-Null
+          foreach ($run in '50906818543','50931312699') {
+            $dir = Join-Path $root $run; New-Item -ItemType Directory $dir | Out-Null
+            $id = gh api "repos/$env:GITHUB_REPOSITORY/actions/runs/$run/artifacts" --jq '.artifacts[0].id'
+            curl.exe -sSfL -H "Authorization: Bearer $env:GH_TOKEN" -o "$dir\preview.zip" "https://api.github.com/repos/$env:GITHUB_REPOSITORY/actions/artifacts/$id/zip"
+            if ($LASTEXITCODE -ne 0) { throw 'Download failed' }
+            Expand-Archive "$dir\preview.zip" "$dir\files"
+            Write-Host "RUN $run zip $((Get-FileHash "$dir\preview.zip").Hash.ToLower())"
+            Get-Content "$dir\files\installer\SHA256SUMS.txt" | ForEach-Object { Write-Host "RUN $run recorded $_" }
+            Get-ChildItem "$dir\files" -Recurse -Filter *.exe | ForEach-Object { Write-Host "RUN $run exe $((Get-FileHash $_.FullName).Hash.ToLower()) $($_.FullName.Substring($dir.Length)) $($_.Length)" }
+            $manifest = Get-Content "$dir\files\artifact-manifest.json" -Raw | ConvertFrom-Json -AsHashtable
+            $files = Get-ChildItem "$dir\files" -Recurse -File -Force; $bad = 0
+            foreach ($f in $files) { $rel = $f.FullName.Substring("$dir\files\".Length).Replace('\','/'); if ($rel -eq 'artifact-manifest.json') { continue }; if (!$manifest.files.ContainsKey($rel) -or $manifest.files[$rel].sha256 -ne (Get-FileHash $f.FullName).Hash.ToLower()) { $bad++; Write-Host "MISMATCH $rel" } }
+            Write-Host "RUN $run files $($files.Count) manifest $($manifest.files.Count) mismatches $bad"
+          }
+          $a = (Get-Content "$root\50906818543\files\artifact-manifest.json" -Raw | ConvertFrom-Json -AsHashtable).files
+          $b = (Get-Content "$root\50931312699\files\artifact-manifest.json" -Raw | ConvertFrom-Json -AsHashtable).files
+          foreach ($k in @(@($a.Keys) + @($b.Keys) | Sort-Object -Unique)) { if (!$a.ContainsKey($k)) { Write-Host "ADDED $k" } elseif (!$b.ContainsKey($k)) { Write-Host "REMOVED $k" } elseif ($a[$k].sha256 -ne $b[$k].sha256) { Write-Host "CHANGED $k $($a[$k].size) $($b[$k].size)" } }
+      - name: Scan with Microsoft Defender
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Continue'; $root = Join-Path $env:RUNNER_TEMP 'preview'
+          # Hosted runners exclude their drives from Defender, so an unchanged scan would prove nothing.
+          Set-Service WinDefend -StartupType Automatic -ErrorAction SilentlyContinue; Start-Service WinDefend -ErrorAction SilentlyContinue
+          $p = Get-MpPreference
+          foreach ($x in $p.ExclusionPath) { Remove-MpPreference -ExclusionPath $x }
+          foreach ($x in $p.ExclusionProcess) { Remove-MpPreference -ExclusionProcess $x }
+          foreach ($x in $p.ExclusionExtension) { Remove-MpPreference -ExclusionExtension $x }
+          Set-MpPreference -DisableArchiveScanning $false -MAPSReporting Advanced -SubmitSamplesConsent NeverSend
+          Update-MpSignature
+          Write-Host "EXCLUSIONS LEFT [$((Get-MpPreference).ExclusionPath -join ',')]"
+          Get-MpComputerStatus | Format-List AMServiceEnabled,AntivirusEnabled,AMEngineVersion,AntivirusSignatureVersion,AntivirusSignatureLastUpdated
+          # Harmless industry test string (EICAR): shows the scanner really detects things on this machine.
+          $e = Join-Path $root 'test'; New-Item -ItemType Directory $e | Out-Null
+          [IO.File]::WriteAllText("$e\t.txt", ('X5O!P%@AP[4\PZX54(P^)7CC)7}$' + 'EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*'))
+          $mp = "$env:ProgramFiles\Windows Defender\MpCmdRun.exe"
+          foreach ($t in $e, "$root\50906818543", "$root\50931312699") { Write-Host "SCAN $t"; & $mp -Scan -ScanType 3 -File $t -DisableRemediation; Write-Host "SCANEXIT $LASTEXITCODE $t" }
+          exit 0
