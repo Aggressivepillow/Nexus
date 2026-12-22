@@ -174,6 +174,7 @@ def wake_command(text,warnings=(),*,catalog=(),bindings=None,memory=None):
     if not isinstance(text,str) or not normalized(text) or len(text)>240:return None
     from .game_actions import parse as action_parse,CONFIRM_PHRASES,CANCEL_PHRASES
     from .action_intent import instruction
+    from .ship_state import short_phrase
     from .timed_reminders import parse as reminder_parse
     from .mfd_layouts import kind as mfd_kind
     from .glance import view_request
@@ -185,6 +186,7 @@ def wake_command(text,warnings=(),*,catalog=(),bindings=None,memory=None):
     elif (routed:=route(text)) is not None:kind='deal' if routed[0]=='deal' else 'shortcut'   # a deal is saved, so uncertain speech never adds one
     elif phrase in CONFIRM_PHRASES or phrase in CANCEL_PHRASES:kind='confirm'
     elif action_parse(text,catalog or (),bindings or {}) is not None:kind='action'
+    elif short_phrase(text) is not None:kind='status'   # "gear up": says the state and asks; bound phrases were taken above
     elif reminder_parse(text) is not None:kind='reminder'
     elif instruction(text) is not None:kind='instruction'
     else:

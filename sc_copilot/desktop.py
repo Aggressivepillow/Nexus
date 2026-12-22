@@ -1863,14 +1863,24 @@ class Window(QWidget):
         except (PermissionError,ValueError) as exc:return str(exc)
         return self.send_or_ask(proposal)
 
-    def ship_question(self,text):
+    def ship_question(self,text,origin='typed'):
         """Reply to a question about the ship right now ("is my landing gear up?"), or None. Reads the live state only, needs
-        no model, and runs before every command and action matcher, so a question never sets anything off."""
-        from .ship_state import answer as state_answer
+        no model, and runs before every command and action matcher, so a question never sets anything off. A short phrase that
+        could be either ("gear up", or "gear up?" as heard) gets the state and an offer; only a "yes" makes it a command."""
+        from .ship_state import answer as state_answer,short_reply
         status,values,fresh=self.live_state.snapshot()
         connected=self.live_worker is not None and self.live_stop is not None and not self.live_stop.is_set()
-        reply=state_answer(text,values if connected else {},fresh and connected,status if connected else 'telemetry not connected')
-        if reply is not None:self.anticipator.activity(time.monotonic())
+        live=(values if connected else {},fresh and connected,status if connected else 'telemetry not connected')
+        marked=text.strip().endswith('?');short=short_reply(text,*live) if origin=='voice' or not marked else None
+        if short is not None:
+            from .game_actions import parse
+            reply,command=short
+            # The player's own saved phrase still acts at once, unless it is heard as a question or things are already that way.
+            if not marked and (command or not live[1]) and parse(text,self.action_catalog,self.action_bindings) is not None:return None
+        else:reply,command=state_answer(text,*live),None
+        if reply is None:return None
+        self.anticipator.activity(time.monotonic());self.session_memory.take()   # an older open question lapses
+        if command:self.session_memory.ask('clarify',(command,None,text.strip()[:200]))
         return reply
 
     def chat_action(self,text,origin):
@@ -4080,10 +4090,10 @@ class Window(QWidget):
         from .voice_followup import question_allowed,reference
         previous=self.followup_capture_question;self.followup_capture_question=None
         if not self.closing and self.background_authorized(origin):
-            state_reply=self.ship_question(text)
+            state_reply=self.ship_question(text,'voice')
             if state_reply is not None:
                 self.output.appendPlainText('Voice command: '+text+'\n'+in_universe(state_reply))
-                self.speak(state_reply);return
+                self.speak(state_reply,followup=self.session_memory.expects() and self.followup_voice.isChecked() and self.background_wake_active());return
             # Replies to Nexus's own questions ("yes", NATO spelling, the ship it asked for) also arrive as follow-ups.
             reply,redo=self.conversation_command(text,'voice')
             if redo is not None and redo!=text:

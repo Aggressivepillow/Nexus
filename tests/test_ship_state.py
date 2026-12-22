@@ -162,15 +162,44 @@ class DesktopTests(unittest.TestCase):
         w=self.w
         with patch.object(w,'background_authorized',return_value=True):
             for origin in ('wake','followup'):
-                self.speak.reset_mock();w.submit_background_voice('Is my landing gear up?',origin=origin);self.speak.assert_called_once_with('Yes, your landing gear is up.')
+                self.speak.reset_mock();w.submit_background_voice('Is my landing gear up?',origin=origin);self.speak.assert_called_once_with('Yes, your landing gear is up.',followup=False)
             self.assertFalse(any(s.called for s in self.sent))
             self.sent[0].return_value='Sent.';w.submit_background_voice('Lock my doors.',origin='wake')
         self.assertEqual(self.sent[0].call_args[0][0].name,'v_lock_all_doors')
 
+    def test_short_phrases_say_the_state_and_wait_for_yes(self):
+        w=self.w;self.sent[0].return_value='Sent.'
+        with patch.object(w,'background_authorized',return_value=True):
+            for heard in ('Gear down.','Gear down?','Landing gear down'):
+                with self.subTest(heard=heard):
+                    self.sent[0].reset_mock();self.speak.reset_mock();w.submit_background_voice(heard,origin='wake')
+                    self.assertEqual(self.speak.call_args[0][0],'Your landing gear is up. Do you want it down?');self.assertFalse(any(s.called for s in self.sent))
+                    w.submit_background_voice('Yes.',origin='followup');self.assertEqual(self.sent[0].call_args[0][0].name,'v_deploy_landing_system')
+            self.sent[0].reset_mock()
+            w.submit_background_voice('Gear down',origin='wake');w.submit_background_voice('No.',origin='followup')
+            w.submit_background_voice('Gear up',origin='wake');self.assertEqual(self.speak.call_args[0][0],'Your landing gear is up.')
+            self.assertFalse(w.session_memory.expects());self.assertFalse(any(s.called for s in self.sent))
+            # An answered question ends an older offer, so a later "yes" can't run it.
+            w.submit_background_voice('Doors locked',origin='wake');w.submit_background_voice('Is my gear up?',origin='wake')
+            self.assertFalse(w.session_memory.expects())
+
+    def test_a_saved_phrase_acts_unless_it_sounds_like_a_question_or_is_already_so(self):
+        w=self.w;w.action_bindings={'gear down':'v_toggle_landing_system','gear up':'v_toggle_landing_system'}
+        self.assertIsNone(w.ship_question('Gear down.','voice'));self.assertIn('Do you want it down?',w.ship_question('Gear down?','voice'))
+        self.assertEqual(w.ship_question('Gear up.','voice'),'Your landing gear is up.')
+
+    def test_every_offer_matches_the_right_action(self):
+        from sc_copilot.action_intent import match
+        from sc_copilot.ship_state import OFFERS
+        want={'raise':'v_retract_landing_system','lower':'v_deploy_landing_system','lock':'v_lock_all_doors','unlock':'v_unlock_all_doors','open':'v_open_all_doors','close':'v_close_all_doors','turn':'v_lights'}
+        for command,_ in OFFERS.values():
+            with self.subTest(command=command):kind,action=match(command,catalog());self.assertEqual((kind,action.name),('propose',want[command.split()[0]]))
+
     def test_uncertain_speech_may_ask_but_not_act(self):
         from sc_copilot.copilot_voice import wake_command
         self.assertEqual(wake_command('Gear up?',('low confidence',),catalog=catalog()),'status')
-        self.assertIsNone(wake_command('Gear up',('low confidence',),catalog=catalog()))
+        self.assertEqual(wake_command('Gear up',('low confidence',),catalog=catalog()),'status')   # says the state and asks; never sends
+        self.assertIsNone(wake_command('Raise the landing gear',('low confidence',),catalog=catalog()))
 
 
 if __name__=='__main__':unittest.main()

@@ -184,7 +184,7 @@ def parse(text):
         if lead['if']:forms.add('if')
         elif re.search(r'\b(?:check|see)\b',lead[0]):forms.add('check')
     # "Doors locked?" is a question only with its question mark; without one it may be the player's own command phrase.
-    if marked and not lead:forms.add('fragment')
+    if marked and not lead:forms|={'fragment','check'}
     for topic,pattern in PHRASES:
         found=pattern.fullmatch(body)
         if found:return {'topic':topic,'word':_word(found)}
@@ -200,6 +200,39 @@ def parse(text):
 def asks(text):
     """True when text is a question about the ship's state. The action matchers refuse such text."""
     return parse(text) is not None
+
+
+# What a "yes" runs after a short phrase. Full commands, so they go through the ordinary action path and its limits.
+OFFERS={('gear','up'):('raise the landing gear','Do you want it up?'),('gear','down'):('lower the landing gear','Do you want it down?'),
+        ('doors','locked'):('lock the doors','Do you want them locked?'),('doors','unlocked'):('unlock the doors','Do you want them unlocked?'),
+        ('doors','open'):('open the doors','Do you want them open?'),('doors','closed'):('close the doors','Do you want them closed?'),
+        ('lights','on'):('turn on the lights','Do you want them on?'),('lights','off'):('turn off the lights','Do you want them off?')}
+
+
+def short_phrase(text):
+    """The parsed "gear up" / "doors locked" when that is the whole text, else None. Said aloud it may be a question or a
+    command: the question mark is only the speech model's guess, so it never decides whether something moves."""
+    from .voice_request import folded
+    if not isinstance(text,str) or not 3<=len(text.strip())<=60 or text.strip().startswith('/'):return None
+    phrase,_=folded(text)
+    if any(c in phrase for c in '/;|'):return None
+    for topic,form,pattern in RULES:
+        found=pattern.fullmatch(phrase) if form=='fragment' and topic in ('gear','doors','lights') else None
+        if found and (topic,_word(found)) in OFFERS:return {'topic':topic,'word':_word(found)}
+    return None
+
+
+def short_reply(text,values,fresh,status='not connected'):
+    """(reply, command a "yes" should run or None) for a short phrase: says how things are, and asks before changing them."""
+    asked=short_phrase(text)
+    if asked is None:return None
+    from .telemetry_preflight import in_ship
+    topic,word=asked['topic'],asked['word']
+    if not fresh or not values or not isinstance(values.get('ship_state'),dict) and not in_ship(values):return answer('check the '+topic,values,fresh,status),None
+    known,said=read(topic,full(values),word);said=said[:1].upper()+said[1:]+'.'
+    if known is not None and (word in known or not known):return said,None   # already so, or on its way
+    command,question=OFFERS[topic,word]
+    return said+' '+question,command
 
 
 def _word(found):

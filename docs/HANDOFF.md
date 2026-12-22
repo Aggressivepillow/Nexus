@@ -14,7 +14,8 @@ conversations. [`CLAUDE.md`](../CLAUDE.md) holds the rules; this file holds the 
 - **Ship-state questions (owner request 2026-12-22, PR #83, for 0.9.15).** `ship_state.py` answers "is my landing gear up?", "are my doors
   locked?", speed, power, mode and similar from telemetry, yes or no first, without the model. `Window.ship_question` runs first in `ask` and
   `submit_background_voice`, and `ship_state.asks` makes both action matchers refuse a question (`NeverAnActionTests` holds the question and command
-  pairs; add one for every new wording). Filled-in false and zero readings sit under the separate `ship_state` key so alerts and
+  pairs; add one for every new wording). Spoken "gear up" and "gear up?" look alike, since the question mark is Whisper's guess: `short_reply`
+  says the state and offers the change, and only "yes" sends it. Filled-in false and zero readings sit under the separate `ship_state` key so alerts and
   displays are unchanged. Tested with synthetic frames in the official format; not yet with the live game or a microphone.
 - **Security and reliability review** (branch claude/security-reliability, no version bump, ships with the next build). Fixed:
   damaged or locked files overwritten with defaults, reminders lost on a failed save, a removed operation or refinery job
