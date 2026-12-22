@@ -51,6 +51,16 @@ class MissingReadingTests(unittest.TestCase):
         values=self.ship(lambda v:(v.doors.SetInParent(),v.quantum_travel.SetInParent()))
         for key in ('door_open_state','door_lock_state','qt_state'):self.assertNotIn(key,values)   # "unspecified" is not closed or off
 
+    def test_gear_down_tip_needs_a_jump_not_a_finished_mode_switch(self):
+        from sc_copilot.anticipation import Anticipator
+        def fill(state,spool=0):
+            def go(v):v.flight.state.gear=3;v.master_mode.mode=2;v.master_mode.spooled=True;v.quantum_travel.state=state;v.quantum_travel.spool_ratio=spool
+            return go
+        for state,spool in ((1,0),(2,0),(2,1),(5,.5)):                            # off, idle, idle but spooled, cooling down
+            values=self.ship(fill(state,spool));self.assertIs(values['quantum_spooled'],True);self.assertIs(values['landed'],False)
+            self.assertEqual(Anticipator().update(values,100),[],(state,spool))
+        self.assertEqual([t.kind for t in Anticipator().update(self.ship(fill(3,.2)),100)],['gear'])
+
     def test_bad_air_reaches_the_warning_and_the_body_display(self):
         from sc_copilot.live_displays import conditions
         from sc_copilot.survival_advisor import Tracker,WARNING

@@ -167,8 +167,8 @@ class Anticipator:
     # Quantum arrival: the "twenty seconds out, want SCM and shields?" moment.
     def arrival(self,values,now,out):
         state=values.get('qt_state');eta=values.get('qt_eta_s')
-        spooling=state=='aligning' or values.get('quantum_spooled') is True
-        if spooling and values.get('landed') is not True and values.get('landing_gear')=='VEHICLE_COMPONENT_DEPLOYMENT_STATE_DEPLOYED' and self.allowed(QUIET):
+        # Only 'aligning' means a jump is being lined up. 'quantum_spooled' is the master mode having finished switching (SDK 5.0.4).
+        if state=='aligning' and values.get('landed') is not True and values.get('landing_gear')=='VEHICLE_COMPONENT_DEPLOYMENT_STATE_DEPLOYED' and self.allowed(QUIET):
             self.add(out,Tip('gear',('gear',self.landing),self.say('Landing gear is still down.','Heads up, your gear is still down.'),now+20,priority=1))
         if state!='traveling':
             if self.qt=='traveling':self.jump=None

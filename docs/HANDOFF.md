@@ -34,8 +34,9 @@ conversations. [`CLAUDE.md`](../CLAUDE.md) holds the rules; this file holds the 
   an empty hydrogen tank or 0% oxygen vanished from alerts and displays. Doors, gear, quantum state and quantum fuel were already right. Still unknown on
   purpose: a wallet of 0 (sent before the wallet is known), radar altitude 0 (no ground below), hydrogen 0 in ground vehicles, gravlevs and boats (may have no tank), an
   empty gauge. Tests: `test_missing_readings.py`, frames in the official format sent as bytes; not flown. Check live: whether the "air not
-  breathable" alert (opt-in) also fires while seated in a sealed cockpit. Known and untouched: `anticipation.arrival` reads `quantum_spooled` as
-  "a jump is spooling", but the SDK says it means the master mode has finished switching, so "gear is still down" can come at the wrong time.
+  breathable" alert (opt-in) also fires while seated in a sealed cockpit. Also fixed: `anticipation.arrival` read
+  `quantum_spooled` as "a jump is spooling", but the SDK says it means the master mode has finished switching, so "gear is still down" could come
+  on any landing. It now needs quantum state `aligning`.
 - **Security and reliability review** (branch claude/security-reliability, no version bump, ships with the next build). Fixed:
   damaged or locked files overwritten with defaults, reminders lost on a failed save, a removed operation or refinery job
   cancelling another reminder, telemetry ending silently after 4 hours or one bad frame, "Confirmation received." when nothing
