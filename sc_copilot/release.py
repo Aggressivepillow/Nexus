@@ -10,7 +10,7 @@ import urllib.request
 import urllib.error
 from pathlib import Path
 
-VERSION = '0.9.18'
+VERSION = '0.9.19'
 RELEASE_URL = 'https://api.github.com/repos/Aggressivepillow/Nexus/releases/latest'
 RELEASE_PAGE = 'https://github.com/Aggressivepillow/Nexus/releases'
 

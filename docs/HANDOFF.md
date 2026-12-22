@@ -5,8 +5,11 @@ conversations. [`CLAUDE.md`](../CLAUDE.md) holds the rules; this file holds the 
 
 ## Where things stand
 
-- **0.9.18** is the build with PRs #95 (reactions and the live game log), #96 (memory between sessions) and #97 (write your own character), merged
-  together and tested as one. None of it has been tried in the game.
+- **0.9.19** is the build with PR #99 (traffic controller Marlow, real pauses in speech). The owner heard samples of both voices and
+  likes them. Not tried in the game.
+- **0.9.18** (PR #98, Windows build 51060976083, link sent 2026-12-22, not yet confirmed installed) has PRs #95 (reactions and the live game log),
+  #96 (memory between sessions) and #97 (write your own character). `scripts/run_tests.py` now deletes closed test windows after each test, which cut the
+  Linux check from 12 to under 3 minutes. None of it has been tried in the game.
 - **0.9.17** (PR #94, Windows build 51051156730, link sent 2026-12-22, not yet confirmed installed) has PRs #84 to #86 and #88 to #93. The owner
   approved merging finished work once every check passes (2026-12-22); big changes in direction still need a question first.
 - **Traffic controller, the first crew member (owner request 2026-12-22, branch claude/traffic-controller, built on the 0.9.18 branch, no version bump).** `controller.py`
@@ -448,3 +451,4 @@ with `GGML_VK_VISIBLE_DEVICES`. Settings > Hardware has the "AI on its own GPU" 
 | 97 | Write your own co-pilot character: name, backstory and attitude |
 | 94 | 0.9.17 release with PRs #88 to #93 |
 | 95 | Reactions to what happens in play, and the live read-only game log |
+| 98 | 0.9.18 release with PRs #95 to #97, and test windows freed after each test |
