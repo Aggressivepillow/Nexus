@@ -6,7 +6,7 @@ warnings and the player's own jokes on request are left alone: this runs on mode
 import re
 
 # Everything after this is about how the reply was made, for reading only.
-FOOTER=re.compile(r'\n\n(?:Left out to fit the model: |Knowledge freshness: |Retrieved sources:|Advisor results |Offline advisor \()')
+FOOTER=re.compile(r'\n\n(?:Left out to fit the model: |Answered by ChatGPT \(|ChatGPT did not answer: |Knowledge freshness: |Retrieved sources:|Advisor results |Offline advisor \()')
 MARK=re.compile(r'\s*\[\d{1,4}\](?!\()')
 _TO=r"(?:,? (?:captain|commander|pilot|friend|citizen))?"
 STOCK=re.compile(r"(?:(?:so |and |now )?(?:enjoy (?:your|the) (?:voyage|flight|trip|ride|journey|haul|view)|(?:smooth|safe|happy) (?:sailing|travels?|trips?|flying|flights?|hauling|mining|trading|hunting|landings?)"
