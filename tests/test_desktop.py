@@ -159,9 +159,9 @@ class DesktopTests(unittest.TestCase):
             w.cancel_market()
 
             w.market_schedule=('Gold,Laranite',30,0)
-            with patch.object(w,'idle_for_maintenance',return_value=False),patch.object(w,'run_job') as market_run:
+            with patch.object(w,'idle_for_checks',return_value=False),patch.object(w,'run_job') as market_run:
                 w.refresh_market_when_idle();market_run.assert_not_called()
-            with patch.object(w,'idle_for_maintenance',return_value=True),patch.object(w,'run_job',return_value=True) as market_run:
+            with patch.object(w,'idle_for_checks',return_value=True),patch.object(w,'run_job',return_value=True) as market_run:
                 w.refresh_market_when_idle();market_run.assert_called_once()
             self.assertGreater(w.market_schedule[2],0)
             w.cancel_market()
@@ -171,9 +171,9 @@ class DesktopTests(unittest.TestCase):
             self.assertFalse(w.trade_alert_timer.isActive())
             w.trade_alert_config=('v1',100,10000,100,60,500)
             w.trade_alert_due=0
-            with patch.object(w,'idle_for_maintenance',return_value=False),patch.object(w,'run_job') as alert_run:
+            with patch.object(w,'idle_for_checks',return_value=False),patch.object(w,'run_job') as alert_run:
                 w.scan_trade_alerts();alert_run.assert_not_called()
-            with patch.object(w,'idle_for_maintenance',return_value=True),patch.object(w,'run_job',return_value=True) as alert_run:
+            with patch.object(w,'idle_for_checks',return_value=True),patch.object(w,'run_job',return_value=True) as alert_run:
                 w.scan_trade_alerts();alert_run.assert_called_once()
             old_session=w.trade_alert_session
             w.stop_trade_alerts()
