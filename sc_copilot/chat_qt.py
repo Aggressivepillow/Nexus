@@ -74,8 +74,8 @@ class BoundedOutput(QPlainTextEdit):
 
 NOTE,YOU,NEXUS,CONTROL=1,2,3,4   # Kept as a block's user state. A block without one belongs to the message above it.
 ASKED=('You: ','Voice command: ','Background question: ')
-CARDS={YOU:('#352d45','#5d4d78'),NEXUS:(COLORS['surface'],'#3a3743'),CONTROL:('#20302f','#3b5a57')}
-BARS={NEXUS:COLORS['accent'],CONTROL:'#7fe3e0'}
+CARDS={YOU:('you','you_edge'),NEXUS:('surface','edge'),CONTROL:('control_bg','control_edge')}      # names in theme.COLORS
+BARS={NEXUS:'accent',CONTROL:'control'}
 
 
 def kinds(text):
@@ -153,5 +153,5 @@ class ChatLog(BoundedOutput):
         self.card(p,kind,top,bottom);p.end();super().paintEvent(event)
     def card(self,p,kind,top,bottom):
         if top is None or kind not in CARDS:return
-        fill,edge=CARDS[kind];box=QRectF(6.5,top-5,self.viewport().width()-13,bottom-top+10);p.setBrush(QColor(fill));p.setPen(QPen(QColor(edge),1));p.drawRoundedRect(box,9,9)
-        if kind in BARS:p.setPen(Qt.PenStyle.NoPen);p.setBrush(QColor(BARS[kind]));p.drawRoundedRect(QRectF(box.left(),box.top()+7,3,max(4,box.height()-14)),1.5,1.5)
+        fill,edge=CARDS[kind];box=QRectF(6.5,top-5,self.viewport().width()-13,bottom-top+10);p.setBrush(QColor(COLORS[fill]));p.setPen(QPen(QColor(COLORS[edge]),1));p.drawRoundedRect(box,9,9)
+        if kind in BARS:p.setPen(Qt.PenStyle.NoPen);p.setBrush(QColor(COLORS[BARS[kind]]));p.drawRoundedRect(QRectF(box.left(),box.top()+7,3,max(4,box.height()-14)),1.5,1.5)

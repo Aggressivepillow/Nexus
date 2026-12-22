@@ -11,11 +11,11 @@ from PySide6.QtCore import QPointF,QRectF,Qt
 from PySide6.QtGui import QColor,QPainterPath,QPen,QPolygonF
 from PySide6.QtWidgets import QComboBox,QDialog,QDialogButtonBox,QFormLayout,QLabel,QPushButton,QScrollArea,QVBoxLayout,QWidget
 from .paint_qt import Display,SEV_COLOR,card,halo,text
-from .theme import COLORS
+from .theme import SCREEN as COLORS      # a cockpit screen: dark in the light look too
 from .wheel_guard import PageComboBox
 from .tool_fit import Catalog,KIND_LABEL,beam_color,gadget_text,modifier_text,mounts,resolve
 
-SOURCE={'game':('GAME',SEV_COLOR['ok']),'yours':('YOUR FIT',COLORS['accent']),'stock':('STOCK',COLORS['muted'])}
+SOURCE={'game':('GAME','ok'),'yours':('YOUR FIT','accent'),'stock':('STOCK','muted')}
 EMPTY='(empty)'
 
 
@@ -102,7 +102,7 @@ class ToolsView(Display):
         x=icon.right()+12;tw=rect.right()-x-10
         label,scol=SOURCE[f.source]
         text(p,QRectF(x,rect.y()+6,tw,22),f.mount.label.upper()+(f'  S{f.mount.size}' if f.mount.size is not None else ''),12,COLORS['muted'],Qt.AlignmentFlag.AlignLeft|Qt.AlignmentFlag.AlignVCenter)
-        text(p,QRectF(x,rect.y()+6,tw,22),label,12,scol,Qt.AlignmentFlag.AlignRight|Qt.AlignmentFlag.AlignVCenter,bold=True)
+        text(p,QRectF(x,rect.y()+6,tw,22),label,12,COLORS[scol],Qt.AlignmentFlag.AlignRight|Qt.AlignmentFlag.AlignVCenter,bold=True)
         text(p,QRectF(x,rect.y()+26,tw,26),tool.name if tool else 'Unknown part',18,col.name() if tool else COLORS['muted'],Qt.AlignmentFlag.AlignLeft|Qt.AlignmentFlag.AlignVCenter,bold=True)
         combo=f.combined(self.gadget);stats=tool.stats if tool else {};chips=[]
         if tool and tool.kind=='WeaponMining':

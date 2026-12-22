@@ -63,7 +63,7 @@ class GlanceTile(QFrame):
         p=QPainter(self);p.setRenderHint(QPainter.RenderHint.Antialiasing);box=QRectF(self.rect()).adjusted(1,1,-1,-1);shape=QPainterPath();shape.addRoundedRect(box,9,9)
         p.fillPath(shape,blend(self.fill,self.ink,0.16*self.beat));p.save();p.setClipPath(shape);p.fillRect(QRectF(box.x(),box.y(),5,box.height()),self.ink);p.restore()
         edge=blend(COLORS['border'],self.ink,0.25+0.75*self.beat if self.level in ('caution','critical') else 0.12);p.setBrush(Qt.BrushStyle.NoBrush);p.setPen(QPen(edge,1+self.beat));p.drawPath(shape)
-        if self.gauge.value is not None:bar(p,QRectF(box.x()+15,box.bottom()-9,box.width()-26,4),self.gauge.value/100,self.ink)
+        if self.gauge.value is not None:bar(p,QRectF(box.x()+15,box.bottom()-9,box.width()-26,4),self.gauge.value/100,self.ink,track=COLORS['edge'])
         p.end()
 
 
@@ -95,6 +95,11 @@ class GlanceStrip(QFrame):
         """Hide the tiles and keep the banner."""
         for tile in (*self.slots,self.lights):tile.setVisible(not on)
 
+    def recolour(self):
+        """The theme changed: the same reading in the new colours, at once."""
+        if self.current is None:return
+        self.show_readout(self.current)
+        for tile in (*self.slots,self.lights):tile.settle();tile.update()
     def set_scale(self,scale):
         """The user's glance-view size step (glance.SCALES)."""
         self.scale=scale

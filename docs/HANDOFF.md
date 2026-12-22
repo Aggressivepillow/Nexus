@@ -12,7 +12,11 @@ conversations. [`CLAUDE.md`](../CLAUDE.md) holds the rules; this file holds the 
   `everyday_qt.py` and `whats_new.py` (`Window.everyday`). `save_settings` now uses `settings.update`, so a setting saved by `remember_choice` survives Save. Own words go
   to Whisper as hints without forcing a review (`transcription_hints` stays for the session list). The slow-answer line opens the Kokoro stream (`begin_stream`) and
   `stream_filler` tells `end_stream_speech` that nothing of the answer was said yet. `ReactionFeed` moved from Operations to Settings > Star Citizen with its CIG note.
-  Notes for 0.9.22 are already in `whats_new.NOTES`; adjust them if another version ships this. Not tried on Windows, with a microphone or in the game. Next: colour themes and a light mode.
+  Notes for 0.9.22 are already in `whats_new.NOTES`; adjust them if another version ships this. Not tried on Windows, with a microphone or in the game.
+- **Colour themes and light look (same request, branch claude/colour-themes, on top of claude/wingman-settings, no version bump).** `theme.py` holds a dark and a light set; `tinted` makes the other
+  themes by turning the hue at equal luminance, so contrast stays the same (`tests/test_theme.py` checks every theme in both looks). `COLORS` and `SCREEN` change in place, so never copy a
+  colour at import. Live displays use `SCREEN` and stay dark. `Window.change_colours` applies a change at once. Arrow and tick pictures for the light look come from
+  `scripts/build_icons.py`. Seen in offscreen pictures only; the window's title bar still follows Windows.
 - **Settings restyle (owner request 2026-12-22, branch claude/settings-restyle, no version bump).** The owner wants the interface to look more like Wingman AI
   V3. Settings is now a side menu with search, one subject per page and cards (`settings_qt.py`); original design in Nexus's own colours, nothing taken from
   Wingman. The old General page became Character, Memory and Display, and Voice became Voice, Listening and Alerts. The readout tiles fold away on that tab (`Window.fold_glance`).

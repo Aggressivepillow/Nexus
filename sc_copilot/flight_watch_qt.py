@@ -46,7 +46,7 @@ class FlightWatch(QDialog):
         note('Radar height assumed in meters. Sink rate uses terrain closure, including rising ground. Verify in game. Radiation intensity is relative.')
         self.readings = note('No readings')
         self.banner = note('')
-        self.banner.setStyleSheet('color: #ffce85; font-size: 19px; font-weight: bold')
+        self.banner.setProperty('ink','caution');self.banner.setStyleSheet('font-size: 19px; font-weight: bold')
         self.hide_banner = QTimer(self)
         self.hide_banner.setSingleShot(True)
         self.hide_banner.timeout.connect(self.banner.clear)

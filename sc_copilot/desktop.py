@@ -197,10 +197,8 @@ class Window(QWidget):
         self.wake=QProcess(self); self.wake.started.connect(self.send_wake); self.wake.finished.connect(self.wake_finished); self.wake.errorOccurred.connect(self.wake_error); self.wake_payload=b''; self.wake_armed=False
         self.timer = QTimer(self); self.timer.setSingleShot(True); self.timer.timeout.connect(self.finish_recording)
         self.hold_timer=QTimer(self); self.hold_timer.setInterval(40); self.hold_timer.timeout.connect(self.check_global_hold)
-        from .theme import stylesheet
-        from .settings_qt import style as settings_style
-        self.base_style=stylesheet(13)+settings_style()
-        self.setStyleSheet(self.base_style)
+        self.theme,self.look=settings['theme'],settings['look'];self.load_colours();self.setStyleSheet(self.base_style)
+        QApplication.styleHints().colorSchemeChanged.connect(self.windows_look_changed)
         frame=QHBoxLayout(self);frame.setContentsMargins(0,0,0,0);frame.setSpacing(0);layout=QVBoxLayout();frame.addLayout(layout,1)   # the menu goes in front once the pages exist
         layout.setContentsMargins(14,10,14,8);layout.setSpacing(8)
         # The living mark, the name and what Nexus is doing: on top of the menu, and beside the buttons in glance view.
@@ -431,7 +429,7 @@ class Window(QWidget):
                 ('Memory','What Nexus keeps between sessions. All of it stays on this PC.'),
                 ('Local AI','The language model that writes answers on this PC.'),
                 ('Hardware','Which graphics card, memory and processor the AI may use.'),
-                ('Display','Text size and motion.'),
+                ('Display','Colours, text size, motion and what the screen may show.'),
                 ('Commands','Your own list of keys for voice phrases. For practice only: nothing is sent to the game.'),
                 ('Advanced','Piper voices, search and resource protection. Most people can leave these alone.')))
         from .everyday_qt import Everyday
@@ -690,6 +688,14 @@ class Window(QWidget):
         for field in self.resource_fields.values():field.valueChanged.connect(self.update_hardware_view)
         self.update_hardware_view()
         form=display_form
+        form.addRow(heading('Colours'))
+        from .theme import LOOKS,THEMES
+        self.look_box=PageComboBox();self.theme_box=PageComboBox()
+        for box,names,key in ((self.look_box,LOOKS,'look'),(self.theme_box,{k:v[0] for k,v in THEMES.items()},'theme')):
+            for value,title in names.items():box.addItem(title,value)
+            box.setCurrentIndex(max(0,box.findData(settings[key])));box.currentIndexChanged.connect(lambda _,box=box,key=key:(self.change_colours(self.theme_box.currentData(),self.look_box.currentData()),self.remember_choice(key,box.currentData())))
+        form.addRow('Look',self.look_box);form.addRow('Colour theme',self.theme_box)
+        form.addRow(WrappedNote('The change shows at once. Warnings keep their colours, and the live displays stay dark like a cockpit screen.'))
         form.addRow(heading('Display and text size'))
         form.addRow(WrappedNote('Standalone companion: no in-game overlay or injected game inputs.'))
         self.ui_font_size=PageIntegerSpinBox();self.ui_font_size.setRange(13,22);self.ui_font_size.setValue(settings['ui_font_size']);form.addRow('Interface text size (px)',self.ui_font_size)
@@ -1005,6 +1011,19 @@ class Window(QWidget):
         self.restore_window_placement()
         self.output.appendPlainText('The knowledge base downloads if missing and updates when Nexus opens (turn off in the Knowledge tab). Use Ollama or offline advisors. Voice is opt-in; select a local Whisper model folder under Settings. No audio is saved. /help lists commands.')
 
+    def load_colours(self):
+        from . import theme
+        from .settings_qt import style as settings_style
+        light=self.look=='light' or self.look=='windows' and QApplication.styleHints().colorScheme()==Qt.ColorScheme.Light
+        theme.apply(self.theme,light);self.base_style=theme.stylesheet(13)+settings_style()
+    def windows_look_changed(self,_):
+        if self.look=='windows' and not self.closing:self.change_colours(self.theme,self.look)
+    def change_colours(self,theme,look):
+        """A new theme or look, at once: the stylesheet, and everything that draws itself."""
+        self.theme,self.look=theme,look;self.load_colours();self.apply_ui_font(self.ui_font_size.value());self.glance.recolour();self.core_mark.recolour()
+        for widget in self.findChildren(QWidget):
+            if hasattr(widget,'backdrop'):widget.backdrop=None      # a live display keeps its background as a picture
+            widget.update()
     def apply_ui_font(self,size):
         self.setStyleSheet(self.base_style.replace('font-size: 13px;',f'font-size: {size}px;'))
 
