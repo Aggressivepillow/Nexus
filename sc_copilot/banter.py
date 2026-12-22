@@ -115,7 +115,8 @@ def egg(text,sarcasm=0,pack=None,count=0):
     key=egg_key(text)
     if key is None:return None
     if key in CHANCE:return CHANCE[key]()
-    own=(getattr(pack,'eggs',None) or {}).get(key)
+    eggs=getattr(pack,'eggs',None) or {};own=eggs.get(key)
+    if key in eggs and own is None:return None   # the player's own character answers this one through the model
     if own:return pick(own,count)
     _,_,plain,snarky=next(e for e in EGG_RE if e[0]==key)
     return snarky if sarcasm>=2 and snarky else plain

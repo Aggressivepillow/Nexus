@@ -22,6 +22,11 @@ conversations. [`CLAUDE.md`](../CLAUDE.md) holds the rules; this file holds the 
   logs. Seen in them: contract accepted, armistice, monitored space, jurisdiction, emergency services, kills, lost ships. Not seen yet, wording taken from
   the English text file: contract complete, failed and shared, objectives, injuries, bleeding, hangar, fines, impounding. Buying and selling is only seen as
   wallet changes. Not tried in play or with a real model. Wingman AI Core is GPLv3: ideas only, never its code, prompts or log rules.
+- **Write your own character (owner request 2026-12-22, branch claude/write-your-own-character, no version bump, ships with the next build).**
+  `own_character.py` (rules, table `own_character`, prompt notes) and `own_character_qt.py` (editor). Preference `pack`=`own`; `pack()` turns
+  the character into a `personality_packs.Pack`, so `persona_lines.Voice` takes a key or a Pack. It never sets the voice. "Who are you?" goes to the model
+  without records (`about_self`). `called()` turns "Aurora, ..." into "Nexus, ..." once, in `Window.transcript` and `ask`, so new `*_ask` modules need only know Nexus; it is strict because
+  ships share such names. In Light the backstory is cut to 240 characters and `core.answer` counts ASCII character notes at a quarter byte in the prompt budget. Open: try it with the owner's model and by voice.
 - **One session plan (F040 to F042, F044; branch claude/run-plan, version set by the next release).** `run_plan.py`: `/run-plan` and "plan my next two hours"
   (`work_ask.parse` adds `plan`, then `run_plan.session`) search one route over entered contracts, saved trade runs and refuel stops, with
   shared cargo, budget, time and a 20% fuel reserve. Unmeasured legs are jump counts from names (8 min, 10% each) and are
@@ -428,3 +433,4 @@ with `GGML_VK_VISIBLE_DEVICES`. Settings > Hardware has the "AI on its own GPU" 
 | 89 | One session plan: contracts, trade runs, travel time and refuel stops |
 | 86 | Stealth power says to switch stealth mode by hand when the ship lists no action |
 | 90 | Where to buy gear, and questions about organizations |
+| 97 | Write your own co-pilot character: name, backstory and attitude |
