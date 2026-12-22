@@ -1,0 +1,135 @@
+"""The text areas: a bounded read-only log, and the chat, which draws each message as a card."""
+from PySide6.QtCore import QRectF,Qt
+from PySide6.QtGui import QColor,QPainter,QPen,QTextCursor
+from PySide6.QtWidgets import QPlainTextEdit
+from .theme import COLORS
+
+class BoundedOutput(QPlainTextEdit):
+    def __init__(self):
+        super().__init__()
+        from .resource_limits import MAX_DISPLAY_BLOCKS
+        self.setMaximumBlockCount(MAX_DISPLAY_BLOCKS)
+    def appendPlainText(self,text):
+        from .resource_limits import display_excerpt,MAX_DISPLAY_CHARS
+        super().appendPlainText(display_excerpt(text))
+        excess=self.document().characterCount()-1-MAX_DISPLAY_CHARS
+        if excess>0:
+            cursor=QTextCursor(self.document())
+            cursor.setPosition(0)
+            cursor.setPosition(excess,QTextCursor.MoveMode.KeepAnchor)
+            cursor.removeSelectedText()
+    def appendReply(self,text):
+        import re
+        from .resource_limits import display_excerpt,MAX_DISPLAY_CHARS
+        from PySide6.QtGui import QTextCharFormat,QFont
+        cursor=QTextCursor(self.document())
+        cursor.movePosition(QTextCursor.MoveOperation.End)
+        for line in display_excerpt(text).split('\n'):
+            cursor.insertBlock()
+            heading=re.match(r'^#{1,6}\s+(.+)$',line)
+            if heading:line=heading[1]
+            line=re.sub(r'^\s*[-*]\s+', '• ',line)
+            for i,part in enumerate(re.split(r'\*\*([^*\n]+)\*\*',line)):
+                fmt=QTextCharFormat()
+                if heading or i%2:fmt.setFontWeight(QFont.Weight.Bold.value)
+                cursor.insertText(part,fmt)
+        excess=self.document().characterCount()-1-MAX_DISPLAY_CHARS
+        if excess>0:
+            trim=QTextCursor(self.document())
+            trim.setPosition(0)
+            trim.setPosition(excess,QTextCursor.MoveMode.KeepAnchor)
+            trim.removeSelectedText()
+        self.setTextCursor(cursor)
+        self.ensureCursorVisible()
+    def setPlainText(self,text):
+        from .resource_limits import display_excerpt
+        super().setPlainText(display_excerpt(text))
+    # Live draft of a reply that is still being written: shown as it streams, then replaced by the checked reply.
+    live_end=None;live_size=0
+    def beginLive(self):
+        self.endLive()
+        cursor=QTextCursor(self.document());cursor.movePosition(QTextCursor.MoveOperation.End);cursor.insertBlock()
+        # Lines others append while the draft streams go after it: they must not push the draft's end marker along.
+        cursor.setKeepPositionOnInsert(True)
+        self.live_end=cursor;self.live_size=0
+    def appendLive(self,delta):
+        from .resource_limits import MAX_DISPLAY_CHARS
+        cursor=self.live_end
+        if cursor is None or not isinstance(delta,str) or not delta:return
+        room=min(MAX_DISPLAY_CHARS//2,8000)-self.live_size
+        if room<=0:return
+        bar=self.verticalScrollBar();follow=bar.value()>=bar.maximum()-4
+        before=cursor.position();writer=QTextCursor(self.document());writer.setPosition(before);writer.insertText(delta[:room])
+        cursor.setPosition(writer.position());self.live_size+=writer.position()-before
+        if follow:bar.setValue(bar.maximum())
+    def endLive(self):
+        """Remove the live draft (and its line break); text appended after it by others stays."""
+        cursor,self.live_end=self.live_end,None
+        if cursor is None:return
+        end=cursor.position();start=max(0,end-self.live_size-1)
+        cut=QTextCursor(self.document());cut.setPosition(start);cut.setPosition(end,QTextCursor.MoveMode.KeepAnchor);cut.removeSelectedText()
+        self.live_size=0
+
+
+NOTE,YOU,NEXUS,CONTROL=1,2,3,4   # Kept as a block's user state. A block without one belongs to the message above it.
+ASKED=('You: ','Voice command: ','Background question: ')
+CARDS={YOU:('#352d45','#5d4d78'),NEXUS:(COLORS['surface'],'#3a3743'),CONTROL:('#20302f','#3b5a57')}
+BARS={NEXUS:COLORS['accent'],CONTROL:'#7fe3e0'}
+
+
+def kinds(text):
+    """(line number, kind) where a message starts in the text."""
+    lines=text.split('\n');first=next((i for i,line in enumerate(lines) if line.strip()),None)
+    if first is None:return []
+    who=YOU if lines[first].startswith(ASKED) else CONTROL if lines[first].startswith('Control: ') else NOTE;found=[(first,who)]
+    if lines[first].startswith('Voice command: ') and first+1<len(lines):found.append((first+1,CONTROL if lines[first+1].startswith('Control: ') else NEXUS))
+    return found
+
+
+class ChatLog(BoundedOutput):
+    """The conversation. The text stays plain, so copying and searching work as before; the cards are painted behind it."""
+    def __init__(self):super().__init__();self.setObjectName('chat');self.document().setDocumentMargin(20)
+    def mark(self,text,reply=False):
+        """Remember who said the lines that were just added at the end."""
+        lines=text.count('\n')+1;start=self.document().blockCount()-lines
+        for line,kind in kinds(text):
+            block=self.document().findBlockByNumber(start+line)
+            if block.isValid():block.setUserState(NEXUS if reply and kind!=CONTROL else kind)
+        self.viewport().update()
+    def gap(self):
+        """An empty line between a message and the next one."""
+        last=self.document().lastBlock()
+        if last.text().strip():cursor=QTextCursor(self.document());cursor.movePosition(QTextCursor.MoveOperation.End);cursor.insertBlock()
+    def kind_of(self,block):
+        while block.isValid():
+            if block.userState()>0:return block.userState()
+            block=block.previous()
+        return NOTE
+    def appendPlainText(self,text):
+        from .resource_limits import display_excerpt
+        text=display_excerpt(text);new=kinds(text)
+        if new and new[0][0]==0 and self.document().characterCount()>1 and (new[0][1]!=NOTE or self.kind_of(self.document().lastBlock())!=NOTE):text='\n'+text
+        super().appendPlainText(text);self.mark(text)
+    def appendReply(self,text):
+        from .resource_limits import display_excerpt
+        self.gap();super().appendReply(text);self.mark(display_excerpt(text),True)
+    def beginLive(self):
+        self.endLive();self.gap();super().beginLive();self.live_end.block().setUserState(NEXUS)
+    def paintEvent(self,event):
+        p=QPainter(self.viewport());p.setRenderHint(QPainter.RenderHint.Antialiasing);block=self.firstVisibleBlock();kind=self.kind_of(block);y=self.contentOffset().y();top=None;bottom=0.0;floor=self.viewport().height()
+        first=block.userState()>0   # False when the message began above the visible part.
+        y+=self.blockBoundingGeometry(block).top()
+        while block.isValid():
+            state=block.userState()
+            if state>0:
+                self.card(p,kind,top,bottom);kind=state;top=None
+            height=self.blockBoundingRect(block).height()
+            if block.blockNumber()==self.blockCount()-1:height-=self.document().documentMargin()   # Qt adds the page margin to the last line.
+            if block.isVisible() and block.text().strip():top=(y if first else y-40) if top is None else top;bottom=y+height
+            first=True;y+=height;block=block.next()
+            if y>floor+40:bottom=max(bottom,y) if block.isValid() and block.userState()<=0 else bottom;break
+        self.card(p,kind,top,bottom);p.end();super().paintEvent(event)
+    def card(self,p,kind,top,bottom):
+        if top is None or kind not in CARDS:return
+        fill,edge=CARDS[kind];box=QRectF(6.5,top-5,self.viewport().width()-13,bottom-top+10);p.setBrush(QColor(fill));p.setPen(QPen(QColor(edge),1));p.drawRoundedRect(box,9,9)
+        if kind in BARS:p.setPen(Qt.PenStyle.NoPen);p.setBrush(QColor(BARS[kind]));p.drawRoundedRect(QRectF(box.left(),box.top()+7,3,max(4,box.height()-14)),1.5,1.5)

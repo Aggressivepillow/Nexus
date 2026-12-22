@@ -1,6 +1,7 @@
 """Section labels and a pinned navigator for the Operations page."""
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QWidget,QLabel,QLineEdit,QScrollArea,QHBoxLayout,QVBoxLayout,QAbstractButton
+from .settings_qt import Card
 from .wheel_guard import PageComboBox
 
 
@@ -32,18 +33,16 @@ class Operations(QScrollArea):
         row.addWidget(self.search,1)
         page=QWidget()
         self.content=QVBoxLayout(page)
-        self.content.setSpacing(10)
+        self.content.setSpacing(16);self.content.setContentsMargins(4,8,14,14)
         self.setWidget(page)
         self.groups=[]
 
-    def section(self,title,panel):
+    def section(self,title):
         self.category.addItem(title)
-        self.content.addWidget(heading(title))
-        self.content.addWidget(panel)
-        self.groups.append((title,panel))
+        card=Card(heading(title));self.content.addWidget(card);self.groups.append((title,card))
 
     def addWidget(self,widget):
-        self.groups[-1][1].addWidget(widget)
+        self.groups[-1][1].add(widget)
 
     def finish(self):
         self.empty=QLabel('No matching section. Try a shorter search.')
@@ -62,10 +61,9 @@ class Operations(QScrollArea):
         selected=self.category.currentIndex()
         found=False
         for i,(title,panel) in enumerate(self.groups):
-            labels=[w.text() for w in panel.widgets if isinstance(w,QAbstractButton)]
+            labels=[w.text() for w in panel.findChildren(QAbstractButton)]
             text=' '.join([title,*labels]).casefold()
             visible=selected in (0,i+1) and all(word in text for word in words)
-            self.content.itemAt(2*i).widget().setVisible(visible)
             panel.setVisible(visible)
             found|=visible
         self.empty.setVisible(not found)
