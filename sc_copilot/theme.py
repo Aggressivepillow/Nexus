@@ -1,6 +1,6 @@
 """Shared low-glare dark theme; colors and focus states remain distinguishable."""
 COLORS={
-    'background':'#202026','surface':'#292931','field':'#303039',
+    'background':'#1b1b21','surface':'#25252c','field':'#2d2d36',
     'text':'#e1dfe6','muted':'#b6b1c1','accent':'#c6b1e4',
     'border':'#575361','button':'#35323f','hover':'#443b50',
     'selected':'#53435f','disabled':'#96919f','focus':'#ad94cf',
