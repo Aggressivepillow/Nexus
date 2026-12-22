@@ -367,5 +367,5 @@ with `GGML_VK_VISIBLE_DEVICES`. Settings > Hardware has the "AI on its own GPU" 
 | 80 | Stealth and signature answers from ship records and live power states |
 | 81 | Answer check: 43 common questions with known good answers, and fixes for the wrong ones |
 | 82 | 0.9.15 "stop talking" while Nexus speaks, and a notice with a start button when Ollama is off |
-| next | 0.9.16 urgent, calm and light delivery, with recorded acted warnings and jokes |
+| 85 | 0.9.16 urgent, calm and light delivery, with recorded acted warnings and jokes |
 | 83 | Ship-state questions answered from live telemetry; a question can never set off an action |
