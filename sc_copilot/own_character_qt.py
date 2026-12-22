@@ -66,8 +66,12 @@ class CharacterEditor(QDialog):
         self.fill(EXAMPLE);self.original=self.values();self.status.setText('This is only an example. Change anything you like, then press Save and use.')
 
     def checked(self):
-        try:return clean(self.values())
+        from .crew_members import folded,load
+        try:character=clean(self.values());taken=next((m for m in load(self.kb) if folded(m.name)==folded(character['name'])),None)
         except ValueError as exc:self.status.setText(str(exc));return None
+        except sqlite3.Error:return character
+        if taken:self.status.setText(f'{taken.name} is already on your crew. Pick another name, so it is clear who you mean.');return None
+        return character
 
     def hear(self):
         character=self.checked()

@@ -1,4 +1,5 @@
-"""The crew beside the ship computer. First member: Marlow, a traffic controller with their own voice and character.
+"""The traffic controller: Marlow, the first of the crew beside the ship computer, with their own voice and character. The members the
+player makes are in crew_members.py, which can also give the controller another name and story.
 
 Owner request 2026-12-22 (Wingman AI's crew as the example; ideas only, none of its code). The microphone is always open and there
 is no wake word, so `parse` works out who is meant: a call by name or job ("Control, ...", "Tower, ...", "ATC, ..."), or words that only
@@ -11,7 +12,7 @@ clearance, hangar or request the model made up out of a freely worded answer. Pu
 import re
 from dataclasses import dataclass,replace
 
-CHARACTER={'name':'Marlow','manner':'crisp',
+CHARACTER={'name':'Marlow','manner':'crisp','job':'control','title':'traffic controller',
            'backstory':'You are the traffic controller on the comms, not the ship computer. Twenty-two years in the tower, first at Port Olisar, later wherever '
                        'the traffic was worst. You have watched every landing mistake a pilot can make, most of them twice, and you keep a mug from a station that no longer exists.',
            'attitude':'Calm, brief and dry. Radio manners, plain words, patient with new pilots, unimpressed by hot-dogging.'}
@@ -201,13 +202,13 @@ class Desk:
         if self.ready is not None and 0<=now-self.ready<=KNOWN:return self.status(now,listening=listening)
         return "I don't have a queue number for you."+('' if self.asked else ' Say "requesting landing" and I\'ll put the call out.')
 
-    def answer(self,call,now,*,name='',listening=True):
+    def answer(self,call,now,*,name='',listening=True,me='Marlow'):
         """The fixed reply to a read-only call."""
         if call.kind in ('cleared','which','queue'):return {'cleared':self.status,'which':self.which,'queue':self.queue}[call.kind](now,listening=listening)
         if call.kind=='again':return self.last or 'Nothing to repeat yet. Go ahead.'
         end=', '+name if name else ''
         if call.kind=='hello':return self.pick(f'Control here. Go ahead{end}.',f'Reading you clear{end}. What do you need?')
-        if call.kind=='who':return 'Marlow, traffic control. Twenty-two years of telling pilots to slow down. Your ship has its own computer; I handle landings and departures.'
+        if call.kind=='who':return me+', traffic control. '+('Twenty-two years of telling pilots to slow down. ' if me=='Marlow' else '')+'Your ship has its own computer; I handle landings and departures.'
         return self.pick(f'Safe flying{end}.',f'Any time{end}. Mind the doors.')
 
 
