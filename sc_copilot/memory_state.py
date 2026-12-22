@@ -22,7 +22,7 @@ def clear_personal(kb):
     with kb.connect() as db:
         db.execute('PRAGMA secure_delete=ON')
         db.execute('BEGIN IMMEDIATE')
-        for table in ('history','conversation_scope','context_slots','operational_lessons','voice_profiles'):
+        for table in ('history','conversation_scope','context_slots','operational_lessons','voice_profiles','own_character'):
             if exists(db,table):
                 db.execute('DELETE FROM '+table)
         if exists(db,'preferences'):

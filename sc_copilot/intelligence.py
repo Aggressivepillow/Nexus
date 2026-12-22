@@ -38,8 +38,8 @@ def preferences(kb, key=None, value=None):
                     validate(key,value)
                 if key=='persona' and value and value not in PERSONAS: raise ValueError('Unknown personality.')
                 if key=='pack' and value:
-                    from .personality_packs import PACKS,CUSTOM
-                    if value not in PACKS and value!=CUSTOM:raise ValueError('Unknown personality pack.')
+                    from .personality_packs import PACKS,CUSTOM,OWN
+                    if value not in PACKS and value not in (CUSTOM,OWN):raise ValueError('Unknown personality pack.')
                 if key=='banter' and value and value not in ('off','some','lots'):raise ValueError('Choose off, some or lots.')
                 if key=='home' and value:
                     from .banter import valid_home
