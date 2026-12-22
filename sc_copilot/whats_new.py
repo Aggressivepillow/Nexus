@@ -9,7 +9,11 @@ NOTES={
     '0.9.21':('Settings, the main menu and the chat have a new look, with a search box for settings.','Make your own crew: name, voice, job and story, under Settings > Character.','Trades and rewards are written down in a money log.'),
     '0.9.22':('Pick your own talk key, and a key that stops me talking, under Settings > Listening.','Microphone and speaker have their own page with a test for each, and are remembered.',
               'A Star Citizen page shows the game folder and what I read from it.','Teach me names and your own stop phrases, and set how sensitive the microphone is.',
-              'Pick a colour theme, and a dark or light look, under Settings > Display.','Copy or clear the chat, hide your callsign and folders while streaming, and see how big and fast each AI answer was.'),
+              'Pick a colour theme, and a dark or light look, under Settings > Display.','Copy or clear the chat, hide your callsign and folders while streaming, and see how big and fast each AI answer was.',
+              'Use a flight stick, throttle or mouse button to talk to me, or to stop me talking.','Ask in your own words, or follow up with "and what about the Taurus?".',
+              'Choose what each crew member can do, under Settings > Character > Your crew.','Ask whether it is day or night somewhere in Stanton. Tell me when you see a sunrise or sunset there first.',
+              'Radio chatter between other ships and your crew, and your own sounds for events. Both are under Settings > Character.',
+              'If you want, sign in with your ChatGPT plan under Settings > Local AI, and it answers open questions. Off until you sign in.'),
 }
 MAX_VERSIONS=3
 

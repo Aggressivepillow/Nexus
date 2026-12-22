@@ -58,6 +58,10 @@ class PlanControls(QObject):
     def note(text):
         label=QLabel(text);label.setWordWrap(True);label.setTextFormat(Qt.TextFormat.PlainText);return label
 
+    def covered(self,text):
+        """Without the account's e-mail address and the other private details while those are hidden on screen."""
+        everyday=getattr(self.owner,'everyday',None);return everyday.covered(text) if everyday is not None else text
+
     def private(self):return self.owner.private_conversation.isChecked()
 
     def show(self,message=''):
@@ -65,13 +69,14 @@ class PlanControls(QObject):
         plan=self.plan;signed=plan.session.signed_in;free=self.job is None
         state=self.busy or message or ('Signed in'+(' as '+plan.session.email if plan.session.email else '')+'.' if signed else 'Not signed in. Nothing is sent to OpenAI.')
         if signed and free and not message and plan.on and plan.paused:state+=' Paused: '+plan.reason+'.'
-        self.status.setText(state);self.sign_in.setEnabled(free);self.sign_in.setText('Continue with ChatGPT')
+        self.status.setText(self.covered(state));self.sign_in.setEnabled(free);self.sign_in.setText('Continue with ChatGPT')
         self.other.setEnabled(free and bool(plan.session.record['accounts']));self.stop.setEnabled(self.cancel is not None);self.sign_out.setEnabled(free and signed)
         self.list.setEnabled(free and signed);self.model.setEnabled(free and signed);self.show_sent.setEnabled(bool(plan.last_sent))
         for key,box in self.switches.items():
             box.blockSignals(True);box.setChecked(plan.choices[key] and (key!='enabled' or signed));box.blockSignals(False);box.setEnabled(free and signed);box.aim(box.isChecked())
         from html import escape
-        text=plan.line(self.private());self.line.setVisible(bool(text));self.line.setText(escape(text)+' · <a href="usage" style="color:#c6b1e4">Manage usage</a>' if text else '')
+        from .theme import COLORS
+        text=plan.line(self.private());self.line.setVisible(bool(text));self.line.setText(escape(text)+f' · <a href="usage" style="color:{COLORS["accent"]}">Manage usage</a>' if text else '')
 
     def fill_models(self):
         choices=self.plan.choices;rows=self.plan.models or ([(choices['model'],choices['model_name'] or choices['model'])] if choices['model'] else [])
@@ -129,7 +134,7 @@ class PlanControls(QObject):
     def open_sent(self):
         box=QDialog(self.owner);box.setWindowTitle('Sent to ChatGPT with your last question');box.resize(760,560);layout=QVBoxLayout(box)
         layout.addWidget(self.note('The whole request, word for word. It is kept only until Nexus closes. Your sign-in goes along with it and is not shown here.'))
-        text=QPlainTextEdit(self.plan.last_sent);text.setReadOnly(True);layout.addWidget(text,1)
+        text=QPlainTextEdit(self.covered(self.plan.last_sent));text.setReadOnly(True);layout.addWidget(text,1)
         close=QDialogButtonBox(QDialogButtonBox.StandardButton.Close);close.rejected.connect(box.reject);layout.addWidget(close);box.exec()
 
     def private_changed(self,on):

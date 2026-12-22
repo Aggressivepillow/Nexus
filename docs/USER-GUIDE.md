@@ -903,7 +903,7 @@ and in pictures of the window, but not yet by hand on Windows, with a real micro
 - **A short line when an answer takes a while** (Settings > Alerts): after about four seconds Nexus says something like "One moment." It needs the Kokoro voice.
 - **Answer size and speed** (Settings > Local AI): shows how many tokens the model read and wrote, and how fast, under each AI answer.
 - **Copy and Clear** appear in the corner of the chat when the mouse is over it, and in its right-click menu. Clear empties the screen, not what Nexus remembers.
-- **Hide my callsign, home and folders on screen** (Settings > Display): for streaming. It covers the chat, the results box and those settings fields. It does not
+- **Hide my callsign, home, folders and ChatGPT account on screen** (Settings > Display): for streaming. It covers the chat, the results box and those settings fields. It does not
   cover other tabs, small status lines or windows that open on their own, Nexus can still say your callsign aloud, and it can't hide anything the game shows.
 - **Colours** (Settings > Display): a dark or a light look, or the same as Windows, and six colour themes. Dark grey and lilac stays the default. The change shows at once.
   Warnings keep their colours, and the live displays stay dark like a cockpit screen.

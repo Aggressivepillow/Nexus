@@ -68,7 +68,7 @@ class Everyday:
         self.sizes=self.switch('answer_stats','Show size and speed under each AI answer','How many tokens the model read and wrote, and how fast.');form.addRow(self.sizes)
 
     def display(self,form,heading):
-        form.addRow(heading('Privacy on screen'));self.hide=self.switch('hide_private','Hide my callsign, home and folders on screen');self.hide.toggled.connect(self.cover);form.addRow(self.hide)
+        form.addRow(heading('Privacy on screen'));self.hide=self.switch('hide_private','Hide my callsign, home, folders and ChatGPT account on screen');self.hide.toggled.connect(self.cover);form.addRow(self.hide)
         note=QLabel('For streaming. It covers the chat, the results box and the settings fields. Nexus can still say your callsign out loud, and the game shows what it shows.');note.setWordWrap(True);form.addRow(note)
         form.addRow(heading('Updates'));self.news=self.switch('whats_new','Tell me what is new after an update');form.addRow(self.news)
         show=QPushButton("Show what's new");show.clicked.connect(lambda:self.tell(whats_new.news('')));form.addRow(show)
@@ -148,8 +148,11 @@ class Everyday:
     # Privacy --------------------------------------------------------------------------------------------------------------
     def secrets(self):
         home=Path.home();owner=self.owner
-        return (owner.callsign.text(),owner.home_location.text(),str(home),home.as_posix(),home.name)
-    def covered(self,text):return everyday.cover(text,self.secrets()) if self.hide.isChecked() else text
+        plan=getattr(owner,'chatgpt',None)
+        return (plan.plan.session.email if plan is not None else '',owner.callsign.text(),owner.home_location.text(),str(home),home.as_posix(),home.name)
+    def covered(self,text):
+        hide=getattr(self,'hide',None)      # other cards may ask before this page is built; cover() then brings them up to date
+        return everyday.cover(text,self.secrets()) if hide is not None and hide.isChecked() else text
     def cover(self,on):
         owner=self.owner;mode=QLineEdit.EchoMode.Password if on else QLineEdit.EchoMode.Normal
         for field in (owner.callsign,owner.home_location,owner.whisper_path,owner.piper_executable,owner.piper_model,*owner.piper_personas.values()):field.setEchoMode(mode)
@@ -157,6 +160,7 @@ class Everyday:
             box.cover=self.covered;box.draft=not on
             if on:self.wipe(box)
         self.show_folder()
+        if getattr(owner,'chatgpt',None) is not None:owner.chatgpt.show()
     def wipe(self,box):
         """Cover what is on screen already. The cards and bold text stay as they are."""
         block=box.document().firstBlock()

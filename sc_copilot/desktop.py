@@ -1036,7 +1036,7 @@ class Window(QWidget):
         if self.look=='windows' and not self.closing:self.change_colours(self.theme,self.look)
     def change_colours(self,theme,look):
         """A new theme or look, at once: the stylesheet, and everything that draws itself."""
-        self.theme,self.look=theme,look;self.load_colours();self.apply_ui_font(self.ui_font_size.value());self.glance.recolour();self.core_mark.recolour()
+        self.theme,self.look=theme,look;self.load_colours();self.apply_ui_font(self.ui_font_size.value());self.glance.recolour();self.core_mark.recolour();self.chatgpt.show()
         for widget in self.findChildren(QWidget):
             if hasattr(widget,'backdrop'):widget.backdrop=None      # a live display keeps its background as a picture
             widget.update()

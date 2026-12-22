@@ -268,6 +268,10 @@ class WindowTests(Base):
                 card.plan=self.plan;card.opened.disconnect();card.opened.connect(self.browser())
                 with patch.object(card,'welcome') as welcome:card.sign_in.click();self.wait(app,lambda:card.job is None);welcome.assert_called_once()
                 self.assertTrue(card.switches['enabled'].isChecked());self.assertEqual(card.model.count(),2);self.assertIn('Using ChatGPT plan (GPT A)',card.line.text());self.assertFalse(card.line.isHidden())
+                email=self.plan.session.email;self.assertTrue(email);self.assertIn(email,card.status.text())
+                w.everyday.hide.setChecked(True);self.assertNotIn(email,card.status.text());w.everyday.hide.setChecked(False);self.assertIn(email,card.status.text())
+                from sc_copilot.theme import COLORS,DARK,LIGHT
+                w.change_colours('lilac','light');self.assertIn(LIGHT['accent'],card.line.text());w.change_colours('lilac','dark');self.assertEqual(COLORS['accent'],DARK['accent'])
                 card.model.setCurrentIndex(1);card.pick_model(1);self.assertEqual(self.make().choices['model'],'gpt-b')
                 w.question.setText('what does the Test Beacon do');w.ask_now();self.wait(app,lambda:w.worker is None)
                 self.assertIn('Answered by ChatGPT (GPT B)',w.output.toPlainText());self.assertEqual(self.api.sent()[0]['model'],'gpt-b');self.assertTrue(card.show_sent.isEnabled())

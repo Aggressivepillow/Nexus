@@ -5,6 +5,9 @@ conversations. [`CLAUDE.md`](../CLAUDE.md) holds the rules; this file holds the 
 
 ## Where things stand
 
+- **0.9.22** is the build with PRs #108 (understanding new wordings), #109 (stick buttons), #110 (radio chatter and own sounds), #111 (what each crew member can do), #112 (day and
+  night), #113 (Wingman's smaller settings), #114 (ChatGPT plan, off until sign-in) and #115 (colour themes). Joined here: a crew member's switches also limit what the model may look up
+  (`Crew.uses`), and hiding private details covers the ChatGPT account. Not tried on Windows by hand, with a real ChatGPT sign-in, a stick or in the game.
 - **Day and night at a place (owner request 2026-12-22, branch claude/local-time, no version bump).** `local_time.py`, slash `/local-time`, route kinds `sun` and
   `sighting` (saved, so never from uncertain speech or in private mode). No source for the sun's current position holds up for 5.0: VerseTime's correction angles are
   GPL-3.0, last changed 2026-07-10, and the update before that (for 4.7) moved Hurston by 35 degrees, about 15 minutes. So the player reports one sunrise or sunset per planet and the rest is worked out.
@@ -17,7 +20,7 @@ conversations. [`CLAUDE.md`](../CLAUDE.md) holds the rules; this file holds the 
   model-written, so none can pass for a command, a warning or a clearance; the tests check each one. `Window.transcript` drops an echo of the last line. On by default was Claude's choice.
   `event_sounds.py` turns the same log events and telemetry into 19 events through a `Reactor` of its own; files are copied to `DATA/sounds`, so no path is saved.
   Open: not tried with a microphone, speakers or the game; whether the pace suits the owner; the lines will become familiar, so more can be added.
-- **0.9.21** is the build with PRs #103 (Settings restyle), #104 (your own crew), #105 (main menu, chat and the other pages) and #106 (money log). Not seen
+- **0.9.21** (PR #107, Windows build 51174730708, link sent 2026-12-22) has PRs #103 (Settings restyle), #104 (your own crew), #105 (main menu, chat and the other pages) and #106 (money log). Not seen
   on Windows by hand or tried in the game.
 - **Wingman's smaller settings (owner request 2026-12-22, branch claude/wingman-settings, on top of the 0.9.21 branch, no version bump).** The owner sent videos of every Wingman
   setting and wants the same or better. Built: talk and stop keys (`hotkey.py`, `keys_qt.py`), pages Audio devices and Star Citizen, and the rest in `everyday.py`,
@@ -536,3 +539,10 @@ with `GGML_VK_VISIBLE_DEVICES`. Settings > Hardware has the "AI on its own GPU" 
 | 103 | Settings rebuilt with a side menu, search, cards and switches |
 | 105 | Main menu on the left, message cards in the chat, and matching cards on every page |
 | claude/radio-chatter-and-sounds | Radio chatter between other ships and the crew, and the player's own sounds on events |
+| 107 | 0.9.21 release |
+| 108 | Questions in the player's own words, and follow-ups |
+| 109 | Stick, throttle and mouse buttons for talk and stop talking |
+| 110 | Radio chatter and the player's own event sounds |
+| 113 | Wingman's smaller settings: keys, devices, game folder, own words, privacy |
+| 114 | Open questions through the player's own ChatGPT plan |
+| 115 | Colour themes and a light look |
