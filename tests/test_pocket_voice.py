@@ -128,7 +128,7 @@ class Kokoro:
 
 
 class Speaking(unittest.TestCase):
-    def speaker(self,own,effect='off'):
+    def speaker(self,own,effect='off',**more):
         written=[];events=[];done=threading.Event();kokoro=Kokoro()
         class Output:
             def __init__(self,device=None):pass
@@ -138,7 +138,7 @@ class Speaking(unittest.TestCase):
             events.append(kind)
             if kind in ('finished','failed'):done.set()
         speaker=Speaker(lambda:kokoro,Output,event,own_factory=lambda:own)
-        speaker.configure(volume=100,voice='nexus_signature',effect=effect,own='0123456789ab')
+        speaker.configure(volume=100,voice='nexus_signature',effect=effect,own='0123456789ab',**more)
         return speaker,kokoro,written,events,done
 
     def test_the_ship_computer_speaks_with_the_own_voice_piece_by_piece(self):
@@ -147,9 +147,18 @@ class Speaking(unittest.TestCase):
         self.assertEqual(own.said,[('0123456789ab','Hello there.')]);self.assertEqual(kokoro.texts,[])
         self.assertEqual(written.count(0.5),300);self.assertEqual(events,['started','finished']);self.assertFalse(speaker.active())
 
-    def test_crew_members_keep_their_voices_and_recorded_warnings_are_not_used(self):
-        own=Own();speaker,kokoro,_,_,done=self.speaker(own)
+    def test_warnings_stay_acted_unless_the_player_asks_for_their_own_voice(self):
+        speaker,*_=self.speaker(Own())
+        self.assertIsNotNone(speaker.recordings(['Shields down!']))
+        speaker.configure(voice='am_michael',own='0123456789ab')
+        self.assertIsNotNone(speaker.recordings(['Shields down!']),'also when the Kokoro voice behind it is not a Nexus one')
+        speaker.configure(voice='nexus_signature',own='0123456789ab',clips=False)
         self.assertIsNone(speaker.recordings(['Shields down!']))
+        speaker.configure(voice='nexus_signature',own='0123456789ab',own_warnings=True)
+        self.assertIsNone(speaker.recordings(['Shields down!']))
+
+    def test_crew_members_keep_their_voices(self):
+        own=Own();speaker,kokoro,_,_,done=self.speaker(own)
         speaker.say('Cleared to land.',voice='am_michael');self.assertTrue(done.wait(5))
         self.assertEqual((own.said,kokoro.texts),([],['Cleared to land.']))
 
@@ -175,6 +184,10 @@ class Speaking(unittest.TestCase):
 
 
 class Setting(unittest.TestCase):
+    def test_warnings_in_the_own_voice_are_off_by_default(self):
+        from sc_copilot.settings import validate
+        self.assertIs(validate({})['own_voice_warnings'],False)
+
     def test_only_a_voice_id_is_kept(self):
         from sc_copilot.settings import validate
         self.assertEqual(validate({'own_voice':'0123456789ab'})['own_voice'],'0123456789ab')

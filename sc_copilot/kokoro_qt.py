@@ -17,8 +17,8 @@ class KokoroPlayback(QObject):
     @property
     def active(self):
         return self.reply_active
-    def configure(self,rate,volume,device_description,voice=None,effect='off',expression='full',clips=True,own=''):
-        self.speaker.configure(rate=rate,volume=volume,device=output_device(device_description) if device_description else None,voice=voice,effect=effect,expression=expression,clips=clips,own=own)
+    def configure(self,rate,volume,device_description,voice=None,effect='off',expression='full',clips=True,own='',own_warnings=False):
+        self.speaker.configure(rate=rate,volume=volume,device=output_device(device_description) if device_description else None,voice=voice,effect=effect,expression=expression,clips=clips,own=own,own_warnings=own_warnings)
     def warm(self):
         self.speaker.warm()
     def begin(self,mood='calm',voice=None):

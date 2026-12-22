@@ -7,7 +7,7 @@ conversations. [`CLAUDE.md`](../CLAUDE.md) holds the rules; this file holds the 
 
 - **Voices from a recording (owner request 2026-12-22, branch claude/voice-cloning, no version bump).** `pocket_voice.py` (Pocket TTS int8 ONNX, WAV reading,
   voice store in DATA/own_voices), `pocket_setup.py` (pinned download, about 158 MB, button only), `own_voice_qt.py` (Settings > Voice > Your own voices),
-  setting `own_voice`. Ship computer only; Kokoro stays loaded and takes over if the own voice fails. Checked in a cloud Linux container on a slow 4-core Xeon
+  settings `own_voice` and `own_voice_warnings` (off: warnings keep the acted recordings, owner decision 2026-12-22). Ship computer only; Kokoro stays loaded and takes over if the own voice fails. Checked in a cloud Linux container on a slow 4-core Xeon
   with 2 threads: real download, first sound 0.4 to 0.5 s, no gaps, about 650 MB of memory, Whisper read the lines back, and the speaker-similarity score of a
   copy to its synthetic source was 0.76 to 0.84. Not checked: the owner's PC, beside the game, a real microphone, a real person's voice, or anyone listening.
 - **0.9.21** is the build with PRs #103 (Settings restyle), #104 (your own crew), #105 (main menu, chat and the other pages) and #106 (money log). Not seen

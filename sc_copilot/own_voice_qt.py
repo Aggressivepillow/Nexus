@@ -12,13 +12,17 @@ PERMISSION=('Is this your own voice, or has the person whose voice it is clearly
             'and never to pass off speech as theirs.')
 
 
-def build(window,form,chosen):
-    """Add the controls to the voice form and set ``window.own_voice``."""
+def build(window,form,chosen,warnings=False):
+    """Add the controls to the voice form and set ``window.own_voice`` and ``window.own_voice_warnings``."""
     from .desktop import WrappedNote
+    from .settings_qt import Switch
     from .sections_qt import heading
     form.addRow(heading('Your own voices (from a recording)'))
     window.own_voice=PageComboBox();fill(window,chosen);form.addRow('Ship computer speaks with',window.own_voice)
     window.own_voice.currentIndexChanged.connect(lambda _:window.stop_speech())
+    window.own_voice_warnings=Switch('Say warnings in your own voice too (instead of the acted recordings)')
+    window.own_voice_warnings.setChecked(warnings);form.addRow(window.own_voice_warnings)
+    window.own_voice_warnings.toggled.connect(lambda _:window.stop_speech())
     for label,action,busy in ((f'Download voice copying (internet, about {pocket_setup.SIZE_MB} MB)',download,True),
                               (f'Record a new voice ({RECORD_SECONDS} seconds)',record,True),
                               ('Add a voice from a WAV file',from_file,False),
@@ -28,7 +32,7 @@ def build(window,form,chosen):
         if busy:window.buttons.append(button)
     form.addRow(WrappedNote('Nexus can copy a voice from a short recording and speak with it on this PC. Use only your own voice, '
                             'or one you have clear permission to use. It needs Natural voice (Kokoro) on. It has no emotion or speed '
-                            'setting and no recorded warnings; crew members keep their own voices. '
+                            'setting; warnings stay in the acted recordings unless you switch that above, and crew members keep their own voices. '
                             'Choose a voice, then Save settings to keep it.'))
 
 
