@@ -5,6 +5,12 @@ conversations. [`CLAUDE.md`](../CLAUDE.md) holds the rules; this file holds the 
 
 ## Where things stand
 
+- **Memory between sessions** (owner request 2026-12-22, branch claude/lasting-memory, no version bump, ships with the next build). `long_memory.py`:
+  explicit "remember that ..." facts plus the last goal, ship, purchases and confirmed ships, in `DATA/memory.json` through `safe_store`; dialog in
+  `long_memory_qt.py`. `SessionMemory.lasting` holds the store, so `conversation.kind` and `handle` both reach it. Nothing is inferred by the model.
+  Open mic: `clearly_meant` decides save or ask back, `known_item` / `one_ship` guard purchases and ships, and `wake_command` checks `saves` first so
+  uncertain speech never changes the file. `LongMemory.prompt` gives the model at most 170 of its 400 characters of notes. Open: how often
+  room talk triggers "Should I remember this", and whether a small model uses the notes well; tests use no microphone or model.
 - **0.9.17** is the build with PRs #84 to #86 and #88 to #93, merged together and tested as one. The owner approved merging finished work once
   every check passes (2026-12-22); big changes in direction still need a question first.
 - **One session plan (F040 to F042, F044; branch claude/run-plan, version set by the next release).** `run_plan.py`: `/run-plan` and "plan my next two hours"
@@ -407,6 +413,7 @@ with `GGML_VK_VISIBLE_DEVICES`. Settings > Hardware has the "AI on its own GPU" 
 | 84 | Interface and animation polish: gliding displays, compact header with a state mark, live display in glance view |
 | 88 | Left-out "no" and zero readings (air, fuel, boost, speed, vitals, lights, weapons) read as such when their block arrived |
 | 91 | Safe saving for key bindings, sticks, pronunciations, patch day, sync presets and StarStrings settings |
+| 95 | Memory between play sessions, with a list to change or delete |
 | 93 | How to fight one ship, from its record and the ship being flown |
 | 89 | One session plan: contracts, trade runs, travel time and refuel stops |
 | 86 | Stealth power says to switch stealth mode by hand when the ship lists no action |

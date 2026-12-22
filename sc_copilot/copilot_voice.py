@@ -185,7 +185,9 @@ def wake_command(text,warnings=(),*,catalog=(),bindings=None,memory=None):
     phrase=normalized(text)
     from .stop_talking import asked as stop_asked
     if stop_asked(text):return 'quiet'   # before every other reading: "stop" is never a game action
-    if view_request(text) is not None or mode_request(text) is not None:kind='view'
+    from .long_memory import saves,kind as memory_kind
+    if memory is not None and saves(text) and memory_kind(memory,text) is not None:kind='remember'   # first, so uncertain speech never changes the memory
+    elif view_request(text) is not None or mode_request(text) is not None:kind='view'
     elif (mfd:=mfd_kind(text)) is not None:kind='mfd' if mfd in ('save','clear') else 'mfd_help'
     elif topic(text) is not None:kind='status'
     elif (routed:=route(text)) is not None:kind='deal' if routed[0]=='deal' else 'shortcut'   # a deal is saved, so uncertain speech never adds one
