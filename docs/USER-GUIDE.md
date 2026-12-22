@@ -210,6 +210,25 @@ starting "Self-test:". A result you recorded yourself is never changed. The repo
 rules: no passphrase, tokens, paths, emails, user name, chat history or audio. Tested with fake Ollama, game and
 speech engines; not yet run on your PC.
 
+## Check answers
+
+**Diagnostics > Check answers** asks Nexus 41 common questions with known good answers (starter ships, ship facts, prices,
+best parts, missions or trade, refuel and clinic stops, events, base building, lore, how things work).
+
+1. **Records and routing, no AI model.** Every wording, typed and spoken, must be acted on, reach the same place, and hand
+   the model records that hold the right answer. Takes under a minute.
+2. **Your AI model.** Your selected Ollama model answers the questions that need one, one at a time. It takes a few minutes,
+   depending on the model. A reply is wrong when the known good answer is missing, it opens with filler, it says "the game",
+   or it names a ship that was not in its records. **Look** means it has a number the check could not find in the records.
+
+Press the button again to stop. The questions use your settings with private mode on: your chat history is not read, nothing
+is added to it, and no game action is sent. The report is saved as `reports/Nexus-answer-check-<date>-<time>.json` in the
+data folder, with a copy on your Desktop. It holds these fixed questions and the replies. A pass covers these questions, not
+every answer. Part 1 was run on real Alpha 4.10.3 records; part 2 has only been tested with a stand-in model.
+
+How-to answers come from short notes in `field_notes.py`, summarised from published guides up to Alpha 4.10 and read on
+21 December 2026. They need a review when a patch changes a system.
+
 ## StarStrings (community text pack)
 
 [StarStrings](https://github.com/MrKraken/StarStrings) by MrKraken is a community English `global.ini` that adds

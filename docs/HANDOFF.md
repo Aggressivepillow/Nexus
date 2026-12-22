@@ -76,6 +76,15 @@ with `GGML_VK_VISIBLE_DEVICES`. Settings > Hardware has the "AI on its own GPU" 
 
 ## Open work
 
+000. **Answer check (owner request 2026-12-21).** `answer_check.py` holds `CASES`, common questions with known good answers. Part 1
+    (`check_sources`, no model, also in CI on made-up records in `test_answer_check.py`) checks spoken acceptance, routing and the
+    records in the prompt; part 2 (`check_model`) grades the owner's model. `Quiet` keeps the player's rows read-only and hides
+    history. On the real 4.10.3 records 13 of 41 questions came out right before the fixes and 41 after. **Part 2 has not run on
+    the owner's PC**: ask for the `Nexus-answer-check-*.json` file and fix what it finds. When an answer is wrong in play, add a
+    `Case` first. New sources in `core.answer`: `ship_facts` (named ship), `part_pick` (best part, no model), `field_notes`
+    (how-to notes from guides up to 4.10, recheck after patches), `evidence.trim` (drops unrelated hits). Known gaps: no shop
+    list for "where can I buy armor", and nothing on signatures, radar or orgs.
+
 - Check new Operations search, seat event summary and larger text on the upper monitor in 0.9.2.
 
 - Retest P04 on 0.9.1 during long typed and spoken replies. Confirm final text arrives silently and the next

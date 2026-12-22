@@ -21,7 +21,7 @@ TOPICS=(
 )
 # Only short questions about the player's own ship or situation; not "what fuel does a Cutlass use".
 OWN=re.compile(r'\b(?:my|our|we|i|me|the ship|status|sitrep|eta|where am i|where are we)\b')
-GENERAL=re.compile(r'\b(?:best|which|compare|buy|recommend|price|cost|does a|do the|of a|for a)\b')
+GENERAL=re.compile(r'^(?:how (?:do|can|should|would) (?:i|we|you) (?!do(?:ing)?\b|look\b|stand\b)|how to |why )|\b(?:best|which|compare|buy|recommend|price|cost|does a|do the|of a|for a)\b')
 
 
 def topic(text):

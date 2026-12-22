@@ -13,12 +13,25 @@ CLASS=re.compile(r'[A-Za-z0-9_./-]{1,100}\Z')
 def number(value):
     return value if type(value) in (int,float) and math.isfinite(value) and value>=0 else None
 
-def ships(kb):
+def ships(kb,names=None):
+    """Every ship record, or only those with one of the given exact names."""
+    names=None if names is None else list(names)[:50]
+    where='' if names is None else ' AND name IN ('+','.join('?'*len(names))+')'
     with kb.connect() as db:
-        for (body,) in db.execute("SELECT body FROM records WHERE category='ships'"):
+        for (body,) in db.execute("SELECT body FROM records WHERE category='ships'"+where,names or ()):
             try:row=json.loads(body)
             except ValueError:continue
             if isinstance(row,dict) and isinstance(row.get('name'),str):yield row
+
+def standard(rows):
+    """The ordinary ship among records that share one display name: the Wiki lists showroom, Best in Show and event copies
+    of the Cutlass Black, Carrack, Polaris and others under the same name, and their class names extend the ordinary
+    one (DRAK_Cutlass_Black, DRAK_Cutlass_Black_BIS2950). None when there is no such record or the versions differ."""
+    names=[row.get('class_name') for row in rows]
+    if len({row.get('version') for row in rows})!=1 or not all(isinstance(n,str) and n for n in names):return None
+    base=min(names,key=len);folded=[n.casefold() for n in names]
+    if folded.count(base.casefold())!=1 or not all(n==base.casefold() or n.startswith(base.casefold()+'_') for n in folded):return None
+    return rows[names.index(base)]
 
 def by_class(kb,class_name):
     """The ship record whose class_name matches the telemetry class, ignoring display and showroom variants."""

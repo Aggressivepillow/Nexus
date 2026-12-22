@@ -1,0 +1,396 @@
+"""Answer check: common questions with known good answers, so a wrong answer is caught before the player sees it.
+
+Part 1 (`check_sources`) needs no model. Each question goes through the same routing, search and prompt code as a real one:
+is a spoken version acted on, do all its phrasings reach the same place, is the right record handed to the model, and does
+that record hold the known good answer. Part 2 (`check_model`) asks the player's own Ollama model the questions that need
+one and grades the reply: the known good answer is in it, it starts with the answer, it stays in-universe, and it names no
+ship that was not in its records (the Liberator starter-ship answer, play-test 2026-12-20).
+
+Known good numbers are read from the saved records when the check runs, so a patch does not break them. Nothing is written:
+the questions run on a private view of the database with an empty chat history. A pass means these questions came out
+right, not that every answer will.
+"""
+import json
+import re
+import sqlite3
+import time
+from contextlib import contextmanager
+from dataclasses import dataclass
+from .core import Knowledge,Ollama,answer
+from .gameplay import at,named
+from .ship_catalog import number
+
+FILLER=re.compile(r"^\W*(?:lovely|sure|certainly|of course|absolutely|great|good question|excellent|wonderful|fantastic|happy to|here you go|here's what|ah\b|oh\b|well\b|as an ai|i'd be)\b(?:\s+[\w']+){0,2}\s*[,.!:]",re.I)
+THE_GAME=re.compile(r"\b(?:the game|in[- ]game|in[- ]the[- ]game)\b",re.I)
+FOOTER=re.compile(r'\n\n(?:Knowledge freshness: |Retrieved sources:|Advisor results |Offline advisor \()')
+NOTICE=re.compile(r'\A(?:(?:Resource guard|Managed (?:model )?policy): [^\n]*\n)+')
+DOWN=re.compile(r'(?:Offline search results only|^Generation cancelled\.|No model configured)')
+STOPPED=re.compile(r'Ollama is not running|is not installed in Ollama')
+GOOD,BAD,LOOK,SKIP='pass','fail','look','skip'
+
+
+@dataclass(frozen=True)
+class Fact:
+    """A number from the ship's saved record, as a reply may write it."""
+    ship:str
+    path:tuple
+    def forms(self,kb):
+        try:value=number(at(named(kb,'ships',self.ship),*self.path))
+        except ValueError:return None
+        return None if value is None else tuple(dict.fromkeys((f'{value:,g}' if value<1e6 else f'{value:,.0f}',f'{value:,.0f}',f'{value:.0f}')))
+
+
+@dataclass(frozen=True)
+class Case:
+    id:str
+    group:str
+    asks:tuple            # the same question in several wordings; the first is typed, the last is how it is said aloud
+    route:str             # 'model', 'advisor' (answered from records without the model) or a co-pilot helper's name
+    evidence:tuple=()     # record names the model must be given
+    says:tuple=()         # every entry must be in the answer; an entry is a Fact, a phrase, or a tuple of phrases (any one)
+    never:tuple=()        # phrases that make the answer wrong
+    ship:object=None      # every recommended ship's record must satisfy this
+    needs:str=''          # name of a ship or article without which this question can't be checked
+
+
+# Replies that hold only game records. The others can mention the player's own events, bases or earnings, so reports leave them out.
+PUBLIC=('advisor','gun','contracts','refuel','service')
+
+
+def crew(row):return number(at(row,'crew','min'))
+
+
+def solo_hauler(row):return crew(row)==1 and bool(number(row.get('cargo_capacity'))) and row.get('is_spaceship') is True
+
+
+def cheap_start(row):return crew(row)==1 and row.get('is_spaceship') is True and (number(row.get('msrp')) or 0)<=100
+
+
+def role(*words):return lambda row:any(w in str(row.get('role')).casefold() for w in words)
+
+
+FIGHTER=role('fighter','interceptor');LIBERATOR=('Liberator','Retaliator','Reclaimer','Hull E')
+CASES=(
+ # Picking a ship
+ Case('starter-cargo','Choosing a ship',('what is a good starter ship for cargo','what\'s a good starter ship for hauling cargo?','good starter ship for cargo'),'model',ship=solo_hauler,never=LIBERATOR),
+ Case('first-ship','Choosing a ship',('which ship is good for beginners',"I'm new, what ship should I buy first?",'what ship should I buy first'),'model',ship=cheap_start,never=LIBERATOR),
+ Case('best-fighter','Choosing a ship',('what is the best fighter?',"what's the best fighter ship",'best fighter'),'model',ship=FIGHTER,never=LIBERATOR),
+ Case('light-fighter','Choosing a ship',("what's the best light fighter",'which is the best light fighter','best light fighter'),'model',ship=role('light fighter')),
+ Case('solo-mining','Choosing a ship',('what is the best solo mining ship','best solo mining ship'),'model',ship=lambda r:crew(r)==1 and role('mining')(r)),
+ Case('salvage-ship','Choosing a ship',('what is the best salvage ship',"what's the best ship for salvage"),'model',ship=role('salvage')),
+ Case('most-cargo','Choosing a ship',('what ship has the most cargo','which ship has the most cargo space'),'model',ship=lambda r:(number(r.get('cargo_capacity')) or 0)>=100),
+ # Facts about one ship
+ Case('c2-cargo','Ship facts',('how much cargo does a C2 Hercules hold','how much cargo can the C2 Hercules carry'),'model',('C2 Hercules Starlifter',),(Fact('C2 Hercules Starlifter',('cargo_capacity',)),)),
+ Case('gladius-speed','Ship facts',('how fast is the Gladius',"what's the top speed of the Gladius"),'model',('Gladius',),((Fact('Gladius',('speed','max')),Fact('Gladius',('speed','scm'))),)),
+ Case('cutlass-maker','Ship facts',('who makes the Cutlass Black','what company makes the Cutlass Black'),'model',('Cutlass Black',),('Drake',)),
+ Case('carrack-crew','Ship facts',("what's the crew size of the Carrack",'how many people crew a Carrack'),'model',('Carrack',),((Fact('Carrack',('crew','min')),Fact('Carrack',('crew','max'))),)),
+ Case('titan-starter','Ship facts',('is the Avenger Titan a good starter','is the Avenger Titan a good starter ship'),'model',('Avenger Titan',),('Titan',)),
+ # Prices and parts, straight from the records
+ Case('titan-price','Prices and parts',('how much does an Avenger Titan cost','how much is an Avenger Titan'),'advisor',says=('Avenger Titan','aUEC')),
+ Case('cutlass-buy','Prices and parts',('where can I buy a Cutlass Black','where do I buy a Cutlass Black'),'advisor',says=('Cutlass Black','aUEC')),
+ Case('best-shield','Prices and parts',("what's the best size 1 shield",'best size 1 shield'),'advisor',says=('size 1 shield','HP')),
+ Case('best-drive','Prices and parts',('what is the best quantum drive','best quantum drive'),'advisor',says=('quantum drive','Mm/s')),
+ Case('best-rifle','Prices and parts',("what's the best rifle",'best rifle'),'gun',says=('damage per second',)),
+ # Work
+ Case('missions-or-trade','Money and work',('should I run missions or trade?',"what's better for money, missions or trading?"),'work'),
+ Case('bounties','Money and work',('what bounty missions are there','show me bounty missions'),'contracts',says=('bounty',)),
+ Case('beginner-money','Money and work',('how do I make money fast','how can I make money as a beginner'),'model',('Making money as a beginner',),(('haul','deliver','mining','salvag','contract'),)),
+ # Services
+ Case('refuel','Stations and services',('where can I refuel near Hurston','where do I refuel near Hurston'),'refuel',says=('Hurston',)),
+ Case('repair','Stations and services',('where can I repair near Hurston','where can I repair my ship near Hurston'),'service',says=('Hurston',)),
+ Case('clinic','Stations and services',('nearest clinic to Hurston',"where's the nearest clinic to Hurston"),'service',says=('Hurston',)),
+ # Events and base building
+ Case('next-event','Events and bases',('what events are coming up',"when's the next event"),'events'),
+ Case('invictus','Events and bases',('when is Invictus?','when is Invictus'),'events',says=('Invictus','May')),
+ Case('base','Events and bases',('can I build a base?','is base building out yet','how does base building work'),'base',says=(("isn't",'not'),)),
+ # Lore
+ Case('lore-stanton','Lore',("what's the lore on Stanton",'what is the lore on Stanton','tell me the lore of Stanton'),'model',('Stanton System',),('Stanton',)),
+ Case('lore-vanduul','Lore',('who are the Vanduul','tell me about the Vanduul'),'model',('Vanduul',),(('hostile','alien','raid','species','war','attack'),),never=('Scythe',)),
+ Case('lore-uee',"Lore",('what is the UEE',"what's the history of the UEE"),'model',('United Empire of Earth',),(('Empire','human'),)),
+ Case('lore-pyro','Lore',('what is Pyro','tell me about Pyro'),'model',('Pyro System',),('Pyro',)),
+ Case('lorville','Lore',('where is Lorville',"where's Lorville"),'model',('Lorville',),('Hurston',)),
+ # How things work
+ Case('scm','How things work',('what does SCM mean','what is SCM mode'),'model',('Flight modes: SCM and NAV',),(('Space Combat','combat'),)),
+ Case('quantum','How things work',('how do I use quantum travel','how do I quantum travel'),'model',('Quantum travel',),('NAV',)),
+ Case('landing','How things work',('how do I land','how do I land at a station'),'model',('Taking off and landing',),(('landing services','traffic control','clearance','hangar','pad'),)),
+ Case('claim','How things work',('how do I claim my ship','how do I get my ship back'),'model',('Getting and claiming your ship',),(('ASOP','terminal'),)),
+ Case('mine','How things work',('how do I mine','how do I start mining'),'model',('Mining',),(('laser','green'),)),
+ Case('crimestat','How things work',('how do I get rid of a crimestat','how do I clear my crimestat'),'model',('CrimeStat and fines',),(('kiosk','fine','surrender'),)),
+ Case('beds','How things work',('what is a T1 med bed','what does a tier 1 med bed do'),'model',('Medical beds and respawning',),(('severe','all injur','any injur'),)),
+ Case('to-pyro','How things work',('how do I get to Pyro','how do I travel to Pyro'),'model',('Jump points and other systems',),('jump',)),
+ Case('missiles','How things work',('how do I dodge missiles','how do I dodge a missile'),'advisor',says=(('flare','decoy'),)),
+ # Nexus
+ Case('who','About Nexus',('who are you','what are you'),'advisor',says=('Nexus',)),
+)
+
+
+def no_changes(action,table,_column,database,_trigger):
+    """SQLite authorizer: rows of the player's own tables are read-only."""
+    writes=action in (sqlite3.SQLITE_INSERT,sqlite3.SQLITE_UPDATE,sqlite3.SQLITE_DELETE)
+    dropped=action in (sqlite3.SQLITE_DROP_TABLE,sqlite3.SQLITE_ALTER_TABLE)
+    return sqlite3.SQLITE_DENY if dropped or writes and database!='temp' and table!='sqlite_master' else sqlite3.SQLITE_OK
+
+
+class Quiet(Knowledge):
+    """The player's knowledge, with their settings but private mode on and an empty history that is thrown away.
+
+    Temporary tables hide the real ones for the length of a connection, and no row of the real ones can be
+    added, changed or removed. Helpers may still create their own empty table on first use, as any question does."""
+    def __init__(self,path,**settings):
+        self.path=Knowledge(path).path;self.settings={'private':'on',**settings}
+    @contextmanager
+    def connect(self):
+        with super().connect() as db:
+            saved=[]
+            if db.execute("SELECT 1 FROM main.sqlite_master WHERE type='table' AND name='preferences'").fetchone():
+                saved=db.execute('SELECT key,value FROM main.preferences').fetchall()
+            db.execute('CREATE TEMP TABLE preferences (key TEXT PRIMARY KEY, value TEXT NOT NULL)')
+            db.execute('CREATE TEMP TABLE history (id INTEGER PRIMARY KEY, question TEXT, answer TEXT)')
+            db.executemany('INSERT INTO temp.preferences VALUES (?,?)',{**dict(saved),**self.settings}.items());db.commit()
+            db.set_authorizer(no_changes)
+            yield db
+    def remember(self,question,reply,*,stamp=None):return True
+
+
+class Listener(Ollama):
+    """Keeps the prompt of the last request. With live=False no request is made."""
+    def __init__(self,model,performance,live):
+        super().__init__(model,performance);self.live=live;self.prompts=[]
+    def _chat(self,messages,cancel=None,progress=None,on_text=None):
+        self.prompts.append('\n'.join(str(m.get('content')) for m in messages))
+        return super()._chat(messages,cancel,progress,on_text) if self.live else 'stand-in reply'
+
+
+@dataclass
+class Trace:
+    route:str
+    reply:str
+    prompt:str=''
+    evidence:tuple=()     # (category, name)
+
+
+def heard(text):
+    """Would always-on listening act on this sentence, rather than treat it as talk in the room?"""
+    from .copilot_voice import wake_command
+    from .game_input_policy import background_allowed
+    return bool(wake_command(text) or background_allowed(text,(),assisted=False))
+
+
+def trace(kb,text,provider,*,spoken=False,cancel=None):
+    """Answer one question as the window does, with no telemetry, and say which path it took."""
+    from . import item_value
+    from .copilot_voice import route,status_answer
+    last=dict(item_value.LAST)
+    try:
+        routed=route(text,None)
+        if routed is not None and routed[0]!='ask':return Trace(routed[0],helper(kb,routed,spoken))
+        if routed is None:
+            status=status_answer(text,{},False,'telemetry not connected')
+            if status is not None:return Trace('status',status)
+        before=len(provider.prompts)
+        reply=answer(routed[1] if routed else text,kb,provider,spoken=spoken,cancel=cancel)
+        if len(provider.prompts)==before:return Trace('offline' if DOWN.search(reply) else 'advisor',reply)
+        prompt=provider.prompts[-1]
+        found=re.findall(r'^\[\d+\] \{"category":"((?:[^"\\]|\\.)*)","name":"((?:[^"\\]|\\.)*)"',prompt,re.M)
+        return Trace('model',reply,prompt,tuple((json.loads(f'"{c}"'),json.loads(f'"{n}"')) for c,n in found))
+    finally:item_value.LAST.clear();item_value.LAST.update(last)
+
+
+def helper(kb,routed,spoken):
+    """The co-pilot helpers Window.copilot_route calls, for the kinds the questions use."""
+    kind,asked=routed
+    if kind=='work':
+        from .work_ask import reply
+        return reply(kb,asked,{},[],spoken=spoken)
+    from . import base_plan,claim_ask,contract_ask,event_calendar,gun_ask,refuel_ask,service_ask,trade_ask
+    module={'refuel':refuel_ask,'service':service_ask,'claim':claim_ask,'contracts':contract_ask,'gun':gun_ask,'events':event_calendar,'base':base_plan,'trade':trade_ask}.get(kind)
+    return module.reply(kb,asked,{},spoken=spoken) if module is not None else ''
+
+
+def shown(reply):
+    """What the player reads or hears: no notices or source list, wording already made in-universe."""
+    from .immersion import in_universe
+    return in_universe(FOOTER.split(NOTICE.sub('',reply),maxsplit=1)[0]).strip()
+
+
+def options(kb,entry):
+    """The accepted wordings of one `says` entry; empty when its record is missing."""
+    out=[]
+    for item in entry if isinstance(entry,tuple) else (entry,):out+=(item.forms(kb) or ()) if isinstance(item,Fact) else (item,)
+    return tuple(out)
+
+
+def holds(text,wording):
+    if re.fullmatch(r'[\d.,]+',wording):return re.search(r'(?<![\d.,])'+re.escape(wording)+r'(?![\d]|[.,]\d)',text) is not None
+    return wording.casefold() in text.casefold()
+
+
+def wording(text):
+    """Problems with how a reply is put, whatever it says."""
+    from .immersion import LITERAL
+    out=[]
+    if not text:return ['The answer is empty.']
+    if FILLER.match(text):out.append('Starts with filler instead of the answer.')
+    if any(THE_GAME.search(part) and not LITERAL.search(part) for part in re.split(r'(?<=[.!?])\s+|\n+',text)):out.append('Says "the game".')
+    return out
+
+
+def content(kb,case,text):
+    """Problems with what a reply says, against the known good answer."""
+    out=[]
+    for entry in case.says:
+        accepted=options(kb,entry)
+        if accepted and not any(holds(text,w) for w in accepted):out.append('Missing the known good answer: '+' or '.join(accepted[:4])+'.')
+    out+=[f'Wrong answer: names {w}.' for w in case.never if re.search(r'\b'+re.escape(w)+r'\b',text,re.I)]
+    return out
+
+
+def unknown(kb,case):
+    """Why this question can't be checked on this database, or ''. """
+    from .ship_facts import ship_list
+    names=ship_list(kb)
+    if not names:return 'No ship records yet. Download knowledge first.'
+    if any(isinstance(item,Fact) and item.forms(kb) is None for entry in case.says for item in (entry if isinstance(entry,tuple) else (entry,))):return 'The record with the known good number is missing.'
+    if case.route=='model' and case.evidence and not any(name.startswith(prefix) for name in case.evidence for prefix in ('Flight','Quantum travel','Taking','Getting','Mining','CrimeStat','Medical','Jump','Making')):
+        with kb.connect() as db:
+            for name in case.evidence:
+                if not db.execute('SELECT 1 FROM records WHERE name=? LIMIT 1',(name,)).fetchone():return f'No saved record for {name}.'
+    return ''
+
+
+def result(case,part,status,problems=(),question='',reply='',**extra):
+    return {'id':case.id,'group':case.group,'part':part,'status':status,'question':question,'problems':list(problems),'reply':reply,**extra}
+
+
+def check_source(kb,case):
+    """Part 1 for one question."""
+    why=unknown(kb,case)
+    if why:return result(case,'records',SKIP,[why],case.asks[0])
+    from .immersion import PROMPT
+    problems=[];first=None
+    for ask in case.asks:
+        if not heard(ask):problems.append(f'Said aloud, "{ask}" is ignored.')
+        got=trace(kb,ask,Listener('stand-in','light',False));first=first or got
+        say=f'"{ask}": '
+        if got.route!=case.route:problems.append(say+f'went to {got.route}, expected {case.route}.');continue
+        if got.route!='model':
+            text=shown(got.reply);problems+=[say+p for p in wording(text)+content(kb,case,text)];continue
+        names=[name for _,name in got.evidence]
+        problems+=[say+f'the model is not given {name}.' for name in case.evidence if name not in names]
+        if case.ship is not None:
+            if not names or any(category!='ships' for category,_ in got.evidence):problems.append(say+'the model is not given ship records.')
+            for category,name in got.evidence:
+                if category=='ships' and not case.ship(named(kb,'ships',name)):problems.append(say+f'offers the {name}, which does not fit the question.')
+        # The answer has to be in what the model is given, or it can only guess.
+        excerpts='\n'.join(re.findall(r'^\[\d+\] \{.*$',got.prompt,re.M))
+        problems+=[say+'its records do not hold the known good answer: '+' or '.join(w[:4])+'.' for w in (options(kb,e) for e in case.says) if w and not any(holds(excerpts,x) for x in w)]
+        if PROMPT not in got.prompt:problems.append(say+'the in-universe rule is missing from the prompt.')
+    return result(case,'records',BAD if problems else GOOD,problems,case.asks[0],shown(first.reply)[:600] if first.route in PUBLIC else '')
+
+
+def strangers(kb,text,given):
+    """Ships the reply names that appear nowhere in what the model was given."""
+    from .ship_facts import ship_list
+    out=[];rest=text
+    for name in sorted((n for n in ship_list(kb) if len(n)>=4),key=len,reverse=True):
+        pattern=r'(?<![\w-])'+re.escape(re.sub(r'^(?:MISC|Argo) ','',name))+r'(?![\w-])'
+        if not re.search(pattern,rest):continue
+        rest=re.sub(pattern,' ',rest)
+        if re.sub(r'^(?:MISC|Argo) ','',name).casefold() not in given.casefold():out.append(name)
+    return out
+
+
+def loose_numbers(text,given):
+    """Numbers of three or more digits in the reply that its records don't hold. Rounding is allowed for."""
+    plain=lambda s:s.replace(',','')
+    known=[float(n) for n in re.findall(r'\d+(?:\.\d+)?',plain(given))]
+    return [n for n in dict.fromkeys(re.findall(r'(?<![\w.])\d[\d,]{2,}(?:\.\d+)?(?!\w)',text)) if len(plain(n))>=3 and not any(abs(float(plain(n))-k)<=k*.01 for k in known)]
+
+
+def check_reply(kb,case,question,got):
+    """Grade one model reply. 'look' means a person should read it: the check can't prove it wrong."""
+    text=shown(got.reply);given=got.prompt+'\n'+question
+    problems=wording(text)+content(kb,case,text)
+    problems+=[f'Names the {name}, which is not in the records it was given.' for name in strangers(kb,text,given)]
+    if case.ship is not None and not any(re.sub(r'^(?:MISC|Argo) ','',name).casefold() in text.casefold() for category,name in got.evidence if category=='ships'):
+        problems.append('Recommends none of the ships in its records.')
+    loose=[] if problems else loose_numbers(text,given)
+    if loose:return result(case,'model',LOOK,['Number not in its records: '+', '.join(loose[:4])+'.'],question,text[:1200])
+    return result(case,'model',BAD if problems else GOOD,problems,question,text[:1200])
+
+
+def check_sources(path,*,progress=None,cancel=None,cases=CASES):
+    """Part 1. Runs on the default settings, so the result does not depend on this PC's load."""
+    kb=Quiet(path,performance='light',adaptive='off',gpu_guard='off',workload='manual',tools='off',semantic='off',vector='off',persona='balanced',callsign='',home='')
+    out=[]
+    for case in cases:
+        if cancel is not None and cancel.is_set():break
+        out.append(guarded(case,'records',lambda:check_source(kb,case)))
+        if progress is not None and out[-1]['status']==BAD:progress(line(out[-1]))
+    return out
+
+
+def check_model(path,model,*,progress=None,cancel=None,cases=CASES,provider=None):
+    """Part 2: ask the player's own model, worded as it would be spoken."""
+    from .intelligence import preferences
+    kb=Quiet(path);out=[];profile=preferences(kb)
+    provider=provider or Listener(model,profile.get('performance') if profile.get('performance') not in (None,'','offline') else 'light',True)
+    asked=[case for case in cases if case.route=='model']
+    for i,case in enumerate(asked,1):
+        if cancel is not None and cancel.is_set():break
+        question=case.asks[-1]
+        def ask():
+            why=unknown(kb,case)
+            if why:return result(case,'model',SKIP,[why],question)
+            started=time.monotonic();got=trace(kb,question,provider,spoken=True,cancel=cancel)
+            if DOWN.search(got.reply) or got.route!='model':
+                return result(case,'model',SKIP,[got.reply.split('Offline search results')[0].strip()[:200] or 'The model gave no answer.'],question)
+            return {**check_reply(kb,case,question,got),'seconds':round(time.monotonic()-started,1)}
+        entry=guarded(case,'model',ask)
+        if cancel is not None and cancel.is_set():break
+        out.append(entry)
+        if progress is not None:progress(f'{i} of {len(asked)}  '+line(entry))
+        if STOPPED.search(' '.join(entry['problems'])) and entry['status']==SKIP:break   # the rest would say the same
+    return out
+
+
+def guarded(case,part,run):
+    """One broken question must not end the check."""
+    try:return run()
+    except Exception as exc:return result(case,part,BAD,[f'The check itself failed ({type(exc).__name__}).'],case.asks[0])
+
+
+def line(entry):
+    text=f'{entry["status"].upper()}  {entry["question"]}'
+    return text+''.join('\n      '+p for p in entry['problems'][:6])
+
+
+def summary(results):
+    """The result for the Diagnostics pane."""
+    out=[]
+    for part,title in (('records','Records and routing (no AI model)'),('model','Your AI model\'s answers')):
+        rows=[r for r in results if r['part']==part]
+        if not rows:continue
+        count={s:sum(r['status']==s for r in rows) for s in (GOOD,BAD,LOOK,SKIP)}
+        out.append(f'{title}: {count[GOOD]} right, {count[BAD]} wrong'+(f', {count[LOOK]} worth a look' if count[LOOK] else '')+(f', {count[SKIP]} not checked' if count[SKIP] else '')+'.')
+        out+=['  '+line(r)+(f'\n      Answer: {r["reply"][:300]}' if part=='model' and r['reply'] else '') for r in rows if r['status']!=GOOD]
+    return '\n'.join(out) or 'No questions were checked.'
+
+
+def report(results,*,model='',secrets=()):
+    """The file to share: the fixed questions, the grades and the replies, scrubbed like a bug report."""
+    from .bug_report import scrub
+    from .release import VERSION
+    clean=lambda text,limit:scrub(text,secrets,limit)
+    return {'kind':'nexus-answer-check','version':VERSION,'model':clean(model,80),'made':time.strftime('%Y-%m-%d %H:%M',time.localtime()),
+            'results':[{**r,'question':clean(r['question'],200),'problems':[clean(p,300) for p in r['problems'][:12]],'reply':clean(r['reply'],1200)} for r in results]}
+
+
+def render(value,secrets=()):
+    body=json.dumps(value,indent=2,ensure_ascii=False)
+    if any(s and (s in body or json.dumps(s)[1:-1] in body) for s in secrets):raise ValueError('The report still held private text; nothing was saved.')
+    return body
+
+
+def default_name():
+    return time.strftime('Nexus-answer-check-%Y%m%d-%H%M%S.json',time.localtime())

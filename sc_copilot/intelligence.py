@@ -121,6 +121,9 @@ def route_question(kb, question, profile):
     from .combat_coach import reply as coach_reply   # owner request 2026-12-21: dogfighting basics in plain words
     coached=coach_reply(question)
     if coached is not None:return coached
+    from .part_pick import reply as best_part   # "best size 3 shield", "best quantum drive for my Cutlass Black"
+    part=best_part(kb,question,profile)
+    if part is not None:return part
     if q in ('show my mission board','show mission board','list my missions','my active missions'): cmd='/mission-board'
     elif q in ('show my progress','show mission progress','how am i progressing?'): cmd='/progress'
     elif q in ('audit knowledge','check knowledge quality','show knowledge audit'): cmd='/knowledge-audit'
@@ -206,4 +209,5 @@ def route_question(kb, question, profile):
                 if m: cmd='/missions '+m[1].strip()
     if not cmd: return None
     # Never route network requests, state changes or arbitrary commands from natural language.
-    return f'Offline advisor ({cmd}):\n'+command(kb,cmd)
+    # The answer comes first; where it came from follows it.
+    return command(kb,cmd)+f'\n\nOffline advisor ({cmd})'
