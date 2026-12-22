@@ -65,6 +65,8 @@ def project(frame):
     values.update(project_situation(frame,present))
     from .live_displays import project as project_displays
     values.update(project_displays(frame,present))
+    from .ship_state import project as project_ship_state
+    values.update(project_ship_state(frame,present))   # readings for direct questions only (one 'ship_state' key)
     from .combat_coach import project as project_coach
     values.update(project_coach(frame,present))
     return values

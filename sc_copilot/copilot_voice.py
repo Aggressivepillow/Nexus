@@ -25,6 +25,11 @@ GENERAL=re.compile(r'^(?:how (?:do|can|should|would) (?:i|we|you) (?!do(?:ing)?\
 
 
 def topic(text):
+    from .ship_state import asks
+    return known_topic(text) or ('ship_state' if asks(text) else None)
+
+
+def known_topic(text):
     from .telemetry_preflight import kind
     checked=kind(text)   # pre-flight check and door/gear/lights questions (telemetry_preflight)
     if checked is not None:return checked
@@ -43,6 +48,9 @@ def pct(values,key):
 
 def status_answer(text,values,fresh,status='disconnected'):
     """Short spoken answer, or None when text isn't a question about the player's own live state."""
+    from .ship_state import answer as state_answer
+    direct=state_answer(text,values,fresh,status)   # "is my landing gear up?": yes or no first
+    if direct is not None:return direct
     name=topic(text)
     if name is None:return None
     if name in ('preflight','doors','gear','lights'):
@@ -166,6 +174,7 @@ def wake_command(text,warnings=(),*,catalog=(),bindings=None,memory=None):
     if not isinstance(text,str) or not normalized(text) or len(text)>240:return None
     from .game_actions import parse as action_parse,CONFIRM_PHRASES,CANCEL_PHRASES
     from .action_intent import instruction
+    from .ship_state import short_phrase
     from .timed_reminders import parse as reminder_parse
     from .mfd_layouts import kind as mfd_kind
     from .glance import view_request
@@ -179,6 +188,7 @@ def wake_command(text,warnings=(),*,catalog=(),bindings=None,memory=None):
     elif (routed:=route(text)) is not None:kind='deal' if routed[0]=='deal' else 'shortcut'   # a deal is saved, so uncertain speech never adds one
     elif phrase in CONFIRM_PHRASES or phrase in CANCEL_PHRASES:kind='confirm'
     elif action_parse(text,catalog or (),bindings or {}) is not None:kind='action'
+    elif short_phrase(text) is not None:kind='offer'   # "gear up": says the state and offers the change, so not for uncertain speech
     elif reminder_parse(text) is not None:kind='reminder'
     elif instruction(text) is not None:kind='instruction'
     else:

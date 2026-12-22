@@ -161,6 +161,8 @@ def parse(text,catalog,bindings):
     if phrase in CONFIRM_PHRASES:return 'confirm',None
     if phrase in CANCEL_PHRASES:return 'cancel',None
     if phrase in ('/actions','list game actions'):return 'list',None
+    from .ship_state import asks
+    if asks(text):return None   # "landing gear up?" asks; only "landing gear up" is the bound command
     by_name={a.name:a for a in catalog}
     if phrase.startswith('/action '):
         match=HOLD.fullmatch(phrase[8:].strip())

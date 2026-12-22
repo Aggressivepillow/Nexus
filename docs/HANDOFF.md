@@ -17,6 +17,12 @@ conversations. [`CLAUDE.md`](../CLAUDE.md) holds the rules; this file holds the 
   zero out of its frames, and the reader took that for "unknown", so `landed` was never false and `terrain_watch` never ran
   in flight. `flight_fields.DEFINITE` (landed, power systems), a shield level of 0 and a countermeasure amount of 0 are now read as such when their block
   arrived; a missing block stays unknown. Build new telemetry tests from real frames (`RealFrameTests`), not dictionaries. Not yet flown.
+- **Ship-state questions (owner request 2026-12-22, PR #83, for 0.9.15).** `ship_state.py` answers "is my landing gear up?", "are my doors
+  locked?", speed, power, mode and similar from telemetry, yes or no first, without the model. `Window.ship_question` runs first in `ask` and
+  `submit_background_voice`, and `ship_state.asks` makes both action matchers refuse a question (`NeverAnActionTests` holds the question and command
+  pairs; add one for every new wording). Spoken "gear up" and "gear up?" look alike, since the question mark is Whisper's guess: `short_reply`
+  says the state and offers the change, and only "yes" sends it. Filled-in false and zero readings sit under the separate `ship_state` key so alerts and
+  displays are unchanged. Tested with synthetic frames in the official format; not yet with the live game or a microphone.
 - **Security and reliability review** (branch claude/security-reliability, no version bump, ships with the next build). Fixed:
   damaged or locked files overwritten with defaults, reminders lost on a failed save, a removed operation or refinery job
   cancelling another reminder, telemetry ending silently after 4 hours or one bad frame, "Confirmation received." when nothing
@@ -356,3 +362,4 @@ with `GGML_VK_VISIBLE_DEVICES`. Settings > Hardware has the "AI on its own GPU" 
 | 80 | Stealth and signature answers from ship records and live power states |
 | 81 | Answer check: 43 common questions with known good answers, and fixes for the wrong ones |
 | 82 | 0.9.15 "stop talking" while Nexus speaks, and a notice with a start button when Ollama is off |
+| 83 | Ship-state questions answered from live telemetry; a question can never set off an action |

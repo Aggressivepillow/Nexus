@@ -255,3 +255,6 @@ Version 0.9.0 (PRs 35-64): About / self-test report shows 0.9.0; run the guided 
 0.9.14: Ask "how stealthy is my ship?" and "what is EM signature?" in a ship: plain words, the loudest system named, and typed numbers close to the HUD's.
 0.9.14: Run Diagnostics > Check answers with the usual local model and send the Nexus-answer-check file from the Desktop.
 0.9.14: Start Nexus twice (the second copy must refuse), then close and reopen it: settings, bindings and reminders are still there.
+0.9.15: In co-pilot mode ask for a long answer and say "stop talking" while Nexus speaks: it goes quiet within about a second, and a later warning still speaks.
+0.9.15: Quit Ollama and wait a minute: a line and one spoken sentence say the local AI is off, and Start Ollama brings it back.
+0.9.15: In a ship ask "is my landing gear up?" and "are my doors locked?": answers match the ship and nothing moves; say "gear up" with the gear down: Nexus asks first, and "yes" raises it.

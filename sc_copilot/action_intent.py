@@ -18,7 +18,7 @@ VERBS={'turn on':'on','switch on':'on','power on':'on','power up':'on','turn off
        'retract':'retract','raise':'retract','stow':'retract','activate':'on','enable':'on','engage':'on',
        'deactivate':'off','disable':'off','disengage':'off','start':'on','stop':'off',
        'cycle':'toggle','reset':'reset','request':'request','ping':'toggle','spool':'on','switch to':'toggle','switch back to':'toggle','go to':'toggle','go back to':'toggle'}
-QUESTION=re.compile(r'\b(?:how|what|why|when|where|which|who|should|is|are|does|do i|can i)\b')
+QUESTION=re.compile(r'\b(?:how|what|why|when|where|which|who|should|is|are|am|was|were|does|did|has|have|do (?:i|we)|can i)\b')
 # Player words -> action id tokens. Ids come from the game at runtime, so this only widens the vocabulary.
 SYNONYMS={'light':{'light','lights','headlight','headlights'},'lights':{'light','lights','headlight','headlights'},
           'headlights':{'light','lights','headlight','headlights'},'gear':{'landing','gear','landing_system'},
@@ -69,7 +69,8 @@ def instruction(text):
     phrase=normalized(text)
     if not phrase or len(phrase)>120 or phrase.startswith('/'):return None
     phrase=POLITE.sub('',phrase,count=1)
-    if QUESTION.match(phrase):return None
+    from .ship_state import asks
+    if QUESTION.match(phrase) or asks(text):return None
     if phrase in SHORTCUTS:return SHORTCUTS[phrase]
     if explicit(phrase) is not None:return 'on',phrase.split()
     # "put all the power into shields", "max shields": a power-distribution request, if the game lists one.
