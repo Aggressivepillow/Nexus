@@ -72,6 +72,8 @@ for conversation (no paid AI API), and deterministic offline advisors that work 
   saved Wiki ship records and which systems telemetry reports as on; not live signature readings or detection distances.
 - **Station services, claims, contracts and FPS weapons:** "nearest clinic", "nearest repair station", "how long is the claim on my
   Carrack?", "what racing contracts are there?", "best sniper rifle". From saved Wiki records; not live availability.
+- **Day and night:** tell Nexus once "the sun is setting at Lorville" and it can answer "is it night at Lorville?" or "when is
+  sunrise?" for the places it knows on that planet or moon in Stanton. It never guesses before a sighting. Not tried in the game yet.
 - **Event calendar:** "what events are coming up?", "when is Invictus?", "XenoThreat contracts". Dates are the usual ones from past
   years until you save CIG's real dates with `/event-set`. Nexus cannot see which events are on.
 - **Trading with other players:** say "I sold a P4-AR to a player for 12k" to keep a record, `/deals` for totals, `/transfer-plan`

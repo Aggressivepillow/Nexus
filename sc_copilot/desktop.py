@@ -2037,6 +2037,11 @@ class Window(QWidget):
             module={'service':service_ask,'claim':claim_ask,'contracts':contract_ask,'gun':gun_ask,'signature':signature_ask}[routed[0]]
             try:return 'reply',module.reply(self.kb,routed[1],values if fresh else {},spoken=origin=='voice')
             except (sqlite3.Error,OSError,ValueError,TypeError) as exc:return 'reply',f'I could not read the saved records ({type(exc).__name__}).'
+        if routed is not None and routed[0] in ('sun','sighting'):
+            from .local_time import reply as sun_reply
+            if routed[0]=='sighting' and self.private_conversation.isChecked():return 'reply','Private mode is on, so I did not save when you saw the sun.'
+            try:return 'reply',sun_reply(self.kb,routed[1],values if fresh else {},spoken=origin=='voice',path=DATA/'sun_sightings.json')
+            except (OSError,ValueError,TypeError) as exc:return 'reply',f'I could not read or save your sunrise and sunset sightings ({type(exc).__name__}).'
         if routed is not None and routed[0] in ('market','deal','events','org','base'):
             import sqlite3
             from . import base_plan,event_calendar,org_play,player_market

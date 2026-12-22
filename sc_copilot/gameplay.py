@@ -186,6 +186,9 @@ def command(kb, question):
             from .engineering import decode
             if len(args) not in (3,4):raise ValueError('Use /craft-plan version | item | batches | optional inventory JSON.')
             return plan(kb,*args[:3],decode(args[3]) if len(args)==4 else [])
+        if verb=='/local-time':
+            from .local_time import command as sun_command
+            return sun_command(kb,question)
         if verb=='/blueprint':
             from .blueprint_knowledge import report
             if len(args) not in (1,2):raise ValueError('Use /blueprint crafted item name, or /blueprint exact-version | crafted item name.')

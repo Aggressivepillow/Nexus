@@ -120,7 +120,7 @@ def night_kind(text):
 
 
 def route(text,values=None):
-    """('ask', slash command) | ('reply', text) | ('recap', None) | ('night', kind) | ('trade', trade_ask.parse result) | ('refuel', refuel_ask.parse result) | ('work', work_ask.parse result) | ('service'|'claim'|'contracts'|'gun'|'signature'|'fight', parse result of that *_ask module) | ('market'|'events'|'org'|'base', parse result of that module) | ('deal', player_market.parse result, which saves a record) | None. values: latest fresh telemetry, used for rumor location."""
+    """('ask', slash command) | ('reply', text) | ('recap', None) | ('night', kind) | ('trade', trade_ask.parse result) | ('refuel', refuel_ask.parse result) | ('work', work_ask.parse result) | ('service'|'claim'|'contracts'|'gun'|'signature'|'fight'|'sun'|'sighting', parse result of that *_ask module) | ('market'|'events'|'org'|'base', parse result of that module) | ('deal', player_market.parse result, which saves a record) | None. values: latest fresh telemetry, used for rumor location."""
     phrase=normalized(text)
     if not phrase or len(phrase)>120:return None
     from . import base_plan,event_calendar,org_play,player_market
@@ -142,6 +142,9 @@ def route(text,values=None):
     for name,module in (('service',service_ask),('claim',claim_ask),('contracts',contract_ask),('gun',gun_ask),('signature',signature_ask)):   # saved Wiki records, read-only
         asked=module.parse(text)
         if asked is not None:return name,asked
+    from .local_time import parse as sun_question
+    sun=sun_question(text)
+    if sun is not None:return ('sighting' if sun['what'].startswith('saw ') else 'sun'),sun   # "is it night at Lorville?"; a reported sunset is saved (local_time)
     from .fight_ask import parse as fight_question
     fight=fight_question(text)
     if fight is not None:return 'fight',fight   # "how do I fight a Gladius?": ship records; the reply is None when no ship is named (fight_ask)
@@ -190,7 +193,7 @@ def wake_command(text,warnings=(),*,catalog=(),bindings=None,memory=None):
     elif view_request(text) is not None or mode_request(text) is not None:kind='view'
     elif (mfd:=mfd_kind(text)) is not None:kind='mfd' if mfd in ('save','clear') else 'mfd_help'
     elif topic(text) is not None:kind='status'
-    elif (routed:=route(text)) is not None:kind='deal' if routed[0]=='deal' else 'shortcut'   # a deal is saved, so uncertain speech never adds one
+    elif (routed:=route(text)) is not None:kind='deal' if routed[0] in ('deal','sighting') else 'shortcut'   # these are saved, so uncertain speech never adds one
     elif phrase in CONFIRM_PHRASES or phrase in CANCEL_PHRASES:kind='confirm'
     elif action_parse(text,catalog or (),bindings or {}) is not None:kind='action'
     elif short_phrase(text) is not None:kind='offer'   # "gear up": says the state and offers the change, so not for uncertain speech

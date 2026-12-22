@@ -1079,6 +1079,20 @@ time from the ship record. Since Alpha 4.8 you can no longer pay to shorten a cl
 full time, and getting your insured loadout back costs aUEC with a shorter wait. Nexus does not know that price, so it does not
 quote one (0.9.5 still quoted the old fee). The game's own terminal decides.
 
+## Day and night
+
+Ask **is it night at Lorville?**, **what's the local time at Area18?**, **when is sunrise at New Babbage?** or **how long is a day
+on Daymar?** With telemetry connected, **is it night here?** works too.
+
+The first time, Nexus says it doesn't know yet. When you next see the sun touch the horizon, say **the sun is setting at Lorville**
+(or **rising**). From then on it works out day and night for every place it knows on the same planet or moon. Each planet and moon
+needs its own sighting. This is because updates move the sun, and no openly licensed source says where it stands now. If you
+report another sunrise or sunset later, Nexus tells you how far off it was and uses the new one.
+
+Answers are good to about 5 minutes if you report the moment well; mountains and buildings near you hide the sun earlier. After 14
+days Nexus warns that the sighting is old. It covers 16 planets and moons in Stanton. Pyro, Nyx and space stations are not
+covered. Sightings are kept in `sun_sightings.json` on your PC, and private mode saves none. `/local-time Lorville` gives the same answer.
+
 ## Contracts by activity
 
 Ask **what racing contracts are there?**, **any medical missions in Stanton?** or **what missions are there for boarding?**
