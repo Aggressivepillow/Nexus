@@ -312,6 +312,12 @@ class Window(QWidget):
         header=QLabel('NEXUS     ·     LOCAL OPERATIONS'); header.setStyleSheet('font-size:22px; font-weight:bold; color:#c6b1e4;'); layout.addWidget(header)
         self.subtitle=QLabel('Unofficial fan project • Read-only game integration • Local AI');layout.addWidget(self.subtitle)
         self.status = QLabel(self.context); self.status.setWordWrap(True); layout.addWidget(self.status)
+        # Shown only while Ollama is off (ollama_watch.py).
+        self.ollama_banner=QWidget();ollama_row=QHBoxLayout(self.ollama_banner);ollama_row.setContentsMargins(0,0,0,0)
+        self.ollama_note=QLabel('');self.ollama_note.setWordWrap(True);self.ollama_note.setTextFormat(Qt.TextFormat.PlainText);self.ollama_note.setStyleSheet('font-weight:bold; color:#f0c674;');ollama_row.addWidget(self.ollama_note,1)
+        self.ollama_start=QPushButton('Start Ollama');self.ollama_start.clicked.connect(lambda:self.start_ollama());ollama_row.addWidget(self.ollama_start)
+        self.ollama_banner.setVisible(False);layout.addWidget(self.ollama_banner)
+        self.ollama_watch=None;self.ollama_unsaid=False;self.ollama_timer=QTimer(self);self.ollama_timer.setInterval(2000);self.ollama_timer.timeout.connect(self.ollama_tick)
         # Second-monitor glance strip: alert banner plus fixed large tiles (glance.py / glance_qt.py).
         from .glance_qt import GlanceStrip
         self.glance=GlanceStrip();layout.addWidget(self.glance)
@@ -4273,6 +4279,35 @@ class Window(QWidget):
         try:
             if self.kokoro_enabled.isChecked() and self.kokoro_playback() is not None:self.kokoro.warm()
         except Exception as exc:self.voice_status.setText('Kokoro voice unavailable: '+type(exc).__name__)
+    def watch_ollama(self):
+        """Launch: check now and then whether the local AI answers, and say so when it does not."""
+        from .ollama_watch import Watch
+        if not self.closing:self.ollama_watch=Watch(time.monotonic());self.ollama_timer.start()
+    def ollama_tick(self):
+        if self.closing or self.ollama_watch is None:return
+        from .ollama_watch import app_path,MESSAGE,MISSING,SPOKEN
+        wanted=bool(self.model.text().strip()) and self.performance.currentText()!='offline'
+        change=self.ollama_watch.tick(time.monotonic(),wanted)
+        if change=='off':
+            found=app_path() is not None
+            self.ollama_note.setText(MESSAGE+('' if found else MISSING));self.ollama_start.setText('Start Ollama');self.ollama_start.setEnabled(True)
+            self.ollama_start.setVisible(found);self.ollama_banner.setVisible(True);self.output.appendPlainText(self.ollama_note.text());self.ollama_unsaid=True
+        elif change=='on':
+            self.ollama_banner.setVisible(False);self.ollama_unsaid=False
+            if wanted:self.output.appendPlainText('The local AI is answering again.');self.warm_model()
+        if self.ollama_unsaid and self.can_speak_notice():
+            self.ollama_unsaid=False;self.speak(SPOKEN if app_path() is not None else SPOKEN.split(' Press ')[0])
+    def start_ollama(self):
+        """The player pressed Start Ollama."""
+        from .ollama_watch import start,MISSING
+        try:start()
+        except OSError as exc:self.ollama_note.setText('Ollama could not be started ('+type(exc).__name__+').'+MISSING);return
+        self.ollama_note.setText('Starting Ollama. This message goes away when it answers.');self.ollama_start.setEnabled(False);self.ollama_unsaid=False
+        QTimer.singleShot(30000,self.ollama_start_again)
+    def ollama_start_again(self):
+        if self.closing or not self.ollama_watch.off or self.ollama_start.isEnabled():return
+        from .ollama_watch import MISSING
+        self.ollama_note.setText('Ollama still does not answer.'+MISSING);self.ollama_start.setEnabled(True)
     def warm_model(self):
         """Co-pilot start with the AI on its own GPU: load the model now and keep it loaded, so the first answer skips the load."""
         profile=preferences(self.kb);model=self.model.text().strip()
@@ -5093,7 +5128,7 @@ class Window(QWidget):
             self.setEnabled(False)
             for timer in (self.transition_timer,self.resource_timer,self.integrity_timer,self.delta_timer,
                           self.acquisition_timer,self.knowledge_sync_timer,self.release_timer,self.market_timer,self.trade_alert_timer,self.price_alert_timer,
-                          self.reminder_timer,self.patch_timer,self.live_timer,self.terrain_timer,self.timed_reminder_timer):
+                          self.reminder_timer,self.patch_timer,self.live_timer,self.ollama_timer,self.terrain_timer,self.timed_reminder_timer):
                 timer.stop()
             self.pending_delta=None;self.pending_acquisition=None;self.acquisition_repeat=0
             self.market_schedule=None;self.market_cursor=0
@@ -5160,7 +5195,7 @@ def main():
         except OSError:pass
     # Loopback-only check of Ollama and the selected model; prints guidance only if something is missing.
     QTimer.singleShot(1500,lambda:window.setup_local_ai(quiet=True))
-    QTimer.singleShot(4000,window.start_copilot_on_launch)
+    QTimer.singleShot(4000,window.start_copilot_on_launch);window.watch_ollama()
     QTimer.singleShot(2500,window.auto_whisper)
     QTimer.singleShot(3000,window.auto_knowledge)
     QTimer.singleShot(5000,window.start_telemetry_on_launch)
