@@ -52,19 +52,13 @@ class DesktopTests(unittest.TestCase):
             for index in (1,5,6,7):
                 self.assertIsInstance(w.tabs.widget(index),QScrollArea)
                 self.assertTrue(w.tabs.widget(index).widgetResizable())
-            self.assertEqual([w.settings_sections.tabText(i) for i in range(w.settings_sections.count())],['General','Local AI','Hardware','Voice','Advanced','Commands'])
+            self.assertEqual([w.settings_sections.tabText(i) for i in range(w.settings_sections.count())],['Character','Voice','Listening','Alerts','Memory','Local AI','Hardware','Display','Commands','Advanced'])
             for i in range(w.settings_sections.count()):
                 self.assertIsInstance(w.settings_sections.widget(i),QScrollArea)
                 self.assertTrue(w.settings_sections.widget(i).widgetResizable())
             for i in range(w.settings_sections.count()):
                 area=w.settings_sections.widget(i)
-                self.assertIsInstance(area,desktop.SettingsColumns)
-                self.assertEqual(len(area.forms),2)
-                self.assertTrue(all(form.rowCount()>0 for form in area.forms))
-                area.update_columns(2400)
-                self.assertEqual(area.columns.direction(),QBoxLayout.Direction.LeftToRight)
-                area.update_columns(600)
-                self.assertEqual(area.columns.direction(),QBoxLayout.Direction.TopToBottom)
+                self.assertTrue(area.cards);self.assertTrue(all(card.rows for card in area.cards))
             self.assertIs(w.save_settings_button.parentWidget(),w.tabs.widget(2))
             self.assertEqual(w.diagnostics_splitter.count(),2)
             self.assertIs(w.diagnostics_splitter.widget(0),w.diagnostics_log)

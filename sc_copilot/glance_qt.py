@@ -91,6 +91,10 @@ class GlanceStrip(QFrame):
         self.large=bool(large)
         if self.current is not None:self.show_readout(self.current)
 
+    def fold(self,on):
+        """Hide the tiles and keep the banner."""
+        for tile in (*self.slots,self.lights):tile.setVisible(not on)
+
     def set_scale(self,scale):
         """The user's glance-view size step (glance.SCALES)."""
         self.scale=scale

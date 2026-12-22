@@ -1,4 +1,4 @@
-"""Settings > General > What Nexus remembers: see, change, add and delete it. Logic in long_memory.py."""
+"""Settings > Memory > What Nexus remembers: see, change, add and delete it. Logic in long_memory.py."""
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QAbstractItemView,QCheckBox,QDialog,QHBoxLayout,QHeaderView,QLabel,QLineEdit,QMessageBox,QPushButton,QTableWidget,QTableWidgetItem,QVBoxLayout
 from .long_memory import KINDS,MAX_TEXT,LIMITS,_SECRET,day,tidy

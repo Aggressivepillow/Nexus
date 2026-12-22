@@ -4,7 +4,7 @@ import time
 from contextlib import contextmanager
 import threading
 import sqlite3
-from PySide6.QtCore import QObject, QThread, Signal, Slot, QTimer, QProcess, Qt, QSettings, QUrl
+from PySide6.QtCore import QRect,QObject, QThread, Signal, Slot, QTimer, QProcess, Qt, QSettings, QUrl
 from PySide6.QtGui import QShortcut, QKeySequence, QTextCursor, QDesktopServices
 from PySide6.QtWidgets import (QApplication,QWidget,QVBoxLayout,QHBoxLayout,QBoxLayout,QGridLayout,QPlainTextEdit,QLineEdit,QPushButton,QLabel,QFileDialog,QInputDialog,QCheckBox,QTabWidget,QComboBox,QSpinBox,QFormLayout,QSystemTrayIcon,QMenu,QStyle,QMessageBox,QScrollArea,QTableWidget,QTableWidgetItem,QHeaderView,QSplitter,QSizePolicy,QProgressBar,QGroupBox)
 from .wheel_guard import PageComboBox, PageIntegerSpinBox, ClickTabWidget
@@ -100,7 +100,9 @@ class WrappedNote(QLabel):
         self.fit_height()
     def fit_height(self):
         width=max(1,self.width())
-        height=max(self.fontMetrics().lineSpacing()*2+8,self.heightForWidth(width))
+        # Measured from the words: heightForWidth never goes below an earlier, taller minimum, which left gaps after widening.
+        words=self.fontMetrics().boundingRect(QRect(0,0,width,100000),int(Qt.TextFlag.TextWordWrap),self.text()).height()
+        height=max(self.fontMetrics().lineSpacing()*2+8,words+10)
         if self.minimumHeight()!=height:self.setMinimumHeight(height)
     def resizeEvent(self,event):
         super().resizeEvent(event)
@@ -123,32 +125,6 @@ class SpareRoom(QWidget):
         item=self.layout().itemAt(0)
         if item:item.widget().setVisible(self.height()>=item.widget().minimumSizeHint().height())
     def resizeEvent(self,event):super().resizeEvent(event);self.fit()
-
-class SettingsColumns(QScrollArea):
-    """Two logical stacks on wide screens, one vertical stack on narrow screens."""
-    def __init__(self):
-        super().__init__()
-        self.setWidgetResizable(True)
-        page=QWidget();outer=QVBoxLayout(page)
-        panel=QWidget();panel.setMaximumWidth(1600)
-        self.columns=QBoxLayout(QBoxLayout.Direction.LeftToRight,panel)
-        self.forms=[]
-        for _ in range(2):
-            stack=QWidget();form=QFormLayout(stack)
-            form.setRowWrapPolicy(QFormLayout.RowWrapPolicy.WrapAllRows)
-            form.setFieldGrowthPolicy(QFormLayout.FieldGrowthPolicy.AllNonFixedFieldsGrow)
-            self.columns.addWidget(stack,1,Qt.AlignmentFlag.AlignTop)
-            self.forms.append(form)
-        outer.addWidget(panel,0,Qt.AlignmentFlag.AlignHCenter);outer.addStretch()
-        self.setWidget(page)
-    def update_columns(self,width):
-        # Use logical pixels and current font size rather than physical monitor resolution.
-        threshold=max(950,min(1600,self.fontMetrics().averageCharWidth()*145))
-        direction=QBoxLayout.Direction.LeftToRight if width>=threshold else QBoxLayout.Direction.TopToBottom
-        if self.columns.direction()!=direction:self.columns.setDirection(direction)
-    def resizeEvent(self,event):
-        super().resizeEvent(event)
-        self.update_columns(self.viewport().width())
 
 class ResponsiveActions(QWidget):
     """Pair adjacent action buttons on wide pages; keep other controls full width."""
@@ -328,7 +304,8 @@ class Window(QWidget):
         self.timer = QTimer(self); self.timer.setSingleShot(True); self.timer.timeout.connect(self.finish_recording)
         self.hold_timer=QTimer(self); self.hold_timer.setInterval(40); self.hold_timer.timeout.connect(self.check_global_hold)
         from .theme import stylesheet
-        self.base_style=stylesheet(13)
+        from .settings_qt import style as settings_style
+        self.base_style=stylesheet(13)+settings_style()
         self.setStyleSheet(self.base_style)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(12,8,12,8);layout.setSpacing(7)
@@ -548,11 +525,21 @@ class Window(QWidget):
         button(ol,'Daily briefing',lambda:self.run_command('/daily-briefing'))
         ol.finish()
         settings_tab=QWidget();tabs.addTab(settings_tab,'Settings');settings_layout=QVBoxLayout(settings_tab)
-        self.settings_sections=ClickTabWidget();settings_layout.addWidget(self.settings_sections,1)
-        def section(title):
-            area=SettingsColumns();self.settings_sections.addTab(area,title)
-            return area.forms
-        general_form,general_right=section('General');ai_form,ai_right=section('Local AI');hardware_form,hardware_right=section('Hardware');voice_form,voice_right=section('Voice');advanced_form,advanced_right=section('Advanced')
+        settings_layout.setContentsMargins(0,0,0,0);settings_layout.setSpacing(0)
+        from .settings_qt import SettingsPages,Switch
+        self.settings_sections=SettingsPages();settings_layout.addWidget(self.settings_sections,1)
+        character_form,voice_form,listening_form,alerts_form,memory_form,ai_form,hardware_form,display_form,commands_form,advanced_form=(
+            self.settings_sections.addPage(title,summary) for title,summary in (
+                ('Character','Who Nexus is, what it calls you and how much it says.'),
+                ('Voice','How Nexus and the traffic controller sound.'),
+                ('Listening','Your microphone, and when Nexus listens to you.'),
+                ('Alerts','What Nexus says on its own, and what it may do in the game when you ask.'),
+                ('Memory','What Nexus keeps between sessions. All of it stays on this PC.'),
+                ('Local AI','The language model that writes answers on this PC.'),
+                ('Hardware','Which graphics card, memory and processor the AI may use.'),
+                ('Display','Text size.'),
+                ('Commands','Your own list of keys for voice phrases. For practice only: nothing is sent to the game.'),
+                ('Advanced','Piper voices, search and resource protection. Most people can leave these alone.')))
         form=ai_form
         form.addRow(heading('Model setup'))
         self.model=QLineEdit(settings['model']);self.model.setMaxLength(128);form.addRow('Ollama model',self.model)
@@ -570,13 +557,13 @@ class Window(QWidget):
         form.addRow(review_models);self.buttons.append(review_models)
         form.addRow(WrappedNote('Estimate memory and compare gameplay/desktop recommendations against your draft hardware settings. Read-only; no model is loaded.'))
         model_help=QPushButton('Copy model setup command'); model_help.clicked.connect(lambda:self.copy_model_setup()); form.addRow(model_help)
-        form=voice_form
+        form=listening_form
         form.addRow(heading('Speech recognition'))
         self.whisper_path=QLineEdit(settings['whisper_path']); form.addRow('Local Whisper folder',self.whisper_path)
         pick=QPushButton('Browse model folder'); pick.clicked.connect(self.select_model); form.addRow(pick)
         fetch_whisper=QPushButton('Download Whisper model (internet)');fetch_whisper.clicked.connect(self.download_whisper);form.addRow(fetch_whisper);self.buttons.append(fetch_whisper)
         form.addRow(WrappedNote('Downloads an English faster-whisper model from Hugging Face (Systran) into the Nexus data folder and selects it. Runs on the CPU, so it uses no GPU memory.'))
-        self.whisper_auto=QCheckBox('Download base.en automatically when Nexus opens and no Whisper folder is set (internet)');self.whisper_auto.setChecked(settings['whisper_auto_download']);form.addRow(self.whisper_auto)
+        self.whisper_auto=Switch('Download base.en automatically when Nexus opens and no Whisper folder is set (internet)');self.whisper_auto.setChecked(settings['whisper_auto_download']);form.addRow(self.whisper_auto)
         form.addRow(heading('Microphone and listening'))
         self.mic=PageComboBox(); self.mic.addItem('System default',None); form.addRow('Microphone',self.mic)
         refresh=QPushButton('Refresh microphones'); refresh.clicked.connect(self.refresh_mics); form.addRow(refresh)
@@ -585,47 +572,47 @@ class Window(QWidget):
         for value,label in LISTEN_MODES.items():self.listen_mode.addItem(label,value)
         self.listen_mode.setCurrentIndex(max(0,self.listen_mode.findData(listen_mode(settings['listen_mode']))))
         self.listen_mode.setToolTip('Co-pilot mode: "Always listening" acts on commands and questions without a wake word; other talk is ignored. Audio is never saved.')
-        self.voice_stop=QCheckBox('Stop Nexus by voice: say "stop talking" while it speaks (always listening only; a headset works best)');self.voice_stop.setChecked(settings['voice_stop']);form.addRow('',self.voice_stop)
+        self.voice_stop=Switch('Stop Nexus by voice: say "stop talking" while it speaks (always listening only; a headset works best)');self.voice_stop.setChecked(settings['voice_stop']);form.addRow('',self.voice_stop)
         self.voice_stop.toggled.connect(lambda on:self.remember_choice('voice_stop',on))
         self.listen_mode.currentIndexChanged.connect(lambda _:self.stop_wake() if self.wake_listening_only() else None)
         form.addRow('Co-pilot listening',self.listen_mode)
         self.wake_phrase=QLineEdit(settings['wake_phrase']); form.addRow('Wake phrase (when wake phrase first)',self.wake_phrase)
+        self.endpoint_ms=PageIntegerSpinBox();self.endpoint_ms.setRange(0,2000);self.endpoint_ms.setSingleStep(100);self.endpoint_ms.setValue(settings['endpoint_ms'])
+        self.endpoint_ms.setSuffix(' ms');self.endpoint_ms.setSpecialValueText('Off (always 8 s)');form.addRow('Stop listening after a pause of',self.endpoint_ms)
         form.addRow(heading('Hotkeys and background listening'))
-        self.hotkey_enabled=QCheckBox('Global recording hotkey (session only)'); self.hotkey_enabled.toggled.connect(self.set_global_hotkey); form.addRow(self.hotkey_enabled)
-        self.global_hold=QCheckBox('Hold F9 instead of toggling'); form.addRow(self.global_hold)
-        self.tray_voice=QCheckBox('Allow background voice questions using global hotkey (session only)');form.addRow(self.tray_voice)
+        self.hotkey_enabled=Switch('Global recording hotkey (session only)'); self.hotkey_enabled.toggled.connect(self.set_global_hotkey); form.addRow(self.hotkey_enabled)
+        self.global_hold=Switch('Hold F9 instead of toggling'); form.addRow(self.global_hold)
+        self.tray_voice=Switch('Allow background voice questions using global hotkey (session only)');form.addRow(self.tray_voice)
         self.tray_voice.toggled.connect(self.configure_tray_voice)
-        self.tray_wake=QCheckBox('Allow wake-word conversation in tray (session only)');form.addRow(self.tray_wake)
+        self.tray_wake=Switch('Allow wake-word conversation in tray (session only)');form.addRow(self.tray_wake)
         self.tray_wake.toggled.connect(self.configure_tray_wake)
-        self.followup_voice=QCheckBox('Listen for one follow-up after a spoken answer (session only)');form.addRow(self.followup_voice)
+        self.followup_voice=Switch('Listen for one follow-up after a spoken answer (session only)');form.addRow(self.followup_voice)
         self.followup_voice.toggled.connect(self.configure_followup_voice)
         self.followup_pending=False;self.followup_expires=0;self.followup_generation=0;self.followup_playback=None;self.followup_question=None;self.followup_capture_question=None
         self.background_capture=False;self.background_pending=None;self.background_wake_deadline=0;self.background_origin=None
-        command_left,command_right=section('Commands')
         self.voice_command_keys={}
         from .game_input_policy import GROUPS
-        for index,(group,phrases) in enumerate(GROUPS.items()):
-            target=command_left if index==0 else command_right
-            target.addRow(heading(group))
+        for group,phrases in GROUPS.items():
+            commands_form.addRow(heading(group))
             for phrase in phrases:
-                field=QLineEdit(settings['voice_command_keys'].get(phrase,''));field.setMaxLength(40);field.setPlaceholderText('e.g. SHIFT+N (preview only)');self.voice_command_keys[phrase]=field;target.addRow(phrase,field)
-        command_left.addRow(heading('Practice'))
-        command_left.addRow(WrappedNote('No game input backend is installed. Configure your own keybinds and use Save settings to retain them. One key or modifier chord only, no sequences.'))
+                field=QLineEdit(settings['voice_command_keys'].get(phrase,''));field.setMaxLength(40);field.setPlaceholderText('e.g. SHIFT+N (preview only)');self.voice_command_keys[phrase]=field;commands_form.addRow(phrase,field)
+        commands_form.addRow(heading('Practice'))
+        commands_form.addRow(WrappedNote('No game input backend is installed. Configure your own keybinds and use Save settings to retain them. One key or modifier chord only, no sequences.'))
         self.command_practice=QLineEdit();self.command_practice.setMaxLength(200);self.command_practice.setPlaceholderText('Type an exact command phrase')
-        command_left.addRow('Recognition practice',self.command_practice)
-        practice_button=QPushButton('Preview command');practice_button.clicked.connect(self.practice_voice_command);command_left.addRow(practice_button)
-        self.command_practice_result=WrappedNote('Preview only; no input is sent.');command_left.addRow(self.command_practice_result)
-        form=voice_right
+        commands_form.addRow('Recognition practice',self.command_practice)
+        practice_button=QPushButton('Preview command');practice_button.clicked.connect(self.practice_voice_command);commands_form.addRow(practice_button)
+        self.command_practice_result=WrappedNote('Preview only; no input is sent.');commands_form.addRow(self.command_practice_result)
+        form=voice_form
         form.addRow(heading('Voice and volume'))
         self.voice=QLineEdit(settings['voice']); self.voice.setPlaceholderText('Blank = Windows default'); form.addRow('Installed Windows voice',self.voice)
         form=advanced_form
         form.addRow(heading('Piper setup'))
-        self.neural_enabled=QCheckBox('Enable trusted local Piper executable (session only)'); form.addRow(self.neural_enabled)
+        self.neural_enabled=Switch('Enable trusted local Piper executable (session only)'); form.addRow(self.neural_enabled)
         self.neural_enabled.toggled.connect(lambda _:self.stop_speech())
         self.piper_executable=QLineEdit(settings['piper_executable']); self.piper_executable.setReadOnly(True); form.addRow('Piper executable',self.piper_executable)
         piper_pick=QPushButton('Choose trusted piper.exe'); piper_pick.clicked.connect(self.select_piper); form.addRow(piper_pick)
         self.piper_model=QLineEdit(settings['piper_model']); form.addRow('Default neural .onnx voice',self.piper_model)
-        form=advanced_right
+        form=advanced_form
         form.addRow(heading('Piper voices'))
         self.piper_personas={}
         for name in PERSONAS:
@@ -633,12 +620,12 @@ class Window(QWidget):
         form.addRow(heading('Audio output'))
         self.audio_output=PageComboBox(); self.audio_output.addItem('System default',None); form.addRow('Neural audio output',self.audio_output)
         refresh_audio=QPushButton('Refresh output devices'); refresh_audio.clicked.connect(self.refresh_outputs); form.addRow(refresh_audio)
-        form=voice_right
+        form=voice_form
         self.rate=PageIntegerSpinBox(); self.rate.setRange(-10,10); self.rate.setValue(settings['rate']); form.addRow('Speech speed',self.rate)
         self.volume=PageIntegerSpinBox(); self.volume.setRange(0,100); self.volume.setValue(settings['volume']); form.addRow('Volume',self.volume)
         from .kokoro_voice import VOICES as KOKORO_VOICES
         form.addRow(heading('Kokoro and radio effects'))
-        self.kokoro_enabled=QCheckBox('Natural voice: Kokoro (runs on this PC, recommended)');self.kokoro_enabled.setChecked(settings['kokoro_enabled']);form.addRow(self.kokoro_enabled)
+        self.kokoro_enabled=Switch('Natural voice: Kokoro (runs on this PC, recommended)');self.kokoro_enabled.setChecked(settings['kokoro_enabled']);form.addRow(self.kokoro_enabled)
         self.kokoro_enabled.toggled.connect(lambda _:self.stop_speech())
         self.kokoro_voice=PageComboBox()
         for key,label in KOKORO_VOICES.items():self.kokoro_voice.addItem(label,key)
@@ -656,7 +643,7 @@ class Window(QWidget):
         for key,(label,_) in EXPRESSION.items():self.voice_expression.addItem(label,key)
         self.voice_expression.setCurrentIndex(max(0,self.voice_expression.findData(settings['voice_expression'])));form.addRow('Emotion (Kokoro voice)',self.voice_expression)
         self.voice_expression.currentIndexChanged.connect(lambda _:self.stop_speech())
-        self.voice_clips=QCheckBox('Acted voice for warnings (recorded; Nexus voices only)');self.voice_clips.setChecked(settings['voice_clips']);form.addRow(self.voice_clips)
+        self.voice_clips=Switch('Acted voice for warnings (recorded; Nexus voices only)');self.voice_clips.setChecked(settings['voice_clips']);form.addRow(self.voice_clips)
         self.voice_clips.toggled.connect(lambda _:self.stop_speech())
         kokoro_warn=QPushButton('Test an urgent warning');kokoro_warn.clicked.connect(lambda:self.speak('Hull 6 percent. Get out of there.',mood='urgent'));form.addRow(kokoro_warn)
         from .kokoro_setup import SIZE_MB as KOKORO_MB
@@ -664,11 +651,10 @@ class Window(QWidget):
         kokoro_try=QPushButton('Test Kokoro voice');kokoro_try.clicked.connect(lambda:self.speak('Nexus online. Quantum drive is spooled and the route is plotted.'));form.addRow(kokoro_try)
         pronounce=QPushButton('Pronunciations (fix how names are said)');pronounce.clicked.connect(self.edit_pronunciations);form.addRow(pronounce)
         form.addRow(WrappedNote('Kokoro speaks each sentence as soon as the AI writes it. Without its files Nexus uses Piper (if enabled) or the Windows voice.'))
+        form=alerts_form
         form.addRow(heading('Replies and alerts'))
-        self.endpoint_ms=PageIntegerSpinBox();self.endpoint_ms.setRange(0,2000);self.endpoint_ms.setSingleStep(100);self.endpoint_ms.setValue(settings['endpoint_ms'])
-        self.endpoint_ms.setSuffix(' ms');self.endpoint_ms.setSpecialValueText('Off (always 8 s)');form.addRow('Stop listening after a pause of',self.endpoint_ms)
-        self.speak_replies=QCheckBox('Speak AI/advisor replies'); self.speak_replies.setChecked(settings['speak_replies']); form.addRow(self.speak_replies)
-        self.speak_alerts=QCheckBox('Speak advisory alerts (30s cooldown)'); self.speak_alerts.setChecked(settings['speak_alerts']); form.addRow(self.speak_alerts)
+        self.speak_replies=Switch('Speak AI/advisor replies'); self.speak_replies.setChecked(settings['speak_replies']); form.addRow(self.speak_replies)
+        self.speak_alerts=Switch('Speak advisory alerts (30s cooldown)'); self.speak_alerts.setChecked(settings['speak_alerts']); form.addRow(self.speak_alerts)
         self.proactive_level=PageComboBox()
         for label,value in (('Off','off'),('Quiet: arrival and safety only','quiet'),('Normal','normal'),('Chatty: adds departure checks','chatty')):self.proactive_level.addItem(label,value)
         self.proactive_level.setCurrentIndex(max(0,self.proactive_level.findData(settings['proactive_level'])))
@@ -681,8 +667,9 @@ class Window(QWidget):
         self.action_confirm.setCurrentIndex(max(0,self.action_confirm.findData(settings['action_confirm'])))
         form.addRow(heading('Actions and startup'))
         form.addRow('Game actions from voice or chat',self.action_confirm)
-        self.copilot_on_launch=QCheckBox('Start co-pilot mode when Nexus opens (listens for voice commands)');self.copilot_on_launch.setChecked(settings['copilot_on_launch']);form.addRow(self.copilot_on_launch)
-        self.tray_alerts=QCheckBox('Allow spoken local reminders in tray (session only)');form.addRow(self.tray_alerts)
+        self.copilot_on_launch=Switch('Start co-pilot mode when Nexus opens (listens for voice commands)');self.copilot_on_launch.setChecked(settings['copilot_on_launch']);form.addRow(self.copilot_on_launch)
+        self.tray_alerts=Switch('Allow spoken local reminders in tray (session only)');form.addRow(self.tray_alerts)
+        form=voice_form
         form.addRow(heading('Voice tests'))
         diagnostic=QPushButton('Check voice configuration (no recording or playback)');diagnostic.clicked.connect(self.check_voice_configuration);form.addRow(diagnostic);self.buttons.append(diagnostic)
         test=QPushButton('Test voice'); test.clicked.connect(self.personality_sample); form.addRow(test)
@@ -690,7 +677,7 @@ class Window(QWidget):
         gunner_sample=QPushButton('Crew demo — gunner (military voice)'); gunner_sample.clicked.connect(lambda:self.speak('Gunner: Station check complete in this demo.',persona='military')); form.addRow(gunner_sample)
         dialogue=QPushButton('Play sequential pilot / gunner demo'); dialogue.clicked.connect(self.start_dialogue); form.addRow(dialogue)
         crew_brief=QPushButton('Speak recorded crew readiness briefing'); crew_brief.clicked.connect(self.start_crew_briefing); form.addRow(crew_brief)
-        form=general_form
+        form=character_form
         form.addRow(heading('Personality and pilot profile'))
         profile=preferences(self.kb)
         from .personality_packs import PACKS,chosen
@@ -715,23 +702,23 @@ class Window(QWidget):
             field=PageComboBox();field.addItems(['low','medium','high']);field.setCurrentText(profile.get(key,'medium'))
             self.verbosity_fields[key]=field;form.addRow(title,field)
         self.verbosity_note=WrappedNote('Written verbosity guides conversational AI within its performance budget.\nSpoken replies: Low 400, Medium 1200, High 2000 characters. Full reports stay in text. Alerts are unchanged.');form.addRow(self.verbosity_note)
-        form=ai_right
+        form=memory_form
         form.addRow(heading('Advisors and memory'))
-        self.model_tools=QCheckBox('Allow up to 3 read-only advisors'); self.model_tools.setChecked(profile.get('tools')=='on'); form.addRow(self.model_tools)
-        self.older_memory=QCheckBox('Retrieve relevant older local conversations'); self.older_memory.setChecked(profile.get('memory')=='on'); form.addRow(self.older_memory)
-        form=general_right
+        self.model_tools=Switch('Allow up to 3 read-only advisors'); self.model_tools.setChecked(profile.get('tools')=='on'); form.addRow(self.model_tools)
+        self.older_memory=Switch('Retrieve relevant older local conversations'); self.older_memory.setChecked(profile.get('memory')=='on'); form.addRow(self.older_memory)
+        form=memory_form
         form.addRow(heading('Privacy'))
-        self.private_conversation=QCheckBox('Private mode (no history or retrieval)');self.private_conversation.setChecked(profile.get('private')=='on');form.addRow(self.private_conversation)
+        self.private_conversation=Switch('Private mode (no history or retrieval)');self.private_conversation.setChecked(profile.get('private')=='on');form.addRow(self.private_conversation)
         self.memory_button=QPushButton('What Nexus remembers');self.memory_button.setToolTip('See, change or delete what Nexus keeps between sessions. It stays on this PC.');self.memory_button.clicked.connect(self.show_memory);form.addRow(self.memory_button)
         form=advanced_form
         form.addRow(heading('Search and resource protection'))
         self.advanced_preferences={}
         for key,caption in [('semantic','Local semantic reranking (Balanced/Quality)'),('vector','Persistent vector search (Quality)'),('adaptive','Adaptive RAM and CPU protection'),('gpu_guard','Sample NVIDIA GPU pressure (adaptive)')]:
-            field=QCheckBox(caption);field.setChecked(profile.get(key)=='on');form.addRow(field);self.advanced_preferences[key]=field
+            field=Switch(caption);field.setChecked(profile.get(key)=='on');form.addRow(field);self.advanced_preferences[key]=field
         form=ai_form
         form.addRow(heading('Performance'))
         self.performance=PageComboBox(); self.performance.addItems(['light','balanced','quality','deep','offline']); self.performance.setCurrentText(profile.get('performance','light')); form.addRow('Performance ceiling / manual mode',self.performance)
-        form=ai_right
+        form=ai_form
         form.addRow(heading('Generation limits'))
         from .inference_settings import OPTIONS,values
         saved_inference=values(profile);self.inference_fields={}
@@ -752,16 +739,16 @@ class Window(QWidget):
         form.addRow(heading('Workload and memory'))
         from .model_policy import DEFAULTS as policy_defaults
         self.workload=PageComboBox();self.workload.addItems(['manual','gameplay','desktop']);self.workload.setCurrentText(profile.get('workload','manual'));form.addRow('Model selection policy',self.workload)
-        self.dedicated_gpu=QCheckBox('AI runs on its own GPU (not the one the game uses)');self.dedicated_gpu.setChecked(ai_own_gpu(profile));form.addRow(self.dedicated_gpu)
+        self.dedicated_gpu=Switch('AI runs on its own GPU (not the one the game uses)');self.dedicated_gpu.setChecked(ai_own_gpu(profile));form.addRow(self.dedicated_gpu)
         form.addRow(WrappedNote('Keeps the model loaded between questions, and RAM/CPU protection no longer downgrades it while you play. Pin Ollama to that GPU first (see Set up local AI). Choose the light/balanced/quality profile under Local AI > Performance ceiling / manual mode.'))
         self.resource_fields={}
         for key,caption,lo,hi in [('ram_reserve','Reserve available RAM (GiB)',2,128),('vram_total','Selected GPU nominal VRAM (GiB)',1,128),('vram_reserve','Reserve GPU memory (GiB)',0,96),('cpu_threads','Managed inference CPU threads',1,32),('gpu_layers','GPU layers (-1 automatic, 0 CPU only)',-1,128)]:
             field=PageIntegerSpinBox();field.setRange(lo,hi);field.setValue(int(profile.get(key,policy_defaults[key])));form.addRow(caption,field);self.resource_fields[key]=field
-        form=hardware_right
+        form=hardware_form
         form.addRow(heading('GPU selection'))
         self.gpu_adapter=QLineEdit(profile.get('gpu_adapter',''));self.gpu_adapter.setMaxLength(64);form.addRow('WDDM adapter LUID (recheck after reboot)',self.gpu_adapter)
-        self.hybrid=QCheckBox('Allow CPU/hybrid in desktop mode');self.hybrid.setChecked(profile.get('hybrid')=='on');form.addRow(self.hybrid)
-        self.gpu_bound=QCheckBox('Ollama adapter independently verified');self.gpu_bound.setChecked(profile.get('gpu_bound')=='on');self.gpu_bound.setToolTip('Confirm only after independently verifying server-side Ollama device selection.');form.addRow(self.gpu_bound)
+        self.hybrid=Switch('Allow CPU/hybrid in desktop mode');self.hybrid.setChecked(profile.get('hybrid')=='on');form.addRow(self.hybrid)
+        self.gpu_bound=Switch('Ollama adapter independently verified');self.gpu_bound.setChecked(profile.get('gpu_bound')=='on');self.gpu_bound.setToolTip('Confirm only after independently verifying server-side Ollama device selection.');form.addRow(self.gpu_bound)
         self.gpu_adapter.textChanged.connect(lambda _:self.gpu_bound.setChecked(False))
         self.hardware_sample=None;self.hardware_sample_time=''
         self.gpu_picker=PageComboBox();self.gpu_picker.addItem('Refresh GPU inventory first',None)
@@ -777,7 +764,7 @@ class Window(QWidget):
         probe_gpu=QPushButton('Probe selected model allocation (outside gameplay)');probe_gpu.clicked.connect(lambda:self.probe_gpu_allocation(from_settings=True))
         form.addRow(probe_gpu);self.buttons.append(probe_gpu)
         form.addRow(heading('Resource monitor'))
-        self.hardware_monitor=QCheckBox('Monitor resources every 30 seconds (session only)')
+        self.hardware_monitor=Switch('Monitor resources every 30 seconds (session only)')
         form.addRow(self.hardware_monitor)
         self.hardware_monitor_status=WrappedNote('Resource monitor disabled.');form.addRow(self.hardware_monitor_status)
         self.hardware_sample_note=WrappedNote('No resource sample yet. Refresh hardware readings.');form.addRow(self.hardware_sample_note)
@@ -793,15 +780,15 @@ class Window(QWidget):
         self.hybrid.toggled.connect(self.update_hardware_view)
         for field in self.resource_fields.values():field.valueChanged.connect(self.update_hardware_view)
         self.update_hardware_view()
-        form=general_right
+        form=display_form
         form.addRow(heading('Display and text size'))
         form.addRow(WrappedNote('Standalone companion: no in-game overlay or injected game inputs.'))
         self.ui_font_size=PageIntegerSpinBox();self.ui_font_size.setRange(13,22);self.ui_font_size.setValue(settings['ui_font_size']);form.addRow('Interface text size (px)',self.ui_font_size)
         self.ui_font_size.valueChanged.connect(self.apply_ui_font)
         self.apply_ui_font(self.ui_font_size.value())
-        form=voice_right
+        form=voice_form
         settings_note=WrappedNote('Windows speech uses the default device; optional neural speech supports selected output. Ctrl+Enter toggles recording within this app.');form.addRow(settings_note)
-        settings_footer=QHBoxLayout();settings_layout.addLayout(settings_footer)
+        settings_footer=QHBoxLayout();settings_footer.setContentsMargins(14,9,4,2);settings_layout.addLayout(settings_footer)
         self.settings_status=footer_note=QLabel('Save applies all sections.');footer_note.setWordWrap(True);settings_footer.addWidget(footer_note,1)
         self.save_settings_button=QPushButton('Save settings');self.save_settings_button.setProperty('primary',True);self.save_settings_button.clicked.connect(self.save_settings);settings_footer.addWidget(self.save_settings_button)
         diagnostics_page=QWidget();tabs.addTab(diagnostics_page,'Diagnostics');self.diagnostics_page=diagnostics_page
@@ -1086,6 +1073,7 @@ class Window(QWidget):
         button(tl,'Cancel training recording',self.cancel_voice_training,False)
         self.training_result=BoundedOutput();self.training_result.setReadOnly(True);tl.addWidget(self.training_result)
         self.tabs=tabs
+        tabs.currentChanged.connect(lambda _:self.fold_glance());self.settings_tab=settings_tab
         self.tray=None
         if QSystemTrayIcon.isSystemTrayAvailable():
             self.tray=QSystemTrayIcon(self.style().standardIcon(QStyle.StandardPixmap.SP_ComputerIcon),self)
@@ -2064,7 +2052,7 @@ class Window(QWidget):
         boxes=(self.speak_replies,self.speak_alerts,self.tray_wake,self.followup_voice)
         if on:
             if self.copilot_saved is None and not getattr(self,'copilot_auto',False) and QMessageBox.question(self,'Turn on co-pilot mode?',
-                'Co-pilot mode listens for commands (always, or after your wake phrase: Settings > Voice), speaks replies and alerts, and keeps listening '
+                'Co-pilot mode listens for commands (always, or after your wake phrase: Settings > Listening), speaks replies and alerts, and keeps listening '
                 'until you turn it off. Audio is not saved. Game actions you ask for run at once; self-destruct, eject and jettison always need "confirm action". Continue?')!=QMessageBox.StandardButton.Yes:
                 self.copilot_button.blockSignals(True);self.copilot_button.setChecked(False);self.copilot_button.blockSignals(False)
                 if getattr(self,'copilot_tray_action',None) is not None:self.copilot_tray_action.setChecked(False)
@@ -2076,7 +2064,7 @@ class Window(QWidget):
             finally:self.copilot_enabling=False
             self.copilot_timer.start();self.copilot_tick()
             self.warm_voice();self.warm_model()
-            missing=[] if self.whisper_path.text().strip() else ['select a Whisper model folder in Settings > Voice for voice commands']
+            missing=[] if self.whisper_path.text().strip() else ['select a Whisper model folder in Settings > Listening for voice commands']
             if self.tray is None:missing.append('the system tray is unavailable, so only typed questions work')
             self.output.appendPlainText('Co-pilot mode on. Try: "status report", "how is my fuel", "where am I", "turn on the lights", '
                                         '"what should I do next", "tell me a rumor", "session recap".'+(' To finish setup: '+'; '.join(missing)+'.' if missing else ''))
@@ -2093,7 +2081,7 @@ class Window(QWidget):
         self.copilot_auto=True
         try:self.copilot_button.setChecked(True)
         finally:self.copilot_auto=False
-        self.output.appendPlainText('Co-pilot mode started automatically. Turn this off in Settings > Voice.')
+        self.output.appendPlainText('Co-pilot mode started automatically. Turn this off in Settings > Alerts.')
         return True
 
     def copilot_tick(self):
@@ -3513,7 +3501,7 @@ class Window(QWidget):
         if self.closing:return
         if text.startswith('WHISPER_OK '):self.use_downloaded_whisper(text[len('WHISPER_OK '):])
         else:
-            self.settings_message(text[:300]);self.output.appendPlainText(text[:300]+' Try Settings > Voice > Download Whisper model.')
+            self.settings_message(text[:300]);self.output.appendPlainText(text[:300]+' Try Settings > Listening > Download Whisper model.')
     def use_downloaded_whisper(self,path):
         """Select the model and save only whisper_path, so other unsaved edits in Settings stay drafts."""
         if self.whisper_path.text().strip():return
@@ -5261,9 +5249,13 @@ class Window(QWidget):
         """Glance view hides the tabs and enlarges the readout; replies and the question box stay reachable."""
         on=bool(on);self.tabs.setVisible(not on);self.subtitle.setVisible(not on);self.glance_spacer.setVisible(on);self.glance.set_large(on)
         self.glance_smaller.setVisible(on);self.glance_larger.setVisible(on)
-        self.move_live_panel(on)
+        self.move_live_panel(on);self.fold_glance()
         if self.glance_view_button.isChecked()!=on:self.glance_view_button.setChecked(on)
         self.window_settings.setValue('glance_view','1' if on else '0')
+
+    def fold_glance(self):
+        """On the Settings tab only the banner stays (it names any warning), so the settings get the room of the tiles."""
+        self.glance.fold(self.tabs.currentWidget() is self.settings_tab and not self.glance_view_button.isChecked())
 
     def move_live_panel(self,glance):
         """The one live display panel fills the space under the glance tiles, and goes back above the chat afterwards."""
@@ -5404,7 +5396,7 @@ def main():
     marker=DATA/'setup-seen'
     if not marker.exists():
         QMessageBox.information(window,'Welcome — first-run checklist',
-            '1. The knowledge base downloads from the Star Citizen Wiki in the background (about 5–10 minutes) and updates when Nexus opens; turn that off in the Knowledge tab.\n2. Install Ollama from ollama.com, then use Settings > Local AI > Set up local AI (or select Offline in Settings).\n3. Optional voice: select a complete local Whisper model folder.\n4. Optional background voice: review Settings > Voice. Live game integrations are blocked.\nCo-pilot mode (wake phrase listening, spoken replies and alerts) starts when Nexus opens; turn it off in Settings > Voice. If no Whisper folder is set, the base.en voice model (145 MB) downloads from Hugging Face; turn that off in Settings > Voice. No audio is saved and no cloud AI is used.')
+            '1. The knowledge base downloads from the Star Citizen Wiki in the background (about 5–10 minutes) and updates when Nexus opens; turn that off in the Knowledge tab.\n2. Install Ollama from ollama.com, then use Settings > Local AI > Set up local AI (or select Offline in Settings).\n3. Optional voice: select a complete local Whisper model folder.\n4. Optional background voice: review Settings > Listening. Live game integrations are blocked.\nCo-pilot mode (wake phrase listening, spoken replies and alerts) starts when Nexus opens; turn it off in Settings > Alerts. If no Whisper folder is set, the base.en voice model (145 MB) downloads from Hugging Face; turn that off in Settings > Listening. No audio is saved and no cloud AI is used.')
         window.show_setup()
         try:marker.write_text(VERSION,encoding='utf-8')
         except OSError:pass
