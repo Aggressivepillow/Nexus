@@ -14,7 +14,7 @@ from .awareness import LogMonitor, discover_logs, NoticeGate, process_status
 from .neural import model_for_persona
 from .voice import Recorder, Transcriber, devices, speech_command, speech_request, MAX_SECONDS, wake_command, wake_request
 from .settings import load, save, update, problem
-from .hotkey import GlobalVoiceHotkey, hold_key_down
+from .hotkey import GlobalKey,STOP_ID
 from .delta import manifest, apply_delta
 from .advanced import journal_event
 from .release import VERSION, check_release, diagnostic_report, import_verified_snapshot
@@ -104,7 +104,7 @@ class Window(QWidget):
         self.resize(980,720)
         self.kb = Knowledge(DATA/'knowledge.sqlite')
         self.watcher = None
-        self.global_voice=GlobalVoiceHotkey()
+        self.global_voice=GlobalKey();self.global_stop=GlobalKey(STOP_ID,'');self.talk_source=None   # talk_source: what started the recording that is running, 'key' or 'button'
         self.wake_deadline=0
         self.conversation_deadline=0; self.wake_capture=False; self.pending_voice=None
         self.open_capture=False; self.open_heard=False   # always-listening co-pilot capture (open_mic.py)
@@ -471,10 +471,16 @@ class Window(QWidget):
         self.wake_phrase=QLineEdit(settings['wake_phrase']); form.addRow('Wake phrase (when wake phrase first)',self.wake_phrase)
         self.endpoint_ms=PageIntegerSpinBox();self.endpoint_ms.setRange(0,2000);self.endpoint_ms.setSingleStep(100);self.endpoint_ms.setValue(settings['endpoint_ms'])
         self.endpoint_ms.setSuffix(' ms');self.endpoint_ms.setSpecialValueText('Off (always 8 s)');form.addRow('Stop listening after a pause of',self.endpoint_ms)
-        form.addRow(heading('Hotkeys and background listening'))
-        self.hotkey_enabled=Switch('Global recording hotkey (session only)'); self.hotkey_enabled.toggled.connect(self.set_global_hotkey); form.addRow(self.hotkey_enabled)
-        self.global_hold=Switch('Hold F9 instead of toggling'); form.addRow(self.global_hold)
-        self.tray_voice=Switch('Allow background voice questions using global hotkey (session only)');form.addRow(self.tray_voice)
+        form.addRow(heading('Talk and stop keys'))
+        from .keys_qt import KeyField
+        form.addRow(WrappedNote('These work while you fly. Windows gives the key you pick to Nexus alone, so choose one Star Citizen does not use.'))
+        self.hotkey_enabled=Switch('Use the talk key');self.hotkey_enabled.toggled.connect(self.set_global_hotkey);form.addRow(self.hotkey_enabled)
+        self.talk_key=KeyField(settings['talk_key']);self.talk_key.picked.connect(self.change_talk_key);form.addRow('Talk key',self.talk_key)
+        self.global_hold=Switch('Hold it while you talk (off: press to start, press again to stop)');self.global_hold.setChecked(settings['talk_hold']);self.global_hold.toggled.connect(lambda on:self.remember_choice('talk_hold',on));form.addRow(self.global_hold)
+        self.stop_key=KeyField(settings['stop_key'],empty=True);self.stop_key.picked.connect(self.change_stop_key);form.addRow('Key that stops Nexus talking',self.stop_key)
+        self.talk_wanted=settings['talk_key_on'];self.global_voice.combo=settings['talk_key'];self.global_stop.combo=settings['stop_key']   # registered by start_keys, once the window is up
+        form.addRow(heading('Background listening'))
+        self.tray_voice=Switch('Answer talk-key questions while you play, without a review first (session only)');form.addRow(self.tray_voice)
         self.tray_voice.toggled.connect(self.configure_tray_voice)
         self.tray_wake=Switch('Allow wake-word conversation in tray (session only)');form.addRow(self.tray_wake)
         self.tray_wake.toggled.connect(self.configure_tray_wake)
@@ -3192,7 +3198,7 @@ class Window(QWidget):
             validate_configuration(self.gpu_adapter.text().strip(),self.gpu_bound.isChecked(),self.resource_fields['vram_total'].value(),self.resource_fields['vram_reserve'].value())
             from .game_input_policy import validate_mappings
             command_keys=validate_mappings({phrase:field.text() for phrase,field in self.voice_command_keys.items()},strict=True)
-            save(self.settings_path,dict(ai_gpu_default_applied=True,voice_command_keys=command_keys,model=self.model.text().strip(),whisper_path=self.whisper_path.text().strip(),voice=self.voice.text().strip(),wake_phrase=self.wake_phrase.text().strip(),wake_copilot_applied=True,listen_mode=self.listen_mode.currentData() or 'always',telemetry_on_launch=self.telemetry_launch.isChecked(),rate=self.rate.value(),volume=self.volume.value(),speak_replies=self.speak_replies.isChecked(),speak_alerts=self.speak_alerts.isChecked(),combat_callouts=self.combat_alerts.isChecked(),combat_coach=self.combat_coach.isChecked(),reactions=self.reactions.enabled.isChecked(),game_log=self.reactions.log.isChecked(),voice_stop=self.voice_stop.isChecked(),controller=self.crew.enabled.isChecked(),controller_voice=self.crew.voices.currentData(),proactive_level=self.proactive_level.currentData(),proactive_muted=sorted(self.anticipator.muted),copilot_on_launch=self.copilot_on_launch.isChecked(),action_confirm=self.action_confirm.currentData(),whisper_auto_download=self.whisper_auto.isChecked(),alerts=self.alerts.isChecked(),overlay_opacity=self.legacy_overlay_opacity,ui_font_size=self.ui_font_size.value(),piper_executable=self.piper_executable.text(),piper_model=self.piper_model.text(),kokoro_enabled=self.kokoro_enabled.isChecked(),kokoro_voice=self.kokoro_voice.currentData() or 'nexus_signature',kokoro_emma_applied=True,kokoro_signature_applied=True,voice_expression=self.voice_expression.currentData(),voice_clips=self.voice_clips.isChecked(),comms_effect=self.comms_effect.currentData() or 'off',comms_off_applied=True,endpoint_ms=self.endpoint_value(),**{'piper_'+name:field.text() for name,field in self.piper_personas.items()}))
+            save(self.settings_path,dict(ai_gpu_default_applied=True,voice_command_keys=command_keys,model=self.model.text().strip(),whisper_path=self.whisper_path.text().strip(),voice=self.voice.text().strip(),wake_phrase=self.wake_phrase.text().strip(),wake_copilot_applied=True,listen_mode=self.listen_mode.currentData() or 'always',telemetry_on_launch=self.telemetry_launch.isChecked(),rate=self.rate.value(),volume=self.volume.value(),speak_replies=self.speak_replies.isChecked(),speak_alerts=self.speak_alerts.isChecked(),combat_callouts=self.combat_alerts.isChecked(),combat_coach=self.combat_coach.isChecked(),reactions=self.reactions.enabled.isChecked(),game_log=self.reactions.log.isChecked(),voice_stop=self.voice_stop.isChecked(),controller=self.crew.enabled.isChecked(),controller_voice=self.crew.voices.currentData(),proactive_level=self.proactive_level.currentData(),proactive_muted=sorted(self.anticipator.muted),copilot_on_launch=self.copilot_on_launch.isChecked(),action_confirm=self.action_confirm.currentData(),whisper_auto_download=self.whisper_auto.isChecked(),alerts=self.alerts.isChecked(),overlay_opacity=self.legacy_overlay_opacity,ui_font_size=self.ui_font_size.value(),piper_executable=self.piper_executable.text(),piper_model=self.piper_model.text(),kokoro_enabled=self.kokoro_enabled.isChecked(),kokoro_voice=self.kokoro_voice.currentData() or 'nexus_signature',kokoro_emma_applied=True,kokoro_signature_applied=True,voice_expression=self.voice_expression.currentData(),voice_clips=self.voice_clips.isChecked(),comms_effect=self.comms_effect.currentData() or 'off',comms_off_applied=True,endpoint_ms=self.endpoint_value(),talk_key=self.global_voice.combo,talk_key_on=self.talk_wanted,talk_hold=self.global_hold.isChecked(),stop_key=self.global_stop.combo,**{'piper_'+name:field.text() for name,field in self.piper_personas.items()}))
             preferences(self.kb,'callsign',self.callsign.text().strip());preferences(self.kb,'pack',self.pack.currentData() or 'custom')
             preferences(self.kb,'home',self.home_location.text().strip());preferences(self.kb,'banter',self.banter.currentData() or 'some')
             preferences(self.kb,'persona',self.persona.currentText()); preferences(self.kb,'performance',self.performance.currentText()); preferences(self.kb,'tools','on' if self.model_tools.isChecked() else 'off'); preferences(self.kb,'memory','on' if self.older_memory.isChecked() else 'off')
@@ -3451,22 +3457,55 @@ class Window(QWidget):
         try:
             if enabled: self.global_voice.enable(int(self.winId()))
             else:
-                if self.hold_timer.isActive():self.finish_recording()
+                if self.talk_source=='key':self.finish_recording()
                 self.global_voice.disable()
-            self.voice_status.setText("Global recording toggle enabled." if enabled else "Global recording toggle disabled.")
-        except OSError as exc:
+            self.talk_wanted=enabled;self.remember_choice('talk_key_on',enabled)
+            self.voice_status.setText(f'Talk key on: {self.global_voice.combo}.' if enabled else 'Talk key off.')
+        except (OSError,ValueError) as exc:
             self.hotkey_enabled.blockSignals(True); self.hotkey_enabled.setChecked(self.global_voice.hwnd is not None); self.hotkey_enabled.blockSignals(False); self.voice_status.setText(str(exc))
+    def change_talk_key(self,combo):
+        """A new talk key. When Windows refuses it, the old one stays."""
+        old=self.global_voice.combo
+        if combo==self.global_stop.combo:self.talk_key.show_key(old);self.voice_status.setText(f'{combo} already stops Nexus talking. Pick another key.');return
+        if self.swap_key(self.global_voice,combo,self.hotkey_enabled.isChecked()):self.remember_choice('talk_key',combo)
+        else:self.talk_key.show_key(old)
+    def change_stop_key(self,combo):
+        old=self.global_stop.combo
+        if combo and combo==self.global_voice.combo:self.stop_key.show_key(old);self.voice_status.setText(f'{combo} is your talk key. Pick another key.');return
+        if self.swap_key(self.global_stop,combo,bool(combo)):self.remember_choice('stop_key',combo)
+        else:self.stop_key.show_key(old)
+    def swap_key(self,key,combo,on):
+        old,was=key.combo,key.hwnd is not None
+        try:
+            key.disable();key.combo=combo
+            if on:key.enable(int(self.winId()))
+        except (OSError,ValueError) as exc:
+            key.combo=old
+            if was:
+                try:key.enable(int(self.winId()))
+                except (OSError,ValueError):pass
+            self.voice_status.setText(str(exc));return False
+        self.voice_status.setText(f'{combo} is set.' if combo else 'No key set.');return True
+    def start_keys(self):
+        """Register the saved keys, once the window is up."""
+        if self.closing:return
+        if self.talk_wanted:self.hotkey_enabled.setChecked(True)
+        if self.global_stop.combo:
+            try:self.global_stop.enable(int(self.winId()))
+            except (OSError,ValueError) as exc:self.voice_status.setText(str(exc))
     def nativeEvent(self, eventType, message):
-        if sys.platform=="win32" and getattr(self,"global_voice",None) and self.global_voice.hwnd is not None:
+        if sys.platform=="win32" and getattr(self,"global_stop",None) and (self.global_voice.hwnd is not None or self.global_stop.hwnd is not None):
             import ctypes
             from ctypes.wintypes import MSG
             msg=MSG.from_address(int(message))
             if self.global_voice.matches(msg.message,msg.wParam):
-                QTimer.singleShot(0,self.global_recording); return True,0
+                QTimer.singleShot(0,lambda:self.talk_pressed('key')); return True,0
+            if self.global_stop.matches(msg.message,msg.wParam):
+                QTimer.singleShot(0,self.silence_pressed); return True,0
         return super().nativeEvent(eventType,message)
     def configure_tray_voice(self,enabled):
         if enabled and QMessageBox.question(self,'Background voice questions?',
-                'With the global hotkey enabled, explicitly recorded questions may be submitted locally without visual review only when recognition diagnostics pass. Uncertain speech is discarded. No game input, wake microphone or overlay is enabled.',
+                'While another window is in front, what you say with your talk key is answered at once instead of waiting in the question box. Only clear speech counts; uncertain speech is discarded. Game actions keep their usual rules.',
                 QMessageBox.StandardButton.Yes|QMessageBox.StandardButton.No,QMessageBox.StandardButton.No)!=QMessageBox.StandardButton.Yes:
             self.tray_voice.blockSignals(True);self.tray_voice.setChecked(False);self.tray_voice.blockSignals(False)
         elif not enabled:
@@ -3495,21 +3534,28 @@ class Window(QWidget):
         # Always-on while co-pilot mode is active (owner request 2026-12-20). 10-min window re-armed by copilot_tick.
         self.background_wake_deadline=time.monotonic()+600
         self.conversation_deadline=self.background_wake_deadline;self.conversation_timer.start();self.conversation_tick()
-    def global_recording(self):
+    def talk_pressed(self,source):
+        """The talk key or button went down (source: 'key' or 'button'). Every rule about it is here; whoever reads the key only reports it."""
         if self.closing:return
-        if not self.hotkey_enabled.isChecked() or self.global_voice.hwnd is None:return
-        hidden=not self.isVisible()
-        if hidden and not self.tray_voice.isChecked():return
-        if self.recorder.stream is not None:
-            if not self.global_hold.isChecked():self.finish_recording()
+        hold=self.global_hold.isChecked();playing=not (self.isVisible() and self.isActiveWindow())
+        if self.capturing():
+            if not hold:self.finish_recording()
             return
-        if self.global_hold.isChecked() and not hold_key_down():return
+        if not self.isVisible() and not self.tray_voice.isChecked():return
+        if hold and source=='key' and not self.global_voice.held():return   # let go before Nexus got here
         self.begin_recording()
-        if self.recorder.stream is not None:
-            self.background_capture=hidden;self.background_origin='hotkey' if hidden else None
-            if self.global_hold.isChecked():self.hold_timer.start()
+        if not self.capturing():return
+        self.talk_source=source
+        if playing and self.tray_voice.isChecked():self.background_capture=True;self.background_origin='hotkey'
+        if hold and source=='key':self.hold_timer.start()      # Windows reports only the press of a registered key
+    def talk_released(self,source):
+        """Ends a held recording, if this is what started it."""
+        if self.global_hold.isChecked() and self.talk_source==source:self.finish_recording()
+    def silence_pressed(self):
+        """The stop key or button: what is being said or written stops. Later warnings still speak."""
+        if not self.closing:self.stop_talking()
     def check_global_hold(self):
-        if not hold_key_down():self.finish_recording()
+        if not self.global_voice.held():self.talk_released('key')
     def start_conversation(self):
         if self.closing:return
         if self.recorder.stream is not None or self.voice_worker is not None:return
@@ -3519,7 +3565,7 @@ class Window(QWidget):
         self.conversation_deadline=time.monotonic()+600;self.conversation_timer.start();self.conversation_tick()
     def disarm_conversation(self):
         self.followup_pending=False;self.followup_expires=0;self.followup_generation+=1;self.followup_playback=None;self.followup_question=None;self.followup_capture_question=None
-        self.transcript_gate.cancel();self.hold_timer.stop();self.background_capture=False;self.background_pending=None;self.background_origin=None;self.background_wake_deadline=0
+        self.transcript_gate.cancel();self.hold_timer.stop();self.talk_source=None;self.background_capture=False;self.background_pending=None;self.background_origin=None;self.background_wake_deadline=0
         if self.noise_capture:
             self.noise_capture=False;self.noise_status.setText('Ambient recording discarded; previous baseline unchanged.')
         if self.training_reference is not None:
@@ -3866,7 +3912,7 @@ class Window(QWidget):
             self.voice_status.setText('RECORDING — release button or Ctrl+Enter to stop (30s maximum).')
         except Exception as exc:self.voice_status.setText('Microphone unavailable: '+type(exc).__name__)
     def finish_recording(self):
-        self.hold_timer.stop()
+        self.hold_timer.stop();self.talk_source=None
         if self.recorder.stream is None:return
         self.timer.stop();self.endpoint_timer.stop()
         open_mic=self.open_capture;self.open_capture=False;open_endpointer=self.recorder.endpointer
@@ -4098,7 +4144,7 @@ class Window(QWidget):
         self.command_practice_result.setText(preview(self.command_practice.text(),keys) or 'No exact command matched. No input sent.')
         self.command_practice_result.fit_height()
     def background_authorized(self,origin):
-        if origin=='hotkey':return self.tray_voice.isChecked() and self.hotkey_enabled.isChecked()
+        if origin=='hotkey':return self.tray_voice.isChecked()
         if origin=='wake':return self.background_wake_active()
         if origin=='followup':return self.followup_voice.isChecked() and self.background_wake_active()
         return False
@@ -5273,8 +5319,9 @@ class Window(QWidget):
             if self.knowledge_cancel is not None:self.knowledge_cancel.set()
             self.telemetry_passphrase=None;self.action_gate.cancel()
             if self.watcher is not None:self.watcher.requestInterruption()
-            try:self.global_voice.disable()
-            except OSError:pass
+            for key in (self.global_voice,self.global_stop):
+                try:key.disable()
+                except OSError:pass
             self.disarm_conversation();self.stop_speech()
             self.output.appendPlainText('Closing: no new operations admitted. Waiting for active workers to finish safely.')
         if self.live_worker is not None and not self.live_worker.isRunning():self.stop_live_telemetry()
@@ -5330,7 +5377,7 @@ def main():
     QTimer.singleShot(4000,window.start_copilot_on_launch);window.watch_ollama()
     QTimer.singleShot(2500,window.auto_whisper)
     QTimer.singleShot(3000,window.auto_knowledge)
-    QTimer.singleShot(5000,window.start_telemetry_on_launch);QTimer.singleShot(5500,window.reactions.start)
+    QTimer.singleShot(5000,window.start_telemetry_on_launch);QTimer.singleShot(5500,window.reactions.start);QTimer.singleShot(500,window.start_keys)
     QTimer.singleShot(2000,window.show_last_night);QTimer.singleShot(2500,window.show_calendar)
     QTimer.singleShot(6000,window.sticks_tick);window.sticks_timer.start()
     code=app.exec();lock.unlock();return code

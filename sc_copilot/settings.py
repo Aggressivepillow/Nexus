@@ -59,6 +59,11 @@ OLD_SIGNATURE_VOICE='bf_emma'
 DEFAULTS['telemetry_on_launch']=True
 # Owner request 2026-12-20: co-pilot mode listens all the time, no wake word ('always'); 'wake' keeps the wake phrase.
 DEFAULTS['listen_mode']='always'
+# Owner request 2026-12-22 (Wingman's settings): the player's own talk key and a key that stops Nexus talking (hotkey.py).
+DEFAULTS['talk_key']='Ctrl+Alt+F9'
+DEFAULTS['talk_key_on']=False
+DEFAULTS['talk_hold']=False
+DEFAULTS['stop_key']=''
 VOICE_ON=('speak_replies','speak_alerts','copilot_on_launch')
 DEFAULTS.update({'piper_'+name:'' for name in ('abathur','cyberpunk','casual','engineer','veteran','netrunner')})
 
@@ -85,10 +90,15 @@ def validate(raw):
             if key=='voice_expression' and val not in ('full','half','off'):continue
             if key=='action_confirm' and val not in ('risky','all','never'):continue
             if key=='listen_mode' and val not in ('always','wake'):continue
+            if key in ('talk_key','stop_key'):
+                from .hotkey import clean
+                val=clean(val)
+                if not val and key=='talk_key':continue
             if key=='proactive_muted':
                 from .anticipation import KINDS
                 val=sorted({k for k in val[:32] if isinstance(k,str) and k in KINDS})
             result[key]=validate_mappings(val) if key=='voice_command_keys' else val
+    if result['stop_key']==result['talk_key']:result['stop_key']=''
     if raw.get('wake_copilot_applied') is not True and result['wake_phrase'].strip().casefold()==OLD_WAKE:
         result['wake_phrase']=DEFAULTS['wake_phrase']
     if raw.get('kokoro_emma_applied') is not True and result['kokoro_voice']==OLD_KOKORO_VOICE:
