@@ -299,16 +299,14 @@ class Speaker:
                 effect=self.effect
                 if text is CLOSE:
                     import numpy as np
-                    self.audio.put((gen,self._with_squelch(np.zeros(0,dtype=np.float32),effect,True),effect));continue
+                    self.audio.put((gen,self._with_squelch(np.zeros(0,dtype=np.float32),effect,True),effect,0));continue
                 samples=self._render(text,mood,recorded,voice)
                 if effect!='off':
                     from .voice_fx import apply
                     samples=apply(samples,effect,RATE,seed=len(text))
-                if self.joined==gen and not recorded and PAUSES[mood][1]:      # a breath before every sentence but the first
-                    import numpy as np
-                    samples=np.concatenate((np.zeros(int(RATE*PAUSES[mood][1]/max(self.speed,0.5)),dtype=np.float32),samples))
+                pause=PAUSES[mood][1]/max(self.speed,0.5) if self.joined==gen and not recorded else 0      # a breath before every sentence but the first
                 self.joined=gen
-                if self._current(gen):self.audio.put((gen,samples,effect))
+                if self._current(gen):self.audio.put((gen,samples,effect,int(RATE*pause)))
             except Exception as exc:  # engine/model failure: report the type only, never the text
                 self.error=type(exc).__name__
                 if text is not None and self._current(gen):self.stop();self.on_event('failed',gen)
@@ -316,7 +314,7 @@ class Speaker:
     def _play_loop(self):
         output=None
         while True:
-            try:gen,samples,effect=self.audio.get(timeout=0.5 if output else None)
+            try:gen,samples,effect,pause=self.audio.get(timeout=0.5 if output else None)
             except queue.Empty:
                 if output is not None:
                     try:output.close()
@@ -330,7 +328,9 @@ class Speaker:
                 if first:
                     self.on_event('started',gen)
                     if len(samples):samples=self._with_squelch(samples,effect,False)
-                scaled=samples*self.volume
+                scaled=samples*self.volume;quiet=(samples*0)[:BLOCK]
+                while pause>0 and len(quiet) and self._current(gen):
+                    output.write(quiet[:pause]);pause-=len(quiet)
                 for start in range(0,len(scaled),BLOCK):
                     if not self._current(gen):break
                     output.write(scaled[start:start+BLOCK])

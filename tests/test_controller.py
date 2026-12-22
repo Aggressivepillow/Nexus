@@ -12,6 +12,12 @@ from sc_copilot.controller import CHARACTER,Desk,SPARE,VOICE,checked,claims,hail
 from sc_copilot.game_log import Event
 
 
+class Samples(list):
+    """Stands in for a numpy array, which the Linux CI does not have."""
+    def __mul__(self,factor):return Samples(x*factor for x in self)
+    def __getitem__(self,key):return Samples(list.__getitem__(self,key)) if isinstance(key,slice) else list.__getitem__(self,key)
+
+
 class WhoIsMeantTests(unittest.TestCase):
     def kinds(self,kind,*texts,**kw):
         for text in texts:
@@ -193,12 +199,11 @@ class DesktopTests(unittest.TestCase):
 
 class SpeakerTests(unittest.TestCase):
     def test_another_voice_for_one_line_keeps_the_ready_warnings(self):
-        import numpy as np
         import threading
         from sc_copilot.kokoro_voice import Speaker
         used=[]
         class Engine:
-            def synth(self,text,speed,voice,mood='calm',strength=1.0):used.append((text,voice));return np.zeros(10,dtype=np.float32)
+            def synth(self,text,speed,voice,mood='calm',strength=1.0):used.append((text,voice));return Samples([0.0]*10)
         class Out:
             def __init__(self,device):pass
             def write(self,block):pass
@@ -223,13 +228,12 @@ class PauseTests(unittest.TestCase):
         self.assertIsNone(k.pausable(b'not a model'));self.assertIsNone(k.pausable(model*2))
 
     def test_silence_between_sentences_but_not_before_the_first_or_in_an_alarm(self):
-        import numpy as np
         import threading
         from sc_copilot.kokoro_voice import RATE,Speaker
         from sc_copilot.voice_mood import MOODS,PAUSES
         self.assertEqual(set(PAUSES),set(MOODS));played=[]
         class Engine:
-            def synth(self,*a,**kw):return np.ones(100,dtype=np.float32)
+            def synth(self,*a,**kw):return Samples([1.0]*100)
         class Out:
             def __init__(self,device):pass
             def write(self,block):played.append(len(block))
