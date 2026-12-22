@@ -141,10 +141,11 @@ def placed(text):
 
 
 # The model's pick --------------------------------------------------------------------------------------------------
-def messages(text,previous='',reply=''):
-    """The fixed part comes first and never changes, so Ollama can keep it read in."""
+def messages(text,previous='',reply='',only=None):
+    """The fixed part comes first and never changes, so Ollama can keep it read in. only: the USES names that may be offered (None: all)."""
     lines=[]
     for name,(when,details,_) in USES.items():
+        if only is not None and name not in only:continue
         shown=', '.join(k+(' ('+'/'.join(v)+')' if isinstance(v,tuple) else '') for k,v in details.items())
         lines.append(f'- {name}: {when}.'+(f' Details: {shown}.' if shown else ''))
     system=('You read what a Star Citizen pilot says and pick which of the ship computer\'s own lookups answers it. Reply with JSON only: '
@@ -179,7 +180,7 @@ UNITS={'hours':re.compile(r'\bhours?\b|\bhrs?\b',re.I),'scu':re.compile(r'\bscu\
 NUMBER={'an':1,'one':1,'two':2,'three':3,'four':4,'five':5,'six':6,'eight':8,'ten':10}
 
 
-def checked(kb,raw,text,previous='',reply=''):
+def checked(kb,raw,text,previous='',reply='',only=None):
     """The question to answer instead, from the model's JSON, or None. Nothing the player did not say gets through."""
     from .core import strict_small_json
     found=re.search(r'\{.*\}',raw,re.S) if isinstance(raw,str) and len(raw)<=2000 else None
@@ -191,7 +192,7 @@ def checked(kb,raw,text,previous='',reply=''):
     heard=text+' '+previous+' '+reply if leaning else text
     if isinstance(use,str) and use in STATUS:data={'details':{'about':use}};use='my_ship'      # small models name the reading itself
     if use==ANSWER:return rewritten(data.get('question'),text,heard) if leaning else None
-    if not isinstance(use,str) or use not in USES:return None
+    if not isinstance(use,str) or use not in USES or only is not None and use not in only:return None
     _,kinds,needed=USES[use];given=data.get('details');given=given if isinstance(given,dict) else {}
     out={}
     for key,kind in kinds.items():
@@ -347,21 +348,21 @@ def allowed(provider,profile,available):
     return profile.get('adaptive')!='on' or adaptive_mode('light',available)!='offline'
 
 
-def resolve(provider,kb,text,profile,previous='',reply='',available=None):
+def resolve(provider,kb,text,profile,previous='',reply='',available=None,only=None):
     """(question to answer instead, True when a co-pilot helper of the window answers it), or None to leave the text alone."""
     if not usable(text) or not allowed(provider,profile,available) or settled(kb,text,profile):return None
     from .intelligence import ai_own_gpu
     from .own_character import about_self
     if about_self(text) or certain(text,previous):return None
     configured=provider.configured(profile) if hasattr(provider,'configured') else provider
-    question=pick(configured,kb,text,previous,reply,keep=ai_own_gpu(profile))
+    question=pick(configured,kb,text,previous,reply,keep=ai_own_gpu(profile),only=only)
     if question is None:return None
     if taken(question):return question,True
     # A fixed wording that finds nothing in the records is worth less than the player's own words.
     return (question,False) if settled(kb,question,profile) or not fixed(question) else None
 
 
-def pick(provider,kb,text,previous='',reply='',*,keep=False):
+def pick(provider,kb,text,previous='',reply='',*,keep=False,only=None):
     """What to answer instead of text, or None to answer it as it is. Runs on a worker thread; never raises on bad output."""
     if not usable(text):return None
     from copy import copy
@@ -371,5 +372,5 @@ def pick(provider,kb,text,previous='',reply='',*,keep=False):
         if settings[0]<4096:return None
         asker.performance=(settings[0],PREDICT,DEDICATED_KEEP_ALIVE if keep else settings[2] if settings[2]!='0' else '1m')   # stays loaded for the answer that follows
     asker.temperature=0
-    try:return checked(kb,asker.chat(messages(text,previous,reply)),text,previous,reply)
+    try:return checked(kb,asker.chat(messages(text,previous,reply,only)),text,previous,reply,only)
     except (OSError,ValueError,KeyError,TypeError,RecursionError):return None

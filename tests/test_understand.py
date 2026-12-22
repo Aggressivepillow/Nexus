@@ -178,6 +178,11 @@ class ResolveTests(Base):
             model = Model(use('refuel'))
             with self.subTest(profile=profile): self.assertIsNone(self.found(model, 'my tank is nearly dry', profile, available=free * 1024**3)); self.assertEqual(model.asked, [])
 
+    def test_only_the_allowed_lookups_are_offered_and_accepted(self):
+        model = Model(use('refuel')); self.assertIsNone(self.found(model, 'my tank is nearly dry', only={'price', 'my_ship'}))
+        offered = model.asked[0][0]['content']; self.assertIn('- price:', offered); self.assertNotIn('- refuel:', offered); self.assertNotIn('- escape:', offered)
+        self.assertEqual(self.found(Model(use('refuel')), 'my tank is nearly dry', only={'refuel'}), ('where can I refuel', True))
+
     def test_a_failing_model_changes_nothing(self):
         for error in (OSError('down'), ValueError('bad'), KeyError('message')): self.assertIsNone(self.found(Model(error), 'my tank is nearly dry'))
 

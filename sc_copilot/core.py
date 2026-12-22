@@ -428,7 +428,7 @@ def citation_warning(text,allowed):
 
 
 def answer(question, knowledge, provider, context='', *, situation='', heads_up=(), resource_monitor=None,voice_followup=False,voice_reference=None,inference_session=None,cancel=None,progress=None,spoken=False,on_text=None,on_metrics=None,session_notes='',speaker=None):
-    """speaker: a crew member's character sheet (controller.CHARACTER) who answers instead of the ship computer."""
+    """speaker: a crew member's character sheet (crew_members.Member.sheet) who answers instead of the ship computer."""
     from time import perf_counter
     started=perf_counter()
     timing_ticket=inference_session.ticket() if inference_session is not None else None
@@ -449,7 +449,7 @@ def answer(question, knowledge, provider, context='', *, situation='', heads_up=
         # a basic greeting or introduction. Do not invent unrelated topics.
         character=speaker or (active(knowledge,preferences(knowledge)) if knowledge is not None else None)
         if character is None:return conversational
-        if not about_self(question):return rename(conversational,character)
+        if not about_self(question):return rename(conversational,character) if speaker is None else rename(conversational,character).replace("your ship's co-pilot",'your '+speaker['title']).replace('your co-pilot','your '+speaker['title'])
     direct = control(knowledge, question)
     if direct is None: direct = command(knowledge, question)
     if direct is not None: return direct
@@ -509,7 +509,7 @@ def answer(question, knowledge, provider, context='', *, situation='', heads_up=
         # Its own GPU: keep the model loaded between questions instead of reloading it each time.
         from copy import copy
         provider=copy(provider);provider.performance=(*provider.performance[:2],DEDICATED_KEEP_ALIVE)
-    if own_story and provider is None:return f"I'm {character['name']}, your co-pilot."
+    if own_story and provider is None:return f"I'm {character['name']}, your {character.get('title','co-pilot')}."
     from .sprint import model_evidence, relevant_history
     tool_results = '';advisor_blocks=[]
     recent = knowledge.recent_context() if provider is not None and profile.get('private')!='on' and not voice_followup else []
@@ -591,7 +591,7 @@ def answer(question, knowledge, provider, context='', *, situation='', heads_up=
     character_pack=None
     if character:
         from .own_character import pack as own_pack
-        if speaker:from .controller import pack as own_pack
+        if speaker:from .crew_members import pack as own_pack
         messages[0]['content']=messages[0]['content'].replace('You are Nexus,','You are '+character['name']+',',1)
         character_pack=own_pack(character,brief=isinstance(provider,Ollama) and provider.performance[0]<=4096 and not own_story)
     messages[0]['content'] += ' '+Voice(profile.get('persona','balanced'),profile.get('callsign',''),character_pack or chosen(profile),profile.get('banter','some'),profile.get('home','')).prompt_rule()

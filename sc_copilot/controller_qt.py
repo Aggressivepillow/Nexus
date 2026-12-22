@@ -1,48 +1,113 @@
-"""Qt side of the crew: the controller's switch and voice in Settings, and the way between the player, controller.Desk and the voice.
+"""Qt side of the crew: who is called, who answers in which voice, and the traffic controller's switch, voice and hails.
 
-Logic is in controller.py. A hail goes out only through Window.send_or_ask, the same gate and limits as every other request, and
+Logic is in crew_members.py (the members the player makes) and controller.py (the traffic controller). A member only changes who says
+an answer: their words go through the window's own handlers, so the action gate and its confirmations are the same for everyone. A hail goes out only through Window.send_or_ask, the same gate and limits as every other request, and
 only because the player just asked for it.
 """
+import sqlite3
 import time
+from contextlib import contextmanager
+from dataclasses import replace
 
-from PySide6.QtWidgets import QCheckBox,QPushButton
+from PySide6.QtWidgets import QPushButton
 
-from . import controller
+from . import controller,crew_members
 from .kokoro_voice import VOICES
+from .settings_qt import Switch
 
 SAMPLE='Control here, Marlow speaking. Hold clear of the doors until your hangar is called, then follow the marker and bring it in slow.'
 
 
 class Controller:
     def __init__(self,owner,form,combo,settings):
-        self.owner=owner;self.desk=controller.Desk();self.calling=None
-        self.enabled=QCheckBox('Traffic controller: Marlow answers "Control", "Tower" or "ATC" and handles landing calls');self.enabled.setChecked(settings['controller'])
+        self.owner=owner;self.desk=controller.Desk();self.calling=None;self.last=None;self.speaking=None;self.turn=0;self.lines={};self.phrasing={}
+        self.enabled=Switch('Traffic controller: answers "Control", "Tower" or "ATC" and handles landing calls');self.enabled.setChecked(settings['controller'])
         self.voices=combo
         for key,label in VOICES.items():combo.addItem(label,key)
         combo.setCurrentIndex(max(0,combo.findData(settings['controller_voice'])))
         self.hear=QPushButton('Hear the controller');self.hear.clicked.connect(lambda:self.speak(SAMPLE))
         self.enabled.toggled.connect(lambda on:owner.remember_choice('controller',on));combo.activated.connect(lambda _:owner.remember_choice('controller_voice',combo.currentData()))
         form.addRow(self.enabled);form.addRow("Controller's voice (Kokoro)",combo);form.addRow(self.hear)
+        self.reload()
+
+    # The crew -----------------------------------------------------------------------------------------------------
+    def reload(self):
+        """Read the crew again, after a change in the editor or a memory reset."""
+        from .intelligence import ship_names
+        kb=self.owner.kb
+        try:saved=crew_members.load(kb)
+        except sqlite3.Error:saved=[]
+        self.changed=next((m for m in saved if m.control),None);self.members=[]
+        for m in saved:
+            if m.control:continue
+            try:loose=not ship_names(kb,m.name,{})
+            except (sqlite3.Error,ValueError):loose=False
+            self.members.append(replace(m,loose=loose))
+        self.last=None;self.lines={};self.phrasing={}
+
+    def marlow(self):
+        """The traffic controller, with the name and story the player gave them. The switch and voice are the two saved settings."""
+        voice=self.voices.currentData() or controller.VOICE
+        return replace(self.changed,voice=voice,enabled=self.enabled.isChecked()) if self.changed else crew_members.marlow(voice,self.enabled.isChecked())
+
+    def crew(self):return [self.marlow(),*self.members]
+
+    def voice_for(self,who):return crew_members.spare_voice(who,self.crew(),self.owner.kokoro_voice.currentData())
 
     def voice(self):
         """Never the ship computer's own voice, or the two could not be told apart."""
-        chosen=self.voices.currentData() or controller.VOICE
-        return chosen if chosen!=self.owner.kokoro_voice.currentData() else controller.SPARE if chosen==controller.VOICE else controller.VOICE
+        return self.voice_for(self.marlow())
 
     # Who is meant -------------------------------------------------------------------------------------------------
-    def parse(self,text):
-        call=controller.parse(text,self.desk.recent(time.monotonic()))
-        return call if call is not None and (self.enabled.isChecked() or call.kind in ('on','off')) else None
+    def parse(self,text,who=None):
+        """A call for the traffic controller. who: the member already called; then only landing business counts."""
+        name=self.marlow().name
+        if name!=controller.CHARACTER['name']:
+            from .own_character import called
+            text=called(text,name,'Marlow, ')
+        call=controller.parse(text,self.desk.recent(time.monotonic()) and self.recent() in (None,controller))
+        if call is None or who is not None and call.kind not in ('land','leave','hail','cleared','which','queue'):return None
+        return call if self.enabled.isChecked() or call.kind in ('on','off') else None
+
+    def recent(self):
+        """Who of the crew spoke a moment ago: a Member, controller for the traffic controller, or None."""
+        if self.last is None or not 0<=time.monotonic()-self.last[1]<=crew_members.RECENT:return None
+        return controller if self.last[0].control else self.last[0]
+
+    def called(self,text):
+        """(the words for them, the Member the player called) or (text, None)."""
+        rest,who=crew_members.address(text,self.members)
+        if who is not None:return rest,who
+        call=self.parse(text)
+        return (call.rest,self.marlow()) if call is not None and call.kind=='talk' else (text,None)
 
     def address(self,text):
-        """(what was said, whether it is for the controller): "Tower, how do I land?" -> ("how do I land?", True)."""
-        call=self.parse(text)
-        return (call.rest,True) if call is not None and call.kind=='talk' else (text,False)
+        """(what was said, who answers): "Tower, how do I land?" -> ("how do I land?", Marlow). None is the ship computer.
+        A short follow-up stays with the member who just spoke."""
+        rest,who=self.called(text)
+        if who is None and self.parse(text) is None:
+            recent=self.recent()
+            if recent not in (None,controller) and (crew_members.still(text) or crew_members.small_talk(recent,text) in ('thanks','again')):return text,recent
+        return rest,who
+
+    def for_filter(self,text):
+        """The words as the open microphone's question filter should judge them. A member called by name counts like Nexus called by name."""
+        rest,who=self.called(text)
+        return 'Nexus, '+rest if who is not None and not who.control and rest else rest
+
+    def named(self,who,text):
+        """Words to run again for the same member."""
+        return text if who is None or who.control else f'{who.name}, {text}'
 
     def wants(self,text,warnings=(),origin='wake'):
-        """An open microphone heard this: is it one of the controller's own phrases? Badly heard words never send or change
+        """An open microphone heard this: is it one of the crew's own phrases? Badly heard words never send or change
         anything, and a hail needs more than a follow-up."""
-        call=self.parse(text)
+        rest,who=self.address(text)
+        if who is not None and not who.control:
+            if crew_members.small_talk(who,rest):return True
+            text=rest
+        elif crew_members.roster_asked(text):return True
+        call=self.parse(text,who)
         return call is not None and call.kind!='talk' and (call.kind in controller.READ_ONLY or not warnings and origin=='wake')
 
     # Answering ----------------------------------------------------------------------------------------------------
@@ -50,16 +115,24 @@ class Controller:
         reader=self.owner.reactions.reader
         return reader is not None and reader.status=='reading'
 
-    def handle(self,text,origin):
-        """(reply, True when the controller says it) for one of their own phrases, else None."""
-        call=self.parse(text)
+    def handle(self,text,origin,who=None):
+        """(reply, who says it) for one of the crew's own phrases, else None. who: the member who was called, with their name taken off text."""
+        owner=self.owner;now=time.monotonic()
+        if who is not None and who.control:return None
+        if who is not None:
+            kind=crew_members.small_talk(who,text)
+            if kind:
+                owner.anticipator.activity(now);self.turn+=1
+                return crew_members.small_answer(who,kind,self.turn,self.lines.get(who.id,''),owner.callsign.text().strip()),who
+        elif crew_members.roster_asked(text):return crew_members.roster(self.crew()),None
+        call=self.parse(text,who)
         if call is None or call.kind=='talk':return None
-        owner=self.owner;now=time.monotonic();owner.anticipator.activity(now);owner.session_memory.take()   # an older open question lapses
+        marlow=self.marlow();owner.anticipator.activity(now);owner.session_memory.take()   # an older open question lapses
         if call.kind in ('on','off'):
             self.enabled.setChecked(call.kind=='on')
-            return ('Marlow is on the comms. Say "Control" and ask.' if call.kind=='on' else 'The traffic controller is off. I\'ll handle it from here.'),False
-        if call.kind in controller.READ_ONLY:return self.desk.answer(call,now,name=owner.callsign.text().strip(),listening=self.listening()),not call.computer
-        return self.hail(call,origin)
+            return (marlow.name+' is on the comms. Say "Control" and ask.' if call.kind=='on' else 'The traffic controller is off. I\'ll handle it from here.'),None
+        if call.kind in controller.READ_ONLY:return self.desk.answer(call,now,name=owner.callsign.text().strip(),listening=self.listening(),me=marlow.name),None if call.computer else marlow
+        reply,theirs=self.hail(call,origin);return reply,marlow if theirs else None
 
     def hail(self,call,origin):
         """Call the station through the game's own action. The ship computer explains when that can't be done."""
@@ -92,14 +165,45 @@ class Controller:
         owner.output.appendPlainText(line)
         if owner.speak_alerts.isChecked() and not owner.capturing() and owner.voice_worker is None:owner.speak(line)
 
-    def finish(self,text):
-        """A model answer in the controller's name, without any clearance it made up."""
-        return controller.checked(text,self.desk.status(time.monotonic(),listening=self.listening()))
+    def finish(self,who,text):
+        """A model answer in a member's name, without any clearance it made up."""
+        if not controller.checked(text)==text.strip():return controller.checked(text,self.desk.status(time.monotonic(),listening=self.listening()))
+        return text
 
     def news(self,reaction,values):
         """The controller's wording of a reaction that is theirs to say, or None."""
         if not self.enabled.isChecked() or reaction.kind not in controller.CONTROL_NEWS:return None
         return self.desk.news(reaction.kind,reaction.fact,values.get('landed') is False and values.get('actor_crew_role')=='ACTOR_CREW_ROLE_PILOT')
 
-    def speak(self,text,**kw):
-        self.desk.said(text,time.monotonic());self.owner.speak(text,voice=self.voice(),**kw)
+    # Speaking -----------------------------------------------------------------------------------------------------
+    @contextmanager
+    def floor(self,who):
+        """While who has the floor, the instant lines (Window.voice_lines) are theirs."""
+        before,self.speaking=self.speaking,self.facts(who)
+        try:yield
+        finally:self.speaking=before
+
+    def speaking_pack(self):return crew_members.pack(self.speaking.sheet())
+
+    @staticmethod
+    def facts(who):
+        """Who reads out an answer Nexus looked up: the member who was asked, but the ship computer when it was the tower."""
+        return who if who is not None and not who.control else None
+
+    def label(self,who):return '' if who is None else 'Control: ' if who.control else who.name+': '
+    def args(self,who):
+        if who is None:return {}
+        return {'speaker':controller.CHARACTER if who.control and self.changed is None else who.sheet()}
+
+    def took(self,who,text):
+        """who starts to say text; short follow-ups are for them now."""
+        now=time.monotonic();self.last=(who,now)
+        if who.control:self.desk.said(text,now)
+        else:self.lines[who.id]=text
+
+    def say(self,who,text,**kw):
+        """Speak as who, None being the ship computer."""
+        if who is None:self.owner.speak(text,**kw);return
+        self.took(who,text);self.owner.speak(text,voice=self.voice_for(who),**({} if who.control else {'who':who.name}),**kw)
+
+    def speak(self,text,**kw):self.say(self.marlow(),text,**kw)

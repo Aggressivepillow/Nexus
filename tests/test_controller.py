@@ -175,7 +175,7 @@ class DesktopTests(unittest.TestCase):
     def test_switched_off_everything_stays_with_the_computer(self):
         from sc_copilot.settings import load
         self.assertIn('off',self.hear('Turn off the traffic controller.')[0]);self.assertIs(load(self.w.settings_path)['controller'],False)
-        self.assertIsNone(self.w.crew.parse('requesting landing'));self.assertEqual(self.w.crew.address('Tower, how do I land?'),('Tower, how do I land?',False))
+        self.assertIsNone(self.w.crew.parse('requesting landing'));self.assertEqual(self.w.crew.address('Tower, how do I land?'),('Tower, how do I land?',None))
         self.w.reactions.events=lambda now:[Event('hangar-ready')];self.w.reactions.tick();self.assertEqual(self.spoken[-1],('Your hangar is ready.',None))
         self.assertIn('Marlow',self.hear('Turn on the traffic controller.')[0]);self.assertIsNotNone(self.w.crew.parse('requesting landing'))
 

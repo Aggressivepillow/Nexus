@@ -281,7 +281,7 @@ class Runner:
         pcm=self.facts.get('speech_pcm')
         try:
             if not pcm:raise Skip('Needs the Windows speech render.')
-            if not self.inputs.whisper_path:raise Skip('No Whisper model folder selected in Settings > Voice.')
+            if not self.inputs.whisper_path:raise Skip('No Whisper model folder selected in Settings > Listening.')
             from .voice import Transcriber
             started=perf_counter()
             text=(self.transcriber or Transcriber()).transcribe(pcm,self.inputs.whisper_path,cpu_threads=2)

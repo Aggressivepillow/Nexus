@@ -8,7 +8,7 @@ One small JSON file in the data folder on this PC. No network and no model: only
 The microphone hears the whole room, so speech gets stricter rules than typing: uncertain recognition never saves, a
 "remember" that isn't clearly the player talking about themselves or to Nexus by name is asked back first, a purchase or ship
 is kept only when it is in the records, and every fact saved is said out loud so "forget that" can undo it. Private mode saves, uses and
-reads nothing, but can still delete. Settings > General > What Nexus remembers lists, edits and deletes everything.
+reads nothing, but can still delete. Settings > Memory > What Nexus remembers lists, edits and deletes everything.
 """
 import datetime
 import json
@@ -279,7 +279,7 @@ def snapshot(memory):return memory.goal,memory.ship,memory.purchases
 
 def _listed(store,items,limit=SPOKEN_LIST):
     shown='; '.join(store.line(i) for i in items[:limit]);more=len(items)-limit
-    return shown+(f'; and {more} more, all listed in Settings, General, What Nexus remembers' if more>0 else '')
+    return shown+(f'; and {more} more, all listed in Settings, Memory, What Nexus remembers' if more>0 else '')
 
 
 def kind(memory,text):
@@ -305,7 +305,7 @@ def save_fact(memory,fact):
     store=memory.lasting
     try:result=store.add('fact',fact)
     except OSError:return UNSAVED
-    if result=='full':return f'My memory is full at {LIMITS["fact"]} things. Delete some in Settings, General, What Nexus remembers.'
+    if result=='full':return f'My memory is full at {LIMITS["fact"]} things. Delete some in Settings, Memory, What Nexus remembers.'
     if result=='off':return 'I didn\'t save that: remembering is switched off.'
     return ('Updated: ' if result=='updated' else 'I\'ll remember: ')+to_you(tidy(fact))+'.'
 
@@ -331,7 +331,7 @@ def handle(memory,text,*,spoken=False):
         if RANK.match(topic.casefold()):return None   # "remember that I'm junior with Covalex": conversation.handle passes it on as a rank
         if _SECRET.search(topic):return 'I don\'t keep passwords or codes. Nothing saved.','note'
         if store.private:return 'Private mode is on, so I won\'t remember that.','note'
-        if not store.on:return 'Remembering between sessions is switched off in Settings, General, What Nexus remembers. Nothing saved.','note'
+        if not store.on:return 'Remembering between sessions is switched off in Settings, Memory, What Nexus remembers. Nothing saved.','note'
         if spoken and not clearly_meant(text):
             memory.ask('remember',topic)
             return f'Should I remember this for next time: {to_you(topic)}? Say yes or no.','clarify'
@@ -345,7 +345,7 @@ def handle(memory,text,*,spoken=False):
     if op in ('forget_last','forget'):
         items=[store.last()] if op=='forget_last' else store.about(topic,every=True)
         if len(items)>1:
-            return f'I remember {len(items)} things about that: {_listed(store,items)}. Tell me which one, or delete them in Settings, General, What Nexus remembers.','clarify'
+            return f'I remember {len(items)} things about that: {_listed(store,items)}. Tell me which one, or delete them in Settings, Memory, What Nexus remembers.','clarify'
         try:store.delete([items[0]['id']])
         except OSError:return 'I couldn\'t delete that: my memory file is in use. Try again in a moment.','note'
         drop_from_session(memory,items[0])
