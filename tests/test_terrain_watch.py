@@ -54,6 +54,50 @@ class TerrainTests(unittest.TestCase):
         self.assertIsNone(w.update(hangar,105));self.assertIn('Proximity',w.update(hangar,121))
         self.assertIsNone(TerrainWatch().update({**space,'speed_raw':0},100))
 
+    def test_a_ground_vehicle_says_nothing(self):
+        self.assertIsNone(TerrainWatch().update({'landed':False,'speed_raw':20,'warning_proximity':PROX,'vehicle_type':'ground'},100))
+
+
+@unittest.skipUnless(importlib.util.find_spec('google.protobuf'),'protobuf not installed')
+class RealFrameTests(unittest.TestCase):
+    """The game's own message types, sent and received as bytes. Hand-written dictionaries hid the play-test 2026-12-22 fault:
+    a false or zero value is left out of the bytes, and the reader took that for "unknown"."""
+    def read(self,fill):
+        from sc_copilot.official_telemetry import response_class
+        from sc_copilot.live_telemetry import project
+        cls=response_class();msg=cls();v=msg.vehicle.state;v.class_name='AEGS_Sabre_Raven';v.type=1
+        v.flight.state.is_landed=False;v.flight.state.gear=1;fill(v,msg)
+        return project(cls.FromString(msg.SerializeToString()))
+
+    def test_flying_at_a_wall_with_the_gear_up(self):
+        def fill(v,_):v.flight.instruments.speed=60;v.annunciators.prox=5
+        values=self.read(fill);self.assertIs(values['landed'],False)
+        self.assertEqual(TerrainWatch().update(values,100),'Collision warning!')
+
+    def test_diving_at_the_ground(self):
+        def fill(v,_):i=v.flight.instruments;i.speed=150;i.altitude=900;i.radar_altitude=100;i.vertical_speed_indicator=-60
+        values=self.read(fill);w=TerrainWatch()
+        self.assertIn('Pull up! Pull up!',[w.update(values,100+i*.25) for i in range(3)])
+
+    def test_landed_stays_quiet(self):
+        def fill(v,_):v.flight.state.is_landed=True;v.flight.instruments.speed=60;v.annunciators.prox=5
+        self.assertIsNone(TerrainWatch().update(self.read(fill),100))
+
+    def test_shields_and_flares_at_zero_are_called_out(self):
+        from sc_copilot.combat_watch import Tracker
+        def fill(level,flares):
+            def go(v,msg):v.shields.level=level;v.annunciators.hit=5;msg.weapons.countermeasures.add(type=1,amount=flares)
+            return go
+        t=Tracker();t.update(self.read(fill(.9,2)),100);t.drain(100)
+        values=self.read(fill(0,0));self.assertEqual((values['shield_pct'],values['decoy_amount']),(0,0))
+        t.update(values,101);said=[m for _,m in t.drain(101)]
+        self.assertIn('Shields down! Break off.',said);self.assertIn('Out of flares.',said)
+
+    def test_weapons_off_is_known(self):
+        def fill(v,_):v.power.engines=True
+        values=self.read(fill);self.assertIs(values['power_weapons'],False);self.assertIs(values['power_engines'],True)
+        self.assertNotIn('power_weapons',self.read(lambda v,_:None))
+
 
 @unittest.skipUnless(importlib.util.find_spec('PySide6'),'Qt not installed')
 class DesktopTerrainTests(unittest.TestCase):

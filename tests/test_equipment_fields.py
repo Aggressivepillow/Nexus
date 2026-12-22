@@ -46,10 +46,10 @@ class EquipmentTests(unittest.TestCase):
             frame.weapons.countermeasures.add(type=1,amount=12)
             frame.weapons.countermeasures.add(type=2,amount=0)
             result=live.project(frame)
-            self.assertEqual(result,{'weapon_entries_reported':2,'weapon_powered_reported':1,'weapon_ready_reported':1,'weapon_preset_members_reported':1,'weapon_preset_index':2,'decoy_amount':12})
+            self.assertEqual(result,{'weapon_entries_reported':2,'weapon_powered_reported':1,'weapon_ready_reported':1,'weapon_preset_members_reported':1,'weapon_preset_index':2,'decoy_amount':12,'noise_amount':0})
             state=compose(telemetry=('Receiving frames',result,100),now=101)
             self.assertIn('decoy_amount: 12',report(state))
-            self.assertIn('noise_amount: unknown',report(state))
+            self.assertIn('noise_amount: 0',report(state))   # a listed type whose amount is left out is empty
             self.assertIn('ammunition quantities are not established',report(state))
             stale=compose(telemetry=('Receiving frames',result,100),now=104)
             self.assertIn('decoy_amount: unknown',report(stale))

@@ -48,7 +48,7 @@ class TerrainWatch:
 
     def update(self,values,now):
         """The callout to say now, or None. values: the latest fresh telemetry, {} when stale."""
-        if not isinstance(values,dict) or not values or values.get('landed') is not False or values.get('qt_state')=='traveling' or not _number(now,0,math.inf):
+        if not isinstance(values,dict) or not values or values.get('landed') is not False or values.get('vehicle_type') not in (None,'spaceship') or values.get('qt_state')=='traveling' or not _number(now,0,math.inf):
             self.reset();return None
         return self.ground(values,now) or self.near(values,now)
 

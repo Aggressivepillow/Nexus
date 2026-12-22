@@ -7,6 +7,10 @@ conversations. [`CLAUDE.md`](../CLAUDE.md) holds the rules; this file holds the 
 
 - **0.9.14** (PR #79) is the build with PRs #78 (security and reliability), #79 (displays that follow the situation), #80 (stealth answers)
   and #81 (answer check). None of it is live-tested.
+- **Silent proximity, pull-up and "shields down" callouts (play-test 2026-12-22, ships in 0.9.14).** The game leaves a false flag or a
+  zero out of its frames, and the reader took that for "unknown", so `landed` was never false and `terrain_watch` never ran
+  in flight. `flight_fields.DEFINITE` (landed, power systems), a shield level of 0 and a countermeasure amount of 0 are now read as such when their block
+  arrived; a missing block stays unknown. Build new telemetry tests from real frames (`RealFrameTests`), not dictionaries. Not yet flown.
 - **Security and reliability review** (branch claude/security-reliability, no version bump, ships with the next build). Fixed:
   damaged or locked files overwritten with defaults, reminders lost on a failed save, a removed operation or refinery job
   cancelling another reminder, telemetry ending silently after 4 hours or one bad frame, "Confirmation received." when nothing

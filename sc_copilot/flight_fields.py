@@ -1,4 +1,9 @@
-"""Experimental community-documented flight fields. Never infer absent proto3 defaults.
+"""Flight fields. An absent value stays unknown, with one exception: DEFINITE.
+
+The game's messages (proto3) leave out a plain bool that is false. Inside a flight state or power block that did arrive,
+an absent flag is therefore the game's own "no": not landed, that system is off. Reading it as unknown kept the pull-up,
+collision and proximity callouts silent in every flight (play-test 2026-12-22). When the block itself is missing the
+value is still unknown.
 References:
 https://github.com/Sokren/sc-telemetry-deck/blob/main/docs/api/game-telemetry-api.md
 https://gist.github.com/zolij/5191b9c4ca28c6b476bb679dca34e2a9
@@ -39,6 +44,7 @@ FIELDS={
     'boost_output_raw':(INSTRUMENTS+'boost.output','raw',()),
     'boost_reserves_raw':(INSTRUMENTS+'boost.reserves','raw',()),
 }
+DEFINITE=('landed',*('power_'+k for k in POWER_SYSTEMS))
 
 def descriptor_at(descriptor,path):
     from google.protobuf.descriptor import FieldDescriptor as F
@@ -70,6 +76,7 @@ def project(frame,present):
         field=descriptor_at(frame.DESCRIPTOR,path)
         if not compatible(field,kind,names):continue
         value=present(frame,path)
+        if value is None and key in DEFINITE and present(frame,path.rpartition('.')[0]) is not None:value=False
         if kind=='fraction' and type(value) in (int,float) and math.isfinite(value) and 0<=value<=1:
             result[key]=round(value*100,4)
         elif kind=='raw' and valid(key,value):result[key]=value

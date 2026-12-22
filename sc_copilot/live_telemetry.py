@@ -50,6 +50,7 @@ def project(frame):
         values['ship_class']=ship
     for key,path in [('shield_pct','vehicle.state.shields.level'),('hull_pct','vehicle.state.health')]:
         value=present(frame,path)
+        if value is None and key=='shield_pct' and present(frame,'vehicle.state.shields') is not None:value=0.0   # a level of 0 is left out: shields are down
         if type(value) in (int,float) and math.isfinite(value) and 0<=value<=1:
             values[key]=round(value*100,4)
     from .combat_watch import faces

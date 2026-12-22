@@ -3,7 +3,7 @@ import unittest
 from pathlib import Path
 from test_live_telemetry import fixture
 from sc_copilot import live_telemetry as live
-from sc_copilot.flight_fields import FIELDS,coverage,POWER_SYSTEMS,ANNUNCIATORS,ANNUNCIATOR_STATES
+from sc_copilot.flight_fields import FIELDS,coverage,POWER_SYSTEMS,ANNUNCIATORS,ANNUNCIATOR_STATES,POWER_SYSTEMS
 from sc_copilot.game_state import compose
 
 def flight_fixture(path):
@@ -85,10 +85,12 @@ class FlightFieldTests(unittest.TestCase):
             frame.vehicle.state.annunciators.cool=2
             frame.vehicle.state.annunciators.thr=99
             projected=live.project(frame)
-            self.assertEqual(projected,{'power_engines':True,'warning_power':'ANNUNCIATOR_STATE_MAJOR_FLASHING','warning_cooling':'ANNUNCIATOR_STATE_OFF'})
+            off={'power_'+k:False for k in POWER_SYSTEMS if k!='engines'}
+            self.assertEqual(projected,{**off,'power_engines':True,'warning_power':'ANNUNCIATOR_STATE_MAJOR_FLASHING','warning_cooling':'ANNUNCIATOR_STATE_OFF'})
             state=compose(telemetry=('Receiving frames',projected,100),now=101)
             self.assertTrue(state.get('power_engines').value)
-            self.assertIsNone(state.get('power_coolers'))
+            self.assertIs(state.get('power_coolers').value,False)
+            self.assertEqual(live.project(cls()),{})                 # no power block: unknown, not off
             self.assertEqual(state.get('warning_cooling').value,'ANNUNCIATOR_STATE_OFF')
             stale=compose(telemetry=('Receiving frames',projected,100),now=104)
             self.assertIsNone(stale.get('warning_power'))
@@ -145,7 +147,7 @@ class FlightFieldTests(unittest.TestCase):
             frame.vehicle.state.flight.instruments.quantum_fuel=1.5
             frame.vehicle.state.flight.state.is_landed=False
             frame.vehicle.state.flight.state.gear=99
-            self.assertEqual(live.project(frame),{})
+            self.assertEqual(live.project(frame),{'landed':False})   # the state block arrived, so an absent flag is the game's no
             state=compose(telemetry=('Receiving frames',{'landed':True,'hydrogen_fuel_pct':70},100),now=104)
             self.assertIsNone(state.get('landed'))
             self.assertIsNone(state.get('hydrogen_fuel_pct'))
