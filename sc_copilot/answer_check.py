@@ -91,6 +91,8 @@ CASES=(
  Case('best-shield','Prices and parts',("what's the best size 1 shield",'best size 1 shield'),'advisor',says=('size 1 shield','HP')),
  Case('best-drive','Prices and parts',('what is the best quantum drive','best quantum drive'),'advisor',says=('quantum drive','Mm/s')),
  Case('best-rifle','Prices and parts',("what's the best rifle",'best rifle'),'gun',says=('damage per second',)),
+ Case('buy-armor','Prices and parts',('where can I buy armor?','what shops sell armor','where can I buy armor'),'advisor',says=('widest choice of armor','UEX')),
+ Case('buy-guns','Prices and parts',('where can I buy ship weapons','who sells ship weapons'),'advisor',says=('ship weapons','UEX')),
  # Work
  Case('missions-or-trade','Money and work',('should I run missions or trade?',"what's better for money, missions or trading?"),'work'),
  Case('bounties','Money and work',('what bounty missions are there','show me bounty missions'),'contracts',says=('bounty',)),
@@ -109,6 +111,11 @@ CASES=(
  Case('lore-uee',"Lore",('what is the UEE',"what's the history of the UEE"),'model',('United Empire of Earth',),(('Empire','human'),)),
  Case('lore-pyro','Lore',('what is Pyro','tell me about Pyro'),'model',('Pyro System',),('Pyro',)),
  Case('lorville','Lore',('where is Lorville',"where's Lorville"),'model',('Lorville',),('Hurston',)),
+ # Organizations
+ Case('org-join','Organizations',('how do I join an org?','how can I join an organization','how do I join an org'),'advisor',says=('RSI website','apply','invitation')),
+ Case('org-create','Organizations',('how do I make an org','how do I create my own organization'),'advisor',says=('RSI website',"can't be in any other org")),
+ Case('org-limit','Organizations',('how many orgs can I join','can I be in more than one org'),'advisor',says=('10',)),
+ Case('org-gangs','Organizations',('what gangs are in Pyro?','what outlaws are in Pyro','what gangs are in Pyro'),'advisor',says=('Headhunters',),never=('Nine Tails:',)),
  # How things work
  Case('scm','How things work',('what does SCM mean','what is SCM mode'),'model',('Flight modes: SCM and NAV',),(('Space Combat','combat'),)),
  Case('quantum','How things work',('how do I use quantum travel','how do I quantum travel'),'model',('Quantum travel',),('NAV',)),

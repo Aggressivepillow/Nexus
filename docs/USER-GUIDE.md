@@ -235,8 +235,8 @@ speech engines; not yet run on your PC.
 
 ## Check answers
 
-**Diagnostics > Check answers** asks Nexus 43 common questions with known good answers (starter ships, ship facts, prices,
-best parts, missions or trade, refuel and clinic stops, events, base building, lore, how things work, staying hidden).
+**Diagnostics > Check answers** asks Nexus 49 common questions with known good answers (starter ships, ship facts, prices,
+best parts, missions or trade, refuel and clinic stops, shops, organizations, events, base building, lore, how things work, staying hidden).
 
 1. **Records and routing, no AI model.** Every wording, typed and spoken, must be acted on, reach the same place, and hand
    the model records that hold the right answer. Takes under a minute.
@@ -999,14 +999,28 @@ not in the game.
 
 ## Clinics, refineries and other station services
 
-Ask **nearest clinic**, **where can I refine ore?**, **refineries in Stanton**, **where can I restock missiles?** or
-**where can I buy ship components near Lorville?** Without a place, Nexus uses your location from game telemetry. It lists
+Ask **nearest clinic**, **where can I refine ore?**, **refineries in Stanton**, or **where can I restock missiles?** Without a place, Nexus uses your location from game telemetry. It lists
 stations whose saved Wiki description names the service, nearest planet first, because the records have no distances.
 Cities such as Area18 have no service list in those records.
 
 **Nearest repair station**, **where can I get my ship repaired?** or **distance to repair stations around me** (0.9.9) names
 the likely nearest stops the same way. The records say where ships can refuel, not where they can be repaired, and the answer
 says so. Star Citizen's telemetry gives your planet and place by name but no coordinates, so exact distances are not available.
+
+## Shops
+
+Ask **where can I buy armor?**, **who sells ship weapons in Pyro?**, **cheapest heavy armor** or **what can I buy at Area18?**
+Nexus counts the items each shop is reported to sell and names the shop with the widest choice, others per system, and the
+price range. The shops come from the UEX community price reports inside the downloaded item records, so a shop nobody reported
+is missing, and the reply gives the patch and date of the reports. Nexus does not know which shop is closest to you: name a
+place or system instead. Tested on real Alpha 4.10.3 records, not at the shops themselves.
+
+## Organizations
+
+Ask **how do I join an org?**, **how do I make an org?**, **how many orgs can I join?** or **what are guild halls?** The answers
+are short summaries of RSI's help page, the Star Citizen Wiki and a community guide, read on 22 December 2026. Nexus has no list
+of player orgs and cannot see yours. **What gangs are in Pyro?** and **what factions are there?** list the groups named in the
+downloaded Galactapedia, which does not cover every group. The names of your own saved orgs stay under `/orgs`.
 
 ## Insurance claims
 

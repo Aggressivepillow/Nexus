@@ -194,7 +194,8 @@ def subject(question):
 
 # What players say -> the article's title.
 KNOWN = {'uee': 'United Empire of Earth', 'the empire': 'United Empire of Earth', 'messer': 'Messer Era', 'messers': 'Messer Era', 'xian': "Xi'an",
-         'ninetails': 'Nine Tails', 'xenothreat': 'XenoThreat', 'mobiglass': 'mobiGlas'}
+         'ninetails': 'Nine Tails', 'xenothreat': 'XenoThreat', 'mobiglass': 'mobiGlas',
+         'cdf': 'Civilian Defense Force', 'itg': 'Interstellar Transport Guild', 'cfp': 'Citizens for Prosperity', 'salamanders': 'Claw Salamanders'}
 # Article titles that are everyday words: only an article match when written with a capital inside the sentence.
 PLACE = re.compile(r"^(?:where(?:'s| is| are)?|how (?:do|can|would) i get to|which planet|what planet|what system)\b", re.I)
 SMALL = frozenset('what whats is are was were the a an of in on at to and or for from with by about who whos where wheres when why how which many much does do did can could i my me you we '
