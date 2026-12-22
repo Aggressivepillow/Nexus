@@ -56,6 +56,7 @@ Decision (2026-12-20): a request runs at once, with no second confirmation, exce
 | `sc_copilot/buttons.py`, `buttons_qt.py` | Stick, throttle and mouse buttons for "talk" and "stop talking": `Tracker` (rules, no Windows) and `Reader` (one Raw Input thread, read only, runs only while a button is chosen). Same `Window.talk_pressed` / `talk_released` / `silence_pressed` as the keys (`hotkey.py`). Never block, change or send a button. |
 | `sc_copilot/crew_skills.py` | What each crew member may do (eight switches, all on by default, only the off ones saved). Give a new slash command, route kind or tool a skill there. It only takes away: never use it to allow something. |
 | `sc_copilot/chatgpt.py`, `chatgpt_signin.py`, `chatgpt_qt.py` | Optional answers from the player's own ChatGPT plan: `Plan.write` is called once, at the end of `core.answer(cloud=)`; `request` builds everything that is sent; the sign-in is OpenAI's documented flow for open-source apps. |
+| `sc_copilot/screenshot_ask.py`, `screenshot_ask_qt.py` | "Look at my screenshot": one question to a local picture model about a file the player saved. Only when asked; never captures the screen, and the answer never becomes a command. |
 | `sc_copilot/release.py` | `VERSION` (single source of truth; CI checks the installer name against it). |
 | `tests/` | ~275 `unittest` files, ~1,800 tests. |
 | `docs/` | Feature specs, acceptance matrix, release gates, threat model, user guide. |

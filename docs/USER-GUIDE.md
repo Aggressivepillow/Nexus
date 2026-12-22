@@ -1083,6 +1083,22 @@ the search box is hidden. While Settings is open the readout tiles are folded aw
 Under **Settings > Display > Interface text size**, choose 13 to 22 pixels and press **Save settings**.
 Normal-view telemetry tiles grow with window width. New profiles start at 19 pixels. Existing profiles keep their saved size.
 
+## Asking about a screenshot
+
+Take a screenshot in Star Citizen, then say or type a question that mentions it: "look at my screenshot", "what does this screenshot say I should
+do?". Nexus opens the newest PNG or JPEG in the game's own screenshot folder, or the folder chosen under **Settings > Local AI > Screenshots**.
+"That screenshot" means the one you last asked about. **Screenshot…** beside the question box asks about any picture you pick.
+
+- **First use:** it needs a picture model, `qwen3-vl:4b-instruct` (3.3 GB). Nexus asks before downloading it. Any other Ollama model that sees
+  pictures can be named instead; `qwen3-vl:8b-instruct` reads small text better but needs a 12 GB card to itself.
+- **Graphics memory:** about 4.7 GB while it looks (measured without a graphics card). A 12 GB card can't hold it beside `qwen2.5:14b` (8.8 GB), so Ollama swaps the two.
+  Expect a wait for the picture model to load, and about 10 seconds for the chat model to come back. The wait has not been measured on that card.
+- **Privacy:** the picture is shrunk in memory and read by Ollama on this PC. It is not copied, kept or sent anywhere. The question and answer
+  join the chat history unless private mode is on.
+- **Accuracy:** small print and numbers can be misread. Check them yourself. The answer never sets off a game action.
+- **CIG's rules:** CIG has not approved this. Its license agreement does not mention screenshots, but it bars unauthorized software that "collects
+  information from or through the Game". Nexus reads only a file you saved, never the running game, but any penalty would land on your account.
+
 ## Asking for a starter or cargo ship
 
 Ask **what is a good starter ship for cargo**, **what is the best cargo ship** or **best starter ship for mining**.

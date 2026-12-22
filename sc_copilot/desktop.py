@@ -267,6 +267,9 @@ class Window(QWidget):
         self.generation_timer=QTimer(self);self.generation_timer.setInterval(250)
         self.generation_timer.timeout.connect(self.refresh_generation_progress)
         button(row,'Stop speech',self.stop_speech,False)
+        from .screenshot_ask_qt import ScreenshotAsk
+        self.screenshots=ScreenshotAsk(self,DATA,settings)
+        button(row,'Screenshot…',lambda:self.screenshots.choose()).setToolTip('Ask about a screenshot you took. Type a question first, or leave it empty.')
         # Always-on wake (owner request 2026-12-20): manual Arm / Hold to talk / Disarm removed.
         # Co-pilot mode starts continuous wake listening.
         self.conversation_timer=QTimer(self); self.conversation_timer.setInterval(1000); self.conversation_timer.timeout.connect(self.conversation_tick)
@@ -459,6 +462,7 @@ class Window(QWidget):
         form.addRow(review_models);self.buttons.append(review_models)
         form.addRow(WrappedNote('Estimate memory and compare gameplay/desktop recommendations against your draft hardware settings. Read-only; no model is loaded.'))
         model_help=QPushButton('Copy model setup command'); model_help.clicked.connect(lambda:self.copy_model_setup()); form.addRow(model_help)
+        form.addRow(heading('Screenshots'));self.screenshots.add_settings(form,WrappedNote)
         form=listening_form
         form.addRow(heading('Speech recognition'))
         self.whisper_path=QLineEdit(settings['whisper_path']); form.addRow('Local Whisper folder',self.whisper_path)
@@ -3314,7 +3318,8 @@ class Window(QWidget):
         self.run_job(work,finished)
 
     def offer_model_download(self,model):
-        size=' (about 2 GB)' if model=='qwen2.5:3b' else ''
+        from .screenshot_ask import DOWNLOADS
+        size=' (about 2 GB)' if model=='qwen2.5:3b' else f' ({DOWNLOADS[model]})' if model in DOWNLOADS else ''
         if QMessageBox.question(self,'Download model?',f'Ask Ollama to download {model}{size} now? Ollama fetches it from its model library. You can stop the download with Cancel generation.')!=QMessageBox.StandardButton.Yes:
             self.output.appendPlainText('No download started. You can also run: ollama pull '+model);return
         from .ai_setup import pull
@@ -3356,7 +3361,7 @@ class Window(QWidget):
             validate_configuration(self.gpu_adapter.text().strip(),self.gpu_bound.isChecked(),self.resource_fields['vram_total'].value(),self.resource_fields['vram_reserve'].value())
             from .game_input_policy import validate_mappings
             command_keys=validate_mappings({phrase:field.text() for phrase,field in self.voice_command_keys.items()},strict=True)
-            update(self.settings_path,**dict(ai_gpu_default_applied=True,voice_command_keys=command_keys,model=self.model.text().strip(),whisper_path=self.whisper_path.text().strip(),voice=self.voice.text().strip(),wake_phrase=self.wake_phrase.text().strip(),wake_copilot_applied=True,listen_mode=self.listen_mode.currentData() or 'always',telemetry_on_launch=self.telemetry_launch.isChecked(),rate=self.rate.value(),volume=self.volume.value(),speak_replies=self.speak_replies.isChecked(),speak_alerts=self.speak_alerts.isChecked(),combat_callouts=self.combat_alerts.isChecked(),combat_coach=self.combat_coach.isChecked(),understand=self.understand.isChecked(),reactions=self.reactions.enabled.isChecked(),game_log=self.reactions.log.isChecked(),voice_stop=self.voice_stop.isChecked(),controller=self.crew.enabled.isChecked(),controller_voice=self.crew.voices.currentData(),chatter=self.chatter.enabled.isChecked(),chatter_often=self.chatter.often.currentData(),chatter_volume=self.chatter.level.value(),event_sounds=self.event_sounds.enabled.isChecked(),event_sounds_volume=self.event_sounds.level.value(),proactive_level=self.proactive_level.currentData(),proactive_muted=sorted(self.anticipator.muted),copilot_on_launch=self.copilot_on_launch.isChecked(),action_confirm=self.action_confirm.currentData(),whisper_auto_download=self.whisper_auto.isChecked(),alerts=self.alerts.isChecked(),overlay_opacity=self.legacy_overlay_opacity,ui_font_size=self.ui_font_size.value(),piper_executable=self.piper_executable.text(),piper_model=self.piper_model.text(),kokoro_enabled=self.kokoro_enabled.isChecked(),kokoro_voice=self.kokoro_voice.currentData() or 'nexus_signature',kokoro_emma_applied=True,kokoro_signature_applied=True,voice_expression=self.voice_expression.currentData(),voice_clips=self.voice_clips.isChecked(),comms_effect=self.comms_effect.currentData() or 'off',comms_off_applied=True,endpoint_ms=self.endpoint_value(),talk_key=self.global_voice.combo,talk_key_on=self.talk_wanted,talk_hold=self.global_hold.isChecked(),stop_key=self.global_stop.combo,talk_button=self.stick_buttons.saved('talk'),silence_button=self.stick_buttons.saved('silence'),**{'piper_'+name:field.text() for name,field in self.piper_personas.items()}))
+            update(self.settings_path,**dict(ai_gpu_default_applied=True,voice_command_keys=command_keys,model=self.model.text().strip(),whisper_path=self.whisper_path.text().strip(),voice=self.voice.text().strip(),wake_phrase=self.wake_phrase.text().strip(),wake_copilot_applied=True,listen_mode=self.listen_mode.currentData() or 'always',telemetry_on_launch=self.telemetry_launch.isChecked(),rate=self.rate.value(),volume=self.volume.value(),speak_replies=self.speak_replies.isChecked(),speak_alerts=self.speak_alerts.isChecked(),combat_callouts=self.combat_alerts.isChecked(),combat_coach=self.combat_coach.isChecked(),understand=self.understand.isChecked(),reactions=self.reactions.enabled.isChecked(),game_log=self.reactions.log.isChecked(),**self.screenshots.saved(),voice_stop=self.voice_stop.isChecked(),controller=self.crew.enabled.isChecked(),controller_voice=self.crew.voices.currentData(),chatter=self.chatter.enabled.isChecked(),chatter_often=self.chatter.often.currentData(),chatter_volume=self.chatter.level.value(),event_sounds=self.event_sounds.enabled.isChecked(),event_sounds_volume=self.event_sounds.level.value(),proactive_level=self.proactive_level.currentData(),proactive_muted=sorted(self.anticipator.muted),copilot_on_launch=self.copilot_on_launch.isChecked(),action_confirm=self.action_confirm.currentData(),whisper_auto_download=self.whisper_auto.isChecked(),alerts=self.alerts.isChecked(),overlay_opacity=self.legacy_overlay_opacity,ui_font_size=self.ui_font_size.value(),piper_executable=self.piper_executable.text(),piper_model=self.piper_model.text(),kokoro_enabled=self.kokoro_enabled.isChecked(),kokoro_voice=self.kokoro_voice.currentData() or 'nexus_signature',kokoro_emma_applied=True,kokoro_signature_applied=True,voice_expression=self.voice_expression.currentData(),voice_clips=self.voice_clips.isChecked(),comms_effect=self.comms_effect.currentData() or 'off',comms_off_applied=True,endpoint_ms=self.endpoint_value(),talk_key=self.global_voice.combo,talk_key_on=self.talk_wanted,talk_hold=self.global_hold.isChecked(),stop_key=self.global_stop.combo,talk_button=self.stick_buttons.saved('talk'),silence_button=self.stick_buttons.saved('silence'),**{'piper_'+name:field.text() for name,field in self.piper_personas.items()}))
             preferences(self.kb,'callsign',self.callsign.text().strip());preferences(self.kb,'pack',self.pack.currentData() or 'custom')
             preferences(self.kb,'home',self.home_location.text().strip());preferences(self.kb,'banter',self.banter.currentData() or 'some')
             preferences(self.kb,'persona',self.persona.currentText()); preferences(self.kb,'performance',self.performance.currentText()); preferences(self.kb,'tools','on' if self.model_tools.isChecked() else 'off'); preferences(self.kb,'memory','on' if self.older_memory.isChecked() else 'off')
@@ -4338,6 +4343,7 @@ class Window(QWidget):
         from .stop_talking import asked as stop_asked
         control=who is not None and who.control;say=lambda value,**kw:self.crew.say(self.crew.facts(who),value,**kw);label=self.crew.label(self.crew.facts(who))
         if stop_asked(text,self.everyday.phrases):self.stop_talking();return
+        if not self.closing and self.background_authorized(origin) and self.screenshots.take(text,origin,who,heard):return
         before=('','') if control else self.note_question(text);knows=self.understand.isChecked() and not control
         if not self.closing and self.background_authorized(origin):
             handled=self.crew.handle(text,'voice',who)
@@ -5112,7 +5118,8 @@ class Window(QWidget):
             asked=self.question.text().strip();said,who=self.crew.address(asked);handled=self.crew.handle(said,'typed',who)
             if handled is not None:
                 self.question.clear();self.output.appendPlainText('\nYou: '+asked);self.show_reply(*handled);return
-            reply=self.ship_question(said)
+            from .screenshot_ask import parse as about_screenshot
+            reply=self.ship_question(said) if about_screenshot(said) is None else None
             if reply is not None:
                 self.question.clear();self.output.appendPlainText('\nYou: '+asked);self.show_reply(reply,self.crew.facts(who));return
         if self.worker is not None and not self.capturing() and self.voice_worker is None and self.question.text().strip():
@@ -5130,6 +5137,7 @@ class Window(QWidget):
         typed=self.question.text().strip();q,who=self.crew.address(typed);control=who is not None and who.control;named=q!=typed
         from .stop_talking import asked as stop_asked
         if stop_asked(q,self.everyday.phrases):self.question.clear();self.stop_talking();return
+        if self.screenshots.take(q,'typed',who,typed):return
         q=self.live_trade_command(q)
         if not q: return
         if not control:q=self.continued(q)

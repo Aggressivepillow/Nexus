@@ -191,6 +191,8 @@ def wake_command(text,warnings=(),*,catalog=(),bindings=None,memory=None):
     phrase=normalized(text)
     from .stop_talking import asked as stop_asked
     if stop_asked(text):return 'quiet'   # before every other reading: "stop" is never a game action
+    from .screenshot_ask import parse as about_screenshot
+    if about_screenshot(text) is not None:return None if warnings else 'look'   # one local model look at a picture they took
     from .long_memory import saves,kind as memory_kind
     if memory is not None and saves(text) and memory_kind(memory,text) is not None:kind='remember'   # first, so uncertain speech never changes the memory
     elif (money:=memory.money.hears(text) if memory is not None and memory.money is not None else None) is not None:kind='shortcut' if money=='ask' else 'money'   # likewise

@@ -4,7 +4,7 @@ A page takes the same `addRow` calls as a QFormLayout. A row that is a section h
 share a line, and everything wraps, so the pages also fit a narrow window at the largest text size.
 """
 from PySide6.QtCore import QPointF,QRect,QRectF,QSize,Qt,Signal
-from PySide6.QtGui import QColor,QLinearGradient,QPainter,QPainterPath,QPen
+from PySide6.QtGui import QColor,QFontMetrics,QLinearGradient,QPainter,QPainterPath,QPen
 from PySide6.QtWidgets import (QAbstractButton,QCheckBox,QComboBox,QFrame,QFormLayout,QHBoxLayout,QLabel,QLayout,QLineEdit,QPushButton,QScrollArea,
                                QSizePolicy,QSlider,QStackedWidget,QToolButton,QVBoxLayout,QWidget)
 from .motion_qt import Fade,animation,still
@@ -269,7 +269,7 @@ class MenuItem(QAbstractButton):
 class RailItem(MenuItem):
     """A main page: the icon with its name in small letters under it."""
     def words(self):font=self.font();font.setPixelSize(max(11,round(self.fontInfo().pixelSize()*0.72)));return font
-    def sizeHint(self):line=self.fontMetrics().height();return QSize(round(line*4.6),round(line*2.55))
+    def sizeHint(self):line=self.fontMetrics().height();return QSize(max(round(line*4.6),QFontMetrics(self.words()).horizontalAdvance(self.title)+14),round(line*2.55))
     def draw(self,p,ink,mark):
         side=self.fontMetrics().height()*1.0;top=self.height()*0.14;draw_icon(p,self.title,QRectF((self.width()-side)/2,top,side,side),mark)
         p.setPen(ink);p.setFont(self.words());p.drawText(QRectF(2,top+side+2,self.width()-4,self.height()-top-side-4),int(Qt.AlignmentFlag.AlignCenter),self.title)
@@ -313,7 +313,7 @@ class Rail(QWidget):
         for i in range(tabs.count()):self.menu.add(tabs.tabText(i))
         tabs.tabBar().hide();self.menu.select(tabs.currentIndex());self.menu.picked.connect(self.pick);tabs.currentChanged.connect(self.menu.select);self.fit()
     def pick(self,i):self.tabs.shown=self.tabs.currentWidget();self.tabs.setCurrentIndex(i);self.tabs.shown=None   # `shown` makes the page fade.
-    def fit(self):self.setFixedWidth(max(112,self.menu.items[0].sizeHint().width()+16+self.area.verticalScrollBar().sizeHint().width()*(self.area.verticalScrollBar().maximum()>0)))
+    def fit(self):self.setFixedWidth(max(112,max(item.sizeHint().width() for item in self.menu.items)+16+self.area.verticalScrollBar().sizeHint().width()*(self.area.verticalScrollBar().maximum()>0)))
     def resizeEvent(self,event):super().resizeEvent(event);self.fit()
     def changeEvent(self,event):
         super().changeEvent(event)

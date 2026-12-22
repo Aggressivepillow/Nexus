@@ -13,6 +13,7 @@ NOTES={
               'Use a flight stick, throttle or mouse button to talk to me, or to stop me talking.','Ask in your own words, or follow up with "and what about the Taurus?".',
               'Choose what each crew member can do, under Settings > Character > Your crew.','Ask whether it is day or night somewhere in Stanton. Tell me when you see a sunrise or sunset there first.',
               'Radio chatter between other ships and your crew, and your own sounds for events. Both are under Settings > Character.',
+              'Ask "look at my screenshot" and I read the newest one you took, once a picture model is set up under Settings > Local AI.',
               'If you want, sign in with your ChatGPT plan under Settings > Local AI, and it answers open questions. Off until you sign in.'),
 }
 MAX_VERSIONS=3

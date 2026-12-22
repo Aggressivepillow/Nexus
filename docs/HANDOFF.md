@@ -6,7 +6,7 @@ conversations. [`CLAUDE.md`](../CLAUDE.md) holds the rules; this file holds the 
 ## Where things stand
 
 - **0.9.22** is the build with PRs #108 (understanding new wordings), #109 (stick buttons), #110 (radio chatter and own sounds), #111 (what each crew member can do), #112 (day and
-  night), #113 (Wingman's smaller settings), #114 (ChatGPT plan, off until sign-in) and #115 (colour themes). Joined here: a crew member's switches also limit what the model may look up
+  night), #113 (Wingman's smaller settings), #114 (ChatGPT plan, off until sign-in), #115 (colour themes) and #117 (asking about a screenshot). Joined here: a crew member's switches also limit what the model may look up
   (`Crew.uses`), and hiding private details covers the ChatGPT account. Not tried on Windows by hand, with a real ChatGPT sign-in, a stick or in the game.
 - **Day and night at a place (owner request 2026-12-22, branch claude/local-time, no version bump).** `local_time.py`, slash `/local-time`, route kinds `sun` and
   `sighting` (saved, so never from uncertain speech or in private mode). No source for the sun's current position holds up for 5.0: VerseTime's correction angles are
@@ -54,6 +54,12 @@ conversations. [`CLAUDE.md`](../CLAUDE.md) holds the rules; this file holds the 
   Wingman. The old General page became Character, Memory and Display, and Voice became Voice, Listening and Alerts. The readout tiles fold away on that tab (`Window.fold_glance`).
   Checked in offscreen pictures at 860, 1280 and 1920 px and text size 19; not yet seen on Windows. The owner
   picked this look on 2026-12-22 and asked for the rest to match.
+- **Ask about a screenshot (owner request 2026-12-22, branch claude/ask-screenshot, no version bump, ships with the next build).** `screenshot_ask.py`
+  (`parse`, newest file, one `/api/chat` request with the picture and `keep_alive` 0) and `screenshot_ask_qt.py` (`Window.screenshots`: settings, button,
+  answer). Only on request, only a file the player saved; no capture, no folder watching, no tools or actions from the answer. The default model
+  `qwen3-vl:4b-instruct` (3.3 GB) can't share the owner's 12 GB card with `qwen2.5:14b`, so Ollama swaps them and `reload_chat` loads the chat model
+  back. Checked with the real model on Ollama 0.40.23, CPU only, on a picture of Nexus's money log (not a game screenshot): 4 of 4 answers right,
+  4.7 GB in memory, released after each answer. An earlier prompt made it claim "crime stat 0" for a picture that shows none, hence the wording of `RULES`. Open: real speed, graphics memory and reading quality on the RX 6700 XT (Vulkan), and the voice route with a real microphone.
 - **Interface restyle (same request, branch claude/interface-restyle, on top of the settings branch, no version bump).** The tabs are now a menu down the left
   (`settings_qt.Rail`; `Window.tabs` is still the `ClickTabWidget`, its bar is hidden). Operations, Diagnostics, Knowledge, Planner, Dashboards and Voice Training use the same cards
   (`card_page`, `CardColumn`) and switches. The chat draws message cards behind plain text (`chat_qt.ChatLog`; who spoke is the block's user state). The
@@ -546,3 +552,4 @@ with `GGML_VK_VISIBLE_DEVICES`. Settings > Hardware has the "AI on its own GPU" 
 | 113 | Wingman's smaller settings: keys, devices, game folder, own words, privacy |
 | 114 | Open questions through the player's own ChatGPT plan |
 | 115 | Colour themes and a light look |
+| 117 | Asking about a screenshot, read by a picture model on this PC |

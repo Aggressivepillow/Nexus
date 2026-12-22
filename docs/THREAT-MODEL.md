@@ -17,6 +17,7 @@ Scope: unsigned, local-first Windows preview, including the native Qt applicatio
 | ID | Threat | Existing or added controls | Remaining risk / acceptance |
 |---|---|---|---|
 | T01 | Malicious local model or prompt injection | Bounded context, read-only advisor allowlist, untrusted-data framing, version qualification; no automated game controls | Adversarial prompt evaluation; model output remains untrusted |
+| T16 | Hostile text inside a screenshot | Opened only on request, size and format checked, re-encoded in memory; sent to loopback Ollama without tools; the answer is only shown or spoken, never parsed as a command | The answer joins chat history as untrusted text and can be wrong |
 | T02 | External inference despite local URL | Loopback transport, no proxy/redirect, cloud-labelled model guard | Disable and verify server cloud settings; aliases and local compromise |
 | T03 | Untrusted snapshot, delta or backup | Bounded imports, trusted hashes, baseline check, transactional undo, schema/FTS checks | Independent hash provenance and malicious fixture review |
 | T04 | Malicious or replayed crew message | Packet bounds, Fernet, pinned Ed25519 signature, timestamps, separate peer state, signed receipts | Real multi-host and firewall testing; group-key impersonation for legacy file sharing |
