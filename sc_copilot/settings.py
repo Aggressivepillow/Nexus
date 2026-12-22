@@ -21,6 +21,9 @@ DEFAULTS['combat_coach']=True
 DEFAULTS['reactions']=True
 # Live Game.log reading (game_log.py), kill counting included. On by default by owner decision 2026-12-22, knowing CIG has not approved it.
 DEFAULTS['game_log']=True
+# Ask about a screenshot (screenshot_ask.py): the local picture model, and a folder other than the game's own.
+DEFAULTS['vision_model']='qwen3-vl:4b-instruct'
+DEFAULTS['screenshot_folder']=''
 # Owner request 2026-12-22: "stop talking" is heard while Nexus speaks (stop_talking.py).
 DEFAULTS['voice_stop']=True
 # Owner request 2026-12-22: a crew beside the ship computer, first a traffic controller with their own voice (controller.py).

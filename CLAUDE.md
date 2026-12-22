@@ -45,6 +45,7 @@ Decision (2026-12-20): a request runs at once, with no second confirmation, exce
 | `sc_copilot/game_log.py`, `reactions.py`, `reactions_qt.py` | Live read-only `Game.log` events, and Nexus's own comments on them and on telemetry changes: a fixed factual sentence, then at most one short remark from the loaded model that `reactions.checked` accepts. Never proposes or sends an action. |
 | `sc_copilot/long_memory.py` | What Nexus remembers between sessions (`DATA/memory.json`): "remember that ...", last goal, ship and purchases; recall, forget, stricter rules for speech. Dialog in `long_memory_qt.py`. |
 | `sc_copilot/crew_members.py`, `controller.py`, `controller_qt.py`, `crew_editor_qt.py` | The crew beside the ship computer: members the player makes (table `crew_members`), the traffic controller, `Window.crew` (who is called and who answers) and the editor widget. A member only changes who says an answer, never what is allowed. Not `crew_qt.py` and the other `crew_*` planners. |
+| `sc_copilot/screenshot_ask.py`, `screenshot_ask_qt.py` | "Look at my screenshot": one question to a local picture model about a file the player saved. Only when asked; never captures the screen, and the answer never becomes a command. |
 | `sc_copilot/release.py` | `VERSION` (single source of truth; CI checks the installer name against it). |
 | `tests/` | ~275 `unittest` files, ~1,800 tests. |
 | `docs/` | Feature specs, acceptance matrix, release gates, threat model, user guide. |

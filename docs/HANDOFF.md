@@ -9,6 +9,12 @@ conversations. [`CLAUDE.md`](../CLAUDE.md) holds the rules; this file holds the 
   V3. Settings is now a side menu with search, one subject per page and cards (`settings_qt.py`); original design in Nexus's own colours, nothing taken from
   Wingman. The old General page became Character, Memory and Display, and Voice became Voice, Listening and Alerts. The readout tiles fold away on that tab (`Window.fold_glance`).
   Checked in offscreen pictures at 860, 1280 and 1920 px and text size 19; not yet seen on Windows. Open: the owner's word on the design, and the rest of the interface.
+- **Ask about a screenshot (owner request 2026-12-22, branch claude/ask-screenshot, no version bump, ships with the next build).** `screenshot_ask.py`
+  (`parse`, newest file, one `/api/chat` request with the picture and `keep_alive` 0) and `screenshot_ask_qt.py` (`Window.screenshots`: settings, button,
+  answer). Only on request, only a file the player saved; no capture, no folder watching, no tools or actions from the answer. The default model
+  `qwen3-vl:4b-instruct` (3.3 GB) can't share the owner's 12 GB card with `qwen2.5:14b`, so Ollama swaps them and `reload_chat` loads the chat model
+  back. Checked with the real model on Ollama 0.40.23, CPU only, on a picture of Nexus's money log (not a game screenshot): 4 of 4 answers right,
+  4.7 GB in memory, released after each answer. An earlier prompt made it claim "crime stat 0" for a picture that shows none, hence the wording of `RULES`. Open: real speed, graphics memory and reading quality on the RX 6700 XT (Vulkan), and the voice route with a real microphone.
 - **0.9.20** is the build with PR #101 (corrected answers from the owner's first answer check, which ran on 0.9.19). The check has to be run again on the
   owner's own model to confirm them.
   Also: a kill callout went unsaid when the kill sound took over 3 seconds to start, since it was stamped before the sound.
