@@ -10,7 +10,7 @@ conversations. [`CLAUDE.md`](../CLAUDE.md) holds the rules; this file holds the 
   Warnings and jokes play from `voice_clips.zip` (`voice_clips.py`, recorded by `scripts/record_voice_clips.py`); the
   owner picked this "new voice" from samples. Open: a live voice closer to it (send a sample before changing the default).
   Not yet heard on the owner's PC or in game.
-- **0.9.15** (branch claude/ollama-notice). `stop_talking.py`: while Nexus speaks in always-listening co-pilot mode, a second microphone stream
+- **0.9.15** (PRs #82 and #83, Windows build 50960500911, not yet confirmed installed). `stop_talking.py`: while Nexus speaks in always-listening co-pilot mode, a second microphone stream
   looks only for "stop talking" and similar (`Window.stop_tick`, setting `voice_stop`); it calls `interrupt_voice_reply`, so later warnings and a pending
   action are untouched. It shares the Whisper model through `Transcriber.lock`. `ollama_watch.py`: banner, one spoken line and a **Start Ollama** button when
   Ollama does not answer; `start()` runs only from that button. Tested with fakes only.
