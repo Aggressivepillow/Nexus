@@ -1916,10 +1916,10 @@ class Window(QWidget):
             sessions=load(DATA/'session_log.json')+([current] if current is not None else [])
             try:return 'reply',work_reply(self.kb,routed[1],values if fresh else {},sessions,trips=self.learned_trips(),limits=self.manual_awareness.limits,spoken=origin=='voice')
             except (sqlite3.Error,OSError,ValueError,TypeError) as exc:return 'reply',f'I could not compare missions and trade ({type(exc).__name__}).'
-        if routed is not None and routed[0] in ('service','claim','contracts','gun'):
+        if routed is not None and routed[0] in ('service','claim','contracts','gun','signature'):
             import sqlite3
-            from . import service_ask,claim_ask,contract_ask,gun_ask
-            module={'service':service_ask,'claim':claim_ask,'contracts':contract_ask,'gun':gun_ask}[routed[0]]
+            from . import service_ask,claim_ask,contract_ask,gun_ask,signature_ask
+            module={'service':service_ask,'claim':claim_ask,'contracts':contract_ask,'gun':gun_ask,'signature':signature_ask}[routed[0]]
             try:return 'reply',module.reply(self.kb,routed[1],values if fresh else {},spoken=origin=='voice')
             except (sqlite3.Error,OSError,ValueError,TypeError) as exc:return 'reply',f'I could not read the saved records ({type(exc).__name__}).'
         if routed is not None and routed[0] in ('market','deal','events','org','base'):

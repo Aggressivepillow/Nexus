@@ -119,6 +119,9 @@ CASES=(
  Case('beds','How things work',('what is a T1 med bed','what does a tier 1 med bed do'),'model',('Medical beds and respawning',),(('severe','all injur','any injur'),)),
  Case('to-pyro','How things work',('how do I get to Pyro','how do I travel to Pyro'),'model',('Jump points and other systems',),('jump',)),
  Case('missiles','How things work',('how do I dodge missiles','how do I dodge a missile'),'advisor',says=(('flare','decoy'),)),
+ # Staying hidden
+ Case('hidden','How things work',('how do I stay hidden?','how do I hide from radar','how do I stay hidden'),'signature',says=(('power down','switch off'),)),
+ Case('signatures','How things work',('what is EM signature','explain EM signature'),'signature',says=(('electrical noise',),)),
  # Nexus
  Case('who','About Nexus',('who are you','what are you'),'advisor',says=('Nexus',)),
 )
@@ -202,8 +205,8 @@ def helper(kb,routed,spoken):
     if kind=='work':
         from .work_ask import reply
         return reply(kb,asked,{},[],spoken=spoken)
-    from . import base_plan,claim_ask,contract_ask,event_calendar,gun_ask,refuel_ask,service_ask,trade_ask
-    module={'refuel':refuel_ask,'service':service_ask,'claim':claim_ask,'contracts':contract_ask,'gun':gun_ask,'events':event_calendar,'base':base_plan,'trade':trade_ask}.get(kind)
+    from . import base_plan,claim_ask,contract_ask,event_calendar,gun_ask,refuel_ask,service_ask,signature_ask,trade_ask
+    module={'refuel':refuel_ask,'service':service_ask,'claim':claim_ask,'contracts':contract_ask,'gun':gun_ask,'events':event_calendar,'base':base_plan,'trade':trade_ask,'signature':signature_ask}.get(kind)
     return module.reply(kb,asked,{},spoken=spoken) if module is not None else ''
 
 
