@@ -9,16 +9,16 @@ class KokoroPlayback(QObject):
     completed = Signal(bool)      # whole reply spoken (True) or stopped/failed (False)
     failed = Signal()             # engine or audio device error (the reply was not spoken)
     _event = Signal(str,int)      # thread -> Qt thread hop
-    def __init__(self,folder,voice,threads=4,parent=None,speaker=None):
+    def __init__(self,folder,voice,threads=4,parent=None,speaker=None,own_factory=None):
         super().__init__(parent)
         self._event.connect(self._handle)
-        self.speaker=speaker or Speaker(lambda:KokoroEngine(folder,voice,threads=threads),on_event=lambda kind,gen:self._event.emit(kind,gen))
+        self.speaker=speaker or Speaker(lambda:KokoroEngine(folder,voice,threads=threads),on_event=lambda kind,gen:self._event.emit(kind,gen),own_factory=own_factory)
         self.folder=folder;self.voice=voice;self.feed_open=False;self.drained=True;self.gen=None;self.reply_active=False;self.spoke=False;self.mood='calm';self.speaker_voice=None
     @property
     def active(self):
         return self.reply_active
-    def configure(self,rate,volume,device_description,voice=None,effect='off',expression='full',clips=True):
-        self.speaker.configure(rate=rate,volume=volume,device=output_device(device_description) if device_description else None,voice=voice,effect=effect,expression=expression,clips=clips)
+    def configure(self,rate,volume,device_description,voice=None,effect='off',expression='full',clips=True,own=''):
+        self.speaker.configure(rate=rate,volume=volume,device=output_device(device_description) if device_description else None,voice=voice,effect=effect,expression=expression,clips=clips,own=own)
     def warm(self):
         self.speaker.warm()
     def begin(self,mood='calm',voice=None):
@@ -48,6 +48,8 @@ class KokoroPlayback(QObject):
         if not self.reply_active:return
         self.reply_active=False;self.completed.emit(success)
     def _handle(self,kind,gen):
+        if kind=='own_failed':
+            self.status.emit('Your own voice could not be used, so the Kokoro voice is speaking. Check Settings > Voice > Your own voices.');return
         if not self.reply_active or gen!=self.gen:return
         if kind=='started':self.started.emit();self.status.emit('Speaking with Kokoro voice.')
         elif kind=='finished':

@@ -32,6 +32,8 @@ DEFAULTS['proactive_muted']=[]
 # without them speech falls back to Piper or the Windows voice.
 DEFAULTS['kokoro_enabled']=True
 DEFAULTS['kokoro_voice']='nexus_signature'
+# A voice made from the player's own recording (pocket_voice) for the ship computer; '' uses the Kokoro voice above.
+DEFAULTS['own_voice']=''
 # Comms effect on the Kokoro voice (voice_fx.EFFECTS). Owner request 2026-12-21: off by default. A file saved before this
 # (no comms_off_applied) is switched off once, because the old default or a personality pack may have set it; later choices are kept.
 DEFAULTS['comms_effect']='off'
@@ -79,6 +81,9 @@ def validate(raw):
             if key in ('kokoro_voice','controller_voice'):
                 from .kokoro_voice import VOICES
                 if val not in VOICES:continue
+            if key=='own_voice' and val:
+                from .pocket_voice import ID
+                if not ID.match(val):continue
             if key=='comms_effect':
                 from .voice_fx import EFFECTS
                 if val not in EFFECTS:continue

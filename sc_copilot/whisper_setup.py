@@ -63,30 +63,30 @@ def target(data_dir,name):
     return Path(data_dir)/SUBDIR/name
 
 
-def _fetch(op,url,dest,limit,report=None,label='',cancel=None):
+def _fetch(op,url,dest,limit,report=None,label='',cancel=None,what='Whisper'):
     """Stream one file to dest, following up to MAX_REDIRECTS redirects to allowed hosts. Returns (bytes, sha256)."""
     for _ in range(MAX_REDIRECTS+1):
-        if not allowed_url(url):raise ValueError('Whisper download redirected to an unexpected host.')
+        if not allowed_url(url):raise ValueError(f'{what} download redirected to an unexpected host.')
         req=urllib.request.Request(url,headers={'User-Agent':_agent()})
         try:response=op.open(req,timeout=30)
         except urllib.error.HTTPError as exc:
-            if exc.code not in (301,302,303,307,308):raise ValueError(f'Whisper download failed (HTTP {exc.code}).') from None
+            if exc.code not in (301,302,303,307,308):raise ValueError(f'{what} download failed (HTTP {exc.code}).') from None
             location=exc.headers.get('Location','') if exc.headers else ''
-            if not location:raise ValueError('Whisper download redirect had no address.') from None
+            if not location:raise ValueError(f'{what} download redirect had no address.') from None
             url=urllib.parse.urljoin(url,location);continue
         digest=hashlib.sha256();total=0;step=0
         with response,open(dest,'wb') as out:
             while True:
                 chunk=response.read(CHUNK)
                 if not chunk:break
-                if cancel is not None and cancel.is_set():raise ValueError('Whisper download cancelled.')
+                if cancel is not None and cancel.is_set():raise ValueError(f'{what} download cancelled.')
                 total+=len(chunk)
-                if total>limit:raise ValueError(f'Whisper {label} is larger than expected.')
+                if total>limit:raise ValueError(f'{what} {label} is larger than expected.')
                 digest.update(chunk);out.write(chunk)
                 if report and total//(25*CHUNK)>step:
-                    step=total//(25*CHUNK);report(f'Downloading Whisper {label}: {total//CHUNK} MB')
+                    step=total//(25*CHUNK);report(f'Downloading {what} {label}: {total//CHUNK} MB')
         return total,digest.hexdigest()
-    raise ValueError('Too many redirects for the Whisper download.')
+    raise ValueError(f'Too many redirects for the {what} download.')
 
 
 def download(data_dir,name=DEFAULT,op=None,report=None,cancel=None):

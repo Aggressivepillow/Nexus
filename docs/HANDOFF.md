@@ -5,6 +5,11 @@ conversations. [`CLAUDE.md`](../CLAUDE.md) holds the rules; this file holds the 
 
 ## Where things stand
 
+- **Voices from a recording (owner request 2026-12-22, branch claude/voice-cloning, no version bump).** `pocket_voice.py` (Pocket TTS int8 ONNX, WAV reading,
+  voice store in DATA/own_voices), `pocket_setup.py` (pinned download, about 158 MB, button only), `own_voice_qt.py` (Settings > Voice > Your own voices),
+  setting `own_voice`. Ship computer only; Kokoro stays loaded and takes over if the own voice fails. Checked in a cloud Linux container on a slow 4-core Xeon
+  with 2 threads: real download, first sound 0.4 to 0.5 s, no gaps, about 650 MB of memory, Whisper read the lines back, and the speaker-similarity score of a
+  copy to its synthetic source was 0.76 to 0.84. Not checked: the owner's PC, beside the game, a real microphone, a real person's voice, or anyone listening.
 - **Settings restyle (owner request 2026-12-22, branch claude/settings-restyle, no version bump).** The owner wants the interface to look more like Wingman AI
   V3. Settings is now a side menu with search, one subject per page and cards (`settings_qt.py`); original design in Nexus's own colours, nothing taken from
   Wingman. The old General page became Character, Memory and Display, and Voice became Voice, Listening and Alerts. The readout tiles fold away on that tab (`Window.fold_glance`).
