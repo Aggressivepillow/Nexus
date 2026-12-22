@@ -413,7 +413,7 @@ with `GGML_VK_VISIBLE_DEVICES`. Settings > Hardware has the "AI on its own GPU" 
 | 84 | Interface and animation polish: gliding displays, compact header with a state mark, live display in glance view |
 | 88 | Left-out "no" and zero readings (air, fuel, boost, speed, vitals, lights, weapons) read as such when their block arrived |
 | 91 | Safe saving for key bindings, sticks, pronunciations, patch day, sync presets and StarStrings settings |
-| 95 | Memory between play sessions, with a list to change or delete |
+| 96 | Memory between play sessions, with a list to change or delete |
 | 93 | How to fight one ship, from its record and the ship being flown |
 | 89 | One session plan: contracts, trade runs, travel time and refuel stops |
 | 86 | Stealth power says to switch stealth mode by hand when the ship lists no action |
