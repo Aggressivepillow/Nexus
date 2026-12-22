@@ -35,7 +35,7 @@ jobs:
       - name: Source security policy
         run: python scripts/source_security.py
       - name: Full suite with Qt and gRPC; no skips allowed; coverage floor
-        timeout-minutes: 8
+        timeout-minutes: 12   # 5 to 8+ minutes depending on the hosted runner's speed
         run: |
           python -c "from PySide6.QtWidgets import QApplication; import grpc"
           coverage run --source=sc_copilot scripts/run_tests.py --max-skips 0
