@@ -19,6 +19,13 @@ conversations. [`CLAUDE.md`](../CLAUDE.md) holds the rules; this file holds the 
   Linux check from 12 to under 3 minutes. None of it has been tried in the game.
 - **0.9.17** (PR #94, Windows build 51051156730, link sent 2026-12-22, not yet confirmed installed) has PRs #84 to #86 and #88 to #93. The owner
   approved merging finished work once every check passes (2026-12-22); big changes in direction still need a question first.
+- **Your own crew (owner request 2026-12-22, branch claude/own-crew, no version bump, ships with the next build).** `crew_members.py` (rules, table `crew_members`,
+  `address`, job prompts), `crew_editor_qt.py` (`CrewEditor` is an embeddable widget, `CrewDialog` a thin wrapper) and `controller_qt.py` (`Window.crew`). The microphone is always
+  open, so a member answers only when called by name or job, or in a short follow-up (`still`, 30 s). `submit_background_voice` and `ask` take the name off and
+  then run the same handlers as before inside `crew.floor(who)`, so the action gate and confirmations are untouched; `floor` only picks whose instant lines and voice are used.
+  Traffic controller answers are still checked before they are spoken; other members' answers stream, and `add_stream_speech` drops a sentence that claims a clearance. The controller is
+  the row with job `control` once edited; its switch and voice stay the settings `controller` and `controller_voice`. Settings > Character > Your crew holds the
+  button and the traffic controller's three rows. Open: how reliably Whisper writes unusual names, and how well a small model keeps the characters apart; tests use no microphone or model.
 - **Traffic controller, the first crew member (owner request 2026-12-22, branch claude/traffic-controller, built on the 0.9.18 branch, no version bump).** `controller.py`
   (`parse` decides who is meant, `Desk` holds what was really seen, `checked` strips made-up clearances from model answers) and `controller_qt.py` (`Window.crew`:
   switch, voice, hail). Not `crew*.py`: those are the crew-role planners. A hail goes through `action_gate` and `send_pending_action` like any request; `result` marks it as
@@ -469,3 +476,4 @@ with `GGML_VK_VISIBLE_DEVICES`. Settings > Hardware has the "AI on its own GPU" 
 | 100 | 0.9.19 release |
 | 101 | Corrected answers from the first answer check on the owner's PC, and more records in each prompt |
 | 106 | Money log: every wallet change kept between sessions, and what the player says it was for |
+| claude/own-crew | Your own crew: members with a name, voice and job, called by name or job |
