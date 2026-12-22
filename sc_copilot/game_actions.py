@@ -13,7 +13,6 @@ Rules (owner decisions 2026-12-18 and 2026-12-19, CIG Developer Terms section 4 
 """
 import json
 import math
-import os
 import re
 import secrets
 import time
@@ -86,10 +85,8 @@ def load_bindings(path=None):
 
 
 def save_bindings(bindings,path=None):
-    path=Path(path or bindings_path());path.parent.mkdir(parents=True,exist_ok=True)
-    temp=path.with_suffix('.tmp')
-    temp.write_text(json.dumps({'format':'nexus-action-bindings-v1','bindings':clean_bindings(bindings)},indent=1,sort_keys=True),encoding='utf-8')
-    os.replace(temp,path)
+    from .safe_store import write
+    write(path or bindings_path(),json.dumps({'format':'nexus-action-bindings-v1','bindings':clean_bindings(bindings)},indent=1,sort_keys=True),format='nexus-action-bindings-v1')
 
 
 @dataclass(frozen=True)

@@ -1,7 +1,5 @@
 """Validated local settings; never stores credentials or recorded audio."""
 import json
-import os
-import tempfile
 from pathlib import Path
 DEFAULTS = dict(model='qwen2.5:3b', whisper_path='', voice='', wake_phrase='copilot', rate=0, volume=80, speak_replies=True, speak_alerts=True, alerts=False, piper_executable='', piper_model='', piper_balanced='', piper_military='', piper_technical='', piper_immersive='')
 
@@ -91,20 +89,37 @@ def validate(raw):
 MAX_SETTINGS_BYTES = 1024 * 1024
 
 
+def read(path):
+    """Saved settings, with defaults for anything missing or invalid. Raises OSError when the file can't be read."""
+    with Path(path).open('rb') as stream:
+        raw=stream.read(MAX_SETTINGS_BYTES+1)
+    if len(raw)>MAX_SETTINGS_BYTES:return DEFAULTS.copy()
+    from .core import strict_small_json
+    try:return validate(strict_small_json(raw.decode('utf-8')))
+    except (ValueError,RecursionError):return DEFAULTS.copy()
+
+
 def load(path):
-    try:
-        with Path(path).open('rb') as stream:
-            raw=stream.read(MAX_SETTINGS_BYTES+1)
-        if len(raw)>MAX_SETTINGS_BYTES:return DEFAULTS.copy()
-        from .core import strict_small_json
-        return validate(strict_small_json(raw.decode('utf-8')))
-    except (OSError,ValueError,RecursionError): return DEFAULTS.copy()
+    try:return read(path)
+    except OSError:return DEFAULTS.copy()
+
 
 def save(path, raw):
-    path=Path(path); path.parent.mkdir(parents=True,exist_ok=True)
-    fd,tmp=tempfile.mkstemp(dir=path.parent,prefix='.settings-')
-    try:
-        with os.fdopen(fd,'w',encoding='utf-8') as f: json.dump(validate(raw),f,indent=2)
-        os.replace(tmp,path)
-    finally:
-        if os.path.exists(tmp): os.unlink(tmp)
+    """Replace the settings file. Returns where a damaged old file was kept, or None."""
+    from .safe_store import write
+    return write(path,json.dumps(validate(raw),indent=2),limit=MAX_SETTINGS_BYTES)
+
+
+def problem(path):
+    """Why load() is giving defaults although a settings file exists: 'locked', 'damaged' or '' (nothing wrong)."""
+    from .safe_store import damaged
+    try:return 'damaged' if damaged(path,limit=MAX_SETTINGS_BYTES) else ''
+    except OSError:return 'locked'
+
+
+def update(path, **changes):
+    """Change a few saved settings and keep the rest. Raises OSError, saving nothing, when the file can't be read: writing
+    then would replace every other setting with its default."""
+    try:saved=read(path)
+    except FileNotFoundError:saved=DEFAULTS.copy()
+    return save(path,{**saved,**changes})

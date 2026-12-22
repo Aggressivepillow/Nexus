@@ -5,9 +5,7 @@ Plain logic only: parsing, a bounded reminder book and an optional JSON file. Th
 Other features (refinery timers) can add entries with their own ``kind``.
 """
 import json
-import os
 import re
-import tempfile
 import threading
 import time
 from dataclasses import dataclass, asdict
@@ -161,7 +159,7 @@ def describe(seconds):
 class ReminderBook:
     """Bounded set of active reminders. ``path=None`` keeps them in memory only (private mode, tests)."""
     def __init__(self,path=None):
-        self.path=Path(path) if path else None;self.items=[];self.next_id=1;self.missed=[];self.lock=threading.RLock()
+        self.path=Path(path) if path else None;self.items=[];self.next_id=1;self.missed=[];self.unsaved=False;self.lock=threading.RLock()
 
     def load(self,now=None):
         """Read saved reminders. Overdue ones (closed app) are returned once via ``missed`` if recent."""
@@ -192,13 +190,10 @@ class ReminderBook:
 
     def save(self):
         if self.path is None:return
-        self.path.parent.mkdir(parents=True,exist_ok=True)
-        fd,tmp=tempfile.mkstemp(dir=self.path.parent,prefix='.reminders-')
-        try:
-            with os.fdopen(fd,'w',encoding='utf-8') as f:json.dump({'reminders':[asdict(r) for r in self.items]},f)
-            os.replace(tmp,self.path)
-        finally:
-            if os.path.exists(tmp):os.unlink(tmp)
+        from .safe_store import write
+        # A failed save must not lose the reminder: it stays in memory and is still announced; only a restart forgets it.
+        try:write(self.path,json.dumps({'reminders':[asdict(r) for r in self.items]}),limit=MAX_FILE_BYTES);self.unsaved=False
+        except OSError:self.unsaved=True
 
     def add(self,seconds,text,kind='reminder',now=None):
         with self.lock:return self._add(seconds,text,kind,now)
@@ -219,9 +214,11 @@ class ReminderBook:
             if ready:self.items=[r for r in self.items if r.due>now];self.save()
             return ready
 
-    def cancel(self,ident):
+    def cancel(self,ident,due=None):
+        """Remove a reminder. Numbers start again after a restart, so records that kept one also pass when it was due:
+        a reminder due more than a minute away from that is somebody else's and stays."""
         with self.lock:
-            before=len(self.items);self.items=[r for r in self.items if r.id!=ident]
+            before=len(self.items);self.items=[r for r in self.items if r.id!=ident or due is not None and abs(r.due-due)>60]
             if len(self.items)!=before:self.save();return True
             return False
 
@@ -280,7 +277,7 @@ def handle(book,text,now=None):
     try:r=book.add(req[1],req[2],now=now)
     except ValueError as exc:return str(exc)
     at=datetime.fromtimestamp(r.due).strftime('%H:%M')
-    return f'Reminder {r.id} set for {describe(req[1])} from now ({at}): {spoken(r.text)}.'
+    return f'Reminder {r.id} set for {describe(req[1])} from now ({at}): {spoken(r.text)}.'+(' I could not save it to disk, so it is lost if Nexus closes.' if book.unsaved else '')
 
 
 def announcement(reminder,late=False):

@@ -54,6 +54,56 @@ class ConversationDesktopTests(unittest.TestCase):
         if worker is not None: worker.wait(3000)
         self.app.processEvents()
 
+    def test_confirm_says_what_really_happened(self):
+        w = self.w
+        self.assertIn('No pending game action', w.game_action_command('confirm action', 'voice'))
+        w.game_action_command('/action v_self_destruct', 'voice'); w.action_gate.clock = lambda: time.monotonic() + 60
+        reply = w.game_action_command('confirm action', 'voice')
+        self.assertIn('expired', reply); self.assertNotIn('Confirmed', reply); self.assertEqual(self.sent, [])
+        w.action_gate.clock = time.monotonic
+        w.game_action_command('/action v_self_destruct', 'voice')
+        self.assertIn('Confirmed', w.game_action_command('confirm action', 'voice'))
+        self.wait_for_actions(); self.assertEqual(self.sent, ['v_self_destruct'])
+
+    def test_binding_a_phrase_says_whether_it_asks_first(self):
+        w = self.w
+        for action, words in (('v_lights', 'at once'), ('v_self_destruct', 'undone')):
+            with patch.object(self.desktop.QInputDialog, 'getItem', return_value=(action, True)), \
+                 patch.object(self.desktop.QInputDialog, 'getText', return_value=('do the thing', True)), \
+                 patch('sc_copilot.game_actions.save_bindings'):
+                w.bind_game_action()
+            self.assertIn(words, w.output.toPlainText().splitlines()[-1])
+
+    def test_uncaught_errors_reach_the_player_once_without_details(self):
+        import sys, threading
+        saved = sys.excepthook, threading.excepthook
+        try:
+            self.desktop.show_uncaught_errors(self.w)
+            with patch('sys.stderr', None):
+                for _ in range(3): sys.excepthook(ValueError, ValueError('C:/Users/someone'), None)
+            self.app.processEvents()
+        finally: sys.excepthook, threading.excepthook = saved
+        text = self.w.output.toPlainText()
+        self.assertEqual(text.count('Something went wrong inside Nexus (ValueError)'), 1); self.assertNotIn('someone', text)
+
+    def test_telemetry_that_ends_by_itself_is_explained(self):
+        w = self.w
+        w.telemetry_finished('Telemetry stopped.'); self.assertFalse(getattr(w, 'telemetry_failure', None))
+        w.telemetry_finished('Operation failed: RuntimeError'); self.assertIn('stopped by itself', w.telemetry_failure)
+
+    def test_locked_settings_are_not_overwritten_with_defaults(self):
+        w = self.w; w.settings_problem = 'locked'; before = w.settings_path.read_bytes(); w.volume.setValue(7)
+        self.assertTrue(w.show_settings_problem()); self.assertIn('Another program', w.output.toPlainText())
+        w.save_settings(); self.assertEqual(w.settings_path.read_bytes(), before)
+
+    def test_only_one_nexus_per_data_folder(self):
+        first = self.desktop.only_instance(); self.assertIsNotNone(first)
+        self.assertIsNone(self.desktop.only_instance()); first.unlock()
+        again = self.desktop.only_instance(); self.assertIsNotNone(again); again.unlock()
+        import socket   # a lock left behind by a crash (its process is gone) is taken over
+        (Path(self.tmp.name)/'nexus.lock').write_text(f'999999999\nnexus\n{socket.gethostname()}\n')
+        after = self.desktop.only_instance(); self.assertIsNotNone(after); after.unlock()
+
     def test_multi_part_voice_command_sends_each_action_once(self):
         w = self.w
         with patch.object(w, 'speak') as spoken:

@@ -11,7 +11,6 @@ If a future game build lists MFD action ids, request() steps aside so the normal
 Pure module: Window does the speaking, the telemetry and the keybind lookup.
 """
 import json
-import os
 import re
 from pathlib import Path
 
@@ -154,10 +153,8 @@ def load(path=None):
 
 
 def save(layouts,path=None):
-    path=Path(path or layouts_path());path.parent.mkdir(parents=True,exist_ok=True)
-    temp=path.with_suffix('.tmp')
-    temp.write_text(json.dumps({'format':FORMAT,'ships':clean(layouts)},indent=1,sort_keys=True),encoding='utf-8')
-    os.replace(temp,path)
+    from .safe_store import write
+    write(path or layouts_path(),json.dumps({'format':FORMAT,'ships':clean(layouts)},indent=1,sort_keys=True),format=FORMAT,limit=MAX_FILE)
 
 
 # ---- requests ----------------------------------------------------------------------------------------------------
