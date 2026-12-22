@@ -8,7 +8,12 @@ conversations. [`CLAUDE.md`](../CLAUDE.md) holds the rules; this file holds the 
 - **Settings restyle (owner request 2026-12-22, branch claude/settings-restyle, no version bump).** The owner wants the interface to look more like Wingman AI
   V3. Settings is now a side menu with search, one subject per page and cards (`settings_qt.py`); original design in Nexus's own colours, nothing taken from
   Wingman. The old General page became Character, Memory and Display, and Voice became Voice, Listening and Alerts. The readout tiles fold away on that tab (`Window.fold_glance`).
-  Checked in offscreen pictures at 860, 1280 and 1920 px and text size 19; not yet seen on Windows. Open: the owner's word on the design, and the rest of the interface.
+  Checked in offscreen pictures at 860, 1280 and 1920 px and text size 19; not yet seen on Windows. The owner
+  picked this look on 2026-12-22 and asked for the rest to match.
+- **Interface restyle (same request, branch claude/interface-restyle, on top of the settings branch, no version bump).** The tabs are now a menu down the left
+  (`settings_qt.Rail`; `Window.tabs` is still the `ClickTabWidget`, its bar is hidden). Operations, Diagnostics, Knowledge, Planner, Dashboards and Voice Training use the same cards
+  (`card_page`, `CardColumn`) and switches. The chat draws message cards behind plain text (`chat_qt.ChatLog`; who spoke is the block's user state). The
+  living mark moves beside the buttons in glance view (`Window.move_brand`). **Motion** moved from the top row to Settings > Display. Not yet seen on Windows or beside the game.
 - **0.9.20** is the build with PR #101 (corrected answers from the owner's first answer check, which ran on 0.9.19). The check has to be run again on the
   owner's own model to confirm them.
   Also: a kill callout went unsaid when the kill sound took over 3 seconds to start, since it was stamped before the sound.

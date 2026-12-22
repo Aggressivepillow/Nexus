@@ -253,8 +253,8 @@ weakest shield side and decoys in combat; speed, height, sink rate and gear with
 hangar; time and distance left in quantum travel; health, oxygen, food and water on foot. The badge and headline keep
 watching shields, hull and fuel while other tiles show. Changes fade over about a third of a second. Danger and quantum
 travel switch at once, other changes must last about a second, and combat stays for 8 seconds after the last hit. The box
-beside Glance view follows you, never switches, or pins one view ("combat view", "automatic view" by voice). **Motion:
-Reduced** stops fades and moving effects; Match Windows follows Windows' Animation effects setting. The ship outline follows
+beside Glance view follows you, never switches, or pins one view ("combat view", "automatic view" by voice). **Settings > Display >
+Motion: Reduced** stops fades and moving effects; Match Windows follows Windows' Animation effects setting. The ship outline follows
 its role in the knowledge base. Tested offscreen only: how the game names hangars, and frame-rate cost on the owner's PC,
 are unconfirmed.
 **Movement.** Dials, gauges and shield arcs glide between telemetry frames (about four a second) instead of jumping; percentages
