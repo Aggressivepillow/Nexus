@@ -10,12 +10,12 @@ conversations. [`CLAUDE.md`](../CLAUDE.md) holds the rules; this file holds the 
   else the median single-seat fighter), through `copilot_voice.route` like the other `*_ask` modules. `parse` is pure and can't tell a
   ship from "a cold", so `reply` returns None when no ship is named and the question goes on as usual. `odds` is guns times staying power
   on both sides; its limits (`EDGE`, `EVEN`, `AVOID`) are a judgement, not measured. Tried on the live Wiki records (4.10.3), not in a fight.
-- **0.9.16** (branch claude/voice-emotion, owner request: the hull warning sounded flat). Each spoken line has a mood
+- **0.9.16** (PRs #84 and #85; owner request: the hull warning sounded flat). Each spoken line has a mood
   (`voice_mood.py`, `Window.speak(mood=)`); `kokoro_mood.py` adds pitch and effort inputs to the Kokoro ONNX in memory.
   Warnings and jokes play from `voice_clips.zip` (`voice_clips.py`, recorded by `scripts/record_voice_clips.py`); the
   owner picked this "new voice" from samples. Open: a live voice closer to it (send a sample before changing the default).
   Not yet heard on the owner's PC or in game.
-- **0.9.15** (branch claude/ollama-notice). `stop_talking.py`: while Nexus speaks in always-listening co-pilot mode, a second microphone stream
+- **0.9.15** (PRs #82 and #83, Windows build 50960500911, not yet confirmed installed). `stop_talking.py`: while Nexus speaks in always-listening co-pilot mode, a second microphone stream
   looks only for "stop talking" and similar (`Window.stop_tick`, setting `voice_stop`); it calls `interrupt_voice_reply`, so later warnings and a pending
   action are untouched. It shares the Whisper model through `Transcriber.lock`. `ollama_watch.py`: banner, one spoken line and a **Start Ollama** button when
   Ollama does not answer; `start()` runs only from that button. Tested with fakes only.
@@ -291,7 +291,8 @@ with `GGML_VK_VISIBLE_DEVICES`. Settings > Hardware has the "AI on its own GPU" 
    to how signatures work (only that disabled ships now drop EM to zero). No detection distance: the only formula found is from
    2024. Readings that would confirm it, Sabre Raven, HUD signature numbers shown:
    (a) IR/EM/CS sitting still with everything on, against 3,774 / 12,595 / up to 7,528;
-   (b) EM with weapons off, then shields off too; (c) all three before and after stealth master mode;
+   (b) EM with weapons off, then shields off too; (c) all three before and after stealth master mode, set by hand if
+   the ship has it: the owner's 0.9.14 action list (Apollo Medivac) has no `v_master_mode_set_stealth`, and "stealth power" says so;
    (d) CS seen by another ship from the nose, side and top (expected 1,882 / 5,495 / 7,528; which axis is which is inferred);
    (e) IR at rest and at full throttle. If (c) or (e) show a clear effect, add it to `ACTION`.
 6. Known gap: alert speech is held back while the wake listener is armed, so co-pilot mode speaks ordinary alerts rarely.

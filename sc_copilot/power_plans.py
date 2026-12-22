@@ -9,8 +9,9 @@ under fire) and let the player apply a plan in one go. Rules (CLAUDE.md, CIG acc
 - Actions come from the game's own list. Set-on/off ids are preferred; a toggle id is used only when telemetry says
   the current state, so a toggle can never flip a system the wrong way. Steps already in place are skipped.
 Telemetry power states come from VehiclePowerState (SDK 5.0.4), read as power_<system> by flight_fields.
-Which ids the game lists for shields and master modes is not confirmed in game (the 0.8.7 list showed
-v_power_set_weapons_on/off); missing ones are named in the reply instead of guessed.
+The owner's 0.9.14 self-test (2026-12-22, Apollo Medivac) lists v_power_set_<weapons|shields|thrusters>_on/off and
+v_master_mode_set_scm/_nav/_cycle, but no v_master_mode_set_stealth although the SDK names it. The id is still used if a
+ship lists it; cycle is not, because where it lands is unknown. Missing steps are named in the reply instead of guessed.
 """
 import re
 from .game_actions import allowed_actions,normalized
@@ -52,7 +53,7 @@ def request(text):
 
 
 def describe_plans():
-    return ('Power plans: travel (weapons off), combat (SCM, weapons and shields on), stealth (stealth mode, weapons off) '
+    return ('Power plans: travel (weapons off), combat (SCM, weapons and shields on), stealth (weapons off; you switch stealth mode by hand if I have no command for it) '
             'and mining (weapons off so the tool gets the power). Say "combat power", for example.')
 
 
@@ -82,5 +83,8 @@ def summary(plan,actions,done,missing):
     """Reply when nothing is sent (all in place or nothing usable)."""
     label=LABELS[plan]
     if not actions and not missing:return f'Already set for {label}: '+', '.join(done)+'.'
-    gap=f' The game isn\'t offering an action for {", ".join(missing)} (or I can\'t tell its current state), so do that one by hand.' if missing else ''
+    # A master mode is missing only when the game lists no id for it, so say that plainly (stealth has none, see above).
+    modes=[m for m in missing if m.endswith(' mode')];rest=[m for m in missing if m not in modes]
+    gap=''.join(f' I have no command for {"stealth mode" if m=="STEALTH mode" else m}, so switch to it by hand if your ship has it.' for m in modes)
+    if rest:gap+=f' The game isn\'t offering an action for {", ".join(rest)} (or I can\'t tell its current state), so do that one by hand.'
     return (f'Nothing sent for {label}.' if not actions else '')+gap
