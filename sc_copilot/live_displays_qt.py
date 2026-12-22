@@ -1,220 +1,203 @@
 """Live displays (Command deck panel and pop-out window): Ship, Quantum, Body and Status tabs drawn with QPainter in Nexus's own vector style.
 
-All art is original and drawn from simple shapes; nothing is read from the game's files. The window follows what you
-are doing (flight, combat, mining, salvage, scanning, quantum, on foot) and repaints about 30 times a second while
-it is visible. Data comes from `LiveState.live_view` (see live_displays.py for what is real and what is estimated).
+The drawing kit is paint_qt.py. The window follows what you are doing (flight, combat, mining, salvage, scanning,
+quantum, on foot) and repaints up to 60 times a second while it is visible, less often when drawing gets slow
+(motion.Pacer). Gauges and dials glide between telemetry frames; percentages in words always show the reported value.
+Data comes from `LiveState.live_view` (see live_displays.py for what is real and what is estimated).
 """
 import math
 import time
 from collections import deque
-from PySide6.QtCore import QPointF,QRectF,Qt,QTimer
-from PySide6.QtGui import QBrush,QColor,QFont,QLinearGradient,QPainter,QPainterPath,QPen,QPolygonF,QRadialGradient
+from PySide6.QtCore import QPointF,QRectF,Qt
+from PySide6.QtGui import QColor,QLinearGradient,QPainter,QPainterPath,QPen,QTransform
 from PySide6.QtWidgets import QCheckBox,QHBoxLayout,QLabel,QPushButton,QVBoxLayout,QWidget
-from .motion_qt import Fade
+from .motion import Pacer,clamp,ease_in_out,mix
+from .motion_qt import ticker
+from .paint_qt import (ACCENT,CENTER,LEFT,NO_BRUSH,NO_PEN,RIGHT,SEV_COLOR,Display,Stars,arc,bar,blend,card,color,draw_ship,halo,ship_path,text)
 from .situations import AUTO,PINS,ship_shape,tab as scene_tab
 from .live_displays import ACTIVITY_LABEL,Attitude,TABS,distance_text,eta_text,pct,perf_rows,quantum_phase,shield_faces,worst,SEVERITY
 from .theme import COLORS
 from .wheel_guard import ClickTabWidget
 
-FRAME_MS=33;STILL_MS=250   # Reduced motion: repaint only as often as telemetry frames arrive.
-SEV_COLOR={'ok':COLORS['ok'],'minor':COLORS['caution'],'serious':'#ffa36b','critical':COLORS['critical']}
-ACCENT={'offline':COLORS['muted'],'flight':'#8fc7ff','combat':'#ff7a7a','mining':'#ffc46b','salvage':'#9be29b',
-        'scanning':'#7fe3e0','refuel':'#c6b1e4','quantum':'#b59bff','on_foot':'#9fd5ad','eva':'#9fd5ad',
-        'downed':COLORS['critical'],'dead':COLORS['critical'],'landing':'#ffce85','landed':'#c6b1e4','hangar':'#c6b1e4','ground':'#d9c08f'}
+FRAME_MS=Pacer.STEPS[0][0];STILL_MS=250   # Reduced motion: repaint only as often as telemetry frames arrive.
 TAB_TITLES={'ship':'Ship','quantum':'Quantum','body':'Body','status':'Status','tools':'Tools'}
-# Original top-down plans, nose up, in a -1..1 box.
-SHAPES={
-    'spaceship':((0,-1),(.16,-.5),(.24,-.12),(.86,.42),(.86,.6),(.3,.5),(.2,.82),(-.2,.82),(-.3,.5),(-.86,.6),(-.86,.42),(-.24,-.12),(-.16,-.5)),
-    'fighter':((0,-1),(.1,-.55),(.17,-.1),(.95,.5),(.95,.66),(.28,.42),(.34,.8),(.12,.7),(-.12,.7),(-.34,.8),(-.28,.42),(-.95,.66),(-.95,.5),(-.17,-.1),(-.1,-.55)),
-    'hauler':((-.2,-.95),(.2,-.95),(.3,-.7),(.42,-.55),(.42,.5),(.62,.62),(.62,.85),(-.62,.85),(-.62,.62),(-.42,.5),(-.42,-.55),(-.3,-.7)),
-    'industrial':((-.14,-.8),(.14,-.8),(.3,-.45),(.72,-.6),(.78,-.5),(.4,-.1),(.5,.55),(.3,.85),(-.3,.85),(-.5,.55),(-.4,-.1),(-.78,-.5),(-.72,-.6),(-.3,-.45)),
-    'ground':((-.42,-.9),(.42,-.9),(.5,-.7),(.5,.85),(-.5,.85),(-.5,-.7)),
-    'gravlev':((0,-1),(.14,-.6),(.18,.1),(.32,.45),(.22,.9),(-.22,.9),(-.32,.45),(-.18,.1),(-.14,-.6)),
-    'boat':((0,-1),(.36,-.55),(.45,.1),(.42,.9),(-.42,.9),(-.45,.1),(-.36,-.55)),
-}
+FLASH_S=0.7
 
 
-def color(name,alpha=255):
-    c=QColor(SEV_COLOR.get(name,ACCENT.get(name,name)));c.setAlpha(alpha);return c
+def fall_color(value,ok=60,minor=35,serious=15):
+    """Colour for a falling percentage. Each band keeps its own colour and melts into the next over its last 3 points."""
+    for high,a,b in ((serious,'critical','serious'),(minor,'serious','minor'),(ok,'minor','ok')):
+        if value<high:return blend(SEV_COLOR[a],SEV_COLOR[b],clamp((value-high+3)/3))
+    return QColor(SEV_COLOR['ok'])
 
 
-def ship_path(kind,cx,cy,size,sx=1.0,sy=1.0):
-    pts=SHAPES.get(kind,SHAPES['spaceship'])
-    return QPolygonF([QPointF(cx+x*size*sx,cy+y*size*sy) for x,y in pts])
-
-
-def text(p,rect,value,size,col=None,align=Qt.AlignmentFlag.AlignCenter,bold=False):
-    f=QFont(p.font());f.setPixelSize(max(8,int(size)));f.setBold(bold);p.setFont(f)
-    p.setPen(QColor(col or COLORS['text']));p.drawText(rect,int(align),value)
-
-
-def bar(p,rect,fraction,col,label=None):
-    p.setPen(Qt.PenStyle.NoPen);p.setBrush(QColor(COLORS['field']));p.drawRoundedRect(rect,3,3)
-    if fraction is not None:
-        r=QRectF(rect);r.setWidth(rect.width()*max(0.0,min(1.0,fraction)));p.setBrush(QColor(col));p.drawRoundedRect(r,3,3)
-    if label:text(p,rect,label,rect.height()*0.7)
-
-
-class Display(QWidget):
-    """Base for one tab: holds the latest view and animation clock."""
-    def __init__(self,parent=None):
-        super().__init__(parent);self.view=None;self.t=0.0;self.now=0.0;self.still=False;self.shape=None;self.setMinimumSize(320,260)
-    def set_view(self,view,t):
-        self.view=view;self.now=t;self.t=0.0 if self.still else t   # `t` drives decoration only; reduced motion stops it.
-        self.update()
-    def kind(self,values):
-        kind=values.get('vehicle_type','spaceship');return self.shape if kind=='spaceship' and self.shape else kind
-    def accent(self):return QColor(ACCENT.get(self.view.scene if self.view else 'offline',COLORS['muted']))
-    def begin(self):
-        p=QPainter(self);p.setRenderHint(QPainter.RenderHint.Antialiasing)
-        g=QLinearGradient(0,0,0,self.height());g.setColorAt(0,QColor('#1a1a22'));g.setColorAt(1,QColor(COLORS['background']))
-        p.fillRect(self.rect(),g);return p
-    def waiting(self,p,message):
-        text(p,QRectF(self.rect()),message,max(13,self.height()*0.045),COLORS['muted']);p.end()
+def signed(value,unit):
+    value=round(value);return f'{value:+,d}{unit}' if value else '0'+unit   # Never "-0".
 
 
 class ShipView(Display):
-    """Plan view of your ship. Compass ring turns with the real heading; wings foreshorten with the estimated bank
-    and the hull with the estimated climb angle. Shield arcs show each reported face."""
+    """Plan view of your ship. Compass ring turns with the real heading and the stars slide past at your real speed; wings
+    foreshorten with the estimated bank and the hull with the estimated climb angle. Shield arcs show each reported face,
+    and a face that just lost strength flashes."""
     def __init__(self,parent=None):
         super().__init__(parent);self.attitude=Attitude();self.shown_heading=None;self.shown_bank=0.0;self.shown_climb=0.0
+        self.stars=Stars();self.pace=0.0;self.faces=();self.shown_faces=();self.struck={}
         self.beam=None   # Colour of the fitted laser/head from the Tools tab, if known.
 
     def set_view(self,view,t,attitude=None):
         if attitude is not None:self.attitude=attitude
-        a=self.attitude
-        ease=1.0 if self.still else 0.25
-        if a.heading is not None:
-            self.shown_heading=a.heading if self.shown_heading is None else (self.shown_heading+((a.heading-self.shown_heading+180)%360-180)*ease)%360
-        else:self.shown_heading=None
-        self.shown_bank+=(a.bank-self.shown_bank)*ease;self.shown_climb+=(a.climb-self.shown_climb)*ease
-        super().set_view(view,t)
+        super().set_view(view,t);a=self.attitude;values=view.values if view else {}
+        self.shown_heading=self.follow('heading',a.heading,wrap=360.0)
+        self.shown_bank=self.follow('bank',a.bank,settle=0.7);self.shown_climb=self.follow('climb',a.climb,settle=0.7)
+        speed=values.get('speed_raw') or 0;self.pace=self.follow('pace',0.0 if values.get('landed') is True else 0.05*math.log1p(abs(speed)/8),settle=0.9)
+        if not self.still:self.stars.move(self.shown_heading,self.pace,self.dt)
+        faces=shield_faces(values)
+        if len(faces)==len(self.faces):
+            for i,(old,new) in enumerate(zip(self.faces,faces)):
+                if new<old-0.5:self.struck[i]=t
+        else:self.struck={}
+        self.faces=faces;self.shown_faces=tuple(self.follow(f'face{len(faces)}{i}',v,settle=0.35) for i,v in enumerate(faces))
 
-    def paintEvent(self,_):
-        p=self.begin();v=self.view
+    def draw(self,p):
+        v=self.view
         if v is None or not v.fresh:return self.waiting(p,'Waiting for game telemetry…\nConnect it in Operations.')
-        values=v.values;w,h=self.width(),self.height();cx,cy=w/2,h*0.5;r=min(w,h*0.9)*0.3;acc=self.accent()
+        values=v.values;w,h=self.width(),self.height();u=self.unit();acc=self.tint
         if not any(k in values for k in ('ship_class','heading_raw','speed_raw','hull_pct')):
-            return self.waiting(p,'Not in a vehicle.\nThe Body tab shows you on foot.')
-        # Estimated horizon behind the ship: tilts with bank, slides with climb.
-        p.save();p.translate(cx,cy);p.rotate(-self.shown_bank);off=max(-r,min(r,self.shown_climb/45*r))
-        sky=QColor(acc);sky.setAlpha(22);p.setPen(Qt.PenStyle.NoPen);p.setBrush(sky);p.drawRect(QRectF(-w,-h*2+off,w*2,h*2))
-        line=QColor(acc);line.setAlpha(70);p.setPen(QPen(line,1.5));p.drawLine(QPointF(-w,off),QPointF(w,off));p.restore()
-        # Compass ring: the real heading is at the top.
-        heading=self.shown_heading
-        p.setPen(QPen(QColor(COLORS['border']),2));p.setBrush(Qt.BrushStyle.NoBrush);p.drawEllipse(QPointF(cx,cy),r*1.25,r*1.25)
-        if heading is not None:
-            for deg in range(0,360,10):
-                ang=math.radians(deg-heading-90);inner=r*(1.17 if deg%30 else 1.12)
-                p.setPen(QPen(QColor(COLORS['muted'] if deg%30 else COLORS['text']),1.5 if deg%30 else 2))
-                p.drawLine(QPointF(cx+math.cos(ang)*inner,cy+math.sin(ang)*inner),QPointF(cx+math.cos(ang)*r*1.25,cy+math.sin(ang)*r*1.25))
-                if deg%90==0:
-                    pos=QPointF(cx+math.cos(ang)*r*1.38,cy+math.sin(ang)*r*1.38)
-                    text(p,QRectF(pos.x()-14,pos.y()-10,28,20),'NESW'[deg//90],r*0.12,COLORS['text'],bold=True)
-            text(p,QRectF(cx-50,max(2,cy-r*1.66),100,r*0.24),f'{heading:03.0f}°',r*0.16,acc.name(),bold=True)
-        # Shield arcs (front, back, left, right), or one ring for a bubble.
-        faces=shield_faces(values);combat=v.scene=='combat';hit=self.lit(values,'hit')
-        spans={4:((45,90),(225,90),(135,90),(-45,90)),2:((0,180),(180,180)),1:((0,360),)}.get(len(faces),())
-        for value,(start,span) in zip(faces,spans):
-            sev='ok' if value>=60 else 'minor' if value>=35 else 'serious' if value>=15 else 'critical'
-            alpha=110+int(90*(0.5+0.5*math.sin(self.t*8))) if combat else 170
-            if hit:alpha=255
-            pen=QPen(color(sev,alpha),max(3,r*0.07));pen.setCapStyle(Qt.PenCapStyle.FlatCap);p.setPen(pen)
-            arc=r*1.02;p.drawArc(QRectF(cx-arc,cy-arc,arc*2,arc*2),int((start+4)*16),int((span-8)*16*max(0.04,value/100)))
-            faint=QPen(color(sev,45),max(3,r*0.07));faint.setCapStyle(Qt.PenCapStyle.FlatCap);p.setPen(faint)
-            p.drawArc(QRectF(cx-arc,cy-arc,arc*2,arc*2),int((start+4)*16),int((span-8)*16))
-        # Activity effects in front of the nose.
+            return self.waiting(p,'Not in a vehicle\nThe Body tab shows you on foot.')
+        side=max(u*8.2,min(u*15,w*0.27));foot=u*1.25;cx,cy=w/2,(h-foot)/2+u*0.5
+        ring=max(40.0,min((w-2*side)/2-u*1.6,(h-foot)/2-u*1.9));r=ring/1.25;t=self.t;heading=self.shown_heading
+        self.stars.draw(p,w,h,cx,cy,heading,self.pace,blend(acc,'#ffffff',0.55))
+        self.horizon(p,cx,cy,ring,acc);self.compass(p,cx,cy,ring,u,heading,acc)
+        hit=self.lit(values,'hit');self.shields(p,cx,cy,r,v.scene=='combat',hit)
         self.effect(p,v.scene,cx,cy,r,acc)
-        # The ship: wings foreshorten with bank, hull with climb (both estimates).
+        speed=values.get('speed_raw',0) or 0;boost=self.follow('boost',1.0 if values.get('boost_engaged') is True else 0.0,settle=0.3)
+        hull=values.get('hull_pct');beat=0.5+0.5*math.sin(t*9)
         sx=max(0.25,math.cos(math.radians(self.shown_bank)));sy=max(0.35,math.cos(math.radians(self.shown_climb)))
-        kind=self.kind(values);speed=values.get('speed_raw',0) or 0
-        glow=QRadialGradient(QPointF(cx,cy+r*0.75*sy),r*0.4);boost=values.get('boost_engaged') is True
-        gc=QColor('#ffb35c' if boost else acc.name());gc.setAlpha(min(220,40+int(speed/4))+int(25*math.sin(self.t*20)));glow.setColorAt(0,gc);glow.setColorAt(1,QColor(0,0,0,0))
-        p.setPen(Qt.PenStyle.NoPen);p.setBrush(glow);p.drawEllipse(QPointF(cx,cy+r*0.8*sy),r*0.45,r*(0.45+(0.3 if boost else 0)))
-        hull=values.get('hull_pct');body=QLinearGradient(cx-r,cy,cx+r,cy)
-        lo=QColor('#3a3a48');hi=QColor('#8a8aa0')
-        bank=self.shown_bank/60
-        body.setColorAt(0,hi if bank<0 else lo);body.setColorAt(1,lo if bank<0 else hi);body.setColorAt(0.5,QColor('#6a6a80'))
-        p.setBrush(body);p.setPen(QPen(QColor(SEV_COLOR['critical'] if hit else acc),2.5 if hit else 1.5))
-        p.drawPolygon(ship_path(kind,cx,cy,r*0.62,sx,sy))
-        if hull is not None and hull<100:   # Damage tint grows as the hull falls.
-            dmg=QColor(SEV_COLOR['critical']);dmg.setAlpha(int((100-hull)*1.6));p.setBrush(dmg);p.setPen(Qt.PenStyle.NoPen)
-            p.drawPolygon(ship_path(kind,cx,cy,r*0.62,sx,sy))
-        # Readouts.
-        side=r*0.12;left=QRectF(8,8,w*0.3,h*0.4)
-        lines=[('Speed',f'{speed:,.0f} m/s' if 'speed_raw' in values else '—')]
-        if 'altitude_raw' in values:lines.append(('Altitude',f"{values['altitude_raw']:,.0f} m"))
-        if 'vertical_speed_indicator_raw' in values:lines.append(('Vertical',f"{values['vertical_speed_indicator_raw']:+,.0f} m/s"))
-        self.rows(p,left,lines,side,Qt.AlignmentFlag.AlignLeft)
-        right=QRectF(w*0.7-8,8,w*0.3,h*0.4);mode=values.get('master_mode','').replace('VEHICLE_MASTER_MODE_','')
-        info=[('Ship',v.ship or '—'),('Mode',{'NAVIGATION':'NAV','SCM':'SCM','STEALTH':'Stealth'}.get(mode,'—'))]
-        if 'qt_state' in values:info.append(('Quantum',values['qt_state'].title()))
-        self.rows(p,right,info,side,Qt.AlignmentFlag.AlignRight)
-        bottom=h-max(34,h*0.16)
-        bar(p,QRectF(12,bottom,w*0.45-18,max(14,h*0.045)),None if hull is None else hull/100,SEV_COLOR['ok' if (hull or 0)>=60 else 'minor' if (hull or 0)>=35 else 'critical'],'Hull '+('—' if hull is None else f'{hull:.0f}%'))
-        shield=values.get('shield_pct')
-        bar(p,QRectF(w*0.55,bottom,w*0.45-12,max(14,h*0.045)),None if shield is None else shield/100,'#7fb8ff','Shields '+('—' if shield is None else f'{shield:.0f}%'))
-        chips=[]
+        thrust=0.0 if values.get('landed') is True else clamp(self.pace/0.24)
+        halo(p,cx,cy+r*0.5*sy,r*0.5,r*0.55,blend(acc,'#ffb35c',boost),40+90*thrust+60*boost)
+        draw_ship(p,self.kind(values),cx,cy,r*0.64,sx,sy,blend(acc,SEV_COLOR['critical'],0.5+0.5*beat) if hit else acc,lean=self.shown_bank/60,thrust=thrust,boost=boost,t=t,
+                  damage=0 if hull is None else clamp((100-hull)/100))
+        self.left(p,QRectF(u*0.7,u*0.7,side,h-foot-u*1.2),u,values,acc);self.right(p,QRectF(w-side-u*0.7,u*0.7,side,h-foot-u*1.2),u,values,v)
+        text(p,QRectF(8,h-foot-2,w-16,foot),f'Heading is live. Climb ≈ {signed(self.shown_climb,'°')} and bank ≈ {signed(self.shown_bank,'°')} are estimates (the game sends no pitch or roll).',11,COLORS['muted'])
+
+    def ambient(self):return 34 if self.view is not None and self.view.fresh else 0
+
+    def horizon(self,p,cx,cy,ring,acc):
+        """Estimated horizon inside the ring: tilts with bank, slides with climb."""
+        p.save();clip=QPainterPath();clip.addEllipse(QPointF(cx,cy),ring,ring);p.setClipPath(clip);p.translate(cx,cy);p.rotate(-self.shown_bank)
+        off=max(-ring,min(ring,self.shown_climb/45*ring));sky=QLinearGradient(0,off-ring*1.4,0,off);a=QColor(acc);a.setAlpha(0);sky.setColorAt(0,a);a.setAlpha(46);sky.setColorAt(1,a)
+        p.fillRect(QRectF(-ring*1.5,off-ring*2.6,ring*3,ring*2.6),sky);p.setPen(QPen(color(acc.name(),95),1.4));p.drawLine(QPointF(-ring*1.5,off),QPointF(ring*1.5,off));p.restore()
+
+    def compass(self,p,cx,cy,ring,u,heading,acc):
+        p.setPen(QPen(color(acc.name(),70),1.4));p.setBrush(NO_BRUSH);p.drawEllipse(QPointF(cx,cy),ring,ring)
+        if heading is None:return
+        for deg in range(0,360,10):
+            ang=math.radians(deg-heading-90);major=deg%30==0;inner=ring*(0.92 if major else 0.955);ca,sa=math.cos(ang),math.sin(ang);top=clamp((-sa-0.2)/0.8)   # Brighter towards the nose.
+            p.setPen(QPen(blend(COLORS['border'],COLORS['text'],(0.45 if major else 0.15)+0.55*top),2 if major else 1.2));p.drawLine(QPointF(cx+ca*inner,cy+sa*inner),QPointF(cx+ca*ring,cy+sa*ring))
+            if deg%90==0 and (sa>-0.8 or abs(ca)>0.4):text(p,QRectF(cx+ca*(ring+u*0.75)-u,cy+sa*(ring+u*0.75)-u*0.7,u*2,u*1.4),'NESW'[deg//90],u*0.95,COLORS['text'],bold=True)
+        pill=QRectF(cx-u*2.1,cy-ring-u*0.85,u*4.2,u*1.7);p.setBrush(QColor('#1c1c27'));p.setPen(QPen(acc,1.4));p.drawRoundedRect(pill,u*0.5,u*0.5)
+        text(p,pill,f'{round(heading)%360:03d}°',u*1.15,acc.lighter(115).name(),bold=True)
+
+    def shields(self,p,cx,cy,r,combat,hit):
+        """Front, back, left and right arcs, or one ring for a bubble."""
+        faces=self.shown_faces;spans={4:((45,90),(225,90),(135,90),(-45,90)),2:((0,180),(180,180)),1:((0,360),)}.get(len(faces),())
+        for i,(value,(start,span)) in enumerate(zip(faces,spans)):
+            col=fall_color(value);width=max(4.0,r*0.07);gap=0 if span==360 else 5;arc(p,cx,cy,r*1.02,start+gap,span-2*gap,color(col.name(),38),width,False)
+            low=combat and value<35;col.setAlpha(255 if hit else int(190+50*math.sin(self.t*7)) if low else 225);full=(span-2*gap)*clamp(value/100)
+            if full>0.5:arc(p,cx,cy,r*1.02,start+span/2-full/2,full,col,width)   # Shrinks towards the middle of its side.
+            since=self.now-self.struck.get(i,-99)
+            if 0<=since<FLASH_S and not self.still:
+                k=since/FLASH_S;arc(p,cx,cy,r*(1.02+0.16*k),start+gap,span-2*gap,color('#ffffff',210*(1-k)**2),width*(1-0.6*k))
+
+    def left(self,p,box,u,values,acc):
+        speed=self.follow('speed',values.get('speed_raw'));low=box.width();rows=[]
+        if 'altitude_raw' in values:rows.append(('ALTITUDE',f"{self.follow('altitude',values['altitude_raw']):,.0f} m"))
+        if 'vertical_speed_indicator_raw' in values:rows.append(('CLIMB / SINK',signed(self.follow('vertical',values['vertical_speed_indicator_raw']),' m/s')))
+        big=u*2.3;tall=u*1.4+big*1.15+len(rows)*u*2.7+u*0.8;area=QRectF(box.x(),box.y(),low,min(box.height(),tall));card(p,area);x=area.x()+u*0.8;wide=low-u*1.6
+        text(p,QRectF(x,area.y()+u*0.5,wide,u*1.2),'SPEED',u*0.8,COLORS['muted'],LEFT)
+        text(p,QRectF(x,area.y()+u*1.5,wide,big*1.2),'—' if speed is None else f'{speed:,.0f} m/s',big,acc.lighter(112).name(),LEFT,True);y=area.y()+u*1.6+big*1.2
+        for label,value in rows:
+            if y+u*2.4>area.bottom()+1:break
+            text(p,QRectF(x,y,wide,u*1.1),label,u*0.8,COLORS['muted'],LEFT);text(p,QRectF(x,y+u*1.05,wide,u*1.5),value,u*1.25,COLORS['text'],LEFT,True);y+=u*2.7
+        self.chips(p,QRectF(box.x(),area.bottom()+u*0.5,low,box.bottom()-area.bottom()-u*0.5),u,values)
+
+    def right(self,p,box,u,values,v):
+        mode={'NAVIGATION':'NAV','SCM':'SCM','STEALTH':'Stealth'}.get(values.get('master_mode','').replace('VEHICLE_MASTER_MODE_',''),'—')
+        info=mode+' mode' if mode!='—' else 'Mode —'
+        if 'qt_state' in values:info+='  ·  Quantum '+values['qt_state']
+        tall=u*10.6;area=QRectF(box.x(),box.y(),box.width(),min(box.height(),tall));card(p,area);x=area.x()+u*0.8;wide=area.width()-u*1.6
+        text(p,QRectF(x,area.y()+u*0.5,wide,u*1.7),(v.ship or '—').replace('_',' '),u*1.35,COLORS['text'],LEFT,True);text(p,QRectF(x,area.y()+u*2.2,wide,u*1.3),info,u*0.95,COLORS['muted'],LEFT)
+        y=area.y()+u*4.1
+        for key,label in (('hull_pct','Hull'),('shield_pct','Shields')):
+            value=values.get(key);shown=self.follow(key,value,settle=0.35)
+            if y+u*2.6>area.bottom()+1:break
+            col=COLORS['muted'] if value is None else '#7fb8ff' if key=='shield_pct' and value>=35 else fall_color(shown).name()
+            text(p,QRectF(x,y,wide,u*1.3),label,u,COLORS['muted'],LEFT);text(p,QRectF(x,y-u*0.2,wide,u*1.5),'—' if value is None else f'{value:.0f}%',u*1.4,col,RIGHT,True)
+            bar(p,QRectF(x,y+u*1.55,wide,u*0.6),None if shown is None else shown/100,col);y+=u*3.1
+
+    def chips(self,p,box,u,values):
+        chips=[(label,'critical') for key,label in (('missile','MISSILE'),('hit','HIT'),('proximity','PROXIMITY')) if self.lit(values,key)]
         gear=values.get('landing_gear','')
-        if gear:chips.append(('Gear '+gear.rsplit('_',1)[-1].title(),'minor' if gear.endswith(('DEPLOYING','RETRACTING')) else 'ok'))
-        if 'vehicle_lights_enabled' in values:chips.append(('Lights on' if values['vehicle_lights_enabled'] else 'Lights off','ok'))
+        if gear:chips.append(('Gear '+{'DEPLOYED':'down','DEPLOYING':'moving','RETRACTING':'moving','RETRACTED':'up'}.get(gear.rsplit('_',1)[-1],'—'),'minor' if gear.endswith(('DEPLOYING','RETRACTING')) else 'ok'))
         if values.get('door_open_state')=='DOOR_OPEN_STATE_OPENED':chips.append(('Doors open','minor'))
-        if boost:chips.append(('Boost','minor'))
-        for key,label in (('missile','MISSILE'),('hit','HIT'),('proximity','PROXIMITY')):
-            if self.lit(values,key):chips.append((label,'critical'))
-        x=12
+        if values.get('boost_engaged') is True:chips.append(('Boost','minor'))
+        if 'vehicle_lights_enabled' in values:chips.append(('Lights on' if values['vehicle_lights_enabled'] else 'Lights off','ok'))
+        x,y,tall=box.x(),box.y(),u*1.65
         for label,sev in chips:
-            fw=max(60,len(label)*side*0.62+16);rect=QRectF(x,bottom+max(18,h*0.055),fw,max(16,h*0.045))
-            c=color(sev,60 if sev=='ok' else 120);p.setBrush(c);p.setPen(QPen(color(sev),1));p.drawRoundedRect(rect,4,4)
-            text(p,rect,label,rect.height()*0.62);x+=fw+6
-        text(p,QRectF(0,h-18,w,16),f'Heading is live. Climb ≈ {self.shown_climb:+.0f}° and bank ≈ {self.shown_bank:+.0f}° are estimates (the game sends no pitch or roll).',11,COLORS['muted'])
-        p.end()
+            fw=min(box.width(),len(label)*u*0.62+u*1.4)
+            if x+fw>box.right()+1:x=box.x();y+=tall+u*0.4
+            if y+tall>box.bottom()+1:break   # Warnings come first, so only calm chips are ever left out.
+            pulse=0.5+0.5*math.sin(self.t*8) if sev=='critical' and not self.still else 0.5;rect=QRectF(x,y,fw,tall)
+            p.setBrush(color(sev,34 if sev=='ok' else 60+60*pulse));p.setPen(QPen(color(sev,120 if sev=='ok' else 255),1.2));p.drawRoundedRect(rect,tall/2,tall/2)
+            text(p,rect,label,u*0.92,COLORS['text'],bold=sev=='critical');x+=fw+u*0.4
 
     @staticmethod
     def lit(values,key):
         state=values.get('warning_'+key)
         return isinstance(state,str) and ('_MAJOR_' in state or '_MINOR_' in state)
 
-    def rows(self,p,rect,lines,size,align):
-        y=rect.y()
-        for label,value in lines:
-            text(p,QRectF(rect.x(),y,rect.width(),size*1.2),label.upper(),size*0.75,COLORS['muted'],align|Qt.AlignmentFlag.AlignTop)
-            text(p,QRectF(rect.x(),y+size*1.05,rect.width(),size*1.6),value,size*1.15,COLORS['text'],align|Qt.AlignmentFlag.AlignTop,bold=True)
-            y+=size*2.8
-
     def effect(self,p,activity,cx,cy,r,acc):
+        """What the ship is doing, drawn in front of the nose."""
         t=self.t;nose=QPointF(cx,cy-r*0.62)
         if self.beam is not None and activity in ('mining','salvage'):acc=QColor(self.beam)
-        if activity=='mining':   # Pulsing beam from the nose into a rock.
-            width=r*0.05*(0.7+0.3*math.sin(t*14));beam=QColor(acc);beam.setAlpha(200)
-            p.setPen(QPen(beam,width));p.drawLine(nose,QPointF(cx,cy-r*1.0))
-            p.setBrush(QColor('#6b5a4a'));p.setPen(QPen(acc,1.5));p.drawEllipse(QPointF(cx,cy-r*1.08),r*0.1,r*0.08)
+        if activity=='mining':   # Pulsing beam from the nose into a rock, with sparks.
+            hot=0.7+0.3*math.sin(t*14);rock=QPointF(cx,cy-r*0.98)
+            for width,alpha in ((r*0.11,45),(r*0.05,190),(r*0.018,255)):
+                pen=QPen(color('#ffffff' if width<r*0.03 else acc.name(),alpha),max(1,width*hot));pen.setCapStyle(Qt.PenCapStyle.RoundCap);p.setPen(pen);p.drawLine(nose,rock)
+            halo(p,rock.x(),rock.y(),r*0.24,r*0.24,acc,170*hot);p.setBrush(QColor('#6b5a4a'));p.setPen(QPen(acc,1.5))
+            p.drawPolygon([QPointF(rock.x()+math.cos(a)*r*0.12*k,rock.y()-r*0.03+math.sin(a)*r*0.09*k) for a,k in ((0,1),(0.9,1.1),(1.8,0.9),(2.7,1.1),(3.6,0.95),(4.5,1.1),(5.4,0.9))])
+            for i in range(7):
+                d=(t*1.3+i/7)%1;a=i*2.4;p.setPen(QPen(color(acc.name(),230*(1-d)),2));x,y=rock.x()+math.cos(a)*r*0.3*d,rock.y()+math.sin(a)*r*0.22*d;p.drawLine(QPointF(x,y),QPointF(x+math.cos(a)*3,y+math.sin(a)*3))
         elif activity=='salvage':   # Two beams sweeping a hull panel.
-            sweep=math.sin(t*2)*r*0.25;beam=QColor(acc);beam.setAlpha(170);p.setPen(QPen(beam,r*0.025))
-            for dx in (-r*0.12,r*0.12):p.drawLine(QPointF(cx+dx,cy-r*0.5),QPointF(cx+sweep+dx,cy-r*1.05))
+            sweep=math.sin(t*2)*r*0.25
+            for width,alpha in ((r*0.07,45),(r*0.022,210)):
+                p.setPen(QPen(color(acc.name(),alpha),width))
+                for dx in (-r*0.12,r*0.12):p.drawLine(QPointF(cx+dx,cy-r*0.5),QPointF(cx+sweep+dx,cy-r*0.96))
+            halo(p,cx+sweep,cy-r*0.96,r*0.26,r*0.1,acc,150)
         elif activity=='scanning':   # Expanding pings.
-            p.setBrush(Qt.BrushStyle.NoBrush)
-            for i in range(3):
-                phase=(t*0.6+i/3)%1;c=QColor(acc);c.setAlpha(int(200*(1-phase)));p.setPen(QPen(c,2));p.drawEllipse(QPointF(cx,cy),r*phase*1.2,r*phase*1.2)
-        elif activity=='combat':   # Reticle ahead of the nose.
-            c=QColor(acc);c.setAlpha(200);p.setPen(QPen(c,2));p.setBrush(Qt.BrushStyle.NoBrush);ry=cy-r*0.95;s=r*0.1*(1+0.1*math.sin(t*10))
-            p.drawEllipse(QPointF(cx,ry),s,s)
-            for dx,dy in ((1,0),(-1,0),(0,1),(0,-1)):p.drawLine(QPointF(cx+dx*s*0.6,ry+dy*s*0.6),QPointF(cx+dx*s*1.6,ry+dy*s*1.6))
-        elif activity in ('landing','landed','hangar'):   # Pad outline; chevrons run down to it while the gear is down in flight.
-            c=QColor(acc);c.setAlpha(150);p.setPen(QPen(c,2,Qt.PenStyle.DashLine));p.setBrush(Qt.BrushStyle.NoBrush);s=r*0.78;p.drawRoundedRect(QRectF(cx-s,cy-s,s*2,s*2),r*0.12,r*0.12)
+            for i in range(3):phase=(t*0.45+i/3)%1;arc(p,cx,cy,max(1,r*1.2*(1-(1-phase)**2)),0,360,color(acc.name(),190*(1-phase)**1.5),2,False)
+        elif activity=='combat':   # Reticle ahead of the nose: a slow turning ring around fixed marks.
+            c=color(acc.name(),215);ry=cy-r*0.86;s=r*0.115*(1+0.05*math.sin(t*5))
+            for i in range(3):arc(p,cx,ry,s*1.25,i*120+t*50,70,c,1.8)
+            p.setPen(QPen(c,1.8))
+            for dx,dy in ((1,0),(-1,0),(0,1),(0,-1)):p.drawLine(QPointF(cx+dx*s*0.45,ry+dy*s*0.45),QPointF(cx+dx*s*0.95,ry+dy*s*0.95))
+            p.setBrush(c);p.setPen(NO_PEN);p.drawEllipse(QPointF(cx,ry),1.6,1.6)
+        elif activity in ('landing','landed','hangar'):   # Pad corners; chevrons run down to it while the gear is down in flight.
+            s=r*0.76;k=s*0.28;p.setPen(QPen(color(acc.name(),190),2.4))
+            for a in (-1,1):
+                for b in (-1,1):p.drawPolyline([QPointF(cx+a*s,cy+b*(s-k)),QPointF(cx+a*s,cy+b*s),QPointF(cx+a*(s-k),cy+b*s)])
             if activity=='landing':
-                for i in range(3):
-                    d=(t*0.7+i/3)%1;c=QColor(acc);c.setAlpha(int(220*math.sin(math.pi*d)));p.setPen(QPen(c,3))
-                    for side in (-1,1):
-                        x=cx+side*s*0.84;y=cy-s*0.6+s*1.1*d;w=r*0.07;p.drawPolyline([QPointF(x-w,y-w),QPointF(x,y),QPointF(x+w,y-w)])
+                for i in range(4):
+                    d=(t*0.55+i/4)%1;pen=QPen(color(acc.name(),230*math.sin(math.pi*d)),3);pen.setCapStyle(Qt.PenCapStyle.RoundCap);p.setPen(pen)
+                    for sign in (-1,1):x=cx+sign*s*0.86;y=cy-s*0.6+s*1.2*ease_in_out(d);wing=r*0.07;p.drawPolyline([QPointF(x-wing,y-wing),QPointF(x,y),QPointF(x+wing,y-wing)])
         elif activity=='refuel':
-            pen=QPen(acc,r*0.03,Qt.PenStyle.DashLine);pen.setDashOffset(-t*20);p.setPen(pen);p.drawLine(nose,QPointF(cx,cy-r*1.1))
+            pen=QPen(acc,max(2,r*0.03),Qt.PenStyle.DashLine);pen.setDashOffset(-t*9);p.setPen(pen);p.drawLine(nose,QPointF(cx,cy-r*1.1));halo(p,nose.x(),nose.y(),r*0.16,r*0.16,acc,130)
 
 
 class QuantumView(Display):
     """Spool and calibration rings while aligning; a tunnel the ship stretches into while traveling; a flash on exit."""
     def __init__(self,parent=None):
-        super().__init__(parent);self.phase=None;self.start_km=None;self.exit_at=None
+        super().__init__(parent);self.phase=None;self.start_km=None;self.exit_at=None;self.warp=0.0
 
     def set_view(self,view,t):
         phase=quantum_phase(view.values) if view and view.fresh else None
@@ -222,127 +205,149 @@ class QuantumView(Display):
         km=view.values.get('qt_remaining_km') if view else None
         if phase=='traveling' and isinstance(km,(int,float)):self.start_km=km if self.start_km is None else max(self.start_km,km)
         elif phase!='traveling':self.start_km=None
-        self.phase=phase;super().set_view(view,t)
+        self.phase=phase;super().set_view(view,t);self.warp=self.follow('warp',1.0 if phase=='traveling' else 0.0,settle=1.1)
 
-    def paintEvent(self,_):
-        p=self.begin();v=self.view
-        if v is None or not v.fresh:return self.waiting(p,'Waiting for game telemetry…')
-        values=v.values;w,h=self.width(),self.height();cx,cy=w/2,h*0.46;r=min(w,h)*0.27;acc=QColor(ACCENT['quantum']);t=self.t
-        kind=self.kind(values);phase=self.phase;dest=values.get('qt_destination')
+    def accent(self):return QColor(ACCENT['quantum'])
+    def ambient(self):return 30+60*round((self.warp or 0.0)*8)/8 if self.view is not None and self.view.fresh else 0
+
+    def tunnel(self,p,w,h,cx,cy,acc,power):
+        """Streaks fly out of the vanishing point and rings expand with them; `power` grows as the jump starts."""
+        t=self.t;far=math.hypot(w,h)*0.58
+        for i in range(6):
+            d=(t*0.42+i/6)%1;arc(p,cx,cy,max(1,far*d**2.2),0,360,color(acc.name(),120*math.sin(math.pi*d)*power),1+2.5*d,False)
+        for i in range(84):
+            ang=i*2.399963;speed=0.65+0.5*((i*0.754878)%1);d=(t*speed+(i*0.569840)%1)%1;near=d**2.0;out=min(1.25,(d+0.05+0.09*power)**2.0)
+            c=QColor(('#e9e2ff',acc.name(),'#8fc7ff')[i%3]);c.setAlpha(int(235*min(1,d*2.2)*power*(1-max(0,d-0.85)/0.15)));pen=QPen(c,0.8+2.6*d);pen.setCapStyle(Qt.PenCapStyle.RoundCap);p.setPen(pen)
+            ca,sa=math.cos(ang),math.sin(ang);p.drawLine(QPointF(cx+ca*far*near,cy+sa*far*near),QPointF(cx+ca*far*out,cy+sa*far*out))
+
+    def draw(self,p):
+        v=self.view
+        if v is None or not v.fresh:return self.waiting(p,'Waiting for game telemetry…\nConnect it in Operations.')
+        values=v.values;w,h=self.width(),self.height();u=self.unit();cx,cy=w/2,h*0.48;r=min(w*0.3,h*0.29,max(24.0,(cy-u*2.6)/1.36));acc=QColor(ACCENT['quantum']);t=self.t
+        kind=self.kind(values);phase=self.phase;dest=values.get('qt_destination');warp=self.warp or 0.0;side=max(u*7.5,min(u*15,w*0.25));to=f' → {dest}' if dest else ''
+        if warp>0.02 and not self.still:self.tunnel(p,w,h,cx,cy,acc,warp)
+        elif phase=='traveling':
+            for i in range(1,5):arc(p,cx,cy,r*0.55*i,0,360,color(acc.name(),90-15*i),1.5,False)
+        exiting=self.exit_at is not None and not self.still and 0<=self.now-self.exit_at<1.2;k=(self.now-self.exit_at)/1.2 if exiting else 1.0
+        if exiting:arc(p,cx,cy,r*(0.3+2.4*(1-(1-k)**3)),0,360,color('#ffffff',220*(1-k)**2),2+r*0.08*(1-k));halo(p,cx,cy,r*2*(1-k)+1,r*1.3*(1-k)+1,'#ffffff',210*(1-k)**1.5)
+        spool=(self.follow('spool',values.get('qt_spool_pct',0)) or 0)/100;cal=(self.follow('cal',values.get('qt_calibration_pct',0)) or 0)/100
+        def reading(left,label,value,col=COLORS['text']):
+            box=QRectF(u*0.7 if left else w-side-u*0.7,h*0.5-u*2.3,side,u*4.6);card(p,box);text(p,box.adjusted(u*0.6,u*0.4,-u*0.6,-u*3),label,u*0.85,COLORS['muted']);text(p,box.adjusted(u*0.6,u*1.5,-u*0.6,-u*0.4),value,u*2.1,col,bold=True)
+        title=None;colr=COLORS['text']
         if phase=='traveling':
-            # Tunnel: streaks fly outward from the vanishing point, rings expand.
-            for i in range(36):
-                ang=i*2.399963;d=(t*0.9+i*0.137)%1;d2=min(1,d+0.08)
-                c=QColor(acc if i%3 else '#e9e2ff');c.setAlpha(int(230*d));p.setPen(QPen(c,1+2.5*d))
-                far=max(w,h)*0.75
-                p.drawLine(QPointF(cx+math.cos(ang)*far*d*d,cy+math.sin(ang)*far*d*d),QPointF(cx+math.cos(ang)*far*d2*d2,cy+math.sin(ang)*far*d2*d2))
-            p.setBrush(Qt.BrushStyle.NoBrush)
-            for i in range(5):
-                d=(t*0.5+i/5)%1;c=QColor(acc);c.setAlpha(int(120*d));p.setPen(QPen(c,2));p.drawEllipse(QPointF(cx,cy),max(w,h)*0.7*d*d,max(w,h)*0.45*d*d)
-            glow=QRadialGradient(QPointF(cx,cy+r*0.3),r*0.9);gc=QColor(acc);gc.setAlpha(150);glow.setColorAt(0,gc);glow.setColorAt(1,QColor(0,0,0,0))
-            p.setPen(Qt.PenStyle.NoPen);p.setBrush(glow);p.drawEllipse(QPointF(cx,cy+r*0.3),r*0.6,r*1.1)
-            p.setBrush(QColor('#d8d0ff'));p.setPen(QPen(QColor('#ffffff'),1.5));p.drawPolygon(ship_path(kind,cx,cy,r*0.42,0.72,1.55+0.05*math.sin(t*12)))
-            text(p,QRectF(0,h*0.015,w,h*0.08),'QUANTUM TRAVEL'+(f' → {dest}' if dest else ''),h*0.05,'#e9e2ff',bold=True)
-            eta,km=values.get('qt_eta_s'),values.get('qt_remaining_km')
-            text(p,QRectF(0,h*0.78,w/2,h*0.1),eta_text(eta),h*0.07,COLORS['text'],bold=True)
-            text(p,QRectF(w/2,h*0.78,w/2,h*0.1),distance_text(km),h*0.07,COLORS['text'],bold=True)
-            text(p,QRectF(0,h*0.87,w/2,h*0.05),'TIME LEFT',h*0.03,COLORS['muted']);text(p,QRectF(w/2,h*0.87,w/2,h*0.05),'DISTANCE LEFT',h*0.03,COLORS['muted'])
-            if self.start_km and isinstance(km,(int,float)):bar(p,QRectF(w*0.1,h*0.94,w*0.8,h*0.025),1-km/self.start_km,ACCENT['quantum'])
-            return p.end()
-        exiting=self.exit_at is not None and not self.still and 0<=self.now-self.exit_at<1.2
-        if exiting:   # Drop out: a flash shrinking back to the ship.
-            k=(self.now-self.exit_at)/1.2;c=QColor('#ffffff');c.setAlpha(int(200*(1-k)));p.setPen(Qt.PenStyle.NoPen);p.setBrush(c);p.drawEllipse(QPointF(cx,cy),r*2*(1-k)+r*0.2,r*1.2*(1-k)+r*0.2)
-        stretch=1.55-0.55*min(1,(self.now-self.exit_at)/1.2) if exiting else 1.0
-        if phase in ('spooling','calibrating'):
-            spool=values.get('qt_spool_pct',0)/100;cal=values.get('qt_calibration_pct',0)/100
-            for radius,fraction,label,col in ((r*1.25,spool,'SPOOL','#b59bff'),(r*1.05,cal,'CALIBRATION','#7fe3e0')):
-                pen=QPen(QColor(COLORS['field']),r*0.08);pen.setCapStyle(Qt.PenCapStyle.FlatCap);p.setPen(pen);p.setBrush(Qt.BrushStyle.NoBrush)
-                p.drawEllipse(QPointF(cx,cy),radius,radius)
-                pen.setColor(QColor(col));p.setPen(pen);p.drawArc(QRectF(cx-radius,cy-radius,radius*2,radius*2),90*16,-int(360*16*fraction))
-            glow=QRadialGradient(QPointF(cx,cy),r*0.8);gc=QColor(acc);gc.setAlpha(int(60+120*spool*(0.8+0.2*math.sin(t*10))));glow.setColorAt(0,gc);glow.setColorAt(1,QColor(0,0,0,0))
-            p.setPen(Qt.PenStyle.NoPen);p.setBrush(glow);p.drawEllipse(QPointF(cx,cy),r*0.8,r*0.8)
-            text(p,QRectF(0,h*0.015,w,h*0.08),('Spooling' if phase=='spooling' else 'Calibrating')+(f' → {dest}' if dest else ''),h*0.05,'#e9e2ff',bold=True)
-            text(p,QRectF(0,h*0.8,w/2,h*0.1),f'Spool {spool*100:.0f}%',h*0.05,'#b59bff',bold=True)
-            text(p,QRectF(w/2,h*0.8,w/2,h*0.1),f'Calibration {cal*100:.0f}%',h*0.05,'#7fe3e0',bold=True)
+            km=values.get('qt_remaining_km');title,colr='QUANTUM TRAVEL'+to,'#e9e2ff';reading(True,'TIME LEFT',eta_text(values.get('qt_eta_s')));shown=self.follow('km',km if isinstance(km,(int,float)) else None,settle=0.8);reading(False,'DISTANCE LEFT',distance_text(shown))
+            if self.start_km and shown is not None:
+                done=clamp(1-shown/self.start_km);rail=QRectF(w*0.12,h-u*1.5,w*0.76,u*0.5);bar(p,rail,done,ACCENT['quantum']);halo(p,rail.x()+rail.width()*done,rail.center().y(),u*1.1,u*1.1,'#ffffff',190)
+        elif phase in ('spooling','calibrating'):
+            title,colr=('Spooling' if phase=='spooling' else 'Calibrating')+to,'#e9e2ff'
+            for radius,fraction,col in ((r*1.3,spool,'#b59bff'),(r*1.08,cal,'#7fe3e0')):
+                arc(p,cx,cy,radius,0,360,color(col,30),r*0.085,False)
+                if fraction>0.003:
+                    arc(p,cx,cy,radius,90,-360*fraction,QColor(col),r*0.085);a=math.radians(90-360*fraction);halo(p,cx+math.cos(a)*radius,cy-math.sin(a)*radius,r*0.16,r*0.16,'#ffffff',200)
+            halo(p,cx,cy,r*0.95,r*0.95,acc,50+130*spool*(0.85+0.15*math.sin(t*6)))
+            if not self.still:   # Sparks drawn in faster as the drive winds up.
+                for i in range(18):d=1-(t*(0.25+0.55*spool)+i/18)%1;a=i*2.4+t*0.4;p.setBrush(color('#e9e2ff',200*(1-d)*spool));p.setPen(NO_PEN);p.drawEllipse(QPointF(cx+math.cos(a)*r*d,cy+math.sin(a)*r*d),1.8,1.8)
+            reading(True,'SPOOL',f"{values.get('qt_spool_pct',0):.0f}%",'#b59bff');reading(False,'CALIBRATION',f"{values.get('qt_calibration_pct',0):.0f}%",'#7fe3e0')
         else:
-            label={'cooldown':'Quantum drive cooling down','idle':'Quantum drive ready','off':'Quantum drive off'}.get(phase,'No quantum drive reported')
-            if exiting:label='Arrived'+(f' at {dest}' if dest else '')
-            text(p,QRectF(0,h*0.015,w,h*0.08),label,h*0.05,COLORS['text'],bold=True)
+            title={'cooldown':'Quantum drive cooling down','idle':'Quantum drive ready','off':'Quantum drive off'}.get(phase,'No quantum drive reported')
+            if exiting:title='Arrived'+(f' at {dest}' if dest else '')
+            ready=phase=='idle'
+            for i in range(3):arc(p,cx,cy,r*1.15,i*120+(t*14 if ready else 0),84,color(acc.name(),150 if ready else 60),2.5,ready)
             fuel=values.get('quantum_fuel_pct')
-            if fuel is not None:bar(p,QRectF(w*0.2,h*0.82,w*0.6,h*0.05),fuel/100,ACCENT['quantum'],f'Quantum fuel {fuel:.0f}%')
-        p.setBrush(QColor('#8a8aa0'));p.setPen(QPen(acc,1.5));p.drawPolygon(ship_path(kind,cx,cy,r*0.42,1/max(1,stretch**0.5),stretch))
-        p.end()
+            if fuel is not None:bar(p,QRectF(w*0.25,h-u*2.3,w*0.5,u*1.4),self.follow('fuel',fuel)/100,ACCENT['quantum'],f'Quantum fuel {fuel:.0f}%')
+        slim=mix(1.0,0.74,warp);long=mix(1.0,1.5+0.04*math.sin(t*12),warp);halo(p,cx,cy+r*0.35,r*(0.4+0.25*warp),r*(0.45+0.7*warp),acc,60+130*warp)
+        draw_ship(p,kind,cx,cy,r*0.46,slim,long,blend(acc,'#ffffff',0.7*warp),thrust=clamp(0.25*spool+warp) if phase in ('spooling','calibrating','traveling') else 0.0,boost=0.0,t=t,bright=0.75*warp)
+        plate=QRectF(w*0.5-min(w*0.46,u*17),u*0.4,min(w*0.92,u*34),u*1.9)
+        if phase=='traveling':p.setBrush(color('#17171e',150));p.setPen(NO_PEN);p.drawRoundedRect(QRectF(cx-u*12,plate.y(),u*24,plate.height()),u*0.9,u*0.9)   # Keeps the title clear of the streaks.
+        text(p,plate,title,u*1.4,colr,bold=True)
 
 
 class BodyView(Display):
-    """An original line figure tinted by overall health, a heartbeat trace at the reported rate and condition tags
+    """An original suited figure tinted by overall health, a heartbeat trace at the reported rate and condition tags
     pointing at the matching part of the body. The game reports overall health, not injuries per limb."""
     AREAS={'head':(0,-0.78),'chest':(0,-0.38),'heart':(0.08,-0.36),'stomach':(0,-0.1),'body':(0,-0.25)}
+    LIMBS=(((-.21,-.5),(-.33,-.14),.12),((-.33,-.14),(-.36,.18),.095),((.21,-.5),(.33,-.14),.12),((.33,-.14),(.36,.18),.095),
+           ((-.095,.04),(-.13,.47),.16),((-.13,.47),(-.135,.9),.12),((.095,.04),(.13,.47),.16),((.13,.47),(.135,.9),.12))
 
-    def paintEvent(self,_):
-        p=self.begin();v=self.view
-        if v is None or not v.fresh:return self.waiting(p,'Waiting for game telemetry…')
-        values=v.values;w,h=self.width(),self.height();fx,fy=w*0.28,h*0.52;s=min(w*0.5,h)*0.42;t=self.t
-        conds=v.conditions;sev=SEVERITY[worst(conds)];health=pct(values,'health');dead=v.life=='dead'
-        tint=QColor(COLORS['muted'] if dead else SEV_COLOR['ok' if health is None else 'ok' if health>=75 else 'minor' if health>=50 else 'serious' if health>=25 else 'critical'])
-        pulse=0.5+0.5*math.sin(t*(6 if sev in ('serious','critical') else 2))
-        # Figure from primitives (head, torso, limbs).
-        p.save();p.translate(fx,fy)
-        if v.life=='downed':p.rotate(80)
-        fill=QColor(tint);fill.setAlpha(70+int(40*pulse) if sev!='ok' else 80)
-        limb=QPen(QColor(tint),s*0.13);limb.setCapStyle(Qt.PenCapStyle.RoundCap);p.setPen(limb)
-        for a,b in (((-.2,-.5),(-.36,-.08)),((.2,-.5),(.36,-.08)),((-.36,-.08),(-.4,.22)),((.36,-.08),(.4,.22)),
-                    ((-.1,.05),(-.14,.5)),((.1,.05),(.14,.5)),((-.14,.5),(-.15,.92)),((.14,.5),(.15,.92))):
-            p.drawLine(QPointF(a[0]*s,a[1]*s),QPointF(b[0]*s,b[1]*s))
-        torso=QPainterPath();torso.moveTo(-.24*s,-.58*s);torso.lineTo(.24*s,-.58*s);torso.lineTo(.16*s,.08*s);torso.lineTo(-.16*s,.08*s);torso.closeSubpath()
-        p.setPen(QPen(QColor(tint),2));p.setBrush(fill);p.drawPath(torso);p.drawEllipse(QPointF(0,-.78*s),.13*s,.15*s)
-        heart=values.get('actor_heart_rate_raw')
-        if isinstance(heart,(int,float)) and heart>0 and not dead:   # Heart glows on each beat.
-            beat=(t*heart/60)%1;c=QColor(SEV_COLOR['critical']);c.setAlpha(int(255*max(0,1-beat*3)));p.setBrush(c);p.setPen(Qt.PenStyle.NoPen)
-            p.drawEllipse(QPointF(.07*s,-.38*s),.05*s,.05*s)
+    def __init__(self,parent=None):super().__init__(parent);self.beat=0.0;self.outline=(None,None)
+
+    def set_view(self,view,t):
+        super().set_view(view,t);heart=view.values.get('actor_heart_rate_raw') if view else None   # Beats are counted up, so a new rate never makes the trace jump.
+        if isinstance(heart,(int,float)) and heart>0 and not self.still:self.beat=(self.beat+self.dt*min(heart,300)/60)%1000
+
+    def figure(self,s):
+        """Body outline from capsules and a tapered torso, joined into one shape."""
+        shape=QPainterPath()
+        for (ax,ay),(bx,by),width in self.LIMBS:
+            length=math.hypot(bx-ax,by-ay);angle=math.degrees(math.atan2(by-ay,bx-ax));part=QPainterPath();part.addRoundedRect(QRectF(-width/2*s,-width/2*s,(length+width)*s,width*s),width/2*s,width/2*s)
+            shape=shape.united(self.turned(part,ax*s,ay*s,angle))
+        torso=QPainterPath(QPointF(-.27*s,-.52*s));torso.cubicTo(QPointF(-.2*s,-.62*s),QPointF(.2*s,-.62*s),QPointF(.27*s,-.52*s));torso.cubicTo(QPointF(.24*s,-.25*s),QPointF(.15*s,-.15*s),QPointF(.175*s,.08*s))
+        torso.lineTo(QPointF(-.175*s,.08*s));torso.cubicTo(QPointF(-.15*s,-.15*s),QPointF(-.24*s,-.25*s),QPointF(-.27*s,-.52*s));shape=shape.united(torso)
+        head=QPainterPath();head.addEllipse(QPointF(0,-.78*s),.125*s,.15*s);neck=QPainterPath();neck.addRect(QRectF(-.05*s,-.68*s,.1*s,.12*s));return shape.united(neck).united(head)
+
+    @staticmethod
+    def turned(path,x,y,angle):
+        return QTransform().translate(x,y).rotate(angle).map(path)
+
+    def draw(self,p):
+        v=self.view
+        if v is None or not v.fresh:return self.waiting(p,'Waiting for game telemetry…\nConnect it in Operations.')
+        values=v.values;w,h=self.width(),self.height();u=self.unit();foot=u*1.25;fx,fy=w*0.25,(h-foot)*0.49;s=min(w*0.45,(h-foot)*0.5);t=self.t
+        conds=sorted(v.conditions,key=lambda c:-SEVERITY.index(c.severity));sev=SEVERITY[worst(conds)];health=pct(values,'health');dead=v.life=='dead';shown=self.follow('health',health)
+        tint=QColor(COLORS['muted']) if dead else QColor(SEV_COLOR['ok']) if shown is None else fall_color(shown,75,50,25)
+        pulse=0.5+0.5*math.sin(t*(6 if sev in ('serious','critical') else 1.8));halo(p,fx,fy,s*0.95,s*1.1,tint,45+(35*pulse if sev!='ok' else 0))
+        key=round(s,1)
+        if self.outline[0]!=key:self.outline=(key,self.figure(s))
+        body=self.outline[1];heart=values.get('actor_heart_rate_raw');beating=isinstance(heart,(int,float)) and heart>0 and not dead
+        p.save();p.translate(fx,fy);lying=self.follow('lying',1.0 if v.life=='downed' else 0.0,settle=0.9);p.rotate(80*lying)
+        fill=QLinearGradient(0,-s,0,s);fill.setColorAt(0,color(tint.name(),120));fill.setColorAt(1,color(tint.name(),45));p.setBrush(fill);p.setPen(QPen(tint,1.8));p.drawPath(body)
+        p.setBrush(color('#17171d',170));p.setPen(QPen(color(tint.name(),170),1.2));p.drawRoundedRect(QRectF(-.085*s,-.84*s,.17*s,.1*s),.05*s,.05*s)   # Visor.
+        if not self.still and not dead:   # Scan line passing down the figure.
+            y=(-1+2*((t*0.28)%1))*s;p.setClipPath(body);g=QLinearGradient(0,y-s*0.22,0,y);g.setColorAt(0,color('#ffffff',0));g.setColorAt(1,color('#ffffff',80));p.fillRect(QRectF(-s,y-s*0.22,s*2,s*0.22),g);p.setClipping(False)
+        if beating:k=max(0.0,1-(self.beat%1)*2.4);halo(p,.07*s,-.38*s,.16*s*(0.7+0.3*k),.16*s*(0.7+0.3*k),SEV_COLOR['critical'],60+190*k)
         p.restore()
         # Condition tags with leader lines to the area they concern.
-        tx=w*0.52;y=h*0.1;row=max(26,h*0.075)
-        text(p,QRectF(tx,y-row*0.9,w-tx-8,row),'Health '+('—' if health is None else f'{health:.0f}%'),row*0.7,tint.name(),Qt.AlignmentFlag.AlignLeft|Qt.AlignmentFlag.AlignVCenter,bold=True)
-        y+=row*0.4
-        for c in conds[:7]:
-            ax,ay=self.AREAS.get(c.area,(0,0))
-            if v.life!='downed':
-                line=QColor(SEV_COLOR[c.severity]);line.setAlpha(140);p.setPen(QPen(line,1.2));p.drawLine(QPointF(fx+ax*s,fy+ay*s),QPointF(tx-6,y+row/2))
-            rect=QRectF(tx,y,w-tx-10,row*0.9);bg=color(c.severity,50);p.setBrush(bg);p.setPen(QPen(color(c.severity),1.2));p.drawRoundedRect(rect,5,5)
-            text(p,rect.adjusted(8,0,-8,0),c.label,row*0.4,COLORS['text'],Qt.AlignmentFlag.AlignLeft|Qt.AlignmentFlag.AlignVCenter,bold=True)
-            text(p,rect.adjusted(8,0,-8,0),f'{c.detail} · {c.severity}',row*0.34,SEV_COLOR[c.severity],Qt.AlignmentFlag.AlignRight|Qt.AlignmentFlag.AlignVCenter)
-            y+=row
-        if not conds:text(p,QRectF(tx,y,w-tx-8,row),'No conditions reported',row*0.42,SEV_COLOR['ok'],Qt.AlignmentFlag.AlignLeft|Qt.AlignmentFlag.AlignVCenter);y+=row
-        # Vitals table.
-        rows=[]
-        for gauge,label in (('oxygen','Oxygen'),('hunger','Food'),('thirst','Water')):
-            value=pct(values,gauge)
-            if value is not None:rows.append((label,f'{value:.0f}%'))
+        tx=w*0.5;wide=w-tx-u*0.8;y=u*0.6;row=u*1.95
+        text(p,QRectF(tx,y,wide,u*2.2),'Health '+('—' if health is None else f'{health:.0f}%'),u*1.8,tint.name(),LEFT,True);y+=u*2.4
+        if shown is not None:bar(p,QRectF(tx,y,wide,u*0.5),shown/100,tint.name())
+        y+=u*1.0;rows=self.vitals(values,heart);columns=3 if wide>u*24 else 2;need=math.ceil(len(rows)/columns)*u*2.35;room=max(1,int((h-foot-y-min(need,u*4.7))/(row+u*0.25)))
+        pair=2 if len(conds)>room and wide>u*30 else 1;tw=(wide-(pair-1)*u*0.4)/pair;start=y
+        for i,c in enumerate(conds[:room*pair]):   # Worst first; a second column when one is not enough.
+            x=tx+(i//room)*(tw+u*0.4);y=start+(i%room)*(row+u*0.25);ax,ay=self.AREAS.get(c.area,(0,0));mid=y+row/2
+            if v.life!='downed' and i<room:
+                line=color(c.severity,130);p.setPen(QPen(line,1.2));p.setBrush(NO_BRUSH);path=QPainterPath(QPointF(fx+ax*s,fy+ay*s));path.cubicTo(QPointF(mix(fx,tx,0.6),fy+ay*s),QPointF(mix(fx,tx,0.6),mid),QPointF(tx-4,mid));p.drawPath(path)
+                p.setBrush(color(c.severity));p.setPen(NO_PEN);p.drawEllipse(QPointF(fx+ax*s,fy+ay*s),2.6,2.6)
+            rect=QRectF(x,y,tw,row);p.setBrush(color(c.severity,45+(25*pulse if c.severity=='critical' else 0)));p.setPen(QPen(color(c.severity,190),1.2));p.drawRoundedRect(rect,row*0.3,row*0.3)
+            text(p,rect.adjusted(u*0.7,0,-tw*0.55,0),c.label,u*1.05,COLORS['text'],LEFT,True);text(p,rect.adjusted(tw*0.46,0,-u*0.7,0),f'{c.detail} · {c.severity}',u*0.9,SEV_COLOR[c.severity],RIGHT)
+        y=start+min(room,len(conds))*(row+u*0.25);left=len(conds)-room*pair
+        if left>0:text(p,QRectF(tx,u*0.6,wide,u*2.2),f'+{left} more',u,COLORS['muted'],RIGHT)
+        if not conds:text(p,QRectF(tx,y,wide,row),'No conditions reported',u*1.05,SEV_COLOR['ok'],LEFT);y+=row
+        y+=u*0.3;cw=wide/columns
+        for i,(label,value) in enumerate(rows):
+            cell=QRectF(tx+(i%columns)*cw,y+(i//columns)*u*2.35,cw-u*0.5,u*2.3)
+            if cell.bottom()>h-foot+2:break
+            text(p,QRectF(cell.x(),cell.y(),cell.width(),u),label,u*0.8,COLORS['muted'],LEFT);text(p,QRectF(cell.x(),cell.y()+u*0.95,cell.width(),u*1.3),value,u*1.1,COLORS['text'],LEFT,True)
+        if beating:self.trace(p,QRectF(u*0.7,h-foot-u*1.9,w*0.44,u*1.7))
+        text(p,QRectF(8,h-foot-2,w-16,foot),'The game reports overall health, not injuries per body part. Tag limits are Nexus\'s own.',11,COLORS['muted'])
+
+    def vitals(self,values,heart):
+        rows=[(label,f'{pct(values,gauge):.0f}%') for gauge,label in (('oxygen','Oxygen'),('hunger','Food'),('thirst','Water')) if pct(values,gauge) is not None]
         if isinstance(heart,(int,float)):rows.append(('Heart',f'{heart:.0f} bpm'))
-        temp=values.get('actor_body_temperature_current')
-        if isinstance(temp,(int,float)):rows.append(('Body temp',f'{temp:.1f} °C'))
-        ext=values.get('environment_temperature_raw')
-        if isinstance(ext,(int,float)):rows.append(('Outside',f'{ext:.0f} °C'))
+        for key,label,fmt in (('actor_body_temperature_current','Body temp','{:.1f} °C'),('environment_temperature_raw','Outside','{:.0f} °C')):
+            if isinstance(values.get(key),(int,float)):rows.append((label,fmt.format(values[key])))
         if 'environment_breathable' in values:rows.append(('Air','Breathable' if values['environment_breathable'] else 'Not breathable'))
         for key,label,fmt in (('actor_gravity_raw','Gravity','{:.2f} g'),('actor_pressure_raw','Pressure','{:.2f} atm')):
             if isinstance(values.get(key),(int,float)):rows.append((label,fmt.format(values[key])))
-        y=max(y+row*0.3,h*0.62);cw=(w-tx-10)/2
-        fit=max(0,int((h-40-y)/(row*0.8)))*2
-        for i,(label,value) in enumerate(rows[:fit]):
-            cell=QRectF(tx+(i%2)*cw,y+(i//2)*row*0.8,cw,row*0.8)
-            text(p,cell,label,row*0.3,COLORS['muted'],Qt.AlignmentFlag.AlignLeft|Qt.AlignmentFlag.AlignTop)
-            text(p,cell.adjusted(0,row*0.28,0,0),value,row*0.4,COLORS['text'],Qt.AlignmentFlag.AlignLeft|Qt.AlignmentFlag.AlignTop,bold=True)
-        # Heartbeat trace along the bottom.
-        if isinstance(heart,(int,float)) and heart>0 and not dead:
-            path=QPainterPath();base=h-26;span=w*0.45
-            for i in range(121):
-                x=8+span*i/120;phase=((i/120)*3+t*heart/60)%1
-                dy=-18 if 0.1<phase<0.13 else 10 if 0.13<phase<0.16 else -4 if 0.3<phase<0.36 else 0
-                path.lineTo(x,base+dy) if i else path.moveTo(x,base+dy)
-            p.setPen(QPen(QColor(SEV_COLOR['critical']),1.6));p.setBrush(Qt.BrushStyle.NoBrush);p.drawPath(path)
-        text(p,QRectF(0,h-16,w,14),'The game reports overall health, not injuries per body part. Tag limits are Nexus\'s own.',11,COLORS['muted'])
-        p.end()
+        return rows
+
+    def trace(self,p,box):
+        """Heart monitor: the line fades towards its old end and a bright dot leads it."""
+        def lift(phase):
+            return 0.12*math.sin(math.pi*(phase-0.02)/0.08) if 0.02<phase<0.1 else -0.12 if 0.13<phase<0.15 else 1-abs(phase-0.175)/0.025 if 0.15<phase<0.2 else -0.25 if 0.2<phase<0.225 else 0.22*math.sin(math.pi*(phase-0.32)/0.14) if 0.32<phase<0.46 else 0
+        path=QPainterPath();n=150
+        for i in range(n+1):
+            pt=QPointF(box.x()+box.width()*i/n,box.bottom()-box.height()*0.25-lift((self.beat-3*(1-i/n))%1)*box.height()*0.7);path.lineTo(pt) if i else path.moveTo(pt)
+        g=QLinearGradient(box.topLeft(),box.topRight());g.setColorAt(0,color('critical',0));g.setColorAt(1,color('critical',255));p.setPen(QPen(g,2));p.setBrush(NO_BRUSH);p.drawPath(path);halo(p,pt.x(),pt.y(),7,7,'#ffffff',220)
 
 
 class StatusView(Display):
@@ -358,74 +363,69 @@ class StatusView(Display):
                 if isinstance(value,(int,float)):items.append(value)
         super().set_view(view,t)
 
-    def paintEvent(self,_):
-        p=self.begin();v=self.view
-        if v is None or not v.fresh:return self.waiting(p,'Waiting for game telemetry…')
-        values=v.values;w,h=self.width(),self.height();row=max(24,h*0.07)
-        crime=v.crime;armistice=values.get('armistice_zone')
-        box=QRectF(10,10,w*0.38,h*0.34);sev='ok' if not crime else 'minor' if crime<=2 else 'critical'
-        p.setBrush(color(sev,40));p.setPen(QPen(color(sev),1.5));p.drawRoundedRect(box,8,8)
-        text(p,QRectF(box.x(),box.y()+6,box.width(),row*0.8),'CRIMESTAT',row*0.4,COLORS['muted'])
-        text(p,QRectF(box.x(),box.y()+row*0.8,box.width(),box.height()*0.45),'—' if crime is None else str(crime),box.height()*0.35,SEV_COLOR[sev],bold=True)
+    def draw(self,p):
+        v=self.view
+        if v is None or not v.fresh:return self.waiting(p,'Waiting for game telemetry…\nConnect it in Operations.')
+        values=v.values;w,h=self.width(),self.height();u=self.unit();pad=u*0.7;crime=v.crime;armistice=values.get('armistice_zone')
+        sev='ok' if not crime else 'minor' if crime<=2 else 'critical';box=QRectF(pad,pad,max(u*14,w*0.3),u*5.2);card(p,box,sev,34)
+        text(p,QRectF(box.x()+u*0.8,box.y()+u*0.5,box.width()-u*4.5,u*1.2),'CRIMESTAT',u*0.85,COLORS['muted'],LEFT)
+        text(p,QRectF(box.right()-u*4,box.y()+u*0.4,u*3.2,u*2.9),'—' if crime is None else str(crime),u*2.6,SEV_COLOR[sev],RIGHT,True);d=(box.width()-u*1.6)/5;lit=self.follow('crime',crime or 0) or 0
         for i in range(5):
-            on=crime is not None and i<crime;c=color(sev if on else 'ok',255 if on else 40)
-            if on and sev=='critical':c.setAlpha(150+int(105*math.sin(self.t*6)))
-            p.setBrush(c);p.setPen(Qt.PenStyle.NoPen);d=box.width()/7;p.drawRoundedRect(QRectF(box.x()+d*(i+1)-d*0.35,box.bottom()-row*1.1,d*0.7,row*0.5),3,3)
-        law=[]
+            on=clamp(lit-i);cell=QRectF(box.x()+u*0.8+d*i,box.bottom()-u*1.6,d-u*0.35,u*0.8);p.setPen(NO_PEN);p.setBrush(QColor('#17171d'));p.drawRoundedRect(cell,u*0.4,u*0.4)
+            if on>0:p.setBrush(color(sev,255*on if sev!='critical' or self.still else (200+55*math.sin(self.t*5-i*0.6))*on));p.drawRoundedRect(cell,u*0.4,u*0.4)
+        zone=QRectF(box.right()+pad,pad,w-box.right()-2*pad,u*5.2);card(p,zone);law=[]
         if armistice is not None:law.append('Armistice zone' if armistice else 'Outside armistice')
         if values.get('jurisdiction'):law.append(values['jurisdiction'])
         if values.get('location_names'):law.append(' › '.join(values['location_names'][-3:]))
-        for i,line in enumerate(law):
-            text(p,QRectF(w*0.42,14+i*row,w*0.56,row),line,row*0.5,COLORS['text'] if i else (SEV_COLOR['ok'] if armistice else SEV_COLOR['minor']),Qt.AlignmentFlag.AlignLeft|Qt.AlignmentFlag.AlignVCenter,bold=i==0)
-        rows=perf_rows(values);top=h*0.4
+        for i,line in enumerate(law or ['No location reported']):
+            text(p,QRectF(zone.x()+u*0.8,zone.y()+u*0.4+i*u*1.5,zone.width()-u*1.6,u*1.45),line,u*(1.25 if not i else 1.05),(SEV_COLOR['ok'] if armistice else SEV_COLOR['minor']) if armistice is not None and not i else COLORS['text'],LEFT,not i)
+        rows=perf_rows(values);top=box.bottom()+pad
         if not rows:
-            text(p,QRectF(10,top,w-20,h*0.4),'Game performance needs the game\'s telemetry debug info.\nSet server.game.telemetry.debug.displayinfo in user.cfg (or the matching game telemetry option), then reconnect.',row*0.45,COLORS['muted'])
-            return p.end()
-        cw=(w-20)/3
+            return text(p,QRectF(pad,top,w-2*pad,h-top-pad),'Game performance needs the game\'s telemetry debug info.\nSet server.game.telemetry.debug.displayinfo in user.cfg (or the matching game telemetry option), then reconnect.',u,COLORS['muted'],CENTER|Qt.TextFlag.TextWordWrap)
+        columns=5 if w>u*48 else 3;lines=math.ceil(len(rows)/columns);cw=(w-2*pad+u*0.4)/columns;tall=min(u*2.9,(h-top-pad-u*3)/lines) if h-top>u*8 else (h-top-pad)/lines;tall=max(u*2.1,tall)
         for i,(label,value,sev) in enumerate(rows):
-            cell=QRectF(10+(i%3)*cw,top+(i//3)*row*1.5,cw-6,row*1.4)
-            p.setBrush(color(sev,30));p.setPen(QPen(color(sev,160),1));p.drawRoundedRect(cell,5,5)
-            text(p,cell.adjusted(8,2,-8,0),label,row*0.34,COLORS['muted'],Qt.AlignmentFlag.AlignLeft|Qt.AlignmentFlag.AlignTop)
-            text(p,cell.adjusted(8,0,-8,-2),value,row*0.55,SEV_COLOR[sev],Qt.AlignmentFlag.AlignLeft|Qt.AlignmentFlag.AlignBottom,bold=True)
-        gy=top+((len(rows)+2)//3)*row*1.5+6;gh=max(30,h-gy-24);gw=(w-30)/3
+            cell=QRectF(pad+(i%columns)*cw,top+(i//columns)*tall,cw-u*0.4,tall-u*0.4);card(p,cell,sev if sev!='ok' else None,30,6)
+            text(p,QRectF(cell.x()+u*0.6,cell.y()+u*0.1,cell.width()-u*1.2,cell.height()*0.4),label,min(u*0.85,cell.height()*0.36),COLORS['muted'],LEFT)
+            text(p,QRectF(cell.x()+u*0.6,cell.y()+cell.height()*0.4,cell.width()-u*1.2,cell.height()*0.56),value,min(u*1.3,cell.height()*0.5),SEV_COLOR[sev],LEFT,True)
+        gy=top+lines*tall+u*0.2;gh=h-gy-pad;gw=(w-2*pad-u*0.8)/3
+        if gh<u*2.6:return
         for i,(key,label) in enumerate((('perf_fps','FPS'),('net_ping_ms','Ping'),('server_fps','Server FPS'))):
-            self.graph(p,QRectF(10+i*(gw+5),gy,gw,gh),self.history[key],label)
-        p.end()
+            self.graph(p,QRectF(pad+i*(gw+u*0.4),gy,gw,gh),self.history[key],label,key)
 
-    def graph(self,p,rect,items,label):
-        p.setPen(QPen(QColor(COLORS['border']),1));p.setBrush(QColor(COLORS['surface']));p.drawRoundedRect(rect,5,5)
-        text(p,rect.adjusted(6,2,0,0),label,11,COLORS['muted'],Qt.AlignmentFlag.AlignLeft|Qt.AlignmentFlag.AlignTop)
+    def graph(self,p,rect,items,label,key='graph'):
+        card(p,rect,radius=6);text(p,rect.adjusted(8,4,-8,0),label+(f'  {items[-1]:.0f}' if items else ''),11,COLORS['muted'],Qt.AlignmentFlag.AlignLeft|Qt.AlignmentFlag.AlignTop)
         if len(items)<2:return
-        top=max(items) or 1;path=QPainterPath()
+        top=self.follow('top'+key,max(max(items),1)*1.1);path=QPainterPath();step=(rect.width()-12)/(items.maxlen-1);slide=0.0 if self.still or self.sampled is None else clamp((self.now-self.sampled)/0.5)
+        p.save();p.setClipRect(rect.adjusted(5,18,-5,-4));right=rect.right()-6   # The newest point enters from the right and the line slides on.
         for i,value in enumerate(items):
-            x=rect.x()+4+(rect.width()-8)*i/(items.maxlen-1);y=rect.bottom()-4-(rect.height()-20)*value/top
-            path.lineTo(x,y) if i else path.moveTo(x,y)
-        p.setPen(QPen(QColor(ACCENT['flight']),1.5));p.setBrush(Qt.BrushStyle.NoBrush);p.drawPath(path)
+            x=right-(len(items)-1-i+slide-1)*step;y=rect.bottom()-5-(rect.height()-26)*clamp(value/top);path.lineTo(x,y) if i else path.moveTo(x,y)
+        area=QPainterPath(path);area.lineTo(x,rect.bottom());area.lineTo(right-(len(items)-2+slide)*step,rect.bottom());area.closeSubpath();g=QLinearGradient(rect.topLeft(),rect.bottomLeft());g.setColorAt(0,color('flight',90));g.setColorAt(1,color('flight',0))
+        p.setPen(NO_PEN);p.setBrush(g);p.drawPath(area);p.setPen(QPen(QColor(ACCENT['flight']),1.8));p.setBrush(NO_BRUSH);p.drawPath(path);p.restore()
 
 
 class ActivityBadge(QWidget):
     """Animated icon for what you are doing now."""
     def __init__(self,parent=None):
-        super().__init__(parent);self.activity='offline';self.t=0.0;self.setFixedSize(200,34)
-    def set_activity(self,activity,t):self.activity=activity;self.t=t;self.update()
+        super().__init__(parent);self.activity='offline';self.t=0.0;self.color=QColor(COLORS['muted']);self.setFixedSize(176,32)
+    def set_activity(self,activity,t):
+        self.activity=activity;goal=QColor(ACCENT.get(activity,COLORS['muted']));self.color=blend(self.color,goal,0.15) if t else goal;self.t=t;self.update()
     def paintEvent(self,_):
-        p=QPainter(self);p.setRenderHint(QPainter.RenderHint.Antialiasing);acc=QColor(ACCENT.get(self.activity,COLORS['muted']))
-        bg=QColor(acc);bg.setAlpha(40);p.setBrush(bg);p.setPen(QPen(acc,1.2));p.drawRoundedRect(QRectF(1,1,self.width()-2,self.height()-2),8,8)
-        c=QPointF(17,17);t=self.t;a=self.activity;p.setPen(QPen(acc,2));p.setBrush(Qt.BrushStyle.NoBrush)
+        p=QPainter(self);p.setRenderHint(QPainter.RenderHint.Antialiasing);acc=self.color;box=QRectF(1,1,self.width()-2,self.height()-2)
+        g=QLinearGradient(box.topLeft(),box.topRight());g.setColorAt(0,color(acc.name(),70));g.setColorAt(1,color(acc.name(),18));p.setBrush(g);p.setPen(QPen(color(acc.name(),170),1.2));p.drawRoundedRect(box,15,15)
+        p.translate(3,-1);c=QPointF(17,17);t=self.t;a=self.activity;p.setPen(QPen(acc,2));p.setBrush(NO_BRUSH)
         if a=='quantum':
-            for i in range(3):d=(t*1.5+i/3)%1;p.drawEllipse(c,3+9*d,3+9*d)
+            for i in range(3):d=(t*0.9+i/3)%1;p.setPen(QPen(color(acc.name(),255*(1-d)),2));p.drawEllipse(c,2+10*d,2+10*d)
         elif a in ('on_foot','eva','downed','dead'):
-            p.drawEllipse(QPointF(17,8),3,3);p.drawLine(QPointF(17,11),QPointF(17,21));step=4*math.sin(t*6) if a=='on_foot' else 0
-            p.drawLine(QPointF(17,21),QPointF(13+step,29));p.drawLine(QPointF(17,21),QPointF(21-step,29));p.drawLine(QPointF(11,15),QPointF(23,15))
+            p.drawEllipse(QPointF(17,8),3,3);p.drawLine(QPointF(17,11),QPointF(17,21));step=4*math.sin(t*5) if a=='on_foot' else 0
+            p.drawLine(QPointF(17,21),QPointF(13+step,28));p.drawLine(QPointF(17,21),QPointF(21-step,28));p.drawLine(QPointF(11,15),QPointF(23,15))
         elif a=='combat':
-            s=7+math.sin(t*8);p.drawEllipse(c,s,s);p.drawLine(QPointF(17,3),QPointF(17,9));p.drawLine(QPointF(17,25),QPointF(17,31));p.drawLine(QPointF(3,17),QPointF(9,17));p.drawLine(QPointF(25,17),QPointF(31,17))
-        elif a=='mining':
-            p.drawLine(QPointF(8,26),QPointF(24,10));p.drawEllipse(QPointF(26,8),3+math.sin(t*12),3+math.sin(t*12))
-        elif a=='scanning':
-            ang=t*4;p.drawEllipse(c,11,11);p.drawLine(c,QPointF(17+11*math.cos(ang),17+11*math.sin(ang)))
-        elif a=='offline':p.drawEllipse(c,8,8)
-        else:p.setBrush(acc);p.drawPolygon(ship_path('spaceship',17,17+math.sin(t*3),11))
-        text(p,QRectF(36,0,self.width()-40,self.height()),ACTIVITY_LABEL.get(a,a).upper(),14,acc.name(),Qt.AlignmentFlag.AlignLeft|Qt.AlignmentFlag.AlignVCenter,bold=True)
+            s=7+0.8*math.sin(t*6);p.drawEllipse(c,s,s)
+            for dx,dy in ((0,1),(0,-1),(1,0),(-1,0)):p.drawLine(QPointF(17+dx*5,17+dy*5),QPointF(17+dx*12,17+dy*12))
+        elif a=='mining':p.drawLine(QPointF(8,26),QPointF(23,11));halo(p,25,9,8,8,acc,190+60*math.sin(t*9));p.drawEllipse(QPointF(25,9),3,3)
+        elif a=='scanning':ang=t*3;p.drawEllipse(c,10,10);p.drawLine(c,QPointF(17+10*math.cos(ang),17+10*math.sin(ang)))
+        elif a=='offline':p.drawEllipse(c,7,7)
+        else:p.setBrush(acc);p.setPen(NO_PEN);p.drawPolygon(ship_path('spaceship',17,17+1.2*math.sin(t*2.2),11))
+        text(p,QRectF(36,2,self.width()-52,self.height()-2),ACTIVITY_LABEL.get(a,a).upper(),14,acc.lighter(112).name(),LEFT,bold=True)
         p.end()
 
 
@@ -437,21 +437,34 @@ class LiveDisplaysPanel(QWidget):
     def __init__(self,state,parent=None,*,clock=time.monotonic,kb=None,fits=None,pop_out=None,mode=None):
         super().__init__(parent);self.mode=mode or (lambda:(AUTO,False));self.shown_mode=AUTO;self.still=False;self.source=state if callable(state) else (lambda:state);self.clock=clock;self.attitude=Attitude();self.attitude_at=None
         self.last=None   # (scene, ship class) last shown from a fresh frame
-        layout=QVBoxLayout(self);layout.setContentsMargins(0,0,0,0);top=QHBoxLayout();layout.addLayout(top)
+        layout=QVBoxLayout(self);layout.setContentsMargins(0,0,0,0);layout.setSpacing(4);self.top=QWidget();top=QHBoxLayout(self.top);top.setContentsMargins(0,3,0,3);layout.addWidget(self.top);self.docked=False
         self.badge=ActivityBadge();top.addWidget(self.badge)
-        self.status=QLabel('');self.status.setStyleSheet(f"color: {COLORS['muted']};");top.addWidget(self.status,1)
-        self.auto=QCheckBox('Switch tabs with activity');self.auto.setChecked(True)
-        self.auto.setToolTip('Jump to the Quantum tab when you spool, Body when you leave your seat, Ship when you fly, mine, salvage or fight.');top.addWidget(self.auto)
+        self.status=QLabel('');self.status.setObjectName('quiet');top.addWidget(self.status,1)
+        self.auto=QCheckBox('Auto-switch tabs');self.auto.setChecked(True)
+        self.auto.setToolTip('Switch tabs with what you are doing: jump to the Quantum tab when you spool, Body when you leave your seat, Ship when you fly, mine, salvage or fight.');top.addWidget(self.auto)
         self.pop_out_button=None
         if pop_out is not None:
-            self.pop_out_button=QPushButton('Pop out (Ctrl+L)');self.pop_out_button.setToolTip('Open the live displays in their own window, for a second monitor.')
+            self.pop_out_button=QPushButton('Pop out');self.pop_out_button.setToolTip('Open the live displays in their own window, for a second monitor (Ctrl+L).')
             self.pop_out_button.clicked.connect(pop_out);top.addWidget(self.pop_out_button)
         self.tabs=ClickTabWidget();layout.addWidget(self.tabs,1)   # Mouse wheel scrolls the page, not the tabs.
         from .tool_fit_qt import ToolsView
         self.views={'ship':ShipView(),'quantum':QuantumView(),'body':BodyView(),'status':StatusView(),'tools':ToolsView(kb,fits)}
         for key in TABS:self.tabs.addTab(self.views[key],TAB_TITLES[key])
-        self.fade=Fade(self.tabs)
-        self.timer=QTimer(self);self.timer.setInterval(FRAME_MS);self.timer.timeout.connect(self.tick)
+        self.fade=self.tabs.page_fade
+        self.pacer=Pacer();self.timer=ticker(self,self.tick,FRAME_MS)
+
+    def resizeEvent(self,event):
+        super().resizeEvent(event);self.dock_top()
+
+    def dock_top(self):
+        """Put the badge and controls beside the tabs when there is room, else on their own row above them."""
+        need=self.tabs.tabBar().sizeHint().width()+self.top.sizeHint().width()+120
+        fits=self.width()>=need+(0 if self.docked else 24)   # The margin keeps it from flipping while you drag the edge.
+        if fits==self.docked:return
+        self.docked=fits
+        if fits:self.layout().removeWidget(self.top);self.tabs.setCornerWidget(self.top)
+        else:self.tabs.setCornerWidget(None);self.layout().insertWidget(0,self.top)
+        self.top.show()
 
     def showEvent(self,event):
         self.timer.start();self.tick();super().showEvent(event)
@@ -460,7 +473,7 @@ class LiveDisplaysPanel(QWidget):
 
     def set_still(self,still):
         if still==self.still:return
-        self.still=still;self.timer.setInterval(STILL_MS if still else FRAME_MS)
+        self.still=still;self.timer.setInterval(STILL_MS if still else self.pacer.interval)
         for widget in self.views.values():widget.still=still
 
     def show_tab(self,scene,changed):
@@ -487,10 +500,13 @@ class LiveDisplaysPanel(QWidget):
         shape=ship_shape(self.views['tools'].ship)
         for name in ('ship','quantum'):self.views[name].shape=shape
         self.badge.set_activity(view.scene,0.0 if still else now)
-        self.status.setText(view.status if not view.fresh else '  ·  '.join(x for x in (view.ship,'CrimeStat '+str(view.crime) if view.crime else None) if x))
+        self.status.setText(view.status if not view.fresh else '  ·  '.join(x for x in (view.ship and view.ship.replace('_',' '),'CrimeStat '+str(view.crime) if view.crime else None) if x))
         for key,widget in self.views.items():
             if key=='ship':widget.beam=self.views['tools'].beam();widget.set_view(view,now,self.attitude)
             elif widget.isVisible() or key in ('quantum','status','tools'):widget.set_view(view,now)   # These keep history or caches.
+        if not still:
+            pace=self.pacer.frame(self.tabs.currentWidget().cost)
+            if pace!=self.timer.interval():self.timer.setInterval(pace)
         return view
 
 

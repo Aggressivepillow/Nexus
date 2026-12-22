@@ -51,8 +51,9 @@ class WindowPersistenceTests(unittest.TestCase):
             w=desktop.Window()
             self.assertTrue(w.tabs.isVisibleTo(w));w.glance_view_button.setChecked(True)
             self.assertFalse(w.tabs.isVisibleTo(w));self.assertTrue(w.glance.large)
+            self.assertIs(w.live_panel.parentWidget(),w.glance_spacer)   # The live display fills the space under the tiles.
             w.setGeometry(40,50,900,600);w.save_window_placement()
-            w.set_glance_view(False);self.assertTrue(w.tabs.isVisibleTo(w));w.window_settings.setValue('glance_view','1');w.window_settings.sync()
+            w.set_glance_view(False);self.assertTrue(w.tabs.isVisibleTo(w));self.assertIs(w.deck_splitter.widget(0),w.live_panel);w.window_settings.setValue('glance_view','1');w.window_settings.sync()
             w.close();app.processEvents()
             again=desktop.Window()
             self.assertTrue(again.glance_view_button.isChecked());self.assertFalse(again.tabs.isVisibleTo(again))
