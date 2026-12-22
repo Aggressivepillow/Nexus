@@ -72,6 +72,7 @@ class AwardTests(unittest.TestCase):
         owner.mission_ledger = MissionLedger()
         owner.manual_awareness = ManualAwareness()
         owner.hud_history = SimpleNamespace(ship='Test')
+        owner.event_sounds = SimpleNamespace(uses=lambda key:False)
         panel = owner.awards = Awards(owner,self.path,QPushButton(owner))
         panel.open_panel()
         panel.handle.setText('Pilot')

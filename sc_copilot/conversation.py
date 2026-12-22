@@ -62,10 +62,11 @@ def kind(memory,text,catalog=()):
     if UNDO.match(phrase):return 'undo'
     from .combat_coach import switch as coach_switch
     from .reactions import switch as reactions_switch
+    from .chatter import switch as chatter_switch
     from .long_memory import kind as memory_kind
     lasting=memory_kind(memory,text) if not FORGET.match(phrase) else None
     if lasting is not None and not tip_request(text):return lasting
-    if tip_request(text) or coach_switch(text) is not None or reactions_switch(text) is not None:return 'tips'
+    if tip_request(text) or coach_switch(text) is not None or reactions_switch(text) is not None or chatter_switch(text) is not None:return 'tips'
     from .power_plans import request as power_request
     if power_request(text):return 'power'
     if GOODNIGHT.match(phrase):return 'recap'

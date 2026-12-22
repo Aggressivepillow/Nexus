@@ -34,6 +34,9 @@ for conversation (no paid AI API), and deterministic offline advisors that work 
 - **Reactions:** Nexus comments in character on contracts, zones, injuries, money, arrivals, kills and lost ships, from the
   telemetry and from `Game.log` (contracts, injuries, kills, lost ships), which it reads live and never changes. CIG has not
   approved log reading; it is on by default and has its own switch under Settings > Star Citizen.
+- **Radio chatter:** now and then a short made-up exchange between other ships, the traffic controller or your crew, over a radio sound.
+  Quiet in fights, during warnings, while landing and while you or Nexus talk; "radio chatter off" stops it. Not tried in the game yet.
+- **Your own sounds:** pick a sound file for events such as a destroyed ship, a finished contract or a missile warning.
 - **Official game telemetry (opt-in):** read-only connection to CIG's Star Citizen 5.0 telemetry API on this computer,
   feeding shield/hull, low-fuel, engineering warning panel (including incoming missile and hit indicators), atmosphere
   and gameplay event alerts, plus a combat watch, on by default (missile, shield, hull, cooling and countermeasure callouts, short power advice, downed/death/respawn lines, engagement end,

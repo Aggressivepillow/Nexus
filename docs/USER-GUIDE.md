@@ -907,6 +907,28 @@ personality you chose. It stays quiet about small things in a fight and leaves a
 - If the game is not found, choose its LIVE folder at the top of that page. The log must be in English.
 - Trades are noticed as money leaving or entering your wallet, not by what was bought or sold.
 
+## Radio chatter
+
+Now and then you hear two to four short lines between other ships, the traffic controller or members of your crew. It is all made up,
+for atmosphere: nobody is talking to you and none of it is real information. The other ships' names are invented too. Station talk is
+only heard while you are landed or in an armistice zone, and crew talk only when you have made at least two crew members.
+
+- Settings > Character > **Radio chatter** has the switch (on by default), how often, how loud, and **Hear an example**.
+- Say "radio chatter off", "radio chatter on", "less radio chatter" or "more radio chatter". "Stop talking" ends the exchange you hear.
+- It stays quiet in a fight, during warnings, while your gear is down for landing, and for 45 seconds after you or Nexus spoke. A warning
+  cuts it off. Between lines the microphone listens again, and the exchange ends when you start to talk.
+- It needs the Kokoro voices and game telemetry, because without telemetry Nexus can't tell when you are in a fight.
+
+## Your own sounds
+
+Settings > Voice > **Your own sounds**: pick something that happens, then **Choose a sound** (WAV, MP3, OGG, FLAC or M4A, up to 20 MB). Nexus keeps
+its own copy in its data folder, so you can move or delete the original.
+
+- Up to 10 seconds are played, one sound at a time; a more important event cuts off a less important one. Nexus does not listen while a
+  sound plays, and a sound waits up to 3 seconds for you to finish talking. It gets quieter while Nexus speaks.
+- Events marked "game log" need Operations > **Read the game log live**. The rest come from game telemetry.
+- Your own sound for "You destroyed a ship" replaces the kill sound under Achievements and sounds.
+
 ## Combat coach
 
 Since 0.9.12 Nexus gives short dogfighting tips while telemetry is connected, for pilots who are still learning. It is on by
