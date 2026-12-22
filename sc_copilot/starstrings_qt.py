@@ -1,8 +1,9 @@
 """Diagnostics controls for the StarStrings installer. Logic lives in starstrings.py."""
 from PySide6.QtCore import QTimer, QUrl
 from PySide6.QtGui import QDesktopServices
-from PySide6.QtWidgets import QCheckBox, QFileDialog, QLabel, QMessageBox
+from PySide6.QtWidgets import QFileDialog, QLabel, QMessageBox
 from . import starstrings
+from .settings_qt import Switch
 from .core import DATA
 
 LAUNCH_DELAY_MS=20000
@@ -22,9 +23,9 @@ class Controls:
         button(layout,'Choose Star Citizen folder for StarStrings',self.choose,False)
         button(layout,'Restore files from before last StarStrings install',self.restore)
         button(layout,'Open StarStrings page',lambda:QDesktopServices.openUrl(QUrl(starstrings.REPO_PAGE)),False)
-        self.launch=QCheckBox('Check for a StarStrings update when Nexus starts (internet)')
+        self.launch=Switch('Check for a StarStrings update when Nexus starts (internet)')
         self.launch.setChecked(bool(state.get('check_on_launch')));self.launch.toggled.connect(self.set_launch);layout.addWidget(self.launch)
-        self.auto=QCheckBox('Install StarStrings updates automatically when found at start-up')
+        self.auto=Switch('Install StarStrings updates automatically when found at start-up')
         self.auto.setChecked(bool(state.get('auto_install')));self.auto.setEnabled(self.launch.isChecked())
         self.auto.toggled.connect(lambda on:self.save('auto_install',on));layout.addWidget(self.auto)
         self.notice=QLabel('StarStrings: not checked this session.');self.notice.setWordWrap(True);layout.addWidget(self.notice)

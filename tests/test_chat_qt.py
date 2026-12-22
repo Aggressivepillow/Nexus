@@ -51,12 +51,13 @@ class ChatLogTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder,patch.object(desktop,'DATA',Path(folder)):
             w=desktop.Window()
             try:
-                w.resize(860,800);w.show();items=w.rail.menu.items;self.assertEqual([item.title for item in items],[w.tabs.tabText(i) for i in range(w.tabs.count())])
+                w.ui_font_size.setValue(22);w.resize(1000,800);w.show();items=w.rail.menu.items;self.assertEqual([item.title for item in items],[w.tabs.tabText(i) for i in range(w.tabs.count())])
                 self.assertFalse(w.tabs.tabBar().isVisible());items[4].click();self.assertIs(w.tabs.currentWidget(),w.knowledge_page)
                 w.tabs.setCurrentIndex(0);self.assertTrue(items[0].isChecked())
                 from PySide6.QtWidgets import QScrollArea
                 for i in range(w.tabs.count()):
-                    w.tabs.setCurrentIndex(i);self.app.processEvents()
+                    w.tabs.setCurrentIndex(i)
+                    for _ in range(5):self.app.processEvents()      # a page shown for the first time settles over a few passes
                     for area in w.tabs.findChildren(QScrollArea):
                         if area.isVisible():self.assertEqual(area.horizontalScrollBar().maximum(),0,w.tabs.tabText(i))
                 w.glance_view_button.setChecked(True);self.assertFalse(w.rail.isVisible());self.assertTrue(w.core_mark.isVisible())
