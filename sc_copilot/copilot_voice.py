@@ -159,7 +159,7 @@ def route(text,values=None):
     return None
 
 
-READ_ONLY=('status','shortcut','recall','recap','cargo','spelling','mfd_help')   # uncertain speech never reaches a game action or a note
+READ_ONLY=('status','shortcut','recall','recap','cargo','spelling','mfd_help','quiet')   # uncertain speech never reaches a game action or a note
 
 
 def wake_command(text,warnings=(),*,catalog=(),bindings=None,memory=None):
@@ -180,13 +180,15 @@ def wake_command(text,warnings=(),*,catalog=(),bindings=None,memory=None):
     from .glance import view_request
     from .situations import mode_request
     phrase=normalized(text)
+    from .stop_talking import asked as stop_asked
+    if stop_asked(text):return 'quiet'   # before every other reading: "stop" is never a game action
     if view_request(text) is not None or mode_request(text) is not None:kind='view'
     elif (mfd:=mfd_kind(text)) is not None:kind='mfd' if mfd in ('save','clear') else 'mfd_help'
     elif topic(text) is not None:kind='status'
     elif (routed:=route(text)) is not None:kind='deal' if routed[0]=='deal' else 'shortcut'   # a deal is saved, so uncertain speech never adds one
     elif phrase in CONFIRM_PHRASES or phrase in CANCEL_PHRASES:kind='confirm'
     elif action_parse(text,catalog or (),bindings or {}) is not None:kind='action'
-    elif short_phrase(text) is not None:kind='status'   # "gear up": says the state and asks; bound phrases were taken above
+    elif short_phrase(text) is not None:kind='offer'   # "gear up": says the state and offers the change, so not for uncertain speech
     elif reminder_parse(text) is not None:kind='reminder'
     elif instruction(text) is not None:kind='instruction'
     else:

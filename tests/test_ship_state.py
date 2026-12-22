@@ -198,7 +198,7 @@ class DesktopTests(unittest.TestCase):
     def test_uncertain_speech_may_ask_but_not_act(self):
         from sc_copilot.copilot_voice import wake_command
         self.assertEqual(wake_command('Gear up?',('low confidence',),catalog=catalog()),'status')
-        self.assertEqual(wake_command('Gear up',('low confidence',),catalog=catalog()),'status')   # says the state and asks; never sends
+        self.assertIsNone(wake_command('Gear up',('low confidence',),catalog=catalog()));self.assertEqual(wake_command('Gear up',(),catalog=catalog()),'offer')
         self.assertIsNone(wake_command('Raise the landing gear',('low confidence',),catalog=catalog()))
 
 

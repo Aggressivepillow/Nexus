@@ -299,6 +299,10 @@ class Window(QWidget):
         self.neural = None
         # Kokoro natural voice (kokoro_qt), hands-free end-of-speech polling and per-exchange timings.
         self.kokoro=None;self.kokoro_key=None;self.voice_trace=None;self.voice_cancel=None
+        # Hears "stop talking" while Nexus speaks (stop_talking.py). Runs only during speech.
+        from .stop_talking import Listener
+        self.stop_listener=Listener(Recorder(),self.transcribe_stop);self.speech_serial=0;self.spoken_text=''
+        self.stop_timer=QTimer(self);self.stop_timer.setInterval(100);self.stop_timer.timeout.connect(self.stop_tick)
         self.stream_token=0;self.stream_sentences=None;self.stream_speaking=False;self.live_token=-1  # live (typed draft) tokens are negative, speech tokens are not
         self.speech_feed=SpeechFeed(self);self.speech_feed.text.connect(self.stream_text)
         self.endpoint_timer=QTimer(self);self.endpoint_timer.setInterval(100);self.endpoint_timer.timeout.connect(self.check_endpoint)
@@ -312,6 +316,12 @@ class Window(QWidget):
         header=QLabel('NEXUS     ·     LOCAL OPERATIONS'); header.setStyleSheet('font-size:22px; font-weight:bold; color:#c6b1e4;'); layout.addWidget(header)
         self.subtitle=QLabel('Unofficial fan project • Read-only game integration • Local AI');layout.addWidget(self.subtitle)
         self.status = QLabel(self.context); self.status.setWordWrap(True); layout.addWidget(self.status)
+        # Shown only while Ollama is off (ollama_watch.py).
+        self.ollama_banner=QWidget();ollama_row=QHBoxLayout(self.ollama_banner);ollama_row.setContentsMargins(0,0,0,0)
+        self.ollama_note=QLabel('');self.ollama_note.setWordWrap(True);self.ollama_note.setTextFormat(Qt.TextFormat.PlainText);self.ollama_note.setStyleSheet('font-weight:bold; color:#f0c674;');ollama_row.addWidget(self.ollama_note,1)
+        self.ollama_start=QPushButton('Start Ollama');self.ollama_start.clicked.connect(lambda:self.start_ollama());ollama_row.addWidget(self.ollama_start)
+        self.ollama_banner.setVisible(False);layout.addWidget(self.ollama_banner)
+        self.ollama_watch=None;self.ollama_unsaid=False;self.ollama_timer=QTimer(self);self.ollama_timer.setInterval(2000);self.ollama_timer.timeout.connect(self.ollama_tick)
         # Second-monitor glance strip: alert banner plus fixed large tiles (glance.py / glance_qt.py).
         from .glance_qt import GlanceStrip
         self.glance=GlanceStrip();layout.addWidget(self.glance)
@@ -548,6 +558,8 @@ class Window(QWidget):
         for value,label in LISTEN_MODES.items():self.listen_mode.addItem(label,value)
         self.listen_mode.setCurrentIndex(max(0,self.listen_mode.findData(listen_mode(settings['listen_mode']))))
         self.listen_mode.setToolTip('Co-pilot mode: "Always listening" acts on commands and questions without a wake word; other talk is ignored. Audio is never saved.')
+        self.voice_stop=QCheckBox('Stop Nexus by voice: say "stop talking" while it speaks (always listening only; a headset works best)');self.voice_stop.setChecked(settings['voice_stop']);form.addRow('',self.voice_stop)
+        self.voice_stop.toggled.connect(lambda on:self.remember_choice('voice_stop',on))
         self.listen_mode.currentIndexChanged.connect(lambda _:self.stop_wake() if self.wake_listening_only() else None)
         form.addRow('Co-pilot listening',self.listen_mode)
         self.wake_phrase=QLineEdit(settings['wake_phrase']); form.addRow('Wake phrase (when wake phrase first)',self.wake_phrase)
@@ -3178,7 +3190,7 @@ class Window(QWidget):
             validate_configuration(self.gpu_adapter.text().strip(),self.gpu_bound.isChecked(),self.resource_fields['vram_total'].value(),self.resource_fields['vram_reserve'].value())
             from .game_input_policy import validate_mappings
             command_keys=validate_mappings({phrase:field.text() for phrase,field in self.voice_command_keys.items()},strict=True)
-            save(self.settings_path,dict(ai_gpu_default_applied=True,voice_command_keys=command_keys,model=self.model.text().strip(),whisper_path=self.whisper_path.text().strip(),voice=self.voice.text().strip(),wake_phrase=self.wake_phrase.text().strip(),wake_copilot_applied=True,listen_mode=self.listen_mode.currentData() or 'always',telemetry_on_launch=self.telemetry_launch.isChecked(),rate=self.rate.value(),volume=self.volume.value(),speak_replies=self.speak_replies.isChecked(),speak_alerts=self.speak_alerts.isChecked(),combat_callouts=self.combat_alerts.isChecked(),combat_coach=self.combat_coach.isChecked(),proactive_level=self.proactive_level.currentData(),proactive_muted=sorted(self.anticipator.muted),copilot_on_launch=self.copilot_on_launch.isChecked(),action_confirm=self.action_confirm.currentData(),whisper_auto_download=self.whisper_auto.isChecked(),alerts=self.alerts.isChecked(),overlay_opacity=self.legacy_overlay_opacity,ui_font_size=self.ui_font_size.value(),piper_executable=self.piper_executable.text(),piper_model=self.piper_model.text(),kokoro_enabled=self.kokoro_enabled.isChecked(),kokoro_voice=self.kokoro_voice.currentData() or 'nexus_signature',kokoro_emma_applied=True,kokoro_signature_applied=True,comms_effect=self.comms_effect.currentData() or 'off',comms_off_applied=True,endpoint_ms=self.endpoint_value(),**{'piper_'+name:field.text() for name,field in self.piper_personas.items()}))
+            save(self.settings_path,dict(ai_gpu_default_applied=True,voice_command_keys=command_keys,model=self.model.text().strip(),whisper_path=self.whisper_path.text().strip(),voice=self.voice.text().strip(),wake_phrase=self.wake_phrase.text().strip(),wake_copilot_applied=True,listen_mode=self.listen_mode.currentData() or 'always',telemetry_on_launch=self.telemetry_launch.isChecked(),rate=self.rate.value(),volume=self.volume.value(),speak_replies=self.speak_replies.isChecked(),speak_alerts=self.speak_alerts.isChecked(),combat_callouts=self.combat_alerts.isChecked(),combat_coach=self.combat_coach.isChecked(),voice_stop=self.voice_stop.isChecked(),proactive_level=self.proactive_level.currentData(),proactive_muted=sorted(self.anticipator.muted),copilot_on_launch=self.copilot_on_launch.isChecked(),action_confirm=self.action_confirm.currentData(),whisper_auto_download=self.whisper_auto.isChecked(),alerts=self.alerts.isChecked(),overlay_opacity=self.legacy_overlay_opacity,ui_font_size=self.ui_font_size.value(),piper_executable=self.piper_executable.text(),piper_model=self.piper_model.text(),kokoro_enabled=self.kokoro_enabled.isChecked(),kokoro_voice=self.kokoro_voice.currentData() or 'nexus_signature',kokoro_emma_applied=True,kokoro_signature_applied=True,comms_effect=self.comms_effect.currentData() or 'off',comms_off_applied=True,endpoint_ms=self.endpoint_value(),**{'piper_'+name:field.text() for name,field in self.piper_personas.items()}))
             preferences(self.kb,'callsign',self.callsign.text().strip());preferences(self.kb,'pack',self.pack.currentData() or 'custom')
             preferences(self.kb,'home',self.home_location.text().strip());preferences(self.kb,'banter',self.banter.currentData() or 'some')
             preferences(self.kb,'persona',self.persona.currentText()); preferences(self.kb,'performance',self.performance.currentText()); preferences(self.kb,'tools','on' if self.model_tools.isChecked() else 'off'); preferences(self.kb,'memory','on' if self.older_memory.isChecked() else 'off')
@@ -3839,6 +3851,7 @@ class Window(QWidget):
 
     def begin_recording(self):
         if self.closing:return
+        self.stop_listener.close()
         if self.capturing() or self.worker is not None or self.voice_worker is not None:return
         if not self.whisper_path.text().strip():
             self.voice_status.setText('Select a local Whisper model folder in Settings first.'); return
@@ -4089,6 +4102,8 @@ class Window(QWidget):
         from .immersion import in_universe
         from .voice_followup import question_allowed,reference
         previous=self.followup_capture_question;self.followup_capture_question=None
+        from .stop_talking import asked as stop_asked
+        if stop_asked(text):self.stop_talking();return
         if not self.closing and self.background_authorized(origin):
             state_reply=self.ship_question(text,'voice')
             if state_reply is not None:
@@ -4204,6 +4219,7 @@ class Window(QWidget):
         if not self.stop_speech(preserve_queue=sequence):return
         from .immersion import in_universe
         text=in_universe(text)
+        self.watch_for_stop(text,sequence)
         self.followup_question=followup_question if followup else None
         try:
             if self.kokoro_enabled.isChecked() and self.kokoro_playback() is not None:
@@ -4248,6 +4264,26 @@ class Window(QWidget):
     def neural_speech_finished(self,success):
         self.complete_followup_playback('neural',success)
         if success:self.finish_voice_trace()
+    def watch_for_stop(self,text,sequence=False):
+        """Nexus starts to speak: from now on the player can say "stop talking"."""
+        if not sequence:self.speech_serial+=1;self.spoken_text=''   # lines of one crew dialogue belong together
+        self.spoken_text+=' '+text;self.stop_timer.start()
+    def transcribe_stop(self,pcm):
+        return self.transcriber.transcribe(pcm,self.stop_model[0],cpu_threads=self.stop_model[1])
+    def stop_tick(self):
+        path=self.whisper_path.text().strip()
+        talking=not self.closing and (self.talking() or bool(self.dialogue_queue))
+        wanted=(talking and bool(path) and self.voice_stop.isChecked() and self.copilot_saved is not None and self.listen_mode.currentData()=='always'
+                and not self.listening_hold and self.recorder.stream is None and self.voice_worker is None)
+        if not wanted:
+            self.stop_listener.close()
+            if not talking:self.stop_timer.stop()
+            return
+        self.stop_model=(path,2 if preferences(self.kb).get('workload')=='gameplay' else 4)
+        if self.stop_listener.tick(self.speech_serial,self.mic.currentData(),self.spoken_text):self.stop_talking()
+    def stop_talking(self):
+        """The player asked for silence: drop what is being said or written. Later warnings still speak, and a pending action is untouched."""
+        self.stop_listener.close();self.interrupt_voice_reply();self.voice_status.setText('Stopped talking.')
     def interrupt_voice_reply(self):
         self.followup_pending=False;self.followup_expires=0;self.followup_generation+=1
         if self.voice_cancel is not None:self.voice_cancel.set()
@@ -4298,6 +4334,35 @@ class Window(QWidget):
         try:
             if self.kokoro_enabled.isChecked() and self.kokoro_playback() is not None:self.kokoro.warm()
         except Exception as exc:self.voice_status.setText('Kokoro voice unavailable: '+type(exc).__name__)
+    def watch_ollama(self):
+        """Launch: check now and then whether the local AI answers, and say so when it does not."""
+        from .ollama_watch import Watch
+        if not self.closing:self.ollama_watch=Watch(time.monotonic());self.ollama_timer.start()
+    def ollama_tick(self):
+        if self.closing or self.ollama_watch is None:return
+        from .ollama_watch import app_path,MESSAGE,MISSING,SPOKEN
+        wanted=bool(self.model.text().strip()) and self.performance.currentText()!='offline'
+        change=self.ollama_watch.tick(time.monotonic(),wanted)
+        if change=='off':
+            found=app_path() is not None
+            self.ollama_note.setText(MESSAGE+('' if found else MISSING));self.ollama_start.setText('Start Ollama');self.ollama_start.setEnabled(True)
+            self.ollama_start.setVisible(found);self.ollama_banner.setVisible(True);self.output.appendPlainText(self.ollama_note.text());self.ollama_unsaid=True
+        elif change=='on':
+            self.ollama_banner.setVisible(False);self.ollama_unsaid=False
+            if wanted:self.output.appendPlainText('The local AI is answering again.');self.warm_model()
+        if self.ollama_unsaid and self.can_speak_notice():
+            self.ollama_unsaid=False;self.speak(SPOKEN if app_path() is not None else SPOKEN.split(' Press ')[0])
+    def start_ollama(self):
+        """The player pressed Start Ollama."""
+        from .ollama_watch import start,MISSING
+        try:start()
+        except OSError as exc:self.ollama_note.setText('Ollama could not be started ('+type(exc).__name__+').'+MISSING);return
+        self.ollama_note.setText('Starting Ollama. This message goes away when it answers.');self.ollama_start.setEnabled(False);self.ollama_unsaid=False
+        QTimer.singleShot(30000,self.ollama_start_again)
+    def ollama_start_again(self):
+        if self.closing or not self.ollama_watch.off or self.ollama_start.isEnabled():return
+        from .ollama_watch import MISSING
+        self.ollama_note.setText('Ollama still does not answer.'+MISSING);self.ollama_start.setEnabled(True)
     def warm_model(self):
         """Co-pilot start with the AI on its own GPU: load the model now and keep it loaded, so the first answer skips the load."""
         profile=preferences(self.kb);model=self.model.text().strip()
@@ -4361,13 +4426,13 @@ class Window(QWidget):
             # Speech and microphone never overlap: pause a listener that is only waiting for the phrase (as speak() does).
             if self.wake_listening_only():self.stop_wake()
             if self.kokoro is None or self.wake_armed or self.recorder.stream is not None:self.stream_sentences=None;return
-            self.kokoro.begin();self.stream_speaking=True
-        for sentence in sentences:self.kokoro.add(sentence)
+            self.kokoro.begin();self.stream_speaking=True;self.watch_for_stop('')
+        for sentence in sentences:self.kokoro.add(sentence);self.spoken_text+=' '+sentence
     def end_stream_speech(self,value,followup):
         """Reply complete: say what is left of the streamed text plus any heads-up line; True if streaming spoke."""
         stream,self.stream_sentences=self.stream_sentences,None;self.stream_token+=1
         if stream is None or not self.stream_speaking or self.kokoro is None or not self.kokoro.active:return False
-        for sentence in stream.finish():self.kokoro.add(sentence)
+        for sentence in stream.finish():self.kokoro.add(sentence);self.spoken_text+=' '+sentence
         import re
         heads=re.search(r'^Heads-up: (.{1,300})$',value,re.M)
         if heads:self.kokoro.add('Heads-up: '+heads[1])
@@ -4774,7 +4839,10 @@ class Window(QWidget):
         if self.worker is not None or self.capturing() or self.voice_worker is not None:
             message='Voice capture or a voice reply is active; stop it first. Your question is still in the box.'
             self.voice_status.setText(message);self.output.appendPlainText(message);return
-        q=self.live_trade_command(self.question.text().strip())
+        q=self.question.text().strip()
+        from .stop_talking import asked as stop_asked
+        if stop_asked(q):self.question.clear();self.stop_talking();return
+        q=self.live_trade_command(q)
         if not q: return
         from .game_input_policy import preview
         command_preview=self.timed_reminder_command(q)
@@ -5113,6 +5181,7 @@ class Window(QWidget):
             self.closing=True
             self.save_window_placement()
             self.finish_game_session(self.session_tracker.end(),speak=False)   # Save the session in progress on exit.
+            self.stop_timer.stop();self.stop_listener.close()
             self.awards.stop()
             if getattr(self,'flight_watch',None) is not None:self.flight_watch.close()
             if self.ship_status is not None:self.ship_status.close()
@@ -5123,7 +5192,7 @@ class Window(QWidget):
             self.setEnabled(False)
             for timer in (self.transition_timer,self.resource_timer,self.integrity_timer,self.delta_timer,
                           self.acquisition_timer,self.knowledge_sync_timer,self.release_timer,self.market_timer,self.trade_alert_timer,self.price_alert_timer,
-                          self.reminder_timer,self.patch_timer,self.live_timer,self.terrain_timer,self.timed_reminder_timer):
+                          self.reminder_timer,self.patch_timer,self.live_timer,self.ollama_timer,self.terrain_timer,self.timed_reminder_timer):
                 timer.stop()
             self.pending_delta=None;self.pending_acquisition=None;self.acquisition_repeat=0
             self.market_schedule=None;self.market_cursor=0
@@ -5190,7 +5259,7 @@ def main():
         except OSError:pass
     # Loopback-only check of Ollama and the selected model; prints guidance only if something is missing.
     QTimer.singleShot(1500,lambda:window.setup_local_ai(quiet=True))
-    QTimer.singleShot(4000,window.start_copilot_on_launch)
+    QTimer.singleShot(4000,window.start_copilot_on_launch);window.watch_ollama()
     QTimer.singleShot(2500,window.auto_whisper)
     QTimer.singleShot(3000,window.auto_knowledge)
     QTimer.singleShot(5000,window.start_telemetry_on_launch)
