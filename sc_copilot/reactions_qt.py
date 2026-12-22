@@ -79,7 +79,7 @@ class ReactionFeed:
         owner.output.appendPlainText('Combat: '+line)
         if owner.awards.reader is None:owner.awards.record([game_log.kill_mark(event)])   # the older kill tracker counts on its own
         if owner.combat_alerts.isChecked():
-            owner.combat_speaker.add(((URGENT,line),),now)
+            owner.combat_speaker.add(((URGENT,line),),time.monotonic())   # not `now`: the kill sound may have taken seconds to start
             if not owner.terrain_timer.isActive():owner.combat_tick()
 
     # Speaking ---------------------------------------------------------------------------------------------------

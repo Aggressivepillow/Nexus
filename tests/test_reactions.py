@@ -161,6 +161,16 @@ class DesktopTests(unittest.TestCase):
         self.found=[Event('kill','DRAK_Buccaneer_EA_AI_PIR',token='9')];self.feed.tick()
         self.assertIn('Buccaneer',self.spoken[0][0]);self.assertEqual(self.w.awards.store.state()[0].get('kills'),1)
 
+    def test_a_kill_is_said_even_when_its_sound_starts_slowly(self):
+        """The first sound after a start can hold Nexus up for seconds; the callout is not too old because of that."""
+        from sc_copilot import reactions_qt,combat_watch
+        clock=[time.monotonic()]
+        def slow(events):clock[0]+=combat_watch.TTL+1
+        self.w.awards.record=slow
+        with patch.object(reactions_qt.time,'monotonic',lambda:clock[0]):
+            self.found=[Event('kill','DRAK_Buccaneer_EA_AI_PIR',token='9')];self.feed.tick()
+        self.assertEqual(len(self.spoken),1)
+
     def ask(self,reply,delay=0):
         """A loaded model that answers with reply."""
         from sc_copilot.core import Ollama

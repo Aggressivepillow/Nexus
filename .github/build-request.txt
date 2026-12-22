@@ -269,3 +269,5 @@ Version 0.9.0 (PRs 35-64): About / self-test report shows 0.9.0; run the guided 
 0.9.18: Settings > General > Write your own character: save one, talk to it by its name and ask "who are you?".
 0.9.19: Near a station say "requesting landing", then "Tower, am I cleared to land?": Marlow answers in another voice and claims no clearance that was not seen.
 0.9.19: Ask for a longer answer: the voice pauses at commas and between sentences, and an urgent warning still plays at once.
+0.9.20: Diagnostics > Check answers with the game closed: fewer wrong or stock replies than on 0.9.19. Send the saved file.
+0.9.20: Ask by voice "how fast is the Gladius" and "how do I use quantum travel": no "Smooth sailing, Captain" and no "[1]" read aloud.

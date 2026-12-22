@@ -26,9 +26,10 @@ def clean(text):
     return re.sub(r'\s+([,.!?;:])',r'\1',text).strip()
 
 class SentenceStream:
-    def __init__(self,verbosity='medium'):
+    def __init__(self,verbosity='medium',model=False):
+        """model=True: this is the AI model's text, so its stock sign-offs are not said (reply_polish.stock)."""
         if verbosity not in BUDGET:raise ValueError('Choose low, medium or high speech verbosity.')
-        self.budget=BUDGET[verbosity];self.buffer='';self.spoken=0;self.sent=[];self.truncated=False;self.closed=False
+        self.budget=BUDGET[verbosity];self.buffer='';self.spoken=0;self.sent=[];self.truncated=False;self.closed=False;self.model=model
 
     def feed(self,delta):
         """Add newly generated text; returns the sentences that are now complete and fit the budget."""
@@ -60,6 +61,9 @@ class SentenceStream:
         from .immersion import in_universe
         text=in_universe(clean(piece))
         if not text or not re.search(r'[A-Za-z0-9]',text):return []
+        if self.model and self.sent:
+            from .reply_polish import stock
+            if stock(text):return []
         if self.spoken+len(text)>self.budget:
             self.closed=True;self.truncated=True
             return ['Full response is in the text output.'] if self.sent else [text[:self.budget]]

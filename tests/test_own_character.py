@@ -115,8 +115,17 @@ class AnswerTests(Base):
             Model.seen=None;reply=self.ask(question)
             self.assertIn('about you, not the records',Model.seen[1]['content'],question);self.assertNotIn('Retrieved sources',reply)
 
+    def test_longest_sheet_still_fits_the_light_profile(self):
+        """Until 2026-12-22 the request was refused with "Local prompt exceeds the selected context budget"."""
+        from sc_copilot.core import bounded_prompt
+        own.save(self.kb,{**own.EXAMPLE,'backstory':'She grew up on a freighter. '*28,'attitude':'Calm and wry. '*13})
+        with self.kb.connect() as db:db.executemany('INSERT INTO records VALUES (?,?,?,?,?)',[('ships',f'Fixture {i}','shield '+'abc '*300,'fixture','v1') for i in range(4)])
+        class Sender(Ollama):
+            def _chat(self,messages,cancel=None,progress=None,on_text=None):bounded_prompt(messages,*self.performance[:2]);return 'It fits.'
+        self.assertTrue(answer('Explain shield behavior',self.kb,Sender('any','light'),spoken=True).startswith('It fits.'))
+
     def test_fixed_introductions_use_the_name(self):
-        self.assertIn('I’m Aurora',self.ask('hello'));self.assertIn('I’m Aurora',self.ask('what can you do'));self.assertIsNone(Model.seen)
+        self.assertIn("I'm Aurora",self.ask('hello'));self.assertIn("I'm Aurora",self.ask('what can you do'));self.assertIsNone(Model.seen)
         self.assertEqual(answer('who are you',self.kb,None),"I'm Aurora, your co-pilot.")
 
 

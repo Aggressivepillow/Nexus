@@ -5,9 +5,12 @@ conversations. [`CLAUDE.md`](../CLAUDE.md) holds the rules; this file holds the 
 
 ## Where things stand
 
-- **0.9.19** is the build with PR #99 (traffic controller Marlow, real pauses in speech). The owner heard samples of both voices and
+- **0.9.20** is the build with PR #101 (corrected answers from the owner's first answer check, which ran on 0.9.19). The check has to be run again on the
+  owner's own model to confirm them.
+  Also: a kill callout went unsaid when the kill sound took over 3 seconds to start, since it was stamped before the sound.
+- **0.9.19** (PR #100, Windows build 51065314211, installed 2026-12-22) has PR #99 (traffic controller Marlow, real pauses in speech). The owner heard samples of both voices and
   likes them. Not tried in the game.
-- **0.9.18** (PR #98, Windows build 51060976083, link sent 2026-12-22, not yet confirmed installed) has PRs #95 (reactions and the live game log),
+- **0.9.18** (PR #98, Windows build 51060976083, installed 2026-12-22, self-test 10 pass and 3 skipped with the game closed) has PRs #95 (reactions and the live game log),
   #96 (memory between sessions) and #97 (write your own character). `scripts/run_tests.py` now deletes closed test windows after each test, which cut the
   Linux check from 12 to under 3 minutes. None of it has been tried in the game.
 - **0.9.17** (PR #94, Windows build 51051156730, link sent 2026-12-22, not yet confirmed installed) has PRs #84 to #86 and #88 to #93. The owner
@@ -182,8 +185,10 @@ with `GGML_VK_VISIBLE_DEVICES`. Settings > Hardware has the "AI on its own GPU" 
 000. **Answer check (owner request 2026-12-21).** `answer_check.py` holds `CASES`, common questions with known good answers. Part 1
     (`check_sources`, no model, also in CI on made-up records in `test_answer_check.py`) checks spoken acceptance, routing and the
     records in the prompt; part 2 (`check_model`) grades the owner's model. `Quiet` keeps the player's rows read-only and hides
-    history. On the real 4.10.3 records 13 of the first 41 questions came out right before the fixes and all 41 after; two stealth questions came with PR #80. **Part 2 has not run on
-    the owner's PC**: ask for the `Nexus-answer-check-*.json` file and fix what it finds. When an answer is wrong in play, add a
+    history. On the real 4.10.3 records 13 of the first 41 questions came out right before the fixes and all 41 after; two stealth questions came with PR #80. **Part 2 ran once on the
+    owner's PC** (2026-12-22, 0.9.19, qwen2.5:14b): all passed, but nine replies were poor or wrong. Fixed since: `reply_polish.py` (sign-offs,
+    [1] in speech, notes not read aloud), clearer ship and how-to records, more records per prompt (`core.instruction_cost`), stricter
+    checks. Not yet rerun with a real model: ask for a new `Nexus-answer-check-*.json`. When an answer is wrong in play, add a
     `Case` first. New sources in `core.answer`: `ship_facts` (named ship), `part_pick` (best part, no model), `field_notes`
     (how-to notes from guides up to 4.10, recheck after patches), `evidence.trim` (drops unrelated hits). Shops
     ("where can I buy armor?", `shop_ask.py`) and organizations (`org_ask.py`) were added 2026-12-22, also without the model.
@@ -452,3 +457,5 @@ with `GGML_VK_VISIBLE_DEVICES`. Settings > Hardware has the "AI on its own GPU" 
 | 94 | 0.9.17 release with PRs #88 to #93 |
 | 95 | Reactions to what happens in play, and the live read-only game log |
 | 98 | 0.9.18 release with PRs #95 to #97, and test windows freed after each test |
+| 100 | 0.9.19 release |
+| 101 | Corrected answers from the first answer check on the owner's PC, and more records in each prompt |

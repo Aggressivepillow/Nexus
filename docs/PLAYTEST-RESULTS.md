@@ -7,6 +7,12 @@ Live in-game results, one row per step in [`PLAYTEST.md`](PLAYTEST.md). Fill thi
 - **Note:** what happened, especially for a fail. Never paste the telemetry passphrase, character handle or file paths.
 - When a step fails, attach the scrubbed bug report or self-test report to the fix, and link the fix in the note.
 
+## Self-test, 0.9.18 (2026-12-22, 8:04 Eastern, game closed)
+
+**10 pass, 0 warn, 0 fail, 3 skip** (the telemetry checks need the game). 21,528 records; `qwen2.5:14b` 100% in GPU memory; chat answer in
+3.5 s, first words after 2.2 s; Whisper heard the test sentence correctly. Reactions, game log, spoken alerts and combat callouts are on.
+Nothing was tried in the game.
+
 ## Self-test, 0.9.6 (2026-12-21, 17:28 Eastern, in game)
 
 Seated in a Sabre Raven: **12 pass, 1 warn, 0 fail, 0 skip**. The same test 10 minutes earlier with the game closed gave 9 pass, 1

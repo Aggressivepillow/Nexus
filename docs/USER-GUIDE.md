@@ -250,12 +250,15 @@ best parts, missions or trade, refuel and clinic stops, shops, organizations, ev
    the model records that hold the right answer. Takes under a minute.
 2. **Your AI model.** Your selected Ollama model answers the questions that need one, one at a time. It takes a few minutes,
    depending on the model. A reply is wrong when the known good answer is missing, it opens with filler, it says "the game",
-   or it names a ship that was not in its records. **Look** means it has a number the check could not find in the records.
+   it uses a stock phrase ("Smooth sailing, Captain"), it talks about its own records, or it names a ship that was not in its
+   records. **Look** means it has a number the check could not find in the records.
 
 Press the button again to stop. The questions use your settings with private mode on: your chat history is not read, nothing
 is added to it, and no game action is sent. The report is saved as `reports/Nexus-answer-check-<date>-<time>.json` in the
 data folder, with a copy on your Desktop. It holds these fixed questions and the replies. A pass covers these questions, not
-every answer. Part 1 was run on real Alpha 4.10.3 records; part 2 has only been tested with a stand-in model.
+every answer. Part 1 was run on real Alpha 4.10.3 records. Part 2 ran once on the owner's PC with
+qwen2.5:14b (0.9.19): it passed every question, but reading the replies showed wrong ones, so the check became stricter. The fixes
+made after that run have not been checked with a real model yet.
 
 How-to answers come from short notes in `field_notes.py`, summarised from published guides up to Alpha 4.10 and read on
 21 December 2026. They need a review when a patch changes a system.

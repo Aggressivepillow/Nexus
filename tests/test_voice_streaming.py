@@ -43,7 +43,7 @@ class SpokenAnswerTests(unittest.TestCase):
         messages,performance,streamed=provider.seen[-1]
         self.assertTrue(streamed);self.assertIn(SPOKEN_STYLE,messages[0]['content'])
         self.assertEqual(performance[1],SPOKEN_PREDICT);self.assertEqual(''.join(deltas),'The Gladius has no cargo [1]. Fly safe.')
-        self.assertEqual(metrics,[{'load_duration_ms':12.0}]);self.assertIn('Fly safe.',result)
+        self.assertEqual(metrics,[{'load_duration_ms':12.0}]);self.assertTrue(result.startswith('The Gladius has no cargo.\n'),result)   # the reply keeps the fact, not the mark or the sign-off
 
     def test_typed_reply_unchanged(self):
         provider=StreamingOllama()

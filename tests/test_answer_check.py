@@ -130,7 +130,7 @@ class SourceTests(Base):
 
 class ReplyTests(Base):
     def test_good_answer_passes(self):
-        self.assertEqual(self.grade('c2-cargo','The C2 Hercules holds 696 SCU of cargo [1].',prompt='696')['status'],ac.GOOD)
+        self.assertEqual(self.grade('c2-cargo','The C2 Hercules holds 696 SCU of cargo.',prompt='696')['status'],ac.GOOD)
     def test_liberator_answer_fails(self):
         row=self.grade('starter-cargo','The Liberator is a great starter for cargo.',(('ships','Nomad'),),'Nomad')
         self.assertEqual(row['status'],ac.BAD);text=' '.join(row['problems']);self.assertIn('Wrong answer: names Liberator',text);self.assertIn('none of the ships',text)
@@ -145,6 +145,39 @@ class ReplyTests(Base):
         self.assertEqual(ac.wording('Turn on telemetry in the game options.'),[])   # setup help stays literal
         self.assertEqual(ac.wording('Great care is needed when landing.'),[])
         self.assertEqual(ac.wording(''),['The answer is empty.'])
+    def test_problems_from_the_owners_first_report(self):
+        """Replies of qwen2.5:14b on 0.9.19 (2026-12-22) that the check used to pass."""
+        for name,reply,problem in (
+                ('titan-starter','The Avenger Titan is not a recommended starter ship; it is more suited for light freight.','does count as a starter'),
+                ('quantum',"Enter NAV mode by holding B. Don't forget to turn off your shields and weapons while in NAV mode.",'by itself'),
+                ('gladius-speed',"The top speed of the Gladius is 1,193 m/s. That's its maximum velocity in space combat mode.",'NAV mode speed'),
+                ('beds','A tier 1 med bed heals all injuries. Range for a tier 1 bed is about 50 km.','tier 3'),
+                ('lore-uee','The Empire governs most Human worlds. [1]','citation marks'),
+                ('landing','Call Landing Services and set down on the pad. Smooth sailing, Captain.','stock phrase'),
+                ('c2-cargo','The C2 holds 696 SCU. Not bad for a workhorse of the skies.','stock phrase'),
+                ('cutlass-maker',"Drake makes it. Not much has changed since version 4.10.3.",'about its records'),
+                ('lorville','Lorville is on Hurston.\n\nContext budget omitted 1 optional evidence/history section(s).','about its records')):
+            with self.subTest(name=name):
+                row=self.grade(name,reply,prompt=reply);self.assertEqual(row['status'],ac.BAD);self.assertIn(problem,' '.join(row['problems']))
+    def test_right_answers_with_similar_words_pass(self):
+        for name,reply in (('titan-starter','Yes, the Avenger Titan is a good starter ship.'),('quantum','Hold B for NAV mode. Your shields and weapons switch off by themselves.'),
+                           ('gladius-speed','The Gladius tops out at 1,193 m/s in NAV mode, and 211 m/s in combat mode.'),('beds','A tier 1 bed heals all injuries. The 50 km range is for tier 3.')):
+            with self.subTest(name=name):self.assertEqual(self.grade(name,reply,prompt=reply)['problems'],[])
+    def test_every_prompt_is_one_the_provider_accepts(self):
+        """The stand-in never sends anything, so check the size rule the real request goes through."""
+        from sc_copilot import core
+        seen=[]
+        class Sender(ac.Listener):
+            def _chat(self,messages,cancel=None,progress=None,on_text=None):
+                seen.append(messages);core.bounded_prompt(messages,*self.performance[:2]);return 'ok'
+        for case in (c for c in ac.CASES if c.route=='model'):
+            reply=ac.trace(ac.Quiet(self.kb.path,performance='light'),case.asks[-1],Sender('any','light',False),spoken=True).reply
+            self.assertTrue(reply.startswith('ok'),(case.id,reply[:120]))
+        self.assertGreater(len(seen),20)
+    def test_records_that_do_not_fit_are_reported(self):
+        with patch('sc_copilot.core.pack_sections',side_effect=lambda system,required,sections,ctx,predict:(required+'\n'+sections[0][1],[sections[0][0]])):
+            row=ac.check_sources(self.kb.path,cases=[self.case('starter-cargo')])[0]
+        self.assertIn('did not fit in the prompt',' '.join(row['problems']))
     def test_unsupported_number_is_only_flagged(self):
         row=self.grade('gladius-speed','The Gladius tops out at 1,193 m/s and pulls 4,321 m/s in a dive.',prompt='Gladius 1,193 211')
         self.assertEqual(row['status'],ac.LOOK);self.assertIn('4,321',row['problems'][0])

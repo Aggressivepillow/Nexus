@@ -53,7 +53,8 @@ def reply_for_speech(text,verbosity='medium'):
     import re
     if verbosity not in ('low','medium','high'):raise ValueError('Choose low, medium or high speech verbosity.')
     limit={'low':400,'medium':1200,'high':2000}[verbosity]
-    text=str(text).strip()
+    from .reply_polish import for_ears
+    text=for_ears(str(text)).strip()
     if len(text)<=limit:return text
     suffix=' Full response is available in the text output.'
     prefix=text[:limit-len(suffix)-1]
