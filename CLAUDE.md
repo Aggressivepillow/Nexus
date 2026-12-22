@@ -33,6 +33,7 @@ Decision (2026-12-20): a request runs at once, with no second confirmation, exce
 | `sc_copilot/desktop.py` | Main Qt `Window` (~3.3k lines). Builds the 8 tabs: Command deck (live displays above the chat), Operations, Settings, Diagnostics, Knowledge, Planner, Dashboards, Voice Training. |
 | `sc_copilot/*_qt.py` | Qt panels/dialogs opened from `desktop.py`. Logic lives in the matching non-`_qt` module. |
 | `sc_copilot/motion.py`, `motion_qt.py`, `paint_qt.py` | How things move and are drawn: gliding values, frame-rate governor, fades, drawing kit and `Display` base for the live displays. Respect reduced motion (`still`) in anything that moves. |
+| `sc_copilot/settings_qt.py` | The Settings tab: side menu, search, one `SettingsPage` per subject, a `Card` per heading, and `Switch` (use it for check boxes there). Pages take `addRow` like a `QFormLayout`; a `heading()` row starts a new card. |
 | `sc_copilot/core.py` | `DATA` dir, `Knowledge` (SQLite + FTS), `Ollama` provider, bounded prompts, `answer()`. |
 | `sc_copilot/intelligence.py` | `route_question()`: routes natural language / slash commands to deterministic advisors. |
 | `sc_copilot/gameplay.py` | Core `/ship`, `/loadout`, `/rank`, `/trade`, `/hangar`, `/inventory` ... commands. |

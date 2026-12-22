@@ -21,8 +21,8 @@ for conversation (no paid AI API), and deterministic offline advisors that work 
   material planning.
 - **Planner and dashboards:** a searchable catalog of 100+ local operations, expeditions, crew roles and
   objectives (personal planning records only), after-action review.
-- **Voice (optional):** push-to-talk transcription with faster-whisper, Windows speech output, wake word. Since 0.8.5 voice is on by default: co-pilot mode (wake-phrase listening plus spoken replies and alerts) starts when Nexus opens, including after an upgrade. Turn it off in Settings > Voice > Start co-pilot mode when Nexus opens. Settings > Voice > **Download Whisper model** fetches an English model (`base.en`, 145 MB, or `small.en`, 484 MB) from Hugging Face after you confirm, checks its SHA-256 and selects it. When no Whisper folder is set, Nexus downloads `base.en` this way when it opens (turn that off in Settings > Voice). Whisper runs on the CPU.
-  **Faster, natural voice (0.8.9):** after the wake word Nexus stops listening about 0.7 s after you stop talking (Settings > Voice > Stop listening after a pause; the 8 s limit stays), asks the AI for a short spoken answer and starts speaking the first sentence while the rest is still being written. Settings > Voice > **Download Kokoro voice** (about 196 MB from the kokoro-onnx GitHub release, SHA-256 checked) adds Kokoro-82M, a local neural voice that sounds far less robotic than the Windows voices; it runs on the CPU and falls back to Piper or the Windows voice when its files are missing. Diagnostics > **Voice timings** shows where each voice answer spent its time. Tested in CI and the Linux container only (Kokoro measured at about 0.5 s per short sentence on a 4-core cloud CPU); not yet tested with a real microphone, speaker or the game.
+- **Voice (optional):** push-to-talk transcription with faster-whisper, Windows speech output, wake word. Since 0.8.5 voice is on by default: co-pilot mode (wake-phrase listening plus spoken replies and alerts) starts when Nexus opens, including after an upgrade. Turn it off in Settings > Alerts > Start co-pilot mode when Nexus opens. Settings > Listening > **Download Whisper model** fetches an English model (`base.en`, 145 MB, or `small.en`, 484 MB) from Hugging Face after you confirm, checks its SHA-256 and selects it. When no Whisper folder is set, Nexus downloads `base.en` this way when it opens (turn that off in Settings > Listening). Whisper runs on the CPU.
+  **Faster, natural voice (0.8.9):** after the wake word Nexus stops listening about 0.7 s after you stop talking (Settings > Listening > Stop listening after a pause; the 8 s limit stays), asks the AI for a short spoken answer and starts speaking the first sentence while the rest is still being written. Settings > Voice > **Download Kokoro voice** (about 196 MB from the kokoro-onnx GitHub release, SHA-256 checked) adds Kokoro-82M, a local neural voice that sounds far less robotic than the Windows voices; it runs on the CPU and falls back to Piper or the Windows voice when its files are missing. Diagnostics > **Voice timings** shows where each voice answer spent its time. Tested in CI and the Linux container only (Kokoro measured at about 0.5 s per short sentence on a 4-core cloud CPU); not yet tested with a real microphone, speaker or the game.
   Voice never auto-executes commands; you review the draft first.
 - **Achievements and sounds:** local achievements and an opt-in kill-feedback sound that reads new
   `Game.log` lines while enabled.
@@ -108,7 +108,7 @@ for conversation (no paid AI API), and deterministic offline advisors that work 
   about 20 seconds before quantum arrival (with a nudge if you're still in NAV or shields are low), landing gear still
   down while spooling, each contract objective done and what's next, 10 and 3 minutes left on a contract, and a refuel
   reminder when you land in an armistice zone with low quantum fuel (using this session's learned fuel rate when travel
-  watch is on). Settings > Voice > Proactive co-pilot tips: Off, Quiet, Normal (default) or Chatty (adds a departure
+  watch is on). Settings > Alerts > Proactive co-pilot tips: Off, Quiet, Normal (default) or Chatty (adds a departure
   check when you take the pilot seat). Tips come from fixed phrasings filled with telemetry numbers, never the AI, and
   never send anything to the game. Each fires once per situation, spoken tips are at most one a minute, and a tip that
   misses its moment is dropped. Phase 2 adds landing approach callouts (gear still up, sink rate, fast approach), an
@@ -116,12 +116,12 @@ for conversation (no paid AI API), and deterministic offline advisors that work 
   "stop suggesting that" to mute a kind of tip ("resume tips" undoes it). Untested in a live game so far; timings
   may need tuning. See
   [docs/PROACTIVE-TIPS.md](docs/PROACTIVE-TIPS.md).
-- **Co-pilot mode:** one switch for hands-free play (always listening for commands with no wake word by default, or wake phrase first in Settings > Voice > Co-pilot listening; spoken replies and alerts). Ask "status report",
+- **Co-pilot mode:** one switch for hands-free play (always listening for commands with no wake word by default, or wake phrase first in Settings > Listening > Co-pilot listening; spoken replies and alerts). Ask "status report",
   "run a pre-flight check" (doors, locks, power, fuel, hull, gear, lights), "is my landing gear up?", "are my doors locked?", "how fast am I going?" (yes or no first, from live telemetry; a question never sets off an action), "how's my fuel", "where am I", "am I wanted", "turn on the lights", "what should I do next", "tell me a rumor" or
   "session recap". Status answers come straight from live telemetry, not the AI. If Nexus hears you but drops what you
   said, the output says why and Nexus asks out loud ("did you mean...", NATO spelling). Set a callsign; say "switch to SCM mode and
   power to shields" (up to 3 actions), "undo that", "I just bought an ATLS for 75,600" or "good night" for a recap. "Remember that my org is Red Wind" is kept on
-  this PC for next time (Settings > General > What Nexus remembers). See
+  this PC for next time (Settings > Memory > What Nexus remembers). See
   [Conversation, memory and personality](docs/USER-GUIDE.md#conversation-memory-and-personality), which also covers writing your own
   character (name, backstory and attitude). Alerts are spoken while it waits for the wake phrase, and the game's action list loads
   when telemetry connects. Every AI answer also knows your
@@ -299,7 +299,7 @@ This is a single-user build. These earlier features are retired from the support
 - Local inference only: Ollama over loopback, no proxy, no redirects; cloud-labelled model names are rejected.
 - No background network calls except these launch checks, each with an off switch: the knowledge base downloads from
   the Star Citizen Wiki if it is empty, and at later launches fetches only what can have changed: game data after a
-  new Wiki game version (or weekly), lore weekly (Knowledge tab), and Whisper `base.en` downloads if no voice model is set (Settings > Voice). Price lookups
+  new Wiki game version (or weekly), lore weekly (Knowledge tab), and Whisper `base.en` downloads if no voice model is set (Settings > Listening). Price lookups
   happen only when you ask, or when you enable persistent knowledge sync or the StarStrings start-up check.
 - No game memory reading or input injection. The only game files Nexus changes are the StarStrings `global.ini` and
   the `g_language` line in `user.cfg`, when you install StarStrings (backed up first).

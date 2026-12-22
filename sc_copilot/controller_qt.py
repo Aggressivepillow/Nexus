@@ -9,10 +9,11 @@ import time
 from contextlib import contextmanager
 from dataclasses import replace
 
-from PySide6.QtWidgets import QCheckBox,QPushButton
+from PySide6.QtWidgets import QPushButton
 
 from . import controller,crew_members
 from .kokoro_voice import VOICES
+from .settings_qt import Switch
 
 SAMPLE='Control here, Marlow speaking. Hold clear of the doors until your hangar is called, then follow the marker and bring it in slow.'
 
@@ -20,7 +21,7 @@ SAMPLE='Control here, Marlow speaking. Hold clear of the doors until your hangar
 class Controller:
     def __init__(self,owner,form,combo,settings):
         self.owner=owner;self.desk=controller.Desk();self.calling=None;self.last=None;self.speaking=None;self.turn=0;self.lines={};self.phrasing={}
-        self.enabled=QCheckBox('Traffic controller: answers "Control", "Tower" or "ATC" and handles landing calls');self.enabled.setChecked(settings['controller'])
+        self.enabled=Switch('Traffic controller: answers "Control", "Tower" or "ATC" and handles landing calls');self.enabled.setChecked(settings['controller'])
         self.voices=combo
         for key,label in VOICES.items():combo.addItem(label,key)
         combo.setCurrentIndex(max(0,combo.findData(settings['controller_voice'])))

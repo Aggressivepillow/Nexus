@@ -7,11 +7,12 @@ import sqlite3
 from dataclasses import replace
 
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QCheckBox,QComboBox,QDialog,QFrame,QHBoxLayout,QLabel,QLineEdit,QListWidget,QMessageBox,QPlainTextEdit,QPushButton,QScrollArea,QVBoxLayout,QWidget
+from PySide6.QtWidgets import QComboBox,QDialog,QFrame,QHBoxLayout,QLabel,QLineEdit,QListWidget,QMessageBox,QPlainTextEdit,QPushButton,QScrollArea,QVBoxLayout,QWidget
 
 from . import crew_members as crew
 from .controller_qt import SAMPLE
 from .kokoro_voice import VOICES
+from .settings_qt import Switch
 from .own_character import DEFAULT_MANNER,LIMITS,MANNERS
 
 
@@ -32,7 +33,7 @@ class CrewEditor(QWidget):
         self.remove_button=self.button('Remove',self.remove);left.addWidget(self.remove_button)
         area=QScrollArea();area.setWidgetResizable(True);area.setFrameShape(QFrame.Shape.NoFrame);area.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff);columns.addWidget(area,5)
         page=QWidget();form=QVBoxLayout(page);area.setWidget(page);self.area=area
-        self.on=QCheckBox('On duty');form.addWidget(self.on)
+        self.on=Switch('On duty');form.addWidget(self.on)
         self.name=QLineEdit();self.name.setMaxLength(LIMITS['name']);self.name.setPlaceholderText('For example Mira')
         self.job=self.combo((key,value[0]) for key,value in crew.JOBS.items())
         self.title=QLineEdit();self.title.setMaxLength(crew.MAX_TITLE);self.title.setPlaceholderText('For example Bounty hunter')
@@ -164,7 +165,7 @@ class CrewEditor(QWidget):
         except ValueError as exc:self.status.setText(str(exc));return False
         except sqlite3.Error as exc:self.status.setText('Not saved ('+type(exc).__name__+'). Try again.');return False
         who=self.owner.crew
-        if member.control:      # their switch and voice are settings of their own, also shown in Settings > Voice
+        if member.control:      # their switch and voice are settings of their own, also shown in Settings > Character
             who.enabled.setChecked(member.enabled);who.voices.setCurrentIndex(who.voices.findData(member.voice));self.owner.remember_choice('controller_voice',member.voice)
         who.reload();self.people[self.row]=member;self.original=self.values()
         self.status.setText(f'Saved. {member.name} is '+('on duty.' if member.enabled else 'off duty and does not answer.'))

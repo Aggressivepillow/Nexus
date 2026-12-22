@@ -57,7 +57,7 @@ time and reconnects on its own after that. The alert choices are locked while yo
 - **Since 0.8.8 (owner decision 2026-12-20) a request runs at once**: one request sends one action, and the output
   says what it is doing (for example "Lowering the landing gear"). Two exceptions wait for "confirm action" (or **Confirm pending game action**) within 15 seconds:
   self-destruct, eject, emergency exit, jettison, and any id the local AI picked. "cancel action" drops a pending one; a new request replaces it.
-  Settings > Voice > **Game actions from voice or chat** can switch back to always asking, or to never asking.
+  Settings > Alerts > **Game actions from voice or chat** can switch back to always asking, or to never asking.
   Speech Whisper marks as uncertain is never sent as an action.
 - Limits: one request (or confirmation) sends one action. The same action can't be sent again within 1 s, and no more than 10
   actions go out per minute. The game adds its own 200 ms limit.

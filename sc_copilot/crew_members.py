@@ -183,7 +183,7 @@ def roster_asked(text):
 
 def roster(crew):
     on=[m for m in crew if m.enabled]
-    if not on:return 'Just me for now. Add someone in Settings, General, Your crew.'
+    if not on:return 'Just me for now. Add someone in Settings, Character, Your crew.'
     people=[f'{m.name}, {m.role}' for m in on]
     return 'On duty: '+'; '.join(people)+'. Call them by name or job.'
 
