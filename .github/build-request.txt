@@ -271,3 +271,6 @@ Version 0.9.0 (PRs 35-64): About / self-test report shows 0.9.0; run the guided 
 0.9.19: Ask for a longer answer: the voice pauses at commas and between sentences, and an urgent warning still plays at once.
 0.9.20: Diagnostics > Check answers with the game closed: fewer wrong or stock replies than on 0.9.19. Send the saved file.
 0.9.20: Ask by voice "how fast is the Gladius" and "how do I use quantum travel": no "Smooth sailing, Captain" and no "[1]" read aloud.
+0.9.21: Open every page of the new menu and Settings beside the game: nothing cut off, the search finds "volume", and the game's frame rate does not drop.
+0.9.21: Settings > Character > Your crew: add an engineer, then say "Engineer, how are my shields?": they answer in their own voice.
+0.9.21: Say "I sold 96 SCU of Agricium for 250k" after a sale, then open Settings > Memory > Money log.

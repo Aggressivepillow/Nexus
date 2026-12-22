@@ -47,6 +47,7 @@ Decision (2026-12-20): a request runs at once, with no second confirmation, exce
 | `sc_copilot/chatter.py`, `chatter_qt.py` | Made-up radio chatter: fixed lines only, no model. A new line must pass `tests/test_chatter.py` (not a command, question, warning or clearance). Speaks through `Window.speak(radio=)`; `forget`/`cut` make it give way. |
 | `sc_copilot/event_sounds.py`, `event_sounds_qt.py` | The player's own sound files per event, copied to `DATA/sounds`; fed by the `reactions_qt` timer. |
 | `sc_copilot/long_memory.py` | What Nexus remembers between sessions (`DATA/memory.json`): "remember that ...", last goal, ship and purchases; recall, forget, stricter rules for speech. Dialog in `long_memory_qt.py`. |
+| `sc_copilot/money_log.py` | Every wallet change and what the player says it was for (`DATA/money_log.json`, `Keeper`, fed by `reactions_qt`). Unexplained stays unexplained, the player's word stays out of the wallet totals. Dialog in `money_log_qt.py`. |
 | `sc_copilot/crew_members.py`, `controller.py`, `controller_qt.py`, `crew_editor_qt.py` | The crew beside the ship computer: members the player makes (table `crew_members`), the traffic controller, `Window.crew` (who is called and who answers) and the editor widget. A member only changes who says an answer, never what is allowed. Not `crew_qt.py` and the other `crew_*` planners. |
 | `sc_copilot/release.py` | `VERSION` (single source of truth; CI checks the installer name against it). |
 | `tests/` | ~275 `unittest` files, ~1,800 tests. |

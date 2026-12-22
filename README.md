@@ -4,7 +4,7 @@ A personal, local-first desktop companion for Star Citizen on Windows. Formerly 
 that, SC Co-Pilot). Unofficial fan project, not affiliated with or endorsed by Cloud Imperium Games. Nexus's own code is MIT licensed ([`LICENSE`](LICENSE); the Star Citizen SDK parts keep CIG's terms).
 Third-party licences and the open items before a public release: [`docs/THIRD-PARTY-LICENCES.md`](docs/THIRD-PARTY-LICENCES.md).
 
-> **Status: preview 0.9.20, unsigned, not a stable release.** CI builds and tests the app on Windows. No live game,
+> **Status: preview 0.9.21, unsigned, not a stable release.** CI builds and tests the app on Windows. No live game,
 > local AI, audio or GPU hardware acceptance, independent security audit, or signed release is claimed.
 > See [Personal-only release review](docs/PERSONAL-RELEASE-REVIEW.md) and [Release gates](docs/RELEASE-GATES.md).
 
@@ -95,6 +95,9 @@ for conversation (no paid AI API), and deterministic offline advisors that work 
   2 minutes), stop monitoring or close Nexus. `/session` shows the session so far, `/session-log` your saved sessions,
   `/session-end` ends and saves one now. Only the tracked contract is visible to Nexus. See the
   [User guide](docs/USER-GUIDE.md#session-log-and-earnings).
+- **Money log:** every wallet change Nexus sees while telemetry is connected, kept between sessions on this PC. It cannot see what you bought
+  or sold, so you say it ("I sold 96 SCU of Agricium for 250k") and can then ask "what did I spend money on this week?". See the
+  [User guide](docs/USER-GUIDE.md#money-log). Not yet tested in the live game.
 - **Confirmed game actions (opt-in):** voice, typed or button requests for actions the game allows (landing gear,
   scanner ping, lights, countermeasures, target cycling and similar), including plain words like "turn on the lights". Since
   0.8.8 each request sends one action at once; self-destruct, eject, emergency exit and jettison always ask for "confirm action". The local AI
