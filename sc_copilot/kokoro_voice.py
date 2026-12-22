@@ -189,10 +189,11 @@ class SoundDeviceOutput:
 class Speaker:
     """Queue sentences with say(); events go to on_event(kind, generation) from worker threads.
 
-    kinds: 'started' (first audio of an utterance), 'finished' (queue drained), 'failed' (engine or device error).
+    kinds: 'started' (first audio of an utterance), 'finished' (queue drained), 'failed' (engine or device error),
+    'own_failed' (the player's own voice could not be used, so the Kokoro voice speaks instead).
     """
-    def __init__(self,engine_factory,output_factory=SoundDeviceOutput,on_event=None):
-        self.engine_factory=engine_factory;self.output_factory=output_factory;self.on_event=on_event or (lambda kind,gen:None)
+    def __init__(self,engine_factory,output_factory=SoundDeviceOutput,on_event=None,own_factory=None):
+        self.engine_factory=engine_factory;self.own_factory=own_factory;self.own_engine=None;self.own='';self.own_bad=None;self.own_warnings=False;self.output_factory=output_factory;self.on_event=on_event or (lambda kind,gen:None)
         self.engine=None;self.lock=threading.Lock();self.generation=0;self.texts=queue.Queue();self.audio=queue.Queue()
         self.pending=0;self.started_gen=None;self.speed=1.0;self.volume=0.8;self.device=None;self.voice=None;self.error=None
         self.effect='off';self.gen_effect={}
@@ -201,7 +202,9 @@ class Speaker:
                       threading.Thread(target=self._play_loop,daemon=True,name='kokoro-play')]
         for thread in self.threads:thread.start()
 
-    def configure(self,*,rate=0,volume=80,device=None,voice=None,effect='off',expression='full',clips=True):
+    def configure(self,*,rate=0,volume=80,device=None,voice=None,effect='off',expression='full',clips=True,own='',own_warnings=False):
+        """own: id of a voice made from the player's recording for the ship computer (pocket_voice), or ''.
+        own_warnings: say the warnings in that voice too, instead of playing the acted recordings."""
         from .voice_fx import EFFECTS
         if not 0<=volume<=100:raise ValueError('Invalid volume.')
         if voice is not None and voice not in VOICES:raise ValueError('Unknown Kokoro voice.')
@@ -209,15 +212,26 @@ class Speaker:
         if expression not in EXPRESSION:raise ValueError('Unknown voice expression.')
         self.speed=speed_for(rate);self.volume=volume/100;self.device=device;self.voice=voice;self.effect=effect
         self.strength=EXPRESSION[expression][1];self.clips=bool(clips)
+        own=own if self.own_factory else ''
+        if own!=self.own:self.own_bad=None
+        self.own=own;self.own_warnings=bool(own_warnings)
 
     def warm(self):
         """Load the model in the background so the first reply does not pay for it."""
         self.texts.put((self.generation,None,None,False,None))
 
     def recordings(self,sentences):
-        """The sentences to play from recordings, or None to speak the reply live. They are the Nexus voice, so only its blends use them."""
-        if not self.clips or not str(self.voice or DEFAULT_VOICE).startswith('nexus_'):return None
+        """The sentences to play from recordings, or None to speak the reply live. They are the Nexus voice, so only its blends use them,
+        and the player's own voice, which keeps the acted warnings unless the player asked for theirs."""
+        if not self.clips:return None
+        if self._own():
+            if self.own_warnings:return None
+        elif not str(self.voice or DEFAULT_VOICE).startswith('nexus_'):return None
         return voice_clips.plan(sentences)
+
+    def _own(self):
+        """The own voice to speak with, or '' when none is chosen or it just failed."""
+        return self.own if self.own!=self.own_bad else ''
 
     def say(self,text,mood='calm',recorded=False,voice=None):
         """voice: another crew member's, for this sentence only. The ship computer's voice and its ready-made warnings stay as they are."""
@@ -270,9 +284,9 @@ class Speaker:
     def _next_job(self):
         """The next queued sentence. While there is none, get one of the READY warnings rendered at a time."""
         while True:
-            key=(self.speed,self.voice,self.strength,self.clips)
+            key=(self.speed,self.voice,self.strength,self.clips,self._own(),self.own_warnings)
             if key!=self.ready_key:
-                self.ready_key=key;self.ready={};self.ready_left=[line for line in READY if self.recordings([line[0]]) is None]
+                self.ready_key=key;self.ready={};self.ready_left=[] if key[4] else [line for line in READY if self.recordings([line[0]]) is None]
             if self.engine is None or not self.ready_left:return self.texts.get()
             try:return self.texts.get(timeout=0.2)
             except queue.Empty:pass
@@ -287,26 +301,65 @@ class Speaker:
         if self.engine is None:self.engine=self.engine_factory()
         if voice is not None:return self.engine.synth(text,self.speed,voice,mood=mood,strength=self.strength)
         key=(self.speed,self.voice,self.strength)
-        saved=self.ready.get((text,mood)) if key+(self.clips,)==self.ready_key else None
+        saved=self.ready.get((text,mood)) if key+(self.clips,self._own(),self.own_warnings)==self.ready_key else None
         return saved if saved is not None else self.engine.synth(text,key[0],key[1],mood=mood,strength=key[2])
+
+    def _own_voices(self):
+        if self.own_engine is None:self.own_engine=self.own_factory()
+        return self.own_engine
+
+    def _own_failed(self,gen,exc):
+        """Never stay silent: the Kokoro voice takes over until another own voice is chosen."""
+        self.error=type(exc).__name__;self.own_bad=self.own;self.on_event('own_failed',gen)
+
+    def _pause(self,gen,mood,recorded):
+        """Silent samples before a sentence: a breath before every one but the first."""
+        pause=PAUSES[mood][1]/max(self.speed,0.5) if self.joined==gen and not recorded else 0
+        self.joined=gen
+        return int(RATE*pause)
+
+    def _say_own(self,gen,text,mood,effect):
+        """Speak with the player's own voice, playing each piece as it is made. False: nothing was queued."""
+        pieces=[];last=None
+        try:
+            for piece in self._own_voices().stream(self.own,text):
+                if not self._current(gen):return True
+                if effect!='off':pieces.append(piece);continue      # a comms effect needs the whole sentence
+                self.audio.put((gen,piece,effect,0 if last is not None else self._pause(gen,mood,False),False));last=piece
+            if effect!='off' and pieces:
+                import numpy as np
+                from .voice_fx import apply
+                samples=apply(np.concatenate(pieces),effect,RATE,seed=len(text));pause=self._pause(gen,mood,False)
+            elif last is not None:samples=last[:0];pause=0      # nothing left to play: marks the sentence as done
+            else:raise ValueError('No speech was made.')
+        except Exception as exc:
+            self._own_failed(gen,exc)
+            if last is None:return False
+            samples=last[:0];pause=0
+        if self._current(gen):self.audio.put((gen,samples,effect,pause,True))
+        return True
 
     def _synth_loop(self):
         while True:
             gen,text,mood,recorded,voice=self._next_job()
             try:
-                if text is None and self.engine is None:self.engine=self.engine_factory()
+                if text is None:
+                    if self._own():
+                        try:self._own_voices().warm(self.own)
+                        except Exception as exc:self._own_failed(gen,exc)
+                    if self.engine is None:self.engine=self.engine_factory()
                 if text is None or not self._current(gen):continue
                 effect=self.effect
                 if text is CLOSE:
                     import numpy as np
-                    self.audio.put((gen,self._with_squelch(np.zeros(0,dtype=np.float32),effect,True),effect,0));continue
+                    self.audio.put((gen,self._with_squelch(np.zeros(0,dtype=np.float32),effect,True),effect,0,True));continue
+                if voice is None and not recorded and self._own() and self._say_own(gen,text,mood,effect):continue
                 samples=self._render(text,mood,recorded,voice)
                 if effect!='off':
                     from .voice_fx import apply
                     samples=apply(samples,effect,RATE,seed=len(text))
-                pause=PAUSES[mood][1]/max(self.speed,0.5) if self.joined==gen and not recorded else 0      # a breath before every sentence but the first
-                self.joined=gen
-                if self._current(gen):self.audio.put((gen,samples,effect,int(RATE*pause)))
+                pause=self._pause(gen,mood,recorded)
+                if self._current(gen):self.audio.put((gen,samples,effect,pause,True))
             except Exception as exc:  # engine/model failure: report the type only, never the text
                 self.error=type(exc).__name__
                 if text is not None and self._current(gen):self.stop();self.on_event('failed',gen)
@@ -314,7 +367,7 @@ class Speaker:
     def _play_loop(self):
         output=None
         while True:
-            try:gen,samples,effect,pause=self.audio.get(timeout=0.5 if output else None)
+            try:gen,samples,effect,pause,last=self.audio.get(timeout=0.5 if output else None)
             except queue.Empty:
                 if output is not None:
                     try:output.close()
@@ -334,7 +387,7 @@ class Speaker:
                 for start in range(0,len(scaled),BLOCK):
                     if not self._current(gen):break
                     output.write(scaled[start:start+BLOCK])
-                if self._done_one(gen):self.on_event('finished',gen)
+                if last and self._done_one(gen):self.on_event('finished',gen)
             except Exception as exc:
                 self.error=type(exc).__name__
                 try:
