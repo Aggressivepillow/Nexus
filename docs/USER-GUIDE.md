@@ -1033,3 +1033,18 @@ With the optional RAM/CPU protection on, Nexus used to switch to a smaller AI co
 Ollama reload the model (about 10 seconds). While the model is loaded it now only shortens the answer. A model that isn't
 loaded still starts with the smaller settings, and below 2 GB of free memory Nexus still answers from saved knowledge only.
 Tested with a stand-in for Ollama.
+
+## If a file is damaged or something goes wrong
+
+- **Damaged files:** if a settings, bindings, mining job, reminder, reputation, session log, tool fit, MFD layout or play-test
+  file can't be understood, Nexus keeps a copy beside it named `<file>.damaged-<time>` (the newest five) before saving a new
+  one. If another program has the file locked, Nexus says so and saves nothing.
+- **Reminders:** if a reminder can't be saved, it still runs until you close Nexus, and the reply tells you so.
+- **One copy at a time:** opening Nexus twice shows "Nexus is already running", because two copies would both answer you and
+  could send a ship action twice.
+- **Errors:** a start-up failure shows a message instead of nothing. Unexpected errors while running appear in the Command
+  deck by type only, with no file paths or personal details.
+- **Telemetry:** one unreadable message no longer ends the connection, and Nexus tells you if the connection stops on its own.
+- **Database not encrypted:** the self-test shows `"app_database_encrypted": false`. That is expected. Your Nexus data is
+  protected by your Windows account; turn on BitLocker or device encryption to protect it if the PC is stolen. Only the
+  telemetry passphrase is encrypted by Nexus itself.

@@ -7,9 +7,7 @@ and voice steps keep the voice timings measured while the step was open. report(
 to paste back into the project thread.
 """
 import json
-import os
 import re
-import tempfile
 import time
 from dataclasses import dataclass
 from pathlib import Path
@@ -155,13 +153,9 @@ def load(path):
 
 def save(path,results):
     from .release import VERSION
-    path=Path(path);path.parent.mkdir(parents=True,exist_ok=True)
+    from .safe_store import write
     body=json.dumps({'version':1,'app_version':VERSION,'results':{k:results[k] for k in IDS if k in results}},indent=2)
-    fd,temp=tempfile.mkstemp(prefix='.playtest-',dir=path.parent)
-    try:
-        with os.fdopen(fd,'w',encoding='utf-8') as stream:stream.write(body)
-        os.replace(temp,path)
-    finally:Path(temp).unlink(missing_ok=True)
+    write(path,body,limit=FILE_LIMIT)
 
 
 def record(path,step_id,status,note='',timing=''):
