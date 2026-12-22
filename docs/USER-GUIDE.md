@@ -23,7 +23,7 @@ This unofficial Windows preview is a local companion, not an in-game HUD or veri
 
 Nexus is laid out to sit on a monitor above or beside the game and be read with a quick glance.
 
-- **Glance strip** under the header: a badge with the overall level (OFF, NO SIGNAL, OK, CAUTION, CRITICAL), a one-line headline of what needs attention, and fixed tiles for shields, hull, H2 fuel, QT fuel and lit warning lights. Tiles never move, so the same spot always means the same reading. Thresholds follow your HUD warning limits; incoming missile, hit and proximity lights are always critical. NO SIGNAL means no frame for 3 seconds.
+- **Glance strip** under the header: a badge with the overall level (OFF, NO SIGNAL, OK, CAUTION, CRITICAL), a one-line headline of what needs attention, and fixed tiles for shields, hull, H2 fuel, QT fuel and lit warning lights. The four tiles change with your situation (see Live displays); pick **Fixed (never switch)** to keep the same reading in the same spot. Thresholds follow your HUD warning limits; incoming missile, hit and proximity lights are always critical. NO SIGNAL means no frame for 3 seconds.
 - **Glance view** (button or Ctrl+G) hides the tabs and enlarges the numbers; press Ctrl+G again to get the tabs back. The choice is remembered.
 - **Window placement** is saved when Nexus closes and restored next launch, including maximized state. If that monitor is no longer connected, Nexus opens on a connected screen instead of off-screen. On first launch it prefers a monitor above the primary (game) display.
 - Only the window rectangle, maximized flag and glance-view choice are stored, in `window.ini` in the data folder.
@@ -40,6 +40,15 @@ and vitals) and **Status** (CrimeStat, armistice and jurisdiction, and the game'
 ping, packet loss and server FPS with short history lines). With **Switch tabs with activity** on, it jumps to the
 tab that fits when you start quantum travel, leave your seat, get downed, fly, fight, mine, salvage or scan; the
 badge and effects (mining beam, salvage beams, scan rings, combat reticle) change with the activity.
+**Displays that follow you.** The four glance tiles change with the situation too: shields, hull and fuel in flight;
+weakest shield side and decoys in combat; speed, height, sink rate and gear with the gear down; doors when landed or in a
+hangar; time and distance left in quantum travel; health, oxygen, food and water on foot. The badge and headline keep
+watching shields, hull and fuel while other tiles show. Changes fade over about a quarter of a second. Danger and quantum
+travel switch at once, other changes must last about a second, and combat stays for 8 seconds after the last hit. The box
+beside Glance view follows you, never switches, or pins one view ("combat view", "automatic view" by voice). **Motion:
+Reduced** stops fades and moving effects; Match Windows follows Windows' Animation effects setting. The ship outline follows
+its role in the knowledge base. Tested offscreen only: how the game names hangars, and frame-rate cost on the owner's PC,
+are unconfirmed.
 What it cannot show: the game sends no pitch, roll or position, so climb angle and bank are estimates from vertical
 speed and turn rate and are labelled as such, and it reports overall health only, not injuries per body part.
 Performance needs the game's telemetry debug info (`server.game.telemetry.debug.displayinfo` in `user.cfg`).

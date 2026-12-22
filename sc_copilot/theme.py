@@ -54,6 +54,7 @@ QMenu::item:selected {{ background: {c['selected']}; }}
 def glance_stylesheet(level):
     """Tile/banner colours for one alert level of `glance.LEVELS`."""
     c=COLORS
+    if level=='info':return f"background: {c['surface']}; color: {c['text']}; border: 1px solid {c['border']}; border-left: 6px solid {c['accent']};"
     if level not in ('off','stale','ok','caution','critical'):raise ValueError('Unknown alert level.')
     bg={'caution':c['caution_bg'],'critical':c['critical_bg']}.get(level,c['surface'])
     return f"background: {bg}; color: {c[level]}; border: 1px solid {c['border']}; border-left: 6px solid {c[level]};"

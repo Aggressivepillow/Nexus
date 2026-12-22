@@ -251,3 +251,7 @@ Version 0.9.0 (PRs 35-64): About / self-test report shows 0.9.0; run the guided 
 0.9.11: Without ticking anything, fight in Arena Commander until your shields drop: shield, hull and missile callouts are spoken, and dying and respawning each get one short line.
 0.9.12: Fight in Arena Commander and listen for a short combat coach tip; ask "how do I match their vector?" and say "combat coach off" and "combat coach on".
 0.9.13: With co-pilot mode on, open Voice Training, record a phrase and add a vocabulary name; both work and listening comes back afterwards.
+0.9.14: With telemetry on, walk to your ship, sit down, take off, quantum travel and land: the tiles and live display must change by themselves with a short fade and no flicker; say "combat view", then "automatic view".
+0.9.14: Ask "how stealthy is my ship?" and "what is EM signature?" in a ship: plain words, the loudest system named, and typed numbers close to the HUD's.
+0.9.14: Run Diagnostics > Check answers with the usual local model and send the Nexus-answer-check file from the Desktop.
+0.9.14: Start Nexus twice (the second copy must refuse), then close and reopen it: settings, bindings and reminders are still there.

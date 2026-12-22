@@ -1,6 +1,6 @@
 # In-game play-test checklist
 
-Generated from `sc_copilot/playtest.py` for Nexus 0.9.13; regenerate with `python -m sc_copilot.playtest > docs/PLAYTEST.md`.
+Generated from `sc_copilot/playtest.py` for Nexus 0.9.14; regenerate with `python -m sc_copilot.playtest > docs/PLAYTEST.md`.
 
 One walk through every live feature. In Nexus, press **Play-test** under the glance strip (or Diagnostics >
 **Play-test checklist**) to record pass, fail or skip with a short note per step; results stay in
@@ -125,7 +125,7 @@ unsafe for your character or ship (P25 to P27 can cost you a ship).
 
 | Step | Check | Do | Expect |
 |---|---|---|---|
-| P51 | Live displays | With telemetry connected, watch the live displays above the Command deck chat: turn the ship, start a quantum jump, go on EVA. Press Ctrl+L to pop them out. | The Ship tab compass turns with your heading and shows shield faces, Quantum shows spool and time left, Body shows health and vitals, and the tab switches with activity. The pop-out window works on the other monitor. |
+| P51 | Live displays | With telemetry connected, watch the live displays above the Command deck chat: turn the ship, start a quantum jump, go on EVA. Press Ctrl+L to pop them out. | The Ship tab compass turns with your heading and shows shield faces, Quantum shows spool and time left, Body shows health and vitals, and the tab and glance tiles switch with activity: hangar, gear down, combat, quantum, on foot. No flicker, and the game keeps its frame rate. The pop-out window works on the other monitor. |
 | P52 | Spoken pre-flight check (voice) | Landed in the pilot seat with a door open: say "run a pre-flight check", then "are my doors locked" and "is my gear down". | Nexus leads with what to fix (the open door first), then what is fine. Quick questions get one-line answers that match the ship. |
 | P53 | Power plans (voice) | Say "what power plans do you have", then "travel power" and "combat power". Start spooling quantum with weapons powered and say "yes" to the tip. | Each plan sends only the steps not already in place (for example weapons off for travel). The quantum tip offers to power weapons down, and "yes" within 30 seconds does it once. |
 | P54 | Co-pilot tips and muting (voice) | Make a quantum jump, then fly a landing approach with the gear up. After a tip, say "stop suggesting that". Later say "resume tips". | An arrival tip before you drop out, a gear-up callout below about 150 m, and that kind of tip stops after "stop suggesting that" until you resume tips. |

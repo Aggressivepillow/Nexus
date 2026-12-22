@@ -167,10 +167,11 @@ class QtTests(unittest.TestCase):
         clock[0]=101;state.update({**FLIGHT,'qt_state':'traveling','qt_remaining_km':1000.0},101);window.tick()
         self.assertEqual(window.tabs.currentIndex(),1)
         window.tabs.setCurrentIndex(3);clock[0]=101.1;window.tick();self.assertEqual(window.tabs.currentIndex(),3)   # Stays on your pick.
-        clock[0]=102;state.update({**FLIGHT,'qt_state':'idle'},102);window.tick()   # Exit flash then back to Ship.
+        for at in (102,103,104):   # The Quantum tab stays for the arrival flash, then back to Ship.
+            clock[0]=at;state.update({**FLIGHT,'warning_hit':'ANNUNCIATOR_STATE_NOMINAL','qt_state':'idle'},at);window.tick()
         self.assertEqual(window.tabs.currentIndex(),0)
         q=window.views['quantum'];self.assertIsNotNone(q.exit_at);q.grab()
-        window.auto.setChecked(False);clock[0]=103;state.update(BODY,103);window.tick();self.assertEqual(window.tabs.currentIndex(),0)
+        window.auto.setChecked(False);clock[0]=110;state.update(BODY,110);self.assertEqual(window.tick().scene,'on_foot');self.assertEqual(window.tabs.currentIndex(),0)
 
     def test_quantum_progress_and_status_history(self):
         window,state,clock=self.make({**FLIGHT,**PERF,'qt_state':'traveling','qt_remaining_km':1000.0})

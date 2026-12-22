@@ -169,8 +169,9 @@ def wake_command(text,warnings=(),*,catalog=(),bindings=None,memory=None):
     from .timed_reminders import parse as reminder_parse
     from .mfd_layouts import kind as mfd_kind
     from .glance import view_request
+    from .situations import mode_request
     phrase=normalized(text)
-    if view_request(text) is not None:kind='view'
+    if view_request(text) is not None or mode_request(text) is not None:kind='view'
     elif (mfd:=mfd_kind(text)) is not None:kind='mfd' if mfd in ('save','clear') else 'mfd_help'
     elif topic(text) is not None:kind='status'
     elif (routed:=route(text)) is not None:kind='deal' if routed[0]=='deal' else 'shortcut'   # a deal is saved, so uncertain speech never adds one

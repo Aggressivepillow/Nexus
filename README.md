@@ -4,7 +4,7 @@ A personal, local-first desktop companion for Star Citizen on Windows. Formerly 
 that, SC Co-Pilot). Unofficial fan project, not affiliated with or endorsed by Cloud Imperium Games. Nexus's own code is MIT licensed ([`LICENSE`](LICENSE); the Star Citizen SDK parts keep CIG's terms).
 Third-party licences and the open items before a public release: [`docs/THIRD-PARTY-LICENCES.md`](docs/THIRD-PARTY-LICENCES.md).
 
-> **Status: preview 0.9.13, unsigned, not a stable release.** CI builds and tests the app on Windows. No live game,
+> **Status: preview 0.9.14, unsigned, not a stable release.** CI builds and tests the app on Windows. No live game,
 > local AI, audio or GPU hardware acceptance, independent security audit, or signed release is claimed.
 > See [Personal-only release review](docs/PERSONAL-RELEASE-REVIEW.md) and [Release gates](docs/RELEASE-GATES.md).
 
@@ -211,7 +211,7 @@ In short:
 The SC Telemetry Deck bridge still works as an alternative source for Flight warnings.
 
 **Second monitor.** While connected, the glance strip under the header shows a level badge (OK, CAUTION,
-CRITICAL, NO SIGNAL) and large fixed tiles for shields, hull, fuel and warning lights. **Glance view** (Ctrl+G)
+CRITICAL, NO SIGNAL) and large tiles that follow your situation, in flight for shields, hull, fuel and warning lights. **Glance view** (Ctrl+G)
 hides the tabs for an upper monitor, and Nexus reopens where you last closed it (falling back to a connected screen).
 Rendered offscreen in CI only; not yet checked on real multi-monitor Windows hardware.
 
@@ -230,6 +230,15 @@ and vitals) and **Status** (CrimeStat, armistice and jurisdiction, and the game'
 ping, packet loss and server FPS with short history lines). With **Switch tabs with activity** on, it jumps to the
 tab that fits when you start quantum travel, leave your seat, get downed, fly, fight, mine, salvage or scan; the
 badge and effects (mining beam, salvage beams, scan rings, combat reticle) change with the activity.
+**Displays that follow you.** The four glance tiles change with the situation too: shields, hull and fuel in flight;
+weakest shield side and decoys in combat; speed, height, sink rate and gear with the gear down; doors when landed or in a
+hangar; time and distance left in quantum travel; health, oxygen, food and water on foot. The badge and headline keep
+watching shields, hull and fuel while other tiles show. Changes fade over about a quarter of a second. Danger and quantum
+travel switch at once, other changes must last about a second, and combat stays for 8 seconds after the last hit. The box
+beside Glance view follows you, never switches, or pins one view ("combat view", "automatic view" by voice). **Motion:
+Reduced** stops fades and moving effects; Match Windows follows Windows' Animation effects setting. The ship outline follows
+its role in the knowledge base. Tested offscreen only: how the game names hangars, and frame-rate cost on the owner's PC,
+are unconfirmed.
 What it cannot show: the game sends no pitch, roll or position, so climb angle and bank are estimates from vertical
 speed and turn rate and are labelled as such, and it reports overall health only, not injuries per body part.
 Performance needs the game's telemetry debug info (`server.game.telemetry.debug.displayinfo` in `user.cfg`).

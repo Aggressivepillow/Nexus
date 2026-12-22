@@ -5,6 +5,12 @@ conversations. [`CLAUDE.md`](../CLAUDE.md) holds the rules; this file holds the 
 
 ## Where things stand
 
+- **0.9.14** (PR #79) is the build with PRs #78 (security and reliability), #79 (displays that follow the situation), #80 (stealth answers)
+  and #81 (answer check). None of it is live-tested.
+- **Silent proximity, pull-up and "shields down" callouts (play-test 2026-12-22, ships in 0.9.14).** The game leaves a false flag or a
+  zero out of its frames, and the reader took that for "unknown", so `landed` was never false and `terrain_watch` never ran
+  in flight. `flight_fields.DEFINITE` (landed, power systems), a shield level of 0 and a countermeasure amount of 0 are now read as such when their block
+  arrived; a missing block stays unknown. Build new telemetry tests from real frames (`RealFrameTests`), not dictionaries. Not yet flown.
 - **Security and reliability review** (branch claude/security-reliability, no version bump, ships with the next build). Fixed:
   damaged or locked files overwritten with defaults, reminders lost on a failed save, a removed operation or refinery job
   cancelling another reminder, telemetry ending silently after 4 hours or one bad frame, "Confirmation received." when nothing
@@ -83,6 +89,12 @@ with `GGML_VK_VISIBLE_DEVICES`. Settings > Hardware has the "AI on its own GPU" 
 
 ## Open work
 
+- **Displays that follow the situation (owner request 2026-12-21, 0.9.14, branch claude/adaptive-displays, not live-tested).**
+  `situations.py`: scenes on top of `live_displays.activity` (landing, landed, hangar, ground), `Follower` (instant for danger
+  and quantum, 8 s hold after combat, otherwise 1 s), tiles per scene, spoken view names ("view", never "mode": those are game
+  actions). `motion_qt.Fade` cross-fades. `LiveState.follower` feeds both the glance tiles and the panel. The banner always
+  watches shields, hull and fuel, whatever the tiles show. Live check: P51, whether "hangar" appears in the location names,
+  whether `is_landed` is sent, and the frame-rate cost. A wider UI redesign waits until functionality works (owner, 2026-12-21).
 000. **Answer check (owner request 2026-12-21).** `answer_check.py` holds `CASES`, common questions with known good answers. Part 1
     (`check_sources`, no model, also in CI on made-up records in `test_answer_check.py`) checks spoken acceptance, routing and the
     records in the prompt; part 2 (`check_model`) grades the owner's model. `Quiet` keeps the player's rows read-only and hides
@@ -333,6 +345,7 @@ with `GGML_VK_VISIBLE_DEVICES`. Settings > Hardware has the "AI on its own GPU" 
 | 75 | 0.9.11 combat callouts on by default, power advice, downed/death/respawn lines |
 | 76 | 0.9.12 combat coach: dogfighting tips and basics for a new pilot |
 | 77 | 0.9.13 voice training, vocabulary and scheduled checks work in co-pilot mode |
-| Pending | Security and reliability review: safe file saving, single instance, visible errors, telemetry recovery |
-| Pending | Answer check: 43 common questions with known good answers, and fixes for the wrong ones |
+| 78 | Security and reliability review: safe file saving, single instance, visible errors, telemetry recovery |
+| 79 | 0.9.14 displays that follow the situation, with fades, pinned views and reduced motion |
 | 80 | Stealth and signature answers from ship records and live power states |
+| 81 | Answer check: 43 common questions with known good answers, and fixes for the wrong ones |

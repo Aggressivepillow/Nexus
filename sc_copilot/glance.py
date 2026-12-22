@@ -12,7 +12,7 @@ from .flight_fields import ANNUNCIATORS
 
 LEVELS=('off','stale','ok','caution','critical')   # ascending severity for the banner
 WORDS={'off':'OFF','stale':'NO SIGNAL','ok':'OK','caution':'CAUTION','critical':'CRITICAL'}
-# Fixed tile order so the layout never jumps while the eye is on the game.
+# The flight layout. Other scenes swap tiles (situations.SCENE_TILES), but these four always count towards the banner.
 TILES=(('shield_pct','Shields'),('hull_pct','Hull'),('hydrogen_fuel_pct','H2 fuel'),('quantum_fuel_pct','QT fuel'))
 DEFAULT_LIMITS={**THRESHOLDS,'hydrogen_fuel_pct':FUEL_LOW,'quantum_fuel_pct':FUEL_LOW}
 URGENT_LIGHTS=frozenset(('hit','missile','proximity'))   # incoming-fire and collision lights are always critical
@@ -26,7 +26,8 @@ class Tile:
     key:str
     label:str
     value:str
-    level:str
+    level:str   # one of LEVELS, or 'info' for a plain reading without a judgement
+    alert:bool=True   # False: never raises the banner
 
 
 @dataclass(frozen=True)
@@ -88,30 +89,39 @@ def step_scale(scale,direction):
     return SCALES[max(0,min(len(SCALES)-1,index+(1 if direction>0 else -1)))]
 
 
-def readout(status,values,fresh,limits=None):
-    """Build the readout from `LiveState.snapshot()`; `limits` are the user's HUD warning limits."""
+def readout(status,values,fresh,limits=None,scene='flight'):
+    """Build the readout from `LiveState.snapshot()`; `limits` are the user's HUD warning limits and `scene` picks the tiles.
+    The banner always watches shields, hull and fuel, also while the scene shows other tiles."""
+    from .situations import reading,tiles as scene_tiles
+    names=dict(TILES)
     limits=DEFAULT_LIMITS if limits is None else limits
     status=status if isinstance(status,str) and status else 'Not connected'
     if not fresh or not values:
         receiving=status=='Receiving frames'
         level='stale' if receiving else 'off'
         headline='No fresh telemetry for 3 s; check the game is focused and telemetry is on.' if receiving else 'Telemetry: '+status[:120]
-        return Readout(level,headline,'',tuple(Tile(k,label,'—',level) for k,label in TILES),())
+        return Readout(level,headline,'',tuple(Tile(k,names.get(k) or reading(k,{},None).label,'—',level) for k in scene_tiles(scene)),())
     ship=values.get('ship_class')
     on_foot=not any(isinstance(k,str) and k.startswith(('shield','hull','hydrogen','quantum')) for k in values)
     ship=ship[:60] if isinstance(ship,str) and ship else 'On foot' if on_foot else 'Ship'
-    tiles=[]
+    ship_tiles={}
     for key,label in TILES:
         value=values.get(key)
-        tiles.append(Tile(key,label,f'{value:.0f}%',percent_level(key,value,limits)) if number(value) else Tile(key,label,'—','off'))
+        ship_tiles[key]=Tile(key,label,f'{value:.0f}%',percent_level(key,value,limits)) if number(value) else Tile(key,label,'—','off')
+    tiles=[]
+    for key in scene_tiles(scene):
+        if key in ship_tiles:tiles.append(ship_tiles[key]);continue
+        r=reading(key,values,lambda value:percent_level('shield_pct',value,limits))
+        tiles.append(Tile(key,r.label,r.value,r.level,r.alert))
+    watched=[*ship_tiles.values(),*(t for t in tiles if t.key not in ship_tiles and t.alert)]
     warnings=lit(values)
     # P25: in play-test the game lit minor (amber) shields and weapons lamps with shields at 100%, which turned the
     # banner CAUTION. A minor weapons light, or a minor shields light while the shield percentage is fine, now stays on
     # the lights tile as a note but no longer raises the banner. Other minor lights and all major lights still do.
-    shields_ok=any(t.key=='shield_pct' and t.level=='ok' for t in tiles)
+    shields_ok=ship_tiles['shield_pct'].level=='ok'
     note=lambda name,lvl:lvl=='caution' and (name=='weapons' or name=='shields' and shields_ok)
-    level=worst([t.level for t in tiles if t.level!='off']+[lvl for name,lvl in warnings if not note(name,lvl)])
-    alerts=[f'{t.label} {t.value}' for t in tiles if t.level in ('caution','critical')]
+    level=worst([t.level for t in watched if t.level not in ('off','info')]+[lvl for name,lvl in warnings if not note(name,lvl)])
+    alerts=[f'{t.label} {t.value}' for t in watched if t.level in ('caution','critical')]
     alerts+=[name.replace('_',' ').upper()+(' light (minor)' if lvl=='caution' else ' light') for name,lvl in warnings[:MAX_LIGHTS]]
     if len(warnings)>MAX_LIGHTS:alerts.append(f'+{len(warnings)-MAX_LIGHTS} more')
     headline=ship+'  ·  '+(', '.join(alerts) if alerts else 'all monitored systems nominal')   # the badge carries the level word

@@ -54,7 +54,7 @@ def project(frame,present):
                 member=enum.values_by_number.get(tag) if type(tag) is int else None
                 key={'COUNTERMEASURE_TYPE_DECOY':'decoy_amount','COUNTERMEASURE_TYPE_NOISE':'noise_amount'}.get(member.name if member else '')
                 if key:
-                    candidates.setdefault(key,[]).append(present(row,'amount'))
+                    candidates.setdefault(key,[]).append(present(row,'amount') or 0)   # a listed type without an amount has 0 left
             for key,amounts in candidates.items():
                 if len(amounts)==1 and valid(key,amounts[0]):result[key]=amounts[0]
     return result
