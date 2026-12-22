@@ -5,7 +5,10 @@ conversations. [`CLAUDE.md`](../CLAUDE.md) holds the rules; this file holds the 
 
 ## Where things stand
 
-- **0.9.19** is the build with PR #99 (traffic controller Marlow, real pauses in speech). The owner heard samples of both voices and
+- **0.9.20** is the build with PR #101 (corrected answers from the owner's first answer check, which ran on 0.9.19). The check has to be run again on the
+  owner's own model to confirm them.
+  Also: a kill callout went unsaid when the kill sound took over 3 seconds to start, since it was stamped before the sound.
+- **0.9.19** (PR #100, Windows build 51065314211, installed 2026-12-22) has PR #99 (traffic controller Marlow, real pauses in speech). The owner heard samples of both voices and
   likes them. Not tried in the game.
 - **0.9.18** (PR #98, Windows build 51060976083, installed 2026-12-22, self-test 10 pass and 3 skipped with the game closed) has PRs #95 (reactions and the live game log),
   #96 (memory between sessions) and #97 (write your own character). `scripts/run_tests.py` now deletes closed test windows after each test, which cut the
@@ -454,3 +457,5 @@ with `GGML_VK_VISIBLE_DEVICES`. Settings > Hardware has the "AI on its own GPU" 
 | 94 | 0.9.17 release with PRs #88 to #93 |
 | 95 | Reactions to what happens in play, and the live read-only game log |
 | 98 | 0.9.18 release with PRs #95 to #97, and test windows freed after each test |
+| 100 | 0.9.19 release |
+| 101 | Corrected answers from the first answer check on the owner's PC, and more records in each prompt |
