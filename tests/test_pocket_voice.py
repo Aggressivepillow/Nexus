@@ -28,7 +28,7 @@ def write_wav(path,samples,rate,width=2,channels=1):
         f.setnchannels(channels);f.setsampwidth(width);f.setframerate(rate);f.writeframes(raw)
 
 
-@unittest.skipUnless(numpy,'numpy is not installed')
+@unittest.skipUnless(numpy,'n/a on this platform: voice dependencies (misaki, numpy) are installed and tested on Windows CI')
 class Recordings(unittest.TestCase):
     def setUp(self):
         temp=tempfile.TemporaryDirectory();self.addCleanup(temp.cleanup);self.dir=Path(temp.name)
@@ -58,7 +58,7 @@ class Recordings(unittest.TestCase):
             with self.assertRaises(ValueError):pocket_voice.prepare(bad)
 
 
-@unittest.skipUnless(numpy,'numpy is not installed')
+@unittest.skipUnless(numpy,'n/a on this platform: voice dependencies (misaki, numpy) are installed and tested on Windows CI')
 class Voices(unittest.TestCase):
     def setUp(self):
         temp=tempfile.TemporaryDirectory();self.addCleanup(temp.cleanup);self.dir=Path(temp.name)
@@ -90,14 +90,14 @@ class Voices(unittest.TestCase):
 
 
 class Text(unittest.TestCase):
-    @unittest.skipUnless(numpy,'numpy is not installed')
+    @unittest.skipUnless(numpy,'n/a on this platform: voice dependencies (misaki, numpy) are installed and tested on Windows CI')
     def test_long_sentences_are_split_at_punctuation_then_words(self):
         count=lambda t:len(t.split())
         self.assertEqual(pocket_voice.split_text('one two, three four, five',count,3),['one two,','three four, five'])
         self.assertEqual(pocket_voice.split_text('a b c d e',count,2),['a b','c d','e'])
         self.assertEqual(pocket_voice.split_text('   ',count),[])
 
-    @unittest.skipUnless(numpy,'numpy is not installed')
+    @unittest.skipUnless(numpy,'n/a on this platform: voice dependencies (misaki, numpy) are installed and tested on Windows CI')
     def test_prompt_is_capitalised_and_closed(self):
         self.assertEqual(pocket_voice.prompt('gear down'),('Gear down.',5))
         self.assertEqual(pocket_voice.prompt('Your landing gear is down now!'),('Your landing gear is down now!',3))
@@ -208,7 +208,7 @@ class Session:
         return [np.zeros((1,4),np.float32),np.array([[0.0 if self.steps>20 else -9.0]]),feed['cache']+1]
 
 
-@unittest.skipUnless(numpy,'numpy is not installed')
+@unittest.skipUnless(numpy,'n/a on this platform: voice dependencies (misaki, numpy) are installed and tested on Windows CI')
 class Engine(unittest.TestCase):
     def engine(self):
         temp=tempfile.TemporaryDirectory();self.addCleanup(temp.cleanup);root=Path(temp.name)

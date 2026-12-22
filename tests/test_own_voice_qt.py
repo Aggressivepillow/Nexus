@@ -17,7 +17,7 @@ YES=None if not QT else QMessageBox.StandardButton.Yes
 NO=None if not QT else QMessageBox.StandardButton.No
 
 
-@unittest.skipUnless(QT,'PySide6 is not installed')
+@unittest.skipUnless(QT,'n/a on this platform: voice dependencies (misaki, numpy) are installed and tested on Windows CI')
 class OwnVoiceSettings(unittest.TestCase):
     @classmethod
     def setUpClass(cls):cls.app=QApplication.instance() or QApplication([])
