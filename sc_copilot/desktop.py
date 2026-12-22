@@ -297,7 +297,7 @@ class Window(QWidget):
         from .stop_talking import Listener
         self.stop_listener=Listener(Recorder(),self.transcribe_stop);self.stop_name='';self.speech_serial=0;self.spoken_text='';self.light_line=None   # light_line: the joke or small talk just answered, said in a lighter tone
         self.stop_timer=QTimer(self);self.stop_timer.setInterval(100);self.stop_timer.timeout.connect(self.stop_tick)
-        self.stream_token=0;self.stream_sentences=None;self.stream_speaking=False;self.live_token=-1  # live (typed draft) tokens are negative, speech tokens are not
+        self.stream_token=0;self.stream_sentences=None;self.stream_speaking=False;self.stream_who=None;self.live_token=-1  # live (typed draft) tokens are negative, speech tokens are not
         self.speech_feed=SpeechFeed(self);self.speech_feed.text.connect(self.stream_text)
         self.endpoint_timer=QTimer(self);self.endpoint_timer.setInterval(100);self.endpoint_timer.timeout.connect(self.check_endpoint)
         self.wake=QProcess(self); self.wake.started.connect(self.send_wake); self.wake.finished.connect(self.wake_finished); self.wake.errorOccurred.connect(self.wake_error); self.wake_payload=b''; self.wake_armed=False
@@ -530,8 +530,8 @@ class Window(QWidget):
         self.settings_sections=SettingsPages();settings_layout.addWidget(self.settings_sections,1)
         character_form,voice_form,listening_form,alerts_form,memory_form,ai_form,hardware_form,display_form,commands_form,advanced_form=(
             self.settings_sections.addPage(title,summary) for title,summary in (
-                ('Character','Who Nexus is, what it calls you and how much it says.'),
-                ('Voice','How Nexus and the traffic controller sound.'),
+                ('Character','Who Nexus is, who else is on your crew, and how much they say.'),
+                ('Voice','How Nexus sounds.'),
                 ('Listening','Your microphone, and when Nexus listens to you.'),
                 ('Alerts','What Nexus says on its own, and what it may do in the game when you ask.'),
                 ('Memory','What Nexus keeps between sessions. All of it stays on this PC.'),
@@ -632,8 +632,6 @@ class Window(QWidget):
         self.kokoro_voice.setCurrentIndex(max(0,self.kokoro_voice.findData(settings['kokoro_voice'])));form.addRow('Kokoro voice',self.kokoro_voice)
         self.kokoro_voice.currentIndexChanged.connect(lambda _:self.stop_speech())
         from .voice_fx import EFFECTS
-        from .controller_qt import Controller
-        self.crew=Controller(self,form,PageComboBox(),settings)
         self.comms_effect=PageComboBox()
         for key,label in EFFECTS.items():self.comms_effect.addItem(label,key)
         self.comms_effect.setCurrentIndex(max(0,self.comms_effect.findData(settings['comms_effect'])));form.addRow('Comms effect (Kokoro voice)',self.comms_effect)
@@ -696,6 +694,10 @@ class Window(QWidget):
         self.banter=PageComboBox()
         for label,value in (('Off: no jokes unless you ask','off'),('Sometimes (default)','some'),('Lots: jokes and teasing','lots')):self.banter.addItem(label,value)
         self.banter.setCurrentIndex(max(0,self.banter.findData(profile.get('banter','some'))));form.addRow('Banter and jokes',self.banter)
+        form.addRow(heading('Your crew'))
+        self.crew_button=QPushButton('Add or change crew members');self.crew_button.setToolTip('People with their own name, voice and job. Call them by name or job.');self.crew_button.clicked.connect(self.edit_crew);form.addRow(self.crew_button)
+        from .controller_qt import Controller
+        self.crew=Controller(self,form,PageComboBox(),settings)
         form.addRow(heading('Reply length'))
         self.verbosity_fields={}
         for key,title in [('verbosity','Written AI verbosity'),('speech_verbosity','Spoken reply verbosity')]:
@@ -1773,6 +1775,10 @@ class Window(QWidget):
             from .personality_packs import chosen,DEFAULT_PACK
             key=chosen(preferences(self.kb));self.pack.setCurrentIndex(max(0,self.pack.findData(DEFAULT_PACK if key=='own' else key)))
 
+    def edit_crew(self):
+        from .crew_editor_qt import CrewDialog
+        CrewDialog(self,self).exec()
+
     def active_pack(self):
         """The chosen pack for persona_lines.Voice: a key, or the player's own character as a Pack."""
         key=self.pack.currentData() or ''
@@ -2091,12 +2097,14 @@ class Window(QWidget):
     def voice_lines(self):
         """Personality phrasing for deterministic replies, following the Personality and callsign settings."""
         from .persona_lines import Voice
-        style=self.persona.currentText();callsign=self.callsign.text().strip();pack=self.active_pack()
+        style=self.persona.currentText();callsign=self.callsign.text().strip();pack=self.active_pack() if self.crew.speaking is None else self.crew.speaking_pack()
         banter=self.banter.currentData() or 'some';home=self.home_location.text().strip()
-        state=self.voice_lines_state
+        member=self.crew.speaking;state=self.voice_lines_state if member is None else self.crew.phrasing.get(member.id)
         if state is None or (state.style,state.callsign,state.source,state.banter,state.home)!=(style,callsign,pack,banter,home):
-            self.voice_lines_state=Voice(style,callsign,pack,banter,home)
-        return self.voice_lines_state
+            state=Voice(style,callsign,pack,banter,home)
+            if member is None:self.voice_lines_state=state
+            else:self.crew.phrasing[member.id]=state
+        return state
 
     def conversation_words(self):
         """Known names for "did you mean" suggestions: ships, places and the game's action list. Built once a session."""
@@ -4085,17 +4093,18 @@ class Window(QWidget):
                 # Always listening: words after an answer are treated like any others, so a command isn't refused for not being a follow-up question.
                 from .conversation import kind as reply_kind
                 from .copilot_voice import wake_command as command_kind
-                if self.crew.wants(text,warnings) or reply_kind(self.session_memory,text,self.action_catalog)!='reply' and command_kind(text,warnings,catalog=self.action_catalog,bindings=self.action_bindings,memory=self.session_memory) is not None:
+                asked=self.crew.address(text)[0]
+                if self.crew.wants(text,warnings) or reply_kind(self.session_memory,asked,self.action_catalog)!='reply' and command_kind(asked,warnings,catalog=self.action_catalog,bindings=self.action_bindings,memory=self.session_memory) is not None:
                     origin='wake';open_heard=True
-            said=self.crew.address(text)[0]   # the filters judge the words, not the name in front of them
-            allowed=question_allowed(said,warnings,assisted=assisted) if origin=='followup' else background_allowed(said,warnings,assisted=assisted)
+            said=self.crew.address(text)[0];judged=self.crew.for_filter(text)   # the filters judge the words, not the name in front of them
+            allowed=question_allowed(judged,warnings,assisted=assisted) if origin=='followup' else background_allowed(judged,warnings,assisted=assisted)
             # Co-pilot phrases ("tell me a rumor", "landing gear down", "status report") are not questions, so the strict
             # filter above drops them. They go to the deterministic local handlers instead; actions stay proposals.
             if origin in ('wake','followup') and self.background_authorized(origin):
                 from .copilot_voice import wake_command
                 from .conversation import kind as conversation_kind
                 from .ship_state import asks
-                expected=asks(said) or self.crew.wants(text,warnings,origin) or origin=='followup' and not warnings and conversation_kind(self.session_memory,text,self.action_catalog)=='reply'
+                expected=asks(said) or self.crew.wants(text,warnings,origin) or origin=='followup' and not warnings and conversation_kind(self.session_memory,said,self.action_catalog)=='reply'
                 if expected or (origin=='wake' and wake_command(said,warnings,catalog=self.action_catalog,bindings=self.action_bindings,memory=self.session_memory) is not None):
                     self.background_pending=(text.strip(),origin);self.voice_status.setText('Command recognized; answering.' if open_heard else 'Wake phrase recognized; answering.');return
             if self.background_authorized(origin) and allowed:
@@ -4111,7 +4120,7 @@ class Window(QWidget):
                 if open_heard:
                     self.voice_note=(f'Last heard "{text.strip()[:80]}": not sent, {reason}.',time.monotonic())
                     from .copilot_voice import wake_command as command_kind
-                    if warnings and not assisted and self.background_authorized(origin) and (background_allowed(said,(),assisted=False) or self.crew.wants(text) or command_kind(text,(),catalog=self.action_catalog,bindings=self.action_bindings) is not None):
+                    if warnings and not assisted and self.background_authorized(origin) and (background_allowed(judged,(),assisted=False) or self.crew.wants(text) or command_kind(said,(),catalog=self.action_catalog,bindings=self.action_bindings) is not None):
                         self.ask_to_clarify(text,uncertain=True)   # it sounded like a request: ask instead of going quiet
                     return
                 # The status line is overwritten when the listener re-arms, so the reason also goes to the output.
@@ -4200,32 +4209,36 @@ class Window(QWidget):
         if origin=='followup':return self.followup_voice.isChecked() and self.background_wake_active()
         return False
     def submit_background_voice(self,text,*,origin=None):
+        heard=text;judged=self.crew.for_filter(text);text,who=self.crew.address(text)
+        with self.crew.floor(who):return self.answer_voice(text,heard,judged,who,origin)
+    def answer_voice(self,text,heard,judged,who,origin):
+        """who: the crew member who was called (None: the ship computer). It decides whose voice answers, never what is allowed."""
         from .game_input_policy import preview, background_allowed
         from .immersion import in_universe
         from .voice_followup import question_allowed,reference
         previous=self.followup_capture_question;self.followup_capture_question=None
         from .stop_talking import asked as stop_asked
-        heard=text;text,control=self.crew.address(text)
+        control=who is not None and who.control;say=lambda value,**kw:self.crew.say(self.crew.facts(who),value,**kw);label=self.crew.label(self.crew.facts(who))
         if stop_asked(text):self.stop_talking();return
         if not self.closing and self.background_authorized(origin):
-            handled=self.crew.handle(text,origin='voice') if not control else None
+            handled=self.crew.handle(text,'voice',who)
             if handled is not None:
                 reply,theirs=handled
-                self.output.appendPlainText('Voice command: '+text+'\n'+('Control: ' if theirs else '')+in_universe(reply))
-                (self.crew.speak if theirs else self.speak)(reply);return
+                self.output.appendPlainText('Voice command: '+text+'\n'+self.crew.label(theirs)+in_universe(reply))
+                self.crew.say(theirs,reply);return
             state_reply=self.ship_question(text,'voice')
             if state_reply is not None:
-                self.output.appendPlainText('Voice command: '+text+'\n'+in_universe(state_reply))
-                self.speak(state_reply,followup=self.session_memory.expects() and self.followup_voice.isChecked() and self.background_wake_active());return
+                self.output.appendPlainText('Voice command: '+text+'\n'+label+in_universe(state_reply))
+                say(state_reply,followup=self.session_memory.expects() and self.followup_voice.isChecked() and self.background_wake_active());return
             # Replies to Nexus's own questions ("yes", NATO spelling, the ship it asked for) also arrive as follow-ups.
             reply,redo=self.conversation_command(text,'voice')
             if redo is not None and redo!=text:
                 self.output.appendPlainText('Voice command: '+text+' -> '+redo)
-                return self.submit_background_voice(redo,origin='wake' if self.background_authorized('wake') else origin)
+                return self.submit_background_voice(self.crew.named(who,redo),origin='wake' if self.background_authorized('wake') else origin)
             if reply is not None:
-                self.output.appendPlainText('Voice command: '+text+'\n'+in_universe(reply))
-                self.speak(reply,followup=self.session_memory.expects() and self.followup_voice.isChecked() and self.background_wake_active());return
-        if origin=='followup' and not question_allowed(text):
+                self.output.appendPlainText('Voice command: '+text+'\n'+label+in_universe(reply))
+                say(reply,followup=self.session_memory.expects() and self.followup_voice.isChecked() and self.background_wake_active());return
+        if origin=='followup' and not question_allowed(judged):
             self.output.appendPlainText(f'Heard "{text.strip()[:120]}" but did not send it: it is not a follow-up question.');return
         if origin!='followup' and not self.closing and self.background_authorized(origin):
             action_reply=self.timed_reminder_command(text)
@@ -4245,9 +4258,9 @@ class Window(QWidget):
                     action_reply=('I do not have the game action list yet. Connect game telemetry with Game Telemetry Actions on, '
                                   'or say "list game actions", then ask again. Nothing was sent.')
             if action_reply is not None:
-                self.output.appendPlainText('Voice command: '+text+'\n'+in_universe(action_reply));self.speak(action_reply);return
+                self.output.appendPlainText('Voice command: '+text+'\n'+label+in_universe(action_reply));say(action_reply);return
         if self.closing or not self.background_authorized(origin):return
-        if self.worker is not None or self.question.text().strip() or not background_allowed(text,(),assisted=False):
+        if self.worker is not None or self.question.text().strip() or not background_allowed(judged,(),assisted=False):
             why=('another answer is still running' if self.worker is not None else 'there is a draft in the question box' if self.question.text().strip()
                  else 'it is not a question or a co-pilot command')
             self.output.appendPlainText(f'Heard "{text.strip()[:120]}" but did not send it: {why}.')
@@ -4257,14 +4270,14 @@ class Window(QWidget):
         result=self.hud_command(text) if origin!='followup' else None
         if result is None and origin!='followup':result=preview(text,keys)
         if result is not None:
-            self.output.appendPlainText('Voice command: '+text+'\n'+in_universe(result))
-            self.speak(result);return
+            self.output.appendPlainText('Voice command: '+text+'\n'+label+in_universe(result))
+            say(result);return
         # No slash command or game control adapter is exposed to this path.
         model=self.model.text().strip();context=self.current_context();aware=self.situation_args()
         monitor=self.resource_monitor if self.resource_monitor_enabled.isChecked() else None
         private=self.private_conversation.isChecked()
         timings=None if private else self.inference_session
-        notes=self.session_notes(text);crew_args=self.crew_args(control)
+        notes=self.session_notes(text);crew_args=self.crew.args(who)
         picked=[];metrics=[]
         import threading
         cancel=threading.Event();self.voice_cancel=cancel
@@ -4273,7 +4286,7 @@ class Window(QWidget):
         verbosity=self.verbosity_fields['speech_verbosity'].currentText()
         if not control and self.kokoro_enabled.isChecked() and self.kokoro_playback() is not None:   # the controller's answer is checked first (controller.checked)
             from .speech_stream import SentenceStream
-            self.stream_sentences=SentenceStream(verbosity,model=True)
+            self.stream_sentences=SentenceStream(verbosity,model=True);self.stream_who=who
         def work():
             profile=preferences(self.kb)
             provider=Ollama(model,profile.get('performance','light'))
@@ -4286,9 +4299,10 @@ class Window(QWidget):
         def reply(value):
             from .voice_review import reply_for_speech
             if self.voice_cancel is cancel:self.voice_cancel=None
-            if picked:value=self.propose_chat_action(picked[0],'model')
-            if control:value=self.crew.finish(value)
-            value=in_universe(value);self.output.appendPlainText(('Control: ' if control else '')+value)
+            if picked:
+                with self.crew.floor(who):value=self.propose_chat_action(picked[0],'model')
+            elif who is not None:value=self.crew.finish(who,value)
+            value=in_universe(value);self.output.appendPlainText(self.crew.label(who)+value)
             if self.voice_trace is not None and metrics:
                 from .voice_latency import model_note
                 note=model_note(metrics[0])
@@ -4300,15 +4314,11 @@ class Window(QWidget):
             followup=origin=='wake' and self.followup_voice.isChecked() and self.background_wake_active()
             if not picked and self.end_stream_speech(value,followup):
                 self.followup_question=text if followup and not self.private_conversation.isChecked() else None;return
-            (self.crew.speak if control else self.speak)(reply_for_speech(value,verbosity),followup=followup,followup_question=text if not self.private_conversation.isChecked() else None)
+            self.crew.say(who,reply_for_speech(value,verbosity),followup=followup,followup_question=text if not self.private_conversation.isChecked() else None)
         if self.run_job(work,reply):self.output.appendPlainText('Background question: '+heard)
         else:
             self.stream_sentences=None;self.stream_token+=1
             self.output.appendPlainText(f'Heard "{text.strip()[:120]}" but could not answer: another operation is running. Ask again in a moment.')
-    @staticmethod
-    def crew_args(control):
-        from .controller import CHARACTER
-        return {'speaker':CHARACTER} if control else {}
     def ask_to_clarify(self,text,uncertain=False):
         """Spoken "did you mean" or NATO prompt for wake speech Nexus did not act on; the answer comes as a follow-up."""
         from .conversation import clarify_question
@@ -4324,9 +4334,10 @@ class Window(QWidget):
         if not self.transcript_gate.current(token) or not self.isVisible() or not isinstance(text,str) or len(text)>4000:return False
         self.question.setText(text); self.tabs.setCurrentIndex(0); self.question.setFocus(); self.voice_status.setText('Review transcription and press Ask to send.')
         return True
-    def speak(self,text,persona=None,sequence=False,followup=False,followup_question=None,mood=None,voice=None):
+    def speak(self,text,persona=None,sequence=False,followup=False,followup_question=None,mood=None,voice=None,who='Traffic control'):
         """mood (voice_mood.MOODS): how serious the line is, set by the caller. Left out, it is calm, or light for a joke just made.
-        voice: a crew member's Kokoro voice; None is the ship computer."""
+        voice: a crew member's Kokoro voice, who: what to call them where there is only one voice; None is the ship computer."""
+        if not voice:self.crew.last=None   # the ship computer has the word: "thanks" is no longer for someone else
         if mood is None:mood='light' if text and text==self.light_line else 'calm'
         if self.closing:return
         # Speech and microphone never overlap: pause a listener that is only waiting for the phrase.
@@ -4343,7 +4354,7 @@ class Window(QWidget):
                 splitter=SentenceStream('high');sentences=splitter.feed(text)+splitter.finish()
                 if followup and sentences and self.volume.value()>0:self.followup_playback=('kokoro',self.followup_generation)
                 self.kokoro.speak(sentences,mood,**({'voice':voice} if voice else {}));return
-            if voice:text='Traffic control: '+text      # Piper and Windows have one voice, so say who it is
+            if voice:text=who+': '+text      # Piper and Windows have one voice, so say who it is
             from .pronunciations import load as load_pronunciations,respell
             text=respell(text,load_pronunciations(DATA))      # the player's "sounds like" names for Piper and Windows voices
             if self.neural_enabled.isChecked():
@@ -4545,13 +4556,23 @@ class Window(QWidget):
             # Speech and microphone never overlap: pause a listener that is only waiting for the phrase (as speak() does).
             if self.wake_listening_only():self.stop_wake()
             if self.kokoro is None or self.wake_armed or self.recorder.stream is not None:self.stream_sentences=None;return
-            self.kokoro.begin();self.stream_speaking=True;self.watch_for_stop('')
-        for sentence in sentences:self.kokoro.add(sentence);self.spoken_text+=' '+sentence
+            who=self.stream_who
+            if who is None:self.crew.last=None;self.kokoro.begin()
+            else:self.crew.took(who,'');self.kokoro.begin(voice=self.crew.voice_for(who))
+            self.stream_speaking=True;self.watch_for_stop('')
+        self.add_stream_speech(sentences)
+    def add_stream_speech(self,sentences):
+        from .controller import claims
+        for sentence in sentences:
+            if self.stream_who is not None:
+                if claims(sentence):continue      # a clearance the model made up (controller.checked does the same for the screen)
+                self.crew.took(self.stream_who,(self.crew.lines.get(self.stream_who.id,'')+' '+sentence).strip())
+            self.kokoro.add(sentence);self.spoken_text+=' '+sentence
     def end_stream_speech(self,value,followup):
         """Reply complete: say what is left of the streamed text plus any heads-up line; True if streaming spoke."""
         stream,self.stream_sentences=self.stream_sentences,None;self.stream_token+=1
         if stream is None or not self.stream_speaking or self.kokoro is None or not self.kokoro.active:return False
-        for sentence in stream.finish():self.kokoro.add(sentence);self.spoken_text+=' '+sentence
+        self.add_stream_speech(stream.finish())
         import re
         heads=re.search(r'^Heads-up: (.{1,300})$',value,re.M)
         if heads:self.kokoro.add('Heads-up: '+heads[1])
@@ -4943,14 +4964,16 @@ class Window(QWidget):
     def ask(self):
         typed=self.question.text();plain=self.called(typed,'')
         if plain!=typed:self.question.setText(plain)
+        with self.crew.floor(self.crew.address(plain.strip())[1]):self.ask_now()
+    def ask_now(self):
         if not self.capturing() and self.voice_worker is None:
             # Answered at once, also while a long answer or download is still running.
-            asked=self.question.text().strip();handled=self.crew.handle(asked,'typed')
+            asked=self.question.text().strip();said,who=self.crew.address(asked);handled=self.crew.handle(said,'typed',who)
             if handled is not None:
-                self.question.clear();self.output.appendPlainText('\nYou: '+asked);self.show_reply(handled[0],control=handled[1]);return
-            reply=self.ship_question(self.crew.address(asked)[0])
+                self.question.clear();self.output.appendPlainText('\nYou: '+asked);self.show_reply(*handled);return
+            reply=self.ship_question(said)
             if reply is not None:
-                self.question.clear();self.output.appendPlainText('\nYou: '+asked);self.show_reply(reply);return
+                self.question.clear();self.output.appendPlainText('\nYou: '+asked);self.show_reply(reply,self.crew.facts(who));return
         if self.worker is not None and not self.capturing() and self.voice_worker is None and self.question.text().strip():
             # Long jobs (knowledge acquisition can take minutes) used to swallow the question with only a small status note.
             label=self.job_label or 'Another task'
@@ -4963,7 +4986,7 @@ class Window(QWidget):
         if self.worker is not None or self.capturing() or self.voice_worker is not None:
             message='Voice capture or a voice reply is active; stop it first. Your question is still in the box.'
             self.voice_status.setText(message);self.output.appendPlainText(message);return
-        typed=self.question.text().strip();q,control=self.crew.address(typed)
+        typed=self.question.text().strip();q,who=self.crew.address(typed);control=who is not None and who.control;named=q!=typed
         from .stop_talking import asked as stop_asked
         if stop_asked(q):self.question.clear();self.stop_talking();return
         q=self.live_trade_command(q)
@@ -4973,7 +4996,7 @@ class Window(QWidget):
         if command_preview is None:
             command_preview,redo=self.conversation_command(q,'typed')
             if redo is not None and redo!=q:
-                self.output.appendPlainText('\nYou: '+q);self.question.setText(redo);return self.ask()
+                self.output.appendPlainText('\nYou: '+q);self.question.setText(self.crew.named(who,redo));return self.ask()
         if command_preview is None:command_preview=self.game_action_command(q,'typed')
         if command_preview is None:command_preview=self.chat_action(q,'typed')
         if command_preview is None:
@@ -4983,11 +5006,11 @@ class Window(QWidget):
         if command_preview is None:command_preview=self.hud_command(q)
         if command_preview is None:command_preview=preview(q,{phrase:field.text() for phrase,field in self.voice_command_keys.items()})
         if command_preview is not None:
-            self.question.clear();self.output.appendPlainText('\nYou: '+q);self.show_reply(command_preview);return
+            self.question.clear();self.output.appendPlainText('\nYou: '+(typed if named else q));self.show_reply(command_preview,self.crew.facts(who));return
         model=self.model.text().strip(); context=self.current_context();aware=self.situation_args()
         monitor=self.resource_monitor if self.resource_monitor_enabled.isChecked() else None
         timings=None if self.private_conversation.isChecked() else self.inference_session
-        notes=self.session_notes(q);crew_args=self.crew_args(control)
+        notes=self.session_notes(q);crew_args=self.crew.args(who)
         from threading import Event
         cancel=Event()
         self.generation_chars=0
@@ -4996,7 +5019,7 @@ class Window(QWidget):
         # Stream the reply: words appear as the model writes them, and with "Speak replies" on, Kokoro starts on the
         # first sentence. The checked reply (citations, sources, warnings) replaces the draft when it is complete.
         self.live_token-=1;live=self.live_token;feed=self.speech_feed
-        speak_stream=not control and self.typed_speech_stream()   # the controller's answer is checked before it is shown or said
+        speak_stream=not control and self.typed_speech_stream(who)   # the controller's answer is checked before it is shown or said
         speech=self.stream_token
         def work():
             profile=preferences(self.kb)
@@ -5016,27 +5039,28 @@ class Window(QWidget):
             spoke=speak_stream and not cancel.is_set() and not picked and not stopped and self.end_stream_speech(text,False)
             if speak_stream and not spoke and self.stream_token==speech:self.stream_sentences=None;self.stream_token+=1
             if cancel.is_set():self.output.appendPlainText('Generation cancelled.')
-            elif picked:self.show_reply(self.propose_chat_action(picked[0],'model'))
-            elif control:self.show_reply(self.crew.finish(text),control=True)
+            elif picked:
+                with self.crew.floor(who):self.show_reply(self.propose_chat_action(picked[0],'model'),who)
+            elif who is not None and (control or not (stopped or spoke)):self.show_reply(self.crew.finish(who,text),who)
             elif stopped or spoke:
                 from .immersion import in_universe
-                self.output.appendReply(in_universe(text))
+                self.output.appendReply(self.crew.label(who)+in_universe(text if who is None else self.crew.finish(who,text)))
             else:self.show_command_reply(q,text)
         if self.run_job(work,finished):
             self.generation_cancel=cancel
             self.cancel_generation_button.setEnabled(True)
             self.generation_timer.start()
-            self.question.clear(); self.output.appendPlainText('\nYou: '+(typed if control else q));self.output.beginLive()
+            self.question.clear(); self.output.appendPlainText('\nYou: '+(typed if named else q));self.output.beginLive()
         else:
             self.live_token-=1
             if speak_stream:self.stream_sentences=None;self.stream_token+=1
-    def typed_speech_stream(self):
+    def typed_speech_stream(self,who=None):
         """Typed question with "Speak replies" on: get Kokoro ready to speak sentences as they stream. False otherwise."""
         if not self.speak_replies.isChecked() or not self.kokoro_enabled.isChecked() or self.voice_worker is not None:return False
         if self.capturing() or self.kokoro_playback() is None:return False
         from .speech_stream import SentenceStream
         self.stop_speech();self.stream_token+=1
-        self.stream_sentences=SentenceStream(self.verbosity_fields['speech_verbosity'].currentText(),model=True)
+        self.stream_sentences=SentenceStream(self.verbosity_fields['speech_verbosity'].currentText(),model=True);self.stream_who=who
         return True
     def show_command_reply(self,question,text):
         if question=='/profile-clear' or question.startswith('/profile-set '):
@@ -5065,13 +5089,13 @@ class Window(QWidget):
                 if cleared or key==pref:field.setValue(int(p.get(pref,DEFAULTS[pref])))
         self.show_reply(text)
 
-    def show_reply(self,text,control=False):
-        """control: the traffic controller says it, in their own voice."""
+    def show_reply(self,text,who=None):
+        """who: the crew member who says it, in their own voice. None is the ship computer."""
         from .immersion import in_universe
-        text=in_universe(text);self.output.appendReply(('Control: ' if control else '')+text)
+        text=in_universe(text);self.output.appendReply(self.crew.label(who)+text)
         if self.speak_replies.isChecked():
             from .voice_review import reply_for_speech
-            (self.crew.speak if control else self.speak)(reply_for_speech(text,self.verbosity_fields['speech_verbosity'].currentText()))
+            self.crew.say(who,reply_for_speech(text,self.verbosity_fields['speech_verbosity'].currentText()))
     def import_kb(self):
         # Retire the legacy unverified desktop replacement route; preserve one reviewed path.
         self.tabs.setCurrentIndex(3)
@@ -5179,7 +5203,7 @@ class Window(QWidget):
         try:clear_personal(self.kb)
         except Exception as exc:
             self.voice_status.setText('What Nexus remembers was deleted, but clearing the rest failed; database changes rolled back: '+type(exc).__name__);return
-        self.output.clear();self.show_character(None); self.persona.setCurrentText("balanced"); self.performance.setCurrentText("light"); self.model_tools.setChecked(False); self.older_memory.setChecked(False)
+        self.output.clear();self.show_character(None);self.crew.reload(); self.persona.setCurrentText("balanced"); self.performance.setCurrentText("light"); self.model_tools.setChecked(False); self.older_memory.setChecked(False)
         for field in self.verbosity_fields.values():field.setCurrentText('medium')
         from .inference_settings import DEFAULTS as inference_defaults
         for key,field in self.inference_fields.items():field.setCurrentIndex(field.findData(inference_defaults[key]))
