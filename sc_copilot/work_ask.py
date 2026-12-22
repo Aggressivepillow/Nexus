@@ -9,7 +9,7 @@ contracts available now. Nothing is fetched, nothing is sent to the game, and no
 import re
 import time
 from statistics import median
-from .trade_ask import NO_BUDGET,ago,runs,ship_cargo,stamp
+from .trade_ask import NO_BUDGET,SCU,ago,runs,ship_cargo,stamp
 
 SPOKEN=1;TYPED=4
 FEW=3                # fewer timed runs than this are called out as a small sample
@@ -21,7 +21,9 @@ ASK=(re.compile(r"\b"+MISSIONS+r"\b[^?]{0,20}\b(?:or|vs\.?|versus)\b[^?]{0,20}\b
      re.compile(r"\b(?:best|fastest|quickest|good) way (?:for (?:me|us) )?to (?:make|earn) (?:some |more )?"+MONEY+r"\b"),
      re.compile(r"\b(?:which|what)(?:'s| is| are)? (?:of )?(?:my )?(?:best(?: paying)? )?"+MISSIONS+r" (?:pays?|paid|earns?|earned)(?: me| us)? (?:the )?(?:best|most)\b"),
      re.compile(r"\bmy best(?:[- ]paying)? "+MISSIONS+r"\b"),
-     re.compile(r"\bplan (?:my|our|the) (?:next )?(?:(?:\d+(?:\.\d+)?|an|one|two|three|half an) )?(?:hours?|evening|night|session)\b"))
+     re.compile(r"\bplan (?:my|our|the) (?:next )?(?:(?:\d+(?:\.\d+)?|an|one|two|three|half an) )?(?:hours?|minutes?|evening|night|session)\b"),
+     re.compile(r"^plan\b.*\b"+MISSIONS+r"\b.*\b"+TRADE+r"\b|^plan\b.*\b"+TRADE+r"\b.*\b(?:"+MISSIONS+r"|refuel(?:ing|ling)?|fuel stops?)\b"))
+PLAN=ASK[-2:]        # these want one timed plan (run_plan.session), not a comparison
 ONLY=re.compile(r"\b"+MISSIONS+r"\b")
 WORDS={'an':1,'a':1,'one':1,'two':2,'three':3,'four':4,'half an':0.5}
 TIME=re.compile(r"\b(\d{1,3}(?:\.\d+)?|half an|an|a|one|two|three|four) ?(hours?|hrs?|minutes?|mins?)\b")
@@ -35,7 +37,8 @@ def clean(text):
 
 
 def parse(text):
-    """{'minutes': float|None, 'trade': bool} for a missions-or-trade earning question, else None. Pure."""
+    """{'minutes': float|None, 'trade': bool} for a missions-or-trade earning question, plus 'plan': True, 'scu' and 'contracts' (False
+    for a cargo run only) when it asks for a plan, else None. Pure."""
     if not isinstance(text,str) or not 3<=len(text.strip())<=160:return None
     t=clean(text)
     if t.startswith('/') or OTHER.search(t) or not any(p.search(t) for p in ASK):return None
@@ -45,6 +48,10 @@ def parse(text):
         minutes=amount*(60 if match[2].startswith('h') else 1)
         if not 1<=minutes<=1440:minutes=None
     elif re.search(r'\bnext hour\b',t):minutes=60.0
+    if any(p.search(t) for p in PLAN):
+        said=SCU.search(re.sub(r'(?<=\d),(?=\d{3}\b)','',t));scu=float(said[1])*(1000 if said[2] else 1) if said else None
+        return {'minutes':minutes,'trade':True,'plan':True,'scu':scu if scu and scu<=1e6 else None,
+                'contracts':ONLY.search(t) is not None or not re.search(TRADE,t)}
     return {'minutes':minutes,'trade':ASK[0].search(t) is not None or not ONLY.search(t)}
 
 
@@ -134,6 +141,10 @@ def reply(kb,ask,values=None,sessions=(),*,trips=None,limits=None,spoken=False,n
     """Plain-language comparison. values: latest fresh telemetry ({} when not connected); sessions: the session log."""
     values=values or {};now=time.time() if now is None else now
     done=contracts(sessions);best=done[0] if done else None
+    if ask.get('plan'):
+        from .run_plan import session
+        planned=session(kb,values,done if ask['contracts'] else [],ask['minutes'],scu=ask['scu'],trips=trips,spoken=spoken,now=now)
+        if planned:return planned
     run,why=trade(kb,values,now,trips) if ask['trade'] else (None,'')
     patch,recorded=ledger(kb)
     if not done and run is None and not recorded:

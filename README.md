@@ -4,7 +4,7 @@ A personal, local-first desktop companion for Star Citizen on Windows. Formerly 
 that, SC Co-Pilot). Unofficial fan project, not affiliated with or endorsed by Cloud Imperium Games. Nexus's own code is MIT licensed ([`LICENSE`](LICENSE); the Star Citizen SDK parts keep CIG's terms).
 Third-party licences and the open items before a public release: [`docs/THIRD-PARTY-LICENCES.md`](docs/THIRD-PARTY-LICENCES.md).
 
-> **Status: preview 0.9.15, unsigned, not a stable release.** CI builds and tests the app on Windows. No live game,
+> **Status: preview 0.9.16, unsigned, not a stable release.** CI builds and tests the app on Windows. No live game,
 > local AI, audio or GPU hardware acceptance, independent security audit, or signed release is claimed.
 > See [Personal-only release review](docs/PERSONAL-RELEASE-REVIEW.md) and [Release gates](docs/RELEASE-GATES.md).
 
@@ -51,6 +51,10 @@ for conversation (no paid AI API), and deterministic offline advisors that work 
 - **Ask for a trade run:** say or type "best run from here with 96 SCU" (or "best trade route from Area18 with 96 SCU and 200k").
   Nexus answers from the UEX prices it has already saved, starting with buys at your location, and says how old the prices
   are. No cargo size uses your ship's hold; no budget uses your balance. Nothing is fetched. Tested with sample data only.
+- **One plan for the session:** ask "plan my next two hours" or "plan a cargo run with refuel stops". Nexus orders the best saved
+  trade runs near you, refuel stops when your quantum fuel needs them, and your best past contract into one timed plan.
+  `/run-plan` does the same with the contracts you have open (place, pay, minutes, cargo). It uses your saved legs and learned
+  trips first and marks every travel time or fuel figure it had to guess. Not tested in the live game.
 - **Missions or trade:** ask "should I run missions or trade?" or "what pays best for the next hour?". Nexus compares the pay
   and time of contracts you finished with the best saved trade run from here. Past results only, not available contracts.
 - **Best ship for a job:** "best fighter", "fastest ship", "best solo mining ship". Ranked by one number from the ship records,
@@ -134,7 +138,7 @@ for conversation (no paid AI API), and deterministic offline advisors that work 
   memory, a real chat answer, the knowledge database, Windows speech (and Whisper, if set), the game telemetry port,
   frames and action list. Each check shows pass, warn, fail or skip with its time, fills the play-test steps the code
   can settle, and saves a scrubbed report to share (also copied to your Desktop).
-- **Check answers:** Diagnostics > Check answers puts 43 common questions with known good answers through Nexus. First it
+- **Check answers:** Diagnostics > Check answers puts 49 common questions with known good answers through Nexus. First it
   checks, without the AI model, that typed and spoken wordings reach the right records and that those hold the answer. Then
   your own Ollama model answers about 25 of them and each reply is graded: right answer, answer first, in-universe, no ship
   that was not in its records. A pass covers these questions only. Your chat history is not read or changed.

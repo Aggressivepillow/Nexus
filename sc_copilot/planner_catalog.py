@@ -137,6 +137,7 @@ ENTRIES = (
     Entry('Clear historical market observations', '/market-history-clear', '', 'Trading & procurement', 'Changes local records'),
     Entry('Trade from my current location', '/trade-here', 'exact patch | 100 | balance | 0 | 120', 'Trading & procurement', 'Local advisor'),
     Entry('Trade loop from my location for my cargo and quantum fuel', '/trade-loop', 'exact patch | ship | balance | 0 | 120 | live | 10', 'Trading & procurement', 'Local advisor'),
+    Entry('One plan for contracts, trade runs, travel and refuel stops', '/run-plan', '120 | Lorville | 96 | 200000 | 72 | Delivery @ Lorville > Area18, 45000, 10, 16; Bounty @ Everus Harbor, 30000, 20', 'Trading & procurement', 'Local advisor'),
     Entry('Cached cross-commodity trade shortlist', '/cached-trade-shortlist', 'exact patch | 100 | 100000 | 500 | 120', 'Trading & procurement', 'Local advisor'),
     Entry('Cached trade spread', '/cached-spread', 'Gold | exact patch | 10 | 100000 | 500', 'Trading & procurement', 'Local advisor'),
     Entry('Market cache status', '/market-cache-status', '', 'Trading & procurement', 'Local advisor'),

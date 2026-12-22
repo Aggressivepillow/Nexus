@@ -235,8 +235,8 @@ speech engines; not yet run on your PC.
 
 ## Check answers
 
-**Diagnostics > Check answers** asks Nexus 43 common questions with known good answers (starter ships, ship facts, prices,
-best parts, missions or trade, refuel and clinic stops, events, base building, lore, how things work, staying hidden).
+**Diagnostics > Check answers** asks Nexus 49 common questions with known good answers (starter ships, ship facts, prices,
+best parts, missions or trade, refuel and clinic stops, shops, organizations, events, base building, lore, how things work, staying hidden).
 
 1. **Records and routing, no AI model.** Every wording, typed and spoken, must be acted on, reach the same place, and hand
    the model records that hold the right answer. Takes under a minute.
@@ -943,6 +943,32 @@ For a trip, ask **where can I refuel between Hurston and microTech** or **any ga
 names stops around both ends, and the jump gateway station when the trip crosses systems. `/route Lorville | Orison`
 lists the same stops. When fuel is low, Nexus's own heads-up now names stops near you.
 
+## One plan for contracts, trade runs and refuel stops
+
+Ask **plan my next two hours**, **plan my evening** or **plan a cargo run with refuel stops**, typed or by voice. The plan
+starts where telemetry says you are and uses your ship's cargo space, balance and quantum fuel. It picks trade runs from the
+saved UEX prices, adds a refuel stop only when you would drop under the 20% reserve, and fills the rest of the time with the
+contract that paid you best per hour before. "Plan my evening" plans two hours. Nexus does not know where a past contract
+was, so contracts come after the trade runs and use the time you usually track for them.
+
+To plan contracts you have open, give their places and pay:
+
+```
+/run-plan 120 | Lorville | 96 | 200000 | 72 | Boxes @ Lorville > Area18, 45000, 10, 16; Bounty @ Everus Harbor, 30000, 20
+```
+
+The fields are minutes, start, cargo SCU, budget, quantum fuel, and up to four contracts separated by `;` (or `none`). A
+contract is `Name @ Place, pay, work minutes`, or `Name @ Pickup > Dropoff, pay, work minutes, SCU` with an optional deadline
+in minutes from now. Pay is what you keep after entry costs. Two optional last fields set fuel and minutes per jump.
+
+- Your `/fuel-edge-set` legs and `/leg-set` times come first, then learned trips and ship estimates. Anything else is
+  counted in jumps from location names (10% fuel and 8 minutes each unless you say otherwise) and marked as guessed.
+- Fuel is in percent and saved legs are read the same way. If you save legs in another unit, give fuel and tank size in that
+  unit, for example `127/200`. The spoken plan always reads saved legs as percent.
+- Contracts and trade cargo share the hold. One trade cargo is carried at a time and contract pay is not spent on cargo.
+- Loading takes 5 minutes per stop and refueling 5 minutes unless you saved a time with `/refuel-set`. Fuel and repair costs
+  and the trip back are not included. Not tested in the live game; check prices, stock and fuel before you go.
+
 ## Missions or trade: what pays you best
 
 Ask **should I run missions or trade?**, **what pays best for the next hour?** or **which contract pays the most**, typed
@@ -973,14 +999,28 @@ not in the game.
 
 ## Clinics, refineries and other station services
 
-Ask **nearest clinic**, **where can I refine ore?**, **refineries in Stanton**, **where can I restock missiles?** or
-**where can I buy ship components near Lorville?** Without a place, Nexus uses your location from game telemetry. It lists
+Ask **nearest clinic**, **where can I refine ore?**, **refineries in Stanton**, or **where can I restock missiles?** Without a place, Nexus uses your location from game telemetry. It lists
 stations whose saved Wiki description names the service, nearest planet first, because the records have no distances.
 Cities such as Area18 have no service list in those records.
 
 **Nearest repair station**, **where can I get my ship repaired?** or **distance to repair stations around me** (0.9.9) names
 the likely nearest stops the same way. The records say where ships can refuel, not where they can be repaired, and the answer
 says so. Star Citizen's telemetry gives your planet and place by name but no coordinates, so exact distances are not available.
+
+## Shops
+
+Ask **where can I buy armor?**, **who sells ship weapons in Pyro?**, **cheapest heavy armor** or **what can I buy at Area18?**
+Nexus counts the items each shop is reported to sell and names the shop with the widest choice, others per system, and the
+price range. The shops come from the UEX community price reports inside the downloaded item records, so a shop nobody reported
+is missing, and the reply gives the patch and date of the reports. Nexus does not know which shop is closest to you: name a
+place or system instead. Tested on real Alpha 4.10.3 records, not at the shops themselves.
+
+## Organizations
+
+Ask **how do I join an org?**, **how do I make an org?**, **how many orgs can I join?** or **what are guild halls?** The answers
+are short summaries of RSI's help page, the Star Citizen Wiki and a community guide, read on 22 December 2026. Nexus has no list
+of player orgs and cannot see yours. **What gangs are in Pyro?** and **what factions are there?** list the groups named in the
+downloaded Galactapedia, which does not cover every group. The names of your own saved orgs stay under `/orgs`.
 
 ## Insurance claims
 

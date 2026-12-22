@@ -5,12 +5,16 @@ conversations. [`CLAUDE.md`](../CLAUDE.md) holds the rules; this file holds the 
 
 ## Where things stand
 
-- **0.9.16** (branch claude/voice-emotion, owner request: the hull warning sounded flat). Each spoken line has a mood
+- **One session plan (F040 to F042, F044; branch claude/run-plan, version set by the next release).** `run_plan.py`: `/run-plan` and "plan my next two hours"
+  (`work_ask.parse` adds `plan`, then `run_plan.session`) search one route over entered contracts, saved trade runs and refuel stops, with
+  shared cargo, budget, time and a 20% fuel reserve. Unmeasured legs are jump counts from names (8 min, 10% each) and are
+  marked as guessed. Open: live check of travel times and fuel per jump against a real session; tests use fixtures only.
+- **0.9.16** (PRs #84 and #85; owner request: the hull warning sounded flat). Each spoken line has a mood
   (`voice_mood.py`, `Window.speak(mood=)`); `kokoro_mood.py` adds pitch and effort inputs to the Kokoro ONNX in memory.
   Warnings and jokes play from `voice_clips.zip` (`voice_clips.py`, recorded by `scripts/record_voice_clips.py`); the
   owner picked this "new voice" from samples. Open: a live voice closer to it (send a sample before changing the default).
   Not yet heard on the owner's PC or in game.
-- **0.9.15** (branch claude/ollama-notice). `stop_talking.py`: while Nexus speaks in always-listening co-pilot mode, a second microphone stream
+- **0.9.15** (PRs #82 and #83, Windows build 50960500911, not yet confirmed installed). `stop_talking.py`: while Nexus speaks in always-listening co-pilot mode, a second microphone stream
   looks only for "stop talking" and similar (`Window.stop_tick`, setting `voice_stop`); it calls `interrupt_voice_reply`, so later warnings and a pending
   action are untouched. It shares the Whisper model through `Transcriber.lock`. `ollama_watch.py`: banner, one spoken line and a **Start Ollama** button when
   Ollama does not answer; `start()` runs only from that button. Tested with fakes only.
@@ -130,8 +134,9 @@ with `GGML_VK_VISIBLE_DEVICES`. Settings > Hardware has the "AI on its own GPU" 
     history. On the real 4.10.3 records 13 of the first 41 questions came out right before the fixes and all 41 after; two stealth questions came with PR #80. **Part 2 has not run on
     the owner's PC**: ask for the `Nexus-answer-check-*.json` file and fix what it finds. When an answer is wrong in play, add a
     `Case` first. New sources in `core.answer`: `ship_facts` (named ship), `part_pick` (best part, no model), `field_notes`
-    (how-to notes from guides up to 4.10, recheck after patches), `evidence.trim` (drops unrelated hits). Known gaps: no shop
-    list for "where can I buy armor", and nothing on orgs.
+    (how-to notes from guides up to 4.10, recheck after patches), `evidence.trim` (drops unrelated hits). Shops
+    ("where can I buy armor?", `shop_ask.py`) and organizations (`org_ask.py`) were added 2026-12-22, also without the model.
+    The org texts carry a read date and need a recheck when in-ship org tools arrive (planned for release 1.0).
 
 - Check new Operations search, seat event summary and larger text on the upper monitor in 0.9.2.
 
@@ -290,7 +295,8 @@ with `GGML_VK_VISIBLE_DEVICES`. Settings > Hardware has the "AI on its own GPU" 
    to how signatures work (only that disabled ships now drop EM to zero). No detection distance: the only formula found is from
    2024. Readings that would confirm it, Sabre Raven, HUD signature numbers shown:
    (a) IR/EM/CS sitting still with everything on, against 3,774 / 12,595 / up to 7,528;
-   (b) EM with weapons off, then shields off too; (c) all three before and after stealth master mode;
+   (b) EM with weapons off, then shields off too; (c) all three before and after stealth master mode, set by hand if
+   the ship has it: the owner's 0.9.14 action list (Apollo Medivac) has no `v_master_mode_set_stealth`, and "stealth power" says so;
    (d) CS seen by another ship from the nose, side and top (expected 1,882 / 5,495 / 7,528; which axis is which is inferred);
    (e) IR at rest and at full throttle. If (c) or (e) show a clear effect, add it to `ACTION`.
 6. Known gap: alert speech is held back while the wake listener is armed, so co-pilot mode speaks ordinary alerts rarely.
@@ -383,3 +389,4 @@ with `GGML_VK_VISIBLE_DEVICES`. Settings > Hardware has the "AI on its own GPU" 
 | 83 | Ship-state questions answered from live telemetry; a question can never set off an action |
 | 84 | Interface and animation polish: gliding displays, compact header with a state mark, live display in glance view |
 | 91 | Safe saving for key bindings, sticks, pronunciations, patch day, sync presets and StarStrings settings |
+| 89 | One session plan: contracts, trade runs, travel time and refuel stops |
