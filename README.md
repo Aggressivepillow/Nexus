@@ -147,6 +147,8 @@ for conversation (no paid AI API), and deterministic offline advisors that work 
   memory, a real chat answer, the knowledge database, Windows speech (and Whisper, if set), the game telemetry port,
   frames and action list. Each check shows pass, warn, fail or skip with its time, fills the play-test steps the code
   can settle, and saves a scrubbed report to share (also copied to your Desktop).
+- **In your own words:** when no fixed wording fits, your local model picks which of Nexus's read-only lookups you mean, and follow-ups such as
+  "and what about the Taurus?" repeat the last question with the new name (`understand.py`). It never picks a game action.
 - **Check answers:** Diagnostics > Check answers puts 50 common questions with known good answers through Nexus. First it
   checks, without the AI model, that typed and spoken wordings reach the right records and that those hold the answer. Then
   your own Ollama model answers about 25 of them and each reply is graded: right answer, answer first, in-universe, no ship

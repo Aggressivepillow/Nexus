@@ -203,6 +203,21 @@ class ModelRunTests(Base):
     def test_cancel(self):
         cancel=threading.Event();cancel.set()
         self.assertEqual(ac.check_model(self.kb.path,'any',cancel=cancel),[]);self.assertEqual(ac.check_sources(self.kb.path,cancel=cancel),[])
+    def test_new_wordings(self):
+        picks={'juice':{'use':'my_ship','details':{'about':'fuel'}},'how rich':{'use':'refuel'}}
+        class Picker(ac.Listener):
+            def _chat(self,messages,cancel=None,progress=None,on_text=None):
+                super()._chat(messages);return next((json.dumps(v) for k,v in picks.items() if k in messages[1]['content']),'no idea')
+        seen=[];rows={r['id']:r for r in ac.check_sayings(self.kb.path,'any',provider=Picker('any','light',False),progress=seen.append)}
+        self.assertEqual(len(rows),len(ac.SAYINGS));self.assertEqual(len(seen),len(rows))
+        self.assertEqual((rows['say-fuel']['status'],rows['follow-ship']['status']),(ac.GOOD,ac.GOOD))
+        self.assertIn('Taken for "where can I refuel", expected "what is my balance"',rows['say-rich']['problems'][0]);self.assertIn('Not understood',rows['say-wanted']['problems'][0])
+        self.assertIn('New wordings your AI model understood: ',ac.summary(list(rows.values())))
+        cancel=threading.Event();cancel.set();self.assertEqual(ac.check_sayings(self.kb.path,'any',cancel=cancel),[])
+    def test_a_common_question_taken_for_another_is_wrong(self):
+        with patch('sc_copilot.understand.resolve',return_value=('where can I refuel',True)):
+            row=ac.check_model(self.kb.path,'any',provider=self.Model('x'),cases=[self.case('c2-cargo')])[0]
+        self.assertEqual(row['status'],ac.BAD);self.assertIn('Was understood as "where can I refuel"',row['problems'][0])
     def test_report_is_scrubbed(self):
         rows=[ac.result(self.case('c2-cargo'),'model',ac.BAD,['x'],'q','Saved in C:\\Users\\Somebody\\kb for Zephyrine.')]
         body=ac.render(ac.report(rows,model='m',secrets=('Zephyrine',)),('Zephyrine',))

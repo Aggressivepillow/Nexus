@@ -8,7 +8,9 @@ def work(path,model,data_dir,progress,cancel,desktop=None,callsign=''):
     results=answer_check.check_sources(path,progress=progress,cancel=cancel)
     if not cancel.is_set():
         progress('Records done. Now asking your AI model, one question at a time. Press Check answers again to stop.')
-        results+=answer_check.check_model(path,model,progress=progress,cancel=cancel)
+        asked=answer_check.check_model(path,model,progress=progress,cancel=cancel);results+=asked
+        # With no answer from Ollama every wording would count as not understood.
+        if not cancel.is_set() and any(r['status']!=answer_check.SKIP for r in asked):results+=answer_check.check_sayings(path,model,progress=progress,cancel=cancel)
     text=('Stopped early.\n' if cancel.is_set() else '')+answer_check.summary(results)
     secrets=bug_report.known_secrets()+((callsign,) if len(callsign)>=3 else ())
     try:
