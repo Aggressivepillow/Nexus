@@ -130,6 +130,8 @@ class Window(QWidget):
         self.session_memory=SessionMemory();self.clarify_words=None;self.voice_lines_state=None   # conversation layer: session only, in memory
         from .long_memory import LongMemory
         self.session_memory.lasting=LongMemory(DATA/'memory.json')   # what the player wants kept between sessions; private mode keeps none (see below)
+        from .money_log import Keeper
+        self.money=self.session_memory.money=Keeper(DATA/'money_log.json',kb=self.kb)   # wallet changes and what the player says about them; fed by reactions_qt
         self.self_test_worker=None;self.whisper_worker=None;self.whisper_cancel=None;self.knowledge_worker=None;self.knowledge_cancel=None
         self.action_bindings=load_bindings()
         self.live_timer=QTimer(self);self.live_timer.setInterval(1000);self.live_timer.timeout.connect(self.refresh_live_status)
@@ -610,6 +612,7 @@ class Window(QWidget):
         form.addRow(heading('Privacy'))
         self.private_conversation=Switch('Private mode (no history or retrieval)');self.private_conversation.setChecked(profile.get('private')=='on');form.addRow(self.private_conversation)
         self.memory_button=QPushButton('What Nexus remembers');self.memory_button.setToolTip('See, change or delete what Nexus keeps between sessions. It stays on this PC.');self.memory_button.clicked.connect(self.show_memory);form.addRow(self.memory_button)
+        self.money_button=QPushButton('Money log');self.money_button.setToolTip('Every wallet change Nexus saw, and the trades and rewards you told it about. It stays on this PC.');self.money_button.clicked.connect(self.show_money);form.addRow(self.money_button)
         form=advanced_form
         form.addRow(heading('Search and resource protection'))
         self.advanced_preferences={}
@@ -766,7 +769,8 @@ class Window(QWidget):
         self.inference_tracking.toggled.connect(self.inference_session.configure)
         self.private_conversation.toggled.connect(self.update_inference_privacy)
         self.private_conversation.toggled.connect(lambda enabled: self.session_memory.forget() if enabled else None)
-        self.reputation.private=self.session_memory.lasting.private=self.private_conversation.isChecked()
+        self.reputation.private=self.session_memory.lasting.private=self.money.log.private=self.private_conversation.isChecked()
+        self.private_conversation.toggled.connect(lambda enabled: setattr(self.money.log,'private',bool(enabled)))
         self.private_conversation.toggled.connect(lambda enabled: setattr(self.session_memory.lasting,'private',bool(enabled)))
         self.private_conversation.toggled.connect(lambda enabled: setattr(self.reputation,'private',bool(enabled)))
         self.private_conversation.toggled.connect(lambda enabled: self.mission_ledger.privacy_on() if enabled else None)
@@ -1657,6 +1661,10 @@ class Window(QWidget):
         from .long_memory_qt import MemoryDialog
         MemoryDialog(self.session_memory.lasting,self).exec()
 
+    def show_money(self):
+        from .money_log_qt import MoneyDialog
+        MoneyDialog(self.money,self).exec()
+
     def own_pack_label(self):
         return f"{self.character['name']}: your own character" if self.character else 'Your own character (write a name, backstory and attitude)'
 
@@ -1942,7 +1950,11 @@ class Window(QWidget):
             from . import base_plan,event_calendar,org_play,player_market
             if routed[0]=='deal' and self.private_conversation.isChecked():return 'reply','Private mode is on, so I did not save that deal.'
             module={'events':event_calendar,'org':org_play,'base':base_plan}.get(routed[0],player_market)
-            try:return 'reply',module.reply(self.kb,routed[1],values if fresh else {},spoken=origin=='voice')
+            try:
+                told=module.reply(self.kb,routed[1],values if fresh else {},spoken=origin=='voice')
+                if routed[0]=='deal':
+                    deal=routed[1][1];self.money.state(deal['side'],(f"{deal['quantity']} " if deal['quantity']>1 else '')+deal['item'],deal['total'])
+                return 'reply',told
             except (sqlite3.Error,OSError,ValueError,TypeError) as exc:return 'reply',f'I could not read or save your records ({type(exc).__name__}).'
         if routed is not None and routed[0]=='refuel':
             import sqlite3
@@ -2130,13 +2142,16 @@ class Window(QWidget):
         if reply is not None:return self.voice_lines().wrap(reply,'note'),None
         reply=self.banter_command(text)
         if reply is not None:self.light_line=reply;return reply,None
+        reply=self.money.command(text,spoken=origin=='voice',ask=self.session_memory.ask)
+        if reply is not None:return self.voice_lines().wrap(reply,'note'),None
         before=dict(self.session_memory.ranks)
         result=handle(self.session_memory,text,kb=self.kb,catalog=self.action_catalog,words=self.conversation_words(),
                       voice=self.voice_lines(),private=self.private_conversation.isChecked(),profile_ship=preferences(self.kb).get('ship') or None,spoken=origin=='voice')
         self.remember_ranks(before)
         if result is None:return None,None
         kind,value=result
-        if kind=='reply':return value,None
+        if kind=='reply':return value+self.money.bought(text,spoken=origin=='voice'),None
+        if kind=='money':return self.voice_lines().wrap(self.money.reply(*value),'note'),None
         if kind=='redo':return None,value
         if kind=='actions':return self.send_chain(value,origin),None
         if kind=='power':return self.run_power_plan(value,origin),None
@@ -2154,6 +2169,7 @@ class Window(QWidget):
             return f'Added the {value} to your saved hangar. Set its location with /hangar when you know it.',None
         if kind=='finished':
             title,payout=value
+            if payout:self.money.state('contract',title,payout)
             if not self.session_tracker.report(title,payout):return self.voice_lines().wrap('That\'s a lot of contracts for one session; I can\'t log more.','note'),None
             return self.voice_lines().wrap(f'Logged the {title} as finished'+(f' for {payout:,} aUEC' if payout else '')
                                            +'. That\'s your word; I only see the contract you track.','note'),None
@@ -5132,7 +5148,7 @@ class Window(QWidget):
             self.voice_status.setText('Stop telemetry monitoring before clearing memory.');return
         if self.worker is not None or self.voice_worker is not None or self.capturing() or self.reminder_worker is not None:
             self.voice_status.setText('Finish active operations before clearing memory.');return
-        if QMessageBox.question(self,"Clear memory?","Delete local conversations, player preferences, everything Nexus remembers between sessions, saved gameplay context presets, operational lessons, in-memory monitoring debrief and voice training results, wake test statistics, ambient baseline, selected vocabulary and saved voice profiles? Hangar, inventory, saved ship HUD history and separately recorded telemetry history are retained. Existing backups are unaffected.") != QMessageBox.StandardButton.Yes:return
+        if QMessageBox.question(self,"Clear memory?","Delete local conversations, player preferences, everything Nexus remembers between sessions, saved gameplay context presets, operational lessons, in-memory monitoring debrief and voice training results, wake test statistics, ambient baseline, selected vocabulary and saved voice profiles? Hangar, inventory, the money log (Settings > Memory > Money log deletes it), saved ship HUD history and separately recorded telemetry history are retained. Existing backups are unaffected.") != QMessageBox.StandardButton.Yes:return
         if self.live_worker is not None or self.worker is not None or self.voice_worker is not None or self.capturing() or self.reminder_worker is not None:
             self.voice_status.setText('Operation started during confirmation; memory unchanged.');return
         from .memory_state import clear_personal
@@ -5295,6 +5311,7 @@ class Window(QWidget):
             self.closing=True
             self.save_window_placement()
             self.finish_game_session(self.session_tracker.end(),speak=False)   # Save the session in progress on exit.
+            self.money.close()
             self.stop_timer.stop();self.stop_listener.close()
             self.awards.stop()
             if getattr(self,'flight_watch',None) is not None:self.flight_watch.close()

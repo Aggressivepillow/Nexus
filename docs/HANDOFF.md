@@ -5,6 +5,8 @@ conversations. [`CLAUDE.md`](../CLAUDE.md) holds the rules; this file holds the 
 
 ## Where things stand
 
+- **0.9.21** is the build with PRs #103 (Settings restyle), #104 (your own crew), #105 (main menu, chat and the other pages) and #106 (money log). Not seen
+  on Windows by hand or tried in the game.
 - **Settings restyle (owner request 2026-12-22, branch claude/settings-restyle, no version bump).** The owner wants the interface to look more like Wingman AI
   V3. Settings is now a side menu with search, one subject per page and cards (`settings_qt.py`); original design in Nexus's own colours, nothing taken from
   Wingman. The old General page became Character, Memory and Display, and Voice became Voice, Listening and Alerts. The readout tiles fold away on that tab (`Window.fold_glance`).
@@ -14,7 +16,7 @@ conversations. [`CLAUDE.md`](../CLAUDE.md) holds the rules; this file holds the 
   (`settings_qt.Rail`; `Window.tabs` is still the `ClickTabWidget`, its bar is hidden). Operations, Diagnostics, Knowledge, Planner, Dashboards and Voice Training use the same cards
   (`card_page`, `CardColumn`) and switches. The chat draws message cards behind plain text (`chat_qt.ChatLog`; who spoke is the block's user state). The
   living mark moves beside the buttons in glance view (`Window.move_brand`). **Motion** moved from the top row to Settings > Display. Not yet seen on Windows or beside the game.
-- **0.9.20** is the build with PR #101 (corrected answers from the owner's first answer check, which ran on 0.9.19). The check has to be run again on the
+- **0.9.20** (PR #102, Windows build 51113842267, link sent 2026-12-22) has PR #101 (corrected answers from the owner's first answer check, which ran on 0.9.19). The check has to be run again on the
   owner's own model to confirm them.
   Also: a kill callout went unsaid when the kill sound took over 3 seconds to start, since it was stamped before the sound.
 - **0.9.19** (PR #100, Windows build 51065314211, installed 2026-12-22) has PR #99 (traffic controller Marlow, real pauses in speech). The owner heard samples of both voices and
@@ -184,6 +186,11 @@ with `GGML_VK_VISIBLE_DEVICES`. Settings > Hardware has the "AI on its own GPU" 
 
 ## Open work
 
+- **Money log (owner request 2026-12-22, branch claude/money-log, no version bump, not live-tested).** `money_log.py`: `Keeper` gets telemetry and live-log events from
+  `ReactionFeed.tick` (also with reactions off) and the player's words from `Window.conversation_command`. Telemetry has only the balance and the tracked contract, so
+  goods, quantity, shop and payer are never seen. `matching` ties words to a wallet change (3%, 10 minutes, either order). `SessionMemory.money` lets `wake_command`
+  judge speech without side effects (`hears`). It replaces nothing: `session_log` keeps its totals, `player_market` its deals (spoken ones go to both).
+  Live check: whether the balance moves in one step per sale, whether a loading screen shows a false balance, and the contract and fine messages.
 - **Displays that follow the situation (owner request 2026-12-21, 0.9.14, branch claude/adaptive-displays, not live-tested).**
   `situations.py`: scenes on top of `live_displays.activity` (landing, landed, hangar, ground), `Follower` (instant for danger
   and quantum, 8 s hold after combat, otherwise 1 s), tiles per scene, spoken view names ("view", never "mode": those are game
@@ -475,4 +482,8 @@ with `GGML_VK_VISIBLE_DEVICES`. Settings > Hardware has the "AI on its own GPU" 
 | 98 | 0.9.18 release with PRs #95 to #97, and test windows freed after each test |
 | 100 | 0.9.19 release |
 | 101 | Corrected answers from the first answer check on the owner's PC, and more records in each prompt |
-| claude/own-crew | Your own crew: members with a name, voice and job, called by name or job |
+| 106 | Money log: every wallet change kept between sessions, and what the player says it was for |
+| 104 | Your own crew: members with a name, voice and job, called by name or job |
+| 102 | 0.9.20 release, and kill callouts said even when their sound starts slowly |
+| 103 | Settings rebuilt with a side menu, search, cards and switches |
+| 105 | Main menu on the left, message cards in the chat, and matching cards on every page |

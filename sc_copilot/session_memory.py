@@ -24,8 +24,8 @@ CONTRACT=re.compile(r"^i(?: have|'ve| just)? (?:taken|took|accepted|grabbed|pick
 # "I just finished the bounty contract for 25k": kept in the game session log as the player's word (session_log.Tracker.report).
 FINISHED=re.compile(r"^i(?:'ve| have)?(?: just)? (?:finished|completed|turned in|handed in|wrapped up|done) (?:the |a |an |my |that |this |another |one )?"
                     r"(?P<what>[a-z0-9][a-z0-9 .'\-]{0,50}?)?\s*(?P<kind>contract|mission|job|bounty|delivery|haul)s?"
-                    r"(?:,? (?:and )?(?:got paid|got|it paid|that paid|paid|for|worth|made) (?P<price>\d[\d,]*(?:\.\d+)?\s*(?:k|thousand)?)(?: auec| uec| credits)?)?$")
-PURCHASE=re.compile(r"^i (?:just )?(?:bought|purchased|picked up) (?:an? |the |my )?(?P<item>[a-z0-9][a-z0-9 .'\-]{1,60}?)(?: for (?P<price>\d[\d,]*(?:\.\d+)?\s*k?)(?: auec| uec| credits)?)?$")
+                    r"(?:,? (?:and )?(?:got paid|got|it paid|that paid|paid|for|worth|made) (?P<price>\d[\d,]*(?:\.\d+)?\s*(?:k|thousand|m|mil|million)?)(?: auec| uec| credits)?)?$")
+PURCHASE=re.compile(r"^i (?:just )?(?:bought|purchased|picked up) (?:an? |the |my )?(?P<item>[a-z0-9][a-z0-9 .'\-]{1,60}?)(?: for (?P<price>\d[\d,]*(?:\.\d+)?\s*(?:k|thousand|m|mil|million)?)(?: auec| uec| credits)?)?$")
 RANK=re.compile(r"^i(?:'m| am)(?: still| now)? (?:a |an )?(?P<rank>"+'|'.join(RANKS)+r")(?: (?:with|at|for|in) (?P<org>[a-z0-9][a-z0-9 .'\-]{1,40}))?$")
 SHIP=re.compile(r"^i(?:'m| am) (?:flying|hauling in|hauling with|in|using|taking) (?:an? |the |my )(?P<ship>[a-z0-9][a-z0-9 .'\-]{1,40})$")
 FLEET=re.compile(r"^(?:(?:please )?(?:add|put) (?:an? |the |my )?(?P<a>[a-z0-9][a-z0-9 .'\-]{1,40}?) (?:to|in|into) my (?:fleet|hangar)"
@@ -49,9 +49,9 @@ def clean(text):
 def price(raw):
     if not raw:return None
     raw=raw.replace(',','').strip()
-    if raw.endswith('thousand'):raw=raw[:-8].strip()+'k'
-    try:value=float(raw[:-1].strip())*1000 if raw.endswith('k') else float(raw)
-    except ValueError:return None
+    match=re.fullmatch(r'(\d+(?:\.\d+)?)\s*(k|thousand|m|mil|million)?',raw)
+    if match is None:return None
+    value=float(match[1])*{'k':1e3,'t':1e3,'m':1e6}.get((match[2] or '')[:1],1)
     return int(value) if 0<value<10**10 else None
 
 
@@ -71,8 +71,9 @@ class SessionMemory:
     ship:str|None=None
     goal:str|None=None
     misheard:int=0
-    pending:tuple|None=None                      # ('clarify'|'fleet'|'slot'|'power'|'remember'|'forget_all', value, created)
+    pending:tuple|None=None                      # ('clarify'|'fleet'|'slot'|'power'|'remember'|'forget_all'|'money', value, created)
     lasting:object=None                          # long_memory.LongMemory: what is kept between sessions
+    money:object=None                            # money_log.Keeper: wallet changes and what the player says about them
 
     # Pending one-turn questions ------------------------------------------------------------------------------
     def ask(self,kind,value):self.pending=(kind,value,self.clock())
