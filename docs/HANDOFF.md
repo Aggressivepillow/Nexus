@@ -278,7 +278,8 @@ with `GGML_VK_VISIBLE_DEVICES`. Settings > Hardware has the "AI on its own GPU" 
    to how signatures work (only that disabled ships now drop EM to zero). No detection distance: the only formula found is from
    2024. Readings that would confirm it, Sabre Raven, HUD signature numbers shown:
    (a) IR/EM/CS sitting still with everything on, against 3,774 / 12,595 / up to 7,528;
-   (b) EM with weapons off, then shields off too; (c) all three before and after stealth master mode;
+   (b) EM with weapons off, then shields off too; (c) all three before and after stealth master mode, set by hand if
+   the ship has it: the owner's 0.9.14 action list (Apollo Medivac) has no `v_master_mode_set_stealth`, and "stealth power" says so;
    (d) CS seen by another ship from the nose, side and top (expected 1,882 / 5,495 / 7,528; which axis is which is inferred);
    (e) IR at rest and at full throttle. If (c) or (e) show a clear effect, add it to `ACTION`.
 6. Known gap: alert speech is held back while the wake listener is armed, so co-pilot mode speaks ordinary alerts rarely.
