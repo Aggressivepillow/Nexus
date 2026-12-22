@@ -28,6 +28,9 @@ def ask_patterns(words):
             re.compile(r"^"+words+r"(?: "+STOP+r")? (?:near|close to|around|in|at|by)\b"))
 
 
+EXAMPLE={'repair':'where can I repair near Hurston','refinery':'nearest refinery to Hurston'}
+
+
 ASK={name:ask_patterns(words) for name,(words,_,_) in SERVICES.items()}
 
 
@@ -58,7 +61,7 @@ def reply(kb,ask,values=None,*,spoken=False):
     else:
         live=(values or {}).get('location_names')
         if not (isinstance(live,tuple) and live and all(isinstance(n,str) and n.strip() for n in live)):
-            return 'I do not know where you are yet. Connect game telemetry, or name a place, for example: nearest clinic to Hurston.'
+            return 'I do not know where you are yet. Connect game telemetry, or name a place, for example: '+EXAMPLE.get(ask['service'],'nearest clinic to Hurston')+'.'
         names=[n.strip() for n in live][:8]
     where=names[-1] if ask.get('place') is None or len(names)>1 else names[0].title()
     tier,same=near(rows,places,names)

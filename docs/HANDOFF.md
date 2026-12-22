@@ -5,6 +5,8 @@ conversations. [`CLAUDE.md`](../CLAUDE.md) holds the rules; this file holds the 
 
 ## Where things stand
 
+- **0.9.14** (PR #79) is the build with PRs #78 (security and reliability), #79 (displays that follow the situation), #80 (stealth answers)
+  and #81 (answer check). None of it is live-tested.
 - **Security and reliability review** (branch claude/security-reliability, no version bump, ships with the next build). Fixed:
   damaged or locked files overwritten with defaults, reminders lost on a failed save, a removed operation or refinery job
   cancelling another reminder, telemetry ending silently after 4 hours or one bad frame, "Confirmation received." when nothing
@@ -89,6 +91,14 @@ with `GGML_VK_VISIBLE_DEVICES`. Settings > Hardware has the "AI on its own GPU" 
   actions). `motion_qt.Fade` cross-fades. `LiveState.follower` feeds both the glance tiles and the panel. The banner always
   watches shields, hull and fuel, whatever the tiles show. Live check: P51, whether "hangar" appears in the location names,
   whether `is_landed` is sent, and the frame-rate cost. A wider UI redesign waits until functionality works (owner, 2026-12-21).
+000. **Answer check (owner request 2026-12-21).** `answer_check.py` holds `CASES`, common questions with known good answers. Part 1
+    (`check_sources`, no model, also in CI on made-up records in `test_answer_check.py`) checks spoken acceptance, routing and the
+    records in the prompt; part 2 (`check_model`) grades the owner's model. `Quiet` keeps the player's rows read-only and hides
+    history. On the real 4.10.3 records 13 of the first 41 questions came out right before the fixes and all 41 after; two stealth questions came with PR #80. **Part 2 has not run on
+    the owner's PC**: ask for the `Nexus-answer-check-*.json` file and fix what it finds. When an answer is wrong in play, add a
+    `Case` first. New sources in `core.answer`: `ship_facts` (named ship), `part_pick` (best part, no model), `field_notes`
+    (how-to notes from guides up to 4.10, recheck after patches), `evidence.trim` (drops unrelated hits). Known gaps: no shop
+    list for "where can I buy armor", and nothing on orgs.
 
 - Check new Operations search, seat event summary and larger text on the upper monitor in 0.9.2.
 
@@ -241,7 +251,15 @@ with `GGML_VK_VISIBLE_DEVICES`. Settings > Hardware has the "AI on its own GPU" 
    dir. `ask_telemetry_passphrase` loads it automatically when present and valid; a Forget button clears it.
    CLAUDE.md and THREAT-MODEL.md updated to record the owner decision (reverses "memory only"). Scrubbing in reports
    unchanged. Unit tests in `tests/test_passphrase_store.py`.
-5. **Stealth / signature advice** was deferred until 5.0 shipped; revisit it against the live 5.0 data.
+5. **Stealth / signature advice (owner request 2026-12-21, not yet live-tested; no version bump, ships in the first release
+   after 0.9.13).** `signature_ask.py` answers "how do I stay hidden", "how stealthy is my ship" and "what is EM signature".
+   SDK 5.0.4 has no signature or contact fields, and the Wiki records were still 4.10.3 data. The 5.0.0 patch notes list no change
+   to how signatures work (only that disabled ships now drop EM to zero). No detection distance: the only formula found is from
+   2024. Readings that would confirm it, Sabre Raven, HUD signature numbers shown:
+   (a) IR/EM/CS sitting still with everything on, against 3,774 / 12,595 / up to 7,528;
+   (b) EM with weapons off, then shields off too; (c) all three before and after stealth master mode;
+   (d) CS seen by another ship from the nose, side and top (expected 1,882 / 5,495 / 7,528; which axis is which is inferred);
+   (e) IR at rest and at full throttle. If (c) or (e) show a clear effect, add it to `ACTION`.
 6. Known gap: alert speech is held back while the wake listener is armed, so co-pilot mode speaks ordinary alerts rarely.
 7. The partial-feature backlog in [`REMAINING-FEATURE-GAPS.md`](REMAINING-FEATURE-GAPS.md) and
    [`FEATURE-CLOSURE.md`](FEATURE-CLOSURE.md).
@@ -325,3 +343,5 @@ with `GGML_VK_VISIBLE_DEVICES`. Settings > Hardware has the "AI on its own GPU" 
 | 77 | 0.9.13 voice training, vocabulary and scheduled checks work in co-pilot mode |
 | 78 | Security and reliability review: safe file saving, single instance, visible errors, telemetry recovery |
 | 79 | 0.9.14 displays that follow the situation, with fades, pinned views and reduced motion |
+| 80 | Stealth and signature answers from ship records and live power states |
+| 81 | Answer check: 43 common questions with known good answers, and fixes for the wrong ones |

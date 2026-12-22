@@ -175,39 +175,113 @@ def excerpt(kb, title, limit=600, *, db=None):
     return text[:limit] + (' …' if len(text) > limit else '')
 
 
-ASK = re.compile(r"\b(?:lore|history|backstory|background|story|legend)(?: \w+)? (?:on|of|about|behind|for) (?P<a>.+)$"
-                 r"|^(?:tell (?:me|us) about|who (?:are|were|is|was)|what (?:are|is|was|were)) (?P<b>.+?)(?:'s)? ?(?P<lore>lore|history|backstory|background|story)?$", re.I)
+NAMED = re.compile(r"\b(?:lore|history|backstory|background|story|legend)(?: \w+)? (?:on|of|about|behind|for) (?P<a>.+)$", re.I)
+ASK = re.compile(r"^(?:tell (?:me|us) about|who (?:are|were|is|was)|what (?:are|is|was|were)) (?P<b>.+?)(?:'s)? ?(?P<lore>lore|history|backstory|background|story)?$", re.I)
 
 
 def subject(question):
     """(topic, asked for lore by name) of "what's the lore on Stanton", or None. Pure."""
     if not isinstance(question, str) or len(question) > 300:
         return None
-    match = ASK.search(' '.join(question.replace('\u2019', "'").split()).strip(' ?.!'))
+    text = ' '.join(question.replace('\u2019', "'").split()).strip(' ?.!')
+    named = NAMED.search(text)   # first: "what is the lore on Stanton" also fits "what is ..."
+    match = named or ASK.search(text)
     if match is None:
         return None
-    topic = re.sub(r'^(?:the|a|an) (?=\w)', '', match['a'] or match['b'], flags=re.I).strip(" '\"")
-    return (topic, bool(match['a'] or match['lore'])) if 0 < len(topic) <= 100 else None
+    topic = re.sub(r'^(?:the|a|an) (?=\w)', '', match['a'] if named else match['b'], flags=re.I).strip(" '\"")
+    return (topic, bool(named or match['lore'])) if 0 < len(topic) <= 100 else None
+
+
+# What players say -> the article's title.
+KNOWN = {'uee': 'United Empire of Earth', 'the empire': 'United Empire of Earth', 'messer': 'Messer Era', 'messers': 'Messer Era', 'xian': "Xi'an",
+         'ninetails': 'Nine Tails', 'xenothreat': 'XenoThreat', 'mobiglass': 'mobiGlas'}
+# Article titles that are everyday words: only an article match when written with a capital inside the sentence.
+PLACE = re.compile(r"^(?:where(?:'s| is| are)?|how (?:do|can|would) i get to|which planet|what planet|what system)\b", re.I)
+SMALL = frozenset('what whats is are was were the a an of in on at to and or for from with by about who whos where wheres when why how which many much does do did can could i my me you we '
+                  'it its this that there tell explain behind story history lore get have has had be been'.split())
+
+
+def _titles(db):
+    return {re.sub(r'\s*\([^)]*\)$', '', name).casefold(): name for name, in
+            db.execute("SELECT name FROM records WHERE category=? ORDER BY length(name) DESC LIMIT 20000", (CATEGORY,)) if isinstance(name, str)}
+
+
+def named_article(db, question):
+    """Title of the article the question names anywhere in it ("who founded Crusader Industries"), or None."""
+    words = re.findall(r"[^\W_]+(?:[-'][^\W_]+)*", question.replace('\u2019', "'"))[:40]
+    words = [re.sub(r"'s$", '', w) for w in words]
+    titles = _titles(db)
+    for size in range(min(6, len(words)), 0, -1):
+        for start in range(len(words) - size + 1):
+            part = words[start:start + size]; phrase = ' '.join(part).casefold()
+            if phrase in SMALL or part[0].casefold() in SMALL and size > 1 or not any(w[:1].isupper() for w in part) and phrase not in KNOWN:
+                continue
+            if start == 0 and size == 1 and phrase not in KNOWN and phrase not in titles:
+                continue
+            for title in (phrase + ' system', phrase) if size == 1 and phrase + ' system' in titles else (KNOWN.get(phrase, phrase).casefold(),):
+                if title in titles:
+                    return titles[title]
+    return None
+
+
+def passage(text, question, limit=900):
+    """The opening of an article plus the part of it that shares most words with the question."""
+    if len(text) <= limit:
+        return text
+    want = {w for w in re.findall(r'[a-z0-9]{4,}', question.casefold())} - SMALL
+    blocks = [b.strip() for b in re.split(r'\n+', text) if b.strip() and not b.startswith('#')]
+    stem = [w.rstrip('s')[:7] for w in want]
+    scored = [(sum(s in b.casefold() for s in stem), -i) for i, b in enumerate(blocks)]
+    if not blocks or not scored or max(scored)[0] == 0 or -max(scored)[1] == 0:
+        return text[:limit]
+    return blocks[0][:limit // 2 - 5] + ' … ' + blocks[-max(scored)[1]][:limit // 2]
+
+
+def place(db, question):
+    """Evidence row for "where is Lorville": the location record in one plain line, or None."""
+    if not PLACE.search(question):
+        return None
+    asked = question.casefold().replace('\u2019', "'"); best = None
+    for name, body in db.execute("SELECT name,body FROM records WHERE category='locations' AND length(name)>2 AND instr(?,lower(name))>0 ORDER BY length(name) DESC, rowid DESC LIMIT 20", (asked,)):
+        if re.search(r'(?<!\w)' + re.escape(name.casefold()) + r'(?!\w)', asked):
+            best = json.loads(body); break
+    if not isinstance(best, dict):
+        return None
+    from .import_boundary import record_fields
+    parent = best.get('parent'); parent = parent.get('name') if isinstance(parent, dict) else None
+    kind = best.get('type'); kind = kind.get('name') if isinstance(kind, dict) else None
+    text = best['name'] + (f' ({re.sub(r"(?<=[a-z])(?=[A-Z])", " ", kind).lower()})' if isinstance(kind, str) else '')
+    text += (f' is at {parent}' if isinstance(parent, str) else ' is') + (f' in the {best["system"]}' if isinstance(best.get('system'), str) else '') + '.'
+    if isinstance(best.get('description'), str):
+        text += ' ' + ' '.join(best['description'].split())[:400]
+    name, _, source, recorded = record_fields(best)
+    return ('locations', name, text, source, recorded)
 
 
 def picks(kb, question, *, version=None):
     """Evidence rows (as Knowledge.search returns them) that start with the article about the named topic, or None.
 
     Plain text search ranks "Stanton" articles by word counts and used to return Chris Roberts and Wikelo instead."""
-    asked = subject(question)
-    if asked is None:
+    if not isinstance(question, str) or len(question) > 300:
         return None
-    topic, by_name = asked
+    asked = subject(question)
+    topic, by_name = asked or ('', False)
+    topic = KNOWN.get(topic.casefold(), topic)
     with kb.connect() as db:
-        row = _exact(db, topic) or _exact(db, topic + ' System')
+        here = place(db, question)
+        row = (_exact(db, topic) or _exact(db, topic + ' System')) if topic else None
+        if row is None:
+            title = named_article(db, question)
+            row = _exact(db, title) if title else None
+            topic = title or topic
         if row is None or not article_text(row):
-            return None
+            return [here] if here else None
         if not by_name and db.execute("SELECT 1 FROM records WHERE category='ships' AND lower(name)=lower(?) LIMIT 1", (topic,)).fetchone():
             return None  # "what is a Carrack" is about the ship, not its article
     from .import_boundary import record_fields
     name, _, source, recorded = record_fields(row)
-    first = (CATEGORY, name, re.sub(r'\[([^\]]+)\]\([^)]*\)', r'\1', article_text(row))[:900], source, recorded)
-    return [first] + [hit for hit in kb.search(topic, limit=4, version=version) if hit[1] != name][:2]
+    first = (CATEGORY, name, re.sub(r'\[([^\]]+)\]\([^)]*\)', r'\1', passage(article_text(row), question, 2700))[:900], source, recorded)
+    return ([here] if here else []) + [first] + [hit for hit in kb.search(topic, limit=4, version=version) if hit[1] != name][:2]
 
 
 def lookup(kb, query):
