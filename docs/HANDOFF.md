@@ -5,6 +5,12 @@ conversations. [`CLAUDE.md`](../CLAUDE.md) holds the rules; this file holds the 
 
 ## Where things stand
 
+- **Day and night at a place (owner request 2026-12-22, branch claude/local-time, no version bump).** `local_time.py`, slash `/local-time`, route kinds `sun` and
+  `sighting` (saved, so never from uncertain speech or in private mode). No source for the sun's current position holds up for 5.0: VerseTime's correction angles are
+  GPL-3.0, last changed 2026-07-10, and the update before that (for 4.7) moved Hurston by 35 degrees, about 15 minutes. So the player reports one sunrise or sunset per planet and the rest is worked out.
+  Day lengths, coordinates and sun height come from an MIT database (2022/23); day lengths match the Wiki's pages for the 14 bodies that list one, and the geometry matched
+  VerseTime's to within 3 minutes below 85 degrees latitude (423 comparisons). Open: not tried in the game, so day lengths and sun height in 5.0 are unconfirmed; two sightings on one
+  planet, some days apart, would confirm them. Pyro and Nyx have no source Nexus may use.
 - **0.9.21** is the build with PRs #103 (Settings restyle), #104 (your own crew), #105 (main menu, chat and the other pages) and #106 (money log). Not seen
   on Windows by hand or tried in the game.
 - **Wingman's smaller settings (owner request 2026-12-22, branch claude/wingman-settings, on top of the 0.9.21 branch, no version bump).** The owner sent videos of every Wingman
@@ -506,6 +512,7 @@ with `GGML_VK_VISIBLE_DEVICES`. Settings > Hardware has the "AI on its own GPU" 
 | 100 | 0.9.19 release |
 | 101 | Corrected answers from the first answer check on the owner's PC, and more records in each prompt |
 | 111 | Switches for what each crew member can do, everything on by default |
+| 112 | Day or night, local time, sunrise and sunset at places in Stanton, from a sunrise or sunset the player reports |
 | 106 | Money log: every wallet change kept between sessions, and what the player says it was for |
 | 104 | Your own crew: members with a name, voice and job, called by name or job |
 | 102 | 0.9.20 release, and kill callouts said even when their sound starts slowly |
