@@ -317,7 +317,7 @@ class Window(QWidget):
         self.kokoro=None;self.kokoro_key=None;self.voice_trace=None;self.voice_cancel=None
         # Hears "stop talking" while Nexus speaks (stop_talking.py). Runs only during speech.
         from .stop_talking import Listener
-        self.stop_listener=Listener(Recorder(),self.transcribe_stop);self.speech_serial=0;self.spoken_text='';self.light_line=None   # light_line: the joke or small talk just answered, said in a lighter tone
+        self.stop_listener=Listener(Recorder(),self.transcribe_stop);self.stop_name='';self.speech_serial=0;self.spoken_text='';self.light_line=None   # light_line: the joke or small talk just answered, said in a lighter tone
         self.stop_timer=QTimer(self);self.stop_timer.setInterval(100);self.stop_timer.timeout.connect(self.stop_tick)
         self.stream_token=0;self.stream_sentences=None;self.stream_speaking=False;self.live_token=-1  # live (typed draft) tokens are negative, speech tokens are not
         self.speech_feed=SpeechFeed(self);self.speech_feed.text.connect(self.stream_text)
@@ -688,12 +688,15 @@ class Window(QWidget):
         form.addRow(heading('Personality and pilot profile'))
         profile=preferences(self.kb)
         from .personality_packs import PACKS,chosen
-        self.pack=PageComboBox()
+        from .own_character import load as load_character
+        self.character=load_character(self.kb);self.pack=PageComboBox()
         for key,pack in PACKS.items():self.pack.addItem(f'{pack.title}: {pack.summary}',key)
+        self.pack.addItem(self.own_pack_label(),'own')
         self.pack.addItem('Custom (choose personality, voice and effect yourself)','custom')
         self.pack.setCurrentIndex(max(0,self.pack.findData(chosen(profile))));form.addRow('Personality pack',self.pack)
         self.pack.activated.connect(lambda _:self.apply_pack())
         pack_try=QPushButton('Hear this pack');pack_try.clicked.connect(self.pack_sample);form.addRow(pack_try)
+        self.write_character=QPushButton('Write your own character');self.write_character.clicked.connect(self.edit_character);form.addRow(self.write_character)
         self.persona=PageComboBox(); self.persona.addItems(list(PERSONAS)); self.persona.setCurrentText(profile.get('persona','balanced')); form.addRow('Personality',self.persona)
         self.callsign=QLineEdit(profile.get('callsign',''));self.callsign.setMaxLength(24);self.callsign.setPlaceholderText('Optional, for example Vega');form.addRow('Your callsign (Nexus uses it now and then)',self.callsign)
         self.home_location=QLineEdit(profile.get('home',''));self.home_location.setMaxLength(48);self.home_location.setPlaceholderText('Optional, for example Area18 or say "my home is Area18"');form.addRow('Home location',self.home_location)
@@ -1741,6 +1744,10 @@ class Window(QWidget):
     def apply_pack(self):
         """Fill Personality and Kokoro voice from the chosen pack, and its comms style unless Comms effect is off; each can still be changed afterwards."""
         from .personality_packs import get
+        if self.pack.currentData()=='own':
+            if self.character is None:self.edit_character()
+            else:self.settings_message(f"{self.character['name']} selected. Use Hear this pack, then Save settings.")
+            return
         pack=get(self.pack.currentData())
         if pack is None:return
         self.persona.setCurrentText(pack.persona)
@@ -1748,14 +1755,45 @@ class Window(QWidget):
         if self.comms_effect.currentData()!='off':self.comms_effect.setCurrentIndex(max(0,self.comms_effect.findData(pack.effect)))   # off stays off
         self.settings_message(f'{pack.title} pack selected. Use Hear this pack, then Save settings.')
 
+    def own_pack_label(self):
+        return f"{self.character['name']}: your own character" if self.character else 'Your own character (write a name, backstory and attitude)'
+
+    def show_character(self,character):
+        """Use a character that was just saved, or None after it was deleted. The voice stays as it is."""
+        from .personality_packs import DEFAULT_PACK
+        self.character=character;self.voice_lines_state=None
+        row=self.pack.findData('own');self.pack.setItemText(row,self.own_pack_label())
+        self.pack.setCurrentIndex(row if character else max(0,self.pack.findData(DEFAULT_PACK)))
+        if character:self.settings_message(f"{character['name']} is your co-pilot now. The voice is unchanged; pick another in Settings > Voice.")
+
+    def edit_character(self):
+        from .own_character_qt import CharacterEditor
+        editor=CharacterEditor(self.kb,self.character,self.speak,self);editor.saved.connect(self.show_character);editor.exec()
+        if self.character is None and self.pack.currentData()=='own':   # closed without writing one
+            from .personality_packs import chosen,DEFAULT_PACK
+            key=chosen(preferences(self.kb));self.pack.setCurrentIndex(max(0,self.pack.findData(DEFAULT_PACK if key=='own' else key)))
+
+    def active_pack(self):
+        """The chosen pack for persona_lines.Voice: a key, or the player's own character as a Pack."""
+        key=self.pack.currentData() or ''
+        if key!='own':return key
+        from .own_character import pack
+        return pack(self.character) if self.character else ''
+
+    def called(self,text,to='Nexus, '):
+        """The player's own character also answers to its name."""
+        if self.character is None or self.pack.currentData()!='own':return text
+        from .own_character import called
+        return called(text,self.character['name'],to)
+
     def edit_pronunciations(self):
         from .pronunciations_qt import PronunciationEditor
         PronunciationEditor(DATA,self.speak,self).exec()
 
     def pack_sample(self):
         """Speak the pack's greetings in turn, so each press of Hear this pack plays a different line."""
-        from .personality_packs import get,all_greetings
-        lines=all_greetings(get(self.pack.currentData()))
+        from .personality_packs import get,all_greetings,Pack
+        pack=self.active_pack();lines=all_greetings(pack if isinstance(pack,Pack) else get(pack))
         if not lines:self.speak('Nexus online. Quantum drive is spooled and the route is plotted.');return
         self.pack_samples=getattr(self,'pack_samples',0)+1
         self.speak(lines[(self.pack_samples-1)%len(lines)])
@@ -2053,10 +2091,10 @@ class Window(QWidget):
     def voice_lines(self):
         """Personality phrasing for deterministic replies, following the Personality and callsign settings."""
         from .persona_lines import Voice
-        style=self.persona.currentText();callsign=self.callsign.text().strip();pack=self.pack.currentData() or ''
+        style=self.persona.currentText();callsign=self.callsign.text().strip();pack=self.active_pack()
         banter=self.banter.currentData() or 'some';home=self.home_location.text().strip()
         state=self.voice_lines_state
-        if state is None or (state.style,state.callsign,state.pack_key,state.banter,state.home)!=(style,callsign,pack,banter,home):
+        if state is None or (state.style,state.callsign,state.source,state.banter,state.home)!=(style,callsign,pack,banter,home):
             self.voice_lines_state=Voice(style,callsign,pack,banter,home)
         return self.voice_lines_state
 
@@ -3953,7 +3991,7 @@ class Window(QWidget):
         threads=2 if preferences(self.kb).get('workload')=='gameplay' else 4
         self.transcription_generation=self.transcript_gate.generation
         from .voice_vocabulary import BASE
-        terms=tuple(self.voice_terms)+BASE if self.voice_hints.isChecked() else ()
+        terms=((self.character['name'],) if self.character and self.pack.currentData()=='own' else ())+tuple(self.voice_terms)+BASE if self.voice_hints.isChecked() else ()
         self.transcription_hints=bool(terms)
         self.transcription_rules=tuple(self.voice_rules) if self.voice_corrections.isChecked() else ()
         self.transcription_learning=self.voice_learning.isChecked() and not self.private_conversation.isChecked() and preferences(self.kb).get('private')!='on'
@@ -4024,6 +4062,7 @@ class Window(QWidget):
             self.background_capture=False;self.background_origin=None;self.followup_capture_question=None
             if open_heard:self.voice_note=('Heard a sound but no words.',time.monotonic())
             self.voice_status.setText('No speech detected.'); return
+        text=self.called(text)
         auto=auto and not warnings
         background=self.background_capture;origin=self.background_origin;self.background_capture=False;self.background_origin=None
         if background:
@@ -4321,9 +4360,11 @@ class Window(QWidget):
         if not sequence:self.speech_serial+=1;self.spoken_text=''   # lines of one crew dialogue belong together
         self.spoken_text+=' '+text;self.stop_timer.start()
     def transcribe_stop(self,pcm):
-        return self.transcriber.transcribe(pcm,self.stop_model[0],cpu_threads=self.stop_model[1])
+        from .own_character import called
+        return called(self.transcriber.transcribe(pcm,self.stop_model[0],cpu_threads=self.stop_model[1]),self.stop_name)   # worker thread: no widgets here
     def stop_tick(self):
         path=self.whisper_path.text().strip()
+        self.stop_name=self.character['name'] if self.character and self.pack.currentData()=='own' else ''
         talking=not self.closing and (self.talking() or bool(self.dialogue_queue))
         wanted=(talking and bool(path) and self.voice_stop.isChecked() and self.copilot_saved is not None and self.listen_mode.currentData()=='always'
                 and not self.listening_hold and self.recorder.stream is None and self.voice_worker is None)
@@ -4874,6 +4915,8 @@ class Window(QWidget):
             self.generation_progress.setText(f'Generating answer — {self.generation_chars:,} characters received; checking final response.')
 
     def ask(self):
+        typed=self.question.text();plain=self.called(typed,'')
+        if plain!=typed:self.question.setText(plain)
         if not self.capturing() and self.voice_worker is None:
             # Answered at once, also while a long answer or download is still running.
             asked=self.question.text().strip();reply=self.ship_question(asked)
@@ -5101,7 +5144,7 @@ class Window(QWidget):
         try:clear_personal(self.kb)
         except Exception as exc:
             self.voice_status.setText('Memory clear failed; database changes rolled back: '+type(exc).__name__);return
-        self.output.clear(); self.persona.setCurrentText("balanced"); self.performance.setCurrentText("light"); self.model_tools.setChecked(False); self.older_memory.setChecked(False)
+        self.output.clear();self.show_character(None); self.persona.setCurrentText("balanced"); self.performance.setCurrentText("light"); self.model_tools.setChecked(False); self.older_memory.setChecked(False)
         for field in self.verbosity_fields.values():field.setCurrentText('medium')
         from .inference_settings import DEFAULTS as inference_defaults
         for key,field in self.inference_fields.items():field.setCurrentIndex(field.findData(inference_defaults[key]))

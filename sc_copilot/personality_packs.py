@@ -241,6 +241,7 @@ PACKS={p.key:p for p in (
           'bored':'Let\'s find a pretty view! There is always one somewhere.'}),
 )}
 DEFAULT_PACK='nexus'
+OWN='own'                    # the character the player wrote (own_character.py)
 CUSTOM='custom'              # no pack: the plain Personality setting (stored, since an empty preference is deleted)
 
 
@@ -249,9 +250,9 @@ def get(key):
 
 
 def chosen(profile):
-    """Pack key from saved preferences: missing -> the default pack; 'custom' or anything unknown -> no pack."""
+    """Pack key from saved preferences: missing -> the default pack; 'own' -> the player's character; 'custom' or anything unknown -> no pack."""
     value=profile.get('pack',DEFAULT_PACK) if isinstance(profile,dict) else DEFAULT_PACK
-    return value if value in PACKS else CUSTOM
+    return value if value in PACKS or value==OWN else CUSTOM
 
 
 def all_greetings(pack):

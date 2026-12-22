@@ -38,10 +38,11 @@ def friendly(action):
 class Voice:
     """Per-session phrasing. Rotates openers instead of random choice so tests are deterministic and repeats are rare."""
     def __init__(self,style='balanced',callsign='',pack='',banter='off',home=''):
-        from .personality_packs import get
+        from .personality_packs import get,Pack
         from .banter import LEVELS,valid_home
         self.style=style if isinstance(style,str) else 'balanced';self.callsign=callsign if valid_callsign(callsign) else '';self.count=0
-        self.pack=get(pack);self.pack_key=pack if isinstance(pack,str) else ''
+        self.source=pack   # a pack key, or a ready Pack (own_character.pack)
+        self.pack=pack if isinstance(pack,Pack) else get(pack);self.pack_key=pack if isinstance(pack,str) else getattr(pack,'key','')
         self.banter=banter if banter in LEVELS else 'off';self.home=home.strip() if valid_home(home) else ''
         self.actions=0;self.remarks=0;self.jokes=0;self.eggs=0
 
