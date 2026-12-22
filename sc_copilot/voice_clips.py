@@ -1,4 +1,7 @@
-"""Warnings and jokes recorded ahead of time in an acted voice, so they play at once and sound meant.
+"""Warnings recorded ahead of time in an acted voice, so they play at once and sound meant.
+
+Only lines that are an emergency or a warning are recorded. Jokes, the lines after a death and good news stay in the
+everyday voice: the owner found them over the top in the acted one (2026-12-22).
 
 The recordings in ``voice_clips.zip`` were made by ``scripts/record_voice_clips.py`` with Qwen3-TTS (Apache-2.0) from a
 synthetic voice that was designed from a text description; no real person's voice is in it. Nexus only plays files.
@@ -19,21 +22,19 @@ MAX_CLIP=RATE*2*20                      # bytes: no recording is near 20 seconds
 HULL_HIGHEST,SHIELD_HIGHEST=75,50       # the highest percentages combat_watch calls out
 
 def lines():
-    """{sentence as the speaker receives it: 'urgent' or 'light'} for everything that should have a recording."""
-    from .banter import INTROS,JOKES
+    """The sentences, as the speaker receives them, that should have a recording."""
     from .combat_watch import LIGHTS,Life
     from .speech_stream import SentenceStream
     urgent=[f'Hull {n} percent. Get out of there.' for n in range(HULL_HIGHEST+1)]
     urgent+=[f'Shields {n} percent. Put more power into shields.' for n in range(SHIELD_HIGHEST+1)]
     urgent+=['Shields down! Break off.',*LIGHTS.values(),'Out of flares.','Out of chaff.','Boost is spent. More power to engines brings it back faster.',
-             'Shields are holding. You can put more power into weapons.','Missile warning. Countermeasure counts unknown.',
-             'Pull up! Pull up!','Pull up!','Collision warning!','Proximity warning. Something is close.','Check gear.',*Life.DOWNED,*Life.DEAD,*Life.BACK]
+             'Missile warning. Countermeasure counts unknown.',
+             'Pull up! Pull up!','Pull up!','Collision warning!','Proximity warning. Something is close.','Check gear.',*Life.DOWNED]
     result={}
-    for kind,texts in (('urgent',urgent),('light',[*INTROS.values(),*JOKES])):
-        for text in texts:
-            stream=SentenceStream('high')
-            for piece in stream.feed(text)+stream.finish():result.setdefault(piece,kind)
-    return result
+    for text in urgent:
+        stream=SentenceStream('high')
+        for piece in stream.feed(text)+stream.finish():result[piece]=None
+    return list(result)
 
 @lru_cache(maxsize=4)
 def _index(path):
