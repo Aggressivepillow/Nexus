@@ -34,7 +34,7 @@ for conversation (no paid AI API), and deterministic offline advisors that work 
   telemetry and from `Game.log` (contracts, injuries, kills, lost ships), which it reads live and never changes. CIG has not
   approved log reading; it is on by default and has its own switch under Operations.
 - **Radio chatter:** now and then a short made-up exchange between other ships, the traffic controller or your crew, over a radio sound.
-  Quiet in fights, during warnings, while landing and while you or Nexus talk; "radio chatter off" stops it. Not tried in the game yet.
+  Quiet in fights, during warnings, while landing and while you or Nexus talk; off by default. Not tried in the game yet.
 - **Your own sounds:** pick a sound file for events such as a destroyed ship, a finished contract or a missile warning.
 - **Official game telemetry (opt-in):** read-only connection to CIG's Star Citizen 5.0 telemetry API on this computer,
   feeding shield/hull, low-fuel, engineering warning panel (including incoming missile and hit indicators), atmosphere

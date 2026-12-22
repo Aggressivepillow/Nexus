@@ -99,7 +99,7 @@ class DesktopTests(unittest.TestCase):
         self.app=QApplication.instance() or QApplication([])
         self.tmp=tempfile.TemporaryDirectory();self.addCleanup(self.tmp.cleanup)
         p=patch.object(desktop,'DATA',Path(self.tmp.name));p.start();self.addCleanup(p.stop)
-        self.w=w=desktop.Window();self.addCleanup(w.close);self.feed=w.chatter;self.feed.voices=lambda:True
+        self.w=w=desktop.Window();self.addCleanup(w.close);self.feed=w.chatter;self.feed.voices=lambda:True;self.assertFalse(self.feed.enabled.isChecked());self.feed.enabled.setChecked(True)
         self.spoken=[];self.on_air=False;self.now=1000.0
         def speak(text,sequence=False,**kw):
             w.stop_speech(preserve_queue=sequence);self.spoken.append((text,kw));self.on_air=True

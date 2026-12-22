@@ -8,7 +8,8 @@ conversations. [`CLAUDE.md`](../CLAUDE.md) holds the rules; this file holds the 
 - **Radio chatter and the player's own sounds (owner request 2026-12-22: Wingman's features, "maybe improve on them"; branch claude/radio-chatter-and-sounds, on top of
   0.9.21, no version bump).** `chatter.py` holds our own written lines and picks speakers and voices; `chatter_qt.ChatterFeed` decides when to be quiet (its own
   `combat_watch.Tracker`, so it works with callouts off) and says one line at a time through `Window.speak(radio=)`, so the microphone reopens between lines. Lines are fixed instead of
-  model-written, so none can pass for a command, a warning or a clearance; the tests check each one. `Window.transcript` drops an echo of the last line. On by default was Claude's choice.
+  model-written, so none can pass for a command, a warning or a clearance; the tests check each one. `Window.transcript` drops an echo of the last line. Off by default: the owner heard a sample on 2026-12-22 and
+  meant something else, background radio voices and sounds; a new sound is being picked.
   `event_sounds.py` turns the same log events and telemetry into 19 events through a `Reactor` of its own; files are copied to `DATA/sounds`, so no path is saved.
   Open: not tried with a microphone, speakers or the game; whether the pace suits the owner; the lines will become familiar, so more can be added.
 - **0.9.21** is the build with PRs #103 (Settings restyle), #104 (your own crew), #105 (main menu, chat and the other pages) and #106 (money log). Not seen
