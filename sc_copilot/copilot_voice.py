@@ -25,6 +25,11 @@ GENERAL=re.compile(r'^(?:how (?:do|can|should|would) (?:i|we|you) (?!do(?:ing)?\
 
 
 def topic(text):
+    from .ship_state import asks
+    return known_topic(text) or ('ship_state' if asks(text) else None)
+
+
+def known_topic(text):
     from .telemetry_preflight import kind
     checked=kind(text)   # pre-flight check and door/gear/lights questions (telemetry_preflight)
     if checked is not None:return checked
@@ -43,6 +48,9 @@ def pct(values,key):
 
 def status_answer(text,values,fresh,status='disconnected'):
     """Short spoken answer, or None when text isn't a question about the player's own live state."""
+    from .ship_state import answer as state_answer
+    direct=state_answer(text,values,fresh,status)   # "is my landing gear up?": yes or no first
+    if direct is not None:return direct
     name=topic(text)
     if name is None:return None
     if name in ('preflight','doors','gear','lights'):

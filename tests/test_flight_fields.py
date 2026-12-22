@@ -58,6 +58,11 @@ def flight_fixture(path):
     path.write_bytes(files.SerializeToString())
     return files
 
+def shared(values):
+    """The readings alerts and displays use, without the filled-in ones kept apart for direct questions (test_ship_state.py)."""
+    return {key:value for key,value in values.items() if key!='ship_state'}
+
+
 class FlightFieldTests(unittest.TestCase):
     def test_vehicle_access_presence(self):
         with tempfile.TemporaryDirectory() as d:
@@ -67,11 +72,11 @@ class FlightFieldTests(unittest.TestCase):
             frame.vehicle.state.doors.lock_state=2
             frame.vehicle.state.lights_enabled=True
             projected=live.project(frame)
-            self.assertEqual(projected,{'door_open_state':'DOOR_OPEN_STATE_OPENED','door_lock_state':'DOOR_LOCK_STATE_LOCKED','vehicle_lights_enabled':True})
+            self.assertEqual(shared(projected),{'door_open_state':'DOOR_OPEN_STATE_OPENED','door_lock_state':'DOOR_LOCK_STATE_LOCKED','vehicle_lights_enabled':True})
             frame.vehicle.state.doors.lock_state=99
             frame.vehicle.state.doors.open_state=0
             frame.vehicle.state.lights_enabled=False
-            self.assertEqual(live.project(frame),{})
+            self.assertEqual(shared(live.project(frame)),{})
             state=compose(telemetry=('Receiving frames',projected,100),now=104)
             self.assertIsNone(state.get('door_lock_state'))
 
@@ -86,7 +91,7 @@ class FlightFieldTests(unittest.TestCase):
             frame.vehicle.state.annunciators.thr=99
             projected=live.project(frame)
             off={'power_'+k:False for k in POWER_SYSTEMS if k!='engines'}
-            self.assertEqual(projected,{**off,'power_engines':True,'warning_power':'ANNUNCIATOR_STATE_MAJOR_FLASHING','warning_cooling':'ANNUNCIATOR_STATE_OFF'})
+            self.assertEqual(shared(projected),{**off,'power_engines':True,'warning_power':'ANNUNCIATOR_STATE_MAJOR_FLASHING','warning_cooling':'ANNUNCIATOR_STATE_OFF'})
             state=compose(telemetry=('Receiving frames',projected,100),now=101)
             self.assertTrue(state.get('power_engines').value)
             self.assertIs(state.get('power_coolers').value,False)
@@ -132,7 +137,7 @@ class FlightFieldTests(unittest.TestCase):
             frame.vehicle.state.flight.state.is_landed=True
             frame.vehicle.state.master_mode.mode=2
             result=live.project(frame)
-            self.assertEqual(result,{'hydrogen_fuel_pct':75.,'quantum_fuel_pct':50.,'landing_gear':'VEHICLE_COMPONENT_DEPLOYMENT_STATE_DEPLOYED','landed':True,'master_mode':'VEHICLE_MASTER_MODE_SCM'})
+            self.assertEqual(shared(result),{'hydrogen_fuel_pct':75.,'quantum_fuel_pct':50.,'landing_gear':'VEHICLE_COMPONENT_DEPLOYMENT_STATE_DEPLOYED','landed':True,'master_mode':'VEHICLE_MASTER_MODE_SCM'})
             state=compose(telemetry=('Receiving frames',result,100),now=101)
             self.assertEqual(state.get('hydrogen_fuel_pct').value,75)
             self.assertTrue(state.get('landed').value)
@@ -147,7 +152,7 @@ class FlightFieldTests(unittest.TestCase):
             frame.vehicle.state.flight.instruments.quantum_fuel=1.5
             frame.vehicle.state.flight.state.is_landed=False
             frame.vehicle.state.flight.state.gear=99
-            self.assertEqual(live.project(frame),{'landed':False})   # the state block arrived, so an absent flag is the game's no
+            self.assertEqual(shared(live.project(frame)),{'landed':False})   # the state block arrived, so an absent flag is the game's no
             state=compose(telemetry=('Receiving frames',{'landed':True,'hydrogen_fuel_pct':70},100),now=104)
             self.assertIsNone(state.get('landed'))
             self.assertIsNone(state.get('hydrogen_fuel_pct'))

@@ -1863,6 +1863,16 @@ class Window(QWidget):
         except (PermissionError,ValueError) as exc:return str(exc)
         return self.send_or_ask(proposal)
 
+    def ship_question(self,text):
+        """Reply to a question about the ship right now ("is my landing gear up?"), or None. Reads the live state only, needs
+        no model, and runs before every command and action matcher, so a question never sets anything off."""
+        from .ship_state import answer as state_answer
+        status,values,fresh=self.live_state.snapshot()
+        connected=self.live_worker is not None and self.live_stop is not None and not self.live_stop.is_set()
+        reply=state_answer(text,values if connected else {},fresh and connected,status if connected else 'telemetry not connected')
+        if reply is not None:self.anticipator.activity(time.monotonic())
+        return reply
+
     def chat_action(self,text,origin):
         """Plain-language action request ("turn on the lights") matched against the game's list. Proposal only."""
         if not self.action_catalog:return None
@@ -3959,7 +3969,8 @@ class Window(QWidget):
             if origin in ('wake','followup') and self.background_authorized(origin):
                 from .copilot_voice import wake_command
                 from .conversation import kind as conversation_kind
-                expected=origin=='followup' and not warnings and conversation_kind(self.session_memory,text,self.action_catalog)=='reply'
+                from .ship_state import asks
+                expected=asks(text) or origin=='followup' and not warnings and conversation_kind(self.session_memory,text,self.action_catalog)=='reply'
                 if expected or (origin=='wake' and wake_command(text,warnings,catalog=self.action_catalog,bindings=self.action_bindings,memory=self.session_memory) is not None):
                     self.background_pending=(text.strip(),origin);self.voice_status.setText('Command recognized; answering.' if open_heard else 'Wake phrase recognized; answering.');return
             if self.background_authorized(origin) and allowed:
@@ -4069,6 +4080,10 @@ class Window(QWidget):
         from .voice_followup import question_allowed,reference
         previous=self.followup_capture_question;self.followup_capture_question=None
         if not self.closing and self.background_authorized(origin):
+            state_reply=self.ship_question(text)
+            if state_reply is not None:
+                self.output.appendPlainText('Voice command: '+text+'\n'+in_universe(state_reply))
+                self.speak(state_reply);return
             # Replies to Nexus's own questions ("yes", NATO spelling, the ship it asked for) also arrive as follow-ups.
             reply,redo=self.conversation_command(text,'voice')
             if redo is not None and redo!=text:
@@ -4732,6 +4747,11 @@ class Window(QWidget):
             self.generation_progress.setText(f'Generating answer — {self.generation_chars:,} characters received; checking final response.')
 
     def ask(self):
+        if not self.capturing() and self.voice_worker is None:
+            # Answered at once, also while a long answer or download is still running.
+            asked=self.question.text().strip();reply=self.ship_question(asked)
+            if reply is not None:
+                self.question.clear();self.output.appendPlainText('\nYou: '+asked);self.show_reply(reply);return
         if self.worker is not None and not self.capturing() and self.voice_worker is None and self.question.text().strip():
             # Long jobs (knowledge acquisition can take minutes) used to swallow the question with only a small status note.
             label=self.job_label or 'Another task'

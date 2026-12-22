@@ -12,9 +12,9 @@ class StatusTests(unittest.TestCase):
     def ask(self,text):return status_answer(text,LIVE,True)
 
     def test_spoken_answers(self):
-        self.assertEqual(self.ask("how's my fuel?"),'Hydrogen 35 percent. Quantum 61 percent.')
-        self.assertEqual(self.ask('what is my quantum fuel'),'Quantum fuel 61 percent.')
-        self.assertEqual(self.ask('how are my shields'),'Shields at 82 percent.')
+        self.assertEqual(self.ask("how's my fuel?"),'Your hydrogen fuel is at 35 percent, and your quantum fuel is at 61 percent.')
+        self.assertEqual(self.ask('what is my quantum fuel'),'Your quantum fuel is at 61 percent.')
+        self.assertEqual(self.ask('how are my shields'),'Your shields are at 82 percent.')
         self.assertEqual(self.ask('hull status on my ship'),'Hull at 100 percent.')
         self.assertEqual(self.ask('where am I'),'You are at Stanton > Hurston > Lorville.')
         self.assertIn('Balance 125,000 aUEC',self.ask("what's my balance"))
@@ -33,7 +33,7 @@ class StatusTests(unittest.TestCase):
         self.assertIsNone(status_answer('tell me about Lorville',{},False))
 
     def test_missing_values_and_crimestat(self):
-        self.assertEqual(status_answer('how are my shields',{'hull_pct':50.0},True),'The game is not reporting that right now.')
+        self.assertEqual(status_answer('how are my shields',{'hull_pct':50.0},True),"This ship isn't reporting any shields.")
         self.assertIn('CrimeStat 2',status_answer('am I wanted',{'crime_stat':2},True))
         self.assertIn('Not in quantum travel',status_answer('what is our eta',{'hull_pct':50.0},True))
 
