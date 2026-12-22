@@ -1,4 +1,4 @@
-#define AppVersion "0.9.15"
+#define AppVersion "0.9.16"
 [Setup]
 AppId=SC-CoPilot-AI
 AppName=Nexus
