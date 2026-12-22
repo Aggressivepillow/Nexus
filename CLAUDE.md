@@ -37,6 +37,7 @@ Decision (2026-12-20): a request runs at once, with no second confirmation, exce
 | `sc_copilot/gameplay.py` | Core `/ship`, `/loadout`, `/rank`, `/trade`, `/hangar`, `/inventory` ... commands. |
 | `sc_copilot/planner_catalog.py` | Discovery catalog for the Planner tab (title, verb, example, category, effect). |
 | `sc_copilot/self_test.py` | Diagnostics > Run self-test: checks with pass/warn/fail/skip and timings, play-test auto-fill (`PLAYTEST` map), scrubbed report. Qt glue in `self_test_qt.py` (own worker, not `run_job`). |
+| `sc_copilot/answer_check.py` | Diagnostics > Check answers: `CASES` with known good answers; part 1 needs no model (also in CI), part 2 grades the player's model. Add a `Case` when an answer was wrong. |
 | `sc_copilot/release.py` | `VERSION` (single source of truth; CI checks the installer name against it). |
 | `tests/` | ~275 `unittest` files, ~1,800 tests. |
 | `docs/` | Feature specs, acceptance matrix, release gates, threat model, user guide. |

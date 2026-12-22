@@ -326,3 +326,4 @@ with `GGML_VK_VISIBLE_DEVICES`. Settings > Hardware has the "AI on its own GPU" 
 | 76 | 0.9.12 combat coach: dogfighting tips and basics for a new pilot |
 | 77 | 0.9.13 voice training, vocabulary and scheduled checks work in co-pilot mode |
 | Pending | Security and reliability review: safe file saving, single instance, visible errors, telemetry recovery |
+| Pending | Answer check: 41 common questions with known good answers, and fixes for the wrong ones |
