@@ -444,7 +444,7 @@ with `GGML_VK_VISIBLE_DEVICES`. Settings > Hardware has the "AI on its own GPU" 
 | 89 | One session plan: contracts, trade runs, travel time and refuel stops |
 | 86 | Stealth power says to switch stealth mode by hand when the ship lists no action |
 | 90 | Where to buy gear, and questions about organizations |
-| TBD | Traffic controller: a second crew member with their own voice, for landing calls and hangar news |
+| 99 | Traffic controller: a second crew member with their own voice, for landing calls and hangar news |
 | 97 | Write your own co-pilot character: name, backstory and attitude |
 | 94 | 0.9.17 release with PRs #88 to #93 |
 | 95 | Reactions to what happens in play, and the live read-only game log |
