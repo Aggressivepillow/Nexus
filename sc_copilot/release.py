@@ -109,7 +109,8 @@ def diagnostic_report(kb):
                 retired[table]=db.execute('SELECT count(*) FROM '+table).fetchone()[0]
     return {'app_version':VERSION,'platform':platform.system(),'architecture':platform.machine(),
             'python':platform.python_version(),'sqlite':sqlite3.sqlite_version,'records':count,
-            'database_ok':health,'app_database_encrypted':False,'retired_peer_record_counts':retired,'optional_dependencies':{name:importlib.util.find_spec(name) is not None for name in ('sounddevice','faster_whisper','PySide6')}}
+            'database_ok':health,'app_database_encrypted':False,
+            'app_database_note':'Expected: Nexus does not encrypt its records itself. Your Windows account protects them; turn on BitLocker or device encryption to protect them if the PC is stolen. The telemetry passphrase is stored encrypted.','retired_peer_record_counts':retired,'optional_dependencies':{name:importlib.util.find_spec(name) is not None for name in ('sounddevice','faster_whisper','PySide6')}}
 
 
 def export_diagnostics(kb,path):

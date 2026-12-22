@@ -165,11 +165,14 @@ def monitor(passphrase,stop,state,*,max_seconds=4*3600,history=None,channel_fact
             status,retry=explain(exc.code())
             state.clear(status)
             if not retry:return status
+        except (ValueError,TypeError,KeyError,AttributeError,OSError,ArithmeticError) as exc:
+            # One frame Nexus can't read must not end telemetry for the rest of the session: reconnect after the delay.
+            status='Telemetry stream interrupted (unreadable frame: '+type(exc).__name__+').';state.clear(status)
         finally:
             done.set();channel.close()
         if stop.wait(delay):break
         delay=min(delay*2,15.0)
-    state.clear('Telemetry stopped.')
+    state.clear('Telemetry stopped.' if stop.is_set() else status)
     return 'Telemetry stopped.' if stop.is_set() else status
 
 
