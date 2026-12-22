@@ -488,7 +488,7 @@ with `GGML_VK_VISIBLE_DEVICES`. Settings > Hardware has the "AI on its own GPU" 
 | 98 | 0.9.18 release with PRs #95 to #97, and test windows freed after each test |
 | 100 | 0.9.19 release |
 | 101 | Corrected answers from the first answer check on the owner's PC, and more records in each prompt |
-| 110 | Switches for what each crew member can do, everything on by default |
+| 111 | Switches for what each crew member can do, everything on by default |
 | 106 | Money log: every wallet change kept between sessions, and what the player says it was for |
 | 104 | Your own crew: members with a name, voice and job, called by name or job |
 | 102 | 0.9.20 release, and kill callouts said even when their sound starts slowly |
