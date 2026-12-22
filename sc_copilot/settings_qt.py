@@ -1,4 +1,4 @@
-"""The Settings pages: a side menu with a search box, one subject per page, and each group of settings on its own card.
+"""The main menu, cards and the Settings pages: a side menu with a search box, one subject per page, and each group of settings on its own card.
 
 A page takes the same `addRow` calls as a QFormLayout. A row that is a section heading opens a new card, buttons in a row
 share a line, and everything wraps, so the pages also fit a narrow window at the largest text size.
@@ -25,6 +25,14 @@ ICONS={
     'Hardware':[('l',(6,6),(18,6),(18,18),(6,18),(6,6)),('l',(10,10),(14,10),(14,14),(10,14),(10,10)),*[('l',a,b) for n in (9,15) for a,b in (((n,2.5),(n,6)),((n,18),(n,21.5)),((2.5,n),(6,n)),((18,n),(21.5,n)))]],
     'Display':[('l',(3,4),(21,4),(21,16.5),(3,16.5),(3,4)),('l',(12,16.5),(12,20.5)),('l',(7.5,20.5),(16.5,20.5))],
     'Commands':[('l',(4,6),(10,12),(4,18)),('l',(12.5,18.5),(20.5,18.5))],
+    'Command deck':[('l',(12,2.5),(16,9),(16,14),(21,18),(21,20),(14.5,18.5),(12,21.5),(9.5,18.5),(3,20),(3,18),(8,14),(8,9),(12,2.5))],
+    'Operations':[('l',(4,4),(10,4),(10,10),(4,10),(4,4)),('l',(14,4),(20,4),(20,10),(14,10),(14,4)),('l',(4,14),(10,14),(10,20),(4,20),(4,14)),('e',14,14,6,6)],
+    'Settings':[('e',8.6,8.6,6.8,6.8),('l',(10.2,2.5),(13.8,2.5),(14.4,5.4),(16.6,6.7),(19.4,5.8),(21.2,8.9),(19,10.9),(19,13.1),(21.2,15.1),(19.4,18.2),(16.6,17.3),(14.4,18.6),(13.8,21.5),(10.2,21.5),(9.6,18.6),(7.4,17.3),(4.6,18.2),(2.8,15.1),(5,13.1),(5,10.9),(2.8,8.9),(4.6,5.8),(7.4,6.7),(9.6,5.4),(10.2,2.5))],
+    'Diagnostics':[('l',(2.5,12),(7,12),(9.5,5),(14,19),(16.5,12),(21.5,12))],
+    'Knowledge':[('l',(12,6),(9,4),(3,4),(3,18.5),(9,18.5),(12,20.5),(15,18.5),(21,18.5),(21,4),(15,4),(12,6)),('l',(12,6),(12,20.5))],
+    'Planner':[('e',3,15,5,5),('e',16,4,5,5),('l',(8,17.5),(15,17.5),(17.5,15),(15,12.5),(9,12.5),(6.5,10),(9,6.5),(16,6.5))],
+    'Dashboards':[('l',(3.5,3),(3.5,20.5),(21,20.5)),('l',(8,16.5),(8,12)),('l',(12.5,16.5),(12.5,6)),('l',(17,16.5),(17,9))],
+    'Voice Training':[('l',(3,10),(3,14)),('l',(7.5,7),(7.5,17)),('l',(12,3.5),(12,20.5)),('l',(16.5,7),(16.5,17)),('l',(21,10),(21,14))],
     'Advanced':[*[('l',(3,y),(x-2.4,y)) for y,x in ((6,15),(12,8),(18,13))],*[('l',(x+2.4,y),(21,y)) for y,x in ((6,15),(12,8),(18,13))],*[('e',x-2.4,y-2.4,4.8,4.8) for y,x in ((6,15),(12,8),(18,13))]],
 }
 
@@ -85,13 +93,15 @@ class Flow(QLayout):
     def minimumSize(self):
         size=QSize()
         for item in self.items:size=size.expandedTo(item.minimumSize())
-        return size+QSize(0,4)
+        return QSize(min(size.width(),300),size.height()+4)   # A long button must not widen the page.
     def place(self,rect,move):
         x,y,tall=rect.x(),rect.y()+2,0
         for item in self.items:
             size=item.sizeHint()
             if x>rect.x() and x+size.width()>rect.x()+rect.width():x,y,tall=rect.x(),y+tall+self.spacing(),0
-            if move:item.setGeometry(QRect(x,y,min(size.width(),rect.width()),size.height()))
+            if move:
+                button=item.widget();item.setGeometry(QRect(x,y,min(size.width(),rect.width()),size.height()))
+                if not button.toolTip() and size.width()>rect.width():button.setToolTip(button.text())   # Its words are cut off here.
             x+=size.width()+self.spacing();tall=max(tall,size.height())
         return y+tall+2-rect.y()
 
@@ -99,8 +109,9 @@ class Flow(QLayout):
 class Card(QFrame):
     """One group of settings: its heading on top, the rows under a thin line."""
     def __init__(self,heading):
-        super().__init__();self.setObjectName('card');self.title=heading.text();outer=QVBoxLayout(self);outer.setContentsMargins(0,0,0,0);outer.setSpacing(0)
-        outer.addWidget(heading);body=QWidget();body.setObjectName('cardBody');outer.addWidget(body);self.rows=0;self.buttons=None;self.labels=[]
+        super().__init__();self.setObjectName('card');self.title=heading.text() if heading else '';outer=QVBoxLayout(self);outer.setContentsMargins(0,0,0,0);outer.setSpacing(0)
+        if heading:outer.addWidget(heading)
+        body=QWidget();body.setObjectName('cardBody');outer.addWidget(body);self.rows=0;self.buttons=None;self.labels=[]
         self.form=QFormLayout(body);self.form.setContentsMargins(20,14,20,18);self.form.setVerticalSpacing(12);self.form.setHorizontalSpacing(22);self.form.setLabelAlignment(Qt.AlignmentFlag.AlignLeft|Qt.AlignmentFlag.AlignVCenter)
         self.form.setRowWrapPolicy(QFormLayout.RowWrapPolicy.WrapAllRows);self.form.setFieldGrowthPolicy(QFormLayout.FieldGrowthPolicy.AllNonFixedFieldsGrow)
     def add(self,*row):
@@ -113,7 +124,7 @@ class Card(QFrame):
         self.buttons=None;field=row[-1]
         if isinstance(field,QComboBox):   # A long choice must not make the page wider than the window.
             field.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon);field.setMinimumContentsLength(12)
-        if isinstance(field,QLabel):field.setObjectName('cardNote')
+        if isinstance(field,QLabel) and not field.objectName():field.setObjectName('cardNote')
         if len(row)==2 and row[0]:
             label=QLabel(row[0]);label.setWordWrap(True);label.setSizePolicy(QSizePolicy.Policy.Expanding,QSizePolicy.Policy.Preferred);label.setBuddy(field);self.labels.append(label);self.form.addRow(label,field)
         else:self.form.addRow(field)
@@ -129,20 +140,31 @@ class Card(QFrame):
         text=' '.join(found).casefold();return all(word in text for word in words)
 
 
+class CardColumn(QWidget):
+    """Cards below each other. Fill it like a layout: a section heading opens the next card."""
+    def __init__(self):
+        super().__init__();self.setObjectName('cardColumn');self.setMaximumWidth(PAGE_WIDTH);self.cards=[]
+        self.column=QVBoxLayout(self);self.column.setContentsMargins(0,0,0,0);self.column.setSpacing(16);self.column.addStretch(1)
+    def addRow(self,*row):
+        title=len(row)==1 and isinstance(row[0],QLabel) and row[0].objectName()=='sectionHeading'
+        if title or not self.cards:self.cards.append(Card(row[0] if title else None));self.column.insertWidget(self.column.count()-1,self.cards[-1])
+        if not title:self.cards[-1].add(*row)
+    def addWidget(self,widget):self.addRow(widget)
+    def addLayout(self,layout):self.addRow(layout)
+
+
+def card_page(page):
+    """Fill a plain page widget with a centred column of cards."""
+    outer=QHBoxLayout(page);outer.setContentsMargins(4,8,14,14);column=CardColumn();outer.addWidget(column,1);outer.setAlignment(column,Qt.AlignmentFlag(0));return column
+
+
 class SettingsPage(QScrollArea):
     """One subject. Takes rows like a form; `cards` holds its groups."""
     def __init__(self,title,summary):
-        super().__init__();self.setWidgetResizable(True);self.setObjectName('settingsPage');self.cards=[]
-        page=QWidget();page.setObjectName('settingsCanvas');outer=QHBoxLayout(page);outer.setContentsMargins(22,14,18,18)
-        column=QWidget();column.setObjectName('settingsCanvas');column.setMaximumWidth(PAGE_WIDTH);outer.addWidget(column,1);outer.setAlignment(column,Qt.AlignmentFlag(0))
-        self.column=QVBoxLayout(column);self.column.setContentsMargins(0,0,0,0);self.column.setSpacing(16)
+        super().__init__();self.setWidgetResizable(True);self.setObjectName('settingsPage')
+        page=QWidget();page.setObjectName('settingsCanvas');column=card_page(page);page.layout().setContentsMargins(22,14,18,18);self.cards=column.cards;self.addRow=column.addRow
         name=QLabel(title);name.setObjectName('pageTitle');about=QLabel(summary);about.setObjectName('quiet');about.setWordWrap(True)
-        top=QVBoxLayout();top.setSpacing(2);top.addWidget(name);top.addWidget(about);self.column.addLayout(top);self.column.addStretch(1);self.setWidget(page)
-    def addRow(self,*row):
-        if len(row)==1 and isinstance(row[0],QLabel) and row[0].objectName()=='sectionHeading':
-            self.cards.append(Card(row[0]));self.column.insertWidget(self.column.count()-1,self.cards[-1])
-        else:self.cards[-1].add(*row)
-    def rowCount(self):return sum(card.rows for card in self.cards)
+        top=QVBoxLayout();top.setSpacing(2);top.addWidget(name);top.addWidget(about);column.column.insertLayout(0,top);self.setWidget(page)
     def filter(self,words):
         """Show the cards that hold these words; how many there are."""
         shown=0
@@ -169,21 +191,31 @@ class MenuItem(QAbstractButton):
         if self.hasFocus():p.setBrush(Qt.BrushStyle.NoBrush);p.setPen(QPen(QColor(COLORS['focus']),1));p.drawRoundedRect(box,9,9)
         ink=QColor('#ffffff' if self.isChecked() else COLORS['text'] if self.over>0.5 else COLORS['muted']);mark=QColor(COLORS['accent']) if self.isChecked() else ink
         if not self.found:ink=mark=QColor(COLORS['border'])
+        self.draw(p,ink,mark);p.end()
+    def draw(self,p,ink,mark):
         side=self.fontMetrics().height()*0.95;x=(self.width()-side)/2 if self.narrow else 14
         draw_icon(p,self.title,QRectF(x,(self.height()-side)/2,side,side),mark)
         if not self.narrow:p.setPen(ink);p.setFont(self.font());p.drawText(QRectF(x+side+12,0,self.width()-x-side-14,self.height()),int(Qt.AlignmentFlag.AlignVCenter|Qt.AlignmentFlag.AlignLeft),self.title)
-        p.end()
+
+
+class RailItem(MenuItem):
+    """A main page: the icon with its name in small letters under it."""
+    def words(self):font=self.font();font.setPixelSize(max(11,round(self.fontInfo().pixelSize()*0.72)));return font
+    def sizeHint(self):line=self.fontMetrics().height();return QSize(round(line*4.6),round(line*2.55))
+    def draw(self,p,ink,mark):
+        side=self.fontMetrics().height()*1.0;top=self.height()*0.14;draw_icon(p,self.title,QRectF((self.width()-side)/2,top,side,side),mark)
+        p.setPen(ink);p.setFont(self.words());p.drawText(QRectF(2,top+side+2,self.width()-4,self.height()-top-side-4),int(Qt.AlignmentFlag.AlignCenter),self.title)
 
 
 class Menu(QWidget):
     """The side menu. A lilac plate glides to the picked page."""
     picked=Signal(int)
-    def __init__(self):
-        super().__init__();self.items=[];self.plate=None;self.goal=None;self.anim=animation(self,220,self.move_plate)
+    def __init__(self,kind=MenuItem):
+        super().__init__();self.kind=kind;self.items=[];self.plate=None;self.goal=None;self.anim=animation(self,220,self.move_plate)
         self.box=QVBoxLayout(self);self.box.setContentsMargins(0,0,0,0);self.box.setSpacing(3);self.box.addStretch(1)
     def move_plate(self,rect):self.plate=QRectF(rect);self.update()
     def add(self,title):
-        item=MenuItem(title,self);index=len(self.items);self.items.append(item);self.box.insertWidget(index,item);item.clicked.connect(lambda:self.picked.emit(index))
+        item=self.kind(title,self);index=len(self.items);self.items.append(item);self.box.insertWidget(index,item);item.clicked.connect(lambda:self.picked.emit(index))
     def select(self,index):self.items[index].setChecked(True);self.follow(glide=True)
     def follow(self,glide=False):
         item=next((i for i in self.items if i.isChecked()),None);goal=QRectF(item.geometry()) if item else None
@@ -201,6 +233,23 @@ class Menu(QWidget):
         p=QPainter(self);p.setRenderHint(QPainter.RenderHint.Antialiasing);box=self.plate.adjusted(1,1,-1,-1);fill=QLinearGradient(box.topLeft(),box.topRight())
         fill.setColorAt(0,QColor(COLORS['selected']));fill.setColorAt(1,QColor('#2d2935'));p.setPen(Qt.PenStyle.NoPen);p.setBrush(fill);p.drawRoundedRect(box,9,9)
         p.setBrush(QColor(COLORS['accent']));p.drawRoundedRect(QRectF(box.left(),box.top()+box.height()*0.26,3,box.height()*0.48),1.5,1.5);p.end()
+
+
+class Rail(QWidget):
+    """The main menu down the left side of the window, in place of tabs along the top. `brand` sits above it."""
+    def __init__(self,tabs,brand,note):
+        super().__init__();self.setObjectName('rail');self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground);self.tabs=tabs
+        self.column=QVBoxLayout(self);self.column.setContentsMargins(8,12,8,10);self.column.setSpacing(12);self.column.addWidget(brand,0,Qt.AlignmentFlag.AlignHCenter)
+        self.menu=Menu(RailItem);self.area=QScrollArea();self.area.setWidgetResizable(True);self.area.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff);self.area.setWidget(self.menu)
+        self.column.addWidget(self.area,1);self.column.addWidget(note)
+        for i in range(tabs.count()):self.menu.add(tabs.tabText(i))
+        tabs.tabBar().hide();self.menu.select(tabs.currentIndex());self.menu.picked.connect(self.pick);tabs.currentChanged.connect(self.menu.select);self.fit()
+    def pick(self,i):self.tabs.shown=self.tabs.currentWidget();self.tabs.setCurrentIndex(i);self.tabs.shown=None   # `shown` makes the page fade.
+    def fit(self):self.setFixedWidth(max(112,self.menu.items[0].sizeHint().width()+16+self.area.verticalScrollBar().sizeHint().width()*(self.area.verticalScrollBar().maximum()>0)))
+    def resizeEvent(self,event):super().resizeEvent(event);self.fit()
+    def changeEvent(self,event):
+        super().changeEvent(event)
+        if event.type() in (event.Type.FontChange,event.Type.StyleChange) and hasattr(self,'area'):self.fit()
 
 
 class SettingsPages(QWidget):
@@ -256,14 +305,18 @@ class SettingsPages(QWidget):
 def style():
     c=COLORS
     return f"""
-QWidget#settingsPages, QWidget#settingsCanvas {{ background: transparent; }}
-QScrollArea#settingsPage, QScrollArea#settingsPage > QWidget {{ background: #1b1b21; }}
+QWidget#settingsPages, QWidget#settingsCanvas, QWidget#cardColumn {{ background: transparent; }}
+QWidget#rail {{ background: #17171c; border-right: 1px solid #302e39; }}
+QWidget#rail QWidget {{ background: transparent; }}
+QTabWidget#mainTabs::pane {{ border: none; }}
+QScrollArea#settingsPage, QScrollArea#settingsPage > QWidget {{ background: {c['background']}; }}
 QScrollArea#settingsSide {{ background: #17171c; border-right: 1px solid #302e39; }}
 QWidget#settingsSideInner {{ background: #17171c; }}
 QWidget#settingsSideInner QWidget {{ background: transparent; }}
 QWidget#settingsSideInner QLineEdit {{ background: {c['field']}; padding: 7px 9px; border-radius: 8px; }}
 QLabel#pageTitle {{ color: #ffffff; font-size: 27px; font-weight: bold; }}
-QFrame#card {{ background: #25252c; border: 1px solid #3a3743; border-radius: 12px; }}
+QPlainTextEdit {{ background: #16161b; border: 1px solid #302e39; border-radius: 10px; }}
+QFrame#card {{ background: {c['surface']}; border: 1px solid #3a3743; border-radius: 12px; }}
 QWidget#cardBody, QWidget#cardButtons {{ background: transparent; }}
 QFrame#card QLabel#sectionHeading {{ color: #efe6fb; background: transparent; border: none; border-bottom: 1px solid #3a3743; border-radius: 0; padding: 13px 14px; margin: 0; }}
 QFrame#card QLabel#cardNote {{ color: {c['muted']}; }}

@@ -7,13 +7,14 @@ from collections import deque
 from copy import copy
 
 from PySide6.QtCore import QTimer
-from PySide6.QtWidgets import QCheckBox,QLabel
+from PySide6.QtWidgets import QLabel
 
 from . import game_log,reactions
+from .settings_qt import Switch
 
 LOOK_AGAIN=60      # seconds between searches for the installed game while it is not found
 NOTE=('CIG has not approved reading this log. Its license agreement bars unauthorized software that "collects information from or through the Game", '
-      'so any penalty would land on your account. Untick to stop reading it.')
+      'so any penalty would land on your account. Switch it off to stop reading it.')
 STATUS={'reading':'Reading the game log live.','missing':'Waiting for Star Citizen to write its log.',
         'unreadable':'The game log can not be read right now. Trying again.','waiting':'Starting to read the game log.'}
 
@@ -24,8 +25,8 @@ class ReactionFeed:
         self.reactor=reactions.Reactor();self.reader=None;self.looked=None
         self.names={};self.kills=0;self.recent=deque(maxlen=6)
         self.pending=None;self.worker=None;self.remark=''
-        self.enabled=QCheckBox('Reactions: Nexus comments on contracts, zones, injuries, money, arrivals and ships');self.enabled.setChecked(settings['reactions'])
-        self.log=QCheckBox('Read the game log live (read only): contracts, injuries, hangar calls and destroyed ships');self.log.setChecked(settings['game_log'])
+        self.enabled=Switch('Reactions: Nexus comments on contracts, zones, injuries, money, arrivals and ships');self.enabled.setChecked(settings['reactions'])
+        self.log=Switch('Read the game log live (read only): contracts, injuries, hangar calls and destroyed ships');self.log.setChecked(settings['game_log'])
         self.note=QLabel(NOTE);self.note.setWordWrap(True)
         self.status=QLabel('');self.status.setWordWrap(True)
         self.enabled.toggled.connect(lambda on:self.choose('reactions',on));self.log.toggled.connect(lambda on:self.choose('game_log',on))
@@ -91,8 +92,9 @@ class ReactionFeed:
         reacting=self.enabled.isChecked()
         owner.anticipator.log_live=reacting and self.reader is not None and self.reader.status=='reading' and self.reader.player is not None
         alive=owner.live_state.life is None
-        owner.crew.desk.update(values)
+        owner.crew.desk.update(values);owner.money.update(values,now)
         for event in found:
+            owner.money.event(event,now)
             owner.crew.desk.event(event,now)
             if event.kind=='kill':self.kill(event,now)
             elif reacting:self.reactor.event(event,now,ship=self.ship(event.name) if event.kind=='ship-lost' else '',tracked=bool(values.get('contract_title')),alive=alive)

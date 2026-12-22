@@ -33,7 +33,8 @@ Decision (2026-12-20): a request runs at once, with no second confirmation, exce
 | `sc_copilot/desktop.py` | Main Qt `Window` (~3.3k lines). Builds the 8 tabs: Command deck (live displays above the chat), Operations, Settings, Diagnostics, Knowledge, Planner, Dashboards, Voice Training. |
 | `sc_copilot/*_qt.py` | Qt panels/dialogs opened from `desktop.py`. Logic lives in the matching non-`_qt` module. |
 | `sc_copilot/motion.py`, `motion_qt.py`, `paint_qt.py` | How things move and are drawn: gliding values, frame-rate governor, fades, drawing kit and `Display` base for the live displays. Respect reduced motion (`still`) in anything that moves. |
-| `sc_copilot/settings_qt.py` | The Settings tab: side menu, search, one `SettingsPage` per subject, a `Card` per heading, and `Switch` (use it for check boxes there). Pages take `addRow` like a `QFormLayout`; a `heading()` row starts a new card. |
+| `sc_copilot/chat_qt.py` | `BoundedOutput` (capped read-only text) and `ChatLog`, which paints message cards behind the plain chat text. |
+| `sc_copilot/settings_qt.py` | Main menu (`Rail`), cards for every page (`card_page`) and the Settings tab: side menu, search, one `SettingsPage` per subject, a `Card` per heading, and `Switch` (use it for check boxes there). Pages take `addRow` like a `QFormLayout`; a `heading()` row starts a new card. |
 | `sc_copilot/core.py` | `DATA` dir, `Knowledge` (SQLite + FTS), `Ollama` provider, bounded prompts, `answer()`. |
 | `sc_copilot/intelligence.py` | `route_question()`: routes natural language / slash commands to deterministic advisors. |
 | `sc_copilot/gameplay.py` | Core `/ship`, `/loadout`, `/rank`, `/trade`, `/hangar`, `/inventory` ... commands. |
@@ -44,6 +45,7 @@ Decision (2026-12-20): a request runs at once, with no second confirmation, exce
 | `sc_copilot/shop_ask.py`, `org_ask.py` | "Where can I buy armor?" (shops counted from the item records' price reports, called by `item_value.reply`) and questions about player orgs, guild halls and factions (called by `route_question`). No model, no network. |
 | `sc_copilot/game_log.py`, `reactions.py`, `reactions_qt.py` | Live read-only `Game.log` events, and Nexus's own comments on them and on telemetry changes: a fixed factual sentence, then at most one short remark from the loaded model that `reactions.checked` accepts. Never proposes or sends an action. |
 | `sc_copilot/long_memory.py` | What Nexus remembers between sessions (`DATA/memory.json`): "remember that ...", last goal, ship and purchases; recall, forget, stricter rules for speech. Dialog in `long_memory_qt.py`. |
+| `sc_copilot/money_log.py` | Every wallet change and what the player says it was for (`DATA/money_log.json`, `Keeper`, fed by `reactions_qt`). Unexplained stays unexplained, the player's word stays out of the wallet totals. Dialog in `money_log_qt.py`. |
 | `sc_copilot/crew_members.py`, `controller.py`, `controller_qt.py`, `crew_editor_qt.py` | The crew beside the ship computer: members the player makes (table `crew_members`), the traffic controller, `Window.crew` (who is called and who answers) and the editor widget. A member only changes who says an answer, never what is allowed. Not `crew_qt.py` and the other `crew_*` planners. |
 | `sc_copilot/release.py` | `VERSION` (single source of truth; CI checks the installer name against it). |
 | `tests/` | ~275 `unittest` files, ~1,800 tests. |
