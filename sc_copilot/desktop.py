@@ -260,6 +260,8 @@ class Window(QWidget):
         self.telemetry_passphrase=None;self.action_gate=Gate();self.action_catalog=();self.action_worker=None;self.actions_auto_tried=False
         from .session_memory import SessionMemory
         self.session_memory=SessionMemory();self.clarify_words=None;self.voice_lines_state=None   # conversation layer: session only, in memory
+        from .long_memory import LongMemory
+        self.session_memory.lasting=LongMemory(DATA/'memory.json')   # what the player wants kept between sessions; private mode keeps none (see below)
         self.self_test_worker=None;self.whisper_worker=None;self.whisper_cancel=None;self.knowledge_worker=None;self.knowledge_cancel=None
         self.action_bindings=load_bindings()
         self.live_timer=QTimer(self);self.live_timer.setInterval(1000);self.live_timer.timeout.connect(self.refresh_live_status)
@@ -715,6 +717,7 @@ class Window(QWidget):
         form=general_right
         form.addRow(heading('Privacy'))
         self.private_conversation=QCheckBox('Private mode (no history or retrieval)');self.private_conversation.setChecked(profile.get('private')=='on');form.addRow(self.private_conversation)
+        self.memory_button=QPushButton('What Nexus remembers');self.memory_button.setToolTip('See, change or delete what Nexus keeps between sessions. It stays on this PC.');self.memory_button.clicked.connect(self.show_memory);form.addRow(self.memory_button)
         form=advanced_form
         form.addRow(heading('Search and resource protection'))
         self.advanced_preferences={}
@@ -870,7 +873,8 @@ class Window(QWidget):
         self.inference_tracking.toggled.connect(self.inference_session.configure)
         self.private_conversation.toggled.connect(self.update_inference_privacy)
         self.private_conversation.toggled.connect(lambda enabled: self.session_memory.forget() if enabled else None)
-        self.reputation.private=self.private_conversation.isChecked()
+        self.reputation.private=self.session_memory.lasting.private=self.private_conversation.isChecked()
+        self.private_conversation.toggled.connect(lambda enabled: setattr(self.session_memory.lasting,'private',bool(enabled)))
         self.private_conversation.toggled.connect(lambda enabled: setattr(self.reputation,'private',bool(enabled)))
         self.private_conversation.toggled.connect(lambda enabled: self.mission_ledger.privacy_on() if enabled else None)
         from .achievements_qt import Awards
@@ -1750,6 +1754,10 @@ class Window(QWidget):
         if self.comms_effect.currentData()!='off':self.comms_effect.setCurrentIndex(max(0,self.comms_effect.findData(pack.effect)))   # off stays off
         self.settings_message(f'{pack.title} pack selected. Use Hear this pack, then Save settings.')
 
+    def show_memory(self):
+        from .long_memory_qt import MemoryDialog
+        MemoryDialog(self.session_memory.lasting,self).exec()
+
     def edit_pronunciations(self):
         from .pronunciations_qt import PronunciationEditor
         PronunciationEditor(DATA,self.speak,self).exec()
@@ -2076,9 +2084,11 @@ class Window(QWidget):
             self.clarify_words=words
         return self.clarify_words
 
-    def session_notes(self):
+    def session_notes(self,question=''):
+        """The player's own words for the model: what fits this question from earlier sessions, this session, and ranks."""
         if self.private_conversation.isChecked():return ''
-        return ' '.join(p for p in (self.session_memory.summary(),self.reputation.summary()) if p)
+        lasting=self.session_memory.lasting
+        return ' '.join(p for p in (lasting.prompt(question) if lasting is not None and question else '',self.session_memory.summary(),self.reputation.summary()) if p)
 
     def mfd_command(self,text):
         """MFD requests and saved per-ship MFD layouts (mfd_layouts). The game offers no MFD actions, so nothing is sent."""
@@ -2158,6 +2168,11 @@ class Window(QWidget):
         if lines.banter!='off':return lines.egg(text)
         return None
 
+    def keep_owned(self,ship):
+        """A ship the player said yes to, but that has no record to save in the hangar: kept between sessions instead."""
+        try:return self.session_memory.lasting.add('owned',ship) in ('added','updated')
+        except OSError:return False
+
     def save_muted_tips(self):
         try:
             update(self.settings_path,proactive_muted=sorted(self.anticipator.muted))
@@ -2181,7 +2196,7 @@ class Window(QWidget):
         if reply is not None:self.light_line=reply;return reply,None
         before=dict(self.session_memory.ranks)
         result=handle(self.session_memory,text,kb=self.kb,catalog=self.action_catalog,words=self.conversation_words(),
-                      voice=self.voice_lines(),private=self.private_conversation.isChecked(),profile_ship=preferences(self.kb).get('ship') or None)
+                      voice=self.voice_lines(),private=self.private_conversation.isChecked(),profile_ship=preferences(self.kb).get('ship') or None,spoken=origin=='voice')
         self.remember_ranks(before)
         if result is None:return None,None
         kind,value=result
@@ -2196,9 +2211,9 @@ class Window(QWidget):
             from .gameplay import hangar
             try:hangar(self.kb,'add',[value,'Location not given'])
             except (ValueError,sqlite3.Error) as exc:
-                self.session_memory.add_fleet(value)
+                self.session_memory.add_fleet(value);kept=self.keep_owned(value)
                 return (f'I don\'t have exactly one ship called {value} in my records, so I didn\'t save it to your hangar. '
-                        'I\'ll remember it for this session.' if isinstance(exc,ValueError) else 'Could not save to the hangar ('+type(exc).__name__+').'),None
+                        +('I\'ll remember that you own it.' if kept else 'I\'ll remember it for this session.') if isinstance(exc,ValueError) else 'Could not save to the hangar ('+type(exc).__name__+').'),None
             self.session_memory.add_fleet(value)
             return f'Added the {value} to your saved hangar. Set its location with /hangar when you know it.',None
         if kind=='finished':
@@ -4213,7 +4228,7 @@ class Window(QWidget):
         monitor=self.resource_monitor if self.resource_monitor_enabled.isChecked() else None
         private=self.private_conversation.isChecked()
         timings=None if private else self.inference_session
-        notes=self.session_notes()
+        notes=self.session_notes(text)
         picked=[];metrics=[]
         import threading
         cancel=threading.Event();self.voice_cancel=cancel
@@ -4922,7 +4937,7 @@ class Window(QWidget):
         model=self.model.text().strip(); context=self.current_context();aware=self.situation_args()
         monitor=self.resource_monitor if self.resource_monitor_enabled.isChecked() else None
         timings=None if self.private_conversation.isChecked() else self.inference_session
-        notes=self.session_notes()
+        notes=self.session_notes(q)
         from threading import Event
         cancel=Event()
         self.generation_chars=0
@@ -5101,13 +5116,17 @@ class Window(QWidget):
             self.voice_status.setText('Stop telemetry monitoring before clearing memory.');return
         if self.worker is not None or self.voice_worker is not None or self.capturing() or self.reminder_worker is not None:
             self.voice_status.setText('Finish active operations before clearing memory.');return
-        if QMessageBox.question(self,"Clear memory?","Delete local conversations, player preferences, saved gameplay context presets, operational lessons, in-memory monitoring debrief and voice training results, wake test statistics, ambient baseline, selected vocabulary and saved voice profiles? Hangar, inventory, saved ship HUD history and separately recorded telemetry history are retained. Existing backups are unaffected.") != QMessageBox.StandardButton.Yes:return
+        if QMessageBox.question(self,"Clear memory?","Delete local conversations, player preferences, everything Nexus remembers between sessions, saved gameplay context presets, operational lessons, in-memory monitoring debrief and voice training results, wake test statistics, ambient baseline, selected vocabulary and saved voice profiles? Hangar, inventory, saved ship HUD history and separately recorded telemetry history are retained. Existing backups are unaffected.") != QMessageBox.StandardButton.Yes:return
         if self.live_worker is not None or self.worker is not None or self.voice_worker is not None or self.capturing() or self.reminder_worker is not None:
             self.voice_status.setText('Operation started during confirmation; memory unchanged.');return
         from .memory_state import clear_personal
+        try:self.session_memory.lasting.clear()
+        except OSError as exc:
+            self.voice_status.setText('Memory clear stopped: the file with what Nexus remembers is in use ('+type(exc).__name__+'). Nothing else was deleted.');return
+        self.session_memory.forget()
         try:clear_personal(self.kb)
         except Exception as exc:
-            self.voice_status.setText('Memory clear failed; database changes rolled back: '+type(exc).__name__);return
+            self.voice_status.setText('What Nexus remembers was deleted, but clearing the rest failed; database changes rolled back: '+type(exc).__name__);return
         self.output.clear(); self.persona.setCurrentText("balanced"); self.performance.setCurrentText("light"); self.model_tools.setChecked(False); self.older_memory.setChecked(False)
         for field in self.verbosity_fields.values():field.setCurrentText('medium')
         from .inference_settings import DEFAULTS as inference_defaults
