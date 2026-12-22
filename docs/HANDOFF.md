@@ -468,4 +468,4 @@ with `GGML_VK_VISIBLE_DEVICES`. Settings > Hardware has the "AI on its own GPU" 
 | 98 | 0.9.18 release with PRs #95 to #97, and test windows freed after each test |
 | 100 | 0.9.19 release |
 | 101 | Corrected answers from the first answer check on the owner's PC, and more records in each prompt |
-| 104 | Money log: every wallet change kept between sessions, and what the player says it was for |
+| 106 | Money log: every wallet change kept between sessions, and what the player says it was for |

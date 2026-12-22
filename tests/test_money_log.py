@@ -200,6 +200,9 @@ class WindowTests(unittest.TestCase):
                 self.w.live_state.update({'actor_uec_balance':balance});self.w.reactions.tick()
         self.assertEqual(self.rows(),[(4000,'','')])
 
+    def test_millions_are_understood(self):
+        self.type('I bought a Prospector for 1.2 million');self.assertEqual(self.w.session_memory.purchases[-1]['price'],1200000);self.assertEqual(self.rows(),[(-1200000,'bought','Prospector')])
+
     def test_a_yes_logs_what_was_asked(self):
         reply,_=self.w.conversation_command('I sold my car for 20 thousand','voice');self.assertIn('Should I put this',reply);self.assertEqual(self.rows(),[])
         self.w.conversation_command('yes','voice');self.assertEqual(self.rows(),[(20000,'sold','car')])
