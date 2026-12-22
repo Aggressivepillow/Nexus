@@ -4285,7 +4285,7 @@ class Window(QWidget):
         verbosity=self.verbosity_fields['speech_verbosity'].currentText()
         if not control and self.kokoro_enabled.isChecked() and self.kokoro_playback() is not None:   # the controller's answer is checked first (controller.checked)
             from .speech_stream import SentenceStream
-            self.stream_sentences=SentenceStream(verbosity)
+            self.stream_sentences=SentenceStream(verbosity,model=True)
         def work():
             profile=preferences(self.kb)
             provider=Ollama(model,profile.get('performance','light'))
@@ -5048,7 +5048,7 @@ class Window(QWidget):
         if self.capturing() or self.kokoro_playback() is None:return False
         from .speech_stream import SentenceStream
         self.stop_speech();self.stream_token+=1
-        self.stream_sentences=SentenceStream(self.verbosity_fields['speech_verbosity'].currentText())
+        self.stream_sentences=SentenceStream(self.verbosity_fields['speech_verbosity'].currentText(),model=True)
         return True
     def show_command_reply(self,question,text):
         if question=='/profile-clear' or question.startswith('/profile-set '):

@@ -9,7 +9,7 @@ from sc_copilot.item_value import parse
 
 class ShipFactsTests(Base):
     def test_asked_fact_comes_first(self):
-        for question,start in (('how much cargo does a C2 Hercules hold','Cargo 696 SCU'),('how fast is the Gladius','Combat (SCM) speed 211 m/s, top speed 1,193'),
+        for question,start in (('how much cargo does a C2 Hercules hold','Cargo 696 SCU'),('how fast is the Gladius','Top speed 1,193 m/s in NAV mode, combat speed 211'),
                                ('what does the Carrack hold','Cargo 456 SCU'),('who makes the Cutlass Black','Made by Drake')):
             rows,_=ship_facts.picks(self.kb,question);self.assertTrue(rows[0][2].startswith(start),(question,rows[0][2][:80]))
 

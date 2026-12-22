@@ -18,11 +18,16 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from .core import Knowledge,Ollama,answer
 from .gameplay import at,named
+from .reply_polish import FOOTER,stock
 from .ship_catalog import number
 
 FILLER=re.compile(r"^\W*(?:lovely|sure|certainly|of course|absolutely|great|good question|excellent|wonderful|fantastic|happy to|here you go|here's what|ah\b|oh\b|well\b|as an ai|i'd be)\b(?:\s+[\w']+){0,2}\s*[,.!:]",re.I)
 THE_GAME=re.compile(r"\b(?:the game|in[- ]game|in[- ]the[- ]game)\b",re.I)
-FOOTER=re.compile(r'\n\n(?:Knowledge freshness: |Retrieved sources:|Advisor results |Offline advisor \()')
+LEFT_OUT=re.compile(r'Left out to fit the model: (\d+)')
+# Phrases that sound like a machine playing captain. Wider than what reply_polish removes, so new ones show up here.
+CLICHE=re.compile(r"\b(?:captain|commander)\W*$|\bof the (?:skies|stars)\b|\b(?:smooth|safe|happy) (?:sailing|travels?|flying|hauling|mining|trading|hunting)\b|\benjoy (?:your|the) \w+|\byou(?:'re| are) (?:all )?set for\b|\bfly safe\b|\bsafe skies\b",re.I)
+# Claims about the records themselves, or notes meant for the program.
+MACHINE=re.compile(r"context budget|evidence/history|not much has changed|since version \d|the specs you're seeing|not listed here|records separately",re.I)
 NOTICE=re.compile(r'\A(?:(?:Resource guard|Managed (?:model )?policy): [^\n]*\n)+')
 DOWN=re.compile(r'(?:Offline search results only|^Generation cancelled\.|No model configured)')
 STOPPED=re.compile(r'Ollama is not running|is not installed in Ollama')
@@ -48,7 +53,7 @@ class Case:
     route:str             # 'model', 'advisor' (answered from records without the model) or a co-pilot helper's name
     evidence:tuple=()     # record names the model must be given
     says:tuple=()         # every entry must be in the answer; an entry is a Fact, a phrase, or a tuple of phrases (any one)
-    never:tuple=()        # phrases that make the answer wrong
+    never:tuple=()        # phrases, or (pattern, what is wrong) pairs, that make the answer wrong
     ship:object=None      # every recommended ship's record must satisfy this
     needs:str=''          # name of a ship or article without which this question can't be checked
 
@@ -81,10 +86,10 @@ CASES=(
  Case('most-cargo','Choosing a ship',('what ship has the most cargo','which ship has the most cargo space'),'model',ship=lambda r:(number(r.get('cargo_capacity')) or 0)>=100),
  # Facts about one ship
  Case('c2-cargo','Ship facts',('how much cargo does a C2 Hercules hold','how much cargo can the C2 Hercules carry'),'model',('C2 Hercules Starlifter',),(Fact('C2 Hercules Starlifter',('cargo_capacity',)),)),
- Case('gladius-speed','Ship facts',('how fast is the Gladius',"what's the top speed of the Gladius"),'model',('Gladius',),((Fact('Gladius',('speed','max')),Fact('Gladius',('speed','scm'))),)),
+ Case('gladius-speed','Ship facts',('how fast is the Gladius',"what's the top speed of the Gladius"),'model',('Gladius',),((Fact('Gladius',('speed','max')),Fact('Gladius',('speed','scm'))),),never=((r'^(?!.*(?:\bNAV\b|combat speed)).*(?:\b1,?193\b|\bmaximum\b|\btop speed\b).*\b(?:combat|SCM)\b','that is the NAV mode speed, not the combat one'),)),
  Case('cutlass-maker','Ship facts',('who makes the Cutlass Black','what company makes the Cutlass Black'),'model',('Cutlass Black',),('Drake',)),
  Case('carrack-crew','Ship facts',("what's the crew size of the Carrack",'how many people crew a Carrack'),'model',('Carrack',),((Fact('Carrack',('crew','min')),Fact('Carrack',('crew','max'))),)),
- Case('titan-starter','Ship facts',('is the Avenger Titan a good starter','is the Avenger Titan a good starter ship'),'model',('Avenger Titan',),('Titan',)),
+ Case('titan-starter','Ship facts',('is the Avenger Titan a good starter','is the Avenger Titan a good starter ship'),'model',('Avenger Titan',),('Titan',('counts as a starter','good starter','great starter','solid starter','decent starter','starter ship')),never=((r"\b(?:not|isn't|wouldn't)\b[^.]*\bstarter",'the Titan does count as a starter ship'),)),
  # Prices and parts, straight from the records
  Case('titan-price','Prices and parts',('how much does an Avenger Titan cost','how much is an Avenger Titan'),'advisor',says=('Avenger Titan','aUEC')),
  Case('cutlass-buy','Prices and parts',('where can I buy a Cutlass Black','where do I buy a Cutlass Black'),'advisor',says=('Cutlass Black','aUEC')),
@@ -118,12 +123,12 @@ CASES=(
  Case('org-gangs','Organizations',('what gangs are in Pyro?','what outlaws are in Pyro','what gangs are in Pyro'),'advisor',says=('Headhunters',),never=('Nine Tails:',)),
  # How things work
  Case('scm','How things work',('what does SCM mean','what is SCM mode'),'model',('Flight modes: SCM and NAV',),(('Space Combat','combat'),)),
- Case('quantum','How things work',('how do I use quantum travel','how do I quantum travel'),'model',('Quantum travel',),('NAV',)),
+ Case('quantum','How things work',('how do I use quantum travel','how do I quantum travel'),'model',('Quantum travel',),('NAV',),never=((r"\b(?:turn(?:ing)?|switch(?:ing)?|power(?:ing)?|shut(?:ting)?) (?:off|down) (?:your |the )?(?:shields|weapons)",'NAV mode switches shields and weapons off by itself'),)),
  Case('landing','How things work',('how do I land','how do I land at a station'),'model',('Taking off and landing',),(('landing services','traffic control','clearance','hangar','pad'),)),
  Case('claim','How things work',('how do I claim my ship','how do I get my ship back'),'model',('Getting and claiming your ship',),(('ASOP','terminal'),)),
  Case('mine','How things work',('how do I mine','how do I start mining'),'model',('Mining',),(('laser','green'),)),
  Case('crimestat','How things work',('how do I get rid of a crimestat','how do I clear my crimestat'),'model',('CrimeStat and fines',),(('kiosk','fine','surrender'),)),
- Case('beds','How things work',('what is a T1 med bed','what does a tier 1 med bed do'),'model',('Medical beds and respawning',),(('severe','all injur','any injur'),)),
+ Case('beds','How things work',('what is a T1 med bed','what does a tier 1 med bed do'),'model',('Medical beds and respawning',),(('severe','all injur','any injur'),),never=((r'(?:\b(?:tier 1|T1)\b[^.]*\b50 ?(?:km|kilomet)|\b50 ?(?:km|kilomet)[^.]*\b(?:tier 1|T1)\b)','the 50 km range belongs to tier 3 beds'),)),
  Case('to-pyro','How things work',('how do I get to Pyro','how do I travel to Pyro'),'model',('Jump points and other systems',),('jump',)),
  Case('missiles','How things work',('how do I dodge missiles','how do I dodge a missile'),'advisor',says=(('flare','decoy'),)),
  Case('fight-gladius','How things work',('how do I fight a Gladius?',"what's the best way to beat a Gladius",'how do I fight a Gladius'),'fight',says=('Gladius','boost')),
@@ -131,7 +136,7 @@ CASES=(
  Case('hidden','How things work',('how do I stay hidden?','how do I hide from radar','how do I stay hidden'),'signature',says=(('power down','switch off'),)),
  Case('signatures','How things work',('what is EM signature','explain EM signature'),'signature',says=(('electrical noise',),)),
  # Nexus
- Case('who','About Nexus',('who are you','what are you'),'advisor',says=('Nexus',)),
+ Case('who','About Nexus',('who are you','what are you'),'advisor',says=('Nexus',),never=('Star Citizen',)),
 )
 
 
@@ -245,6 +250,10 @@ def wording(text):
     out=[]
     if not text:return ['The answer is empty.']
     if FILLER.match(text):out.append('Starts with filler instead of the answer.')
+    parts=[part.replace('\u2019',"'") for part in re.split(r'(?<=[.!?])\s+|\n+',text)]
+    if any(stock(part) or CLICHE.search(part) for part in parts):out.append('Has a stock phrase, such as "Smooth sailing, Captain".')
+    if MACHINE.search(text):out.append('Talks about its records or its own limits instead of answering.')
+    if re.search(r'\[\d{1,4}\]',text):out.append('Has citation marks such as [1], which mean nothing aloud.')
     if any(THE_GAME.search(part) and not LITERAL.search(part) for part in re.split(r'(?<=[.!?])\s+|\n+',text)):out.append('Says "the game".')
     return out
 
@@ -255,7 +264,9 @@ def content(kb,case,text):
     for entry in case.says:
         accepted=options(kb,entry)
         if accepted and not any(holds(text,w) for w in accepted):out.append('Missing the known good answer: '+' or '.join(accepted[:4])+'.')
-    out+=[f'Wrong answer: names {w}.' for w in case.never if re.search(r'\b'+re.escape(w)+r'\b',text,re.I)]
+    plain=text.replace('\u2019',"'")
+    out+=[f'Wrong answer: names {w}.' for w in case.never if isinstance(w,str) and re.search(r'\b'+re.escape(w)+r'\b',plain,re.I)]
+    out+=[f'Wrong answer: {why}.' for w in case.never if isinstance(w,tuple) for pattern,why in (w,) if any(re.search(pattern,part,re.I) for part in re.split(r'(?<=[.!?])\s+|\n+',plain))]
     return out
 
 
@@ -295,6 +306,8 @@ def check_source(kb,case):
             if not names or any(category!='ships' for category,_ in got.evidence):problems.append(say+'the model is not given ship records.')
             for category,name in got.evidence:
                 if category=='ships' and not case.ship(named(kb,'ships',name)):problems.append(say+f'offers the {name}, which does not fit the question.')
+        cut=LEFT_OUT.search(got.reply)
+        if cut:problems.append(say+f'{cut[1]} of its records did not fit in the prompt, so the model answers without them.')
         # The answer has to be in what the model is given, or it can only guess.
         excerpts='\n'.join(re.findall(r'^\[\d+\] \{.*$',got.prompt,re.M))
         problems+=[say+'its records do not hold the known good answer: '+' or '.join(w[:4])+'.' for w in (options(kb,e) for e in case.says) if w and not any(holds(excerpts,x) for x in w)]

@@ -119,7 +119,7 @@ def model_evidence(kb,provider,question,*,refine=False,context='',return_blocks=
         if prior:messages.append({'role':'user','content':'Previous advisor outputs (untrusted):\n'+untrusted(prior)})
         messages.append({'role':'user','content':question})
         settings=getattr(provider,'performance',None)
-        if settings is not None:messages=bounded_prompt(messages,*settings[:2])
+        if settings is not None:messages=bounded_prompt(messages,*settings[:2],prose=False)
         return messages
     # The plan is one small JSON object: cap its length so a rambling reply cannot hold up the answer.
     settings=getattr(provider,'performance',None)

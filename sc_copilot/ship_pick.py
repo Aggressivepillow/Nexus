@@ -166,7 +166,7 @@ def rank_facts(row,measure):
     if measure=='medical':
         beds=nested(row,'seating','medical_beds',row.get('max_medical_tier'));parts.append(f'medical beds {beds or "unknown count"} x {row.get("max_medical_tier")}')
     if measure in ('fight','top speed','scm','firepower'):
-        parts+=[text.format(value) for text,value in (('SCM {:,.0f} m/s',nested(row,'speed','scm')),('max {:,.0f} m/s',nested(row,'speed','max')),('pitch {:g} deg/s',nested(row,'agility','pitch'))) if value]
+        parts+=[text.format(value) for text,value in (('SCM {:,.0f} m/s',nested(row,'speed','scm')),('NAV top speed {:,.0f} m/s',nested(row,'speed','max')),('pitch {:g} deg/s',nested(row,'agility','pitch'))) if value]
     cargo=number(row.get('cargo_capacity'))
     if cargo and measure not in ('fight','firepower','scm'):parts.append(f'cargo {cargo:,g} SCU')
     low,high=nested(row,'crew','min'),nested(row,'crew','max')

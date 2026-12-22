@@ -65,7 +65,7 @@ class AdvisorBudgetTests(unittest.TestCase):
             result=answer('Explain a hypothetical ship scenario',self.kb,p)
         self.assertIn('short result',str(p.messages))
         self.assertNotIn('界'*10,str(p.messages))
-        self.assertIn('optional evidence/history section',result)
+        self.assertIn('Left out to fit the model: ',result)
 
     def test_gpu_confirmation_requires_valid_selection_and_clears_on_change(self):
         with self.assertRaises(ValueError):preferences(self.kb,'gpu_bound','on')

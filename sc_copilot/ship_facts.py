@@ -7,7 +7,7 @@ record instead and writes one short line, the asked-about facts first. Read-only
 import re
 from .item_value import money,quotes,where
 from .ship_catalog import number,ships
-from .ship_pick import EDITION,nested,newest_of
+from .ship_pick import EDITION,STARTER,STARTER_PRICE,nested,newest_of
 
 # Ship names that are ordinary words: they only count when written with a capital inside the sentence.
 COMMON=frozenset(('arrow','basher','blade','clipper','command','cutter','defender','eclipse','fury','galaxy','guardian','hawk','herald','hurricane','intrepid',
@@ -93,7 +93,7 @@ def fields(row):
     low,high=nested(row,'crew','min'),nested(row,'crew','max')
     add(r'crew|people|seats?|alone|solo|multi',low and (f'crew {low:g} to {high:g}' if high and high>low else f'crew {low:g}'))
     scm,top=nested(row,'speed','scm'),nested(row,'speed','max')
-    add(r'fast|speed|quick|slow',scm and f'combat (SCM) speed {scm:,.0f} m/s'+(f', top speed {top:,.0f} m/s' if top else ''))
+    add(r'fast|speed|quick|slow',scm and (f'top speed {top:,.0f} m/s in NAV mode, ' if top else '')+f'combat speed {scm:,.0f} m/s in SCM mode')
     hull,shield=number(row.get('health')),number(row.get('shield_hp'))
     add(r'tough|hull|shields?|hp|armor|armour|tank|better',hull and f'hull {hull:,.0f} HP'+(f', shields {shield:,.0f} HP' if shield else ''))
     dps=nested(row,'weaponry','pilot_sustained_dps')
@@ -120,9 +120,19 @@ def fields(row):
     return out
 
 
+def starter(row):
+    """Whether Nexus's own starter rule fits this ship (the same rule ship_pick lists starters by), or None when nothing is known."""
+    price=number(row.get('msrp'));role=row.get('role') if isinstance(row.get('role'),str) else ''
+    if 'starter' in role.casefold():return 'counts as a starter ship: its role says Starter'
+    if not price:return None
+    fits=price<=STARTER_PRICE
+    return ('counts as a starter ship' if fits else 'not a starter ship')+f': pledge price ${price:,g}, starters go up to ${STARTER_PRICE}'
+
+
 def facts(row,question=''):
     parts=fields(row);asked=[t for ask,t in parts if re.search(r'\b(?:'+ask+r')\b',question,re.I)]
     if not asked and re.search(r'\b(?:hold|carry|carries|holds)\b',question,re.I):asked=[t for ask,t in parts if ask.startswith('cargo')]
+    if STARTER.search(question):asked=[t for t in (starter(row),) if t]+asked
     text='; '.join(asked+[t for _,t in parts if t not in asked])
     about=row.get('description');about=about.get('en_EN') if isinstance(about,dict) else about
     if isinstance(about,str) and re.search(r'\b(?:about|what is|what\'s|good for|purpose)\b',question,re.I):text+='. '+' '.join(about.split())[:260]
