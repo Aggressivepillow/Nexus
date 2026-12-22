@@ -4,7 +4,7 @@ A personal, local-first desktop companion for Star Citizen on Windows. Formerly 
 that, SC Co-Pilot). Unofficial fan project, not affiliated with or endorsed by Cloud Imperium Games. Nexus's own code is MIT licensed ([`LICENSE`](LICENSE); the Star Citizen SDK parts keep CIG's terms).
 Third-party licences and the open items before a public release: [`docs/THIRD-PARTY-LICENCES.md`](docs/THIRD-PARTY-LICENCES.md).
 
-> **Status: preview 0.9.14, unsigned, not a stable release.** CI builds and tests the app on Windows. No live game,
+> **Status: preview 0.9.15, unsigned, not a stable release.** CI builds and tests the app on Windows. No live game,
 > local AI, audio or GPU hardware acceptance, independent security audit, or signed release is claimed.
 > See [Personal-only release review](docs/PERSONAL-RELEASE-REVIEW.md) and [Release gates](docs/RELEASE-GATES.md).
 
@@ -31,6 +31,9 @@ for conversation (no paid AI API), and deterministic offline advisors that work 
   and gameplay event alerts, plus a combat watch, on by default (missile, shield, hull, cooling and countermeasure callouts, short power advice, downed/death/respawn lines, engagement end,
   after-action summary and post-combat systems check), and a situation readout (location, jurisdiction, armistice,
   CrimeStat, quantum travel ETA, tracked contract progress and time left).
+- **Stop talking:** say "stop talking", "stop" or "be quiet" while Nexus speaks and it drops the rest of that answer. Later
+  warnings still speak, and it never sends or cancels a game action. Works in always-listening co-pilot mode; a headset
+  works best, because through speakers the microphone also hears Nexus. Not yet tested with a real microphone.
 - **Combat coach:** short spoken dogfighting tips for a pilot who is still learning, during a fight and one after it, with
   its own switch. Terms such as matching a vector or strafing are explained the first time. It only knows your own ship, never
   where an enemy is. Ask "how do I match their vector?" or "give me combat tips", or use `/dogfight [topic]`.
@@ -109,6 +112,8 @@ for conversation (no paid AI API), and deterministic offline advisors that work 
   when telemetry connects. Every AI answer also knows your
   ship, location, law status, contract and hangar without being told, and ends with a heads-up for anything urgent. See the
   [User guide](docs/USER-GUIDE.md#co-pilot-mode-hands-free).
+- **Local AI off notice:** when Ollama is not running, a line above the glance strip and one spoken sentence say so, with a
+  **Start Ollama** button. Nexus never starts or stops Ollama by itself.
 - **Local AI setup:** Settings > Local AI > **Set up local AI** checks Ollama and the model, offers to download it
   through Ollama, and sends one test message, asking before each step. Reasoning models (qwen3, deepseek-r1) are asked
   not to think so their reply fits the budget.

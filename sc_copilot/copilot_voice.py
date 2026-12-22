@@ -151,7 +151,7 @@ def route(text,values=None):
     return None
 
 
-READ_ONLY=('status','shortcut','recall','recap','cargo','spelling','mfd_help')   # uncertain speech never reaches a game action or a note
+READ_ONLY=('status','shortcut','recall','recap','cargo','spelling','mfd_help','quiet')   # uncertain speech never reaches a game action or a note
 
 
 def wake_command(text,warnings=(),*,catalog=(),bindings=None,memory=None):
@@ -171,6 +171,8 @@ def wake_command(text,warnings=(),*,catalog=(),bindings=None,memory=None):
     from .glance import view_request
     from .situations import mode_request
     phrase=normalized(text)
+    from .stop_talking import asked as stop_asked
+    if stop_asked(text):return 'quiet'   # before every other reading: "stop" is never a game action
     if view_request(text) is not None or mode_request(text) is not None:kind='view'
     elif (mfd:=mfd_kind(text)) is not None:kind='mfd' if mfd in ('save','clear') else 'mfd_help'
     elif topic(text) is not None:kind='status'
