@@ -16,6 +16,8 @@ Extra inputs, each one float (neutral value in brackets):
 """
 import struct
 
+HOLD='mood_hold'        # separate input, see pausable
+LENGTHS='/encoder/Clip_output_0'
 INPUTS=('mood_pitch','mood_range','mood_floor','mood_energy')
 NEUTRAL=(1.0,1.0,0.0,0.0)
 CURVES=('/encoder/F0_proj/Conv_output_0','/encoder/N_proj/Conv_output_0')
@@ -44,8 +46,9 @@ def _node(op,inputs,output,**ints):
 def _constant(name,value):
     return _field(5,_int(2,_FLOAT)+_field(8,name)+_field(9,struct.pack('<f',value)))        # scalar TensorProto
 
-def _input(name):
-    shape=_field(2,_field(1,_int(1,1)))
+def _input(name,*sizes):
+    """A float input; a size is a number or a name for one that varies."""
+    shape=_field(2,b''.join(_field(1,_int(1,s) if isinstance(s,int) else _field(2,s)) for s in sizes or (1,)))
     return _field(11,_field(1,name)+_field(2,_field(1,_int(1,_FLOAT)+shape)))
 
 def _operators():
@@ -76,3 +79,11 @@ def steerable(model):
         if at<0 or data.find(old,at+1)>=0:return None
         data[at+len(old)-1:at+len(old)]=b'X'       # "..._quantized" -> "..._quantizeX": same length, so nothing else moves
     return bytes(data)+_field(7,_operators())
+
+def pausable(model):
+    """Model bytes with an input that sets the least time each symbol takes (1 x symbols, in frames of 1/40 s), or None as above.
+    Kokoro often gives a comma no time at all; this is how kokoro_voice makes it a pause."""
+    data=bytearray(model);old=_field(2,LENGTHS);at=data.find(old)
+    if at<0 or data.find(old,at+1)>=0:return None
+    data[at+len(old)-1:at+len(old)]=b'X'
+    return bytes(data)+_field(7,_node('Max',(LENGTHS[:-1]+'X',HOLD),LENGTHS)+_input(HOLD,1,'held_symbols'))

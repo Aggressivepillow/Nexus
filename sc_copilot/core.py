@@ -418,7 +418,8 @@ def citation_warning(text,allowed):
     return 'Citation warning: model referenced unavailable evidence '+', '.join(f'[{i}]' for i in sorted(invalid)[:20])+'. Do not rely on those references.'
 
 
-def answer(question, knowledge, provider, context='', *, situation='', heads_up=(), resource_monitor=None,voice_followup=False,voice_reference=None,inference_session=None,cancel=None,progress=None,spoken=False,on_text=None,on_metrics=None,session_notes=''):
+def answer(question, knowledge, provider, context='', *, situation='', heads_up=(), resource_monitor=None,voice_followup=False,voice_reference=None,inference_session=None,cancel=None,progress=None,spoken=False,on_text=None,on_metrics=None,session_notes='',speaker=None):
+    """speaker: a crew member's character sheet (controller.CHARACTER) who answers instead of the ship computer."""
     from time import perf_counter
     started=perf_counter()
     timing_ticket=inference_session.ticket() if inference_session is not None else None
@@ -437,7 +438,7 @@ def answer(question, knowledge, provider, context='', *, situation='', heads_up=
     if conversational is not None:
         # No retrieval, old conversation, tool planning or model call for
         # a basic greeting or introduction. Do not invent unrelated topics.
-        character=active(knowledge,preferences(knowledge)) if knowledge is not None else None
+        character=speaker or (active(knowledge,preferences(knowledge)) if knowledge is not None else None)
         if character is None:return conversational
         if not about_self(question):return rename(conversational,character)
     direct = control(knowledge, question)
@@ -448,7 +449,7 @@ def answer(question, knowledge, provider, context='', *, situation='', heads_up=
     if stamp[1]:profile['private']='on'
     if profile.get('private')=='on':timing_ticket=None
     if len(question)>8000:return 'Conversational request exceeds 8,000 characters. Shorten the question or use an explicit planner command.'
-    character=active(knowledge,profile)
+    character=speaker or active(knowledge,profile)
     own_story=character is not None and about_self(question)   # answered in character by the model, without records
     routed = None if own_story else route_question(knowledge, question, profile)
     if routed is not None:
@@ -581,6 +582,7 @@ def answer(question, knowledge, provider, context='', *, situation='', heads_up=
     character_pack=None
     if character:
         from .own_character import pack as own_pack
+        if speaker:from .controller import pack as own_pack
         messages[0]['content']=messages[0]['content'].replace('You are Nexus,','You are '+character['name']+',',1)
         character_pack=own_pack(character,brief=isinstance(provider,Ollama) and provider.performance[0]<=4096 and not own_story)
     messages[0]['content'] += ' '+Voice(profile.get('persona','balanced'),profile.get('callsign',''),character_pack or chosen(profile),profile.get('banter','some'),profile.get('home','')).prompt_rule()

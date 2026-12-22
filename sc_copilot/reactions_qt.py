@@ -91,7 +91,9 @@ class ReactionFeed:
         reacting=self.enabled.isChecked()
         owner.anticipator.log_live=reacting and self.reader is not None and self.reader.status=='reading' and self.reader.player is not None
         alive=owner.live_state.life is None
+        owner.crew.desk.update(values)
         for event in found:
+            owner.crew.desk.event(event,now)
             if event.kind=='kill':self.kill(event,now)
             elif reacting:self.reactor.event(event,now,ship=self.ship(event.name) if event.kind=='ship-lost' else '',tracked=bool(values.get('contract_title')),alive=alive)
         if not reacting:return
@@ -144,5 +146,7 @@ class ReactionFeed:
         if self.remark:self.recent.append(self.remark)
         text=reaction.fact+(' '+remark if remark else '')
         self.pending=None;self.remark='';self.reactor.done(reaction,now)
-        owner.output.appendPlainText('Nexus: '+text)
-        if aloud:owner.speak(text,**({'mood':'alert'} if urgent else {}))
+        _,values,fresh=owner.live_state.snapshot();control=owner.crew.news(reaction,values if fresh else {})   # hangar calls are the controller's
+        text=control or text
+        owner.output.appendPlainText(('Control: ' if control else 'Nexus: ')+text)
+        if aloud:(owner.crew.speak if control else owner.speak)(text,**({'mood':'alert'} if urgent else {}))
