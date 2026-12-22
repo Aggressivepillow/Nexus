@@ -45,16 +45,23 @@ def item(name,size,**extra):return {'name':name,'size':size,'grade':'A','class':
 def article(title,text):return {'title':title,'version':'Unknown','detail':{'title':title,'translations':{'en_EN':text}}}
 
 
+def gang(title,tag):
+    row=article(title,f'{title} is a criminal organization.');row['detail'].update(categories=[{'name':'Organizations'}],tags=[{'name':tag}]);return row
+
+
+SHOP={'purchase':[{'terminal_name':'Cubby Blast Area18','price_buy':1200,'game_version':PATCH,'date_updated':'2026-12-01T00:00:00+00:00',
+                   'starmap_location':{'name':'Area18','star_system_name':'Stanton'}}]}
 DATA={'ships':SHIPS,
       'locations':[place('Hurston',kind='Planet'),place('Lorville','Hurston','LandingZone','The main city of Hurston.'),
                    place('Everus Harbor','Hurston',description='Services include: Refueling, Repair, Restocking, a Clinic, and Habs.')],
       'items_Shield':[item('Alpha Wall',1,shield={'max_health':3000}),item('Beta Wall',1,shield={'max_health':2500})],
+      'items_Char_Armor_Torso':[item('Test Core',1,uex_prices=SHOP)],'items_WeaponGun':[item('Test Cannon',1,uex_prices=SHOP)],
       'items_QuantumDrive':[item('Longstride',1,quantum_drive={'standard_jump':{'drive_speed':2.5e8}})],
       'items_WeaponPersonal':[{'name':'Test Rifle','type':'WeaponPersonal','is_base_variant':True,'version':PATCH,'description_data':[],
                                'personal_weapon':{'type':'Assault Rifle','class':'Ballistic','magazine_size':30,'damage':{'dps_total':300,'alpha_total':20}}}],
       'galactapedia_details':[article('Stanton System','The Stanton system has four planets, each sold to a megacorporation.'),article('Vanduul','A hostile species that raids Human worlds.'),
                               article('United Empire of Earth','The Empire governs most Human worlds.'),article('Pyro System','The Pyro system orbits an unstable flare star.'),
-                              article('Lorville','Lorville is a city on Hurston.')],
+                              article('Lorville','Lorville is a city on Hurston.'),gang('Headhunters','pyro outlaw faction'),gang('Nine Tails','stanton outlaw factions')],
       # Decoys that plain word search used to hand to the model.
       'missions':[{'title':'Starter cargo ship needed to haul cargo','debug_name':'Haul','released':True,'version':PATCH,'star_systems':['Stanton']},
                   {'title':'Wanted outlaw','debug_name':'Bounty_One','reward_scope':'Bounty Hunting','released':True,'not_for_release':False,'work_in_progress':False,'illegal':False,

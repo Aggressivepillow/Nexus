@@ -121,6 +121,9 @@ def route_question(kb, question, profile):
     from .combat_coach import reply as coach_reply   # owner request 2026-12-21: dogfighting basics in plain words
     coached=coach_reply(question)
     if coached is not None:return coached
+    from .org_ask import reply as org_reply   # player organizations, guild halls and the factions of a system
+    org=org_reply(kb,question)
+    if org is not None:return org
     from .part_pick import reply as best_part   # "best size 3 shield", "best quantum drive for my Cutlass Black"
     part=best_part(kb,question,profile)
     if part is not None:return part

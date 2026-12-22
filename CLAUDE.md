@@ -40,6 +40,7 @@ Decision (2026-12-20): a request runs at once, with no second confirmation, exce
 | `sc_copilot/self_test.py` | Diagnostics > Run self-test: checks with pass/warn/fail/skip and timings, play-test auto-fill (`PLAYTEST` map), scrubbed report. Qt glue in `self_test_qt.py` (own worker, not `run_job`). |
 | `sc_copilot/ship_state.py` | "Is my gear up?", "are my doors locked?": parses and answers ship-state questions from telemetry (`Window.ship_question`, before every action matcher). `asks()` also makes `action_intent` and `game_actions` refuse them. |
 | `sc_copilot/answer_check.py` | Diagnostics > Check answers: `CASES` with known good answers; part 1 needs no model (also in CI), part 2 grades the player's model. Add a `Case` when an answer was wrong. |
+| `sc_copilot/shop_ask.py`, `org_ask.py` | "Where can I buy armor?" (shops counted from the item records' price reports, called by `item_value.reply`) and questions about player orgs, guild halls and factions (called by `route_question`). No model, no network. |
 | `sc_copilot/release.py` | `VERSION` (single source of truth; CI checks the installer name against it). |
 | `tests/` | ~275 `unittest` files, ~1,800 tests. |
 | `docs/` | Feature specs, acceptance matrix, release gates, threat model, user guide. |
