@@ -66,6 +66,9 @@ DEFAULTS['talk_hold']=False
 DEFAULTS['stop_key']=''
 # The same request: small choices from everyday.py and whats_new.py. mic_name and speaker_name are device names ('' is the Windows default).
 DEFAULTS.update(mic_name='',speaker_name='',mic_sensitivity=50,longest_speech=12,own_words=[],stop_phrases=[],slow_line=True,answer_stats=False,hide_private=False,whats_new=True,whats_new_seen='')
+# Owner request 2026-12-22: a flight stick, throttle or mouse button for the same two jobs (buttons.py), '' for none.
+DEFAULTS['talk_button']=''
+DEFAULTS['silence_button']=''
 VOICE_ON=('speak_replies','speak_alerts','copilot_on_launch')
 DEFAULTS.update({'piper_'+name:'' for name in ('abathur','cyberpunk','casual','engineer','veteran','netrunner')})
 
@@ -100,11 +103,15 @@ def validate(raw):
             if key in ('own_words','stop_phrases'):
                 from . import everyday
                 val=everyday.words(val) if key=='own_words' else everyday.phrases(val)
+            if key in ('talk_button','silence_button'):
+                from .buttons import parse
+                val=val if parse(val) else ''
             if key=='proactive_muted':
                 from .anticipation import KINDS
                 val=sorted({k for k in val[:32] if isinstance(k,str) and k in KINDS})
             result[key]=validate_mappings(val) if key=='voice_command_keys' else val
     if result['stop_key']==result['talk_key']:result['stop_key']=''
+    if result['silence_button']==result['talk_button']:result['silence_button']=''
     if raw.get('wake_copilot_applied') is not True and result['wake_phrase'].strip().casefold()==OLD_WAKE:
         result['wake_phrase']=DEFAULTS['wake_phrase']
     if raw.get('kokoro_emma_applied') is not True and result['kokoro_voice']==OLD_KOKORO_VOICE:
