@@ -129,7 +129,7 @@ class DesktopStreamingTests(unittest.TestCase):
         with patch('sc_copilot.kokoro_setup.installed',return_value=True),patch('sc_copilot.kokoro_setup.has_fallback',return_value=True),\
              patch('sc_copilot.kokoro_qt.KokoroPlayback') as playback:
             w.kokoro=None;w.kokoro_playback()
-        self.assertEqual(playback.return_value.configure.call_args.args[3:],('wingman','helmet'))
+        self.assertEqual(playback.return_value.configure.call_args.args[3:],('wingman','helmet','full'))
 
     def test_banter_jokes_home_and_easter_eggs(self):
         w=self.w;w.private_conversation.setChecked(False)
@@ -200,8 +200,14 @@ class DesktopStreamingTests(unittest.TestCase):
         w=self.w
         with patch.object(w,'kokoro_playback',side_effect=lambda:setattr(w,'kokoro',self.kokoro) or self.kokoro):
             w.speak('Landing gear down. Clear to land [2].',followup=True)
-        self.kokoro.speak.assert_called_once_with(['Landing gear down.','Clear to land.'])
+        self.kokoro.speak.assert_called_once_with(['Landing gear down.','Clear to land.'],'calm')
         self.assertEqual(w.followup_playback,('kokoro',w.followup_generation))
+
+    def test_a_joke_is_light_an_ordinary_reply_calm_and_a_warning_urgent(self):
+        self.w.light_line='Hypothetical.'
+        with patch.object(self.w,'kokoro_playback',side_effect=lambda:setattr(self.w,'kokoro',self.kokoro) or self.kokoro):
+            for text,extra,mood in (('Hypothetical.',{},'light'),('Landing gear down.',{},'calm'),('Break off now.',{'mood':'urgent'},'urgent')):
+                self.kokoro.speak.reset_mock();self.w.speak(text,**extra);self.kokoro.speak.assert_called_once_with([text],mood)
 
     def test_other_voices_read_the_players_pronunciations(self):
         from sc_copilot import pronunciations
@@ -213,7 +219,7 @@ class DesktopStreamingTests(unittest.TestCase):
         self.assertEqual(request.call_args.args[0],'Course set for oh lih sar.')
         with patch.object(w,'kokoro_playback',side_effect=lambda:setattr(w,'kokoro',self.kokoro) or self.kokoro):
             w.kokoro_enabled.setChecked(True);w.speak('Course set for Olisar.')
-        self.kokoro.speak.assert_called_once_with(['Course set for Olisar.'])   # Kokoro uses its phoneme list instead
+        self.kokoro.speak.assert_called_once_with(['Course set for Olisar.'],'calm')   # Kokoro uses its phoneme list instead
 
     def test_missing_kokoro_files_fall_back_with_one_note(self):
         w=self.w

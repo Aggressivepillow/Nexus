@@ -301,7 +301,7 @@ class Window(QWidget):
         self.kokoro=None;self.kokoro_key=None;self.voice_trace=None;self.voice_cancel=None
         # Hears "stop talking" while Nexus speaks (stop_talking.py). Runs only during speech.
         from .stop_talking import Listener
-        self.stop_listener=Listener(Recorder(),self.transcribe_stop);self.speech_serial=0;self.spoken_text=''
+        self.stop_listener=Listener(Recorder(),self.transcribe_stop);self.speech_serial=0;self.spoken_text='';self.light_line=None   # light_line: the joke or small talk just answered, said in a lighter tone
         self.stop_timer=QTimer(self);self.stop_timer.setInterval(100);self.stop_timer.timeout.connect(self.stop_tick)
         self.stream_token=0;self.stream_sentences=None;self.stream_speaking=False;self.live_token=-1  # live (typed draft) tokens are negative, speech tokens are not
         self.speech_feed=SpeechFeed(self);self.speech_feed.text.connect(self.stream_text)
@@ -622,6 +622,12 @@ class Window(QWidget):
         for key,label in EFFECTS.items():self.comms_effect.addItem(label,key)
         self.comms_effect.setCurrentIndex(max(0,self.comms_effect.findData(settings['comms_effect'])));form.addRow('Comms effect (Kokoro voice)',self.comms_effect)
         self.comms_effect.currentIndexChanged.connect(lambda _:self.stop_speech())
+        from .voice_mood import EXPRESSION
+        self.voice_expression=PageComboBox()
+        for key,(label,_) in EXPRESSION.items():self.voice_expression.addItem(label,key)
+        self.voice_expression.setCurrentIndex(max(0,self.voice_expression.findData(settings['voice_expression'])));form.addRow('Emotion (Kokoro voice)',self.voice_expression)
+        self.voice_expression.currentIndexChanged.connect(lambda _:self.stop_speech())
+        kokoro_warn=QPushButton('Test an urgent warning');kokoro_warn.clicked.connect(lambda:self.speak('Hull 6 percent. Get out of there.',mood='urgent'));form.addRow(kokoro_warn)
         from .kokoro_setup import SIZE_MB as KOKORO_MB
         kokoro_get=QPushButton(f'Download Kokoro voice (internet, about {KOKORO_MB} MB)');kokoro_get.clicked.connect(self.download_kokoro);form.addRow(kokoro_get);self.buttons.append(kokoro_get)
         kokoro_try=QPushButton('Test Kokoro voice');kokoro_try.clicked.connect(lambda:self.speak('Nexus online. Quantum drive is spooled and the route is plotted.'));form.addRow(kokoro_try)
@@ -2113,7 +2119,7 @@ class Window(QWidget):
         if reply is None:reply=self.mfd_command(text)
         if reply is not None:return self.voice_lines().wrap(reply,'note'),None
         reply=self.banter_command(text)
-        if reply is not None:return reply,None
+        if reply is not None:self.light_line=reply;return reply,None
         before=dict(self.session_memory.ranks)
         result=handle(self.session_memory,text,kb=self.kb,catalog=self.action_catalog,words=self.conversation_words(),
                       voice=self.voice_lines(),private=self.private_conversation.isChecked(),profile_ship=preferences(self.kb).get('ship') or None)
@@ -2343,7 +2349,7 @@ class Window(QWidget):
             ranked=rank_voice(travel=travel_notices,survival=survival_notices,engineering=engineering_notices,
                               fuel=fuel_notices,assessment=assessment,events=events)
             if combat:ranked=None   # a combat callout just started; other notices stay on screen
-            if ranked and self.can_speak_notice(urgent=ranked[0]<=URGENT):self.speak(ranked[1])
+            if ranked and self.can_speak_notice(urgent=ranked[0]<=URGENT):self.speak(ranked[1],**({'mood':'alert'} if ranked[0]<=URGENT else {}))
             self.proactive_tick(speak=not ranked and not combat)
         self.live_status.setText('Stopping experimental telemetry…' if self.live_stop.is_set() else self.live_state.describe());self.update_glance()
 
@@ -2376,13 +2382,14 @@ class Window(QWidget):
 
     def combat_tick(self):
         """Show new combat notices and say the most serious fresh one. True when one was spoken."""
+        from .combat_watch import CRITICAL
         now=time.monotonic();notices=self.live_state.drain_combat_notices()
         for _,message in notices:self.output.appendPlainText('Combat watch: '+message)
         self.combat_speaker.add(notices,now)
         if self.closing or not self.speak_alerts.isChecked() or self.capturing() or self.voice_worker is not None or self.action_gate.pending is not None:return False
         message=self.combat_speaker.next(now,talking=self.talking())
         if message is None:return False
-        self.speak(message);return True
+        self.speak(message,mood='urgent' if self.combat_speaker.level>=CRITICAL else 'alert');return True
 
     def terrain_tick(self):
         """Pull-up and collision callouts, four times a second. They cut into Nexus's own speech and skip the notice cooldown,
@@ -2394,7 +2401,9 @@ class Window(QWidget):
         self.output.appendPlainText('Flight warning: '+message)
         window=getattr(self,'flight_watch',None)
         if window is not None and window.official and window.voice.isChecked():return   # that window speaks its own
-        if self.speak_alerts.isChecked() and not self.capturing() and self.voice_worker is None:self.speak(message)
+        if self.speak_alerts.isChecked() and not self.capturing() and self.voice_worker is None:
+            from .voice_mood import mood_for_warning
+            self.speak(message,mood=mood_for_warning(message))
 
     def set_proactive_level(self,*_):
         level=self.proactive_level.currentData()
@@ -2413,7 +2422,7 @@ class Window(QWidget):
         tip=self.anticipator.ready(now) if speak else None
         # Never talk over a game action that is waiting for the player's confirmation.
         if tip is not None and self.action_gate.pending is None and self.can_speak_notice(urgent=tip.safety):
-            self.anticipator.spoken(tip,now);self.speak(tip.message)
+            self.anticipator.spoken(tip,now);self.speak(tip.message,**({'mood':'alert'} if tip.safety else {}))
             if tip.plan and (not self.session_memory.expects() or self.session_memory.pending[0]=='power'):self.session_memory.ask('power',tip.plan)
 
     def stop_live_telemetry(self):
@@ -3170,7 +3179,7 @@ class Window(QWidget):
             validate_configuration(self.gpu_adapter.text().strip(),self.gpu_bound.isChecked(),self.resource_fields['vram_total'].value(),self.resource_fields['vram_reserve'].value())
             from .game_input_policy import validate_mappings
             command_keys=validate_mappings({phrase:field.text() for phrase,field in self.voice_command_keys.items()},strict=True)
-            save(self.settings_path,dict(ai_gpu_default_applied=True,voice_command_keys=command_keys,model=self.model.text().strip(),whisper_path=self.whisper_path.text().strip(),voice=self.voice.text().strip(),wake_phrase=self.wake_phrase.text().strip(),wake_copilot_applied=True,listen_mode=self.listen_mode.currentData() or 'always',telemetry_on_launch=self.telemetry_launch.isChecked(),rate=self.rate.value(),volume=self.volume.value(),speak_replies=self.speak_replies.isChecked(),speak_alerts=self.speak_alerts.isChecked(),combat_callouts=self.combat_alerts.isChecked(),combat_coach=self.combat_coach.isChecked(),voice_stop=self.voice_stop.isChecked(),proactive_level=self.proactive_level.currentData(),proactive_muted=sorted(self.anticipator.muted),copilot_on_launch=self.copilot_on_launch.isChecked(),action_confirm=self.action_confirm.currentData(),whisper_auto_download=self.whisper_auto.isChecked(),alerts=self.alerts.isChecked(),overlay_opacity=self.legacy_overlay_opacity,ui_font_size=self.ui_font_size.value(),piper_executable=self.piper_executable.text(),piper_model=self.piper_model.text(),kokoro_enabled=self.kokoro_enabled.isChecked(),kokoro_voice=self.kokoro_voice.currentData() or 'nexus_signature',kokoro_emma_applied=True,kokoro_signature_applied=True,comms_effect=self.comms_effect.currentData() or 'off',comms_off_applied=True,endpoint_ms=self.endpoint_value(),**{'piper_'+name:field.text() for name,field in self.piper_personas.items()}))
+            save(self.settings_path,dict(ai_gpu_default_applied=True,voice_command_keys=command_keys,model=self.model.text().strip(),whisper_path=self.whisper_path.text().strip(),voice=self.voice.text().strip(),wake_phrase=self.wake_phrase.text().strip(),wake_copilot_applied=True,listen_mode=self.listen_mode.currentData() or 'always',telemetry_on_launch=self.telemetry_launch.isChecked(),rate=self.rate.value(),volume=self.volume.value(),speak_replies=self.speak_replies.isChecked(),speak_alerts=self.speak_alerts.isChecked(),combat_callouts=self.combat_alerts.isChecked(),combat_coach=self.combat_coach.isChecked(),voice_stop=self.voice_stop.isChecked(),proactive_level=self.proactive_level.currentData(),proactive_muted=sorted(self.anticipator.muted),copilot_on_launch=self.copilot_on_launch.isChecked(),action_confirm=self.action_confirm.currentData(),whisper_auto_download=self.whisper_auto.isChecked(),alerts=self.alerts.isChecked(),overlay_opacity=self.legacy_overlay_opacity,ui_font_size=self.ui_font_size.value(),piper_executable=self.piper_executable.text(),piper_model=self.piper_model.text(),kokoro_enabled=self.kokoro_enabled.isChecked(),kokoro_voice=self.kokoro_voice.currentData() or 'nexus_signature',kokoro_emma_applied=True,kokoro_signature_applied=True,voice_expression=self.voice_expression.currentData(),comms_effect=self.comms_effect.currentData() or 'off',comms_off_applied=True,endpoint_ms=self.endpoint_value(),**{'piper_'+name:field.text() for name,field in self.piper_personas.items()}))
             preferences(self.kb,'callsign',self.callsign.text().strip());preferences(self.kb,'pack',self.pack.currentData() or 'custom')
             preferences(self.kb,'home',self.home_location.text().strip());preferences(self.kb,'banter',self.banter.currentData() or 'some')
             preferences(self.kb,'persona',self.persona.currentText()); preferences(self.kb,'performance',self.performance.currentText()); preferences(self.kb,'tools','on' if self.model_tools.isChecked() else 'off'); preferences(self.kb,'memory','on' if self.older_memory.isChecked() else 'off')
@@ -4186,7 +4195,9 @@ class Window(QWidget):
         if not self.transcript_gate.current(token) or not self.isVisible() or not isinstance(text,str) or len(text)>4000:return False
         self.question.setText(text); self.tabs.setCurrentIndex(0); self.question.setFocus(); self.voice_status.setText('Review transcription and press Ask to send.')
         return True
-    def speak(self,text,persona=None,sequence=False,followup=False,followup_question=None):
+    def speak(self,text,persona=None,sequence=False,followup=False,followup_question=None,mood=None):
+        """mood (voice_mood.MOODS): how serious the line is, set by the caller. Left out, it is calm, or light for a joke just made."""
+        if mood is None:mood='light' if text and text==self.light_line else 'calm'
         if self.closing:return
         # Speech and microphone never overlap: pause a listener that is only waiting for the phrase.
         if self.wake_listening_only() and not self.stop_wake():return
@@ -4201,7 +4212,7 @@ class Window(QWidget):
                 from .speech_stream import SentenceStream
                 splitter=SentenceStream('high');sentences=splitter.feed(text)+splitter.finish()
                 if followup and sentences and self.volume.value()>0:self.followup_playback=('kokoro',self.followup_generation)
-                self.kokoro.speak(sentences);return
+                self.kokoro.speak(sentences,mood);return
             from .pronunciations import load as load_pronunciations,respell
             text=respell(text,load_pronunciations(DATA))      # the player's "sounds like" names for Piper and Windows voices
             if self.neural_enabled.isChecked():
@@ -4293,7 +4304,7 @@ class Window(QWidget):
             self.kokoro=KokoroPlayback(folder,voice,threads,self);self.kokoro_key=key
             self.kokoro.status.connect(self.voice_status.setText);self.kokoro.completed.connect(self.kokoro_finished);self.kokoro.started.connect(self.kokoro_started)
             self.kokoro.failed.connect(self.kokoro_failed)
-        self.kokoro.configure(self.rate.value(),self.volume.value(),self.audio_output.currentText() if self.audio_output.currentData() else None,voice,self.comms_effect.currentData() or 'off')
+        self.kokoro.configure(self.rate.value(),self.volume.value(),self.audio_output.currentText() if self.audio_output.currentData() else None,voice,self.comms_effect.currentData() or 'off',self.voice_expression.currentData() or 'full')
         return self.kokoro
     def kokoro_failed(self):
         """Kokoro could not load or play: use Piper or the Windows voice for the rest of the session."""

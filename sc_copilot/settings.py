@@ -28,6 +28,7 @@ DEFAULTS['kokoro_voice']='nexus_signature'
 # Comms effect on the Kokoro voice (voice_fx.EFFECTS). Owner request 2026-12-21: off by default. A file saved before this
 # (no comms_off_applied) is switched off once, because the old default or a personality pack may have set it; later choices are kept.
 DEFAULTS['comms_effect']='off'
+DEFAULTS['voice_expression']='full'
 DEFAULTS['comms_off_applied']=True
 DEFAULTS['endpoint_ms']=700          # stop listening after this pause; 0 keeps the fixed 8 s capture
 # Owner decision 2026-12-20: game actions run without a second "confirm action", except those that can't be undone.
@@ -73,6 +74,7 @@ def validate(raw):
             if key=='comms_effect':
                 from .voice_fx import EFFECTS
                 if val not in EFFECTS:continue
+            if key=='voice_expression' and val not in ('full','half','off'):continue
             if key=='action_confirm' and val not in ('risky','all','never'):continue
             if key=='listen_mode' and val not in ('always','wake'):continue
             if key=='proactive_muted':

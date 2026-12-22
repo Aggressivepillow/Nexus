@@ -17,7 +17,7 @@ class Samples(list):
 class FakeEngine:
     def __init__(self,delay=0.0,fail_on=None):
         self.delay=delay;self.fail_on=fail_on;self.texts=[]
-    def synth(self,text,speed=1.0,voice=None):
+    def synth(self,text,speed=1.0,voice=None,mood=None,strength=1.0):
         self.voice=voice
         if text==self.fail_on:raise RuntimeError('boom')
         time.sleep(self.delay);self.texts.append(text)

@@ -8,6 +8,8 @@ Text is untrusted model output; it is only read aloud.
 import queue
 import threading
 from pathlib import Path
+from .kokoro_mood import INPUTS
+from .voice_mood import EXPRESSION,MOODS,READY,finish,tone,words
 
 # Curated subset of the Kokoro v1.0 voice pack (A = American, B = British; f/m = female/male).
 VOICES={'af_heart':'Heart (US, female)','af_bella':'Bella (US, female)','af_nicole':'Nicole (US, female, soft)',
@@ -40,6 +42,10 @@ BLOCK=2400                    # 100 ms per write, so stop() is quick
 MAX_TEXT=600                  # one queued piece; longer text is split by the caller
 MAX_QUEUE=40
 CLOSE=object()                # queued after a reply's last sentence: plays the comms release burst
+
+def np_float(value):
+    import numpy as np
+    return np.array([float(value)],dtype=np.float32)
 
 def speed_for(rate):
     """Map the shared -10..10 speech speed setting to Kokoro's speed factor."""
@@ -100,15 +106,25 @@ class KokoroEngine:
         import numpy as np
         import onnxruntime as rt
         options=rt.SessionOptions();options.intra_op_num_threads=max(1,min(8,int(threads)));options.inter_op_num_threads=1
-        self.session=rt.InferenceSession(str(folder/MODEL),options,providers=['CPUExecutionProvider'])
+        self.session,self.steered=self.open_model(rt,folder/MODEL,options)
         names={i.name for i in self.session.get_inputs()}
         self.input='input_ids' if 'input_ids' in names else 'tokens'
         with np.load(str(folder/PACK),allow_pickle=False) as pack:
-            stock={k:np.asarray(pack[k],dtype=np.float32) for k in {part for v in VOICES for part,_ in parts(v)} if k in pack.files}
+            stock={k:np.asarray(pack[k],dtype=np.float32) for k in {part for v in VOICES for part,_ in parts(v)}|{m.lean[0] for m in MOODS.values() if m.lean} if k in pack.files}
         self.styles={v:sum(stock[k]*w for k,w in parts(v)).astype(np.float32) for v in VOICES if all(k in stock for k,_ in parts(v))}
         if voice not in self.styles:raise ValueError('Kokoro voice pack is missing the selected voice.')
+        self.lean=stock
         self.np=np;self.voice=voice;self.weights=folder/FALLBACK;self.phonemizers={};self.data_dir=folder.parent
         self.g2p=self.phonemizer_for(voice);self.fallback=self.g2p.neural is not None
+    @staticmethod
+    def open_model(rt,path,options):
+        """(session, True) with pitch and effort control, or the plain model (moods then change pace and loudness only)."""
+        from .kokoro_mood import steerable
+        try:
+            model=steerable(Path(path).read_bytes())
+            if model is not None:return rt.InferenceSession(model,options,providers=['CPUExecutionProvider']),True
+        except Exception:pass      # an onnxruntime that rejects the added operators must not cost the player the voice
+        return rt.InferenceSession(str(path),options,providers=['CPUExecutionProvider']),False
     def phonemizer_for(self,voice):
         """British pronunciation for the UK voices (ids starting with b), American for the rest; built once each."""
         uk=british(voice)
@@ -116,8 +132,18 @@ class KokoroEngine:
             from .kokoro_g2p import Phonemizer
             self.phonemizers[uk]=Phonemizer(self.weights,british=uk)
         return self.phonemizers[uk]
-    def synth(self,text,speed=1.0,voice=None):
-        voice=voice or self.voice
+    def style_for(self,voice,mood,count):
+        """Style vector for a phoneme count. Its first half is the voice's sound, the second its phrasing; a mood blends only the second."""
+        style=self.styles[voice][min(count,len(self.styles[voice]))-1].reshape(1,-1)
+        name,share=mood.lean or ('',0);other=getattr(self,'lean',{}).get(name)
+        if other is None:return style
+        style=style.copy();half=style.shape[1]//2
+        style[:,half:]=(1-share)*style[:,half:]+share*other[min(count,len(other))-1].reshape(1,-1)[:,half:]
+        return style
+    def synth(self,text,speed=1.0,voice=None,mood='neutral',strength=1.0):
+        voice=voice or self.voice;m=tone(mood,strength)
+        text=words(text,mood,strength);speed=max(0.5,min(2.0,float(speed)*m.pace))
+        extra={k:np_float(v) for k,v in zip(INPUTS,(m.pitch,m.range,m.floor,m.energy))} if getattr(self,'steered',False) else {}
         if voice not in VOICES or voice not in self.styles:raise ValueError('Unknown Kokoro voice.')
         np=self.np;parts=[]
         g2p=self.phonemizer_for(voice) if getattr(self,'phonemizers',None) is not None else self.g2p
@@ -125,11 +151,10 @@ class KokoroEngine:
             from .pronunciations import load
             g2p.use_list(load(self.data_dir))      # the player's list, re-read only when the file changes
         for ids in tokens_for(g2p.phonemize(str(text)[:MAX_TEXT])):
-            style=self.styles[voice][min(len(ids),len(self.styles[voice]))-1].reshape(1,-1)
-            audio=self.session.run(None,{self.input:np.array([[0,*ids,0]],dtype=np.int64),'style':style,
-                                         'speed':np.array([float(speed)],dtype=np.float32)})[0]
+            audio=self.session.run(None,{self.input:np.array([[0,*ids,0]],dtype=np.int64),'style':self.style_for(voice,m,len(ids)),
+                                         'speed':np_float(speed),**extra})[0]
             parts.append(trim(np.asarray(audio,dtype=np.float32).ravel()))
-        return np.concatenate(parts) if parts else np.zeros(0,dtype=np.float32)
+        return finish(np.concatenate(parts),m,RATE) if parts else np.zeros(0,dtype=np.float32)
 
 class SoundDeviceOutput:
     """Blocking writer for one utterance session."""
@@ -152,28 +177,32 @@ class Speaker:
         self.engine=None;self.lock=threading.Lock();self.generation=0;self.texts=queue.Queue();self.audio=queue.Queue()
         self.pending=0;self.started_gen=None;self.speed=1.0;self.volume=0.8;self.device=None;self.voice=None;self.error=None
         self.effect='off';self.gen_effect={}
+        self.strength=1.0;self.ready={};self.ready_key=None;self.ready_left=[]
         self.threads=[threading.Thread(target=self._synth_loop,daemon=True,name='kokoro-synth'),
                       threading.Thread(target=self._play_loop,daemon=True,name='kokoro-play')]
         for thread in self.threads:thread.start()
 
-    def configure(self,*,rate=0,volume=80,device=None,voice=None,effect='off'):
+    def configure(self,*,rate=0,volume=80,device=None,voice=None,effect='off',expression='full'):
         from .voice_fx import EFFECTS
         if not 0<=volume<=100:raise ValueError('Invalid volume.')
         if voice is not None and voice not in VOICES:raise ValueError('Unknown Kokoro voice.')
         if effect not in EFFECTS:raise ValueError('Unknown comms effect.')
+        if expression not in EXPRESSION:raise ValueError('Unknown voice expression.')
         self.speed=speed_for(rate);self.volume=volume/100;self.device=device;self.voice=voice;self.effect=effect
+        self.strength=EXPRESSION[expression][1]
 
     def warm(self):
         """Load the model in the background so the first reply does not pay for it."""
-        self.texts.put((self.generation,None))
+        self.texts.put((self.generation,None,None))
 
-    def say(self,text):
+    def say(self,text,mood='calm'):
+        if mood not in MOODS:raise ValueError('Unknown voice mood.')
         text=str(text).strip()
         if not text:return self.generation
         with self.lock:
             if self.pending>=MAX_QUEUE:return self.generation
             self.pending+=1;gen=self.generation
-        self.texts.put((gen,text[:MAX_TEXT]))
+        self.texts.put((gen,text[:MAX_TEXT],mood))
         return gen
 
     def close_reply(self):
@@ -181,7 +210,7 @@ class Speaker:
         if self.effect=='off':return False
         with self.lock:
             self.pending+=1;gen=self.generation
-        self.texts.put((gen,CLOSE))
+        self.texts.put((gen,CLOSE,None))
         return True
 
     def active(self):
@@ -212,9 +241,26 @@ class Speaker:
         burst=squelch(effect,closing,RATE)
         return np.concatenate((samples,burst) if closing else (burst,samples)) if len(burst) else samples
 
+    def _next_job(self):
+        """The next queued sentence. While there is none, get one of the READY warnings rendered at a time."""
+        while True:
+            key=(self.speed,self.voice,self.strength)
+            if key!=self.ready_key:self.ready_key=key;self.ready={};self.ready_left=list(READY)
+            if self.engine is None or not self.ready_left:return self.texts.get()
+            try:return self.texts.get(timeout=0.2)
+            except queue.Empty:pass
+            if self.active():continue          # still talking: leave the processor alone
+            line=self.ready_left.pop(0)
+            try:self.ready[line]=self.engine.synth(line[0],key[0],key[1],mood=line[1],strength=key[2])
+            except Exception:self.ready_left=[]     # only a head start; the warning itself reports a broken engine
+    def _render(self,text,mood):
+        key=(self.speed,self.voice,self.strength)
+        saved=self.ready.get((text,mood)) if key==self.ready_key else None
+        return saved if saved is not None else self.engine.synth(text,key[0],key[1],mood=mood,strength=key[2])
+
     def _synth_loop(self):
         while True:
-            gen,text=self.texts.get()
+            gen,text,mood=self._next_job()
             try:
                 if self.engine is None:self.engine=self.engine_factory()
                 if text is None or not self._current(gen):continue
@@ -222,7 +268,7 @@ class Speaker:
                 if text is CLOSE:
                     import numpy as np
                     self.audio.put((gen,self._with_squelch(np.zeros(0,dtype=np.float32),effect,True),effect));continue
-                samples=self.engine.synth(text,self.speed,self.voice)
+                samples=self._render(text,mood)
                 if effect!='off':
                     from .voice_fx import apply
                     samples=apply(samples,effect,RATE,seed=len(text))

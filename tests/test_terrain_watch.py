@@ -112,7 +112,7 @@ class DesktopTerrainTests(unittest.TestCase):
                 w.speak_alerts.setChecked(True);w.can_speak_notice()     # uses up the ordinary notice cooldown
                 with patch.object(w.live_state,'snapshot',return_value=('ok',frame(60,vs=-60),True)),patch.object(w,'speak') as speak:
                     w.terrain_tick();w.terrain_tick()
-                    speak.assert_called_once_with('Pull up! Pull up!')
+                    speak.assert_called_once_with('Pull up! Pull up!',mood='urgent')
                     self.assertIn('Flight warning: Pull up!',w.output.toPlainText())
                     w.terrain_watch.reset();w.speak_alerts.setChecked(False);w.terrain_tick();w.terrain_tick()
                     speak.assert_called_once()
@@ -121,7 +121,7 @@ class DesktopTerrainTests(unittest.TestCase):
                 shot={'ship_class':'AEGS_Gladius','shield_pct':80,'hull_pct':100,'warning_missile':PROX,'decoy_amount':5}
                 w.live_state.update(shot)
                 with patch.object(w,'speak') as speak:
-                    self.assertTrue(w.combat_tick());speak.assert_called_once_with('Missile warning. 5 flares reported.')
+                    self.assertTrue(w.combat_tick());speak.assert_called_once_with('Missile warning. 5 flares reported.',mood='urgent')
                     self.assertFalse(w.combat_tick())
                 w.combat_alerts.setChecked(False)
                 self.assertFalse(desktop.load(w.settings_path)['combat_callouts']);self.assertIsNone(w.live_state.combat_tracker)
