@@ -42,6 +42,25 @@ def shard(suite,index,count):
     return unittest.TestSuite(t for i,t in enumerate(tests) if i%count==index-1)
 
 
+def release_windows():
+    """Delete the desktop windows that finished tests closed. Python and Qt keep a closed window alive, and every new window restyles
+    all widgets still alive, so without this each desktop test is slower than the one before (28,000 widgets after 25 windows)."""
+    desktop=sys.modules.get('sc_copilot.desktop')
+    if desktop is None or not hasattr(desktop,'Window'):return
+    from PySide6.QtCore import QCoreApplication,QEvent,QThread
+    from PySide6.QtWidgets import QApplication
+    if not isinstance(QApplication.instance(),QApplication):return
+    for window in QApplication.topLevelWidgets():
+        # Deleting a running thread aborts the process, so a window with one is left alone.
+        if type(window) is desktop.Window and window.closing and not any(isinstance(v,QThread) and v.isRunning() for v in list(vars(window).values())):
+            window.deleteLater();QCoreApplication.sendPostedEvents(window,QEvent.Type.DeferredDelete)
+
+
+class Result(unittest.TextTestResult):
+    def stopTest(self,test):
+        super().stopTest(test);release_windows()
+
+
 def main(argv=None):
     parser=argparse.ArgumentParser(description=__doc__,formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('--max-skips',type=int,default=None,help='fail if more tests than this are skipped')
@@ -58,7 +77,7 @@ def main(argv=None):
     if args.shard:
         suite=shard(suite,*args.shard)
         print(f'Shard {args.shard[0]}/{args.shard[1]}: {suite.countTestCases()} tests',flush=True)
-    result=unittest.TextTestRunner(verbosity=2 if args.verbose else 1).run(suite)
+    result=unittest.TextTestRunner(verbosity=2 if args.verbose else 1,resultclass=Result).run(suite)
     if result.skipped:
         print(f'\n{len(result.skipped)} skipped test(s):')
         for reason,count in Counter(reason for _,reason in result.skipped).most_common():
