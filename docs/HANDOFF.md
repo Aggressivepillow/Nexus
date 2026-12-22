@@ -28,12 +28,16 @@ conversations. [`CLAUDE.md`](../CLAUDE.md) holds the rules; this file holds the 
   pairs; add one for every new wording). Spoken "gear up" and "gear up?" look alike, since the question mark is Whisper's guess: `short_reply`
   says the state and offers the change, and only "yes" sends it. Filled-in false and zero readings sit under the separate `ship_state` key so alerts and
   displays are unchanged. Tested with synthetic frames in the official format; not yet with the live game or a microphone.
+- **Safe file saving finished** (branch claude/safe-settings-files, no version bump). Key bindings, sticks, pronunciations, patch day,
+  sync presets and StarStrings now save through `safe_store.write`. A store that changes one entry must read with a function that
+  raises when the file is in use (`safe_store.read`, each module's `read_state`); `load_state` hides that and is for display only. The
+  pronunciation editor no longer shows the starter template when the list is in use. StarStrings' game files and backups keep their own
+  one-step write (`_atomic_write`), since they are not Nexus stores. Tested with simulated locks and damage on Linux, not on the owner's PC.
 - **Security and reliability review** (branch claude/security-reliability, no version bump, ships with the next build). Fixed:
   damaged or locked files overwritten with defaults, reminders lost on a failed save, a removed operation or refinery job
   cancelling another reminder, telemetry ending silently after 4 hours or one bad frame, "Confirmation received." when nothing
   was waiting, silent start-up and uncaught errors, and two copies running at once (`nexus.lock`). New JSON stores should use
-  `safe_store.write`; single settings changes use `settings.update`, never load then save. Not yet converted: keybinds, sticks,
-  pronunciations, patch day, sync settings and StarStrings. Tested on Linux and CI only, not on the owner's PC. It does not
+  `safe_store.write`; single settings changes use `settings.update`, never load then save. Tested on Linux and CI only, not on the owner's PC. It does not
   replace the independent review a public release needs. The 15 s confirmation window includes Nexus speaking the prompt.
 - **0.9.13** (branch claude/copilot-jobs): voice training, vocabulary and corrections, the crew briefing and the scheduled price,
   trade, patch and app-update checks work while co-pilot mode waits for speech. `idle_for_checks` (not during a fight),
