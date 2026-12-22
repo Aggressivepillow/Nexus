@@ -4,7 +4,7 @@ A personal, local-first desktop companion for Star Citizen on Windows. Formerly 
 that, SC Co-Pilot). Unofficial fan project, not affiliated with or endorsed by Cloud Imperium Games. Nexus's own code is MIT licensed ([`LICENSE`](LICENSE); the Star Citizen SDK parts keep CIG's terms).
 Third-party licences and the open items before a public release: [`docs/THIRD-PARTY-LICENCES.md`](docs/THIRD-PARTY-LICENCES.md).
 
-> **Status: preview 0.9.17, unsigned, not a stable release.** CI builds and tests the app on Windows. No live game,
+> **Status: preview 0.9.18, unsigned, not a stable release.** CI builds and tests the app on Windows. No live game,
 > local AI, audio or GPU hardware acceptance, independent security audit, or signed release is claimed.
 > See [Personal-only release review](docs/PERSONAL-RELEASE-REVIEW.md) and [Release gates](docs/RELEASE-GATES.md).
 
@@ -26,6 +26,9 @@ for conversation (no paid AI API), and deterministic offline advisors that work 
   Voice never auto-executes commands; you review the draft first.
 - **Achievements and sounds:** local achievements and an opt-in kill-feedback sound that reads new
   `Game.log` lines while enabled.
+- **Reactions:** Nexus comments in character on contracts, zones, injuries, money, arrivals, kills and lost ships, from the
+  telemetry and from `Game.log` (contracts, injuries, kills, lost ships), which it reads live and never changes. CIG has not
+  approved log reading; it is on by default and has its own switch under Operations.
 - **Official game telemetry (opt-in):** read-only connection to CIG's Star Citizen 5.0 telemetry API on this computer,
   feeding shield/hull, low-fuel, engineering warning panel (including incoming missile and hit indicators), atmosphere
   and gameplay event alerts, plus a combat watch, on by default (missile, shield, hull, cooling and countermeasure callouts, short power advice, downed/death/respawn lines, engagement end,
@@ -113,7 +116,8 @@ for conversation (no paid AI API), and deterministic offline advisors that work 
   "run a pre-flight check" (doors, locks, power, fuel, hull, gear, lights), "is my landing gear up?", "are my doors locked?", "how fast am I going?" (yes or no first, from live telemetry; a question never sets off an action), "how's my fuel", "where am I", "am I wanted", "turn on the lights", "what should I do next", "tell me a rumor" or
   "session recap". Status answers come straight from live telemetry, not the AI. If Nexus hears you but drops what you
   said, the output says why and Nexus asks out loud ("did you mean...", NATO spelling). Set a callsign; say "switch to SCM mode and
-  power to shields" (up to 3 actions), "undo that", "I just bought an ATLS for 75,600" or "good night" for a recap. See
+  power to shields" (up to 3 actions), "undo that", "I just bought an ATLS for 75,600" or "good night" for a recap. "Remember that my org is Red Wind" is kept on
+  this PC for next time (Settings > General > What Nexus remembers). See
   [Conversation, memory and personality](docs/USER-GUIDE.md#conversation-memory-and-personality), which also covers writing your own
   character (name, backstory and attitude). Alerts are spoken while it waits for the wake phrase, and the game's action list loads
   when telemetry connects. Every AI answer also knows your
@@ -282,7 +286,7 @@ This is a single-user build. These earlier features are retired from the support
 
 - Peer sharing, LAN crew exchange, network listeners and remote reporting.
 - Unofficial game telemetry adapters and game endpoint probes (only CIG's official API is used, see above).
-- Automatic background `Game.log` monitoring (log reads now happen only in specific opt-in panels).
+- The old automatic `Game.log` watcher (replaced by the live reader under Reactions, which you can switch off).
 - Overlays, keystroke injection and macros. Game actions go only through the official action API, one
   confirmed action at a time.
 

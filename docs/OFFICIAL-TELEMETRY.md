@@ -71,7 +71,7 @@ time and reconnects on its own after that. The alert choices are locked while yo
 
 ## What the API does not provide
 
-- **Kills.** The events feed has only spawn, death, seat entry/exit, respawn and downed. The achievements kill counter
+- **Kills.** The events feed has only spawn, death, seat entry/exit, respawn and downed. Destroyed ships are read from `Game.log` while that switch is on (`game_log.py`); the older achievements kill counter
   still reads `Game.log`.
 - **Targets or missile locks.** The warning panel shows incoming missile and hit lights. It does not say who is
   locking you, from where, or what you have targeted. Target-cycling actions can be sent (with confirmation) but

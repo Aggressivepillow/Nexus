@@ -5,8 +5,25 @@ conversations. [`CLAUDE.md`](../CLAUDE.md) holds the rules; this file holds the 
 
 ## Where things stand
 
-- **0.9.17** is the build with PRs #84 to #86 and #88 to #93, merged together and tested as one. The owner approved merging finished work once
-  every check passes (2026-12-22); big changes in direction still need a question first.
+- **0.9.18** is the build with PRs #95 (reactions and the live game log), #96 (memory between sessions) and #97 (write your own character), merged
+  together and tested as one. None of it has been tried in the game.
+- **0.9.17** (PR #94, Windows build 51051156730, link sent 2026-12-22, not yet confirmed installed) has PRs #84 to #86 and #88 to #93. The owner
+  approved merging finished work once every check passes (2026-12-22); big changes in direction still need a question first.
+- **Memory between sessions** (owner request 2026-12-22, branch claude/lasting-memory, no version bump, ships with the next build). `long_memory.py`:
+  explicit "remember that ..." facts plus the last goal, ship, purchases and confirmed ships, in `DATA/memory.json` through `safe_store`; dialog in
+  `long_memory_qt.py`. `SessionMemory.lasting` holds the store, so `conversation.kind` and `handle` both reach it. Nothing is inferred by the model.
+  Open mic: `clearly_meant` decides save or ask back, `known_item` / `one_ship` guard purchases and ships, and `wake_command` checks `saves` first so
+  uncertain speech never changes the file. `LongMemory.prompt` gives the model at most 170 of its 400 characters of notes. Open: how often
+  room talk triggers "Should I remember this", and whether a small model uses the notes well; tests use no microphone or model.
+- **Reactions and the live game log (owner requests 2026-12-22, branch claude/live-reactions, built on the 0.9.17 branch, no version bump).** The owner named
+  Wingman AI as the example and approved reading `Game.log` live (read only). After seeing that CIG gives no permission for it (EULA section I bars
+  unauthorized software that "collects information from or through the Game"), the owner kept it and chose on by default, with a switch and a note (`game_log`, `reactions_qt.NOTE`). `game_log.py` turns visor messages and `<Vehicle Destroyed>` lines into
+  typed events; `reactions.py` picks one line at a time from them and from telemetry changes (CrimeStat, armistice, wallet, arrival, boarding, food and
+  water); `reactions_qt.ReactionFeed` ticks twice a second. The fact is a fixed sentence; the loaded model may add a remark, which `checked` refuses when it
+  holds a number, a new name, advice or a question. Kills come from the log, so they are called out and counted only while it is on. Parsed correctly on 14 of the owner's
+  logs. Seen in them: contract accepted, armistice, monitored space, jurisdiction, emergency services, kills, lost ships. Not seen yet, wording taken from
+  the English text file: contract complete, failed and shared, objectives, injuries, bleeding, hangar, fines, impounding. Buying and selling is only seen as
+  wallet changes. Not tried in play or with a real model. Wingman AI Core is GPLv3: ideas only, never its code, prompts or log rules.
 - **Write your own character (owner request 2026-12-22, branch claude/write-your-own-character, no version bump, ships with the next build).**
   `own_character.py` (rules, table `own_character`, prompt notes) and `own_character_qt.py` (editor). Preference `pack`=`own`; `pack()` turns
   the character into a `personality_packs.Pack`, so `persona_lines.Voice` takes a key or a Pack. It never sets the voice. "Who are you?" goes to the model
@@ -75,7 +92,7 @@ conversations. [`CLAUDE.md`](../CLAUDE.md) holds the rules; this file holds the 
   opt-in and had to be ticked before each connection. `combat_callouts` setting (on), `Tracker.callouts`, `Speaker` (spacing,
   critical first), `Life` (downed, dead, respawn events), `Window.combat_tick` four times a second. The owner confirmed that shield
   and hull numbers move in Arena Commander; its events are unconfirmed. The kill sound reads `Actor Death` lines that players
-  report were removed from Game.log, and telemetry has no kills. Do not bring back background log watching without asking.
+  report were removed from Game.log, and telemetry has no kills. The owner approved live log reading on 2026-12-22; ship kills come from `<Vehicle Destroyed>` lines while its switch is on (`game_log.py`).
 - 0.9.10 (PR #74): `terrain_watch.py` speaks "Pull up" and the ship's proximity light four times a
   second whenever telemetry runs (`Window.terrain_tick`); before, "Pull up" needed the Flight warnings window and proximity was
   only drawn. Thresholds and when the proximity light turns on are unverified in flight. No telemetry field locates walls.
@@ -112,6 +129,7 @@ conversations. [`CLAUDE.md`](../CLAUDE.md) holds the rules; this file holds the 
 
 | Date | Decision |
 |---|---|
+| 2026-12-22 | Wingman AI is the example for how Nexus should feel. Read `Game.log` live, read only, on by default, with a switch and a note that CIG has not approved it (`game_log.py`). Simulated key presses, overlays and cloud AI stay out. |
 | 2026-12-21 | Divide controls into labeled sections and enlarge text and normal-view telemetry tiles for second-monitor use. |
 | 2026-12-21 | Answers start with the answer (no "Lovely") and stay in-universe: no "the game". Setup and errors stay literal. |
 | 2026-12-18 | App renamed to **Nexus**. Keep `AppId`, install dir and the `SC-CoPilot` data dir for upgrades. Personal use only. |
@@ -412,8 +430,11 @@ with `GGML_VK_VISIBLE_DEVICES`. Settings > Hardware has the "AI on its own GPU" 
 | 84 | Interface and animation polish: gliding displays, compact header with a state mark, live display in glance view |
 | 88 | Left-out "no" and zero readings (air, fuel, boost, speed, vitals, lights, weapons) read as such when their block arrived |
 | 91 | Safe saving for key bindings, sticks, pronunciations, patch day, sync presets and StarStrings settings |
+| 96 | Memory between play sessions, with a list to change or delete |
 | 93 | How to fight one ship, from its record and the ship being flown |
 | 89 | One session plan: contracts, trade runs, travel time and refuel stops |
 | 86 | Stealth power says to switch stealth mode by hand when the ship lists no action |
 | 90 | Where to buy gear, and questions about organizations |
 | 97 | Write your own co-pilot character: name, backstory and attitude |
+| 94 | 0.9.17 release with PRs #88 to #93 |
+| 95 | Reactions to what happens in play, and the live read-only game log |

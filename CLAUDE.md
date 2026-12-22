@@ -11,7 +11,7 @@ chat, optional faster-whisper / Windows System.Speech voice, and a set of determ
 (ships, loadouts, missions, trade, fuel, inventory, crafting, etc.) driven by slash commands.
 
 Current scope is the **personal-only preview** (always-on listening while co-pilot mode is active, owner decision 2026-12-20; since the owner's 2026-12-20 request no wake word by default: `open_mic.py`, setting `listen_mode`, the same filters as after the wake phrase) (see `docs/PERSONAL-RELEASE-REVIEW.md`): peer sharing, network
-listeners, game endpoint probes, direct game telemetry, overlays and game input execution are retired. Do not
+listeners, game endpoint probes, direct game telemetry, overlays and game input execution are retired. Reading `Game.log` live came back on the owner's word (2026-12-22, read only, `game_log.py`), on by default by owner decision; keep its switch and the note beside it that CIG has not approved it. Do not
 reintroduce them without an explicit request. Decision (2026-12-18): the owner approved bringing back read-only telemetry plus
 user-confirmed voice/button game actions through CIG's official local telemetry API for 5.0 (gRPC `127.0.0.1:2942`, passphrase auth, rate-limited action API; acceptable
 use bans gameplay automation). Only via that official API: never automated, loops or timers, every
@@ -41,6 +41,8 @@ Decision (2026-12-20): a request runs at once, with no second confirmation, exce
 | `sc_copilot/ship_state.py` | "Is my gear up?", "are my doors locked?": parses and answers ship-state questions from telemetry (`Window.ship_question`, before every action matcher). `asks()` also makes `action_intent` and `game_actions` refuse them. |
 | `sc_copilot/answer_check.py` | Diagnostics > Check answers: `CASES` with known good answers; part 1 needs no model (also in CI), part 2 grades the player's model. Add a `Case` when an answer was wrong. |
 | `sc_copilot/shop_ask.py`, `org_ask.py` | "Where can I buy armor?" (shops counted from the item records' price reports, called by `item_value.reply`) and questions about player orgs, guild halls and factions (called by `route_question`). No model, no network. |
+| `sc_copilot/game_log.py`, `reactions.py`, `reactions_qt.py` | Live read-only `Game.log` events, and Nexus's own comments on them and on telemetry changes: a fixed factual sentence, then at most one short remark from the loaded model that `reactions.checked` accepts. Never proposes or sends an action. |
+| `sc_copilot/long_memory.py` | What Nexus remembers between sessions (`DATA/memory.json`): "remember that ...", last goal, ship and purchases; recall, forget, stricter rules for speech. Dialog in `long_memory_qt.py`. |
 | `sc_copilot/release.py` | `VERSION` (single source of truth; CI checks the installer name against it). |
 | `tests/` | ~275 `unittest` files, ~1,800 tests. |
 | `docs/` | Feature specs, acceptance matrix, release gates, threat model, user guide. |

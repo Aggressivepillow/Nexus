@@ -60,11 +60,16 @@ def kind(memory,text,catalog=()):
     if catalog and parts(text) is not None:return 'multi'
     if UNDO.match(phrase):return 'undo'
     from .combat_coach import switch as coach_switch
-    if tip_request(text) or coach_switch(text) is not None:return 'tips'
+    from .reactions import switch as reactions_switch
+    from .long_memory import kind as memory_kind
+    lasting=memory_kind(memory,text) if not FORGET.match(phrase) else None
+    if lasting is not None and not tip_request(text):return lasting
+    if tip_request(text) or coach_switch(text) is not None or reactions_switch(text) is not None:return 'tips'
     from .power_plans import request as power_request
     if power_request(text):return 'power'
     if GOODNIGHT.match(phrase):return 'recap'
-    if FORGET.match(phrase) or WHAT_DID.match(phrase.rstrip('?')) or RECALL.match(phrase.rstrip('?')):return 'recall'
+    if FORGET.match(phrase):return 'forget'   # deletes, so not for uncertain speech
+    if WHAT_DID.match(phrase.rstrip('?')) or RECALL.match(phrase.rstrip('?')):return 'recall'
     if spelled(text):return 'spelling'
     from .session_memory import SessionMemory
     probe=SessionMemory()
@@ -74,10 +79,12 @@ def kind(memory,text,catalog=()):
     return None
 
 
-def handle(memory,text,*,kb=None,catalog=(),words=None,voice=None,private=False,profile_ship=None):
+def handle(memory,text,*,kb=None,catalog=(),words=None,voice=None,private=False,profile_ship=None,spoken=False):
     from .clarify import spelled,closest,replace_word
+    from . import long_memory
     def say(reply,tone='note'):return 'reply',(voice.wrap(reply,tone) if voice is not None else reply)
     phrase=phrase_of(text);plain=normalized(text).replace('’',"'")
+    if not phrase and (asked:=long_memory.parse(text)) is not None and asked[0]=='add':return say(long_memory.TOO_LONG)   # longer than a spoken or typed command may be
     if not phrase or plain.startswith('/'):return None
     yes=plain in YES or phrase in YES;no=plain in NO or phrase in NO
     # 1. Answers to Nexus's own last question.
@@ -92,6 +99,9 @@ def handle(memory,text,*,kb=None,catalog=(),words=None,voice=None,private=False,
             if letters and heard:
                 found=closest(letters,words or {},1)
                 return 'redo',replace_word(original,heard,found[0] if found else letters.title())
+        elif what in ('remember','forget_all'):
+            if yes:return say(long_memory.answer_pending(memory,what,value))
+            if long_memory.FORGET_LAST.match(phrase):return say('Okay, I won\'t keep it.')
         elif what=='fleet' and yes:return 'fleet',value
         elif what=='power' and yes:return 'power',value
         elif what=='slot':
@@ -123,16 +133,34 @@ def handle(memory,text,*,kb=None,catalog=(),words=None,voice=None,private=False,
         action,why=memory.undo_target(catalog)
         return ('undo',action) if action is not None else say(why,'clarify')
     if GOODNIGHT.match(phrase):return 'recap',memory.recap()
-    if FORGET.match(phrase):memory.forget();return say('Done. I\'ve forgotten what you told me this session.')
-    recalled=memory.recall(text)
+    if FORGET.match(phrase):
+        store=memory.lasting;kept=0
+        if store is not None:
+            try:store.delete(store.recent)   # said this session, so it goes too
+            except OSError:return say('I couldn\'t delete that: my memory file is in use. Try again in a moment.')
+            kept=len(store.items)
+        memory.forget()
+        if kept and 'everything' in phrase:
+            memory.ask('forget_all',None)
+            return say(f'Done for this session. I also remember {kept} thing'+('s' if kept!=1 else '')+' from earlier. Delete '+('those' if kept!=1 else 'that')+' for good too? Say yes or no.','clarify')
+        return say('Done. I\'ve forgotten what you told me this session.')
+    asked=long_memory.parse(text)
+    if asked is not None and asked[0]=='remind':return 'redo',asked[1]
+    remembered=long_memory.handle(memory,text,spoken=spoken)
+    if remembered is not None:return say(*remembered)
+    recalled=long_memory.recall_kind(memory,text) or memory.recall(text)
     if recalled:return say(recalled,'status')
     letters=spelled(text)
     if letters:
         found=closest(letters,words or {})
         return say(f'You spelled {letters}.'+(' Closest names I know: '+', '.join(found)+'.' if found else ' That isn\'t a name in my records.'),'status')
     # 4. Things the player tells Nexus.
-    noted=memory.note(text,private=private)
+    before=long_memory.snapshot(memory)
+    # "Remember that I'm junior with Covalex" is a rank, kept by reputation.py like "I'm junior with Covalex".
+    noted=memory.note(asked[1] if asked is not None and asked[0]=='add' else text,private=private)
     if noted:
+        if not private and noted[0]=='note' and not long_memory.keep_session(memory,before,text,kb=kb,spoken=spoken):
+            return say(noted[1]+' I couldn\'t save it for next time, though: my memory file is in use.')
         if noted[0]=='fleet':
             memory.ask('fleet',noted[1])
             return say(f'You know your own hangar better than my records. Add the {noted[1]} to your saved hangar? Say yes or no.')

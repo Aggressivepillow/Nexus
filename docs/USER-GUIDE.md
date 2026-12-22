@@ -142,14 +142,18 @@ the same, but the live draft of a typed answer can still show its wording until 
 - **Callsign and personality.** Settings > General > **Your callsign** (for example "Vega"). Nexus uses it now and then, not in every reply, plus a short quip on actions, notes and corrections (answers start with the answer since 0.9.9) in the balanced, casual, veteran, immersive and other relaxed personalities ("Toggling shield power, Vega. Anyone lurking out here is in for a rough day."). The military and technical personalities stay terse. Quips only add words: numbers are never changed, and an action line says in plain words what Nexus is doing ("Boosting front shields", "Lowering the landing gear"), never that it worked. Nexus never talks about an audience, chat or stream.
 - **Several actions at once.** "Switch to SCM mode and put all the power into shields" sends up to 3 actions the game listed, in order, through the normal rate limits. All or nothing: if one part doesn't match, or it contains an action that can't be undone (self-destruct, eject, emergency exit or jettison), or **Game actions** is set to always ask, nothing is sent and Nexus says why. Whether a given action exists (for example shield power) depends on the game's list.
 - **Undo.** Nexus remembers the game actions it sent this session. "Undo that" sends the opposite listed action (power off to power on, gear down to gear up) or the same toggle again; "what did you just do?" reads them back. If the game lists no opposite, nothing is sent.
-- **Tell it what you're doing.** "I've taken two contracts from Checkmate to Rustville", "I just bought an ATLS for 75,600", "I'm a junior with Red Wind", "I'm flying the Railen", "my goal tonight is to rank up to member". Nexus keeps these for the session and gives them to the local AI as your word, not game data, so its suggestions point at your goal. Ask "what do you remember" or say "forget this session". Telemetry has no cargo, reputation or rank, so Nexus says when it is going by what you told it.
+- **Tell it what you're doing.** "I've taken two contracts from Checkmate to Rustville", "I just bought an ATLS for 75,600", "I'm a junior with Red Wind", "I'm flying the Railen", "my goal tonight is to rank up to member". Nexus uses these for the session (some are also kept, below) and gives them to the local AI as your word, not game data, so its suggestions point at your goal. Ask "what do you remember" or say "forget this session". Telemetry has no cargo, reputation or rank, so Nexus says when it is going by what you told it.
 - **Your fleet.** "I've got the Railen, it's part of my fleet" or "add the Carrack to my hangar": Nexus asks once, and saves the ship to your hangar only after you say yes.
 - **Follow-up questions.** For a hauling plan with no ship known ("how many contracts can I stack?"), Nexus asks "What ship are you hauling in?" and answers once you name one.
 - **Facts from records.** "How much cargo does the Railen hold?" is answered from the ship record, not the AI. In AI answers, any SCU, aUEC, XP or reputation number that isn't in the records or context it was given is listed as **Unverified** at the end.
 - **When it didn't catch you.** Instead of going quiet after a wake phrase or a follow-up, Nexus says so out loud: "Rustvile doesn't ring a bell. Did you mean Rustville?" Say yes, or spell it in NATO letters ("romeo uniform sierra tango..."). Suggestions only come from names Nexus already has (ships, places, the game's action list). Uncertain speech still never sends an action or saves a note.
 - **Good night.** "Good night" or "logging off" gives a spoken recap: actions sent, contracts and purchases you mentioned, ships added, things it didn't catch, plus the session log's time and earnings.
 
-Session memory stays in memory only: it is never written to disk or logs and is gone when Nexus closes. In private mode Nexus keeps no notes (the list of sent actions stays, so undo still works).
+- **Remember it for next time.** "Remember that my org is Red Wind" is kept after Nexus closes. So are your last goal, the last ship you said you were flying, what you said you bought, and a ship you said yes to adding that has no record. Ask "what do you remember", "do you remember my org" or "where did we leave off"; "same goal as last time" picks the goal back up. When a saved line fits your question, the local AI gets it as your word, not game data.
+- **Forget it.** "Forget that" drops the last thing saved, "forget about my org" the one line about it, "forget this session" what you said since Nexus started, and "forget everything" all of it after you say yes. **Settings > General > What Nexus remembers** lists every line: change, add or delete them there, or switch remembering off.
+- **What is not kept.** The microphone hears the whole room, so speech has stricter rules than typing. Uncertain speech never changes the memory. "Remember ..." or "don't forget ..." that isn't clearly you talking about yourself, or to Nexus by name, is asked back first. A spoken purchase or ship is kept only when it is in the records, and every line you ask for is read back. Taken contracts end with the session, and passwords are refused.
+
+What is kept between sessions is one readable file on this PC, `memory.json` in the data folder; it is not encrypted, uploaded or part of the database backup. Everything else you say here lasts until Nexus closes. In private mode nothing is kept, used or read back, but you can still delete (the list of sent actions stays, so undo still works). **Clear memory** deletes the file too. Tested automatically with typed and simulated spoken text; not yet with a real microphone or a real local model.
 
 Tested: phrase parsing, undo mapping, multi-part sending, clarification, recap and the window hand-off run in automated tests with a fake game action service. Not tested: a real microphone, speech or a live game session.
 
@@ -835,6 +839,22 @@ Since 0.9.13 you no longer have to turn co-pilot mode off for these. Listening p
 vocabulary name or edit corrections and voice profiles, and comes back by itself. Scheduled price, trade, patch and app-update
 checks run while Nexus only waits for you to speak. They still wait while you talk, during a fight, while an action needs
 confirming, and while the window is hidden.
+
+## Reactions
+
+Nexus speaks up when something happens: a contract accepted, finished or failed, an armistice zone, a new jurisdiction, CrimeStat,
+a fine, an injury, a hangar that is ready, money coming in or going out, the end of a quantum jump, a ship you board, destroy or
+lose. The first sentence always states the fact. If your local AI model is already loaded, Nexus may add one short remark in the
+personality you chose. It stays quiet about small things in a fight and leaves about 20 seconds between comments.
+
+- Turn it off with Operations > **Reactions**, or say "stop commenting" and "start commenting". Danger callouts are separate.
+- Contracts, fines, injuries, hangar calls, jurisdictions and destroyed ships come from Star Citizen's `Game.log`, and are only noticed
+  while Operations > **Read the game log live** is ticked. It is on by default. CIG has not approved it: the license
+  agreement bars unauthorized software that "collects information from or through the Game", and any penalty would land on your account.
+  Untick it if you don't want that risk. Nexus finds the file by itself, only reads it, and saves nothing from it except your kill count.
+- Without the log, Nexus still comments on armistice zones, CrimeStat, money, arrivals, ships you board, food and water.
+- If the game is not found, choose its LIVE folder under StarStrings. The log must be in English.
+- Trades are noticed as money leaving or entering your wallet, not by what was bought or sold.
 
 ## Combat coach
 

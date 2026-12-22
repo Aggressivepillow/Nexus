@@ -1,6 +1,7 @@
 """Short-term session memory: what Nexus sent this session and what the player told it.
 
-In memory only, bounded, never written to disk or logs, gone when Nexus closes. Player statements are their word,
+In memory only, bounded, never written to logs, gone when Nexus closes. The part worth keeping between sessions is saved
+separately by long_memory.py (``lasting``). Player statements are their word,
 not verified game state (telemetry has no cargo SCU, reputation or rank), and are labelled that way wherever they
 are used. In private mode no player statements are kept; the action journal still works for "undo that" because it
 never leaves memory.
@@ -70,7 +71,8 @@ class SessionMemory:
     ship:str|None=None
     goal:str|None=None
     misheard:int=0
-    pending:tuple|None=None                      # ('clarify'|'fleet'|'slot'|'power', value, created)
+    pending:tuple|None=None                      # ('clarify'|'fleet'|'slot'|'power'|'remember'|'forget_all', value, created)
+    lasting:object=None                          # long_memory.LongMemory: what is kept between sessions
 
     # Pending one-turn questions ------------------------------------------------------------------------------
     def ask(self,kind,value):self.pending=(kind,value,self.clock())
