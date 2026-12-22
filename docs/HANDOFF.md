@@ -7,7 +7,7 @@ conversations. [`CLAUDE.md`](../CLAUDE.md) holds the rules; this file holds the 
 
 - **0.9.19** is the build with PR #99 (traffic controller Marlow, real pauses in speech). The owner heard samples of both voices and
   likes them. Not tried in the game.
-- **0.9.18** (PR #98, Windows build 51060976083, link sent 2026-12-22, not yet confirmed installed) has PRs #95 (reactions and the live game log),
+- **0.9.18** (PR #98, Windows build 51060976083, installed 2026-12-22, self-test 10 pass and 3 skipped with the game closed) has PRs #95 (reactions and the live game log),
   #96 (memory between sessions) and #97 (write your own character). `scripts/run_tests.py` now deletes closed test windows after each test, which cut the
   Linux check from 12 to under 3 minutes. None of it has been tried in the game.
 - **0.9.17** (PR #94, Windows build 51051156730, link sent 2026-12-22, not yet confirmed installed) has PRs #84 to #86 and #88 to #93. The owner
