@@ -162,6 +162,14 @@ class QtTests(unittest.TestCase):
         state=LiveState();state.update(values,100.0)
         w=LiveDisplaysWindow(state,clock=lambda:100.5,kb=self.kb,fits=self.fits);w.resize(900,620);return w
 
+    def test_frames_do_not_look_the_ship_up_again(self):
+        from unittest.mock import patch
+        from sc_copilot.tool_fit_qt import ToolsView
+        view=ToolsView(self.kb,self.fits);values={'ship_class':'NOT_Known'}
+        with patch('sc_copilot.tool_fit_qt.ship_record',return_value=None) as lookup:
+            for _ in range(5):view.refresh(values)
+        self.assertEqual(lookup.call_count,1)
+
     def test_tools_tab_paints_and_follows_activity(self):
         for values in ({'ship_class':'MISC_Prospector','operator_mode':'mining','speed_raw':1.0},
                        {'ship_class':'DRAK_Vulture','operator_mode':'salvage','speed_raw':1.0},

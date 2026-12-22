@@ -10,7 +10,8 @@ import sqlite3
 from PySide6.QtCore import QPointF,QRectF,Qt
 from PySide6.QtGui import QColor,QPainterPath,QPen,QPolygonF
 from PySide6.QtWidgets import QComboBox,QDialog,QDialogButtonBox,QFormLayout,QLabel,QPushButton,QScrollArea,QVBoxLayout,QWidget
-from .live_displays_qt import COLORS,Display,SEV_COLOR,text
+from .paint_qt import Display,SEV_COLOR,card,halo,text
+from .theme import COLORS
 from .wheel_guard import PageComboBox
 from .tool_fit import Catalog,KIND_LABEL,beam_color,gadget_text,modifier_text,mounts,resolve
 
@@ -36,7 +37,7 @@ class ToolsView(Display):
 
     def refresh(self,values,force=False):
         ship_class=values.get('ship_class');names=values.get('weapon_names') or ()
-        key=(ship_class,tuple(names),id(self.fits.get(ship_class)) if self.fits else None)
+        key=(ship_class,tuple(names),repr(self.fits.get(ship_class)) if self.fits else None)   # By content: a ship without a saved fit gives a new empty dict each time.
         if key==self.key and not force:return
         self.key=key
         if not self.ship or self.ship.get('class_name','').casefold()!=str(ship_class).casefold():self.ship=ship_record(self.kb,ship_class)
@@ -61,7 +62,13 @@ class ToolsView(Display):
 
     def set_view(self,view,t):
         if view is not None and view.fresh:self.refresh(view.values)
-        super().set_view(view,t)
+        super().set_view(view,t);self.place_controls()
+
+    def place_controls(self):
+        """Show the fit button and gadget box only over tool cards. Not from `draw`: showing a widget there repaints again."""
+        v=self.view;cards=bool(v is not None and v.fresh and v.values.get('ship_class') and self.ship is not None and self.fitted)
+        for widget,on in ((self.edit,cards),(self.gadget_box,cards and self.mining() and bool(self.gadget_names))):
+            if widget.isHidden()==on:widget.setVisible(on);widget.raise_()
 
     def beam(self):
         """Colour of the first mining laser or salvage head, for the Ship tab's beam effect."""
@@ -73,14 +80,12 @@ class ToolsView(Display):
         self.gadget_box.resize(max(150,self.gadget_box.sizeHint().width()),self.edit.sizeHint().height())
         self.gadget_box.move(self.edit.x()-self.gadget_box.width()-8,8);super().resizeEvent(event)
 
-    def paintEvent(self,_):
-        p=self.begin();v=self.view;self.edit.hide();self.gadget_box.hide()
-        if v is None or not v.fresh:return self.waiting(p,'Waiting for game telemetry…')
+    def draw(self,p):
+        v=self.view
+        if v is None or not v.fresh:return self.waiting(p,'Waiting for game telemetry…\nConnect it in Operations.')
         if not v.values.get('ship_class'):return self.waiting(p,'Sit in a ship to see its mining and salvage tools.')
         if self.ship is None:return self.waiting(p,f"{v.values['ship_class']} is not in the knowledge base yet.\nRefresh it in the Knowledge tab.")
         if not self.fitted:return self.waiting(p,f"{self.ship.get('name')} has no mining laser, salvage head or tractor beam mounts.")
-        self.edit.show();self.edit.raise_()
-        if self.mining() and self.gadget_names:self.gadget_box.show();self.gadget_box.raise_()
         w,h=self.width(),self.height();busy=v.scene in ('mining','salvage');t=self.t
         text(p,QRectF(12,6,w-(340 if self.gadget_box.isVisible() else 160),28),self.ship.get('name','Ship')+' · tools',18,COLORS['text'],Qt.AlignmentFlag.AlignLeft|Qt.AlignmentFlag.AlignVCenter,bold=True)
         rows=len(self.fitted);top=40;rh=max(110,(h-top-22)/max(1,rows))
@@ -88,10 +93,9 @@ class ToolsView(Display):
         note='Stats from the knowledge base. Combined power and modifiers are estimates, not the game\'s exact stacking.'
         if self.gadget is not None and self.mining():note='Gadget '+gadget_text(self.gadget)+'. One gadget per rock.  '+note
         text(p,QRectF(0,h-18,w,16),note,11,COLORS['muted'])
-        p.end()
 
     def card(self,p,rect,f,busy,t):
-        p.setPen(QPen(QColor(COLORS['border']),1));p.setBrush(QColor(COLORS['surface']));p.drawRoundedRect(rect,8,8)
+        card(p,rect)
         tool=f.tool;col=QColor(*beam_color(tool.name if tool else None))
         icon=QRectF(rect.x()+8,rect.y()+8,min(rect.height()-16,rect.width()*0.22),rect.height()-16)
         self.head(p,icon,f,col,busy,t)

@@ -173,6 +173,17 @@ class QtTests(unittest.TestCase):
         q=window.views['quantum'];self.assertIsNotNone(q.exit_at);q.grab()
         window.auto.setChecked(False);clock[0]=110;state.update(BODY,110);self.assertEqual(window.tick().scene,'on_foot');self.assertEqual(window.tabs.currentIndex(),0)
 
+    def test_displays_paint_at_any_size_with_controls_docked_or_not(self):
+        for values in (FLIGHT,BODY,{**BODY,**PERF},{**FLIGHT,'qt_state':'traveling','qt_remaining_km':9.0,'qt_eta_s':5.0}):
+            window,_,_=self.make(values);window.show()
+            for size in ((340,300),(700,420),(1900,500),(600,1200)):window.resize(*size);self.app.processEvents();self.paint_all(window);self.assertIs(window.panel.docked,window.tabs.cornerWidget() is window.panel.top)
+            self.assertTrue(window.auto.isVisible());window.close()
+
+    def test_struck_shield_face_flashes_and_dials_glide(self):
+        window,state,clock=self.make(FLIGHT);window.tick();ship=window.views['ship'];self.assertEqual(ship.struck,{})
+        clock[0]=100.02;state.update({**FLIGHT,'shield_left_pct':10.0,'speed_raw':400.0},100.02);window.tick();self.assertEqual(ship.struck,{2:100.02})
+        self.assertGreater(ship.shown_faces[2],25);ship.grab();clock[0]=101.5;state.update({**FLIGHT,'shield_left_pct':10.0},101.5);window.tick();self.assertAlmostEqual(ship.shown_faces[2],10,places=0)
+
     def test_quantum_progress_and_status_history(self):
         window,state,clock=self.make({**FLIGHT,**PERF,'qt_state':'traveling','qt_remaining_km':1000.0})
         window.tick();clock[0]=101;state.update({**FLIGHT,**PERF,'qt_state':'traveling','qt_remaining_km':400.0},101);window.tick()
