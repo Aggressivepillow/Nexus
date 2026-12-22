@@ -70,7 +70,7 @@ GENERAL_ASK=re.compile(r"(?:give me |any |got any |i need |i want )?(?:some |mor
                        r"|(?:(?:how (?:do|can) i|teach me(?: how)? to|help me(?: to)?) (?:get better (?:at|in) |win |survive |learn |improve (?:at|in|my) )?(?:a |in |more |at )*(?:combat|dog ?fight(?:s|ing)?|fight(?:s|ing)?)(?: (?:better|skills))?)"
                        r"|why do i (?:keep|always) (?:dying|losing|die|lose)(?: in (?:combat|fights|dogfights|arena commander))?")
 SWITCH=re.compile(r"(?:please )?(?:(?:turn|switch) (on|off) (?:the |your |my )?combat (?:coach(?:ing)?|tips)|(?:turn|switch) (?:the |your |my )?combat (?:coach(?:ing)?|tips) (on|off)|combat (?:coach(?:ing)?|tips) (on|off)|(start|stop|enable|disable) (?:the )?combat (?:coach(?:ing)?|tips))")
-HELP='/dogfight [topic]. Topics: '+', '.join(BASICS)+'.'
+HELP='/dogfight [topic or ship]. Topics: '+', '.join(BASICS)+'.'
 
 
 def _phrase(text):

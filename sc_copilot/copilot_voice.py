@@ -120,7 +120,7 @@ def night_kind(text):
 
 
 def route(text,values=None):
-    """('ask', slash command) | ('reply', text) | ('recap', None) | ('night', kind) | ('trade', trade_ask.parse result) | ('refuel', refuel_ask.parse result) | ('work', work_ask.parse result) | ('service'|'claim'|'contracts'|'gun'|'signature', parse result of that *_ask module) | ('market'|'events'|'org'|'base', parse result of that module) | ('deal', player_market.parse result, which saves a record) | None. values: latest fresh telemetry, used for rumor location."""
+    """('ask', slash command) | ('reply', text) | ('recap', None) | ('night', kind) | ('trade', trade_ask.parse result) | ('refuel', refuel_ask.parse result) | ('work', work_ask.parse result) | ('service'|'claim'|'contracts'|'gun'|'signature'|'fight', parse result of that *_ask module) | ('market'|'events'|'org'|'base', parse result of that module) | ('deal', player_market.parse result, which saves a record) | None. values: latest fresh telemetry, used for rumor location."""
     phrase=normalized(text)
     if not phrase or len(phrase)>120:return None
     from . import base_plan,event_calendar,org_play,player_market
@@ -142,6 +142,9 @@ def route(text,values=None):
     for name,module in (('service',service_ask),('claim',claim_ask),('contracts',contract_ask),('gun',gun_ask),('signature',signature_ask)):   # saved Wiki records, read-only
         asked=module.parse(text)
         if asked is not None:return name,asked
+    from .fight_ask import parse as fight_question
+    fight=fight_question(text)
+    if fight is not None:return 'fight',fight   # "how do I fight a Gladius?": ship records; the reply is None when no ship is named (fight_ask)
     phrase=re.sub(r'^(?:(?:hey |ok |okay )?nexus[, ]+)?(?:please |can you |could you )*','',phrase,count=1)
     match=EXPLORE.match(phrase)
     if match:return 'ask','/explore-mode '+(match['mode'] or match['mode2'])
