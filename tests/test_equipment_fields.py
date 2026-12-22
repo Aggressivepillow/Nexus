@@ -63,7 +63,7 @@ class EquipmentTests(unittest.TestCase):
             frame.weapons.countermeasures.add(type=2,amount=4)
             frame.weapons.countermeasures.add(type=99,amount=999)
             for _ in range(LIMIT+1):frame.weapons.weapons.add(is_powered=True)
-            self.assertEqual(live.project(frame),{'noise_amount':4})
+            self.assertEqual(live.project(frame),{'weapon_preset_index':0,'noise_amount':4})
 
     def test_incompatible_descriptor_and_empty_flags(self):
         with tempfile.TemporaryDirectory() as d:
@@ -74,4 +74,4 @@ class EquipmentTests(unittest.TestCase):
             equipment_fixture(path)
             cls,_=live.schema(path);frame=cls()
             frame.weapons.weapons.add()
-            self.assertEqual(live.project(frame),{'weapon_entries_reported':1})
+            self.assertEqual(live.project(frame),{'weapon_preset_index':0,'weapon_entries_reported':1,'weapon_powered_reported':0,'weapon_ready_reported':0,'weapon_preset_members_reported':0})

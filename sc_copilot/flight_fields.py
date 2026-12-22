@@ -1,9 +1,12 @@
 """Flight fields. An absent value stays unknown, with one exception: DEFINITE.
 
-The game's messages (proto3) leave out a plain bool that is false. Inside a flight state or power block that did arrive,
-an absent flag is therefore the game's own "no": not landed, that system is off. Reading it as unknown kept the pull-up,
-collision and proximity callouts silent in every flight (play-test 2026-12-22). When the block itself is missing the
-value is still unknown.
+The game's messages (proto3) leave out a plain bool that is false and a plain number that is zero. Inside a block that did
+arrive, an absent one is therefore the game's own "no" or zero: not landed, that system is off, standing still, boost empty.
+Reading it as unknown kept the pull-up, collision and proximity callouts silent in every flight (play-test 2026-12-22).
+When the block itself is missing the value is still unknown. Deliberately not in DEFINITE:
+- altitude, quantum fuel, gear, VTOL, transformation: declared `optional`, so the game sends their zero and absent means not set;
+- doors, warning lights, master mode: enums whose zero is "unspecified", so closed, locked and off always arrive;
+- radar altitude: its zero also appears with no ground below (terrain_watch), so it is no height reading.
 References:
 https://github.com/Sokren/sc-telemetry-deck/blob/main/docs/api/game-telemetry-api.md
 https://gist.github.com/zolij/5191b9c4ca28c6b476bb679dca34e2a9
@@ -44,7 +47,9 @@ FIELDS={
     'boost_output_raw':(INSTRUMENTS+'boost.output','raw',()),
     'boost_reserves_raw':(INSTRUMENTS+'boost.reserves','raw',()),
 }
-DEFINITE=('landed',*('power_'+k for k in POWER_SYSTEMS))
+DEFINITE=frozenset(('landed',*('power_'+k for k in POWER_SYSTEMS),'vehicle_lights_enabled','quantum_spooled','boost_engaged','boost_critical',
+                    'boost_output_raw','boost_reserves_raw','hydrogen_fuel_pct','speed_raw','vertical_speed_indicator_raw','atmospheric_density_raw','heading_raw'))
+NO_TANK=('VEHICLE_TYPE_GROUND','VEHICLE_TYPE_GRAVLEV','VEHICLE_TYPE_BOAT')   # A zero here may mean no hydrogen tank, so it raises no empty-fuel alarm.
 
 def descriptor_at(descriptor,path):
     from google.protobuf.descriptor import FieldDescriptor as F
@@ -70,13 +75,21 @@ def valid(key,value):
     if kind=='bool':return type(value) is bool
     return isinstance(value,str) and value in names
 
+def absent_value(frame,present,key,path,kind):
+    """The documented default of a DEFINITE field whose block arrived without it, else None."""
+    if key not in DEFINITE or present(frame,path.rpartition('.')[0]) is None:return None
+    if key=='hydrogen_fuel_pct':
+        field=descriptor_at(frame.DESCRIPTOR,'vehicle.state.type');value=present(frame,'vehicle.state.type')
+        if field is not None and field.enum_type is not None and any(field.enum_type.values_by_name[n].number==value for n in NO_TANK if n in field.enum_type.values_by_name):return None
+    return False if kind=='bool' else 0.0
+
 def project(frame,present):
     result={}
     for key,(path,kind,names) in FIELDS.items():
         field=descriptor_at(frame.DESCRIPTOR,path)
         if not compatible(field,kind,names):continue
         value=present(frame,path)
-        if value is None and key in DEFINITE and present(frame,path.rpartition('.')[0]) is not None:value=False
+        if value is None:value=absent_value(frame,present,key,path,kind)
         if kind=='fraction' and type(value) in (int,float) and math.isfinite(value) and 0<=value<=1:
             result[key]=round(value*100,4)
         elif kind=='raw' and valid(key,value):result[key]=value
