@@ -258,3 +258,5 @@ Version 0.9.0 (PRs 35-64): About / self-test report shows 0.9.0; run the guided 
 0.9.15: In co-pilot mode ask for a long answer and say "stop talking" while Nexus speaks: it goes quiet within about a second, and a later warning still speaks.
 0.9.15: Quit Ollama and wait a minute: a line and one spoken sentence say the local AI is off, and Start Ollama brings it back.
 0.9.15: In a ship ask "is my landing gear up?" and "are my doors locked?": answers match the ship and nothing moves; say "gear up" with the gear down: Nexus asks first, and "yes" raises it.
+0.9.16: Settings > Voice > Test an urgent warning, then hear a real shield or hull warning and ask for a joke.
+0.9.16: Fly, fight and land with the live displays open beside the game: animations look smooth and the game's frame rate does not drop.
