@@ -108,6 +108,8 @@ class CheckedTests(Base):
                 (use('trade_run', scu=96), 'I have 96 scu free, what goes in it', 'best trade run with 96 scu'),
                 (use('plan', hours=2), 'I only have two hours tonight', 'plan my next 2 hours'),
                 (use('escape', ship='Cutlass'), 'a cutty is all over me', 'how do I escape a cutlass black'),
+                (use('escape', ship='Cutty'), 'a Cutty is all over me', 'how do I escape a cutty'),
+                (use('buy', item='guns'), 'I need new guns, who sells them', 'where can I buy guns'),
                 (use('my_ship', about='crimestat'), 'do the cops want me', 'what is my crimestat'),
                 ({'use': 'fuel'}, 'how am I doing on juice', 'how is my fuel')):
             with self.subTest(text=text): self.assertEqual((self.got(reply, text) or '').casefold(), want.casefold())
@@ -123,6 +125,10 @@ class CheckedTests(Base):
         for reply in ('', 'refuel', '{', '[]', '{"use":"eject"}', '{"use":["refuel"]}', '{"use":"service","details":"repair"}', '{"use":"service","details":{"what":"bribe"}}',
                       '{"use":"price","details":{"item":"/reset"}}', '{"use":"answer","question":"lower the landing gear"}', '{"use":null}', '{"a":' * 500, 'x' * 5000):
             with self.subTest(reply=reply[:40]): self.assertIsNone(self.got(reply, 'can you sort me out with something'))
+
+    def test_a_rewritten_question_is_never_an_action_or_a_saved_deal(self):
+        for full in ('lower the landing gear', 'I sold 96 SCU of Agricium for 250k'):
+            with self.subTest(full=full): self.assertIsNone(self.got({'use': 'answer', 'question': full}, 'do that one again', full, ''))
 
     def test_a_leaning_question_may_take_the_name_from_the_last_one(self):
         last = 'where can I refuel near Hurston'

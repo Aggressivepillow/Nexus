@@ -4375,7 +4375,8 @@ class Window(QWidget):
             if self.voice_cancel is cancel:self.voice_cancel=None
             if picked:
                 with self.crew.floor(who):value=self.propose_chat_action(picked[0],'model')
-            elif meant and meant[0][1]:value=self.helper_reply(meant[0][0],'voice')
+            elif meant and meant[0][1]:
+                with self.crew.floor(who):value=self.helper_reply(meant[0][0],'voice')
             elif who is not None:value=self.crew.finish(who,value)
             if meant:self.output.appendPlainText('Understood as: '+meant[0][0]);self.remember_meaning(meant[0][0])
             if not picked and not control:self.talk.answered(value)
@@ -5124,7 +5125,8 @@ class Window(QWidget):
             stopped=self.stream_token!=speech
             if meant and not cancel.is_set():
                 self.output.appendPlainText('Understood as: '+meant[0][0]);self.remember_meaning(meant[0][0])
-                if meant[0][1]:text=self.helper_reply(meant[0][0],'typed')
+                if meant[0][1]:
+                    with self.crew.floor(who):text=self.helper_reply(meant[0][0],'typed')
             if not cancel.is_set() and not picked and not control:self.talk.answered(text)
             spoke=speak_stream and not cancel.is_set() and not picked and not (meant and meant[0][1]) and not stopped and self.end_stream_speech(text,False)
             if speak_stream and not spoke and self.stream_token==speech:self.stream_sentences=None;self.stream_token+=1

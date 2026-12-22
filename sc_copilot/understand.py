@@ -191,7 +191,10 @@ def checked(kb,raw,text,previous='',reply='',only=None):
     use=data.get('use');leaning=bool(previous) and (FOLLOWS.match(text) or POINTING.search(text)) is not None
     heard=text+' '+previous+' '+reply if leaning else text
     if isinstance(use,str) and use in STATUS:data={'details':{'about':use}};use='my_ship'      # small models name the reading itself
-    if use==ANSWER:return rewritten(data.get('question'),text,heard) if leaning else None
+    if use==ANSWER:
+        full=rewritten(data.get('question'),text,heard) if leaning else None
+        from .voice_request import wanted
+        return full if full and wanted(full) and answers(full) else None      # a question, never a statement to save
     if not isinstance(use,str) or use not in USES or only is not None and use not in only:return None
     _,kinds,needed=USES[use];given=data.get('details');given=given if isinstance(given,dict) else {}
     out={}
@@ -233,7 +236,7 @@ def ship_said(kb,value,heard):
     from .ship_facts import FILLER,ship_list
     names=ship_list(kb);ship=ship_words(names,value)
     if ship is None:return None
-    said={NICKNAMES.get(w,w) for w in words_of(heard)};said|={w.rstrip('s') for w in said}
+    said=set(words_of(heard));said|={x for w in said for x in words_of(NICKNAMES.get(w,w))};said|={w.rstrip('s') for w in said}
     known={w for name in find(names,value.casefold()) for w in words_of(name) if w not in FILLER}
     shared=known&said
     if not shared:return None
@@ -248,6 +251,9 @@ def rewritten(value,text,heard):
     said=set(words_of(heard));small={'what','which','where','when','does','have','with','about','that','this','much','many','from','into','will','would','could','should','there','their','ship','good'}
     if any(w not in said and w.rstrip('s') not in said and w+'s' not in said and w not in small and (len(w)>3 or w.isdigit()) for w in words_of(value)):return None
     return ' '.join(value.split())
+
+
+PLURAL=re.compile(r'(?:guns|weapons|components|clothes|armou?r|ammo|coolers|shields|drives|rifles|pistols|missiles|suits|food|drinks)$',re.I)      # a kind of thing: item_value lists the shops
 
 
 def wording(use,d):
@@ -266,7 +272,7 @@ def wording(use,d):
     if use=='ship_part':return 'what is the best '+(f'size {int(float(d["size"]))} ' if d.get('size') else '')+d['part']
     if use=='gun':return 'what is the best '+GUN_WORDS[d['kind']]
     if use=='price':return f'how much is a {d["item"]}'
-    if use=='buy':return f'where can I buy a {d["item"]}'
+    if use=='buy':return 'where can I buy '+('' if PLURAL.search(d['item']) else 'a ')+d['item']
     if use=='sell':return f'where can I sell {d["item"]}'
     if use=='claim':return f'how long is the claim on a {d["ship"]}'
     if use=='compare':return f'compare {d["ship"]} vs {d["other"]}' if d['ship']!=d['other'] else None
@@ -287,7 +293,7 @@ def answers(question):
     from .action_intent import instruction
     from .copilot_voice import route
     routed=route(question)
-    return instruction(question) is None and not (routed is not None and routed[0]=='deal')
+    return instruction(question) is None and not (routed is not None and routed[0] in ('deal','sighting'))   # these two save something
 
 
 # Plain knowledge questions ("who are the Vanduul", "how fast is the Gladius"): nothing in them is about the player.
