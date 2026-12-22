@@ -7,6 +7,12 @@ conversations. [`CLAUDE.md`](../CLAUDE.md) holds the rules; this file holds the 
 
 - **0.9.21** is the build with PRs #103 (Settings restyle), #104 (your own crew), #105 (main menu, chat and the other pages) and #106 (money log). Not seen
   on Windows by hand or tried in the game.
+- **Wingman's smaller settings (owner request 2026-12-22, branch claude/wingman-settings, on top of the 0.9.21 branch, no version bump).** The owner sent videos of every Wingman
+  setting and wants the same or better. Built: talk and stop keys (`hotkey.py`, `keys_qt.py`), pages Audio devices and Star Citizen, and the rest in `everyday.py`,
+  `everyday_qt.py` and `whats_new.py` (`Window.everyday`). `save_settings` now uses `settings.update`, so a setting saved by `remember_choice` survives Save. Own words go
+  to Whisper as hints without forcing a review (`transcription_hints` stays for the session list). The slow-answer line opens the Kokoro stream (`begin_stream`) and
+  `stream_filler` tells `end_stream_speech` that nothing of the answer was said yet. `ReactionFeed` moved from Operations to Settings > Star Citizen with its CIG note.
+  Notes for 0.9.22 are already in `whats_new.NOTES`; adjust them if another version ships this. Not tried on Windows, with a microphone or in the game. Next: colour themes and a light mode.
 - **Settings restyle (owner request 2026-12-22, branch claude/settings-restyle, no version bump).** The owner wants the interface to look more like Wingman AI
   V3. Settings is now a side menu with search, one subject per page and cards (`settings_qt.py`); original design in Nexus's own colours, nothing taken from
   Wingman. The old General page became Character, Memory and Display, and Voice became Voice, Listening and Alerts. The readout tiles fold away on that tab (`Window.fold_glance`).
@@ -317,7 +323,7 @@ with `GGML_VK_VISIBLE_DEVICES`. Settings > Hardware has the "AI on its own GPU" 
     `conversation_intent`). All lines original. `pronunciations.py`: the player's `pronunciations.txt` in the data folder
     (`Name = kwon-TAY-nee-um`, or `/phonemes/` for Kokoro), phonics rules turn the spelling into Kokoro phonemes
     (`kokoro_g2p.Phonemizer.use_list`, re-read when the file changes), Piper/Windows voices get the spelling swapped in
-    (`respell` in `Window.speak`). Editor: Settings > Voice > Pronunciations (`pronunciations_qt.py`).
+    (`respell` in `Window.speak`). Editor: Settings > Star Citizen > How names are said (`pronunciations_qt.py`).
 000. **Power plans (owner request 2026-12-21, not yet live-tested).** `power_plans.py`: travel, combat, stealth and
     mining plans by voice ("combat power"), plus power tips in `anticipation.py` (weapons powered in quantum, weapons off
     after dropping to SCM, taking fire with weapons/shields off). "Yes" within 30 s runs the tip's plan via

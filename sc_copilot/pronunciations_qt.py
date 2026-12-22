@@ -1,4 +1,4 @@
-"""Settings > Voice > Pronunciations: edit the player's pronunciations.txt and hear a name. Logic in pronunciations.py."""
+"""Settings > Star Citizen > How names are said: edit the player's pronunciations.txt and hear a name. Logic in pronunciations.py."""
 from PySide6.QtGui import QTextCursor
 from PySide6.QtWidgets import QDialog,QVBoxLayout,QHBoxLayout,QPushButton,QLabel,QPlainTextEdit
 from .pronunciations import read,save,MAX_BYTES,NAME

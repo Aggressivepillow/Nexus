@@ -64,6 +64,8 @@ DEFAULTS['talk_key']='Ctrl+Alt+F9'
 DEFAULTS['talk_key_on']=False
 DEFAULTS['talk_hold']=False
 DEFAULTS['stop_key']=''
+# The same request: small choices from everyday.py and whats_new.py. mic_name and speaker_name are device names ('' is the Windows default).
+DEFAULTS.update(mic_name='',speaker_name='',mic_sensitivity=50,longest_speech=12,own_words=[],stop_phrases=[],slow_line=True,answer_stats=False,hide_private=False,whats_new=True,whats_new_seen='')
 VOICE_ON=('speak_replies','speak_alerts','copilot_on_launch')
 DEFAULTS.update({'piper_'+name:'' for name in ('abathur','cyberpunk','casual','engineer','veteran','netrunner')})
 
@@ -94,6 +96,10 @@ def validate(raw):
                 from .hotkey import clean
                 val=clean(val)
                 if not val and key=='talk_key':continue
+            if key=='mic_sensitivity' and not 0<=val<=100 or key=='longest_speech' and not 5<=val<=25 or key in ('mic_name','speaker_name','whats_new_seen') and len(val)>200:continue
+            if key in ('own_words','stop_phrases'):
+                from . import everyday
+                val=everyday.words(val) if key=='own_words' else everyday.phrases(val)
             if key=='proactive_muted':
                 from .anticipation import KINDS
                 val=sorted({k for k in val[:32] if isinstance(k,str) and k in KINDS})

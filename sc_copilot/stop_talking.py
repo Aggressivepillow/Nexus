@@ -24,15 +24,15 @@ def words(text):
     return ' '.join(re.sub(r"[^a-z' ]+",' ',text.casefold().replace('\u2019',"'")).split())
 
 
-def asked(text):
-    """The whole phrase asks Nexus to stop talking. "stop mining" or "stop suggesting that" does not."""
-    return WHOLE.fullmatch(words(text)) is not None
+def asked(text,own=()):
+    """The whole phrase asks Nexus to stop talking. "stop mining" or "stop suggesting that" does not. own: the player's phrases."""
+    phrase=words(text);return phrase in own or WHOLE.fullmatch(phrase) is not None
 
 
-def heard(text,speaking=''):
+def heard(text,speaking='',extra=()):
     """The same while Nexus is talking, when its own voice may be in the recording."""
     phrase=words(text);own=' '+words(speaking[-4000:] if isinstance(speaking,str) else '')+' '
-    if asked(text):return ' ' not in phrase or ' '+phrase+' ' not in own   # one word alone is not an echo of a sentence
+    if asked(text,extra):return ' ' not in phrase or ' '+phrase+' ' not in own   # one word alone is not an echo of a sentence
     tail=TAIL.search(phrase)
     return tail is not None and ' '+tail[0]+' ' not in own
 
@@ -40,7 +40,7 @@ def heard(text,speaking=''):
 class Listener:
     """Owns one microphone stream while Nexus talks. tick() runs on the Qt thread; transcription runs on a daemon thread."""
     def __init__(self,recorder,transcribe):
-        self.recorder=recorder;self.transcribe=transcribe;self.session=None;self.failed=None;self.thread=None;self.found=None
+        self.recorder=recorder;self.transcribe=transcribe;self.session=None;self.failed=None;self.thread=None;self.found=None;self.phrases=();self.sensitivity=50
 
     @property
     def active(self):return self.recorder.stream is not None
@@ -53,12 +53,12 @@ class Listener:
 
     def fresh(self):
         from .voice_endpoint import Endpointer
-        self.recorder.audio.clear();self.recorder.endpointer=Endpointer(silence_ms=SILENCE_MS,no_speech_ms=15000,min_speech_ms=120)
+        self.recorder.audio.clear();self.recorder.endpointer=Endpointer(silence_ms=SILENCE_MS,no_speech_ms=15000,min_speech_ms=120,sensitivity=self.sensitivity)
 
     def tick(self,session,device,speaking=''):
         """session: what is being said now. A phrase that began during another one is ignored. True: stop talking."""
         found,self.found=self.found,None
-        if found is not None and found[0]==session and heard(found[1],speaking):return True
+        if found is not None and found[0]==session and heard(found[1],speaking,self.phrases):return True
         if self.recorder.stream is None:
             if self.failed==session:return False
             try:self.recorder.start(device)

@@ -6,7 +6,7 @@ share a line, and everything wraps, so the pages also fit a narrow window at the
 from PySide6.QtCore import QPointF,QRect,QRectF,QSize,Qt,Signal
 from PySide6.QtGui import QColor,QLinearGradient,QPainter,QPainterPath,QPen
 from PySide6.QtWidgets import (QAbstractButton,QCheckBox,QComboBox,QFrame,QFormLayout,QHBoxLayout,QLabel,QLayout,QLineEdit,QPushButton,QScrollArea,
-                               QSizePolicy,QStackedWidget,QVBoxLayout,QWidget)
+                               QSizePolicy,QSlider,QStackedWidget,QToolButton,QVBoxLayout,QWidget)
 from .motion_qt import Fade,animation,still
 from .paint_qt import blend
 from .theme import COLORS
@@ -19,6 +19,8 @@ ICONS={
     'Character':[('e',8,3,8,8),('l',(4,21),(4,18),(8,15),(16,15),(20,18),(20,21))],
     'Voice':[('l',(4,9),(8,9),(13,5),(13,19),(8,15),(4,15),(4,9)),('l',(16,9),(17.5,12),(16,15)),('l',(19,6.5),(21.5,12),(19,17.5))],
     'Listening':[('l',(9,6),(9,12),(10.5,14),(13.5,14),(15,12),(15,6),(13.5,4),(10.5,4),(9,6)),('l',(5.5,11),(6.5,15),(9.5,17.5),(14.5,17.5),(17.5,15),(18.5,11)),('l',(12,17.5),(12,21))],
+    'Audio devices':[('l',(4,17),(4,11),(6.5,6),(12,3.5),(17.5,6),(20,11),(20,17)),('l',(4,13.5),(7.5,13.5),(7.5,20),(4,20),(4,13.5)),('l',(20,13.5),(16.5,13.5),(16.5,20),(20,20),(20,13.5))],
+    'Star Citizen':[('e',6.5,6.5,11,11),('l',(7,14.5),(3,18.5),(2.5,20.5),(5.5,20.5),(12,16.5),(18.5,10),(21.5,5),(20.5,2.8),(17.5,3.8),(14.8,6.6))],
     'Alerts':[('l',(12,3.5),(21.5,20),(2.5,20),(12,3.5)),('l',(12,9.5),(12,14.5)),('l',(12,17),(12,17.4))],
     'Memory':[('e',4,3,16,5),('l',(4,5.5),(4,18.5),(8,20.5),(16,20.5),(20,18.5),(20,5.5)),('l',(4,12),(8,14),(16,14),(20,12))],
     'Local AI':[('l',(12,2.5),(14,10),(21.5,12),(14,14),(12,21.5),(10,14),(2.5,12),(10,10),(12,2.5))],
@@ -78,6 +80,66 @@ class Switch(QCheckBox):
         p.drawText(QRect(w+12,0,self.width()-w-12,self.height()),WRAP,self.text());p.end()
 
 
+class Slider(QWidget):
+    """A slider with its value beside it. Has the parts of QSpinBox the window uses, and moves in the same steps."""
+    valueChanged=Signal(int)
+    def __init__(self,low,high,value,suffix='',step=1,words=None):
+        super().__init__();self.step=step;self.suffix=suffix;self.words=words or {};self.setSizePolicy(QSizePolicy.Policy.Expanding,QSizePolicy.Policy.Fixed)
+        row=QHBoxLayout(self);row.setContentsMargins(0,0,0,0);row.setSpacing(12);self.bar=QSlider(Qt.Orientation.Horizontal);self.bar.setRange(low//step,high//step);self.bar.setPageStep(max(1,(high-low)//step//10));self.bar.setMinimumWidth(80)
+        self.shown=QLabel();self.shown.setObjectName('sliderValue');self.shown.setAlignment(Qt.AlignmentFlag.AlignRight|Qt.AlignmentFlag.AlignVCenter);row.addWidget(self.bar,1);row.addWidget(self.shown)
+        self.setFocusProxy(self.bar);self.setValue(value);self.show_value();self.bar.valueChanged.connect(self.moved)
+    def value(self):return self.bar.value()*self.step
+    def setValue(self,value):self.bar.setValue(round(value/self.step))
+    def minimum(self):return self.bar.minimum()*self.step
+    def maximum(self):return self.bar.maximum()*self.step
+    def text_for(self,value):return self.words.get(value,f'{value}{self.suffix}')
+    def show_value(self):self.shown.setText(self.text_for(self.value()));self.bar.setAccessibleDescription(self.shown.text())
+    def moved(self,_):self.show_value();self.valueChanged.emit(self.value())
+    def setAccessibleName(self,name):super().setAccessibleName(name);self.bar.setAccessibleName(name)
+    def setToolTip(self,text):super().setToolTip(text);self.bar.setToolTip(text)
+    def room(self):self.shown.setMinimumWidth(max(self.shown.fontMetrics().horizontalAdvance(self.text_for(v)) for v in (self.minimum(),self.maximum(),*self.words))+4)
+    def showEvent(self,event):super().showEvent(event);self.room()
+    def changeEvent(self,event):
+        super().changeEvent(event)
+        if event.type() in (event.Type.FontChange,event.Type.StyleChange) and hasattr(self,'shown'):self.room()
+
+
+class Fold(QWidget):
+    """An explanation that opens when you ask for it, so a page stays short."""
+    def __init__(self,title,text):
+        super().__init__();self.setObjectName('fold');column=QVBoxLayout(self);column.setContentsMargins(0,0,0,0);column.setSpacing(0)
+        self.head=QToolButton();self.head.setText(title);self.head.setCheckable(True);self.head.setArrowType(Qt.ArrowType.RightArrow);self.head.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
+        self.head.setSizePolicy(QSizePolicy.Policy.Ignored,QSizePolicy.Policy.Fixed);self.head.setMinimumWidth(80);self.head.setObjectName('foldHead');self.head.setCursor(Qt.CursorShape.PointingHandCursor);column.addWidget(self.head)
+        self.body=QLabel(text);self.body.setObjectName('foldBody');self.body.setWordWrap(True);self.body.hide();column.addWidget(self.body);self.head.toggled.connect(self.turn)
+    def turn(self,on):self.head.setArrowType(Qt.ArrowType.DownArrow if on else Qt.ArrowType.RightArrow);self.body.setVisible(on)
+
+
+class Chips(QWidget):
+    """Short entries as chips with a field to add one. `fit` returns the cleaned list, so a refused entry simply does not appear."""
+    changed=Signal(list)
+    def __init__(self,values,fit,hint,refused):
+        super().__init__();self.fit=fit;self.refused=refused;self.values=list(values);column=QVBoxLayout(self);column.setContentsMargins(0,0,0,0);column.setSpacing(6)
+        self.field=QLineEdit();self.field.setPlaceholderText(hint);self.field.setMaxLength(64);self.field.returnPressed.connect(self.add);column.addWidget(self.field)
+        self.note=QLabel('');self.note.setObjectName('quiet');self.note.setWordWrap(True);self.note.hide();column.addWidget(self.note)
+        self.holder=QWidget();self.holder.setObjectName('cardButtons');policy=QSizePolicy(QSizePolicy.Policy.Preferred,QSizePolicy.Policy.Minimum);policy.setHeightForWidth(True);self.holder.setSizePolicy(policy)
+        self.flow=Flow(self.holder);column.addWidget(self.holder);self.draw()
+    def setAccessibleName(self,name):super().setAccessibleName(name);self.field.setAccessibleName(name)
+    def draw(self):
+        while self.flow.count():widget=self.flow.takeAt(0).widget();widget.hide();widget.deleteLater()
+        for value in self.values:
+            chip=QPushButton(value+'  \u00d7');chip.setProperty('chip',True);chip.setToolTip(f'Remove "{value}"');chip.setAccessibleName(f'Remove {value}');chip.clicked.connect(lambda _=False,value=value:self.remove(value));self.flow.addWidget(chip)
+        self.holder.setVisible(bool(self.values));self.flow.invalidate();self.holder.updateGeometry()
+    def say(self,text):self.note.setText(text);self.note.setVisible(bool(text))
+    def add(self):
+        text=self.field.text().strip()
+        if not text:return
+        kept=self.fit([*self.values,text])
+        if len(kept)==len(self.values):self.say(self.refused);return
+        self.field.clear();self.say('');self.values=kept;self.draw();self.changed.emit(kept)
+    def remove(self,value):
+        self.values=[v for v in self.values if v!=value];self.draw();self.field.setFocus();self.changed.emit(list(self.values))
+
+
 class Flow(QLayout):
     """Buttons side by side, going on to the next line when the card is too narrow."""
     def __init__(self,parent=None):super().__init__(parent);self.items=[];self.setContentsMargins(0,2,0,2);self.setSpacing(8)
@@ -106,6 +168,11 @@ class Flow(QLayout):
         return y+tall+2-rect.y()
 
 
+class RowLabel(QLabel):
+    """A setting's name. Asks for one line when there is room; a plain wrapping label asks for a narrow block."""
+    def sizeHint(self):return QSize(self.fontMetrics().horizontalAdvance(self.text())+4,super().sizeHint().height())
+
+
 class Card(QFrame):
     """One group of settings: its heading on top, the rows under a thin line."""
     def __init__(self,heading):
@@ -126,7 +193,8 @@ class Card(QFrame):
             field.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon);field.setMinimumContentsLength(12)
         if isinstance(field,QLabel) and not field.objectName():field.setObjectName('cardNote')
         if len(row)==2 and row[0]:
-            label=QLabel(row[0]);label.setWordWrap(True);label.setSizePolicy(QSizePolicy.Policy.Expanding,QSizePolicy.Policy.Preferred);label.setBuddy(field);self.labels.append(label);self.form.addRow(label,field)
+            if not field.accessibleName():field.setAccessibleName(row[0])
+            label=RowLabel(row[0]);label.setWordWrap(True);label.setSizePolicy(QSizePolicy.Policy.Expanding,QSizePolicy.Policy.Preferred);label.setBuddy(field);self.labels.append(label);self.form.addRow(label,field)
         else:self.form.addRow(field)
     def resizeEvent(self,event):
         """Labels beside their fields when there is room, above them when there is not."""
@@ -162,7 +230,7 @@ class SettingsPage(QScrollArea):
     """One subject. Takes rows like a form; `cards` holds its groups."""
     def __init__(self,title,summary):
         super().__init__();self.setWidgetResizable(True);self.setObjectName('settingsPage')
-        page=QWidget();page.setObjectName('settingsCanvas');column=card_page(page);page.layout().setContentsMargins(22,14,18,18);self.cards=column.cards;self.addRow=column.addRow
+        page=QWidget();page.setObjectName('settingsCanvas');column=card_page(page);page.layout().setContentsMargins(22,14,18,18);self.cards=column.cards;self.addRow=column.addRow;self.addWidget=column.addWidget
         name=QLabel(title);name.setObjectName('pageTitle');about=QLabel(summary);about.setObjectName('quiet');about.setWordWrap(True)
         top=QVBoxLayout();top.setSpacing(2);top.addWidget(name);top.addWidget(about);column.column.insertLayout(0,top);self.setWidget(page)
     def filter(self,words):
@@ -264,7 +332,7 @@ class SettingsPages(QWidget):
         right=QVBoxLayout();right.setContentsMargins(0,0,0,0);right.setSpacing(0);row.addLayout(right,1)
         self.none=QLabel('No setting has those words. Try one shorter word.');self.none.setObjectName('quiet');self.none.setContentsMargins(24,16,24,0);self.none.hide();right.addWidget(self.none)
         self.stack=QStackedWidget();right.addWidget(self.stack,1);self.fade=Fade(self);self.titles=[];self.narrow=False
-        self.menu.picked.connect(self.pick);self.search.textChanged.connect(self.find)
+        self.side.verticalScrollBar().rangeChanged.connect(lambda *_:self.fit());self.menu.picked.connect(self.pick);self.search.textChanged.connect(self.find)
     def addPage(self,title,summary):
         page=SettingsPage(title,summary);self.titles.append(title);self.stack.addWidget(page);self.menu.add(title)
         if len(self.titles)==1:self.menu.select(0)
@@ -295,7 +363,8 @@ class SettingsPages(QWidget):
         for item in self.menu.items:item.narrow=self.narrow;item.setToolTip(item.title if self.narrow else '');item.updateGeometry()
         if self.narrow and self.search.text():self.search.clear()   # Or the pages would stay filtered with no box to clear.
         self.search.setVisible(not self.narrow);widest=max((item.sizeHint().width() for item in self.menu.items),default=0)
-        self.side.setFixedWidth(widest+26 if self.narrow else max(widest+44,line*24))
+        bar=self.side.verticalScrollBar();spare=bar.sizeHint().width()*(bar.maximum()>0)      # room for the scroll bar when the window is too low for all pages
+        self.side.setFixedWidth(spare+(widest+26 if self.narrow else max(widest+44,line*24)))
     def resizeEvent(self,event):super().resizeEvent(event);self.fit()
     def changeEvent(self,event):
         super().changeEvent(event)
@@ -322,4 +391,18 @@ QFrame#card QLabel#sectionHeading {{ color: #efe6fb; background: transparent; bo
 QFrame#card QLabel#cardNote {{ color: {c['muted']}; }}
 QFrame#card QLineEdit, QFrame#card QComboBox, QFrame#card QSpinBox {{ background: #1c1c22; border-radius: 8px; padding: 8px 10px; }}
 QFrame#card QPushButton {{ border-radius: 8px; padding: 8px 15px; }}
+QFrame#card QPushButton[chip="true"] {{ background: {c['selected']}; border-radius: 13px; padding: 4px 11px; }}
+QFrame#card QPushButton[chip="true"]:hover {{ border: 1px solid {c['accent']}; }}
+QWidget#fold {{ background: #1c1c22; border: 1px solid #3a3743; border-radius: 8px; }}
+QToolButton#foldHead {{ background: #1c1c22; color: {c['text']}; border: 1px solid #3a3743; border-radius: 8px; padding: 8px 10px; text-align: left; }}
+QToolButton#foldHead:hover, QToolButton#foldHead:focus {{ border: 1px solid {c['focus']}; }}
+QLabel#foldBody {{ color: {c['muted']}; padding: 10px 14px; }}
+QSlider {{ background: transparent; min-height: 26px; }}
+QSlider::groove:horizontal {{ height: 6px; background: {c['field']}; border-radius: 3px; }}
+QSlider::sub-page:horizontal {{ background: {c['focus']}; border-radius: 3px; }}
+QSlider::handle:horizontal {{ background: #ffffff; width: 18px; height: 18px; margin: -6px 0; border-radius: 9px; border: 1px solid {c['focus']}; }}
+QSlider::handle:horizontal:focus {{ border: 3px solid {c['accent']}; }}
+QWidget#chatTools {{ background: {c['button']}; border: 1px solid {c['border']}; border-radius: 9px; }}
+QWidget#chatTools QPushButton {{ background: transparent; border: none; padding: 4px 9px; }}
+QWidget#chatTools QPushButton:hover {{ background: {c['hover']}; }}
 """

@@ -44,7 +44,7 @@ class ReactionFeed:
 
     def show_status(self):
         text='Not reading the game log.' if not self.log.isChecked() else STATUS[self.reader.status] if self.reader is not None else \
-            'Star Citizen was not found. Choose its LIVE folder under StarStrings to read its log.' if self.looked is not None else STATUS['waiting']
+            'Star Citizen was not found. Choose its LIVE folder above to read its log.' if self.looked is not None else STATUS['waiting']
         if text!=self.status.text():self.status.setText(text)
 
     # Reading ----------------------------------------------------------------------------------------------------

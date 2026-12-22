@@ -24,7 +24,7 @@ import importlib.util
 import urllib.request
 
 from .chat_qt import BoundedOutput,ChatLog
-from .settings_qt import Switch
+from .settings_qt import Fold,Slider,Switch
 
 class WrappedNote(QLabel):
     """Keep all wrapped lines visible even in a height-constrained form."""
@@ -191,7 +191,7 @@ class Window(QWidget):
         from .stop_talking import Listener
         self.stop_listener=Listener(Recorder(),self.transcribe_stop);self.stop_name='';self.speech_serial=0;self.spoken_text='';self.light_line=None   # light_line: the joke or small talk just answered, said in a lighter tone
         self.stop_timer=QTimer(self);self.stop_timer.setInterval(100);self.stop_timer.timeout.connect(self.stop_tick)
-        self.stream_token=0;self.stream_sentences=None;self.stream_speaking=False;self.stream_who=None;self.live_token=-1  # live (typed draft) tokens are negative, speech tokens are not
+        self.stream_token=0;self.stream_sentences=None;self.stream_speaking=False;self.stream_filler=False;self.stream_who=None;self.live_token=-1  # live (typed draft) tokens are negative, speech tokens are not
         self.speech_feed=SpeechFeed(self);self.speech_feed.text.connect(self.stream_text)
         self.endpoint_timer=QTimer(self);self.endpoint_timer.setInterval(100);self.endpoint_timer.timeout.connect(self.check_endpoint)
         self.wake=QProcess(self); self.wake.started.connect(self.send_wake); self.wake.finished.connect(self.wake_finished); self.wake.errorOccurred.connect(self.wake_error); self.wake_payload=b''; self.wake_armed=False
@@ -388,8 +388,6 @@ class Window(QWidget):
         self.combat_alerts=Switch('Combat watch: spoken missile, shield, hull and cooling callouts, power advice, after-action');self.combat_alerts.setChecked(settings['combat_callouts']);self.combat_alerts.toggled.connect(self.set_combat_callouts);ol.addWidget(self.combat_alerts)
         self.combat_coach=Switch('Combat coach: short spoken dogfighting tips for new pilots, during and after a fight');self.combat_coach.setChecked(settings['combat_coach']);self.combat_coach.toggled.connect(self.set_combat_coach);ol.addWidget(self.combat_coach)
         self.travel_alerts=Switch('Travel watch: quantum fuel per jump and range, armistice and CrimeStat changes, your threat reports on arrival (session only)');self.travel_alerts.setChecked(False);ol.addWidget(self.travel_alerts)
-        from .reactions_qt import ReactionFeed
-        self.reactions=ReactionFeed(self,ol,DATA,settings)   # started by the launcher, after the window is up
         ol.section('Seat and gameplay events')
         self.gameplay_events=Switch('Track seat and gameplay events for this session');self.gameplay_events.setChecked(False);ol.addWidget(self.gameplay_events)
         self.seat_events=QLabel('Press Review to enable tracking before you leave your seat.')
@@ -422,11 +420,13 @@ class Window(QWidget):
         settings_layout.setContentsMargins(0,0,0,0);settings_layout.setSpacing(0)
         from .settings_qt import SettingsPages
         self.settings_sections=SettingsPages();settings_layout.addWidget(self.settings_sections,1)
-        character_form,voice_form,listening_form,alerts_form,memory_form,ai_form,hardware_form,display_form,commands_form,advanced_form=(
+        character_form,voice_form,listening_form,devices_form,game_form,alerts_form,memory_form,ai_form,hardware_form,display_form,commands_form,advanced_form=(
             self.settings_sections.addPage(title,summary) for title,summary in (
                 ('Character','Who Nexus is, who else is on your crew, and how much they say.'),
                 ('Voice','How Nexus sounds.'),
-                ('Listening','Your microphone, and when Nexus listens to you.'),
+                ('Listening','When Nexus listens to you, and how well it hears you.'),
+                ('Audio devices','Which microphone and speaker Nexus uses.'),
+                ('Star Citizen','Where the game is, what Nexus reads from it, and the names you use there.'),
                 ('Alerts','What Nexus says on its own, and what it may do in the game when you ask.'),
                 ('Memory','What Nexus keeps between sessions. All of it stays on this PC.'),
                 ('Local AI','The language model that writes answers on this PC.'),
@@ -434,6 +434,13 @@ class Window(QWidget):
                 ('Display','Text size and motion.'),
                 ('Commands','Your own list of keys for voice phrases. For practice only: nothing is sent to the game.'),
                 ('Advanced','Piper voices, search and resource protection. Most people can leave these alone.')))
+        from .everyday_qt import Everyday
+        from .reactions_qt import ReactionFeed
+        self.mic=PageComboBox();self.mic.addItem('System default',None);self.audio_output=PageComboBox();self.audio_output.addItem('System default',None)
+        self.everyday=Everyday(self,settings,DATA);self.everyday.devices(devices_form,heading)
+        self.everyday.game(game_form,heading);game_form.addRow(heading('What happens in the game'))
+        self.reactions=ReactionFeed(self,game_form,DATA,settings)   # started by the launcher, after the window is up
+        self.everyday.names(game_form,heading)
         form=ai_form
         form.addRow(heading('Model setup'))
         self.model=QLineEdit(settings['model']);self.model.setMaxLength(128);form.addRow('Ollama model',self.model)
@@ -459,8 +466,6 @@ class Window(QWidget):
         form.addRow(WrappedNote('Downloads an English faster-whisper model from Hugging Face (Systran) into the Nexus data folder and selects it. Runs on the CPU, so it uses no GPU memory.'))
         self.whisper_auto=Switch('Download base.en automatically when Nexus opens and no Whisper folder is set (internet)');self.whisper_auto.setChecked(settings['whisper_auto_download']);form.addRow(self.whisper_auto)
         form.addRow(heading('Microphone and listening'))
-        self.mic=PageComboBox(); self.mic.addItem('System default',None); form.addRow('Microphone',self.mic)
-        refresh=QPushButton('Refresh microphones'); refresh.clicked.connect(self.refresh_mics); form.addRow(refresh)
         from .open_mic import MODES as LISTEN_MODES,mode as listen_mode
         self.listen_mode=PageComboBox()
         for value,label in LISTEN_MODES.items():self.listen_mode.addItem(label,value)
@@ -473,6 +478,7 @@ class Window(QWidget):
         self.wake_phrase=QLineEdit(settings['wake_phrase']); form.addRow('Wake phrase (when wake phrase first)',self.wake_phrase)
         self.endpoint_ms=PageIntegerSpinBox();self.endpoint_ms.setRange(0,2000);self.endpoint_ms.setSingleStep(100);self.endpoint_ms.setValue(settings['endpoint_ms'])
         self.endpoint_ms.setSuffix(' ms');self.endpoint_ms.setSpecialValueText('Off (always 8 s)');form.addRow('Stop listening after a pause of',self.endpoint_ms)
+        self.everyday.listening(form)
         form.addRow(heading('Talk and stop keys'))
         from .keys_qt import KeyField
         form.addRow(WrappedNote('These work while you fly. Windows gives the key you pick to Nexus alone, so choose one Star Citizen does not use.'))
@@ -517,12 +523,9 @@ class Window(QWidget):
         self.piper_personas={}
         for name in PERSONAS:
             field=QLineEdit(settings['piper_'+name]); field.setPlaceholderText('Optional local .onnx path'); self.piper_personas[name]=field; form.addRow(name.title()+' neural voice',field)
-        form.addRow(heading('Audio output'))
-        self.audio_output=PageComboBox(); self.audio_output.addItem('System default',None); form.addRow('Neural audio output',self.audio_output)
-        refresh_audio=QPushButton('Refresh output devices'); refresh_audio.clicked.connect(self.refresh_outputs); form.addRow(refresh_audio)
         form=voice_form
-        self.rate=PageIntegerSpinBox(); self.rate.setRange(-10,10); self.rate.setValue(settings['rate']); form.addRow('Speech speed',self.rate)
-        self.volume=PageIntegerSpinBox(); self.volume.setRange(0,100); self.volume.setValue(settings['volume']); form.addRow('Volume',self.volume)
+        self.rate=Slider(-10,10,settings['rate'],words={0:'Normal'}); form.addRow('Speech speed',self.rate)
+        self.volume=Slider(0,100,settings['volume'],'%',words={0:'Silent'}); form.addRow('Volume',self.volume)
         from .kokoro_voice import VOICES as KOKORO_VOICES
         form.addRow(heading('Kokoro and radio effects'))
         self.kokoro_enabled=Switch('Natural voice: Kokoro (runs on this PC, recommended)');self.kokoro_enabled.setChecked(settings['kokoro_enabled']);form.addRow(self.kokoro_enabled)
@@ -547,12 +550,12 @@ class Window(QWidget):
         from .kokoro_setup import SIZE_MB as KOKORO_MB
         kokoro_get=QPushButton(f'Download Kokoro voice (internet, about {KOKORO_MB} MB)');kokoro_get.clicked.connect(self.download_kokoro);form.addRow(kokoro_get);self.buttons.append(kokoro_get)
         kokoro_try=QPushButton('Test Kokoro voice');kokoro_try.clicked.connect(lambda:self.speak('Nexus online. Quantum drive is spooled and the route is plotted.'));form.addRow(kokoro_try)
-        pronounce=QPushButton('Pronunciations (fix how names are said)');pronounce.clicked.connect(self.edit_pronunciations);form.addRow(pronounce)
         form.addRow(WrappedNote('Kokoro speaks each sentence as soon as the AI writes it. Without its files Nexus uses Piper (if enabled) or the Windows voice.'))
         form=alerts_form
         form.addRow(heading('Replies and alerts'))
         self.speak_replies=Switch('Speak AI/advisor replies'); self.speak_replies.setChecked(settings['speak_replies']); form.addRow(self.speak_replies)
         self.speak_alerts=Switch('Speak advisory alerts (30s cooldown)'); self.speak_alerts.setChecked(settings['speak_alerts']); form.addRow(self.speak_alerts)
+        self.everyday.answers(form)
         self.proactive_level=PageComboBox()
         for label,value in (('Off','off'),('Quiet: arrival and safety only','quiet'),('Normal','normal'),('Chatty: adds departure checks','chatty')):self.proactive_level.addItem(label,value)
         self.proactive_level.setCurrentIndex(max(0,self.proactive_level.findData(settings['proactive_level'])))
@@ -621,6 +624,7 @@ class Window(QWidget):
         form=ai_form
         form.addRow(heading('Performance'))
         self.performance=PageComboBox(); self.performance.addItems(['light','balanced','quality','deep','offline']); self.performance.setCurrentText(profile.get('performance','light')); form.addRow('Performance ceiling / manual mode',self.performance)
+        self.everyday.model(form)
         form=ai_form
         form.addRow(heading('Generation limits'))
         from .inference_settings import OPTIONS,values
@@ -637,16 +641,18 @@ class Window(QWidget):
         self.temperature.valueChanged.connect(self.update_inference_budget)
         self.performance.currentTextChanged.connect(self.update_inference_budget)
         self.update_inference_budget()
-        form.addRow(WrappedNote('Save applies to conversation and voice questions. Lower ceilings may omit evidence; diagnostics and structured drafts use their standard test/task budgets. Managed and adaptive policies can reduce these limits further.'))
+        form.addRow(Fold('Where do these limits apply?','Save applies to conversation and voice questions. Lower ceilings may omit evidence; diagnostics and structured drafts use their standard test/task budgets. Managed and adaptive policies can reduce these limits further.'))
         form=hardware_form
         form.addRow(heading('Workload and memory'))
         from .model_policy import DEFAULTS as policy_defaults
         self.workload=PageComboBox();self.workload.addItems(['manual','gameplay','desktop']);self.workload.setCurrentText(profile.get('workload','manual'));form.addRow('Model selection policy',self.workload)
         self.dedicated_gpu=Switch('AI runs on its own GPU (not the one the game uses)');self.dedicated_gpu.setChecked(ai_own_gpu(profile));form.addRow(self.dedicated_gpu)
-        form.addRow(WrappedNote('Keeps the model loaded between questions, and RAM/CPU protection no longer downgrades it while you play. Pin Ollama to that GPU first (see Set up local AI). Choose the light/balanced/quality profile under Local AI > Performance ceiling / manual mode.'))
+        form.addRow(Fold('What does its own GPU change?','Keeps the model loaded between questions, and RAM/CPU protection no longer downgrades it while you play. Pin Ollama to that GPU first (see Set up local AI). Choose the light/balanced/quality profile under Local AI > Performance ceiling / manual mode.'))
         self.resource_fields={}
         for key,caption,lo,hi in [('ram_reserve','Reserve available RAM (GiB)',2,128),('vram_total','Selected GPU nominal VRAM (GiB)',1,128),('vram_reserve','Reserve GPU memory (GiB)',0,96),('cpu_threads','Managed inference CPU threads',1,32),('gpu_layers','GPU layers (-1 automatic, 0 CPU only)',-1,128)]:
             field=PageIntegerSpinBox();field.setRange(lo,hi);field.setValue(int(profile.get(key,policy_defaults[key])));form.addRow(caption,field);self.resource_fields[key]=field
+        form.addRow(Fold('Is Nexus slow only while you play?','Windows Game Mode gives the game most of the processor and graphics card. If answers or speech only drag while Star Citizen runs, '
+                         'try turning it off in Windows Settings > Gaming > Game Mode, and turn it back on if the game runs worse.'))
         form=hardware_form
         form.addRow(heading('GPU selection'))
         self.gpu_adapter=QLineEdit(profile.get('gpu_adapter',''));self.gpu_adapter.setMaxLength(64);form.addRow('WDDM adapter LUID (recheck after reboot)',self.gpu_adapter)
@@ -661,7 +667,7 @@ class Window(QWidget):
         form.addRow('Detected AI adapter',self.gpu_picker)
         refresh_gpu=QPushButton('Refresh hardware readings');refresh_gpu.clicked.connect(self.refresh_hardware)
         form.addRow(refresh_gpu);self.buttons.append(refresh_gpu)
-        form.addRow(WrappedNote('Selection fills the intended adapter LUID and detected capacity for a new adapter. It does not change Ollama device affinity or the existing memory reserve. Reconfirm actual server placement after a restart or adapter change.'))
+        form.addRow(Fold('What does picking an adapter do?','Selection fills the intended adapter LUID and detected capacity for a new adapter. It does not change Ollama device affinity or the existing memory reserve. Reconfirm actual server placement after a restart or adapter change.'))
         copy_gpu=QPushButton('Copy reviewed Vulkan setup instructions');copy_gpu.clicked.connect(self.copy_vulkan_guidance)
         form.addRow(copy_gpu)
         probe_gpu=QPushButton('Probe selected model allocation (outside gameplay)');probe_gpu.clicked.connect(lambda:self.probe_gpu_allocation(from_settings=True))
@@ -689,6 +695,7 @@ class Window(QWidget):
         self.ui_font_size=PageIntegerSpinBox();self.ui_font_size.setRange(13,22);self.ui_font_size.setValue(settings['ui_font_size']);form.addRow('Interface text size (px)',self.ui_font_size)
         self.ui_font_size.valueChanged.connect(self.apply_ui_font)
         form.addRow('Motion',self.motion_box);form.addRow(WrappedNote('Motion applies at once. Reduced stops fades and moving effects; try it if your frame rate drops.'))
+        self.everyday.display(form,heading)
         self.apply_ui_font(self.ui_font_size.value())
         form=voice_form
         settings_note=WrappedNote('Windows speech uses the default device; optional neural speech supports selected output. Ctrl+Enter toggles recording within this app.');form.addRow(settings_note)
@@ -706,6 +713,7 @@ class Window(QWidget):
         self.diagnostics_log=QWidget();log_layout=QVBoxLayout(self.diagnostics_log);log_layout.setContentsMargins(0,0,0,0)
         log_layout.addWidget(self.knowledge_progress)
         self.diagnostics=BoundedOutput();self.diagnostics.setReadOnly(True);self.diagnostics.setPlaceholderText('Results show up here.');self.diagnostics.setMinimumHeight(300);log_layout.addWidget(self.diagnostics,1)
+        if self.everyday.hide.isChecked():self.everyday.cover(True)
         self.diagnostics_splitter.addWidget(self.diagnostics_log)
         diag=QWidget();self.diagnostics_actions=QScrollArea();self.diagnostics_actions.setWidgetResizable(True);self.diagnostics_actions.setWidget(diag)
         self.diagnostics_actions.setMinimumHeight(90);self.diagnostics_splitter.addWidget(self.diagnostics_actions);dl=card_page(diag)
@@ -3214,7 +3222,7 @@ class Window(QWidget):
             validate_configuration(self.gpu_adapter.text().strip(),self.gpu_bound.isChecked(),self.resource_fields['vram_total'].value(),self.resource_fields['vram_reserve'].value())
             from .game_input_policy import validate_mappings
             command_keys=validate_mappings({phrase:field.text() for phrase,field in self.voice_command_keys.items()},strict=True)
-            save(self.settings_path,dict(ai_gpu_default_applied=True,voice_command_keys=command_keys,model=self.model.text().strip(),whisper_path=self.whisper_path.text().strip(),voice=self.voice.text().strip(),wake_phrase=self.wake_phrase.text().strip(),wake_copilot_applied=True,listen_mode=self.listen_mode.currentData() or 'always',telemetry_on_launch=self.telemetry_launch.isChecked(),rate=self.rate.value(),volume=self.volume.value(),speak_replies=self.speak_replies.isChecked(),speak_alerts=self.speak_alerts.isChecked(),combat_callouts=self.combat_alerts.isChecked(),combat_coach=self.combat_coach.isChecked(),reactions=self.reactions.enabled.isChecked(),game_log=self.reactions.log.isChecked(),voice_stop=self.voice_stop.isChecked(),controller=self.crew.enabled.isChecked(),controller_voice=self.crew.voices.currentData(),proactive_level=self.proactive_level.currentData(),proactive_muted=sorted(self.anticipator.muted),copilot_on_launch=self.copilot_on_launch.isChecked(),action_confirm=self.action_confirm.currentData(),whisper_auto_download=self.whisper_auto.isChecked(),alerts=self.alerts.isChecked(),overlay_opacity=self.legacy_overlay_opacity,ui_font_size=self.ui_font_size.value(),piper_executable=self.piper_executable.text(),piper_model=self.piper_model.text(),kokoro_enabled=self.kokoro_enabled.isChecked(),kokoro_voice=self.kokoro_voice.currentData() or 'nexus_signature',kokoro_emma_applied=True,kokoro_signature_applied=True,voice_expression=self.voice_expression.currentData(),voice_clips=self.voice_clips.isChecked(),comms_effect=self.comms_effect.currentData() or 'off',comms_off_applied=True,endpoint_ms=self.endpoint_value(),talk_key=self.global_voice.combo,talk_key_on=self.talk_wanted,talk_hold=self.global_hold.isChecked(),stop_key=self.global_stop.combo,**{'piper_'+name:field.text() for name,field in self.piper_personas.items()}))
+            update(self.settings_path,**dict(ai_gpu_default_applied=True,voice_command_keys=command_keys,model=self.model.text().strip(),whisper_path=self.whisper_path.text().strip(),voice=self.voice.text().strip(),wake_phrase=self.wake_phrase.text().strip(),wake_copilot_applied=True,listen_mode=self.listen_mode.currentData() or 'always',telemetry_on_launch=self.telemetry_launch.isChecked(),rate=self.rate.value(),volume=self.volume.value(),speak_replies=self.speak_replies.isChecked(),speak_alerts=self.speak_alerts.isChecked(),combat_callouts=self.combat_alerts.isChecked(),combat_coach=self.combat_coach.isChecked(),reactions=self.reactions.enabled.isChecked(),game_log=self.reactions.log.isChecked(),voice_stop=self.voice_stop.isChecked(),controller=self.crew.enabled.isChecked(),controller_voice=self.crew.voices.currentData(),proactive_level=self.proactive_level.currentData(),proactive_muted=sorted(self.anticipator.muted),copilot_on_launch=self.copilot_on_launch.isChecked(),action_confirm=self.action_confirm.currentData(),whisper_auto_download=self.whisper_auto.isChecked(),alerts=self.alerts.isChecked(),overlay_opacity=self.legacy_overlay_opacity,ui_font_size=self.ui_font_size.value(),piper_executable=self.piper_executable.text(),piper_model=self.piper_model.text(),kokoro_enabled=self.kokoro_enabled.isChecked(),kokoro_voice=self.kokoro_voice.currentData() or 'nexus_signature',kokoro_emma_applied=True,kokoro_signature_applied=True,voice_expression=self.voice_expression.currentData(),voice_clips=self.voice_clips.isChecked(),comms_effect=self.comms_effect.currentData() or 'off',comms_off_applied=True,endpoint_ms=self.endpoint_value(),talk_key=self.global_voice.combo,talk_key_on=self.talk_wanted,talk_hold=self.global_hold.isChecked(),stop_key=self.global_stop.combo,**{'piper_'+name:field.text() for name,field in self.piper_personas.items()}))
             preferences(self.kb,'callsign',self.callsign.text().strip());preferences(self.kb,'pack',self.pack.currentData() or 'custom')
             preferences(self.kb,'home',self.home_location.text().strip());preferences(self.kb,'banter',self.banter.currentData() or 'some')
             preferences(self.kb,'persona',self.persona.currentText()); preferences(self.kb,'performance',self.performance.currentText()); preferences(self.kb,'tools','on' if self.model_tools.isChecked() else 'off'); preferences(self.kb,'memory','on' if self.older_memory.isChecked() else 'off')
@@ -3654,9 +3662,9 @@ class Window(QWidget):
         if not self.whisper_path.text().strip():self.voice_status.setText('Select a local Whisper model first.');return
         self.begin_recording()
         if self.recorder.stream is None:return
-        from .open_mic import NO_SPEECH_MS,silence_ms
+        from .open_mic import silence_ms,waiting_ms
         from .voice_endpoint import Endpointer
-        self.open_capture=True;self.recorder.endpointer=Endpointer(silence_ms=silence_ms(self.endpoint_value()),no_speech_ms=NO_SPEECH_MS,floor=self.open_floor);self.endpoint_timer.start()
+        self.open_capture=True;self.recorder.endpointer=Endpointer(silence_ms=silence_ms(self.endpoint_value()),no_speech_ms=waiting_ms(self.everyday.longest.value()*1000),floor=self.open_floor,sensitivity=self.everyday.sensitivity.value());self.endpoint_timer.start()
         note,at=self.voice_note
         self.voice_status.setText('Listening (no wake word needed). '+(note if note and time.monotonic()-at<60 else 'Audio is not saved.'))
     def open_listening_only(self):
@@ -3968,7 +3976,7 @@ class Window(QWidget):
         self.transcription_generation=self.transcript_gate.generation
         from .voice_vocabulary import BASE
         terms=((self.character['name'],) if self.character and self.pack.currentData()=='own' else ())+tuple(self.voice_terms)+BASE if self.voice_hints.isChecked() else ()
-        self.transcription_hints=bool(terms)
+        self.transcription_hints=bool(terms);terms=(*self.everyday.words,*terms)      # the player's own words help every time; only the session list asks for a review
         self.transcription_rules=tuple(self.voice_rules) if self.voice_corrections.isChecked() else ()
         self.transcription_learning=self.voice_learning.isChecked() and not self.private_conversation.isChecked() and preferences(self.kb).get('private')!='on'
         baseline=self.noise_reference if self.recording_device==self.noise_device else None
@@ -4175,7 +4183,7 @@ class Window(QWidget):
         previous=self.followup_capture_question;self.followup_capture_question=None
         from .stop_talking import asked as stop_asked
         control=who is not None and who.control;say=lambda value,**kw:self.crew.say(self.crew.facts(who),value,**kw);label=self.crew.label(self.crew.facts(who))
-        if stop_asked(text):self.stop_talking();return
+        if stop_asked(text,self.everyday.phrases):self.stop_talking();return
         if not self.closing and self.background_authorized(origin):
             handled=self.crew.handle(text,'voice',who)
             if handled is not None:
@@ -4258,12 +4266,13 @@ class Window(QWidget):
             if picked:
                 with self.crew.floor(who):value=self.propose_chat_action(picked[0],'model')
             elif who is not None:value=self.crew.finish(who,value)
-            value=in_universe(value);self.output.appendPlainText(self.crew.label(who)+value)
+            value=in_universe(value);self.output.appendPlainText(self.crew.label(who)+value);self.everyday.size(metrics)
             if self.voice_trace is not None and metrics:
                 from .voice_latency import model_note
                 note=model_note(metrics[0])
                 if note:self.voice_trace.note(note)
             if generation!=self.followup_generation or not self.background_authorized(origin):
+                if self.stream_speaking:self.stop_speech()
                 self.stream_sentences=None;self.stream_token+=1;return
             if self.stream_token!=token:return  # Stopped or superseded while writing.
             # Only successful wake-origin playback earns one follow-up.
@@ -4271,7 +4280,7 @@ class Window(QWidget):
             if not picked and self.end_stream_speech(value,followup):
                 self.followup_question=text if followup and not self.private_conversation.isChecked() else None;return
             self.crew.say(who,reply_for_speech(value,verbosity),followup=followup,followup_question=text if not self.private_conversation.isChecked() else None)
-        if self.run_job(work,reply):self.output.appendPlainText('Background question: '+heard)
+        if self.run_job(work,reply):self.output.appendPlainText('Background question: '+heard);self.everyday.waiting(cancel)
         else:
             self.stream_sentences=None;self.stream_token+=1
             self.output.appendPlainText(f'Heard "{text.strip()[:120]}" but could not answer: another operation is running. Ask again in a moment.')
@@ -4481,7 +4490,7 @@ class Window(QWidget):
         value=self.endpoint_value()
         if value and self.recorder.stream is not None:
             from .voice_endpoint import Endpointer
-            self.recorder.endpointer=Endpointer(silence_ms=value);self.endpoint_timer.start()
+            self.recorder.endpointer=Endpointer(silence_ms=value,sensitivity=self.everyday.sensitivity.value());self.endpoint_timer.start()
     def check_endpoint(self):
         endpointer=self.recorder.endpointer
         if self.recorder.stream is None or endpointer is None:self.endpoint_timer.stop();return
@@ -4489,7 +4498,7 @@ class Window(QWidget):
             from .voice_latency import Trace
             self.voice_trace=Trace('open mic');self.voice_status.setText('Hearing you…')
         from .open_mic import speech_too_long
-        if endpointer.done or (self.open_capture and speech_too_long(endpointer)):self.endpoint_timer.stop();self.finish_recording()
+        if endpointer.done or (self.open_capture and speech_too_long(endpointer,self.everyday.longest.value()*1000)):self.endpoint_timer.stop();self.finish_recording()
     def finish_voice_trace(self):
         trace,self.voice_trace=self.voice_trace,None
         if trace is None or 'transcribed' not in trace.marks:return
@@ -4508,15 +4517,19 @@ class Window(QWidget):
         if self.stream_sentences is None:return
         sentences=self.stream_sentences.feed(delta)
         if not sentences:return
+        if not self.stream_speaking and not self.begin_stream():return
+        self.stream_filler=False;self.add_stream_speech(sentences)
+    def begin_stream(self):
+        """Open the voice for a streamed answer. False when the microphone is in use: the answer then stays in text."""
         if not self.stream_speaking:
             # Speech and microphone never overlap: pause a listener that is only waiting for the phrase (as speak() does).
             if self.wake_listening_only():self.stop_wake()
-            if self.kokoro is None or self.wake_armed or self.recorder.stream is not None:self.stream_sentences=None;return
+            if self.kokoro is None or self.wake_armed or self.recorder.stream is not None:self.stream_sentences=None;return False
             who=self.stream_who
             if who is None:self.crew.last=None;self.kokoro.begin()
             else:self.crew.took(who,'');self.kokoro.begin(voice=self.crew.voice_for(who))
-            self.stream_speaking=True;self.watch_for_stop('')
-        self.add_stream_speech(sentences)
+            self.stream_speaking=True;self.stream_filler=False;self.watch_for_stop('')
+        return True
     def add_stream_speech(self,sentences):
         from .controller import claims
         for sentence in sentences:
@@ -4528,7 +4541,9 @@ class Window(QWidget):
         """Reply complete: say what is left of the streamed text plus any heads-up line; True if streaming spoke."""
         stream,self.stream_sentences=self.stream_sentences,None;self.stream_token+=1
         if stream is None or not self.stream_speaking or self.kokoro is None or not self.kokoro.active:return False
-        self.add_stream_speech(stream.finish())
+        rest=stream.finish()
+        if self.stream_filler and not rest:self.kokoro.end();return False      # only "one moment" was said: the caller says the answer itself
+        self.add_stream_speech(rest)
         import re
         heads=re.search(r'^Heads-up: (.{1,300})$',value,re.M)
         if heads:self.kokoro.add('Heads-up: '+heads[1])
@@ -4944,7 +4959,7 @@ class Window(QWidget):
             self.voice_status.setText(message);self.output.appendPlainText(message);return
         typed=self.question.text().strip();q,who=self.crew.address(typed);control=who is not None and who.control;named=q!=typed
         from .stop_talking import asked as stop_asked
-        if stop_asked(q):self.question.clear();self.stop_talking();return
+        if stop_asked(q,self.everyday.phrases):self.question.clear();self.stop_talking();return
         q=self.live_trade_command(q)
         if not q: return
         from .game_input_policy import preview
@@ -4971,7 +4986,7 @@ class Window(QWidget):
         cancel=Event()
         self.generation_chars=0
         def progress(size):self.generation_chars=size
-        picked=[]
+        picked=[];metrics=[]
         # Stream the reply: words appear as the model writes them, and with "Speak replies" on, Kokoro starts on the
         # first sentence. The checked reply (citations, sources, warnings) replaces the draft when it is complete.
         self.live_token-=1;live=self.live_token;feed=self.speech_feed
@@ -4983,7 +4998,7 @@ class Window(QWidget):
             action=self.model_action(q,provider,profile) if not control else None
             if action is not None:picked.append(action);return ''
             return answer(q,self.kb,provider,context,**aware,resource_monitor=monitor,inference_session=timings,cancel=cancel,progress=progress,session_notes=notes,**crew_args,
-                          on_text=None if control else lambda delta:feed.text.emit(delta,live))
+                          on_text=None if control else lambda delta:feed.text.emit(delta,live),on_metrics=metrics.append)
         def finished(text):
             self.generation_timer.stop()
             self.generation_cancel=None
@@ -4993,7 +5008,9 @@ class Window(QWidget):
             # Finishing the stream also advances the token, so check first.
             stopped=self.stream_token!=speech
             spoke=speak_stream and not cancel.is_set() and not picked and not stopped and self.end_stream_speech(text,False)
-            if speak_stream and not spoke and self.stream_token==speech:self.stream_sentences=None;self.stream_token+=1
+            if speak_stream and not spoke and self.stream_token==speech:
+                if self.stream_speaking and self.kokoro is not None:self.kokoro.end()
+                self.stream_sentences=None;self.stream_token+=1
             if cancel.is_set():self.output.appendPlainText('Generation cancelled.')
             elif picked:
                 with self.crew.floor(who):self.show_reply(self.propose_chat_action(picked[0],'model'),who)
@@ -5002,11 +5019,12 @@ class Window(QWidget):
                 from .immersion import in_universe
                 self.output.appendReply(self.crew.label(who)+in_universe(text if who is None else self.crew.finish(who,text)))
             else:self.show_command_reply(q,text)
+            self.everyday.size(metrics)
         if self.run_job(work,finished):
             self.generation_cancel=cancel
             self.cancel_generation_button.setEnabled(True)
             self.generation_timer.start()
-            self.question.clear(); self.output.appendPlainText('\nYou: '+(typed if named else q));self.output.beginLive()
+            self.question.clear(); self.output.appendPlainText('\nYou: '+(typed if named else q));self.output.beginLive();self.everyday.waiting(cancel)
         else:
             self.live_token-=1
             if speak_stream:self.stream_sentences=None;self.stream_token+=1
@@ -5312,7 +5330,7 @@ class Window(QWidget):
             self.save_window_placement()
             self.finish_game_session(self.session_tracker.end(),speak=False)   # Save the session in progress on exit.
             self.money.close()
-            self.stop_timer.stop();self.stop_listener.close()
+            self.stop_timer.stop();self.stop_listener.close();self.everyday.close()
             self.awards.stop()
             if getattr(self,'flight_watch',None) is not None:self.flight_watch.close()
             if self.ship_status is not None:self.ship_status.close()
@@ -5394,7 +5412,7 @@ def main():
     QTimer.singleShot(4000,window.start_copilot_on_launch);window.watch_ollama()
     QTimer.singleShot(2500,window.auto_whisper)
     QTimer.singleShot(3000,window.auto_knowledge)
-    QTimer.singleShot(5000,window.start_telemetry_on_launch);QTimer.singleShot(5500,window.reactions.start);QTimer.singleShot(500,window.start_keys)
+    QTimer.singleShot(5000,window.start_telemetry_on_launch);QTimer.singleShot(5500,window.reactions.start);QTimer.singleShot(500,window.start_keys);QTimer.singleShot(1000,window.everyday.start)
     QTimer.singleShot(2000,window.show_last_night);QTimer.singleShot(2500,window.show_calendar)
     QTimer.singleShot(6000,window.sticks_tick);window.sticks_timer.start()
     code=app.exec();lock.unlock();return code
