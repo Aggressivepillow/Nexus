@@ -23,6 +23,9 @@ DEFAULTS['reactions']=True
 DEFAULTS['game_log']=True
 # Owner request 2026-12-22: "stop talking" is heard while Nexus speaks (stop_talking.py).
 DEFAULTS['voice_stop']=True
+# Owner request 2026-12-22: a crew beside the ship computer, first a traffic controller with their own voice (controller.py).
+DEFAULTS['controller']=True
+DEFAULTS['controller_voice']='controller_bright'
 # Tip kinds the player muted with "stop suggesting that" (anticipation.KINDS); "resume tips" clears them.
 DEFAULTS['proactive_muted']=[]
 # Natural local voice and hands-free end of speech (2026-12-20). Kokoro needs its files (Settings > Voice download);
@@ -73,7 +76,7 @@ def validate(raw):
             if key=='ui_font_size' and not 13<=val<=22:continue
             if key=='proactive_level' and val not in ('off','quiet','normal','chatty'):continue
             if key=='endpoint_ms' and not (val==0 or 300<=val<=2000):continue
-            if key=='kokoro_voice':
+            if key in ('kokoro_voice','controller_voice'):
                 from .kokoro_voice import VOICES
                 if val not in VOICES:continue
             if key=='comms_effect':

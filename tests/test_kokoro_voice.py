@@ -55,7 +55,7 @@ class SpeakerTests(unittest.TestCase):
         self.assertTrue(events.wait('finished'))
         self.assertEqual(engine.texts,['One.','Two.']);self.assertEqual(engine.voice,'bm_george');self.assertEqual(events.items[0],('started',gen))
         out=FakeOutput.instances[0];self.assertEqual(out.device,3)
-        self.assertAlmostEqual(out.blocks[0][0],0.5);self.assertEqual(sum(len(b) for b in out.blocks),9600)
+        self.assertAlmostEqual(out.blocks[0][0],0.5);self.assertEqual(sum(len(b) for b in out.blocks),9600+7200)   # 0.3 s of silence between the two
         self.assertFalse(s.active())
 
     def test_stop_drops_queue(self):

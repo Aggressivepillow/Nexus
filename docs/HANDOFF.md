@@ -9,6 +9,15 @@ conversations. [`CLAUDE.md`](../CLAUDE.md) holds the rules; this file holds the 
   together and tested as one. None of it has been tried in the game.
 - **0.9.17** (PR #94, Windows build 51051156730, link sent 2026-12-22, not yet confirmed installed) has PRs #84 to #86 and #88 to #93. The owner
   approved merging finished work once every check passes (2026-12-22); big changes in direction still need a question first.
+- **Traffic controller, the first crew member (owner request 2026-12-22, branch claude/traffic-controller, built on the 0.9.18 branch, no version bump).** `controller.py`
+  (`parse` decides who is meant, `Desk` holds what was really seen, `checked` strips made-up clearances from model answers) and `controller_qt.py` (`Window.crew`:
+  switch, voice, hail). Not `crew*.py`: those are the crew-role planners. A hail goes through `action_gate` and `send_pending_action` like any request; `result` marks it as
+  asked only after "Sent to the game." `core.answer(speaker=)` answers in the character; those answers are never streamed, because they are checked first.
+  `Speaker.say(voice=)` changes the voice for one line and keeps the ready-made warnings. Open: the id of the game's traffic control action is unknown (`hail_action`
+  accepts names with `atc`, or `landing` and `request`), the hangar log messages have not been seen in a real log. The owner picked voice B (`controller_bright`) "for now".
+  Same branch: the owner heard the lines as one run-on sentence. The punctuation was intact; Kokoro gave commas almost no time and `trim` cut the silence off each
+  sentence, for the ship computer too. `kokoro_mood.pausable` adds a least length per symbol to the model in memory, `voice_mood.PAUSES` sets comma and sentence pauses
+  per mood (urgent warnings and recordings have none). Measured on audio (commas 0.2 to 0.45 s, sentences 0.45 to 0.65 s); the owner has not heard it yet.
 - **Memory between sessions** (owner request 2026-12-22, branch claude/lasting-memory, no version bump, ships with the next build). `long_memory.py`:
   explicit "remember that ..." facts plus the last goal, ship, purchases and confirmed ships, in `DATA/memory.json` through `safe_store`; dialog in
   `long_memory_qt.py`. `SessionMemory.lasting` holds the store, so `conversation.kind` and `handle` both reach it. Nothing is inferred by the model.
@@ -435,6 +444,7 @@ with `GGML_VK_VISIBLE_DEVICES`. Settings > Hardware has the "AI on its own GPU" 
 | 89 | One session plan: contracts, trade runs, travel time and refuel stops |
 | 86 | Stealth power says to switch stealth mode by hand when the ship lists no action |
 | 90 | Where to buy gear, and questions about organizations |
+| 99 | Traffic controller: a second crew member with their own voice, for landing calls and hangar news |
 | 97 | Write your own co-pilot character: name, backstory and attitude |
 | 94 | 0.9.17 release with PRs #88 to #93 |
 | 95 | Reactions to what happens in play, and the live read-only game log |

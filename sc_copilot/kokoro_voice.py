@@ -9,8 +9,8 @@ import queue
 import threading
 from pathlib import Path
 from . import voice_clips
-from .kokoro_mood import INPUTS
-from .voice_mood import EXPRESSION,MOODS,READY,finish,tone,words
+from .kokoro_mood import HOLD,INPUTS
+from .voice_mood import EXPRESSION,MOODS,PAUSES,READY,finish,tone,words
 
 # Curated subset of the Kokoro v1.0 voice pack (A = American, B = British; f/m = female/male).
 VOICES={'af_heart':'Heart (US, female)','af_bella':'Bella (US, female)','af_nicole':'Nicole (US, female, soft)',
@@ -26,10 +26,15 @@ BLENDS={'nexus_signature':(('bf_emma',0.7),('bf_isabella',0.3)),
         'ghost':(('bf_lily',0.55),('af_nicole',0.45)),
         'rook':(('af_bella',0.6),('af_sarah',0.4)),
         'netrunner':(('af_nova',0.55),('af_river',0.3),('am_echo',0.15)),
-        'hikari':(('af_sky',0.5),('jf_alpha',0.3),('af_nicole',0.2))}
+        'hikari':(('af_sky',0.5),('jf_alpha',0.3),('af_nicole',0.2)),
+        # The traffic controller (controller.py): American, so never mistaken for the ship computer's British voice.
+        'controller_calm':(('am_michael',0.6),('am_fenrir',0.4)),
+        'controller_bright':(('af_sarah',0.6),('af_nova',0.4)),
+        'controller_gruff':(('am_fenrir',0.5),('am_echo',0.5))}
 VOICES.update({'nexus_signature':'Nexus signature (Emma blend, UK)','nexus_soft':'Nexus soft (Emma blend, UK)',
                'nexus_synthetic':'Nexus synthetic (Emma blend, UK)','wingman':'Wingman (George blend, UK, male)',
-               'chief':'Chief (Fable blend, UK, male)','ghost':'Ghost (Lily blend, UK, calm)','rook':'Rook (Bella blend, US)','netrunner':'Netrunner (Nova blend, US)','hikari':'Hikari (Sky and Japanese blend)'})
+               'chief':'Chief (Fable blend, UK, male)','ghost':'Ghost (Lily blend, UK, calm)','rook':'Rook (Bella blend, US)','netrunner':'Netrunner (Nova blend, US)','hikari':'Hikari (Sky and Japanese blend)',
+               'controller_calm':'Controller, calm (Michael blend, US, male)','controller_bright':'Controller, bright (Sarah blend, US, female)','controller_gruff':'Controller, gruff (Fenrir blend, US, male)'})
 DEFAULT_VOICE='nexus_signature'   # owner asked for a more unique voice than stock Emma, 2026-12-20
 
 def parts(voice):
@@ -69,6 +74,18 @@ VOCAB={c:i for i,c in zip((1,2,3,4,5,6,9,10,11,12,13,14,15,16,17,18,19,20,21,22,
     143,147,148,156,157,158,162,164,169,171,172,173,177),
     ';:,.!?—…"()“” \u0303ʣʥʦʨᵝꭧAIOQSTWYᵊabcdefhijklmnopqrstuvwxyzɑɐɒæβɔɕçɖðʤəɚɛɜɟɡɥɨɪʝɯɰŋɳɲɴøɸθœɹɾɻʁɽʂʃʈʧʊʋʌɣɤχʎʒʔˈˌːʰʲ↓→↗↘ᵻ')}
 MAX_TOKENS=510
+BREAKS=frozenset(VOCAB[c] for c in ',;:—');SPACE=VOCAB[' ']
+FRAMES=40                     # length units a second in Kokoro
+
+
+def holds(ids,seconds):
+    """Least length of each symbol, padding included: a comma and the space after it share the pause, the rest is left to the model."""
+    out=[0.0]*(len(ids)+2);frames=seconds*FRAMES
+    for i,symbol in enumerate(ids[:-1]):
+        if symbol in BREAKS:
+            spaced=ids[i+1]==SPACE;out[i+1]=round(frames*(2/3 if spaced else 1))
+            if spaced:out[i+2]=round(frames/3)
+    return out
 
 
 def tokens_for(phonemes):
@@ -108,7 +125,7 @@ class KokoroEngine:
         import onnxruntime as rt
         options=rt.SessionOptions();options.intra_op_num_threads=max(1,min(8,int(threads)));options.inter_op_num_threads=1
         self.session,self.steered=self.open_model(rt,folder/MODEL,options)
-        names={i.name for i in self.session.get_inputs()}
+        names={i.name for i in self.session.get_inputs()};self.held=HOLD in names
         self.input='input_ids' if 'input_ids' in names else 'tokens'
         with np.load(str(folder/PACK),allow_pickle=False) as pack:
             stock={k:np.asarray(pack[k],dtype=np.float32) for k in {part for v in VOICES for part,_ in parts(v)}|{m.lean[0] for m in MOODS.values() if m.lean} if k in pack.files}
@@ -120,9 +137,10 @@ class KokoroEngine:
     @staticmethod
     def open_model(rt,path,options):
         """(session, True) with pitch and effort control, or the plain model (moods then change pace and loudness only)."""
-        from .kokoro_mood import steerable
+        from .kokoro_mood import pausable,steerable
         try:
             model=steerable(Path(path).read_bytes())
+            model=model and (pausable(model) or model)
             if model is not None:return rt.InferenceSession(model,options,providers=['CPUExecutionProvider']),True
         except Exception:pass      # an onnxruntime that rejects the added operators must not cost the player the voice
         return rt.InferenceSession(str(path),options,providers=['CPUExecutionProvider']),False
@@ -153,7 +171,7 @@ class KokoroEngine:
             g2p.use_list(load(self.data_dir))      # the player's list, re-read only when the file changes
         for ids in tokens_for(g2p.phonemize(str(text)[:MAX_TEXT])):
             audio=self.session.run(None,{self.input:np.array([[0,*ids,0]],dtype=np.int64),'style':self.style_for(voice,m,len(ids)),
-                                         'speed':np_float(speed),**extra})[0]
+                                         'speed':np_float(speed),**extra,**({HOLD:np.array([holds(ids,PAUSES[mood][0])],dtype=np.float32)} if getattr(self,'held',False) else {})})[0]
             parts.append(trim(np.asarray(audio,dtype=np.float32).ravel()))
         return finish(np.concatenate(parts),m,RATE) if parts else np.zeros(0,dtype=np.float32)
 
@@ -178,7 +196,7 @@ class Speaker:
         self.engine=None;self.lock=threading.Lock();self.generation=0;self.texts=queue.Queue();self.audio=queue.Queue()
         self.pending=0;self.started_gen=None;self.speed=1.0;self.volume=0.8;self.device=None;self.voice=None;self.error=None
         self.effect='off';self.gen_effect={}
-        self.strength=1.0;self.clips=True;self.ready={};self.ready_key=None;self.ready_left=[]
+        self.strength=1.0;self.clips=True;self.ready={};self.ready_key=None;self.ready_left=[];self.joined=None
         self.threads=[threading.Thread(target=self._synth_loop,daemon=True,name='kokoro-synth'),
                       threading.Thread(target=self._play_loop,daemon=True,name='kokoro-play')]
         for thread in self.threads:thread.start()
@@ -194,21 +212,23 @@ class Speaker:
 
     def warm(self):
         """Load the model in the background so the first reply does not pay for it."""
-        self.texts.put((self.generation,None,None,False))
+        self.texts.put((self.generation,None,None,False,None))
 
     def recordings(self,sentences):
         """The sentences to play from recordings, or None to speak the reply live. They are the Nexus voice, so only its blends use them."""
         if not self.clips or not str(self.voice or DEFAULT_VOICE).startswith('nexus_'):return None
         return voice_clips.plan(sentences)
 
-    def say(self,text,mood='calm',recorded=False):
+    def say(self,text,mood='calm',recorded=False,voice=None):
+        """voice: another crew member's, for this sentence only. The ship computer's voice and its ready-made warnings stay as they are."""
         if mood not in MOODS:raise ValueError('Unknown voice mood.')
+        if voice is not None and voice not in VOICES:raise ValueError('Unknown Kokoro voice.')
         text=str(text).strip()
         if not text:return self.generation
         with self.lock:
             if self.pending>=MAX_QUEUE:return self.generation
             self.pending+=1;gen=self.generation
-        self.texts.put((gen,text[:MAX_TEXT],mood,recorded))
+        self.texts.put((gen,text[:MAX_TEXT],mood,recorded,voice))
         return gen
 
     def close_reply(self):
@@ -216,7 +236,7 @@ class Speaker:
         if self.effect=='off':return False
         with self.lock:
             self.pending+=1;gen=self.generation
-        self.texts.put((gen,CLOSE,None,False))
+        self.texts.put((gen,CLOSE,None,False,None))
         return True
 
     def active(self):
@@ -260,30 +280,33 @@ class Speaker:
             line=self.ready_left.pop(0)
             try:self.ready[line]=self.engine.synth(line[0],key[0],key[1],mood=line[1],strength=key[2])
             except Exception:self.ready_left=[]     # only a head start; the warning itself reports a broken engine
-    def _render(self,text,mood,recorded=False):
+    def _render(self,text,mood,recorded=False,voice=None):
         if recorded:
             saved=voice_clips.load(text)
             if saved is not None:return saved
         if self.engine is None:self.engine=self.engine_factory()
+        if voice is not None:return self.engine.synth(text,self.speed,voice,mood=mood,strength=self.strength)
         key=(self.speed,self.voice,self.strength)
         saved=self.ready.get((text,mood)) if key+(self.clips,)==self.ready_key else None
         return saved if saved is not None else self.engine.synth(text,key[0],key[1],mood=mood,strength=key[2])
 
     def _synth_loop(self):
         while True:
-            gen,text,mood,recorded=self._next_job()
+            gen,text,mood,recorded,voice=self._next_job()
             try:
                 if text is None and self.engine is None:self.engine=self.engine_factory()
                 if text is None or not self._current(gen):continue
                 effect=self.effect
                 if text is CLOSE:
                     import numpy as np
-                    self.audio.put((gen,self._with_squelch(np.zeros(0,dtype=np.float32),effect,True),effect));continue
-                samples=self._render(text,mood,recorded)
+                    self.audio.put((gen,self._with_squelch(np.zeros(0,dtype=np.float32),effect,True),effect,0));continue
+                samples=self._render(text,mood,recorded,voice)
                 if effect!='off':
                     from .voice_fx import apply
                     samples=apply(samples,effect,RATE,seed=len(text))
-                if self._current(gen):self.audio.put((gen,samples,effect))
+                pause=PAUSES[mood][1]/max(self.speed,0.5) if self.joined==gen and not recorded else 0      # a breath before every sentence but the first
+                self.joined=gen
+                if self._current(gen):self.audio.put((gen,samples,effect,int(RATE*pause)))
             except Exception as exc:  # engine/model failure: report the type only, never the text
                 self.error=type(exc).__name__
                 if text is not None and self._current(gen):self.stop();self.on_event('failed',gen)
@@ -291,7 +314,7 @@ class Speaker:
     def _play_loop(self):
         output=None
         while True:
-            try:gen,samples,effect=self.audio.get(timeout=0.5 if output else None)
+            try:gen,samples,effect,pause=self.audio.get(timeout=0.5 if output else None)
             except queue.Empty:
                 if output is not None:
                     try:output.close()
@@ -305,7 +328,9 @@ class Speaker:
                 if first:
                     self.on_event('started',gen)
                     if len(samples):samples=self._with_squelch(samples,effect,False)
-                scaled=samples*self.volume
+                scaled=samples*self.volume;quiet=(samples*0)[:BLOCK]
+                while pause>0 and len(quiet) and self._current(gen):
+                    output.write(quiet[:pause]);pause-=len(quiet)
                 for start in range(0,len(scaled),BLOCK):
                     if not self._current(gen):break
                     output.write(scaled[start:start+BLOCK])

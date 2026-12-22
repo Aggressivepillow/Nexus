@@ -13,7 +13,7 @@ class KokoroPlayback(QObject):
         super().__init__(parent)
         self._event.connect(self._handle)
         self.speaker=speaker or Speaker(lambda:KokoroEngine(folder,voice,threads=threads),on_event=lambda kind,gen:self._event.emit(kind,gen))
-        self.folder=folder;self.voice=voice;self.feed_open=False;self.drained=True;self.gen=None;self.reply_active=False;self.spoke=False;self.mood='calm'
+        self.folder=folder;self.voice=voice;self.feed_open=False;self.drained=True;self.gen=None;self.reply_active=False;self.spoke=False;self.mood='calm';self.speaker_voice=None
     @property
     def active(self):
         return self.reply_active
@@ -21,22 +21,23 @@ class KokoroPlayback(QObject):
         self.speaker.configure(rate=rate,volume=volume,device=output_device(device_description) if device_description else None,voice=voice,effect=effect,expression=expression,clips=clips)
     def warm(self):
         self.speaker.warm()
-    def begin(self,mood='calm'):
+    def begin(self,mood='calm',voice=None):
         """Start a reply whose sentences will arrive with add(); call end() when the text is complete."""
         self.stop(emit=False)
-        self.feed_open=True;self.drained=True;self.reply_active=True;self.gen=self.speaker.generation;self.spoke=False;self.mood=mood
+        self.feed_open=True;self.drained=True;self.reply_active=True;self.gen=self.speaker.generation;self.spoke=False;self.mood=mood;self.speaker_voice=voice
     def add(self,sentence,recorded=False):
         if not self.reply_active:return
-        self.drained=False;self.spoke=True;self.speaker.say(sentence,self.mood,recorded)
+        self.drained=False;self.spoke=True;self.speaker.say(sentence,self.mood,recorded,**({'voice':self.speaker_voice} if self.speaker_voice else {}))
     def end(self):
         if not self.reply_active:return
         self.feed_open=False
         if self.spoke and self.speaker.close_reply():
             self.drained=False;return
         if self.drained:self._finish(True)
-    def speak(self,sentences,mood='calm'):
-        self.begin(mood)
-        recorded=self.speaker.recordings(sentences)     # all of the reply or none of it, so the voice never changes part way
+    def speak(self,sentences,mood='calm',voice=None):
+        """voice: a crew member's own; None is the ship computer."""
+        self.begin(mood,voice)
+        recorded=None if voice else self.speaker.recordings(sentences)     # all of the reply or none of it, so the voice never changes part way
         for sentence in recorded or sentences:self.add(sentence,recorded is not None)
         self.end()
     def stop(self,emit=True):

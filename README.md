@@ -26,6 +26,8 @@ for conversation (no paid AI API), and deterministic offline advisors that work 
   Voice never auto-executes commands; you review the draft first.
 - **Achievements and sounds:** local achievements and an opt-in kill-feedback sound that reads new
   `Game.log` lines while enabled.
+- **Traffic controller:** Marlow, a second character with their own voice, answers "Control", "Tower" or "ATC", places your landing or
+  departure call when you ask, and calls out your hangar. They only report what the game accepted or the game log showed. Not tried in the game yet.
 - **Reactions:** Nexus comments in character on contracts, zones, injuries, money, arrivals, kills and lost ships, from the
   telemetry and from `Game.log` (contracts, injuries, kills, lost ships), which it reads live and never changes. CIG has not
   approved log reading; it is on by default and has its own switch under Operations.

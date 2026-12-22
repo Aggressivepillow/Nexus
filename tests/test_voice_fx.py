@@ -77,6 +77,9 @@ class FakeOutput:
     def close(self):pass
 
 
+PAUSE=7200      # samples: the calm 0.3 s between "One." and "Two." (voice_mood.PAUSES)
+
+
 @unittest.skipUnless(HAS_NUMPY,'n/a on this platform: voice dependencies (misaki, numpy) are installed and tested on Windows CI')
 class SpeakerEffectTests(unittest.TestCase):
     def run_reply(self,effect):
@@ -95,11 +98,11 @@ class SpeakerEffectTests(unittest.TestCase):
         from sc_copilot.voice_fx import squelch
         queued,total,events=self.run_reply('ship')
         self.assertTrue(queued);self.assertEqual(events.count('finished'),1)
-        self.assertEqual(total,9600+len(squelch('ship'))+len(squelch('ship',closing=True)))
+        self.assertEqual(total,9600+PAUSE+len(squelch('ship'))+len(squelch('ship',closing=True)))
 
     def test_off_is_unchanged(self):
         queued,total,events=self.run_reply('off')
-        self.assertFalse(queued);self.assertEqual(total,9600)
+        self.assertFalse(queued);self.assertEqual(total,9600+PAUSE)
 
     def test_unknown_effect_rejected(self):
         from sc_copilot.kokoro_voice import Speaker

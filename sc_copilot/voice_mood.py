@@ -23,6 +23,9 @@ MOODS={'neutral':Mood(),
        'alert':Mood(pitch=1.14,range=1.25,floor=0.72,energy=0.6,pace=1.08,lean=('af_heart',0.4),bright=2.0,loud=1.5),
        'urgent':Mood(pitch=1.32,range=1.3,floor=0.78,energy=1.0,pace=1.16,lean=('af_bella',0.5),bright=4.0,loud=3.5)}
 PEAK=0.95
+# Mood -> (shortest pause at a comma, silence before the next sentence), seconds. Owner report 2026-12-22: replies sounded like one run-on
+# sentence, because Kokoro may give a comma no time and each sentence loses its silence when it is rendered on its own. Warnings do not wait.
+PAUSES={'neutral':(0.3,0.3),'calm':(0.3,0.3),'light':(0.25,0.25),'alert':(0.1,0.1),'urgent':(0.0,0.0)}
 EXPRESSION={'full':('Full: warnings sound urgent',1.0),'half':('Gentle: half as strong',0.5),'off':('Off: one even tone',0.0)}
 DEFAULT_EXPRESSION='full'
 # Lines worth having ready before they are needed: rendered while Nexus is quiet, so they start without a wait.
