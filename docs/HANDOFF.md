@@ -5,6 +5,12 @@ conversations. [`CLAUDE.md`](../CLAUDE.md) holds the rules; this file holds the 
 
 ## Where things stand
 
+- **Radio chatter and the player's own sounds (owner request 2026-12-22: Wingman's features, "maybe improve on them"; branch claude/radio-chatter-and-sounds, on top of the
+  interface restyle, no version bump).** `chatter.py` holds our own written lines and picks speakers and voices; `chatter_qt.ChatterFeed` decides when to be quiet (its own
+  `combat_watch.Tracker`, so it works with callouts off) and says one line at a time through `Window.speak(radio=)`, so the microphone reopens between lines. Lines are fixed instead of
+  model-written, so none can pass for a command, a warning or a clearance; the tests check each one. `Window.transcript` drops an echo of the last line. On by default was Claude's choice.
+  `event_sounds.py` turns the same log events and telemetry into 19 events through a `Reactor` of its own; files are copied to `DATA/sounds`, so no path is saved.
+  Open: not tried with a microphone, speakers or the game; whether the pace suits the owner; the lines will become familiar, so more can be added.
 - **Settings restyle (owner request 2026-12-22, branch claude/settings-restyle, no version bump).** The owner wants the interface to look more like Wingman AI
   V3. Settings is now a side menu with search, one subject per page and cards (`settings_qt.py`); original design in Nexus's own colours, nothing taken from
   Wingman. The old General page became Character, Memory and Display, and Voice became Voice, Listening and Alerts. The readout tiles fold away on that tab (`Window.fold_glance`).
@@ -476,3 +482,4 @@ with `GGML_VK_VISIBLE_DEVICES`. Settings > Hardware has the "AI on its own GPU" 
 | 100 | 0.9.19 release |
 | 101 | Corrected answers from the first answer check on the owner's PC, and more records in each prompt |
 | claude/own-crew | Your own crew: members with a name, voice and job, called by name or job |
+| claude/radio-chatter-and-sounds | Radio chatter between other ships and the crew, and the player's own sounds on events |

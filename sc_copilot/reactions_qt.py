@@ -97,6 +97,7 @@ class ReactionFeed:
             owner.crew.desk.event(event,now)
             if event.kind=='kill':self.kill(event,now)
             elif reacting:self.reactor.event(event,now,ship=self.ship(event.name) if event.kind=='ship-lost' else '',tracked=bool(values.get('contract_title')),alive=alive)
+        owner.event_sounds.update(found,values,now,self.ship)
         if not reacting:return
         if values:self.reactor.update(values,now,ship=self.ship(values.get('ship_class')),law=not owner.travel_alerts.isChecked())
         from .anticipation import under_fire
@@ -107,6 +108,13 @@ class ReactionFeed:
         reaction=self.reactor.next(now,fighting=fighting)
         if reaction is None or self.quiet():return
         self.pending=(reaction,now+(reactions.REMARK_WAIT if self.ask(reaction) else 0));self.finish(now,fighting)
+
+    def waiting(self):
+        """There is a comment to make as soon as nobody talks."""
+        return self.enabled.isChecked() and (self.pending is not None or bool(self.reactor.waiting))
+
+    def urgent(self):
+        return self.waiting() and any(r.level==reactions.URGENT for r in self.reactor.waiting)
 
     def quiet(self):
         """Someone is talking or an answer is on its way, so this can wait."""

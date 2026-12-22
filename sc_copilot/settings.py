@@ -26,6 +26,12 @@ DEFAULTS['voice_stop']=True
 # Owner request 2026-12-22: a crew beside the ship computer, first a traffic controller with their own voice (controller.py).
 DEFAULTS['controller']=True
 DEFAULTS['controller_voice']='controller_bright'
+# Owner request 2026-12-22 (Wingman AI's features): made-up radio chatter (chatter.py) and the player's own sounds (event_sounds.py).
+DEFAULTS['chatter']=True
+DEFAULTS['chatter_often']='some'
+DEFAULTS['chatter_volume']=55         # percent of the voice volume
+DEFAULTS['event_sounds']=True         # silent until the player picks a file
+DEFAULTS['event_sounds_volume']=70
 # Tip kinds the player muted with "stop suggesting that" (anticipation.KINDS); "resume tips" clears them.
 DEFAULTS['proactive_muted']=[]
 # Natural local voice and hands-free end of speech (2026-12-20). Kokoro needs its files (Settings > Voice download);
@@ -71,7 +77,9 @@ def validate(raw):
         if type(val) is type(default):
             if isinstance(val,str) and len(val)>4096: continue
             if key=='rate' and not -10<=val<=10: continue
-            if key=='volume' and not 0<=val<=100: continue
+            if key in ('volume','event_sounds_volume') and not 0<=val<=100: continue
+            if key=='chatter_volume' and not 10<=val<=100:continue
+            if key=='chatter_often' and val not in ('rare','some','often'):continue
             if key=='overlay_opacity' and not 30<=val<=100:continue
             if key=='ui_font_size' and not 13<=val<=22:continue
             if key=='proactive_level' and val not in ('off','quiet','normal','chatty'):continue

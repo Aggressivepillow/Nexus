@@ -155,7 +155,7 @@ class Awards(QDialog):
         except (sqlite3.Error,OSError):
             self.status.setText('Progress could not be saved.')
             return
-        if kills and self.options['kill'].isChecked():
+        if kills and self.options['kill'].isChecked() and not self.owner.event_sounds.uses('kill'):
             self.play('kill')
         if titles:
             self.owner.output.appendPlainText('Achievement unlocked · '+', '.join(titles))

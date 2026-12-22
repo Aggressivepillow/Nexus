@@ -596,6 +596,8 @@ class Window(QWidget):
             field=PageComboBox();field.addItems(['low','medium','high']);field.setCurrentText(profile.get(key,'medium'))
             self.verbosity_fields[key]=field;form.addRow(title,field)
         self.verbosity_note=WrappedNote('Written verbosity guides conversational AI within its performance budget.\nSpoken replies: Low 400, Medium 1200, High 2000 characters. Full reports stay in text. Alerts are unchanged.');form.addRow(self.verbosity_note)
+        from .chatter_qt import ChatterFeed
+        self.chatter=ChatterFeed(self,character_form,settings)   # started by the launcher, like the reactions
         form=memory_form
         form.addRow(heading('Advisors and memory'))
         self.model_tools=Switch('Allow up to 3 read-only advisors'); self.model_tools.setChecked(profile.get('tools')=='on'); form.addRow(self.model_tools)
@@ -686,6 +688,8 @@ class Window(QWidget):
         settings_footer=QHBoxLayout();settings_footer.setContentsMargins(14,9,4,2);settings_layout.addLayout(settings_footer)
         self.settings_status=footer_note=QLabel('Save applies all sections.');footer_note.setWordWrap(True);settings_footer.addWidget(footer_note,1)
         self.save_settings_button=QPushButton('Save settings');self.save_settings_button.setProperty('primary',True);self.save_settings_button.clicked.connect(self.save_settings);settings_footer.addWidget(self.save_settings_button)
+        from .event_sounds_qt import EventSounds
+        self.event_sounds=EventSounds(self,voice_form,DATA,settings)
         diagnostics_page=QWidget();tabs.addTab(diagnostics_page,'Diagnostics');self.diagnostics_page=diagnostics_page
         diagnostics_layout=QVBoxLayout(diagnostics_page)
         self.diagnostics_splitter=QSplitter(Qt.Orientation.Vertical);self.diagnostics_splitter.setChildrenCollapsible(False);self.diagnostics_splitter.setHandleWidth(10)
@@ -2063,6 +2067,8 @@ class Window(QWidget):
         if reacting is not None:
             self.reactions.enabled.setChecked(reacting)
             return "I'll comment on what happens." if reacting else "I'll keep my comments to myself."+(' You still get the danger callouts.' if self.combat_alerts.isChecked() else '')
+        chatter=self.chatter.command(text)
+        if chatter is not None:return chatter
         request=tip_request(text)
         if request=='stop':
             kind,reply=self.anticipator.mute_last(time.monotonic())
@@ -2398,6 +2404,7 @@ class Window(QWidget):
         now=time.monotonic();notices=self.live_state.drain_combat_notices()
         for _,message in notices:self.output.appendPlainText('Combat watch: '+message)
         self.combat_speaker.add(notices,now)
+        if self.combat_speaker.waiting:self.chatter.cut()   # made-up talk never holds up a callout
         if self.closing or not self.speak_alerts.isChecked() or self.capturing() or self.voice_worker is not None or self.action_gate.pending is not None:return False
         message=self.combat_speaker.next(now,talking=self.talking())
         if message is None:return False
@@ -3192,7 +3199,7 @@ class Window(QWidget):
             validate_configuration(self.gpu_adapter.text().strip(),self.gpu_bound.isChecked(),self.resource_fields['vram_total'].value(),self.resource_fields['vram_reserve'].value())
             from .game_input_policy import validate_mappings
             command_keys=validate_mappings({phrase:field.text() for phrase,field in self.voice_command_keys.items()},strict=True)
-            save(self.settings_path,dict(ai_gpu_default_applied=True,voice_command_keys=command_keys,model=self.model.text().strip(),whisper_path=self.whisper_path.text().strip(),voice=self.voice.text().strip(),wake_phrase=self.wake_phrase.text().strip(),wake_copilot_applied=True,listen_mode=self.listen_mode.currentData() or 'always',telemetry_on_launch=self.telemetry_launch.isChecked(),rate=self.rate.value(),volume=self.volume.value(),speak_replies=self.speak_replies.isChecked(),speak_alerts=self.speak_alerts.isChecked(),combat_callouts=self.combat_alerts.isChecked(),combat_coach=self.combat_coach.isChecked(),reactions=self.reactions.enabled.isChecked(),game_log=self.reactions.log.isChecked(),voice_stop=self.voice_stop.isChecked(),controller=self.crew.enabled.isChecked(),controller_voice=self.crew.voices.currentData(),proactive_level=self.proactive_level.currentData(),proactive_muted=sorted(self.anticipator.muted),copilot_on_launch=self.copilot_on_launch.isChecked(),action_confirm=self.action_confirm.currentData(),whisper_auto_download=self.whisper_auto.isChecked(),alerts=self.alerts.isChecked(),overlay_opacity=self.legacy_overlay_opacity,ui_font_size=self.ui_font_size.value(),piper_executable=self.piper_executable.text(),piper_model=self.piper_model.text(),kokoro_enabled=self.kokoro_enabled.isChecked(),kokoro_voice=self.kokoro_voice.currentData() or 'nexus_signature',kokoro_emma_applied=True,kokoro_signature_applied=True,voice_expression=self.voice_expression.currentData(),voice_clips=self.voice_clips.isChecked(),comms_effect=self.comms_effect.currentData() or 'off',comms_off_applied=True,endpoint_ms=self.endpoint_value(),**{'piper_'+name:field.text() for name,field in self.piper_personas.items()}))
+            save(self.settings_path,dict(ai_gpu_default_applied=True,voice_command_keys=command_keys,model=self.model.text().strip(),whisper_path=self.whisper_path.text().strip(),voice=self.voice.text().strip(),wake_phrase=self.wake_phrase.text().strip(),wake_copilot_applied=True,listen_mode=self.listen_mode.currentData() or 'always',telemetry_on_launch=self.telemetry_launch.isChecked(),rate=self.rate.value(),volume=self.volume.value(),speak_replies=self.speak_replies.isChecked(),speak_alerts=self.speak_alerts.isChecked(),combat_callouts=self.combat_alerts.isChecked(),combat_coach=self.combat_coach.isChecked(),reactions=self.reactions.enabled.isChecked(),game_log=self.reactions.log.isChecked(),voice_stop=self.voice_stop.isChecked(),controller=self.crew.enabled.isChecked(),controller_voice=self.crew.voices.currentData(),chatter=self.chatter.enabled.isChecked(),chatter_often=self.chatter.often.currentData(),chatter_volume=self.chatter.level.value(),event_sounds=self.event_sounds.enabled.isChecked(),event_sounds_volume=self.event_sounds.level.value(),proactive_level=self.proactive_level.currentData(),proactive_muted=sorted(self.anticipator.muted),copilot_on_launch=self.copilot_on_launch.isChecked(),action_confirm=self.action_confirm.currentData(),whisper_auto_download=self.whisper_auto.isChecked(),alerts=self.alerts.isChecked(),overlay_opacity=self.legacy_overlay_opacity,ui_font_size=self.ui_font_size.value(),piper_executable=self.piper_executable.text(),piper_model=self.piper_model.text(),kokoro_enabled=self.kokoro_enabled.isChecked(),kokoro_voice=self.kokoro_voice.currentData() or 'nexus_signature',kokoro_emma_applied=True,kokoro_signature_applied=True,voice_expression=self.voice_expression.currentData(),voice_clips=self.voice_clips.isChecked(),comms_effect=self.comms_effect.currentData() or 'off',comms_off_applied=True,endpoint_ms=self.endpoint_value(),**{'piper_'+name:field.text() for name,field in self.piper_personas.items()}))
             preferences(self.kb,'callsign',self.callsign.text().strip());preferences(self.kb,'pack',self.pack.currentData() or 'custom')
             preferences(self.kb,'home',self.home_location.text().strip());preferences(self.kb,'banter',self.banter.currentData() or 'some')
             preferences(self.kb,'persona',self.persona.currentText()); preferences(self.kb,'performance',self.performance.currentText()); preferences(self.kb,'tools','on' if self.model_tools.isChecked() else 'off'); preferences(self.kb,'memory','on' if self.older_memory.isChecked() else 'off')
@@ -3538,7 +3545,7 @@ class Window(QWidget):
         if (not self.isVisible() and not self.background_wake_active()) or time.monotonic()+60>self.conversation_deadline:
             self.disarm_conversation();return
         if self.listening_hold:return   # a voice training or vocabulary dialog is open
-        if self.wake_armed or self.recorder.stream is not None or self.voice_worker is not None or self.worker is not None or self.question.text().strip() or self.speech.state()!=QProcess.ProcessState.NotRunning or (self.neural and self.neural.active or self.kokoro is not None and self.kokoro.active) or self.dialogue_queue:
+        if self.wake_armed or self.recorder.stream is not None or self.voice_worker is not None or self.worker is not None or self.question.text().strip() or self.speech.state()!=QProcess.ProcessState.NotRunning or (self.neural and self.neural.active or self.kokoro is not None and self.kokoro.active) or self.dialogue_queue or self.event_sounds.active:
             self.show_not_listening();return
         self.not_listening=''
         if self.followup_pending:
@@ -3971,6 +3978,7 @@ class Window(QWidget):
         try:text,warnings=decode_review(text)
         except (ValueError,TypeError):
             self.disarm_conversation();self.voice_status.setText('Invalid recognition result; please retry.');return
+        if text and open_heard and self.chatter.heard(text):text=''      # the last words of the radio chatter, not the player
         if not text:
             if self.background_capture and self.background_origin=='wake' and not open_heard:self.output.appendPlainText('Wake phrase heard, but no question followed within 8 seconds.')
             self.background_capture=False;self.background_origin=None;self.followup_capture_question=None
@@ -4228,9 +4236,10 @@ class Window(QWidget):
         if not self.transcript_gate.current(token) or not self.isVisible() or not isinstance(text,str) or len(text)>4000:return False
         self.question.setText(text); self.tabs.setCurrentIndex(0); self.question.setFocus(); self.voice_status.setText('Review transcription and press Ask to send.')
         return True
-    def speak(self,text,persona=None,sequence=False,followup=False,followup_question=None,mood=None,voice=None,who='Traffic control'):
+    def speak(self,text,persona=None,sequence=False,followup=False,followup_question=None,mood=None,voice=None,who='Traffic control',radio=None):
         """mood (voice_mood.MOODS): how serious the line is, set by the caller. Left out, it is calm, or light for a joke just made.
-        voice: a crew member's Kokoro voice, who: what to call them where there is only one voice; None is the ship computer."""
+        voice: a crew member's Kokoro voice, who: what to call them where there is only one voice; None is the ship computer.
+        radio: (comms effect, percent of the volume) for made-up chatter (chatter_qt.py), so it always sounds like a radio and never as loud."""
         if not voice:self.crew.last=None   # the ship computer has the word: "thanks" is no longer for someone else
         if mood is None:mood='light' if text and text==self.light_line else 'calm'
         if self.closing:return
@@ -4243,7 +4252,7 @@ class Window(QWidget):
         self.watch_for_stop(text,sequence)
         self.followup_question=followup_question if followup else None
         try:
-            if self.kokoro_enabled.isChecked() and self.kokoro_playback() is not None:
+            if self.kokoro_enabled.isChecked() and self.kokoro_playback(*((radio,) if radio else ())) is not None:
                 from .speech_stream import SentenceStream
                 splitter=SentenceStream('high');sentences=splitter.feed(text)+splitter.finish()
                 if followup and sentences and self.volume.value()>0:self.followup_playback=('kokoro',self.followup_generation)
@@ -4314,14 +4323,14 @@ class Window(QWidget):
         self.stop_speech()
     def stop_speech(self,preserve_queue=False):
         self.followup_playback=None;self.followup_pending=False;self.followup_expires=0;self.followup_question=None
-        if not preserve_queue:self.dialogue_queue.clear();self.dialogue_timer.stop()
+        if not preserve_queue:self.dialogue_queue.clear();self.dialogue_timer.stop();self.chatter.forget()
         if self.neural: self.neural.stop()
         if self.kokoro is not None:self.kokoro.stop()
         self.stream_token+=1;self.stream_sentences=None;self.stream_speaking=False
         if self.speech.state()!=QProcess.ProcessState.NotRunning:
             self.speech_cancelled=True;self.speech.kill(); self.speech.waitForFinished(1500)
         return self.speech.state()==QProcess.ProcessState.NotRunning and (self.neural is None or self.neural.process.state()==QProcess.ProcessState.NotRunning)
-    def kokoro_playback(self):
+    def kokoro_playback(self,radio=None):
         """The Kokoro player for the current voice choice, or None (with a status note) when its files are missing."""
         from .kokoro_setup import installed,target
         folder=target(DATA)
@@ -4342,7 +4351,9 @@ class Window(QWidget):
             self.kokoro=KokoroPlayback(folder,voice,threads,self);self.kokoro_key=key
             self.kokoro.status.connect(self.voice_status.setText);self.kokoro.completed.connect(self.kokoro_finished);self.kokoro.started.connect(self.kokoro_started)
             self.kokoro.failed.connect(self.kokoro_failed)
-        self.kokoro.configure(self.rate.value(),self.volume.value(),self.audio_output.currentText() if self.audio_output.currentData() else None,voice,self.comms_effect.currentData() or 'off',self.voice_expression.currentData() or 'full',self.voice_clips.isChecked())
+        effect,loud=self.comms_effect.currentData() or 'off',self.volume.value()
+        if radio:effect,loud=radio[0],round(loud*radio[1]/100)
+        self.kokoro.configure(self.rate.value(),loud,self.audio_output.currentText() if self.audio_output.currentData() else None,voice,effect,self.voice_expression.currentData() or 'full',self.voice_clips.isChecked())
         return self.kokoro
     def kokoro_failed(self):
         """Kokoro could not load or play: use Piper or the Windows voice for the rest of the session."""
@@ -4450,7 +4461,7 @@ class Window(QWidget):
             # Speech and microphone never overlap: pause a listener that is only waiting for the phrase (as speak() does).
             if self.wake_listening_only():self.stop_wake()
             if self.kokoro is None or self.wake_armed or self.recorder.stream is not None:self.stream_sentences=None;return
-            who=self.stream_who
+            self.chatter.forget();who=self.stream_who
             if who is None:self.crew.last=None;self.kokoro.begin()
             else:self.crew.took(who,'');self.kokoro.begin(voice=self.crew.voice_for(who))
             self.stream_speaking=True;self.watch_for_stop('')
@@ -5250,7 +5261,7 @@ class Window(QWidget):
             self.save_window_placement()
             self.finish_game_session(self.session_tracker.end(),speak=False)   # Save the session in progress on exit.
             self.stop_timer.stop();self.stop_listener.close()
-            self.awards.stop()
+            self.awards.stop();self.event_sounds.stop()
             if getattr(self,'flight_watch',None) is not None:self.flight_watch.close()
             if self.ship_status is not None:self.ship_status.close()
             self.stop_screenshot_watch()
@@ -5260,7 +5271,7 @@ class Window(QWidget):
             self.setEnabled(False)
             for timer in (self.transition_timer,self.resource_timer,self.integrity_timer,self.delta_timer,
                           self.acquisition_timer,self.knowledge_sync_timer,self.release_timer,self.market_timer,self.trade_alert_timer,self.price_alert_timer,
-                          self.reminder_timer,self.patch_timer,self.live_timer,self.ollama_timer,self.terrain_timer,self.timed_reminder_timer,self.reactions.timer):
+                          self.reminder_timer,self.patch_timer,self.live_timer,self.ollama_timer,self.terrain_timer,self.timed_reminder_timer,self.reactions.timer,self.chatter.timer):
                 timer.stop()
             self.pending_delta=None;self.pending_acquisition=None;self.acquisition_repeat=0
             self.market_schedule=None;self.market_cursor=0
@@ -5330,7 +5341,7 @@ def main():
     QTimer.singleShot(4000,window.start_copilot_on_launch);window.watch_ollama()
     QTimer.singleShot(2500,window.auto_whisper)
     QTimer.singleShot(3000,window.auto_knowledge)
-    QTimer.singleShot(5000,window.start_telemetry_on_launch);QTimer.singleShot(5500,window.reactions.start)
+    QTimer.singleShot(5000,window.start_telemetry_on_launch);QTimer.singleShot(5500,window.reactions.start);QTimer.singleShot(5500,window.chatter.start)
     QTimer.singleShot(2000,window.show_last_night);QTimer.singleShot(2500,window.show_calendar)
     QTimer.singleShot(6000,window.sticks_tick);window.sticks_timer.start()
     code=app.exec();lock.unlock();return code
