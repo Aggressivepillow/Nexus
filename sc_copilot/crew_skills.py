@@ -17,7 +17,7 @@ SKILLS={
  'travel':('Missions and travel','missions, routes, refuelling, events and what to do next','Missions and travel aren\'t my department.','missions, routes and places to go',('navigator','first officer')),
  'combat':('Fighting advice','how to fight, enemy ships, missiles','Fighting isn\'t my department.','fighting',('gunner',)),
  'lore':('Lore and people','history, aliens, creatures, companies, rumors','Lore isn\'t my department.','history, aliens, creatures and companies',('science officer',)),
- 'memory':('Your history','what you asked Nexus to remember, earlier talks, session logs','I don\'t keep your history.','what the player said, did or asked to remember before',('first officer',)),
+ 'memory':('Your history','what you asked Nexus to remember, earlier talks, session and money logs','I don\'t keep your history.','what the player said, did or asked to remember before',('first officer',)),
 }
 UNKNOWN='That isn\'t something I handle.'
 # Slash command -> skill. The rest follow their Planner category; one that is in neither counts as off for a limited member.

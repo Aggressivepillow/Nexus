@@ -102,7 +102,7 @@ class WindowTests(made.WindowBase):
     # Said about each skill, and what must stay the same.
     ASKS={'actions':('turn on the lights','turn on the lights and lower the landing gear','combat power','undo that'),'ship':('how much fuel do I have?','are my shields up?','status report'),
           'trade':('best trade run with 96 SCU','can I sell this Gladius?'),'travel':('where can I refuel?','should I run missions or trade?','give me a briefing'),
-          'combat':('how do I win a dogfight?',),'lore':('tell me a rumor about Aberdeen',),'memory':('remember that I like mining','what did I tell you?','session recap')}
+          'combat':('how do I win a dogfight?',),'lore':('tell me a rumor about Aberdeen',),'memory':('remember that I like mining','what did I tell you?','session recap','how much did I spend today?','I sold my scrap for 20k')}
 
     def test_nothing_that_is_off_can_be_asked(self):
         self.catalog('v_toggle_all_landing_lights','v_deploy_landing_system','v_lights')

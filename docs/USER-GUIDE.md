@@ -45,8 +45,8 @@ weakest shield side and decoys in combat; speed, height, sink rate and gear with
 hangar; time and distance left in quantum travel; health, oxygen, food and water on foot. The badge and headline keep
 watching shields, hull and fuel while other tiles show. Changes fade over about a third of a second. Danger and quantum
 travel switch at once, other changes must last about a second, and combat stays for 8 seconds after the last hit. The box
-beside Glance view follows you, never switches, or pins one view ("combat view", "automatic view" by voice). **Motion:
-Reduced** stops fades and moving effects; Match Windows follows Windows' Animation effects setting. The ship outline follows
+beside Glance view follows you, never switches, or pins one view ("combat view", "automatic view" by voice). **Settings > Display >
+Motion: Reduced** stops fades and moving effects; Match Windows follows Windows' Animation effects setting. The ship outline follows
 its role in the knowledge base. Tested offscreen only: how the game names hangars, and frame-rate cost on the owner's PC,
 are unconfirmed.
 **Movement.** Dials, gauges and shield arcs glide between telemetry frames (about four a second) instead of jumping; percentages
@@ -111,7 +111,7 @@ What you can say or type:
 
 **Traffic controller.** Marlow is a second crew member with their own voice, on by default. No wake word or setup is needed: start with "Control", "Tower", "ATC" or "traffic control", or just say something only a controller would be asked, such as "requesting landing", "requesting departure", "am I cleared to land?" or "which hangar is mine?". Everything else stays with Nexus, and "Nexus, am I cleared to land?" gets Nexus. A landing or departure call uses the game's own action, once, because you asked; it needs telemetry with Game Telemetry Actions on, and Nexus says so when the call can't be made or fails. Marlow never says you are cleared unless the hangar message appeared in the live game log, can't see the hangar number, and forgets a call after 10 minutes or once you land or take off. Hangar and impound messages are read in Marlow's voice. Free questions ("Tower, how do I land?") go to the local AI in Marlow's character, and sentences that claim a clearance are removed before you hear them. Settings > Character > **Your crew** has the switch, the voice and a sample; "turn off the traffic controller" works too. Piper and Windows voices have only one voice, so there the line starts with "Traffic control". Tested without the game, a microphone or a real model. Kokoro voices now pause at commas and between sentences; urgent warnings do not wait.
 
-**Your crew.** Settings > Character > **Your crew** > **Add or change crew members** lets you add as many people as you like, each with a name, a voice and a job (engineer, gunner, navigator, quartermaster, medic, first officer, science officer, or one you write yourself), plus an attitude and a backstory. **Fill in an example** gives you someone to start from, and **Hear them** plays the voice. There is still no wake word, so a crew member answers only when you call them, by name or by job: "Mira, how are my shields?", "Engineer, status report", "How do I use this gun, Dax?". A short follow-up within 30 seconds ("and the shields?", "why?", "thanks") stays with whoever just spoke; everything else goes to your ship computer. If a name is also a ship, pause after it or say "hey" first. Two people can't share a name, and nobody speaks with the ship computer's voice. "Who's on my crew?" lists them. Ask a crew member for a ship action and it works exactly as if you had asked Nexus, including the "confirm action" step for anything that can't be undone. Warnings always come from the ship computer. Marlow is on the list too: you can change the name, voice and story or take them off duty, but landing calls stay their job. Clearing personal memory deletes the crew. Tested without the game, a microphone or a real model.
+**Your crew.** Settings > Character > **Your crew** > **Add or change crew members** lets you add as many people as you like, each with a name, a voice and a job (engineer, gunner, navigator, quartermaster, medic, first officer, science officer, or one you write yourself), plus an attitude and a backstory. **Fill in an example** gives you someone to start from, and **Hear them** plays the voice. There is still no wake word, so a crew member answers only when you call them, by name or by job: "Mira, how are my shields?", "Engineer, status report", "How do I use this gun, Dax?". A short follow-up within 30 seconds ("and the shields?", "why?", "thanks") stays with whoever just spoke; everything else goes to your ship computer. If a name is also a ship, pause after it or say "hey" first. Two people can't share a name, and nobody speaks with the ship computer's voice. "Who's on my crew?" lists them. Ask a crew member for a ship action and it works exactly as if you had asked Nexus, including the "confirm action" step for anything that can't be undone. **Choose what they can do** opens eight switches: ship controls, live ship readings, ships and gear, trading and prices, missions and travel, fighting advice, lore and people, and your history. Everything is on until you switch it off. A member turns down what is off and says who to ask instead ("Trading isn't my department. Ask Bram or your ship computer."), and your local AI isn't given those records or readings when it answers as them. The ship computer can always do everything, and reminders and small talk always work. A switch only takes something away: it never skips a confirmation. If something is off, your AI is told to pass the question on, but it can still say something about it from its own general knowledge. Warnings always come from the ship computer. Marlow is on the list too: you can change the name, voice and story or take them off duty, but landing calls stay their job. Clearing personal memory deletes the crew. Tested without the game, a microphone or a real model.
 
 **Write your own character.** Settings > Character > **Write your own character** opens an editor for a name, an attitude (up to 240 characters) and a backstory (up to 800), plus a style for the quick replies such as "Noted." and the lines after a ship action. **Fill in an example** shows one to start from, and **Save and use** switches to it at once. Your local AI then answers under that name and in that attitude; ask "what's your story?" to hear the backstory. She also answers to the name ("Aurora, how's my fuel?"). If the name is also a ship, say "hey Aurora" or pause after it, so "Aurora MR cargo" is still a question about the ship. The voice, comms effect and recorded warnings don't change, and the character is told never to change facts, numbers or warnings. In Light performance everyday answers use the attitude and about the first 240 characters of the backstory, so ship and lore records still fit. One character is kept on this PC; clearing memory deletes it. How well it stays in character depends on your model. Tested in automated tests only, not yet with a live model or by voice.
 
@@ -955,12 +955,42 @@ While official game telemetry is connected, Nexus keeps a log of each play sessi
 
 Tested with unit tests and synthetic telemetry only, not yet in the live game.
 
+## Money log
+
+The session log keeps totals. The money log keeps every single wallet change, and what it was for when that is known.
+
+What Nexus can see:
+
+- **Each change of your wallet**, to the aUEC, with the time and place, while telemetry is connected.
+- **Contract payments**, when the contract you track shows all objectives done, or the live log reports one complete. If the
+  tracked contract only disappeared before the money came, the entry says "likely".
+- **Fines**, when the live log names the amount and exactly that amount leaves your wallet.
+
+What it cannot see: what you bought or sold, how much of it, in which shop, or who paid you. Those changes are listed as unexplained
+until you say what they were. Changes while telemetry is off are missed.
+
+- **Tell Nexus:** "I sold 96 SCU of Agricium for 250k", "I bought a P4-AR for 5k", "I paid 5k for repairs", "I got paid 30k for the escort".
+  Right after a change, "that was for a P4-AR" is enough. If your wallet moved by about that much (within 3%) in the last 10 minutes, Nexus uses
+  the wallet's exact figure. If not, it keeps your word in a separate total that is never mixed with the wallet figures.
+- **Ask:** "what did I spend money on this week?", "how much did I make from Agricium?", "what did I sell yesterday?", "what was my last sale?", or
+  `/money`, `/money today`, `/money month`, `/money all`. Without a period you get the last 7 days. Days run from 6 AM to 6 AM.
+- **Change or delete:** **Settings > Memory > Money log**. Double-click a reason to change it. "Take that out of my money log" undoes your last words.
+- **Speech:** uncertain recognition logs nothing. If the item is not in the records and no wallet change fits, Nexus asks first.
+- **Privacy:** one readable file on this PC, `money_log.json` in the data folder, not encrypted or uploaded. It includes place names.
+  Private mode logs nothing. It holds 3,000 entries; older ones are folded into totals. **Clear memory** does not delete it; the Money log window does.
+
+Tested with synthetic telemetry and typed or simulated spoken text only, not yet in the live game. The wording of the log's "contract complete" and fine
+messages has not been seen in a real log yet.
+
 ## Finding controls on a second monitor
 
 Use the section picker at the top of Operations or type a word like **seat**, **fuel** or **sticks**.
 Search shows whole sections so related controls stay together. Clear the search to show everything.
 For seat changes, press **Review gameplay event receipts** to enable tracking before leaving the seat.
 The last two seat changes appear in **Seat and gameplay events**. Press Review again for the full Command deck report.
+
+The main pages are in the menu down the left side of the window. In the chat your own words are on lilac cards, Nexus answers on grey ones and the
+traffic controller on green ones; plain lines are notes from the program.
 
 **Settings** has a menu on the left: Character, Voice, Listening, Alerts, Memory, Local AI, Hardware, Display, Commands and Advanced. Type
 in **Find a setting** to search every page at once; it matches titles, labels, switches and buttons. In a narrow window the menu shows icons only and
