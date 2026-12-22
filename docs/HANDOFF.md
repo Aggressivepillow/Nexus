@@ -42,6 +42,10 @@ conversations. [`CLAUDE.md`](../CLAUDE.md) holds the rules; this file holds the 
   is proposed, saved or read; `core.answer` leaves the same things out of the prompt and `sprint.model_evidence` out of the tool list. The ship computer, confirmations and
   Marlow's landing calls are never limited. New slash commands need a skill in `VERBS` or a Planner category; a test checks it. `USES` is for `understand.py` (PR #108):
   pass `only=crew_skills.uses(sheet)` to `understand.resolve`. Open: how well a small model keeps to the line about what is not its job; tests use no real model.
+- **Colour themes and light look (same request, branch claude/colour-themes, on top of claude/wingman-settings, no version bump).** `theme.py` holds a dark and a light set; `tinted` makes the other
+  themes by turning the hue at equal luminance, so contrast stays the same (`tests/test_theme.py` checks every theme in both looks). `COLORS` and `SCREEN` change in place, so never copy a
+  colour at import. Live displays use `SCREEN` and stay dark. `Window.change_colours` applies a change at once. Arrow and tick pictures for the light look come from
+  `scripts/build_icons.py`. Seen in offscreen pictures only; the window's title bar still follows Windows.
 - **Settings restyle (owner request 2026-12-22, branch claude/settings-restyle, no version bump).** The owner wants the interface to look more like Wingman AI
   V3. Settings is now a side menu with search, one subject per page and cards (`settings_qt.py`); original design in Nexus's own colours, nothing taken from
   Wingman. The old General page became Character, Memory and Display, and Voice became Voice, Listening and Alerts. The readout tiles fold away on that tab (`Window.fold_glance`).

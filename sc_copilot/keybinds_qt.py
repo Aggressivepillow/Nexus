@@ -4,10 +4,11 @@ from PySide6.QtWidgets import (QCheckBox, QFileDialog, QHBoxLayout, QLabel, QLin
                                QVBoxLayout, QWidget)
 from . import keybinds
 from .core import DATA
+from .theme import COLORS
 
 FOLLOW_MS=5000
-STYLE=('h2{{margin:0}} h3{{margin:10px 0 2px 0; color:#7fc8ff}} td.a{{padding-right:12px}} td.k{{font-weight:bold; color:#ffd479}}'
-       ' p.n{{color:#9aa4ad}} body{{font-size:{size}px}}')
+STYLE=('h2{{margin:0}} h3{{margin:10px 0 2px 0; color:{accent}}} td.a{{padding-right:12px}} td.k{{font-weight:bold; color:{caution}}}'
+       ' p.n{{color:{muted}}} body{{font-size:{size}px}}')
 
 
 class KeybindSheet(QWidget):
@@ -61,7 +62,7 @@ class KeybindSheet(QWidget):
         if not force and key==self.last_key:return
         self.last_key=key
         sheet=keybinds.build(DATA,ship,record,manual=keybinds.manual_notes(self.w.kb))
-        self.view.document().setDefaultStyleSheet(STYLE.format(size=self.size.value()))
+        self.view.document().setDefaultStyleSheet(STYLE.format(size=self.size.value(),**COLORS))
         self.view.setHtml(keybinds.render_html(sheet,self.columns.value()))
         where={'live':'from live telemetry','typed':'typed here','declared':'your declared ship','none':'no ship known'}[origin]
         self.status.setText(f'Ship: {ship or "none"} ({where}). Read-only cheat sheet; it never presses keys or changes game settings.')

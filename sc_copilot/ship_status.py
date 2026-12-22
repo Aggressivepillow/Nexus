@@ -21,7 +21,7 @@ def label(text='', heading=False):
     widget.setTextFormat(Qt.TextFormat.PlainText)
     widget.setWordWrap(True)
     if heading:
-        widget.setStyleSheet('color: #c6b1e4; font-weight: bold;')
+        widget.setProperty('ink','accent');widget.setStyleSheet('font-weight: bold;')
     return widget
 
 
@@ -95,7 +95,7 @@ class ShipStatus(QDialog):
         body = QVBoxLayout(content)
         body.setSpacing(12)
         self.ship = label()
-        self.ship.setStyleSheet('font-size: 21px; color: #c6b1e4; font-weight: bold;')
+        self.ship.setProperty('ink','accent');self.ship.setStyleSheet('font-size: 21px; font-weight: bold;')
         body.addWidget(self.ship)
         self.note = label(f'Player reports expire after {TTL} seconds. Verify conditions in game.')
         body.addWidget(self.note)
@@ -668,7 +668,7 @@ class ShipStatus(QDialog):
         fresh = store.fresh(now)
         warnings = store.warnings(now)
         self.alert_title.setText(f'Warnings · {len(warnings)} · {presets.preset_name(store.limits)}')
-        self.alert_title.setStyleSheet('font-weight: bold; color: '+('#ffbf91' if warnings else COLORS['accent']))
+        self.alert_title.setStyleSheet('font-weight: bold; color: '+(COLORS['caution' if warnings else 'accent']))
         details = ('\n'.join(store.message(row, now) for row in warnings)
                             or 'No warnings from current reports. Missing readings cannot establish safety.')
         if self.compact:

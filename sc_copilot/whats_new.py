@@ -9,7 +9,7 @@ NOTES={
     '0.9.21':('Settings, the main menu and the chat have a new look, with a search box for settings.','Make your own crew: name, voice, job and story, under Settings > Character.','Trades and rewards are written down in a money log.'),
     '0.9.22':('Pick your own talk key, and a key that stops me talking, under Settings > Listening.','Microphone and speaker have their own page with a test for each, and are remembered.',
               'A Star Citizen page shows the game folder and what I read from it.','Teach me names and your own stop phrases, and set how sensitive the microphone is.',
-              'Copy or clear the chat, hide your callsign and folders while streaming, and see how big and fast each AI answer was.'),
+              'Pick a colour theme, and a dark or light look, under Settings > Display.','Copy or clear the chat, hide your callsign and folders while streaming, and see how big and fast each AI answer was.'),
 }
 MAX_VERSIONS=3
 

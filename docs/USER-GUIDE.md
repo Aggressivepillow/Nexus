@@ -905,6 +905,8 @@ and in pictures of the window, but not yet by hand on Windows, with a real micro
 - **Copy and Clear** appear in the corner of the chat when the mouse is over it, and in its right-click menu. Clear empties the screen, not what Nexus remembers.
 - **Hide my callsign, home and folders on screen** (Settings > Display): for streaming. It covers the chat, the results box and those settings fields. It does not
   cover other tabs, small status lines or windows that open on their own, Nexus can still say your callsign aloud, and it can't hide anything the game shows.
+- **Colours** (Settings > Display): a dark or a light look, or the same as Windows, and six colour themes. Dark grey and lilac stays the default. The change shows at once.
+  Warnings keep their colours, and the live displays stay dark like a cockpit screen.
 - **What is new**: after an update the chat shows what changed, once. Settings > Display turns that off or shows it again.
 
 ## Reactions

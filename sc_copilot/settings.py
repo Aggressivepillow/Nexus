@@ -1,6 +1,7 @@
 """Validated local settings; never stores credentials or recorded audio."""
 import json
 from pathlib import Path
+from .theme import LOOKS,THEMES
 DEFAULTS = dict(model='qwen2.5:3b', whisper_path='', voice='', wake_phrase='copilot', rate=0, volume=80, speak_replies=True, speak_alerts=True, alerts=False, piper_executable='', piper_model='', piper_balanced='', piper_military='', piper_technical='', piper_immersive='')
 
 DEFAULTS['overlay_opacity']=100
@@ -77,6 +78,7 @@ DEFAULTS.update(mic_name='',speaker_name='',mic_sensitivity=50,longest_speech=12
 # Owner request 2026-12-22: a flight stick, throttle or mouse button for the same two jobs (buttons.py), '' for none.
 DEFAULTS['talk_button']=''
 DEFAULTS['silence_button']=''
+DEFAULTS.update(theme='lilac',look='dark')      # colours: theme.THEMES and theme.LOOKS
 VOICE_ON=('speak_replies','speak_alerts','copilot_on_launch')
 DEFAULTS.update({'piper_'+name:'' for name in ('abathur','cyberpunk','casual','engineer','veteran','netrunner')})
 
@@ -109,6 +111,7 @@ def validate(raw):
                 from .hotkey import clean
                 val=clean(val)
                 if not val and key=='talk_key':continue
+            if key in ('theme','look') and val not in (THEMES if key=='theme' else LOOKS):continue
             if key=='mic_sensitivity' and not 0<=val<=100 or key=='longest_speech' and not 5<=val<=25 or key in ('mic_name','speaker_name','whats_new_seen') and len(val)>200:continue
             if key in ('own_words','stop_phrases'):
                 from . import everyday

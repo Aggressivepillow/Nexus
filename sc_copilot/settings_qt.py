@@ -73,9 +73,9 @@ class Switch(QCheckBox):
         line=max(h,self.fontMetrics().height());box=QRectF(1,5+(line-h)/2,w-2,h)
         if self.height()<=self.track()[1]+self.fontMetrics().height():box.moveTop((self.height()-h)/2)
         off=QColor(COLORS['field']);on=QColor(COLORS['focus'] if lit else COLORS['border'])
-        p.setBrush(blend(off,on,self.k));p.setPen(QPen(QColor('#ffffff') if self.hasFocus() else blend(QColor(COLORS['scroll']),on,self.k),1.2))
+        p.setBrush(blend(off,on,self.k));p.setPen(QPen(QColor(COLORS['title']) if self.hasFocus() else blend(QColor(COLORS['scroll']),on,self.k),1.2))
         p.drawRoundedRect(box,h/2,h/2);r=h/2-3.5;x=box.left()+h/2+(box.width()-h)*self.k
-        p.setPen(Qt.PenStyle.NoPen);p.setBrush(blend(QColor(COLORS['muted']),QColor('#ffffff'),self.k) if lit else QColor(COLORS['disabled']));p.drawEllipse(QPointF(x,box.center().y()),r,r)
+        p.setPen(Qt.PenStyle.NoPen);p.setBrush(blend(QColor(COLORS['muted']),QColor(COLORS['knob']),self.k) if lit else QColor(COLORS['disabled']));p.drawEllipse(QPointF(x,box.center().y()),r,r)
         p.setPen(QColor(COLORS['text'] if lit else COLORS['disabled']));p.setFont(self.font())
         p.drawText(QRect(w+12,0,self.width()-w-12,self.height()),WRAP,self.text());p.end()
 
@@ -257,7 +257,7 @@ class MenuItem(QAbstractButton):
         p=QPainter(self);p.setRenderHint(QPainter.RenderHint.Antialiasing);box=QRectF(self.rect()).adjusted(1,1,-1,-1);glow=QColor(COLORS['accent'])
         glow.setAlpha(int(18*self.over));p.setPen(Qt.PenStyle.NoPen);p.setBrush(glow);p.drawRoundedRect(box,9,9)
         if self.hasFocus():p.setBrush(Qt.BrushStyle.NoBrush);p.setPen(QPen(QColor(COLORS['focus']),1));p.drawRoundedRect(box,9,9)
-        ink=QColor('#ffffff' if self.isChecked() else COLORS['text'] if self.over>0.5 else COLORS['muted']);mark=QColor(COLORS['accent']) if self.isChecked() else ink
+        ink=QColor(COLORS['title'] if self.isChecked() else COLORS['text'] if self.over>0.5 else COLORS['muted']);mark=QColor(COLORS['accent']) if self.isChecked() else ink
         if not self.found:ink=mark=QColor(COLORS['border'])
         self.draw(p,ink,mark);p.end()
     def draw(self,p,ink,mark):
@@ -299,7 +299,7 @@ class Menu(QWidget):
         if self.anim.state()!=self.anim.State.Running:self.follow()
         if self.plate is None:return
         p=QPainter(self);p.setRenderHint(QPainter.RenderHint.Antialiasing);box=self.plate.adjusted(1,1,-1,-1);fill=QLinearGradient(box.topLeft(),box.topRight())
-        fill.setColorAt(0,QColor(COLORS['selected']));fill.setColorAt(1,QColor('#2d2935'));p.setPen(Qt.PenStyle.NoPen);p.setBrush(fill);p.drawRoundedRect(box,9,9)
+        fill.setColorAt(0,QColor(COLORS['selected']));fill.setColorAt(1,QColor(COLORS['plate']));p.setPen(Qt.PenStyle.NoPen);p.setBrush(fill);p.drawRoundedRect(box,9,9)
         p.setBrush(QColor(COLORS['accent']));p.drawRoundedRect(QRectF(box.left(),box.top()+box.height()*0.26,3,box.height()*0.48),1.5,1.5);p.end()
 
 
@@ -375,32 +375,32 @@ def style():
     c=COLORS
     return f"""
 QWidget#settingsPages, QWidget#settingsCanvas, QWidget#cardColumn {{ background: transparent; }}
-QWidget#rail {{ background: #17171c; border-right: 1px solid #302e39; }}
+QWidget#rail {{ background: {c['side']}; border-right: 1px solid {c['side_edge']}; }}
 QWidget#rail QWidget {{ background: transparent; }}
 QTabWidget#mainTabs::pane {{ border: none; }}
 QScrollArea#settingsPage, QScrollArea#settingsPage > QWidget {{ background: {c['background']}; }}
-QScrollArea#settingsSide {{ background: #17171c; border-right: 1px solid #302e39; }}
-QWidget#settingsSideInner {{ background: #17171c; }}
+QScrollArea#settingsSide {{ background: {c['side']}; border-right: 1px solid {c['side_edge']}; }}
+QWidget#settingsSideInner {{ background: {c['side']}; }}
 QWidget#settingsSideInner QWidget {{ background: transparent; }}
 QWidget#settingsSideInner QLineEdit {{ background: {c['field']}; padding: 7px 9px; border-radius: 8px; }}
-QLabel#pageTitle {{ color: #ffffff; font-size: 27px; font-weight: bold; }}
-QPlainTextEdit {{ background: #16161b; border: 1px solid #302e39; border-radius: 10px; }}
-QFrame#card {{ background: {c['surface']}; border: 1px solid #3a3743; border-radius: 12px; }}
+QLabel#pageTitle {{ color: {c['title']}; font-size: 27px; font-weight: bold; }}
+QPlainTextEdit {{ background: {c['chat']}; border: 1px solid {c['side_edge']}; border-radius: 10px; }}
+QFrame#card {{ background: {c['surface']}; border: 1px solid {c['edge']}; border-radius: 12px; }}
 QWidget#cardBody, QWidget#cardButtons {{ background: transparent; }}
-QFrame#card QLabel#sectionHeading {{ color: #efe6fb; background: transparent; border: none; border-bottom: 1px solid #3a3743; border-radius: 0; padding: 13px 14px; margin: 0; }}
+QFrame#card QLabel#sectionHeading {{ color: {c['heading']}; background: transparent; border: none; border-bottom: 1px solid {c['edge']}; border-radius: 0; padding: 13px 14px; margin: 0; }}
 QFrame#card QLabel#cardNote {{ color: {c['muted']}; }}
-QFrame#card QLineEdit, QFrame#card QComboBox, QFrame#card QSpinBox {{ background: #1c1c22; border-radius: 8px; padding: 8px 10px; }}
+QFrame#card QLineEdit, QFrame#card QComboBox, QFrame#card QSpinBox {{ background: {c['inset']}; border-radius: 8px; padding: 8px 10px; }}
 QFrame#card QPushButton {{ border-radius: 8px; padding: 8px 15px; }}
 QFrame#card QPushButton[chip="true"] {{ background: {c['selected']}; border-radius: 13px; padding: 4px 11px; }}
 QFrame#card QPushButton[chip="true"]:hover {{ border: 1px solid {c['accent']}; }}
-QWidget#fold {{ background: #1c1c22; border: 1px solid #3a3743; border-radius: 8px; }}
-QToolButton#foldHead {{ background: #1c1c22; color: {c['text']}; border: 1px solid #3a3743; border-radius: 8px; padding: 8px 10px; text-align: left; }}
+QWidget#fold {{ background: {c['inset']}; border: 1px solid {c['edge']}; border-radius: 8px; }}
+QToolButton#foldHead {{ background: {c['inset']}; color: {c['text']}; border: 1px solid {c['edge']}; border-radius: 8px; padding: 8px 10px; text-align: left; }}
 QToolButton#foldHead:hover, QToolButton#foldHead:focus {{ border: 1px solid {c['focus']}; }}
 QLabel#foldBody {{ color: {c['muted']}; padding: 10px 14px; }}
 QSlider {{ background: transparent; min-height: 26px; }}
 QSlider::groove:horizontal {{ height: 6px; background: {c['field']}; border-radius: 3px; }}
 QSlider::sub-page:horizontal {{ background: {c['focus']}; border-radius: 3px; }}
-QSlider::handle:horizontal {{ background: #ffffff; width: 18px; height: 18px; margin: -6px 0; border-radius: 9px; border: 1px solid {c['focus']}; }}
+QSlider::handle:horizontal {{ background: {c['knob']}; width: 18px; height: 18px; margin: -6px 0; border-radius: 9px; border: 1px solid {c['focus']}; }}
 QSlider::handle:horizontal:focus {{ border: 3px solid {c['accent']}; }}
 QWidget#chatTools {{ background: {c['button']}; border: 1px solid {c['border']}; border-radius: 9px; }}
 QWidget#chatTools QPushButton {{ background: transparent; border: none; padding: 4px 9px; }}

@@ -8,6 +8,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QCheckBox, QDialog, QFileDialo
     QTableWidget, QTableWidgetItem, QVBoxLayout)
 
 from .achievements import GOALS, KillReader, Progress, mission_event, tone
+from .theme import COLORS
 
 
 class Awards(QDialog):
@@ -23,7 +24,7 @@ class Awards(QDialog):
         self.resize(780,620)
         layout = QVBoxLayout(self)
         self.summary = QLabel()
-        self.summary.setStyleSheet('color: #cfb7ff; font-size: 18px; font-weight: bold')
+        self.summary.setProperty('ink','accent');self.summary.setStyleSheet('font-size: 18px; font-weight: bold')
         layout.addWidget(self.summary)
         self.table = QTableWidget(len(GOALS),4)
         self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
@@ -116,7 +117,7 @@ class Awards(QDialog):
                 cell = QTableWidgetItem(text)
                 if title in earned:
                     from PySide6.QtGui import QColor
-                    cell.setForeground(QColor('#cfb7ff'))
+                    cell.setForeground(QColor(COLORS['accent']))
                 self.table.setItem(i,j,cell)
 
     def setting(self,key,value):

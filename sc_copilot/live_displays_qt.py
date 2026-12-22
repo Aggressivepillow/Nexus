@@ -16,7 +16,7 @@ from .motion_qt import ticker
 from .paint_qt import (ACCENT,CENTER,LEFT,NO_BRUSH,NO_PEN,RIGHT,SEV_COLOR,Display,Stars,arc,bar,blend,card,color,draw_ship,halo,ship_path,text)
 from .situations import AUTO,PINS,ship_shape,tab as scene_tab
 from .live_displays import ACTIVITY_LABEL,Attitude,TABS,distance_text,eta_text,pct,perf_rows,quantum_phase,shield_faces,worst,SEVERITY
-from .theme import COLORS
+from .theme import SCREEN as COLORS      # a cockpit screen: dark in the light look too
 from .wheel_guard import ClickTabWidget
 
 FRAME_MS=Pacer.STEPS[0][0];STILL_MS=250   # Reduced motion: repaint only as often as telemetry frames arrive.
@@ -411,6 +411,7 @@ class ActivityBadge(QWidget):
         self.activity=activity;goal=QColor(ACCENT.get(activity,COLORS['muted']));self.color=blend(self.color,goal,0.15) if t else goal;self.t=t;self.update()
     def paintEvent(self,_):
         p=QPainter(self);p.setRenderHint(QPainter.RenderHint.Antialiasing);acc=self.color;box=QRectF(1,1,self.width()-2,self.height()-2)
+        p.setPen(NO_PEN);p.setBrush(QColor(COLORS['background']));p.drawRoundedRect(box,15,15)
         g=QLinearGradient(box.topLeft(),box.topRight());g.setColorAt(0,color(acc.name(),70));g.setColorAt(1,color(acc.name(),18));p.setBrush(g);p.setPen(QPen(color(acc.name(),170),1.2));p.drawRoundedRect(box,15,15)
         p.translate(3,-1);c=QPointF(17,17);t=self.t;a=self.activity;p.setPen(QPen(acc,2));p.setBrush(NO_BRUSH)
         if a=='quantum':

@@ -9,8 +9,9 @@ from PySide6.QtCore import QPointF,QRectF,Qt
 from PySide6.QtGui import QColor,QFont,QFontMetricsF,QLinearGradient,QPainter,QPainterPath,QPen,QPixmap,QPolygonF,QRadialGradient
 from PySide6.QtWidgets import QWidget
 from .motion import Glides,clamp,mix
-from .theme import COLORS
+from .theme import SCREEN as COLORS      # a cockpit screen: dark in the light look too
 
+# What happens has the same colour in every theme.
 SEV_COLOR={'ok':COLORS['ok'],'minor':COLORS['caution'],'serious':'#ffa36b','critical':COLORS['critical']}
 ACCENT={'offline':COLORS['muted'],'flight':'#8fc7ff','combat':'#ff7a7a','mining':'#ffc46b','salvage':'#9be29b',
         'scanning':'#7fe3e0','refuel':'#c6b1e4','quantum':'#b59bff','on_foot':'#9fd5ad','eva':'#9fd5ad',
@@ -69,13 +70,13 @@ def text(p,rect,value,size,col=None,align=CENTER,bold=False):
     p.setFont(f);p.setPen(QColor(col or COLORS['text']));p.drawText(rect,int(align),value)
 
 
-def bar(p,rect,fraction,col,label=None):
+def bar(p,rect,fraction,col,label=None,track='#17171d'):
     """Rounded gauge. The label sits on the track and turns dark where the fill covers it, so it stays readable."""
-    r=rect.height()/2;p.setPen(NO_PEN);p.setBrush(QColor('#17171d'));p.drawRoundedRect(rect,r,r)
+    r=rect.height()/2;p.setPen(NO_PEN);p.setBrush(QColor(track));p.drawRoundedRect(rect,r,r)
     fill=QPainterPath()
     if fraction is not None and fraction>0:
-        track=QPainterPath();track.addRoundedRect(rect,r,r);part=QPainterPath();part.addRect(QRectF(rect.x(),rect.y(),rect.width()*clamp(fraction),rect.height()))
-        fill=track.intersected(part);g=QLinearGradient(rect.topLeft(),rect.bottomLeft());g.setColorAt(0,QColor(col).lighter(112));g.setColorAt(1,QColor(col).darker(122))
+        shape=QPainterPath();shape.addRoundedRect(rect,r,r);part=QPainterPath();part.addRect(QRectF(rect.x(),rect.y(),rect.width()*clamp(fraction),rect.height()))
+        fill=shape.intersected(part);g=QLinearGradient(rect.topLeft(),rect.bottomLeft());g.setColorAt(0,QColor(col).lighter(112));g.setColorAt(1,QColor(col).darker(122))
         p.setBrush(g);p.drawPath(fill)
     if label:
         size=rect.height()*0.68;text(p,rect,label,size,COLORS['text'],bold=True)

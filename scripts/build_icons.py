@@ -8,7 +8,9 @@ import tempfile
 from pathlib import Path
 
 INK={'check':'#201a2b','down':'#c9c2d6','up':'#c9c2d6'}
+INK.update({'check-light':'#ffffff','down-light':'#4a4458','up-light':'#4a4458'})      # for the light look
 LINES={'check':((12,25),(21,34),(37,15)),'down':((13,19),(24,30),(35,19)),'up':((13,30),(24,19),(35,30))}
+LINES.update({name+'-light':points for name,points in LINES.items()})
 
 
 def draw(folder):
@@ -16,7 +18,7 @@ def draw(folder):
     from PySide6.QtGui import QColor,QImage,QPainter,QPen
     for name,points in LINES.items():
         image=QImage(48,48,QImage.Format.Format_ARGB32);image.fill(0);p=QPainter(image);p.setRenderHint(QPainter.RenderHint.Antialiasing)
-        p.setPen(QPen(QColor(INK[name]),6 if name=='check' else 5,Qt.PenStyle.SolidLine,Qt.PenCapStyle.RoundCap,Qt.PenJoinStyle.RoundJoin))
+        p.setPen(QPen(QColor(INK[name]),6 if name.startswith('check') else 5,Qt.PenStyle.SolidLine,Qt.PenCapStyle.RoundCap,Qt.PenJoinStyle.RoundJoin))
         p.drawPolyline([QPointF(*xy) for xy in points]);p.end();image.save(str(folder/(name+'.png')))
 
 
