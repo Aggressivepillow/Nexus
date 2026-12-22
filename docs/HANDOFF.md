@@ -5,13 +5,18 @@ conversations. [`CLAUDE.md`](../CLAUDE.md) holds the rules; this file holds the 
 
 ## Where things stand
 
-- **0.9.16** (PRs #84 and #85; owner request: the hull warning sounded flat). Each spoken line has a mood
+- **0.9.17** is the build with PRs #84 to #86 and #88 to #93, merged together and tested as one. The owner approved merging finished work once
+  every check passes (2026-12-22); big changes in direction still need a question first.
+- **One session plan (F040 to F042, F044; branch claude/run-plan, version set by the next release).** `run_plan.py`: `/run-plan` and "plan my next two hours"
+  (`work_ask.parse` adds `plan`, then `run_plan.session`) search one route over entered contracts, saved trade runs and refuel stops, with
+  shared cargo, budget, time and a 20% fuel reserve. Unmeasured legs are jump counts from names (8 min, 10% each) and are
+  marked as guessed. Open: live check of travel times and fuel per jump against a real session; tests use fixtures only.
 - **How to fight one ship** (branch claude/enemy-ship-tips, F027, no version bump, ships with the next build). `fight_ask.py` answers
   "how do I fight a Gladius?" from two saved ship records (the enemy's, and the player's: named, else telemetry, else the profile ship,
   else the median single-seat fighter), through `copilot_voice.route` like the other `*_ask` modules. `parse` is pure and can't tell a
   ship from "a cold", so `reply` returns None when no ship is named and the question goes on as usual. `odds` is guns times staying power
   on both sides; its limits (`EDGE`, `EVEN`, `AVOID`) are a judgement, not measured. Tried on the live Wiki records (4.10.3), not in a fight.
-- **0.9.16** (branch claude/voice-emotion, owner request: the hull warning sounded flat). Each spoken line has a mood
+- **0.9.16** (PRs #84 and #85; built but not sent, because it told jokes in the emergency voice; owner request: the hull warning sounded flat). Each spoken line has a mood
   (`voice_mood.py`, `Window.speak(mood=)`); `kokoro_mood.py` adds pitch and effort inputs to the Kokoro ONNX in memory.
   Warnings (not jokes or the lines after a death: owner found them over the top) play from `voice_clips.zip` (`voice_clips.py`, recorded by `scripts/record_voice_clips.py`); the
   owner picked this "new voice" from samples and kept the everyday voice (a closer blend sounded like yelling).
@@ -43,8 +48,6 @@ conversations. [`CLAUDE.md`](../CLAUDE.md) holds the rules; this file holds the 
   breathable" alert (opt-in) also fires while seated in a sealed cockpit. Also fixed: `anticipation.arrival` read
   `quantum_spooled` as "a jump is spooling", but the SDK says it means the master mode has finished switching, so "gear is still down" could come
   on any landing. It now needs quantum state `aligning`.
-  says the state and offers the change, and only "yes" sends it. Filled-in false and zero readings sit under the separate `ship_state` key so alerts and
-  displays are unchanged. Tested with synthetic frames in the official format; not yet with the live game or a microphone.
 - **Safe file saving finished** (branch claude/safe-settings-files, no version bump). Key bindings, sticks, pronunciations, patch day,
   sync presets and StarStrings now save through `safe_store.write`. A store that changes one entry must read with a function that
   raises when the file is in use (`safe_store.read`, each module's `read_state`); `load_state` hides that and is for display only. The
@@ -405,3 +408,6 @@ with `GGML_VK_VISIBLE_DEVICES`. Settings > Hardware has the "AI on its own GPU" 
 | 88 | Left-out "no" and zero readings (air, fuel, boost, speed, vitals, lights, weapons) read as such when their block arrived |
 | 91 | Safe saving for key bindings, sticks, pronunciations, patch day, sync presets and StarStrings settings |
 | 93 | How to fight one ship, from its record and the ship being flown |
+| 89 | One session plan: contracts, trade runs, travel time and refuel stops |
+| 86 | Stealth power says to switch stealth mode by hand when the ship lists no action |
+| 90 | Where to buy gear, and questions about organizations |

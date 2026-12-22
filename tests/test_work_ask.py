@@ -23,9 +23,12 @@ class ParseTests(unittest.TestCase):
     def test_questions(self):
         for text,minutes,trade in (('should I run missions or trade?',None,True),('Nexus, what pays best for the next hour?',60,True),
                                    ('is hauling or bounties better',None,True),('what is the best way to make money in 90 minutes',90,True),
-                                   ('which contract pays the most',None,False),('what are my best paying missions',None,False),
-                                   ('plan my next two hours',120,True),('plan my evening',None,True)):
+                                   ('which contract pays the most',None,False),('what are my best paying missions',None,False)):
             with self.subTest(text=text):self.assertEqual(parse(text),{'minutes':minutes,'trade':trade})
+
+    def test_plan_questions(self):
+        for text,minutes in (('plan my next two hours',120),('plan my evening',None)):
+            with self.subTest(text=text):self.assertEqual(parse(text),{'minutes':minutes,'trade':True,'plan':True,'scu':None,'contracts':True})
 
     def test_other_questions(self):
         for text in ('what should I do next','best run from here with 96 SCU','which ship makes the most money','plan my route','find me a mission',

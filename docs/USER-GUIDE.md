@@ -957,6 +957,32 @@ For a trip, ask **where can I refuel between Hurston and microTech** or **any ga
 names stops around both ends, and the jump gateway station when the trip crosses systems. `/route Lorville | Orison`
 lists the same stops. When fuel is low, Nexus's own heads-up now names stops near you.
 
+## One plan for contracts, trade runs and refuel stops
+
+Ask **plan my next two hours**, **plan my evening** or **plan a cargo run with refuel stops**, typed or by voice. The plan
+starts where telemetry says you are and uses your ship's cargo space, balance and quantum fuel. It picks trade runs from the
+saved UEX prices, adds a refuel stop only when you would drop under the 20% reserve, and fills the rest of the time with the
+contract that paid you best per hour before. "Plan my evening" plans two hours. Nexus does not know where a past contract
+was, so contracts come after the trade runs and use the time you usually track for them.
+
+To plan contracts you have open, give their places and pay:
+
+```
+/run-plan 120 | Lorville | 96 | 200000 | 72 | Boxes @ Lorville > Area18, 45000, 10, 16; Bounty @ Everus Harbor, 30000, 20
+```
+
+The fields are minutes, start, cargo SCU, budget, quantum fuel, and up to four contracts separated by `;` (or `none`). A
+contract is `Name @ Place, pay, work minutes`, or `Name @ Pickup > Dropoff, pay, work minutes, SCU` with an optional deadline
+in minutes from now. Pay is what you keep after entry costs. Two optional last fields set fuel and minutes per jump.
+
+- Your `/fuel-edge-set` legs and `/leg-set` times come first, then learned trips and ship estimates. Anything else is
+  counted in jumps from location names (10% fuel and 8 minutes each unless you say otherwise) and marked as guessed.
+- Fuel is in percent and saved legs are read the same way. If you save legs in another unit, give fuel and tank size in that
+  unit, for example `127/200`. The spoken plan always reads saved legs as percent.
+- Contracts and trade cargo share the hold. One trade cargo is carried at a time and contract pay is not spent on cargo.
+- Loading takes 5 minutes per stop and refueling 5 minutes unless you saved a time with `/refuel-set`. Fuel and repair costs
+  and the trip back are not included. Not tested in the live game; check prices, stock and fuel before you go.
+
 ## Missions or trade: what pays you best
 
 Ask **should I run missions or trade?**, **what pays best for the next hour?** or **which contract pays the most**, typed
