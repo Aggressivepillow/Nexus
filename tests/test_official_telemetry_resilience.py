@@ -65,6 +65,21 @@ class ResilienceTests(unittest.TestCase):
         self.assertGreaterEqual(len(self.calls),2)
         self.assertGreaterEqual(statuses.count('Connected to game telemetry; waiting for frames.'),2)
 
+    def test_an_unreadable_frame_reconnects_instead_of_ending_telemetry(self):
+        def stream(context,n):
+            yield self.frame(n,ship='RSI_Aurora_MR')
+            while context.is_active(): time.sleep(.05)
+        from unittest.mock import patch
+        real=official.Forwarder.handle; tries=[]
+        def handle(self,frame):
+            tries.append(1)
+            if len(tries)==1: raise ValueError('odd frame')
+            return real(self,frame)
+        with patch.object(official.Forwarder,'handle',handle):
+            result,statuses,_=self.run_monitor(self.serve(stream),lambda:len(tries)>=2)
+        self.assertEqual(result,'Telemetry stopped.'); self.assertEqual(len(self.calls),2)
+        self.assertTrue(any('unreadable frame: ValueError' in s for s in statuses),statuses)
+
     def test_login_throttling_is_retried_not_terminal(self):
         import grpc
         def stream(context,n):

@@ -12,7 +12,7 @@ class Book:
         if self.full:raise ValueError('full')
         self.added.append((seconds,text,kind))
         return type('Reminder',(),{'id':len(self.added)})()
-    def cancel(self,ident):self.cancelled.append(ident);return True
+    def cancel(self,ident,due=None):self.cancelled.append(ident);return True
 
 
 class MiningTests(unittest.TestCase):

@@ -195,5 +195,5 @@ def command(kb,verb,args,now=None):
             if not changed:raise ValueError('That player is not signed up.')
             return sheet(db,ident)
         db.execute('DELETE FROM org_op_players WHERE op=?',(ident,));db.execute('DELETE FROM org_ops WHERE id=?',(ident,))
-    if row[4]:reminders().cancel(row[4])
+    if row[4]:reminders().cancel(row[4],due=row[2]-LEAD)
     return f'Removed {row[1]}.'

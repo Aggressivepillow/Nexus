@@ -5,6 +5,13 @@ conversations. [`CLAUDE.md`](../CLAUDE.md) holds the rules; this file holds the 
 
 ## Where things stand
 
+- **Security and reliability review** (branch claude/security-reliability, no version bump, ships with the next build). Fixed:
+  damaged or locked files overwritten with defaults, reminders lost on a failed save, a removed operation or refinery job
+  cancelling another reminder, telemetry ending silently after 4 hours or one bad frame, "Confirmation received." when nothing
+  was waiting, silent start-up and uncaught errors, and two copies running at once (`nexus.lock`). New JSON stores should use
+  `safe_store.write`; single settings changes use `settings.update`, never load then save. Not yet converted: keybinds, sticks,
+  pronunciations, patch day, sync settings and StarStrings. Tested on Linux and CI only, not on the owner's PC. It does not
+  replace the independent review a public release needs. The 15 s confirmation window includes Nexus speaking the prompt.
 - **0.9.13** (branch claude/copilot-jobs): voice training, vocabulary and corrections, the crew briefing and the scheduled price,
   trade, patch and app-update checks work while co-pilot mode waits for speech. `idle_for_checks` (not during a fight),
   `hold_listening` pauses listening while a voice dialog is open. `idle_for_maintenance` still guards queued knowledge updates and
@@ -20,7 +27,7 @@ conversations. [`CLAUDE.md`](../CLAUDE.md) holds the rules; this file holds the 
 - 0.9.10 (PR #74): `terrain_watch.py` speaks "Pull up" and the ship's proximity light four times a
   second whenever telemetry runs (`Window.terrain_tick`); before, "Pull up" needed the Flight warnings window and proximity was
   only drawn. Thresholds and when the proximity light turns on are unverified in flight. No telemetry field locates walls.
-- `main` has every pull request through #76 (**0.9.12**, merged 2026-12-21). 0.9.9 (PR #73) fixes the
+- `main` has every pull request through #77 (**0.9.13**, merged 2026-12-21). 0.9.9 (PR #73) fixes the
   owner's in-game reports on 0.9.6: `voice_request.wanted` accepts "what's", "tell me about", "lore on" (only "what is" counted
   before, so the question was dropped silently); every drop keeps its reason in the listening line (`voice_note`) and pauses say
   why (`show_not_listening`); the learned background carries over quiet cycles; `kokoro_g2p.Sound` says unknown words instead of
@@ -315,5 +322,6 @@ with `GGML_VK_VISIBLE_DEVICES`. Settings > Hardware has the "AI on its own GPU" 
 | 74 | 0.9.10 automatic pull-up and proximity warnings; landing gear and flight warning results recorded |
 | 75 | 0.9.11 combat callouts on by default, power advice, downed/death/respawn lines |
 | 76 | 0.9.12 combat coach: dogfighting tips and basics for a new pilot |
-| Pending | 0.9.13 voice training, vocabulary and scheduled checks work in co-pilot mode |
-| Pending | 0.9.14 displays that follow the situation, with fades, pinned views and reduced motion |
+| 77 | 0.9.13 voice training, vocabulary and scheduled checks work in co-pilot mode |
+| 78 | Security and reliability review: safe file saving, single instance, visible errors, telemetry recovery |
+| 79 | 0.9.14 displays that follow the situation, with fades, pinned views and reduced motion |

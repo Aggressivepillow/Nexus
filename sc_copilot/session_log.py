@@ -21,7 +21,6 @@ progress; last_night gives the summary of the most recent finished night once (s
 """
 import json
 import math
-import os
 import re
 import threading
 import time
@@ -400,11 +399,10 @@ def shown(path=None):
 
 def save(sessions,path=None,night=None):
     """Write the log. night: the last night summarised; None keeps the one already saved."""
-    path=Path(path or log_path());path.parent.mkdir(parents=True,exist_ok=True)
+    from .safe_store import write
+    path=Path(path or log_path())
     night=shown(path) if night is None else night
-    temp=path.with_suffix('.tmp')
-    temp.write_text(json.dumps({'format':FORMAT,'shown':night,'sessions':[s.to_dict() for s in sessions[-MAX_SESSIONS:]]},indent=1),encoding='utf-8')
-    os.replace(temp,path)
+    write(path,json.dumps({'format':FORMAT,'shown':night,'sessions':[s.to_dict() for s in sessions[-MAX_SESSIONS:]]},indent=1),format=FORMAT,limit=MAX_FILE)
 
 
 def mark_shown(key,*,private=False,path=None):
