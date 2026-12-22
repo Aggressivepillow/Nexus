@@ -148,7 +148,7 @@ class Life:
 class Speaker:
     """Which callout to say now: the most serious fresh one, spaced out, and never late."""
     GAP=4            # seconds between ordinary callouts; critical ones do not wait
-    def __init__(self):self.waiting=[];self.last=None
+    def __init__(self):self.waiting=[];self.last=None;self.level=INFO      # level: of the callout next() gave last
     def add(self,notices,now):
         self.waiting+=[(level,message,now) for level,message in notices if level>=URGENT]
     def next(self,now,*,talking=False):
@@ -157,7 +157,7 @@ class Speaker:
         best=max(self.waiting,key=lambda w:w[0])
         if best[0]<CRITICAL and (talking or self.last is not None and 0<=now-self.last<self.GAP):return None
         self.waiting=[w for w in self.waiting if w is not best and w[0]>=CRITICAL] if best[0]>=CRITICAL else [w for w in self.waiting if w is not best]
-        self.last=now
+        self.last=now;self.level=best[0]
         return best[1]
 
 

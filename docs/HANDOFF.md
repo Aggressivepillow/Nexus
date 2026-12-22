@@ -5,6 +5,11 @@ conversations. [`CLAUDE.md`](../CLAUDE.md) holds the rules; this file holds the 
 
 ## Where things stand
 
+- **0.9.16** (branch claude/voice-emotion, owner request: the hull warning sounded flat). Each spoken line has a mood
+  (`voice_mood.py`, `Window.speak(mood=)`); `kokoro_mood.py` adds pitch and effort inputs to the Kokoro ONNX in memory.
+  Warnings and jokes play from `voice_clips.zip` (`voice_clips.py`, recorded by `scripts/record_voice_clips.py`); the
+  owner picked this "new voice" from samples. Open: a live voice closer to it (send a sample before changing the default).
+  Not yet heard on the owner's PC or in game.
 - **0.9.15** (branch claude/ollama-notice). `stop_talking.py`: while Nexus speaks in always-listening co-pilot mode, a second microphone stream
   looks only for "stop talking" and similar (`Window.stop_tick`, setting `voice_stop`); it calls `interrupt_voice_reply`, so later warnings and a pending
   action are untouched. It shares the Whisper model through `Transcriber.lock`. `ollama_watch.py`: banner, one spoken line and a **Start Ollama** button when
@@ -362,4 +367,5 @@ with `GGML_VK_VISIBLE_DEVICES`. Settings > Hardware has the "AI on its own GPU" 
 | 80 | Stealth and signature answers from ship records and live power states |
 | 81 | Answer check: 43 common questions with known good answers, and fixes for the wrong ones |
 | 82 | 0.9.15 "stop talking" while Nexus speaks, and a notice with a start button when Ollama is off |
+| next | 0.9.16 urgent, calm and light delivery, with recorded acted warnings and jokes |
 | 83 | Ship-state questions answered from live telemetry; a question can never set off an action |
