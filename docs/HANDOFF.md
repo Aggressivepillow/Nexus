@@ -17,6 +17,13 @@ conversations. [`CLAUDE.md`](../CLAUDE.md) holds the rules; this file holds the 
   them with Windows Raw Input (`RIDEV_INPUTSINK`, one thread, message-only window), so the game keeps every press; mouse buttons 3 to 5 are polled every 15 ms. `buttons_qt.py` has the
   picker rows in Settings > Listening > Talk and stop keys. Settings `talk_button`, `silence_button`. In co-pilot mode a talk press during play is handled like always listening
   (no `tray_voice` needed). Open: only the start, device list and stop were run on Windows (CI, no stick attached); decoding real stick reports and use beside the game are not tested.
+- **Understanding new wordings (owner request 2026-12-22, branch claude/understand-you, no version bump).** `understand.py`: `follow_up` swaps the ship, place or size
+  in the last question without a model; `resolve` asks the local model to name one read-only entry of `USES`, checks every detail against the player's own words and returns a
+  fixed question, which goes through the ordinary helpers. It cannot reach a game action, a deal or a setting. `only=` limits the entries (for crew members). On by default:
+  Settings > Memory > Understand new wordings. With open listening, `maybe` lets a sentence through to the model only when it asks for something and is about flying, and nothing is said
+  unless the model takes it for a fixed question (`Window.work_out_voice`). `copilot_voice.SEEKS`: "almost out of gas, anywhere to top up?" is no longer answered with the fuel gauge.
+  Check answers has a third part for this (`SAYINGS`). Measured with qwen2.5:14b on a CPU in the build container: the model's own choice was right for 22 of 24 new wordings, and 26 of
+  26 ordinary questions were left alone. The wording list was also used to write the prompt, so expect less on new sentences. Not tried on the owner's PC, by microphone or in the game.
 - **Settings restyle (owner request 2026-12-22, branch claude/settings-restyle, no version bump).** The owner wants the interface to look more like Wingman AI
   V3. Settings is now a side menu with search, one subject per page and cards (`settings_qt.py`); original design in Nexus's own colours, nothing taken from
   Wingman. The old General page became Character, Memory and Display, and Voice became Voice, Listening and Alerts. The readout tiles fold away on that tab (`Window.fold_glance`).

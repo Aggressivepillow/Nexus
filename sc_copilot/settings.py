@@ -17,6 +17,8 @@ DEFAULTS['proactive_level']='normal'
 DEFAULTS['combat_callouts']=True
 # Owner request 2026-12-21: dogfighting tips for a new pilot (combat_coach.py), with their own switch.
 DEFAULTS['combat_coach']=True
+# Owner request 2026-12-22: the local model works out new wordings and picks one of Nexus's own answers (understand.py).
+DEFAULTS['understand']=True
 # Owner request 2026-12-22: Nexus comments on what happens (reactions.py).
 DEFAULTS['reactions']=True
 # Live Game.log reading (game_log.py), kill counting included. On by default by owner decision 2026-12-22, knowing CIG has not approved it.

@@ -101,6 +101,7 @@ What you can say or type:
 - **Voice reminders**: "remind me in 20 minutes to check my refinery", "remind me to sell cargo in an hour and a half", "remind me at 9:30 pm to log off". See [Voice reminders](#voice-reminders).
 - **Rumor mode**: "tell me a rumor about Aberdeen" (or "any rumors" to use your current location from telemetry), and "rumor mode on" / "rumor mode off" to switch Explore framing for AI answers. Rumors are leads from imported location records, never invented discoveries.
 - **Session recap**: "session recap", "debrief me" or "what did I earn today". Spoken, it gives time played, aUEC earned and spent, contracts finished, then the one-sentence combat and travel debrief; typed, the full session summary plus the monitoring debrief with combat and travel lines. See [Session log and earnings](#session-log-and-earnings).
+- **In your own words**: "I'm almost out of gas, anywhere to top up by Crusader?" works like "where can I refuel near Crusader". See [In your own words](#in-your-own-words).
 - Anything else goes to the advisors and the local AI as before. Settings > Memory > **Allow up to 3 read-only advisors** lets the AI call advisors (ships, loadouts, navigation and others) for a question; it stays off when an observed game build is in context, because advisor data isn't version-matched.
 
 **Situation awareness.** Every AI answer, typed or spoken, also gets one short line about where you are right now, without you mentioning it: ship and shields, hull and fuel, location and jurisdiction, CrimeStat, quantum travel, the tracked contract with time left, balance, lit warning lights and the ships saved in your hangar. Urgent items (fuel, hull or shields below your HUD limits, CrimeStat, a contract with 10 minutes or less, warning lights) are added as a "Heads-up" at the end of the answer if the AI didn't already mention them. In the Light profile this line is kept to about 360 characters so it fits the small model's budget. It uses only telemetry and records already on this PC.
@@ -245,6 +246,24 @@ starting "Self-test:". A result you recorded yourself is never changed. The repo
 rules: no passphrase, tokens, paths, emails, user name, chat history or audio. Tested with fake Ollama, game and
 speech engines; not yet run on your PC.
 
+## In your own words
+
+When none of Nexus's fixed wordings fit, your local AI model works out which of Nexus's own lookups you mean: refueling, repair,
+clinics, trade runs, contracts, fighting or escaping a ship, best parts and guns, prices, insurance claims, your ship's state and
+a few more. Nexus shows it as `Understood as: where can I refuel near Crusader`, then answers from its records as usual.
+
+- **Follow-ups.** For two minutes after a question, "and what about the Taurus?", "and near Crusader?" or "and size 2?" repeats
+  that question with the new ship, place or size. That needs no AI model. "Is there a hospital there too?" also works, with the model.
+- **What it can't do.** It only picks questions. It never sends a game action, saves a deal or changes a setting, and it only uses
+  names and numbers you said. If the model isn't sure, your question is answered the way it was before.
+- **Always listening.** Without the name "Nexus", a sentence such as "my hull is chewed up, who can patch my ship up?" reaches the model only
+  when it asks for something and mentions flying (a ship, a place, fuel, cargo and so on). If the model doesn't take it for one of
+  Nexus's questions, Nexus stays silent. Start with "Nexus, ..." for anything it lets pass.
+- **Speed.** Warnings, callouts, commands and the fixed wordings never wait for it. A question in a new wording takes one
+  extra short model call, and so do some ordinary questions.
+- **Privacy.** The last question and the start of its answer stay in memory only. Private mode keeps none.
+- **Turn it off** in Settings > Memory > **Understand new wordings**. Follow-ups that need no model keep working.
+
 ## Check answers
 
 **Diagnostics > Check answers** asks Nexus 50 common questions with known good answers (starter ships, ship facts, prices,
@@ -256,6 +275,8 @@ best parts, missions or trade, refuel and clinic stops, shops, organizations, ev
    depending on the model. A reply is wrong when the known good answer is missing, it opens with filler, it says "the game",
    it uses a stock phrase ("Smooth sailing, Captain"), it talks about its own records, or it names a ship that was not in its
    records. **Look** means it has a number the check could not find in the records.
+3. **New wordings.** Your model gets 13 questions and follow-ups no fixed wording knows ("how am I doing on juice"), and must take each for the
+   right one. Skipped when the model answered nothing in part 2.
 
 Press the button again to stop. The questions use your settings with private mode on: your chat history is not read, nothing
 is added to it, and no game action is sent. The report is saved as `reports/Nexus-answer-check-<date>-<time>.json` in the
