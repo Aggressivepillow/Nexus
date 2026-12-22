@@ -119,7 +119,7 @@ class DesktopCoachTests(unittest.TestCase):
                         with patch.object(w.live_state,'snapshot',return_value=('ok',frame(True,**state),True)),patch.object(desktop.time,'monotonic',return_value=clock[0]):w.terrain_tick()
                 with patch.object(w,'speak') as speak:
                     w.combat_speaker.add(((2,'Shields 50 percent.'),),clock[0]);tick(1,speed_raw=10)
-                    speak.assert_called_once_with('Shields 50 percent.');tick(2,speed_raw=10);speak.assert_called_once()
+                    speak.assert_called_once_with('Shields 50 percent.',mood='alert');tick(2,speed_raw=10);speak.assert_called_once()
                     tick(4,speed_raw=10);speak.assert_called_with(long('slow'));self.assertIn('Combat coach: ',w.output.toPlainText())
                     self.assertIn('off',w.tip_command('turn off the combat coach'));self.assertFalse(w.combat_coach.isChecked())
                     self.assertTrue(w.combat_alerts.isChecked());self.assertFalse(desktop.load(w.settings_path)['combat_coach'])

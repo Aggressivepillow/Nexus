@@ -65,7 +65,7 @@ class EffectTests(unittest.TestCase):
 
 
 class FakeEngine:
-    def synth(self,text,speed=1.0,voice=None):
+    def synth(self,text,speed=1.0,voice=None,mood=None,strength=1.0):
         import numpy as np
         return (0.2*np.sin(np.arange(4800)/4)).astype(np.float32)
 

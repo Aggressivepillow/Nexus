@@ -25,3 +25,4 @@ claim_timers.json
 .coverage
 .coverage.*
 htmlcov/
+!sc_copilot/voice_clips.zip
