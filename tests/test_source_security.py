@@ -25,6 +25,16 @@ class SourceSecurityTests(unittest.TestCase):
         source='import socket as net\nimport grpc\nnet.create_connection(("127.0.0.1",2942))\nnet.socket()\ngrpc.insecure_channel("127.0.0.1:2942")\n'
         self.assertEqual([line for line,_ in findings(source)],[3,4,5])
 
+    def test_sign_in_listener_exception_is_narrow(self):
+        ok="from http.server import ThreadingHTTPServer\nLOOPBACK='127.0.0.1'\nclass L(ThreadingHTTPServer):pass\nL((LOOPBACK,0),None)\n"
+        module='sc_copilot/chatgpt_signin.py'
+        self.assertEqual(findings(ok,module),[])
+        self.assertEqual([l for l,_ in findings(ok,'sc_copilot/other.py')],[3])
+        self.assertEqual([l for l,_ in findings(ok.replace('127.0.0.1','0.0.0.0'),module)],[4])
+        self.assertEqual([l for l,_ in findings(ok.replace('L((LOOPBACK',"L((''"),module)],[4])
+        self.assertEqual([l for l,_ in findings(ok+"LOOPBACK=''\n",module)],[4])
+        self.assertEqual([l for l,_ in findings(ok+'ThreadingHTTPServer((LOOPBACK,0),None)\n',module)],[5])
+
     def test_official_telemetry_exception_is_narrow(self):
         ok='import grpc\nTARGET=\'127.0.0.1:2942\'\ngrpc.insecure_channel(TARGET)\n'
         module='sc_copilot/official_telemetry.py'

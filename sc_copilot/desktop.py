@@ -535,7 +535,7 @@ class Window(QWidget):
                 ('Listening','Your microphone, and when Nexus listens to you.'),
                 ('Alerts','What Nexus says on its own, and what it may do in the game when you ask.'),
                 ('Memory','What Nexus keeps between sessions. All of it stays on this PC.'),
-                ('Local AI','The language model that writes answers on this PC.'),
+                ('Local AI','The language model that writes answers on this PC, and ChatGPT if you want it.'),
                 ('Hardware','Which graphics card, memory and processor the AI may use.'),
                 ('Display','Text size.'),
                 ('Commands','Your own list of keys for voice phrases. For practice only: nothing is sent to the game.'),
@@ -737,6 +737,8 @@ class Window(QWidget):
         self.performance.currentTextChanged.connect(self.update_inference_budget)
         self.update_inference_budget()
         form.addRow(WrappedNote('Save applies to conversation and voice questions. Lower ceilings may omit evidence; diagnostics and structured drafts use their standard test/task budgets. Managed and adaptive policies can reduce these limits further.'))
+        from .chatgpt_qt import PlanControls
+        self.chatgpt=PlanControls(self,ai_form,DATA);cl.addWidget(self.chatgpt.line)
         form=hardware_form
         form.addRow(heading('Workload and memory'))
         from .model_policy import DEFAULTS as policy_defaults
@@ -865,7 +867,7 @@ class Window(QWidget):
         self.inference_tracking=QCheckBox('Track final AI request timings (session only, no prompt or reply text)')
         self.inference_tracking.setEnabled(not self.private_conversation.isChecked())
         self.inference_tracking.toggled.connect(self.inference_session.configure)
-        self.private_conversation.toggled.connect(self.update_inference_privacy)
+        self.private_conversation.toggled.connect(self.update_inference_privacy);self.private_conversation.toggled.connect(self.chatgpt.private_changed)
         self.private_conversation.toggled.connect(lambda enabled: self.session_memory.forget() if enabled else None)
         self.reputation.private=self.session_memory.lasting.private=self.private_conversation.isChecked()
         self.private_conversation.toggled.connect(lambda enabled: setattr(self.session_memory.lasting,'private',bool(enabled)))
@@ -4277,7 +4279,7 @@ class Window(QWidget):
         monitor=self.resource_monitor if self.resource_monitor_enabled.isChecked() else None
         private=self.private_conversation.isChecked()
         timings=None if private else self.inference_session
-        notes=self.session_notes(text);crew_args=self.crew.args(who)
+        notes=self.session_notes(text);crew_args=self.crew.args(who);cloud=self.chatgpt.plan.for_question(private=private,spoken=True,control=control)
         picked=[];metrics=[]
         import threading
         cancel=threading.Event();self.voice_cancel=cancel
@@ -4294,11 +4296,12 @@ class Window(QWidget):
             if action is not None:picked.append(action);return ''
             anchor=reference(self.kb,previous[0],text) if origin=='followup' and previous and 0<=time.monotonic()-previous[1]<=60 and not private and profile.get('private')!='on' else None
             return answer(text,self.kb,provider,context,**aware,resource_monitor=monitor,voice_followup=origin=='followup',voice_reference=anchor,inference_session=timings,
-                          cancel=cancel,spoken=True,on_text=lambda delta:feed.text.emit(delta,token),on_metrics=metrics.append,session_notes=notes,**crew_args)
+                          cancel=cancel,spoken=True,on_text=lambda delta:feed.text.emit(delta,token),on_metrics=metrics.append,session_notes=notes,cloud=cloud,**crew_args)
         generation=self.followup_generation
         def reply(value):
             from .voice_review import reply_for_speech
             if self.voice_cancel is cancel:self.voice_cancel=None
+            self.chatgpt.show()
             if picked:
                 with self.crew.floor(who):value=self.propose_chat_action(picked[0],'model')
             elif who is not None:value=self.crew.finish(who,value)
@@ -4475,8 +4478,8 @@ class Window(QWidget):
         change=self.ollama_watch.tick(time.monotonic(),wanted)
         if change=='off':
             found=app_path() is not None
-            self.ollama_note.setText(MESSAGE+('' if found else MISSING));self.ollama_start.setText('Start Ollama');self.ollama_start.setEnabled(True)
-            self.ollama_start.setVisible(found);self.ollama_banner.setVisible(True);self.output.appendPlainText(self.ollama_note.text());self.ollama_unsaid=True
+            self.ollama_note.setText((MESSAGE if not self.chatgpt.plan.ready else MESSAGE.replace('but open questions do not','and ChatGPT answers open questions, but Nexus understands fewer wordings'))+('' if found else MISSING));self.ollama_start.setText('Start Ollama');self.ollama_start.setEnabled(True)
+            self.ollama_start.setVisible(found);self.ollama_banner.setVisible(True);self.output.appendPlainText(self.ollama_note.text());self.ollama_unsaid=not self.chatgpt.plan.ready
         elif change=='on':
             self.ollama_banner.setVisible(False);self.ollama_unsaid=False
             if wanted:self.output.appendPlainText('The local AI is answering again.');self.warm_model()
@@ -5010,7 +5013,7 @@ class Window(QWidget):
         model=self.model.text().strip(); context=self.current_context();aware=self.situation_args()
         monitor=self.resource_monitor if self.resource_monitor_enabled.isChecked() else None
         timings=None if self.private_conversation.isChecked() else self.inference_session
-        notes=self.session_notes(q);crew_args=self.crew.args(who)
+        notes=self.session_notes(q);crew_args=self.crew.args(who);cloud=self.chatgpt.plan.for_question(private=self.private_conversation.isChecked(),control=control)
         from threading import Event
         cancel=Event()
         self.generation_chars=0
@@ -5026,13 +5029,13 @@ class Window(QWidget):
             provider=Ollama(model,profile.get('performance','light'))
             action=self.model_action(q,provider,profile) if not control else None
             if action is not None:picked.append(action);return ''
-            return answer(q,self.kb,provider,context,**aware,resource_monitor=monitor,inference_session=timings,cancel=cancel,progress=progress,session_notes=notes,**crew_args,
+            return answer(q,self.kb,provider,context,**aware,resource_monitor=monitor,inference_session=timings,cancel=cancel,progress=progress,session_notes=notes,cloud=cloud,**crew_args,
                           on_text=None if control else lambda delta:feed.text.emit(delta,live))
         def finished(text):
             self.generation_timer.stop()
             self.generation_cancel=None
             self.cancel_generation_button.setEnabled(False)
-            self.generation_progress.clear()
+            self.generation_progress.clear();self.chatgpt.show()
             if self.live_token==live:self.live_token-=1;self.output.endLive()
             # Finishing the stream also advances the token, so check first.
             stopped=self.stream_token!=speech
@@ -5199,7 +5202,7 @@ class Window(QWidget):
         try:self.session_memory.lasting.clear()
         except OSError as exc:
             self.voice_status.setText('Memory clear stopped: the file with what Nexus remembers is in use ('+type(exc).__name__+'). Nothing else was deleted.');return
-        self.session_memory.forget()
+        self.session_memory.forget();self.chatgpt.plan.forget()
         try:clear_personal(self.kb)
         except Exception as exc:
             self.voice_status.setText('What Nexus remembers was deleted, but clearing the rest failed; database changes rolled back: '+type(exc).__name__);return
@@ -5369,6 +5372,7 @@ class Window(QWidget):
             if self.live_stop is not None:self.live_stop.set()
             if getattr(self,'self_test_cancel',None) is not None:self.self_test_cancel.set()
             if self.whisper_cancel is not None:self.whisper_cancel.set()
+            self.chatgpt.cancel_sign_in()
             if self.knowledge_cancel is not None:self.knowledge_cancel.set()
             self.telemetry_passphrase=None;self.action_gate.cancel()
             if self.watcher is not None:self.watcher.requestInterruption()
@@ -5379,7 +5383,7 @@ class Window(QWidget):
         if self.live_worker is not None and not self.live_worker.isRunning():self.stop_live_telemetry()
         if self.watcher is not None and not self.watcher.isRunning():self.stop_watch()
         busy=any(w is not None for w in (self.worker,self.voice_worker,self.reminder_worker,
-                                         self.resource_worker,self.live_worker,self.watcher,self.action_worker,self.self_test_worker,self.whisper_worker,self.knowledge_worker,self.reactions.worker))
+                                         self.resource_worker,self.live_worker,self.watcher,self.action_worker,self.self_test_worker,self.whisper_worker,self.knowledge_worker,self.reactions.worker,self.chatgpt.job))
         audio_busy=self.wake.state()!=QProcess.ProcessState.NotRunning or self.speech.state()!=QProcess.ProcessState.NotRunning or (self.neural is not None and self.neural.process.state()!=QProcess.ProcessState.NotRunning)
         if busy or audio_busy:
             self.voice_status.setText('Closing safely; waiting for active operations.')
