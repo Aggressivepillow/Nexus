@@ -305,3 +305,6 @@ Version 0.9.0 (PRs 35-64): About / self-test report shows 0.9.0; run the guided 
 0.9.27: Ask "best size 2 cooler", then "where do I buy one": the second answer is about that cooler.
 0.9.27: Without saying Nexus, ask "where can I rent a Cutlass?": she answers.
 0.9.27: Start Nexus with the headset off, connect it and ask something: she answers through the headset.
+0.9.28: Press Update now in the bar: Nexus closes, installs 0.9.28 and opens again with your settings.
+0.9.28: Let the automatic knowledge sync run: lifeforms no longer ends in "Operation failed: ValueError".
+0.9.28: With the StarStrings text pack installed, accept a contract: she says its name without "EM4" or "Rep".
