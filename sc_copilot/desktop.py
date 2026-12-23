@@ -5483,6 +5483,8 @@ class Window(QWidget):
         wide=is_wide(self.width(),self.height())
         if wide!=self.wide:
             self.wide=wide;layout=self.main_layout
+            # Side by side needs more width than one below the other; without its own minimum the window could not be made narrow again.
+            self.setMinimumSize(*((900,600) if wide else (0,0)))
             layout.setContentsMargins(*((22,14,22,12) if wide else (14,10,14,8)));layout.setSpacing(12 if wide else 8)
             self.glance.grid.setSpacing(14 if wide else 8)
             for split in (self.deck_splitter,self.diagnostics_splitter,self.knowledge_splitter):
