@@ -4,7 +4,7 @@ A personal, local-first desktop companion for Star Citizen on Windows. Formerly 
 that, SC Co-Pilot). Unofficial fan project, not affiliated with or endorsed by Cloud Imperium Games. Nexus's own code is MIT licensed ([`LICENSE`](LICENSE); the Star Citizen SDK parts keep CIG's terms).
 Third-party licences and the open items before a public release: [`docs/THIRD-PARTY-LICENCES.md`](docs/THIRD-PARTY-LICENCES.md).
 
-> **Status: preview 0.9.24, unsigned, not a stable release.** CI builds and tests the app on Windows. No live game,
+> **Status: preview 0.9.25, unsigned, not a stable release.** CI builds and tests the app on Windows. No live game,
 > local AI, audio or GPU hardware acceptance, independent security audit, or signed release is claimed.
 > See [Personal-only release review](docs/PERSONAL-RELEASE-REVIEW.md) and [Release gates](docs/RELEASE-GATES.md).
 
@@ -174,6 +174,8 @@ for conversation (no paid AI API), and deterministic offline advisors that work 
   [StarStrings](https://github.com/MrKraken/StarStrings) text pack from GitHub, backs up your `global.ini` and
   `user.cfg`, installs it into the LIVE folder and adds `g_language = english`. Optional update check (and
   auto-install) at start-up, and one-click restore. See the [User guide](docs/USER-GUIDE.md#starstrings-community-text-pack).
+- **Updates itself when you agree:** Nexus tells you about a new version on the public Releases page, downloads and checks it, and installs it after
+  your click. The installers are not signed. See the [User guide](docs/USER-GUIDE.md#updating-nexus).
 - **Patch-day helper:** Diagnostics > Patch-day helper, after a game update, clears the Star Citizen shader cache
   (with a separate yes before anything is deleted), updates StarStrings and refreshes the knowledge database in one
   run. Nexus also tells you in the Command deck when the game build has changed since the last run (local check, no

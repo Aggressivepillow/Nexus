@@ -5,7 +5,7 @@ import urllib.request
 from unittest.mock import Mock,patch
 from sc_copilot.core import NoRedirect
 from sc_copilot.market import fetch_prices
-from sc_copilot.release import check_release
+from sc_copilot import self_update
 from sc_copilot.acquisition import download_snapshot,model_readiness
 
 class NetworkBoundaryTests(unittest.TestCase):
@@ -28,8 +28,7 @@ class NetworkBoundaryTests(unittest.TestCase):
 
     def test_release_and_inventory_reject_duplicate_keys(self):
         opener=Mock();opener.open.return_value=io.BytesIO(b'{"tag_name":"v1.0.0","tag_name":"v2.0.0"}')
-        with patch('sc_copilot.release.urllib.request.build_opener',return_value=opener):
-            self.assertIn('unavailable',check_release())
+        found,text=self_update.check(opener);self.assertIsNone(found);self.assertIn('Could not check',text)
         opener.open.return_value=io.BytesIO(b'{"models":[],"models":[{"name":"test"}]}')
         self.assertIn('unavailable',model_readiness('test',opener=opener))
 
