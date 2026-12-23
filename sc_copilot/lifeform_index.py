@@ -15,6 +15,12 @@ API=BASE+'api.php'
 ROOTS={'creatures':('Fauna',),'npcs':('Characters','Mission Givers')}
 # Explicitly reviewed character subcategories, never an unrestricted recursive crawl.
 EXTRA_ROOTS={'creatures':(), 'npcs':('Human Characters','Tevarin Characters','Vanduul Characters',"Xi'an Characters",'Living Characters','Deceased Characters','Outlaw Faction Characters','UEE Faction Characters')}
+# Our stored labels stay as above. The Wiki renamed these categories (Mission givers on 2026-12-22); titles are
+# case-sensitive after the first letter and an unknown title answers with an empty list, not an error.
+WIKI_TITLES={label:label[0]+label[1:].replace(' Givers',' givers').replace(' Faction',' faction').replace(' Characters',' characters')
+             for label in ROOTS['npcs']+EXTRA_ROOTS['npcs']}
+# Without its main category an update is refused. The others only add labels, so a missing one must not block it.
+REQUIRED={'creatures':'Fauna','npcs':'Characters'}
 PROVIDER='Star Citizen Wiki (MediaWiki)'
 MAX_ROWS=3000
 SEED={
@@ -61,10 +67,10 @@ def fetch(category,*,opener=None,pause=.3,max_requests=80,expanded=True):
         if not isinstance(data,dict) or 'error' in data or 'warnings' in data:raise ValueError('Unexpected Wiki response.')
         return data
     roots=ROOTS[category]+(EXTRA_ROOTS[category] if expanded else ())
-    for root in roots:
+    def collect(root,wiki_title):
         continuation={};seen=set();root_ids=set()
         while True:
-            data=get({'list':'categorymembers','cmtitle':'Category:'+root,'cmnamespace':0,'cmtype':'page','cmlimit':100,**continuation})
+            data=get({'list':'categorymembers','cmtitle':'Category:'+wiki_title,'cmnamespace':0,'cmtype':'page','cmlimit':100,**continuation})
             query=data.get('query')
             if not isinstance(query,dict) or not isinstance(query.get('categorymembers'),list):raise ValueError('Missing category members.')
             for member in query['categorymembers']:
@@ -84,7 +90,11 @@ def fetch(category,*,opener=None,pause=.3,max_requests=80,expanded=True):
             token=tuple(sorted(continuation.items()))
             if token in seen:raise ValueError('Repeated continuation.')
             seen.add(token)
-        if not root_ids and root in ROOTS[category]:raise ValueError('Empty required category; no destructive update.')
+        return bool(root_ids)
+    for root in roots:
+        # Current title first, then the one it had before, in case the Wiki moves it back.
+        found=any(collect(root,title) for title in dict.fromkeys((WIKI_TITLES.get(root,root),root)))
+        if not found and root==REQUIRED[category]:raise ValueError('Empty required category; no destructive update.')
     ids=sorted(rows)
     for i in range(0,len(ids),50):
         batch=ids[i:i+50]
