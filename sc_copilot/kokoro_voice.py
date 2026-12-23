@@ -6,6 +6,7 @@ straight to the selected output with sounddevice. ``stop()`` drops queued text a
 Text is untrusted model output; it is only read aloud.
 """
 import queue
+import re
 import threading
 from pathlib import Path
 from . import voice_clips
@@ -109,6 +110,20 @@ def trim(samples,top_db=60,frame=2048,hop=512):
     loud=np.nonzero(20*np.log10(np.maximum(rms,1e-10)/rms.max())>-top_db)[0]
     end=len(samples) if loud[-1]==count-1 else min(len(samples),loud[-1]*hop+frame)
     return samples[loud[0]*hop:end]
+
+
+OPENING=re.compile(r'[,:;](?=\s)')
+def opening(text):
+    """A long first sentence as [its first part, the rest], so speech starts once the first part is made; else [text].
+
+    Cut only where the voice pauses anyway (PAUSES gives a comma the same pause as a new sentence). The first part must be
+    long enough to cover making the rest, also on two threads (about 0.3 s of work for each second of speech)."""
+    if len(text)<60:return [text]
+    for match in OPENING.finditer(text,19):
+        head,rest=text[:match.end()],text[match.end():].strip()
+        if len(rest)<20:break
+        if len(rest)<=3*len(head) and head.count('(')==head.count(')'):return [head,rest]
+    return [text]
 
 
 class KokoroEngine:
@@ -241,9 +256,12 @@ class Speaker:
         if not text:return self.generation
         with self.lock:
             if self.pending>=MAX_QUEUE:return self.generation
-            self.pending+=1;gen=self.generation;first=self.pending==1
+            first=self.pending==0;gen=self.generation
+            # Warnings, recordings and the player's own voice (made in pieces already) stay whole.
+            whole=not first or recorded or mood in ('alert','urgent') or voice is None and self._own()
+            pieces=[text[:MAX_TEXT]] if whole else opening(text[:MAX_TEXT]);self.pending+=len(pieces)
         if first:self.audio.put((gen,None,'off',0,False))      # open the audio device while the voice is still being made
-        self.texts.put((gen,text[:MAX_TEXT],mood,recorded,voice))
+        for piece in pieces:self.texts.put((gen,piece,mood,recorded,voice))
         return gen
 
     def close_reply(self):
