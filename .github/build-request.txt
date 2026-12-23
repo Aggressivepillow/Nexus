@@ -313,3 +313,4 @@ Version 0.9.0 (PRs 35-64): About / self-test report shows 0.9.0; run the guided 
 0.9.29: Close Star Citizen, press Diagnostics > Install / update StarStrings, then look at a ship gun in the game: its text shows damage, range and a recipe.
 0.9.29: With Star Citizen running, stay quiet for 40 minutes, then ask an open question: the answer starts as fast as usual.
 0.9.30: Knowledge > Load ship and part stats from a file: choose the stats file, then ask how fast the Gladius is and how much damage it does. Then press Install / update StarStrings again.
+0.9.31: Load the stats file again on the Knowledge page, then ask which fighter hits hardest, and press Install / update StarStrings.
