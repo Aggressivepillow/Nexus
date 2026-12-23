@@ -212,6 +212,7 @@ class Speaker:
         self.engine_factory=engine_factory;self.own_factory=own_factory;self.own_engine=None;self.own='';self.own_bad=None;self.own_warnings=False;self.output_factory=output_factory;self.on_event=on_event or (lambda kind,gen:None)
         self.engine=None;self.lock=threading.Lock();self.generation=0;self.texts=queue.Queue();self.audio=queue.Queue()
         self.pending=0;self.started_gen=None;self.speed=1.0;self.volume=0.8;self.device=None;self.voice=None;self.error=None
+        self.device_lost=False      # the last failure came from the sound device, not from making the voice
         self.effect='off';self.gen_effect={}
         self.strength=1.0;self.clips=True;self.ready={};self.ready_key=None;self.ready_left=[];self.joined=None
         self.threads=[threading.Thread(target=self._synth_loop,daemon=True,name='kokoro-synth'),
@@ -283,6 +284,10 @@ class Speaker:
             try:
                 while True:q.get_nowait()
             except queue.Empty:pass
+
+    def close(self):
+        """End both threads and let go of the model (some 300 MB). For a player that another one has replaced."""
+        self.stop();self.texts.put(None);self.audio.put(None)
 
     def _current(self,gen):
         with self.lock:return gen==self.generation
@@ -361,7 +366,9 @@ class Speaker:
 
     def _synth_loop(self):
         while True:
-            gen,text,mood,recorded,voice=self._next_job()
+            job=self._next_job()
+            if job is None:self.engine=self.own_engine=None;self.ready={};return
+            gen,text,mood,recorded,voice=job
             try:
                 if text is None:
                     if self._own():
@@ -381,19 +388,25 @@ class Speaker:
                 pause=self._pause(gen,mood,recorded)
                 if self._current(gen):self.audio.put((gen,samples,effect,pause,True))
             except Exception as exc:  # engine/model failure: report the type only, never the text
-                self.error=type(exc).__name__
+                self.error=type(exc).__name__;self.device_lost=False
                 if text is not None and self._current(gen):self.stop();self.on_event('failed',gen)
 
     def _play_loop(self):
         output=None
         while True:
-            try:gen,samples,effect,pause,last=self.audio.get(timeout=0.5 if output else None)
+            try:item=self.audio.get(timeout=0.5 if output else None)
             except queue.Empty:
                 if output is not None and not self.active():      # still making the next sentence: keep the device
                     try:output.close()
                     except Exception:pass
                     output=None
                 continue
+            if item is None:
+                try:
+                    if output is not None:output.close()
+                except Exception:pass
+                return
+            gen,samples,effect,pause,last=item
             if not self._current(gen):continue
             try:
                 if output is None:output=self.output_factory(self.device)
@@ -410,7 +423,7 @@ class Speaker:
                     output.write(scaled[start:start+BLOCK])
                 if last and self._done_one(gen):self.on_event('finished',gen)
             except Exception as exc:
-                self.error=type(exc).__name__
+                self.error=type(exc).__name__;self.device_lost=True
                 try:
                     if output is not None:output.close()
                 except Exception:pass

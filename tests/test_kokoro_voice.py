@@ -59,6 +59,18 @@ class SpeakerTests(unittest.TestCase):
         self.assertAlmostEqual(out.blocks[0][0],0.5);self.assertEqual(sum(len(b) for b in out.blocks),9600+7200)   # 0.3 s of silence between the two
         self.assertFalse(s.active())
 
+    def test_a_replaced_player_ends_its_threads_and_drops_the_model(self):
+        events=Events();s=Speaker(FakeEngine,FakeOutput,events);s.say('One.');self.assertTrue(events.wait('finished'))
+        s.close()
+        for thread in s.threads:thread.join(3);self.assertFalse(thread.is_alive())
+        self.assertIsNone(s.engine);self.assertTrue(FakeOutput.instances[-1].closed)
+
+    def test_a_lost_sound_device_is_told_apart_from_a_broken_voice(self):
+        class Gone(FakeOutput):
+            def write(self,block):raise OSError('unplugged')
+        for output,engine,lost in ((Gone,FakeEngine(),True),(FakeOutput,FakeEngine(fail_on='One.'),False)):
+            events=Events();s=Speaker(lambda:engine,output,events);s.say('One.');self.assertTrue(events.wait('failed'));self.assertEqual(s.device_lost,lost)
+
     def test_audio_device_opens_while_the_voice_is_made_and_stays_open_between_sentences(self):
         engine=FakeEngine(delay=0.7);events=Events();s=Speaker(lambda:engine,FakeOutput,events)
         s.say('One.');s.say('Two.');time.sleep(0.3)

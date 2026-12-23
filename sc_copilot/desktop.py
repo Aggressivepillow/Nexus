@@ -190,6 +190,8 @@ class Window(QWidget):
         self.speech.finished.connect(self.speech_finished)
         self.speech_payload = b''
         self.neural = None
+        from .sound_recovery_qt import SoundRecovery
+        self.sound=SoundRecovery(self)   # brings a lost microphone or speaker back
         # Kokoro natural voice (kokoro_qt), hands-free end-of-speech polling and per-exchange timings.
         self.kokoro=None;self.kokoro_key=None;self.voice_trace=None;self.voice_cancel=None
         # Hears "stop talking" while Nexus speaks (stop_talking.py). Runs only during speech.
@@ -1823,7 +1825,7 @@ class Window(QWidget):
         history=History(self.kb) if self.live_record.isChecked() and not self.private_conversation.isChecked() else None
         stop=threading.Event();state=self.live_state;self.telemetry_failure=None;self.actions_auto_tried=False
         def work():
-            result=monitor(passphrase,stop,state,history=history,max_seconds=24*3600)
+            result=monitor(passphrase,stop,state,history=history)      # until Nexus closes: it waits for the game again after a restart
             if 'rejected the passphrase' in result:self.telemetry_failure=result
             return result
         self.live_stop=stop;self.live_worker=Worker(work);self.set_live_options(False)
@@ -3801,7 +3803,7 @@ class Window(QWidget):
         """Co-pilot "always listening" (owner request 2026-12-20): open the microphone without a wake word. The
         end-of-speech detector finds each phrase; it is filtered exactly like words said after the wake phrase."""
         if self.closing or self.wake_trial is not None or self.wake.state()!=QProcess.ProcessState.NotRunning:return
-        if self.wake_armed or self.recorder.stream is not None or self.worker is not None or self.voice_worker is not None:return
+        if self.wake_armed or self.recorder.stream is not None or self.worker is not None or self.voice_worker is not None or self.sound.mic.waiting:return
         if not self.whisper_path.text().strip():self.voice_status.setText('Select a local Whisper model first.');return
         self.begin_recording()
         if self.recorder.stream is None:return
@@ -4077,7 +4079,7 @@ class Window(QWidget):
         try:
             device=self.mic.currentData();self.recorder.start(device);self.recording_device=device;self.timer.start(MAX_SECONDS*1000)
             self.voice_status.setText('RECORDING — release button or Ctrl+Enter to stop (30s maximum).')
-        except Exception as exc:self.voice_status.setText('Microphone unavailable: '+type(exc).__name__)
+        except Exception as exc:self.voice_status.setText('Microphone unavailable: '+type(exc).__name__+'. Trying again in a moment.');self.sound.mic_failed()
     def listening_settings(self):
         """((Whisper folder, threads, words to expect), True when the session's word list asks for a review)."""
         from .voice_vocabulary import BASE
@@ -4592,7 +4594,7 @@ class Window(QWidget):
         threads=2 if preferences(self.kb).get('workload')=='gameplay' else 4
         key=(str(folder),threads,has_fallback(folder))
         if self.kokoro is None or self.kokoro_key!=key:
-            if self.kokoro is not None:self.kokoro.stop(emit=False);self.kokoro.deleteLater()
+            if self.kokoro is not None:self.kokoro.stop(emit=False);self.kokoro.speaker.close();self.kokoro.deleteLater()
             from .kokoro_qt import KokoroPlayback
             from .pocket_voice import OwnVoices
             self.kokoro=KokoroPlayback(folder,voice,threads,self,own_factory=lambda:OwnVoices(DATA));self.kokoro_key=key
@@ -4603,14 +4605,15 @@ class Window(QWidget):
         self.kokoro.configure(self.rate.value(),loud,self.audio_output.currentText() if self.audio_output.currentData() else None,voice,effect,self.voice_expression.currentData() or 'full',self.voice_clips.isChecked(),**({'own':self.own_voice.currentData(),'own_warnings':self.own_voice_warnings.isChecked()} if self.own_voice.currentData() else {}))
         return self.kokoro
     def kokoro_failed(self):
-        """Kokoro could not load or play: use Piper or the Windows voice for the rest of the session."""
+        """Kokoro could not load or play: use Piper or the Windows voice, for the rest of the session or until a lost sound device is back."""
         self.kokoro_broken=True;self.stream_speaking=False;self.stream_sentences=None
+        if self.kokoro is not None and self.kokoro.speaker.device_lost:self.sound.voice_failed()
     def kokoro_started(self):
         if self.voice_trace is not None:self.voice_trace.mark('first_audio')
     def kokoro_finished(self,success):
         self.stream_speaking=False
         self.complete_followup_playback('kokoro',success)
-        if success:self.finish_voice_trace()
+        if success:self.sound.voice.works();self.finish_voice_trace()
     def warm_voice(self):
         """Co-pilot start: load Kokoro in the background so the first reply does not wait for it."""
         try:
@@ -4694,6 +4697,8 @@ class Window(QWidget):
     def check_endpoint(self):
         endpointer=self.recorder.endpointer
         if self.recorder.stream is None or endpointer is None:self.endpoint_timer.stop();return
+        if self.sound.silent(endpointer):      # unplugged: keep what was said, then look for the microphone again
+            self.sound.mic_failed();self.finish_recording();self.voice_status.setText('The microphone stopped sending sound. Trying again in a moment.');return
         if self.open_capture and endpointer.started and self.voice_trace is None:
             from .voice_latency import Trace
             self.voice_trace=Trace('open mic');self.voice_status.setText('Hearing you…')
@@ -5577,7 +5582,7 @@ class Window(QWidget):
             self.updater.stop()
             self.telemetry_passphrase=None;self.action_gate.cancel()
             if self.watcher is not None:self.watcher.requestInterruption()
-            self.stick_buttons.close()
+            self.stick_buttons.close();self.sound.close()
             for key in (self.global_voice,self.global_stop):
                 try:key.disable()
                 except OSError:pass
@@ -5637,7 +5642,7 @@ def main():
     QTimer.singleShot(4000,window.start_copilot_on_launch);window.watch_ollama()
     QTimer.singleShot(2500,window.auto_whisper)
     QTimer.singleShot(3000,window.auto_knowledge)
-    QTimer.singleShot(5000,window.start_telemetry_on_launch);QTimer.singleShot(5500,window.reactions.start);QTimer.singleShot(5500,window.chatter.start);QTimer.singleShot(500,window.start_keys);QTimer.singleShot(1000,window.everyday.start);QTimer.singleShot(1200,window.updater.start)
+    QTimer.singleShot(5000,window.start_telemetry_on_launch);QTimer.singleShot(5500,window.reactions.start);QTimer.singleShot(5500,window.chatter.start);QTimer.singleShot(500,window.start_keys);QTimer.singleShot(1000,window.everyday.start);QTimer.singleShot(1500,window.sound.start);QTimer.singleShot(1200,window.updater.start)
     QTimer.singleShot(2000,window.show_last_night);QTimer.singleShot(2500,window.show_calendar)
     QTimer.singleShot(6000,window.sticks_tick);window.sticks_timer.start()
     code=app.exec();lock.unlock();window.updater.install();return code
