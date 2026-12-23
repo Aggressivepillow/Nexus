@@ -2,7 +2,7 @@
 from PySide6.QtCore import QTimer, QUrl
 from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import QFileDialog, QLabel, QMessageBox
-from . import starstrings
+from . import starstrings, text_stats
 from .settings_qt import Switch
 from .core import DATA
 
@@ -28,6 +28,8 @@ class Controls:
         self.auto=Switch('Install StarStrings updates automatically when found at start-up')
         self.auto.setChecked(bool(state.get('auto_install')));self.auto.setEnabled(self.launch.isChecked())
         self.auto.toggled.connect(lambda on:self.save('auto_install',on));layout.addWidget(self.auto)
+        self.stats=Switch('Add stats, crafting recipes and more part labels to the item texts (from your saved knowledge)')
+        self.stats.setChecked(state.get('add_stats') is not False);self.stats.toggled.connect(self.set_stats);layout.addWidget(self.stats)
         self.notice=QLabel('StarStrings: not checked this session.');self.notice.setWordWrap(True);layout.addWidget(self.notice)
         if self.launch.isChecked():QTimer.singleShot(LAUNCH_DELAY_MS,self.launch_check)
 
@@ -38,6 +40,11 @@ class Controls:
     def set_launch(self,on):
         self.save('check_on_launch',on);self.auto.setEnabled(on)
         if not on:self.auto.setChecked(False)
+
+    def set_stats(self,on):
+        self.save('add_stats',on);self.notice.setText('Install StarStrings again to '+('add the extra facts.' if on else 'get the pack without the extra facts.'))
+
+    def extras(self):return text_stats.chosen(DATA,self.w.kb)
 
     def show(self,text):
         lines=text.splitlines() or ['']
@@ -50,8 +57,9 @@ class Controls:
         if QMessageBox.question(self.w,'Install StarStrings',
                 'Download the latest StarStrings global.ini from GitHub (MrKraken/StarStrings), back up your current '
                 'global.ini and user.cfg into the Nexus data folder, then install it into your Star Citizen LIVE folder?\n\n'
+                +('Nexus also adds stats and crafting recipes from your saved knowledge to the item texts.\n\n' if self.stats.isChecked() else '')+
                 'StarStrings is a community English text pack, not made or endorsed by CIG. Close Star Citizen first.')!=QMessageBox.StandardButton.Yes:return
-        self.w.run_job(lambda:starstrings.install_latest(DATA,force=True),self.show)
+        self.w.run_job(lambda:starstrings.install_latest(DATA,force=True,extras=self.extras()),self.show)
 
     def check(self):
         self.w.run_job(lambda:starstrings.check(DATA)[0],self.show)
@@ -75,7 +83,7 @@ class Controls:
         auto=self.auto.isChecked()
         def work():
             report,release,update=starstrings.check(DATA)
-            if update and release and auto and starstrings.load_state(DATA).get('installed'):return starstrings.install_latest(DATA)
+            if update and release and auto and starstrings.load_state(DATA).get('installed'):return starstrings.install_latest(DATA,extras=self.extras())
             return report if update else ''
         if self.w.worker is not None or not self.w.run_job(work,self.launch_result):
             self.tries+=1

@@ -24,7 +24,7 @@ Developer Terms and Licence*. Relevant to a public release:
 - Section 4: before installation, explain what the tool does, its limits and data use, and give a support and privacy
   contact (installer `INSTALL-NOTICE.txt`, shown as the first wizard page). Section 4 also says tools that connect to
   the game must not "change game files": the optional StarStrings installer (`starstrings.py`) writes `global.ini`
-  and `user.cfg` in the LIVE folder. **Owner decision 2026-12-20: StarStrings stays.** It only runs when the player
+  (StarStrings plus facts from the player's saved knowledge, `text_stats.py`) and `user.cfg` in the LIVE folder. **Owner decision 2026-12-20: StarStrings stays.** It only runs when the player
   asks (or turns on its start-up check), backs up first, can be restored, and the installer notice says so. This is a
   known deviation from the wording of section 4, accepted by the owner.
   Flight sticks (`sticks.py`, 2026-12-21) only reads game files; its optional corrected layout copy is a new file the

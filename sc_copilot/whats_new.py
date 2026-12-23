@@ -50,6 +50,9 @@ NOTES={
               'Ask for the best ship for salvage and I answer again. I also say when two ships are equal, and name the best one to fly alone.',
               'Answers about ships, lore and how things work stop at the facts. Set humour to lots to get the jokes back.',
               'Clearer help on getting to Pyro, mining, med beds, EMPs, executive hangars, claiming a ship and sending money.'),
+    '0.9.29':('Install StarStrings gives you one combined pack: StarStrings plus damage, shield and speed figures, crafting recipes and what materials are used for. The switch is in Diagnostics.',
+              'The patch-day helper refreshes my knowledge first, so the text pack gets the newest figures.',
+              'While you play I keep the local AI loaded, so a question after a long quiet flight no longer waits for it.'),
 }
 MAX_VERSIONS=3
 BEFORE='0.9.19'      # the last version without notes

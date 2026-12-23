@@ -127,6 +127,7 @@ def strip_thinking(content):
 
 
 _WARM={}   # model name: (num_ctx, num_gpu, monotonic time Ollama unloads it), from this app's own last answer
+_HELD={}   # the same, only for a model this app keeps on the AI's own GPU (DEDICATED_KEEP_ALIVE)
 
 
 def keep_seconds(keep):
@@ -204,6 +205,8 @@ class Ollama:
             return content
     def _loaded(self,ctx,keep):
         _WARM[self.model]=(ctx,self.options.get('num_gpu'),time.monotonic()+keep_seconds(keep))
+        if keep==DEDICATED_KEEP_ALIVE:_HELD[self.model]=_WARM[self.model]
+        else:_HELD.pop(self.model,None)      # Ollama counts from the last request, whatever was asked before
 
 def local_embeddings(texts,*,keep_alive='0'):
     """One bounded batch, using an explicitly installed local embedding model."""

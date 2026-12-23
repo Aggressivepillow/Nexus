@@ -233,7 +233,7 @@ class ControlsTests(unittest.TestCase):
         if state:ss.save_state(self.data,state)
         p=patch.object(starstrings_qt,'DATA',self.data);p.start();self.addCleanup(p.stop)
         class W:
-            closing=False;worker=None
+            closing=False;worker=None;kb=None
             def __init__(s):s.diagnostics=QPlainTextEdit();s.output=QPlainTextEdit();s.jobs=[]
             def run_job(s,op,cb):s.jobs.append(op);cb(op());return True
         self.w=W();page=QWidget();self.addCleanup(page.deleteLater);layout=QVBoxLayout(page);names=[]

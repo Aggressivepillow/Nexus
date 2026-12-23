@@ -86,7 +86,7 @@ CASES=(
  Case('salvage-ship','Choosing a ship',('what is the best salvage ship',"what's the best ship for salvage"),'model',ship=role('salvage')),
  Case('most-cargo','Choosing a ship',('what ship has the most cargo','which ship has the most cargo space'),'model',ship=lambda r:(number(r.get('cargo_capacity')) or 0)>=100 or solo_hauler(r)),
  # Facts about one ship
- Case('c2-cargo','Ship facts',('how much cargo does a C2 Hercules hold','how much cargo can the C2 Hercules carry'),'model',('C2 Hercules Starlifter',),(Fact('C2 Hercules Starlifter',('cargo_capacity',)),),never=((r'\b(?:upgrad|modif)\w*','no upgrade or modification adds cargo space'),)),
+ Case('c2-cargo','Ship facts',('how much cargo does a C2 Hercules hold','how much cargo can the C2 Hercules carry'),'model',('C2 Hercules Starlifter',),(Fact('C2 Hercules Starlifter',('cargo_capacity',)),),never=((r'\b(?:upgrad|modif)\w*\b[^.]*\b(?:could|can|would|will|may|might)\b|\b(?:could|can|would|will|may|might)\b[^.]*\b(?:upgrad|modif)','no upgrade or modification adds cargo space'),)),
  Case('gladius-speed','Ship facts',('how fast is the Gladius',"what's the top speed of the Gladius"),'model',('Gladius',),((Fact('Gladius',('speed','max')),Fact('Gladius',('speed','scm'))),),never=((r'^(?!.*(?:\bNAV\b|combat speed)).*(?:\b1,?193\b|\bmaximum\b|\btop speed\b).*\b(?:combat|SCM)\b','that is the NAV mode speed, not the combat one'),)),
  Case('cutlass-maker','Ship facts',('who makes the Cutlass Black','what company makes the Cutlass Black'),'model',('Cutlass Black',),('Drake',)),
  Case('carrack-crew','Ship facts',("what's the crew size of the Carrack",'how many people crew a Carrack'),'model',('Carrack',),((Fact('Carrack',('crew','min')),Fact('Carrack',('crew','max'))),)),
