@@ -150,6 +150,8 @@ The Natural voice (Kokoro) switch has to be on. An own voice has no emotion or s
 
 **Always listening, no wake word (owner request 2026-12-20).** Co-pilot mode now listens all the time by default: just say the command ("status report", "landing gear down", "how is my fuel?"), no "copilot" first. Nexus waits for someone to speak, stops about 0.7 seconds after you pause (12 seconds at most per command), transcribes it on this PC and handles it exactly like words said after the wake phrase. Talk that is not a question or a co-pilot command (chatting with friends, game audio) is ignored without a reply; the listening line shows what was last heard and why it was not sent for a minute. If a question sounded unclear, Nexus asks you to repeat it. Contractions ("what's the lore on Stanton"), "tell me about Hurston" and "lore on Stanton" count as questions since 0.9.9, and saying "Nexus" first lets any request through. Uncertain speech still never sends a game action, and self-destruct, eject, emergency exit and jettison always need "confirm action". The microphone pauses while Nexus speaks, so it does not hear itself; the one exception is **Stop talking** below. Audio is never saved. Because it hears everything, a friend or a speaker saying a clear command or question can trigger it: use headphones, or switch Settings > Listening > **Co-pilot listening** to "Wake phrase first" to go back to the wake word. Uses the microphone chosen in Settings > Listening. Tested only with synthetic audio in automated tests; not yet tested with a real microphone, background noise or the game.
 
+**Faces.** In the crew editor, **Choose a picture** gives someone a face (PNG or JPEG). Nexus keeps a small copy on this PC and shows it on their messages in the chat. Without one you see their first letters. **Clear memory** deletes the pictures with the crew.
+
 **A stick, throttle or mouse button to talk.** In Settings > Listening > Talk and stop keys, press **Choose button** beside *Talk button* and then the button itself. A second button can stop Nexus while it speaks. Both stay set after a restart and work while Star Citizen is in front. *Hold it while you talk* applies to the button too. The game also gets every press, so pick a button that does nothing in the game. On a mouse only the middle and side buttons can be chosen. A hat switch works only when the stick reports it as buttons. If a stick moves to another USB port, Nexus finds it again by its model, unless two of the same model are plugged in. If a mouse button does nothing in flight, check whether the game runs as administrator: Windows then hides it from Nexus. Not yet tried with a real stick or the game.
 
 **Stop talking (0.9.15).** Say "stop talking", "stop", "be quiet", "that's enough" or "Nexus, stop" while it speaks. It drops what is being said, and the rest of an answer that is still being written. Later warnings still speak, and a game action that waits for confirmation is not touched ("cancel action" does that). "Stop mining" and similar are ordinary commands. While Nexus speaks, the chosen microphone listens only for these phrases, on this PC; anything else is thrown away and nothing is saved. Expect about a second before it stops. With a headset it hears only you. Through speakers it also hears Nexus, so say "stop talking" rather than just "stop". It works while co-pilot mode is always listening; Settings > Listening > **Stop Nexus by voice** turns it off. You can also type "stop". Tested with synthetic audio only, not with a real microphone.
@@ -944,6 +946,20 @@ only heard while you are landed or in an armistice zone, and crew talk only when
 - It stays quiet in a fight, during warnings, while your gear is down for landing, and for 45 seconds after you or Nexus spoke. A warning
   cuts it off. Between lines the microphone listens again, and the exchange ends when you start to talk.
 - It needs the Kokoro voices and game telemetry, because without telemetry Nexus can't tell when you are in a fight.
+
+## Your own phrases
+
+Say or type "when I say going dark, turn off the lights", or add it under Settings > **Commands** > **Your own phrases**. From then on "going dark" means exactly that sentence, with
+the same limits and confirmations. Nexus can also say a line back: "when I say show time, answer break a leg". "What are my phrases?" lists them and "forget the phrase going dark" removes one.
+
+- Only the whole phrase counts, so "it's going dark outside" does nothing. It needs two words or more, and can't be something Nexus already understands.
+- A phrase stands for one thing. Several ship actions behind one phrase are on hold until CIG says they are allowed. Self-destruct, eject, emergency exit and jettison always have to be said in full.
+- The list is in `own_phrases.json` in the data folder, up to 60 phrases. **Clear memory** keeps it, like your other settings.
+
+## Music
+
+"Pause the music", "play music", "next song", "previous song" and "what song is this?" go to the player Windows shows in its own media panel (beside the volume slider), such as Spotify or a
+browser. Nexus presses no keys, needs no account and sends nothing to the game or the internet. It can't search for a song or change the music's volume.
 
 ## Your own sounds
 

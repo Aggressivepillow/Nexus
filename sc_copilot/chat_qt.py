@@ -89,6 +89,8 @@ def kinds(text):
 
 class ChatLog(BoundedOutput):
     """The conversation. The text stays plain, so copying and searching work as before; the cards are painted behind it."""
+    FACE=24
+    face=staticmethod(lambda line,size,ratio:None)      # Window puts the crew's faces here: a picture for a message's first line, or None
     def __init__(self):
         super().__init__();self.setObjectName('chat');self.document().setDocumentMargin(20)
         self.tools=QWidget(self);self.tools.setObjectName('chatTools');row=QHBoxLayout(self.tools);row.setContentsMargins(4,4,4,4);row.setSpacing(4)
@@ -138,20 +140,22 @@ class ChatLog(BoundedOutput):
     def beginLive(self):
         self.endLive();self.gap();super().beginLive();self.live_end.block().setUserState(NEXUS)
     def paintEvent(self,event):
-        p=QPainter(self.viewport());p.setRenderHint(QPainter.RenderHint.Antialiasing);block=self.firstVisibleBlock();kind=self.kind_of(block);y=self.contentOffset().y();top=None;bottom=0.0;floor=self.viewport().height()
+        p=QPainter(self.viewport());p.setRenderHint(QPainter.RenderHint.Antialiasing);block=self.firstVisibleBlock();kind=self.kind_of(block);y=self.contentOffset().y();top=None;bottom=0.0;head=block.text() if block.userState()>0 else '';floor=self.viewport().height()
         first=block.userState()>0   # False when the message began above the visible part.
         y+=self.blockBoundingGeometry(block).top()
         while block.isValid():
             state=block.userState()
             if state>0:
-                self.card(p,kind,top,bottom);kind=state;top=None
+                self.card(p,kind,top,bottom,head);kind=state;top=None;head=block.text()
             height=self.blockBoundingRect(block).height()
             if block.blockNumber()==self.blockCount()-1:height-=self.document().documentMargin()   # Qt adds the page margin to the last line.
             if block.isVisible() and block.text().strip():top=(y if first else y-40) if top is None else top;bottom=y+height
             first=True;y+=height;block=block.next()
             if y>floor+40:bottom=max(bottom,y) if block.isValid() and block.userState()<=0 else bottom;break
-        self.card(p,kind,top,bottom);p.end();super().paintEvent(event)
-    def card(self,p,kind,top,bottom):
+        self.card(p,kind,top,bottom,head);p.end();super().paintEvent(event)
+    def card(self,p,kind,top,bottom,head=''):
         if top is None or kind not in CARDS:return
         fill,edge=CARDS[kind];box=QRectF(6.5,top-5,self.viewport().width()-13,bottom-top+10);p.setBrush(QColor(COLORS[fill]));p.setPen(QPen(QColor(COLORS[edge]),1));p.drawRoundedRect(box,9,9)
         if kind in BARS:p.setPen(Qt.PenStyle.NoPen);p.setBrush(QColor(COLORS[BARS[kind]]));p.drawRoundedRect(QRectF(box.left(),box.top()+7,3,max(4,box.height()-14)),1.5,1.5)
+        face=self.face(head,self.FACE,self.devicePixelRatioF()) if kind in BARS and head else None
+        if face is not None:p.drawPixmap(int(box.right())-self.FACE-10,int(box.top())-self.FACE//2,face)      # on the card's edge, so it stays clear of the words

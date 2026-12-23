@@ -16,6 +16,9 @@ NOTES={
               'Ask "look at my screenshot" and I read the newest one you took, once a picture model is set up under Settings > Local AI.',
               'If you want, sign in with your ChatGPT plan under Settings > Local AI, and it answers open questions. Off until you sign in.'),
     '0.9.23':('I can speak with a voice made from your own recording, under Settings > Voice > Your own voices.',),
+    '0.9.24':('Teach me phrases of your own: say "when I say going dark, turn off the lights", or add them under Settings > Commands.',
+              'Say "pause the music", "next song" or "what song is this?" and I handle your music player.',
+              'Everyone on your crew has a face in the chat. Pick their picture in the crew editor.'),
 }
 MAX_VERSIONS=3
 

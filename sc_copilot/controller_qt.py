@@ -107,6 +107,7 @@ class Controller:
             if crew_members.small_talk(who,rest):return True
             text=rest
         elif crew_members.roster_asked(text):return True
+        if not warnings and not (who is not None and who.control) and self.owner.phrases.wants(text):return True
         call=self.parse(text,who)
         return call is not None and call.kind!='talk' and (call.kind in controller.READ_ONLY or not warnings and origin=='wake')
 
@@ -125,6 +126,8 @@ class Controller:
                 owner.anticipator.activity(now);self.turn+=1
                 return crew_members.small_answer(who,kind,self.turn,self.lines.get(who.id,''),owner.callsign.text().strip()),who
         elif crew_members.roster_asked(text):return crew_members.roster(self.crew()),None
+        reply=owner.phrases.command(text,origin=='voice')      # the player's own phrases: a line to say back, teaching, listing, forgetting
+        if reply is not None:owner.anticipator.activity(now);return reply,who
         call=self.parse(text,who)
         if call is None or call.kind=='talk':return None
         marlow=self.marlow();owner.anticipator.activity(now);owner.session_memory.take()   # an older open question lapses
@@ -205,6 +208,13 @@ class Controller:
     def facts(who):
         """Who reads out an answer Nexus looked up: the member who was asked, but the ship computer when it was the tower."""
         return who if who is not None and not who.control else None
+
+    def face(self,line,size,ratio):
+        """The face for a chat message that starts with a crew member's name, or None."""
+        said,sign,_=line.partition(': ')
+        if not sign:return None
+        name=self.marlow().name if said=='Control' else next((m.name for m in self.members if m.name==said),None)
+        return self.owner.portraits.face(name,size,ratio) if name else None
 
     def label(self,who):return '' if who is None else 'Control: ' if who.control else who.name+': '
     def args(self,who):

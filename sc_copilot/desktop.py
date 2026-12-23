@@ -252,6 +252,8 @@ class Window(QWidget):
         self.live_displays_button=self.live_panel.pop_out_button
         chat=QWidget();chat.setMinimumHeight(130);deck.addWidget(chat);cl=QVBoxLayout(chat);cl.setContentsMargins(0,0,0,0)
         deck.setStretchFactor(0,3);deck.setStretchFactor(1,2);deck.setSizes([480,320])
+        from .portraits import Portraits
+        self.portraits=Portraits(DATA)
         self.output=ChatLog(); self.output.setReadOnly(True); cl.addWidget(self.output)
         self.question = QLineEdit(); self.question.setMaxLength(33000); self.question.setPlaceholderText('Ask about Star Citizen…')
         self.generation_progress=QuietLabel();cl.addWidget(self.generation_progress)
@@ -269,6 +271,8 @@ class Window(QWidget):
         button(row,'Stop speech',self.stop_speech,False)
         from .screenshot_ask_qt import ScreenshotAsk
         self.screenshots=ScreenshotAsk(self,DATA,settings)
+        from .music_qt import Music
+        self.music=Music(self)
         button(row,'Screenshot…',lambda:self.screenshots.choose()).setToolTip('Ask about a screenshot you took. Type a question first, or leave it empty.')
         # Always-on wake (owner request 2026-12-20): manual Arm / Hold to talk / Disarm removed.
         # Co-pilot mode starts continuous wake listening.
@@ -436,7 +440,7 @@ class Window(QWidget):
                 ('Local AI','The language model that writes answers on this PC, and ChatGPT if you want it.'),
                 ('Hardware','Which graphics card, memory and processor the AI may use.'),
                 ('Display','Colours, text size, motion and what the screen may show.'),
-                ('Commands','Your own list of keys for voice phrases. For practice only: nothing is sent to the game.'),
+                ('Commands','Phrases of your own, and a list of keys for practice.'),
                 ('Advanced','Piper voices, search and resource protection. Most people can leave these alone.')))
         from .everyday_qt import Everyday
         from .reactions_qt import ReactionFeed
@@ -508,6 +512,8 @@ class Window(QWidget):
         self.background_capture=False;self.background_pending=None;self.background_wake_deadline=0;self.background_origin=None
         self.voice_command_keys={}
         from .game_input_policy import GROUPS
+        from .own_phrases_qt import OwnPhrases
+        self.phrases=OwnPhrases(self,commands_form,DATA)
         for group,phrases in GROUPS.items():
             commands_form.addRow(heading(group))
             for phrase in phrases:
@@ -612,7 +618,7 @@ class Window(QWidget):
         form.addRow(heading('Your crew'))
         self.crew_button=QPushButton('Add or change crew members');self.crew_button.setToolTip('People with their own name, voice and job. Call them by name or job.');self.crew_button.clicked.connect(self.edit_crew);form.addRow(self.crew_button)
         from .controller_qt import Controller
-        self.crew=Controller(self,form,PageComboBox(),settings)
+        self.crew=Controller(self,form,PageComboBox(),settings);self.output.face=self.crew.face
         form.addRow(heading('Reply length'))
         self.verbosity_fields={}
         for key,title in [('verbosity','Written AI verbosity'),('speech_verbosity','Spoken reply verbosity')]:
@@ -4200,6 +4206,7 @@ class Window(QWidget):
         auto=auto and not warnings
         background=self.background_capture;origin=self.background_origin;self.background_capture=False;self.background_origin=None
         if background:
+            text=self.phrases.expand(text)      # the player's own phrase becomes the words it stands for, before every filter
             from .game_input_policy import background_allowed
             assisted=self.transcription_hints or self.transcription_rules or self.transcription_learning or self.transcription_adaptive
             from .voice_followup import question_allowed
@@ -4345,7 +4352,7 @@ class Window(QWidget):
         from .stop_talking import asked as stop_asked
         control=who is not None and who.control;say=lambda value,**kw:self.crew.say(self.crew.facts(who),value,**kw);label=self.crew.label(self.crew.facts(who))
         if stop_asked(text,self.everyday.phrases):self.stop_talking();return
-        if not self.closing and self.background_authorized(origin) and self.screenshots.take(text,origin,who,heard):return
+        if not self.closing and self.background_authorized(origin) and (self.screenshots.take(text,origin,who,heard) or self.music.take(text,origin,who,heard)):return
         before=('','') if control else self.note_question(text);knows=self.understand.isChecked() and not control
         if not self.closing and self.background_authorized(origin):
             handled=self.crew.handle(text,'voice',who)
@@ -5112,7 +5119,7 @@ class Window(QWidget):
             self.generation_progress.setText(f'Generating answer — {self.generation_chars:,} characters received; checking final response.')
 
     def ask(self):
-        typed=self.question.text();plain=self.called(typed,'')
+        typed=self.question.text();plain=self.phrases.expand(self.called(typed,''))
         if plain!=typed:self.question.setText(plain)
         with self.crew.floor(self.crew.address(plain.strip())[1]):self.ask_now()
     def ask_now(self):
@@ -5140,7 +5147,7 @@ class Window(QWidget):
         typed=self.question.text().strip();q,who=self.crew.address(typed);control=who is not None and who.control;named=q!=typed
         from .stop_talking import asked as stop_asked
         if stop_asked(q,self.everyday.phrases):self.question.clear();self.stop_talking();return
-        if self.screenshots.take(q,'typed',who,typed):return
+        if self.screenshots.take(q,'typed',who,typed) or self.music.take(q,'typed',who,typed):return
         q=self.live_trade_command(q)
         if not q: return
         if not control:q=self.continued(q)
@@ -5371,6 +5378,8 @@ class Window(QWidget):
         try:clear_personal(self.kb)
         except Exception as exc:
             self.voice_status.setText('What Nexus remembers was deleted, but clearing the rest failed; database changes rolled back: '+type(exc).__name__);return
+        try:self.portraits.clear()
+        except OSError as exc:self.voice_status.setText('Some crew pictures are in use and were not deleted ('+type(exc).__name__+').')
         self.output.clear();self.show_character(None);self.crew.reload(); self.persona.setCurrentText("balanced"); self.performance.setCurrentText("light"); self.model_tools.setChecked(False); self.older_memory.setChecked(False)
         for field in self.verbosity_fields.values():field.setCurrentText('medium')
         from .inference_settings import DEFAULTS as inference_defaults
@@ -5524,7 +5533,7 @@ class Window(QWidget):
             self.save_window_placement()
             self.finish_game_session(self.session_tracker.end(),speak=False)   # Save the session in progress on exit.
             self.money.close()
-            self.stop_timer.stop();self.stop_listener.close();self.everyday.close()
+            self.stop_timer.stop();self.stop_listener.close();self.everyday.close();self.music.close()
             self.awards.stop();self.event_sounds.stop()
             if getattr(self,'flight_watch',None) is not None:self.flight_watch.close()
             if self.ship_status is not None:self.ship_status.close()
