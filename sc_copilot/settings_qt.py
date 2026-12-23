@@ -334,11 +334,11 @@ class Menu(QWidget):
 
 class Rail(QWidget):
     """The main menu down the left side of the window, in place of tabs along the top. `brand` sits above it."""
-    def __init__(self,tabs,brand,note):
+    def __init__(self,tabs,brand):
         super().__init__();self.setObjectName('rail');self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground);self.tabs=tabs
         self.column=QVBoxLayout(self);self.column.setContentsMargins(8,12,8,10);self.column.setSpacing(12);self.column.addWidget(brand,0,Qt.AlignmentFlag.AlignHCenter)
         self.menu=Menu(RailItem);self.area=QScrollArea();self.area.setWidgetResizable(True);self.area.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff);self.area.setWidget(self.menu)
-        self.column.addWidget(self.area,1);self.column.addWidget(note)
+        self.column.addWidget(self.area,1)
         for i in range(tabs.count()):self.menu.add(tabs.tabText(i))
         tabs.tabBar().hide();self.menu.select(tabs.currentIndex());self.menu.picked.connect(self.pick);tabs.currentChanged.connect(self.menu.select);self.fit()
     def pick(self,i):self.tabs.shown=self.tabs.currentWidget();self.tabs.setCurrentIndex(i);self.tabs.shown=None   # `shown` makes the page fade.

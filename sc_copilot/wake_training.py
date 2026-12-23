@@ -32,4 +32,4 @@ class Trials:
         return (f'Wake phrase: {self.phrase}; declared environment: {self.environment}.\n'
                 f'Positive trials with detection: {positive}. Negative trials with detection: {negative}.\n'
                 'One detection maximum per trial. Negative trial detection fraction is not a false activations-per-hour estimate. '
-                'No audio or speaker identity retained; cancelled or failed trials excluded.')
+                'Cancelled or failed trials excluded.')

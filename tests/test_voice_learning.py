@@ -32,4 +32,4 @@ class VoiceLearningTests(unittest.TestCase):
         trial=evaluate_trial(Fake(),b'\x00\x00'*RATE,'local',PHRASES[1])
         self.assertEqual(trial['candidates'],(('Gladys','Gladius'),))
         self.assertIn('word error rate 20.0%',trial['report'])
-        self.assertIn('no audio saved',trial['report'])
+        self.assertIn('single trial',trial['report'])

@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
-from sc_copilot.window_placement import first_run,fit,parse,preferred_screen,restore,serialize,valid_rect
+from sc_copilot.window_placement import first_run,fit,is_wide,parse,preferred_screen,restore,serialize,valid_rect
 
 MAIN=(0,0,2560,1400);UPPER=(320,-1080,1920,1040);SIDE=(2560,0,1920,1040)
 
@@ -40,6 +40,10 @@ class PlacementTests(unittest.TestCase):
         self.assertEqual((w,h),(1728,936));self.assertTrue(UPPER[1]<=y and y+h<=UPPER[1]+UPPER[3])
         self.assertIsNone(first_run([],None))
 
+    def test_wide_means_wide_and_low(self):
+        for size in ((3440,1400),(2752,1110),(2293,920)):self.assertTrue(is_wide(*size),size)   # 3440 x 1440 at 100, 125 and 150%
+        for size in ((980,720),(1728,936),(2560,1400),(1920,1040)):self.assertFalse(is_wide(*size),size)
+
 @unittest.skipUnless(importlib.util.find_spec('PySide6'),'Qt not installed')
 class WindowPersistenceTests(unittest.TestCase):
     def test_glance_view_and_geometry_survive_restart(self):
@@ -62,6 +66,34 @@ class WindowPersistenceTests(unittest.TestCase):
             g=again.geometry();self.assertEqual((g.x(),g.y(),g.width(),g.height()),restore((40,50,900,600),screens))
             again.window_settings.setValue('geometry','garbage');again.restore_window_placement()
             again.close();app.processEvents()
+
+    def test_wide_window_puts_things_side_by_side_and_back(self):
+        os.environ.setdefault('QT_QPA_PLATFORM','offscreen')
+        from PySide6.QtCore import Qt
+        from PySide6.QtWidgets import QApplication
+        from sc_copilot import desktop
+        app=QApplication.instance() or QApplication([])
+        with tempfile.TemporaryDirectory() as d, patch.object(desktop,'DATA',Path(d)):
+            w=desktop.Window();w.show()
+            splits=(w.deck_splitter,w.diagnostics_splitter,w.knowledge_splitter)
+            def size(width,height):
+                w.resize(width,height)
+                for _ in range(3):app.processEvents()
+            size(3440,1400)
+            self.assertEqual([s.orientation() for s in splits],[Qt.Orientation.Horizontal]*3)
+            self.assertIs(w.controls.parentWidget(),w.glance)   # the buttons share the banner line
+            w.set_glance_view(True);self.assertIs(w.controls.parentWidget(),w)
+            self.assertEqual(w.main_layout.indexOf(w.controls),w.main_layout.indexOf(w.glance)+1)
+            w.set_glance_view(False);self.assertIs(w.controls.parentWidget(),w.glance);self.assertTrue(w.glance_view_button.isVisible())
+            self.assertIs(w.deck_splitter.widget(0),w.live_panel)
+            self.assertGreater(w.deck_splitter.sizes()[0],w.deck_splitter.sizes()[1])
+            size(1280,860)
+            # The side by side layout must not stop the window from being made narrow. Some test fonts need more than 1280 anyway.
+            self.assertEqual(w.width(),max(1280,w.minimumSizeHint().width()))
+            size(3440,1400);size(800,860);self.assertEqual(w.width(),max(800,w.minimumSizeHint().width()))
+            self.assertEqual([s.orientation() for s in splits],[Qt.Orientation.Vertical]*3)
+            self.assertIs(w.controls.parentWidget(),w)
+            w.close();app.processEvents()
 
     def test_live_glance_uses_snapshot(self):
         os.environ.setdefault('QT_QPA_PLATFORM','offscreen')
