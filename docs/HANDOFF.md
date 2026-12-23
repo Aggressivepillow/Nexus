@@ -5,6 +5,15 @@ conversations. [`CLAUDE.md`](../CLAUDE.md) holds the rules; this file holds the 
 
 ## Where things stand
 
+- **Long sessions (2026-12-23, branch claude/long-session, no version bump, meant for 0.9.26).** Hours of play were simulated at 30 times speed in a cloud Linux container: the real window, telemetry over
+  real gRPC, a growing `Game.log`, a fake Ollama server, and made-up microphone, speaker, speech recognition and voice. Memory, threads, open files, window objects, processor use and saved files
+  stayed level or within their limits; figures are in the pull request. Fixed: (1) one failed playback turned the Kokoro voice off until a restart, and a lost microphone was retried against a device list PortAudio reads
+  only once; `sound_recovery.py` and `sound_recovery_qt.py` (`Window.sound`) now notice a microphone that sends nothing for 3 s, read the devices again after 3 s and then less often, follow Windows'
+  plug-in events, keep the chosen microphone by name and use the Windows default while it is gone; (2) after a game restart the frame counter starts over, and every frame was dropped until it passed the old count (hours);
+  `Forwarder.reconnected`; (3) telemetry ended for good after 24 hours, or when the game cancelled the stream; (4) a replaced Kokoro player kept its threads and model (`Speaker.close`);
+  (5) unclear speech was recognized up to six times (`voice.TRIES`: two at most now). On 24 deliberately unclear clips the longest recognition went from 2.1 to 0.8 s with the same number right (6). An unsure early
+  result is followed by a second full run, so this can add up to the 4.15 s seen once; that exact answer was not reproduced. Not tried: real Windows sound devices, a headset being unplugged, the game, or a real session of hours.
+  Known limit, left as it was: after 10,000 saved exchanges the chat history takes no new ones and says so.
 - **0.9.25** is the build with PRs #126 (web search through the ChatGPT plan, off by default) and #127 (Nexus updates itself from the public Releases page, owner's yes on 2026-12-23). The first merge with it publishes `v0.9.25`;
   the owner has to install it by hand once, later versions are offered inside Nexus. Not tried: a real ChatGPT account with web search, and an update from one published version to the next (needs 0.9.26).
 - **Web search (owner's yes on 2026-12-23, branch claude/web-search, on top of 0.9.24, no version bump).** `web_ask.py`, `web_ask_qt.py` and a third ChatGPT switch, off by default. OpenAI's `web_search` runs on the owner's plan, so there is
@@ -27,7 +36,7 @@ conversations. [`CLAUDE.md`](../CLAUDE.md) holds the rules; this file holds the 
   when no model is needed. With Ollama 0.40.25 a prompt read once is kept even when another one comes in between, so `OLLAMA_NUM_PARALLEL` gains nothing. Not measured: the owner's PC, a real
   microphone or speaker, beside the game, and the gain from opening the audio device early. Owner decision 2026-12-23, after two clips: a long
   first sentence is made and spoken up to a comma, colon or semicolon first (`kokoro_voice.opening`; pause lengths unchanged; not for warnings, recordings or the player's own voice). With it the median to
-  first sound was 1.30, 1.39 and 1.52 s in three runs; one answer in the slowest run took 4.15 s, which did not come back and is unexplained. A pause in the middle of a sentence now costs an extra Whisper run.
+  first sound was 1.30, 1.39 and 1.52 s in three runs; one answer in the slowest run took 4.15 s; the likely cause was found later (repeated recognition tries, see the long-session entry). A pause in the middle of a sentence now costs an extra Whisper run.
 - **Bug hunt in the 0.9.21 to 0.9.23 features (2026-12-23, branch claude/bug-hunt-0923, no version bump, for 0.9.24).** Fixed: the sound device list was read once, so a headset plugged in later was never found
   (`voice.rescan`, only while no stream is open; streams open and close through `voice.opened` / `closed`); WASAPI devices refused 16 and 24 kHz (`voice.options` lets Windows convert); recording an own voice was
   refused while co-pilot mode listened, which is always (now `hold_listening`); radio chatter failed when a big crew had taken nearly all voices; an update from before 0.9.20 showed only the newest notes
@@ -613,3 +622,4 @@ with `GGML_VK_VISIBLE_DEVICES`. Settings > Hardware has the "AI on its own GPU" 
 | 124 | 0.9.24 release |
 | 126 | Web search through the ChatGPT plan, off by default |
 | 127 | Nexus updates itself from the public Releases page |
+| (this branch) | Long sessions: lost sound devices come back, a restarted game is read at once, no 24-hour end of telemetry, fewer recognition tries |

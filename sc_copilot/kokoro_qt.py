@@ -56,5 +56,5 @@ class KokoroPlayback(QObject):
             self.drained=True
             if not self.feed_open:self._finish(True)
         elif kind=='failed':
-            self.reply_active=False;self.status.emit('Kokoro voice failed ('+(self.speaker.error or 'error')+'); using the fallback voice this session.')
+            self.reply_active=False;self.status.emit('The sound device did not play ('+(self.speaker.error or 'error')+'). Trying it again in a moment.' if self.speaker.device_lost else 'Kokoro voice failed ('+(self.speaker.error or 'error')+'); using the fallback voice this session.')
             self.completed.emit(False);self.failed.emit()

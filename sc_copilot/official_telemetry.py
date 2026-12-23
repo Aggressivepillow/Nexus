@@ -18,6 +18,7 @@ TARGET='127.0.0.1:2942'
 SERVICE='sc.game.telemetry.v1.GameTelemetryService'
 MAX_MESSAGE=1024*1024
 FORWARD_INTERVAL=0.25   # Frames arrive at ~20 Hz; advisors need at most 4 per second.
+STREAM_LIMIT=24*3600    # One connection lasts at most this long; then Nexus connects again.
 FROZEN_AFTER=3.0        # Header sequence not increasing for this long means the game stopped building frames.
 ACTION_TIMEOUT=2.0
 MAX_ACTIONS=500
@@ -104,6 +105,10 @@ class Forwarder:
         from .actor_situation import Contracts
         self.contracts=Contracts();self.contract={}
 
+    def reconnected(self):
+        """A new stream: a restarted game counts its frames from the start again, so the old count must not hide them."""
+        self.sequence=None;self.progress=None;self.frozen=False;self.events=[];self.contracts=type(self.contracts)();self.contract={}
+
     def handle(self,frame):
         from .live_telemetry import present,project
         from .gameplay_events import project as project_events
@@ -139,18 +144,18 @@ class Forwarder:
         return True
 
 
-def monitor(passphrase,stop,state,*,max_seconds=4*3600,history=None,channel_factory=open_channel,clock=time.monotonic):
-    """Stream until stop is set, the passphrase is rejected or max_seconds pass. Returns the final status."""
+def monitor(passphrase,stop,state,*,max_seconds=None,history=None,channel_factory=open_channel,clock=time.monotonic):
+    """Stream until stop is set, the passphrase is rejected or max_seconds pass (None: no limit). Returns the final status."""
     import grpc
     from .official_schema import SHA256
     meta=metadata(passphrase);request_class,_=classes()['TelemetryStream']
-    deadline=clock()+max(1,min(float(max_seconds),24*3600));delay=1.0;status='Telemetry stopped.'
+    deadline=clock()+max(1,float(max_seconds)) if max_seconds is not None else math.inf;delay=1.0;status='Telemetry stopped.'
     forwarder=Forwarder(state,history=history,digest=SHA256,clock=clock)
     while not stop.is_set() and clock()<deadline:
-        channel=channel_factory();done=threading.Event()
+        channel=channel_factory();done=threading.Event();forwarder.reconnected()
         try:
             _,stream=_method(channel,'TelemetryStream')
-            call=stream(request_class(),metadata=meta,timeout=max(1,deadline-clock()))
+            call=stream(request_class(),metadata=meta,timeout=max(1,min(STREAM_LIMIT,deadline-clock())))
             def watch():
                 while not done.is_set():
                     if stop.wait(0.2):call.cancel();return
@@ -163,6 +168,7 @@ def monitor(passphrase,stop,state,*,max_seconds=4*3600,history=None,channel_fact
         except grpc.RpcError as exc:
             if stop.is_set():break
             status,retry=explain(exc.code())
+            if getattr(exc.code(),'name','')=='CANCELLED':status,retry='Telemetry stream ended by the game.',True   # not by us: the game is closing
             state.clear(status)
             if not retry:return status
         except (ValueError,TypeError,KeyError,AttributeError,OSError,ArithmeticError) as exc:

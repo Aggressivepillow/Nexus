@@ -9,6 +9,9 @@ import io
 from pathlib import Path
 
 RATE = 16000
+# One second try at most, and one guess in it. faster-whisper's own default is up to five more tries of five guesses each on
+# unclear speech, which made a reply about 2 s slower now and then (measured 2026-12-23: 0.6 s against 2.4 s).
+TRIES = {'temperature':(0.0,0.4),'best_of':1}
 MAX_SECONDS = 30
 MAX_BYTES = RATE * 2 * MAX_SECONDS
 
@@ -140,7 +143,7 @@ class Transcriber:
         from .voice_vocabulary import hint_text
         hints=hint_text(vocabulary)
         options={'hotwords':hints} if hints else {}
-        segments, _ = self.model.transcribe(model_audio(pcm), beam_size=1, language='en', condition_on_previous_text=False, vad_filter=True, **options)
+        segments, _ = self.model.transcribe(model_audio(pcm), beam_size=1, language='en', condition_on_previous_text=False, vad_filter=True, **TRIES, **options)
         # Bound text while consuming the generator, even for malformed model output.
         from .voice_review import segment_warnings
         parts=[];remaining=4000;warnings=set()
