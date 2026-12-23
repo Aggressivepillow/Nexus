@@ -24,7 +24,7 @@ class GunTests(unittest.TestCase):
 
     def test_parse(self):
         for text,kind in (('best sniper rifle','sniper rifles'),('what SMG should I use?','SMGs'),('Nexus, what is the best shotgun','shotguns'),('strongest assault rifle','rifles'),
-                          ('best pistol','pistols'),('best rocket launcher','launchers'),('best FPS weapon','weapons')):self.assertEqual(parse(text),{'type':kind},text)
+                          ('best pistol','pistols'),('good sidearm to keep on me','pistols'),('best rocket launcher','launchers'),('best FPS weapon','weapons')):self.assertEqual(parse(text),{'type':kind},text)
         for text in ('best ship weapon','best size 3 cannon','where can I buy a rifle','best scope for a rifle','what is a rifle','best fighter','reload my rifle','/rank weapon','',None):
             self.assertIsNone(parse(text),text)
         self.assertEqual(route('best sniper rifle'),('gun',{'type':'sniper rifles'}))

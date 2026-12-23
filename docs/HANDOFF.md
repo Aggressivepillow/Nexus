@@ -84,6 +84,9 @@ conversations. [`CLAUDE.md`](../CLAUDE.md) holds the rules; this file holds the 
   them with Windows Raw Input (`RIDEV_INPUTSINK`, one thread, message-only window), so the game keeps every press; mouse buttons 3 to 5 are polled every 15 ms. `buttons_qt.py` has the
   picker rows in Settings > Listening > Talk and stop keys. Settings `talk_button`, `silence_button`. In co-pilot mode a talk press during play is handled like always listening
   (no `tray_voice` needed). Open: only the start, device list and stop were run on Windows (CI, no stick attached); decoding real stick reports and use beside the game are not tested.
+- **Known misses of the wording test (branch claude/understand-misses, on top of 0.9.26, no version bump).** `understand.recommended`: "where do I buy one" and "how much is it" after "best sniper rifle" or "best size 2 cooler" mean the
+  first item of that answer; a pick per size or per class leaves it open. "Strongest size 3 shield" no longer reads the ship's own shields (`copilot_voice.GENERAL`). Two noted misses were none: "good sidearm" already ranks pistols and
+  "damage to my wallet" already reads the money. Tried against the real Wiki records, not by voice or on the owner's PC.
 - **Looser wordings, misheard names and room talk (owner request 2026-12-23, branch claude/understand-more, on top of 0.9.25, no version bump).** `misheard.py` (names by sound, after a cue word), `room_talk.py`
   (talk for somebody else) and fixes in `understand.py`: a detail nobody said is left out instead of losing the whole question, `base_ship` for comparing families, follow-ups for price, shop and trade goods. Measured with qwen2.5:14b in a cloud container
   against 0.9.24: the 74 practice sentences went from 57 to 70 understood, 21 misheard ones from 6 to all, 20 follow-ups were 18 before. On sentences kept aside until the fixes were in: 48 of 56, 16 of 16 and 14 of 15; most of
