@@ -863,6 +863,7 @@ class Window(QWidget):
         kl.addWidget(heading('Patch and data quality'))
         button(kl,'Discover Wiki default patch (internet)',self.discover_patch)
         button(kl,'Check Wiki category compatibility (internet)',self.check_wiki_provider)
+        button(kl,'Load ship and part stats from a file',self.load_stats_file)
         button(kl,'Review verified local source reconciliation',self.propose_local_source)
         button(kl,'Review verified local lore archive',self.propose_local_archive)
         button(kl,'Audit knowledge quality',self.audit_knowledge)
@@ -3196,6 +3197,10 @@ class Window(QWidget):
         destination,_=QFileDialog.getSaveFileName(self,'Export archive review proposal','local-lore-delta.json','JSON (*.json)')
         if destination:self.run_job(lambda:propose(self.kb,source,digest.strip(),destination),self.diagnostics.setPlainText)
 
+    def load_stats_file(self):
+        from .stats_file import load
+        path,_=QFileDialog.getOpenFileName(self,'Choose the stats file','','Stats file (*.json)')
+        if path:self.run_job(lambda:load(self.kb,path),self.diagnostics.setPlainText)
     def propose_local_source(self):
         from .local_acquisition import propose
         source,_=QFileDialog.getOpenFileName(self,'Trusted category records source','','JSON (*.json)')

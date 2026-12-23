@@ -54,8 +54,15 @@ def nested(row,*path):
     return number(row)
 
 
+def hull_of(row):
+    """(hull health, '' or the older version it comes from): a loaded stats file has no hull health (stats_file.py)."""
+    hull=number(row.get('health'));old=row.get('older')
+    if hull or not isinstance(old,dict):return hull,''
+    return number(old.get('health')),str(old.get('version') or 'an older version').split('-')[0][:40]
+
+
 def toughness(row):
-    hull,shield=number(row.get('health')),number(row.get('shield_hp'))
+    hull,shield=hull_of(row)[0],number(row.get('shield_hp'))
     return None if hull is None else hull+(shield or 0)
 
 
@@ -80,7 +87,7 @@ MEASURES={'fight':(fight,'the pilot\'s sustained weapon damage times hull plus s
           'firepower':(firepower,'the pilot\'s sustained weapon damage with the default loadout (turrets and missiles not counted)'),
           'missiles':(lambda r:nested(r,'weaponry','total_missile_damage'),'total missile, torpedo and bomb damage carried'),
           'shield':(lambda r:number(r.get('shield_hp')),'shield health with the default loadout'),
-          'hull':(lambda r:number(r.get('health')),'hull health (armor not counted)'),
+          'hull':(lambda r:hull_of(r)[0],'hull health (armor not counted)'),
           'range':(lambda r:nested(r,'quantum','quantum_range'),'quantum travel range with the default drive'),
           'top speed':(lambda r:nested(r,'speed','max'),'maximum speed'),
           'scm':(lambda r:nested(r,'speed','scm'),'SCM speed (handling is listed, not ranked)'),
@@ -159,9 +166,9 @@ def value_of(row,measure):
 def rank_facts(row,measure):
     """Short evidence line for a ranking: the ranked numbers first, then what a pilot would weigh against them."""
     parts=[row['role'][:60]] if isinstance(row.get('role'),str) else []
-    guns=firepower(row);hull,shield=number(row.get('health')),number(row.get('shield_hp'))
+    guns=firepower(row);(hull,dated),shield=hull_of(row),number(row.get('shield_hp'))
     if measure in ('fight','firepower') and guns:parts.append(f'pilot sustained damage {guns:,.0f} per second')
-    if measure in ('fight','shield','hull'):parts+=[f'{label} {value:,.0f}' for label,value in (('hull',hull),('shields',shield)) if value]
+    if measure in ('fight','shield','hull'):parts+=[f'{label} {value:,.0f}' for label,value in ((f'hull (figure from {dated})' if dated else 'hull',hull),('shields',shield)) if value]
     missiles=nested(row,'weaponry','total_missile_damage')
     if measure in ('fight','missiles') and missiles:parts.append(f'missile damage {missiles:,.0f}')
     reach=nested(row,'quantum','quantum_range')
