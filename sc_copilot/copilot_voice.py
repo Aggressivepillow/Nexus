@@ -21,7 +21,7 @@ TOPICS=(
 )
 # Only short questions about the player's own ship or situation; not "what fuel does a Cutlass use".
 OWN=re.compile(r'\b(?:my|our|we|i|me|the ship|status|sitrep|eta|where am i|where are we)\b')
-GENERAL=re.compile(r'^(?:how (?:do|can|should|would) (?:i|we|you) (?!do(?:ing)?\b|look\b|stand\b)|how to |why )|\b(?:best|which|compare|buy|recommend|price|cost|does a|do the|of a|for a)\b')
+GENERAL=re.compile(r'^(?:how (?:do|can|should|would) (?:i|we|you) (?!do(?:ing)?\b|look\b|stand\b)|how to |why )|\b(?:best|which|compare|buy|recommend|price|cost|does a|do the|of a|for a)\b|(?<!my )(?<!our )\b(?:strongest|toughest|fastest) (?:size \w+ )?(?:shields?|hull|quantum|ship)\b')
 
 # "I'm almost out of gas, anywhere to top up?" asks for a place or for help, not for the gauge (understand.py works it out).
 SEEKS=re.compile(r"\b(?:anywhere|somewhere|any place|nearest|closest|who(?:'s| is| has| can| could| will| would| fixes| sells| does)(?: got)?|anything (?:close|near)|(?:what|which) [\w'-]+(?: [\w'-]+)? should (?:i|we)|where (?:can|could|do|should|would|might) (?:i|we)|how did my)\b")

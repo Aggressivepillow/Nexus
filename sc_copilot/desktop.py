@@ -2329,7 +2329,7 @@ class Window(QWidget):
         from .understand import follow_up
         text=self.heard_right(text)
         if self.session_memory.expects():return text
-        try:full=follow_up(self.kb,text,self.talk.last()[0])
+        try:full=follow_up(self.kb,text,*self.talk.last())
         except (sqlite3.Error,OSError,ValueError):return text
         if full is None:return text
         self.output.appendPlainText(f'Follow-up understood as: {full}');return full

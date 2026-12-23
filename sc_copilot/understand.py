@@ -130,14 +130,36 @@ ABOUT_IT=((re.compile(r"^(?:(?:and|so|ok|okay|but)[, ]+)*(?:how much (?:is|are|f
           (re.compile(r"^(?:(?:and|so|ok|okay|but)[, ]+)*(?:where (?:can|do|could) (?:i|you) (?:buy|get|find|pick up) "+IT+r"(?: up)?|where(?:'s| is) "+IT+r" sold|who sells "+IT+r")[?.! ]*$",re.I),'where can I buy a {}'))
 
 
-def follow_up(kb,text,previous):
-    """The full question a short follow-up stands for, or None. Only swaps a ship, place, size or trade good the last question had."""
+def recommended(kb,previous,reply):
+    """The one hand weapon or ship part Nexus just put first in its answer to "best sniper rifle" or "best size 2 cooler", or None.
+
+    An answer with a pick per size or per class has no single one, so "one" stays open."""
+    from .gun_ask import parse as gun,weapons
+    from .part_pick import parse as part
+    asked=gun(previous)
+    if asked is None:
+        if part(previous) is None:return None
+        heads=re.findall(r'\bBest size \d+ [^:]{2,80}: ([^():;]{2,40}?) \(',reply)
+        return heads[0] if len(heads)==1 and len(re.findall(r'\bBest size ',reply))==1 else None
+    if asked['type']=='weapons':return None
+    said=reply.casefold();found=[]
+    for row in weapons(kb):
+        at=re.search(r'(?<![\w-])'+re.escape(row['name'].casefold())+r'(?![\w-])',said)
+        if at:found.append((at.start(),-len(row['name']),row['name']))
+    return min(found)[2] if found else None
+
+
+def follow_up(kb,text,previous,reply=''):
+    """The full question a short follow-up stands for, or None. Only swaps a ship, place, size or trade good the last question had.
+
+    reply: the start of the last answer, for "where can I buy one" after a recommendation."""
     if not usable(text) or not usable(previous):return None
     from .ship_facts import ship_list
     for form,question in ABOUT_IT:
         if form.match(' '.join(text.split())):
-            span=ship_span(ship_list(kb),previous)
-            return question.format(previous[span[0]:span[1]]) if span else None      # any other item: item_value knows the last one
+            name=recommended(kb,previous,reply)      # before the ship: "best cooler for my Gladius" is about the cooler
+            if name is None:span=ship_span(ship_list(kb),previous);name=previous[span[0]:span[1]] if span else None
+            return question.format(name) if name else None      # any other item: item_value knows the last one
     match=FOLLOWS.match(' '.join(text.split()))
     if match is None:return None
     said=match['x'];prep=PREP.match(said);rest=ARTICLE.sub('',PREP.sub('',said,count=1)).strip()

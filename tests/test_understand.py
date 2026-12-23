@@ -185,6 +185,14 @@ class FollowUpTests(Base):
         self.assertEqual(u.follow_up(self.kb, 'and how much is it?', last), 'how much is a Nomad'); self.assertEqual(u.follow_up(self.kb, 'where can I buy one', last), 'where can I buy a Nomad')
         self.assertIsNone(u.follow_up(self.kb, 'how much is it', 'what is the best rifle'))
 
+    def test_one_is_the_thing_just_recommended(self):
+        gun = 'By damage per second, the P4-AR Rifle: 24 per shot.'; part = 'Best size 1 cooler for the Gladius, which has 2: Glacier (38 coolant segments, grade A military). Next: Bracer (30 coolant segments).'
+        for text, before, reply, want in (('where do I buy one', 'what is the best rifle', gun, 'where can I buy a P4-AR Rifle'), ('how much is it', 'what is the best rifle', gun, 'how much is a P4-AR Rifle'),
+                ('where can I get one', 'best cooler for my Gladius', part, 'where can I buy a Glacier'),
+                ('where do I buy one', 'best shield', 'Best size 1 shield: AllStop (3,168 HP). Best size 2 shield: CoverAll (10,560 HP).', None),      # one per size: which one is open
+                ('where do I buy one', 'what is the best rifle', '', None), ('where do I buy one', 'what is the best FPS weapon', gun, None), ('where do I buy one', 'how is my fuel', gun, None)):
+            with self.subTest(text=text, before=before): self.assertEqual(u.follow_up(self.kb, text, before, reply), want)
+
     def test_the_next_trade_good(self):
         self.assertEqual(u.follow_up(self.kb, 'and Agricium', 'where can I sell gold'), 'where can I sell Agricium'); self.assertEqual(u.follow_up(self.kb, 'what about gold?', 'where can I sell Laranite?'), 'where can I sell gold?')
         self.assertIsNone(u.follow_up(self.kb, 'and gold', 'how is my fuel'))
@@ -310,6 +318,9 @@ class WindowTests(unittest.TestCase):
         self.speak.assert_not_called(); self.assertEqual(self.prompts, [])
         self.assertIsNotNone(self.heard_in_the_room('Nexus, what do you want for dinner?')); self.assertIsNotNone(self.heard_in_the_room('I just finished the bounty contract for 25k'))
         self.assertEqual(self.typed('what do you want for dinner?').count('A plain answer.'), 2)
+
+    def test_a_recommendation_is_followed_to_the_shop(self):
+        self.typed('what is the best rifle'); self.assertIn('Follow-up understood as: where can I buy a Test Rifle', self.typed('where do I buy one')); self.assertEqual(self.prompts, [])
 
     def test_a_misheard_name_is_put_right_and_shown(self):
         self.heard_in_the_room('where can I refuel near lore vill'); shown = self.w.output.toPlainText()
