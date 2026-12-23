@@ -5,6 +5,8 @@ conversations. [`CLAUDE.md`](../CLAUDE.md) holds the rules; this file holds the 
 
 ## Where things stand
 
+- **StarStrings contract names (2026-12-23, branch claude/starstrings-names, no version bump, for the next version).** The pack adds "<EM4>[150 Rep] [BP]*</EM4>" to contract names; `actor_situation.plain` takes that and other colour tags out of the
+  live log's and telemetry's contract names and objectives, so Nexus doesn't speak them or save them in the money log. Checked against every title in the 5.0 pack; not seen in a real log or telemetry with the pack installed.
 - **0.9.27** is a fix release with PRs #135 (follow-ups after a recommendation, questions that 0.9.26 took for room talk) and #136 (bug hunt over 0.9.24 to 0.9.26). Not tried on Windows by hand or beside the game.
 - **Bug hunt over 0.9.24 to 0.9.26 (2026-12-23, branch claude/bug-hunt-0926, no version bump, meant for 0.9.27; player notes are in the pull request).** Read: self-update with its installer and publish job, web search and the ChatGPT request, own phrases,
   music, faces, the crew page, the combat coach, sound and telemetry recovery and the new record answers. Nothing serious in the self-updater, and `self_update.offer` takes the real `v0.9.26` release as newer than 0.9.25. Fixed: (1) `chatgpt.request` reused the name

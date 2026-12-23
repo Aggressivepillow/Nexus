@@ -29,6 +29,8 @@ class NoticeTests(unittest.TestCase):
     def test_visor_messages(self):
         for text,event in (
             ('Contract Accepted:  Pirate Swarm: ',Event('contract-accepted','Pirate Swarm')),
+            ('Contract Complete: Haul Ore <EM4>[150/400 Rep] [BP]*</EM4>: ',Event('contract-complete','Haul Ore')),   # StarStrings
+            ('Contract Accepted: <EM4>DIRECT</EM4> Haul [100 Rep]: ',Event('contract-accepted','DIRECT Haul')),
             ('Contract Complete: Haul Ore: ',Event('contract-complete','Haul Ore')),
             ('Contract Failed: Haul Ore',Event('contract-failed','Haul Ore')),
             ('New Objective: Go to HUR-L1',Event('objective-new','Go to HUR-L1')),
