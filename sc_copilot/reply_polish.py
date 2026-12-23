@@ -11,7 +11,11 @@ MARK=re.compile(r'\s*\[\d{1,4}\](?!\()')
 _TO=r"(?:,? (?:captain|commander|pilot|friend|citizen))?"
 STOCK=re.compile(r"(?:(?:so |and |now )?(?:enjoy (?:your|the) (?:voyage|flight|trip|ride|journey|haul|view)|(?:smooth|safe|happy) (?:sailing|travels?|trips?|flying|flights?|hauling|mining|trading|hunting|landings?)"
                  r"|fly safe|safe skies|clear skies|good luck(?: out there)?|godspeed|bon voyage|see you (?:out there|in the verse))(?: out there)?"+_TO+r"(?: and (?:fly safe|good luck))?"
+                 r"|(?:(?:it|that)(?:'s| is|'ll be) |all )?(?:as )?smooth as (?:a |an |the )?[a-z].*"
                  r"|(?:so |and )?looks like you(?:'re| are) (?:all )?set\b.*|.*\b(?:workhorse|queen|king|beast) of the (?:skies|stars|verse)\b.*)\W*",re.I)
+# The spoken text of a record or note is hers to know: "The records show it can carry 696 SCU" is said as "It can carry 696 SCU".
+RECORDS=re.compile(r'(?:^|(?<=[.!?] ))(?:The|My|These|Our) records (?:show|say|indicate|state)(?: that)?,? ([A-Za-z])',re.M)
+MEASURE=re.compile(r',? (?:by|according to) (?:your|this|that|the given) (?:measure|ranking|criteria)\b',re.I)      # the player set none
 _SENTENCE=re.compile(r'(?<=[.!?])\s+')
 
 
@@ -21,9 +25,15 @@ def stock(sentence):
     return len(s)<=160 and not re.search(r'\d',s) and STOCK.fullmatch(s) is not None
 
 
+def direct(text):
+    """The fact itself instead of "The records show that ..." or "by your measure"."""
+    return RECORDS.sub(lambda m:m[1].upper(),MEASURE.sub('',text))
+
+
 def tidy(text,spoken=False):
     """The model's reply without stock phrases; for speech also without [1] marks, which only mean something beside a source list."""
     if spoken:text=MARK.sub('',text)
+    text=direct(text)
     lines=[]
     for line in text.split('\n'):
         kept=[s for s in _SENTENCE.split(line) if not stock(s)]

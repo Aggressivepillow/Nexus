@@ -133,7 +133,7 @@ def facts(row,question=''):
     parts=fields(row);asked=[t for ask,t in parts if re.search(r'\b(?:'+ask+r')\b',question,re.I)]
     if not asked and re.search(r'\b(?:hold|carry|carries|holds)\b',question,re.I):asked=[t for ask,t in parts if ask.startswith('cargo')]
     if STARTER.search(question):asked=[t for t in (starter(row),) if t]+asked
-    text='; '.join(asked+[t for _,t in parts if t not in asked])
+    text='; '.join(asked+[t for _,t in parts if t not in asked and not t.startswith('no ')])      # what it lacks only when asked: it became the point of an answer about cargo
     about=row.get('description');about=about.get('en_EN') if isinstance(about,dict) else about
     if isinstance(about,str) and re.search(r'\b(?:about|what is|what\'s|good for|purpose)\b',question,re.I):text+='. '+' '.join(about.split())[:260]
     return text[:1].upper()+text[1:]+'.'
@@ -151,7 +151,7 @@ def picks(kb,question,*,version=None,limit=MAX_SHIPS):
     rows=[]
     for name in found:
         _,_,source,recorded=record_fields(by_name[name]);rows.append(('ships',name,facts(by_name[name],question),source,recorded))
-    note='Evidence selection: the local records of the ships named in the question, with their stock equipment. Use these numbers exactly; if the answer is not among them, say it is not in the records.'
+    note='Evidence selection: the local records of the ships named in the question, with their stock equipment. Give only the facts the question asks for, with these exact numbers; leave the rest out. No opinion and no guess about handling or upgrades. Only when the answer itself is missing, say you do not know it.'
     asked=question.casefold()
     if len(found)>1 and not all(re.sub(r'^MISC ','',n).casefold() in asked for n in found):note+=' The question names a ship family: give the figure per version, or ask which one.'
     return rows,note

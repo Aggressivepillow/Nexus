@@ -65,17 +65,27 @@ class ShipPickTests(unittest.TestCase):
                       ship('Digger',0,'Light Mining',90,ore_capacity=32),ship('Rig',0,'Medium Mining',300,ore_capacity=96,crew={'min':4,'max':2}),
                       ship('Medic A',0,'Medical',90,max_medical_tier='T3',seating={'medical_beds':{'T3':6}}),ship('Medic B',0,'Medical',90,max_medical_tier='T2',seating={'medical_beds':{'T2':1}}),
                       ship('Broken Medic',0,'Medical',90,max_medical_tier='T9',seating=[])],'ranks')
-        self.assertEqual(self.names('best fighter',kb),['Lite B','Mid','Heavy'])           # one of each class, no reward edition or NPC-only ship
+        self.assertEqual(self.names('best fighter',kb),['Heavy','Mid','Lite B'])           # the strongest first, one of each class, no reward edition or NPC-only ship
         self.assertEqual(self.names('best light fighter',kb),['Lite B','Lite A'])
-        self.assertEqual(self.names('best solo fighter',kb),['Lite B','Heavy'])
+        self.assertEqual(self.names('best solo fighter',kb),['Heavy','Lite B'])
         self.assertEqual(self.names('what is the fastest ship',kb)[0],'Lite B')
         self.assertEqual(self.names('which ship has the longest quantum range',kb)[0],'Heavy')
         self.assertEqual(self.names('best mining ship',kb),['Rig','Digger']);self.assertEqual(self.names('best medical ship',kb),['Medic B','Medic A'])
         self.assertIsNone(self.names('best racing ship',kb));self.assertIsNone(self.names('best fighter',kb,version='9.9'))
         rows,note=picks(kb,'best fighter')
-        self.assertIn('sustained weapon damage times hull plus shield health',note);self.assertIn('not a tested verdict',note)
-        self.assertIn('pilot sustained damage 100 per second; hull 300; shields 100',rows[0][2]);self.assertIn('pledge $100',rows[0][2])
+        self.assertIn('sustained weapon damage times hull plus shield health',note);self.assertIn('handling and price are not counted',note);self.assertNotIn('measure',note)
+        self.assertIn('pilot sustained damage 100 per second; hull 300; shields 100',rows[-1][2]);self.assertIn('pledge $100',rows[-1][2]);self.assertNotIn('fly alone:',note)
         self.assertNotIn('minimum crew',picks(kb,'best mining ship')[0][0][2])               # 4 to 2 crew is a broken record
+
+    def test_equal_ships_and_a_crew_are_pointed_out(self):
+        # Answer check 2026-12-23: "the Titan has the least at 8 SCU" beside another 8 SCU ship, and the dearer of two equal miners first.
+        rows,note=picks(self.kb,Q);self.assertIn('Exactly equal in this: 300i and Avenger Titan',note.replace('Avenger Titan and 300i','300i and Avenger Titan'));self.assertIn('no guesses about handling',note)
+        kb=self.load([ship('Prospector',0,'Light Mining',175,ore_capacity=32),ship('Golem',0,'Starter / Light Mining',60,ore_capacity=32),ship('Mole',0,'Medium Mining',315,ore_capacity=96,crew={'min':3})],'mining')
+        self.assertEqual(self.names('best solo mining ship',kb),['Golem','Prospector'])
+        rows,note=picks(kb,'best mining ship');self.assertEqual(rows[0][1],'Mole');self.assertIn('crew of at least 3, so also name the best one to fly alone: Golem.',note)
+        self.assertNotIn('fly alone:',picks(kb,'best solo mining ship')[1])
+        crewed=[ship(f'Big {i}',1000-i,'Heavy Freight',500,crew={'min':4}) for i in range(5)]+[ship('Small',50,'Light Freight',90)]
+        self.assertEqual(self.names('which ship has the most cargo space',self.load(crewed,'crewed')),['Big 0','Big 1','Big 2','Small'])
 
     def test_newest_patch_wins(self):
         kb=self.load([ship('Nomad',99,'Starter',80,version='4.9.0-LIVE.1'),ship('Nomad',24,'Starter',80,version='4.10.0-LIVE.1')],'two')
