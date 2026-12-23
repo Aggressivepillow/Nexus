@@ -12,8 +12,11 @@ from .settings_qt import Switch
 from .wheel_guard import PageComboBox
 
 ABOUT=('Let ChatGPT write the answers to open questions, on your own ChatGPT Plus or Pro plan. There is no key to copy and nothing to pay to Nexus. '
-       'Warnings, callouts, ship commands and saved data never use it, and your local model takes over whenever ChatGPT can not answer.')
-SENDS=('Each question goes to OpenAI with matching public records, how your character speaks, and the last few questions ChatGPT answered. What you say is sent as text, never as sound. '
+       'Warnings, callouts and ship commands never use it, and your local model takes over whenever ChatGPT can not answer.')
+READS=('For a new wording or a follow-up, ChatGPT picks which Nexus lookup answers you. It can never pick a ship action. Sent: your words, the list of lookups, and your last question when '
+       'yours leans on it, with its answer only if ChatGPT wrote that. Each time counts toward your plan. '
+       'Needs "Understand new wordings" in Settings > Memory.')
+SENDS=('For an answer, each question goes to OpenAI with matching public records, how your character speaks, and the last few questions ChatGPT answered. What you say is sent as text, never as sound. '
        'Your money, game log and inventory are never added. Private mode sends nothing. ChatGPT can only write: it can not press anything in your ship.')
 WELCOME=('Nexus now uses your ChatGPT plan for open questions.\n\nThey count toward the same limits as your other ChatGPT use. You can see and manage that in your ChatGPT settings. '
          'Nexus never buys credits, but if you allow paid credits there, OpenAI decides when they are used.')
@@ -43,6 +46,7 @@ class PlanControls(QObject):
         def switch(key,text):
             box=Switch(text);box.setChecked(choices[key]);box.toggled.connect(lambda on:self.choose(**{key:on}));form.addRow(box);self.switches[key]=box
         switch('enabled','Answer open questions with ChatGPT')
+        switch('understand','Let ChatGPT work out what you mean');form.addRow(self.note(READS))
         self.model=PageComboBox();self.model.activated.connect(self.pick_model);form.addRow('ChatGPT model',self.model)
         self.list=button('Refresh ChatGPT models',self.start_models)
         form.addRow(self.note(SENDS))
@@ -68,12 +72,12 @@ class PlanControls(QObject):
         """Bring the card and the chat line up to date."""
         plan=self.plan;signed=plan.session.signed_in;free=self.job is None
         state=self.busy or message or ('Signed in'+(' as '+plan.session.email if plan.session.email else '')+'.' if signed else 'Not signed in. Nothing is sent to OpenAI.')
-        if signed and free and not message and plan.on and plan.paused:state+=' Paused: '+plan.reason+'.'
+        if signed and free and not message and plan.used and plan.paused:state+=' Paused: '+plan.reason+'.'
         self.status.setText(self.covered(state));self.sign_in.setEnabled(free);self.sign_in.setText('Continue with ChatGPT')
         self.other.setEnabled(free and bool(plan.session.record['accounts']));self.stop.setEnabled(self.cancel is not None);self.sign_out.setEnabled(free and signed)
         self.list.setEnabled(free and signed);self.model.setEnabled(free and signed);self.show_sent.setEnabled(bool(plan.last_sent))
         for key,box in self.switches.items():
-            box.blockSignals(True);box.setChecked(plan.choices[key] and (key!='enabled' or signed));box.blockSignals(False);box.setEnabled(free and signed);box.aim(box.isChecked())
+            box.blockSignals(True);box.setChecked(plan.choices[key] and (key not in ('enabled','understand') or signed));box.blockSignals(False);box.setEnabled(free and signed);box.aim(box.isChecked())
         from html import escape
         from .theme import COLORS
         text=plan.line(self.private());self.line.setVisible(bool(text));self.line.setText(escape(text)+f' · <a href="usage" style="color:{COLORS["accent"]}">Manage usage</a>' if text else '')

@@ -282,3 +282,9 @@ Version 0.9.0 (PRs 35-64): About / self-test report shows 0.9.0; run the guided 
 0.9.22: Settings > Local AI > Continue with ChatGPT: sign in, ask an open question, and check that the answer names ChatGPT and what was sent.
 0.9.22: Settings > Local AI > Set up picture model, take a screenshot in the game, then say "look at my screenshot": the answer matches the picture.
 0.9.23: Settings > Voice > Your own voices: download voice copying, record yourself for 20 seconds, press Test the chosen voice, and listen for gaps while the game runs.
+0.9.24: Say "when I say going dark, turn off the lights", then "going dark" in your ship: only the lights go off.
+0.9.24: With a music player on, say "pause the music", "play the music" and "what song is this?".
+0.9.24: Say "tell me a joke" with open listening: she tells one.
+0.9.24: Ask "how much fuel do I have?" five times, then open Diagnostics > Voice timings. The numbers now include the 0.7 s pause, so don't compare them with 0.9.23.
+0.9.24: Plug in a headset while Nexus is open, turn co-pilot mode off, press Refresh microphones and Refresh speakers: the headset is listed and works.
+0.9.24: Signed in to ChatGPT, turn on "Let ChatGPT work out what you mean" and ask something in unusual words: the chat says what was sent.

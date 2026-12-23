@@ -139,6 +139,19 @@ class CheckedTests(Base):
         self.assertIsNone(self.got({'use': 'answer', 'question': 'is the Idris good in a fight?'}, 'is it good in a fight?', 'how fast is the Gladius', ''))
 
 
+class WarmTests(unittest.TestCase):
+    def test_reads_the_fixed_part_ahead_with_the_context_of_the_answers(self):
+        class Asker(Model):
+            def configured(self, profile): return self
+            def chat(self, messages): Asker.used = self.performance; return super().chat(messages)
+        model = Asker('x'); own = {'ai_gpu': 'dedicated'}
+        with patch('sc_copilot.intelligence.ai_own_gpu', return_value=True), patch('sc_copilot.core.available_memory_bytes', return_value=32 * 1024**3):
+            u.warm(model, own)
+            self.assertEqual(model.asked[0][0], u.messages('where can I park', 'a', 'b')[0])      # the part Ollama can reuse
+            self.assertEqual(Asker.used[:2], (4096, 1))
+            u.warm(model, {'performance': 'offline'}); u.warm(model, {'workload': 'gameplay'}); self.assertEqual(len(model.asked), 1)
+
+
 class FollowUpTests(Base):
     def test_swaps_the_ship_place_or_size(self):
         for last, text, want in (

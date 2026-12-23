@@ -1,11 +1,34 @@
 # Handoff notes
 
-State of Nexus as of 2026-12-21, written so another assistant (or person) can pick up the work without the earlier
+State of Nexus as of 2026-12-23, written so another assistant (or person) can pick up the work without the earlier
 conversations. [`CLAUDE.md`](../CLAUDE.md) holds the rules; this file holds the state and the history behind them.
 
 ## Where things stand
 
-- **0.9.23** is the build with PR #116 (voices from the player's own recording). Not tried on Windows by hand, with a real microphone or beside the game.
+- **0.9.24** is the build with PRs #120 (own phrases, music control, crew faces), #121 and #125 (faster spoken replies), #122 (fixes from a bug hunt in 0.9.21 to 0.9.23) and #123 (ChatGPT may work
+  out new wordings, own switch, off by default). Not tried on Windows by hand, with real sound devices, a music player, a ChatGPT account or in the game.
+- **Own phrases, music and crew faces (owner request 2026-12-22 to reach Wingman's level, branch claude/own-phrases, no version bump).** `own_phrases.py` (one phrase, one request or one
+  fixed line; taught by voice or in Settings > Commands), `music.py` (Windows media controls through PowerShell, only when asked) and `portraits.py`. Also fixed: "tell me a joke" was dropped by the
+  open microphone (`copilot_voice.joke_asked`; the P40 step asks for it). Notes for 0.9.24 are in `whats_new.NOTES`; move them if another version ships this. Open: music control with a real player on the
+  owner's PC (CI only shows that the script runs on Windows), and phrases with a real microphone. Still missing next to Wingman and why: overlay, simulated keys, phone or second PC (ruled out by the owner), saved
+  multi-step phrases (on hold), self-update and web search (need the owner's OK), made-up portraits from an image model (needs a second large model).
+- **Faster spoken replies (owner request 2026-12-22: on par with Wingman AI; branch claude/faster-replies, no version bump).** `early_transcript.py` starts Whisper 0.24 s into the
+  0.7 s pause instead of after it (at most two early runs per sentence, not with automatic mic gain); the pause is not shorter. Whisper loads when co-pilot mode starts
+  (`warm_listening`), Ollama reads the fixed part of the "understand" prompt ahead (`understand.warm`), the audio device opens while Kokoro makes the first sentence, and the end-of-speech check runs
+  every 30 ms. Voice timings now count from the real end of speech, so they include the pause: **do not compare them with numbers from 0.9.23 and older.** Measured in a cloud container
+  (4-core Xeon, no GPU, synthetic speech, real Whisper base.en, Kokoro and Wiki records, 11 questions answered without the AI model): end of speech to first sound, median 2.09 s before and 1.63 s after;
+  to finished text 1.11 s and 0.70 s. What is left is mostly the 0.7 s pause and Kokoro making the first part of the answer; choosing the answer takes 0.1 s or less
+  when no model is needed. With Ollama 0.40.25 a prompt read once is kept even when another one comes in between, so `OLLAMA_NUM_PARALLEL` gains nothing. Not measured: the owner's PC, a real
+  microphone or speaker, beside the game, and the gain from opening the audio device early. Owner decision 2026-12-23, after two clips: a long
+  first sentence is made and spoken up to a comma, colon or semicolon first (`kokoro_voice.opening`; pause lengths unchanged; not for warnings, recordings or the player's own voice). With it the median to
+  first sound was 1.30, 1.39 and 1.52 s in three runs; one answer in the slowest run took 4.15 s, which did not come back and is unexplained. A pause in the middle of a sentence now costs an extra Whisper run.
+- **Bug hunt in the 0.9.21 to 0.9.23 features (2026-12-23, branch claude/bug-hunt-0923, no version bump, for 0.9.24).** Fixed: the sound device list was read once, so a headset plugged in later was never found
+  (`voice.rescan`, only while no stream is open; streams open and close through `voice.opened` / `closed`); WASAPI devices refused 16 and 24 kHz (`voice.options` lets Windows convert); recording an own voice was
+  refused while co-pilot mode listened, which is always (now `hold_listening`); radio chatter failed when a big crew had taken nearly all voices; an update from before 0.9.20 showed only the newest notes
+  (`whats_new.BEFORE`, `Window.first_start`); a stick whose arrival Windows did not announce was ignored (`Reader.refused`); ChatGPT requests called themselves Python-urllib, and a token reply without `scope` was refused.
+  Checked: data written by the real 0.9.11, 0.9.14, 0.9.19 and 0.9.21 code opens in this version with settings, profile, memory, crew and money log kept; 10,000 made-up telemetry frames through reactions, chatter and sounds.
+  Not checked: real Windows sound devices, a real stick, a real ChatGPT sign-in, the game. The device, stick and ChatGPT fixes come from reading the code, not from a reported failure.
+- **0.9.23** (PR #119, Windows build 51181819671, link sent 2026-12-22) has PR #116 (voices from the player's own recording). Not tried on Windows by hand, with a real microphone or beside the game.
 - **0.9.22** (PR #118, Windows build 51180221762) has PRs #108 (understanding new wordings), #109 (stick buttons), #110 (radio chatter and own sounds), #111 (what each crew member can do), #112 (day and
   night), #113 (Wingman's smaller settings), #114 (ChatGPT plan, off until sign-in), #115 (colour themes) and #117 (asking about a screenshot). Joined here: a crew member's switches also limit what the model may look up
   (`Crew.uses`), and hiding private details covers the ChatGPT account. Not tried on Windows by hand, with a real ChatGPT sign-in, a stick or in the game.
@@ -241,6 +264,12 @@ with `GGML_VK_VISIBLE_DEVICES`. Settings > Hardware has the "AI on its own GPU" 
 
 ## Open work
 
+- **ChatGPT works out new wordings (proposed under the owner's requests of 2026-12-22 to use their own ChatGPT plan and to match Wingman AI, not asked for by name; branch claude/chatgpt-understand, no version bump).** `chatgpt.Reader` is asked by `understand.resolve(cloud=)` before the
+  local model; switch "Let ChatGPT work out what you mean" in the ChatGPT card, off by default, independent of the switch for answers. Its reply passes the same `checked` as the local
+  model's. Kept back: an earlier answer made on this PC (it can hold money or place), an earlier spoken question when speech is not to be sent, and overheard talk. When something was kept back
+  and ChatGPT finds nothing, the local model is asked too. Waits about 8 seconds (up to about 14 when the connection stalls), and rests 5 minutes after a slow one. Works when the "gameplay" workload bars the local model. Also fixed:
+  "what is the damage to my wallet" gave the hull. **Open:** tested against a stand-in only, so how well and how fast a real ChatGPT model picks is unknown. OpenAI's page for this sign-in names no field
+  for less reasoning, so none is sent.
 - **Answers from the owner's ChatGPT plan (owner request 2026-12-22, branch claude/chatgpt-plan, no version bump).** `chatgpt_signin.py` (OpenAI's flow for open-source apps
   that run locally, https://developers.openai.com/siwc/token-sharing-open-source: no app registration, key or approval; Nexus qualifies as MIT and local), `chatgpt.py`
   (`Plan`, `request`) and `chatgpt_qt.py` (card in Settings > Local AI, line by the chat box). One call in `core.answer`, after every matcher and tool; `None` means the local model
@@ -562,3 +591,9 @@ with `GGML_VK_VISIBLE_DEVICES`. Settings > Hardware has the "AI on its own GPU" 
 | 117 | Asking about a screenshot, read by a picture model on this PC |
 | 116 | Voices made from the player's own recording |
 | 118 | 0.9.22 release |
+| 119 | 0.9.23 release |
+| 120 | Own phrases, music control by voice and crew faces |
+| 121 | Spoken replies start sooner |
+| 122 | Fixes for sound devices, own voice, big crews, update notes, sticks and ChatGPT |
+| 123 | ChatGPT may work out new wordings, off by default |
+| 125 | Long first sentences start with their first part |

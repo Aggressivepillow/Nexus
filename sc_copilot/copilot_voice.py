@@ -11,11 +11,11 @@ TOPICS=(
     ('fuel',re.compile(r'\b(?:fuel|hydrogen|h2|gas)\b')),
     ('quantum_fuel',re.compile(r'\bquantum fuel\b|\bqt fuel\b')),
     ('shields',re.compile(r'\bshields?\b')),
-    ('hull',re.compile(r'\bhull\b|\bdamage\b')),
+    ('hull',re.compile(r'\bhull\b|\bdamage\b(?!.*\b(?:to|on|for|in) (?:(?:my|our|the) )?(?:wallet|balance|bank|account|credits|auec|money|savings)\b)')),   # not a sore wallet
     ('law',re.compile(r'\b(?:crime ?stat|wanted|armistice|jurisdiction|bounty on me)\b')),
     ('quantum',re.compile(r'\b(?:eta|arrive|arrival|how long until|quantum travel)\b')),
     ('contract',re.compile(r'\b(?:contract|objective|mission)\b')),
-    ('money',re.compile(r'\b(?:balance|how much money|auec|credits|wallet)\b')),
+    ('money',re.compile(r'\b(?:balance|how much money|auec|credits|wallet|bank account)\b')),
     ('location',re.compile(r'\bwhere am i\b|\bwhere are we\b|\bcurrent location\b|\bmy location\b')),
     ('status',re.compile(r'\b(?:status report|ship status|sitrep|how(?:\'s| is) (?:the|my) ship|systems check)\b')),
 )
@@ -171,6 +171,12 @@ def route(text,values=None):
 READ_ONLY=('status','shortcut','recall','recap','cargo','spelling','mfd_help','quiet')   # uncertain speech never reaches a game action or a note
 
 
+def joke_asked(text):
+    """"Tell me a joke", but not the bare word in somebody's talk."""
+    from .banter import JOKE,phrase
+    said=phrase(text);return len(said.split())>=3 and JOKE.fullmatch(said) is not None
+
+
 def wake_command(text,warnings=(),*,catalog=(),bindings=None,memory=None):
     """Kind of local co-pilot command the words after the wake phrase ask for, or None.
 
@@ -193,6 +199,8 @@ def wake_command(text,warnings=(),*,catalog=(),bindings=None,memory=None):
     if stop_asked(text):return 'quiet'   # before every other reading: "stop" is never a game action
     from .screenshot_ask import parse as about_screenshot
     if about_screenshot(text) is not None:return None if warnings else 'look'   # one local model look at a picture they took
+    from .music import parse as about_music
+    if about_music(text) is not None:return None if warnings else 'music'   # Windows' own media controls, never the game
     from .long_memory import saves,kind as memory_kind
     if memory is not None and saves(text) and memory_kind(memory,text) is not None:kind='remember'   # first, so uncertain speech never changes the memory
     elif (money:=memory.money.hears(text) if memory is not None and memory.money is not None else None) is not None:kind='shortcut' if money=='ask' else 'money'   # likewise
@@ -209,6 +217,7 @@ def wake_command(text,warnings=(),*,catalog=(),bindings=None,memory=None):
         # Conversation layer: replies to Nexus's own question, undo, notes, recall, recap, spelling (conversation.kind).
         from .conversation import kind as conversation_kind
         kind=conversation_kind(memory,text,catalog or ()) if memory is not None else None
+        if kind is None and joke_asked(text):kind='joke'
         if kind is None:return None
     if warnings and kind not in READ_ONLY:return None
     return kind

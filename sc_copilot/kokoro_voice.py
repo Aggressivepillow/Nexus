@@ -6,6 +6,7 @@ straight to the selected output with sounddevice. ``stop()`` drops queued text a
 Text is untrusted model output; it is only read aloud.
 """
 import queue
+import re
 import threading
 from pathlib import Path
 from . import voice_clips
@@ -111,6 +112,20 @@ def trim(samples,top_db=60,frame=2048,hop=512):
     return samples[loud[0]*hop:end]
 
 
+OPENING=re.compile(r'[,:;](?=\s)')
+def opening(text):
+    """A long first sentence as [its first part, the rest], so speech starts once the first part is made; else [text].
+
+    Cut only where the voice pauses anyway (PAUSES gives a comma the same pause as a new sentence). The first part must be
+    long enough to cover making the rest, also on two threads (about 0.3 s of work for each second of speech)."""
+    if len(text)<60:return [text]
+    for match in OPENING.finditer(text,19):
+        head,rest=text[:match.end()],text[match.end():].strip()
+        if len(rest)<20:break
+        if len(rest)<=3*len(head) and head.count('(')==head.count(')'):return [head,rest]
+    return [text]
+
+
 class KokoroEngine:
     """Loads the ONNX model once; synth(text) -> float32 mono samples at 24 kHz.
 
@@ -179,12 +194,13 @@ class SoundDeviceOutput:
     """Blocking writer for one utterance session."""
     def __init__(self,device=None):
         import sounddevice as sd
-        self.stream=sd.OutputStream(samplerate=RATE,channels=1,dtype='float32',device=device);self.stream.start()
+        from .voice import opened,options
+        self.stream=opened(sd.OutputStream,samplerate=RATE,channels=1,dtype='float32',device=device,**options(sd,device,'output'))
     def write(self,block):
         self.stream.write(block.reshape(-1,1))
     def close(self):
-        try:self.stream.stop()
-        finally:self.stream.close()
+        from .voice import closed
+        closed(self.stream)
 
 class Speaker:
     """Queue sentences with say(); events go to on_event(kind, generation) from worker threads.
@@ -241,8 +257,12 @@ class Speaker:
         if not text:return self.generation
         with self.lock:
             if self.pending>=MAX_QUEUE:return self.generation
-            self.pending+=1;gen=self.generation
-        self.texts.put((gen,text[:MAX_TEXT],mood,recorded,voice))
+            first=self.pending==0;gen=self.generation
+            # Warnings, recordings and the player's own voice (made in pieces already) stay whole.
+            whole=not first or recorded or mood in ('alert','urgent') or voice is None and self._own()
+            pieces=[text[:MAX_TEXT]] if whole else opening(text[:MAX_TEXT]);self.pending+=len(pieces)
+        if first:self.audio.put((gen,None,'off',0,False))      # open the audio device while the voice is still being made
+        for piece in pieces:self.texts.put((gen,piece,mood,recorded,voice))
         return gen
 
     def close_reply(self):
@@ -369,7 +389,7 @@ class Speaker:
         while True:
             try:gen,samples,effect,pause,last=self.audio.get(timeout=0.5 if output else None)
             except queue.Empty:
-                if output is not None:
+                if output is not None and not self.active():      # still making the next sentence: keep the device
                     try:output.close()
                     except Exception:pass
                     output=None
@@ -377,6 +397,7 @@ class Speaker:
             if not self._current(gen):continue
             try:
                 if output is None:output=self.output_factory(self.device)
+                if samples is None:continue
                 with self.lock:first=self.started_gen!=gen;self.started_gen=gen
                 if first:
                     self.on_event('started',gen)

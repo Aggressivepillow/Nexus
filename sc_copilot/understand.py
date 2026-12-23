@@ -65,8 +65,11 @@ class Talk:
     """The last question and the start of its answer. In memory only."""
     question:str=''
     reply:str=''
+    spoken:bool=False
     at:float=float('-inf')
-    def asked(self,text,now=None):self.question=' '.join(str(text).split())[:MAX_TEXT];self.reply='';self.at=time.monotonic() if now is None else now
+    def asked(self,text,now=None,spoken=None):
+        if spoken is not None:self.spoken=spoken      # None: the same question in other words
+        self.question=' '.join(str(text).split())[:MAX_TEXT];self.reply='';self.at=time.monotonic() if now is None else now
     def answered(self,text):
         if self.question and not self.reply:self.reply=' '.join(str(text).split())[:240]
     def forget(self):self.question=self.reply='';self.at=float('-inf')
@@ -180,15 +183,26 @@ UNITS={'hours':re.compile(r'\bhours?\b|\bhrs?\b',re.I),'scu':re.compile(r'\bscu\
 NUMBER={'an':1,'one':1,'two':2,'three':3,'four':4,'five':5,'six':6,'eight':8,'ten':10}
 
 
-def checked(kb,raw,text,previous='',reply='',only=None):
-    """The question to answer instead, from the model's JSON, or None. Nothing the player did not say gets through."""
+def leans(text,previous):
+    """Does this only make sense with the question before it?"""
+    return bool(previous) and (FOLLOWS.match(text) or POINTING.search(text)) is not None
+
+
+def parsed(raw):
+    """The JSON object in a model's reply, or None."""
     from .core import strict_small_json
     found=re.search(r'\{.*\}',raw,re.S) if isinstance(raw,str) and len(raw)<=2000 else None
     if not found:return None
     try:data=strict_small_json(found[0])
     except (ValueError,RecursionError):return None
-    if not isinstance(data,dict):return None
-    use=data.get('use');leaning=bool(previous) and (FOLLOWS.match(text) or POINTING.search(text)) is not None
+    return data if isinstance(data,dict) else None
+
+
+def checked(kb,raw,text,previous='',reply='',only=None):
+    """The question to answer instead, from the model's JSON, or None. Nothing the player did not say gets through."""
+    data=parsed(raw)
+    if data is None:return None
+    use=data.get('use');leaning=leans(text,previous)
     heard=text+' '+previous+' '+reply if leaning else text
     if isinstance(use,str) and use in STATUS:data={'details':{'about':use}};use='my_ship'      # small models name the reading itself
     if use==ANSWER:
@@ -354,18 +368,49 @@ def allowed(provider,profile,available):
     return profile.get('adaptive')!='on' or adaptive_mode('light',available)!='offline'
 
 
-def resolve(provider,kb,text,profile,previous='',reply='',available=None,only=None):
-    """(question to answer instead, True when a co-pilot helper of the window answers it), or None to leave the text alone."""
-    if not usable(text) or not allowed(provider,profile,available) or settled(kb,text,profile):return None
+def resolve(provider,kb,text,profile,previous='',reply='',available=None,only=None,cloud=None):
+    """(question to answer instead, True when a co-pilot helper of the window answers it), or None to leave the text alone.
+
+    cloud: the player's ChatGPT plan for this question (chatgpt.Reader), or None. Its pick passes the same checks as the local model's."""
+    if cloud is not None and (profile.get('private')=='on' or profile.get('performance')=='offline'):cloud=None
+    local=allowed(provider,profile,available)
+    if not usable(text) or not local and cloud is None or settled(kb,text,profile):return None
     from .intelligence import ai_own_gpu
     from .own_character import about_self
     if about_self(text) or certain(text,previous):return None
-    configured=provider.configured(profile) if hasattr(provider,'configured') else provider
-    question=pick(configured,kb,text,previous,reply,keep=ai_own_gpu(profile),only=only)
+    done,question=ask_cloud(cloud,kb,text,previous,reply,only) if cloud is not None else (False,None)
+    if not done and local:
+        configured=provider.configured(profile) if hasattr(provider,'configured') else provider
+        question=pick(configured,kb,text,previous,reply,keep=ai_own_gpu(profile),only=only)
     if question is None:return None
     if taken(question):return question,True
     # A fixed wording that finds nothing in the records is worth less than the player's own words.
     return (question,False) if settled(kb,question,profile) or not fixed(question) else None
+
+
+def warm(provider,profile):
+    """Let Ollama read the long fixed part of the prompt ahead of the first question. It keeps it, so later ones only add the words said."""
+    from copy import copy
+    from .core import DEDICATED_KEEP_ALIVE,available_memory_bytes
+    if not allowed(provider,profile,available_memory_bytes()):return
+    asker=copy(provider.configured(profile))
+    if asker.performance[0]<4096:return
+    asker.performance=(asker.performance[0],1,DEDICATED_KEEP_ALIVE);asker.chat(messages('hello'))
+
+
+def ask_cloud(cloud,kb,text,previous='',reply='',only=None):
+    """(False: the local model should be asked, the question to answer instead or None).
+
+    The question before goes along only when this one leans on it, and the start of its answer only when ChatGPT wrote that answer:
+    an answer made on this PC can hold the player's money or place."""
+    leaning=leans(text,previous);before=previous if leaning and cloud.before else '';known=cloud.known(before) if before else ''
+    raw=cloud.ask(messages(text,before,known,only),bool(before))
+    if raw is None:return cloud.cancelled,None
+    data=parsed(raw)
+    if data is None:return False,None
+    question=checked(kb,raw,text,before,known,only)
+    # It may lack what was kept back; the local model has the whole exchange.
+    return question is not None or not leaning or before==previous and bool(known or not reply),question
 
 
 def pick(provider,kb,text,previous='',reply='',*,keep=False,only=None):

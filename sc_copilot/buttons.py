@@ -20,6 +20,7 @@ MOUSE={3:'middle button',4:'side button 1 (back)',5:'side button 2 (forward)'}
 MOUSE_KEYS={3:0x04,4:0x05,5:0x06}     # VK_MBUTTON, VK_XBUTTON1, VK_XBUTTON2
 MAX_BUTTON=256
 MAX_DEVICES=32
+MAX_REFUSED=256
 SETTLE=0.3       # a button already on when a stick first reports is a switch left on, not a press
 SAVED=re.compile(r'stick:([0-9A-F]{4}):([0-9A-F]{4}):([0-9a-f]{8}):(\d{1,3}):([^\x00-\x1f\x7f]{0,80})')
 
@@ -234,7 +235,7 @@ class Reader:
         if thread is not threading.current_thread():thread.join(3)
 
     def _run(self):
-        window=None;registered=False;self.thread_id=0;self.preparsed={}
+        window=None;registered=False;self.thread_id=0;self.preparsed={};self.refused=set()
         try:
             self.user,self.kernel,self.hid=_windows()
             # A message-only window: never shown, never focused. WM_INPUT is posted to it, so the loop below sees every report.
@@ -251,6 +252,7 @@ class Reader:
                     if self.tracker.wants_mouse():self.tracker.mouse(n for n,key in MOUSE_KEYS.items() if self.user.GetAsyncKeyState(key)&0x8000)
                     continue
                 elif message.message==WM_DEVICE_CHANGE:
+                    self.refused.discard(message.lparam)
                     if message.wparam==1:self._attach(message.lparam)
                     else:self.preparsed.pop(message.lparam,None);self.tracker.detach(message.lparam)
                 self.user.DispatchMessageW(ctypes.byref(message))   # lets Windows free the report
@@ -307,7 +309,14 @@ class Reader:
         data=ctypes.create_string_buffer(size.value)
         if self.user.GetRawInputData(raw,RID_INPUT,data,ctypes.byref(size),head)==FAILED:return
         handle=Header.from_buffer(data).device
-        if handle not in self.preparsed or not self.tracker.wants(handle):return
+        if handle not in self.preparsed:
+            # Plugged in, or woken up, without the notice about it reaching this thread. Tried once per device.
+            if handle in self.refused:return
+            self._attach(handle)
+            if handle not in self.preparsed:
+                if len(self.refused)<MAX_REFUSED:self.refused.add(handle)
+                return
+        if not self.tracker.wants(handle):return
         for report in split_reports(data.raw[head:]):
             pressed=self._pressed(self.preparsed[handle],report)
             if pressed is not None:self.tracker.report(handle,report[0],pressed)

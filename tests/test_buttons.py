@@ -77,6 +77,27 @@ class Rules(unittest.TestCase):
         self.t.choose({'talk':stick(5)});self.t.report(1,0,[5]);self.t.choose({'talk':stick(5),'silence':stick(6)});self.assertEqual(self.take(),[('talk',True)])
 
 
+class UnannouncedStick(unittest.TestCase):
+    """Reports from a stick Windows did not announce: the reader looks it up itself, once."""
+    def reader(self,known):
+        self.tried=[];self.events=[];t=b.Tracker(lambda n,d:self.events.append((n,d)));t.choose({'talk':stick(3)});r=b.Reader(t);r.preparsed={};r.refused=set()
+        head=b.ctypes.sizeof(b.Header);body=(9).to_bytes(4,'little')+(1).to_bytes(4,'little')+bytes(9);self.raw=bytes(b.Header(2,head+len(body),77,None))+body
+        class User:
+            @staticmethod
+            def GetRawInputData(raw,what,data,size,head):
+                if data is None:size._obj.value=len(self.raw)
+                else:b.ctypes.memmove(data,self.raw,len(self.raw))
+                return len(self.raw)
+        def attach(handle):
+            self.tried.append(handle)
+            if known:r.preparsed[handle]=object();t.attach(handle,RIGHT);t.seen[handle]-=1
+        r.user=User();r._attach=attach;r._pressed=lambda parsed,report:[3];return r
+    def test_it_is_attached_and_its_press_counts(self):
+        r=self.reader(True);r._input(1);r._input(1);self.assertEqual(self.tried,[77]);self.assertEqual(self.events,[('talk',True)])
+    def test_a_device_that_is_not_a_stick_is_tried_once(self):
+        r=self.reader(False);r._input(1);r._input(1);self.assertEqual(self.tried,[77]);self.assertEqual(self.events,[])
+
+
 @unittest.skipUnless(sys.platform=='win32','n/a on this platform: Windows Raw Input')
 class Windows(unittest.TestCase):
     def test_reader_starts_lists_and_stops(self):

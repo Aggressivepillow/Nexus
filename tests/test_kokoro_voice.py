@@ -5,8 +5,9 @@ import tempfile
 import threading
 import time
 import unittest
+from unittest.mock import patch
 
-from sc_copilot.kokoro_voice import Speaker, KokoroEngine, speed_for, VOICES, DEFAULT_VOICE
+from sc_copilot.kokoro_voice import Speaker, KokoroEngine, opening, speed_for, VOICES, DEFAULT_VOICE
 
 
 class Samples(list):
@@ -57,6 +58,30 @@ class SpeakerTests(unittest.TestCase):
         out=FakeOutput.instances[0];self.assertEqual(out.device,3)
         self.assertAlmostEqual(out.blocks[0][0],0.5);self.assertEqual(sum(len(b) for b in out.blocks),9600+7200)   # 0.3 s of silence between the two
         self.assertFalse(s.active())
+
+    def test_audio_device_opens_while_the_voice_is_made_and_stays_open_between_sentences(self):
+        engine=FakeEngine(delay=0.7);events=Events();s=Speaker(lambda:engine,FakeOutput,events)
+        s.say('One.');s.say('Two.');time.sleep(0.3)
+        self.assertEqual(engine.texts,[]);self.assertEqual(len(FakeOutput.instances),1);self.assertEqual(events.items,[])
+        self.assertTrue(events.wait('finished'));self.assertEqual(len(FakeOutput.instances),1)
+        time.sleep(0.8);self.assertTrue(FakeOutput.instances[0].closed)
+
+    def test_a_long_first_sentence_starts_with_its_first_part(self):
+        long='Refuel stops around Crusader: Seraphim Station, Port Olisar, and the rest stop at the first Lagrange point.'
+        cut=['Refuel stops around Crusader:','Seraphim Station, Port Olisar, and the rest stop at the first Lagrange point.']
+        self.assertEqual(opening(long),cut)
+        for whole in ('Fuel is at 82 percent, enough for one jump.','Shields are at 1,200 of 4,800 and the generator is still running as it should',
+                      'Yes, the Gladius is a light fighter with one seat and no room for any cargo at all.',
+                      'The closest stop (Port Olisar, near Crusader) has fuel and repairs for every small ship.',
+                      'It is called the Sabre, '+'and it is a stealth fighter '*5):self.assertEqual(opening(whole),[whole])
+        def spoken(mood='calm',own='',voice=None):
+            engine=FakeEngine();events=Events();s=Speaker(lambda:engine,FakeOutput,events)
+            with patch.object(s,'_own',return_value=own),patch.object(s,'_say_own',side_effect=lambda gen,text,*_:engine.texts.append(text) or False):
+                s.say(long,mood,voice=voice);s.say(long,mood,voice=voice);self.assertTrue(events.wait('finished'))
+                time.sleep(0.05);self.assertEqual([k for k,_ in events.items],['started','finished']);self.assertFalse(s.active())
+            return engine.texts
+        self.assertEqual(spoken(),[*cut,long]);self.assertEqual(spoken('urgent'),[long,long])
+        self.assertEqual(spoken(own='mine',voice='bm_george'),[*cut,long]);self.assertNotIn(cut[0],spoken(own='mine'))
 
     def test_stop_drops_queue(self):
         engine=FakeEngine(delay=0.05);events=Events()

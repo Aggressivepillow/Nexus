@@ -16,8 +16,18 @@ NOTES={
               'Ask "look at my screenshot" and I read the newest one you took, once a picture model is set up under Settings > Local AI.',
               'If you want, sign in with your ChatGPT plan under Settings > Local AI, and it answers open questions. Off until you sign in.'),
     '0.9.23':('I can speak with a voice made from your own recording, under Settings > Voice > Your own voices.',),
+    '0.9.24':('Teach me phrases of your own: say "when I say going dark, turn off the lights", or add them under Settings > Commands.',
+              'Say "pause the music", "next song" or "what song is this?" and I handle your music player.',
+              'Everyone on your crew has a face in the chat. Pick their picture in the crew editor.',
+              'I answer sooner after you stop talking, and the first command after launch no longer waits for speech recognition to load.',
+              'ChatGPT can work out what you mean when you say something in a new way. Turn it on under Settings > Local AI > ChatGPT plan; it is off until you do.',
+              'Asking about the damage to your wallet gives your balance, not your hull.',
+              'Refresh microphones and Refresh speakers now find a headset you plugged in after I started.',
+              'Recording your own voice pauses my listening by itself, so I no longer answer what you read out.',
+              'More microphones and speakers work, also the ones Windows lists as WASAPI.'),
 }
 MAX_VERSIONS=3
+BEFORE='0.9.19'      # the last version without notes
 
 
 def news(seen,version=VERSION,notes=NOTES):

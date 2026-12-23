@@ -20,6 +20,7 @@ class Everyday:
     def __init__(self,owner,settings,data_dir):
         self.owner=owner;self.data=data_dir;self.settings=settings;self.words=settings['own_words'];self.phrases=settings['stop_phrases'];self.recorder=None;self.slow_token=None
         owner.stop_listener.phrases=tuple(self.phrases);owner.stop_listener.sensitivity=settings['mic_sensitivity']
+        self.updated=not settings['whats_new_seen'] and not owner.first_start      # an install from before the notes existed
 
     def switch(self,key,text,tip=''):
         made=Switch(text);made.setChecked(self.settings[key]);made.setToolTip(tip);made.toggled.connect(lambda on:self.owner.remember_choice(key,on));return made
@@ -38,11 +39,11 @@ class Everyday:
     def devices(self,form,heading):
         """The Audio devices page. The two lists themselves belong to the window."""
         owner=self.owner;form.addRow(heading('Microphone'));form.addRow('Microphone',owner.mic)
-        refresh=QPushButton('Refresh microphones');refresh.clicked.connect(owner.refresh_mics);form.addRow(refresh)
+        refresh=QPushButton('Refresh microphones');refresh.clicked.connect(lambda:owner.refresh_mics(True));form.addRow(refresh)
         self.mic_test=QPushButton('Test microphone');self.mic_test.clicked.connect(self.listen);form.addRow(self.mic_test)
         self.mic_note=QLabel('Records three seconds, says how loud it was and throws it away.');self.mic_note.setWordWrap(True);form.addRow(self.mic_note)
         form.addRow(heading('Speaker'));form.addRow('Speaker for Kokoro and Piper',owner.audio_output)
-        again=QPushButton('Refresh speakers');again.clicked.connect(owner.refresh_outputs);form.addRow(again)
+        again=QPushButton('Refresh speakers');again.clicked.connect(lambda:owner.refresh_outputs(True));form.addRow(again)
         test=QPushButton('Test speaker');test.clicked.connect(lambda:owner.speak('This is your speaker. I am coming through here.'));form.addRow(test)
         form.addRow(Fold('Why does the Windows voice ignore this?','Windows plays its own voices on its default device. Change that in Windows under Sound, or use the Kokoro voice.'))
         for key,box in (('mic_name',owner.mic),('speaker_name',owner.audio_output)):box.activated.connect(lambda _,key=key,box=box:owner.remember_choice(key,'' if box.currentData() is None else self.name(box.currentText())))
@@ -122,7 +123,7 @@ class Everyday:
             if not at:owner.voice_status.setText(f'{"Microphone" if key=="mic_name" else "Speaker"} not found: {wanted}. Using the Windows default.')
         seen=self.settings['whats_new_seen']
         if seen!=VERSION:
-            if self.news.isChecked():self.tell(whats_new.news(seen))
+            if self.news.isChecked():self.tell(whats_new.news(seen or (whats_new.BEFORE if self.updated else '')))
             owner.remember_choice('whats_new_seen',VERSION)
 
     def tell(self,found):

@@ -4,7 +4,7 @@ A personal, local-first desktop companion for Star Citizen on Windows. Formerly 
 that, SC Co-Pilot). Unofficial fan project, not affiliated with or endorsed by Cloud Imperium Games. Nexus's own code is MIT licensed ([`LICENSE`](LICENSE); the Star Citizen SDK parts keep CIG's terms).
 Third-party licences and the open items before a public release: [`docs/THIRD-PARTY-LICENCES.md`](docs/THIRD-PARTY-LICENCES.md).
 
-> **Status: preview 0.9.23, unsigned, not a stable release.** CI builds and tests the app on Windows. No live game,
+> **Status: preview 0.9.24, unsigned, not a stable release.** CI builds and tests the app on Windows. No live game,
 > local AI, audio or GPU hardware acceptance, independent security audit, or signed release is claimed.
 > See [Personal-only release review](docs/PERSONAL-RELEASE-REVIEW.md) and [Release gates](docs/RELEASE-GATES.md).
 
@@ -36,6 +36,9 @@ for conversation (no paid AI API), and deterministic offline advisors that work 
   approved log reading; it is on by default and has its own switch under Settings > Star Citizen.
 - **Radio chatter:** now and then a short made-up exchange between other ships, the traffic controller or your crew, over a radio sound.
   Quiet in fights, during warnings, while landing and while you or Nexus talk; "radio chatter off" stops it. Not tried in the game yet.
+- **Your own phrases:** "when I say going dark, turn off the lights". One phrase stands for one thing Nexus already understands, or for a line it says back.
+- **Music:** "pause the music", "next song" and "what song is this?" through Windows' own media controls. No key is pressed and no account is needed. Not tried with a real player yet.
+- **Faces for the crew:** pick a picture for each crew member, shown in the chat and the crew editor.
 - **Your own sounds:** pick a sound file for events such as a destroyed ship, a finished contract or a missile warning.
 - **Official game telemetry (opt-in):** read-only connection to CIG's Star Citizen 5.0 telemetry API on this computer,
   feeding shield/hull, low-fuel, engineering warning panel (including incoming missile and hit indicators), atmosphere
@@ -313,6 +316,7 @@ This is a single-user build. These earlier features are retired from the support
 - Local AI by default: Ollama over loopback, no proxy, no redirects; cloud-labelled model names are rejected.
 - Optional: sign in with your own ChatGPT Plus or Pro plan (Settings > Local AI) and ChatGPT writes the answers to open questions. Off until you
   sign in, never used in private mode, and each such answer says so and lists what was sent. Tested against a stand-in for OpenAI only, not yet with a real account.
+  A second switch, off by default, lets ChatGPT also work out which Nexus lookup a new wording means. It can't pick a ship action.
 - No background network calls except these launch checks, each with an off switch: the knowledge base downloads from
   the Star Citizen Wiki if it is empty, and at later launches fetches only what can have changed: game data after a
   new Wiki game version (or weekly), lore weekly (Knowledge tab), and Whisper `base.en` downloads if no voice model is set (Settings > Listening). Price lookups
