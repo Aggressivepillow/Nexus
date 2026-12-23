@@ -15,7 +15,7 @@ from .combat_watch import pct
 from .ship_catalog import by_class,ships
 from .planning import ports
 from .ship_facts import named,ship_list,tokens
-from .ship_pick import EDITION,nested,newest_of
+from .ship_pick import EDITION,hull_of,nested,newest_of
 
 ASK=r"(?:how (?:do|can|should|would|could|to)(?: (?:i|you|we))?|what(?:'?s| is) the best way to|best way to|teach me(?: how)? to|tell me how to|show me how to|help me(?: to)?|(?:any |some |give me |got any )*(?:tips|advice) (?:for|on|about)|can i|could i|should i|when should i)"
 FIGHT=r"(?:(?:win|do|fare|survive|fight|go up|dog ?fight|win a (?:dog ?)?fight) against|(?:dog ?)?fight(?:ing)?|beat(?:ing)?|kill(?:ing)?|destroy(?:ing)?|defeat(?:ing)?|tak(?:e|ing) (?:on|down|out)|counter(?:ing)?|deal(?:ing)? with|surviv(?:e|ing)|attack(?:ing)?|engag(?:e|ing)|shoot(?:ing)? down|bring(?:ing)? down|fac(?:e|ing))"
@@ -96,7 +96,7 @@ def guns(row,alone=False):
 
 
 def staying(row):
-    hull=nested(row,'health')
+    hull=hull_of(row)[0]
     return hull+(nested(row,'shield_hp') or 0) if hull else None
 
 
@@ -140,7 +140,7 @@ WEAK_SHIELD,WEAK_HULL=25,50   # percent; below either, repair or recover first
 
 def damaged(own,values):
     """Shields and hull left, from the live percentages. A shield that is only switched off is not damage."""
-    hull,shield=pct(values.get('hull_pct')),pct(values.get('shield_pct'));full=nested(own,'health')
+    hull,shield=pct(values.get('hull_pct')),pct(values.get('shield_pct'));full=hull_of(own)[0]
     if not full:return None
     off=values.get('power_shield_generators') is False or values.get('master_mode')==NAV or values.get('landed') is True
     return full*(100 if hull is None else hull)/100+(nested(own,'shield_hp') or 0)*(100 if shield is None or off else shield)/100
@@ -297,7 +297,9 @@ def write(foe,own,s,note,mode):
     if s['condition'] or s['mine']['staying']!=(staying(own) if own else s['mine']['staying']):lines.append('Your shields and hull are counted as they are now.')
     if own and crewed(own):lines.append('Your guns are counted without turrets that need a second person.')
     if not own:lines.append('Sit in your ship with telemetry connected, or say which ship you fly, and I can compare it with yours.')
-    lines.append(f"From the Wiki ship records (game version {foe.get('version') or 'unknown'}), with factory equipment. Another pilot may have changed theirs, and I can't see enemy ships. This is a rough guide, not tested in a real fight.")
+    dated=hull_of(foe)[1] or (hull_of(own)[1] if own else '')
+    if dated:lines.append(f'The hull figures are from {dated}; newer ones are not in my records yet.')
+    lines.append(f"From the {'stats file and ' if foe.get('stats_file') else ''}Wiki ship records (game version {foe.get('version') or 'unknown'}), with factory equipment. Another pilot may have changed theirs, and I can't see enemy ships. This is a rough guide, not tested in a real fight.")
     return '\n'.join(lines)
 
 

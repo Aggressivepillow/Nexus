@@ -5,6 +5,10 @@ conversations. [`CLAUDE.md`](../CLAUDE.md) holds the rules; this file holds the 
 
 ## Where things stand
 
+- **Stats file import (owner request 2026-12-23, branch claude/stats-file, no version bump; player notes are in the pull request).** `stats_file.py` and Knowledge > Load ship and part stats from a file. The file comes from a separate add-on on
+  the owner's PC, which is not in this repository; Nexus only reads its result. Tried with a real file against a test copy of the Wiki 4.10.3 records: 817 ships and parts loaded in about 3 s. Of the ships with recorded totals, pilot damage could be
+  carried over for 165 of 245, turret damage for 50 of 98 and missile damage for 193 of 203; the rest are left out and rankings by guns skip them. Hull health is not in the file, so answers give the older figure and name its version.
+  Not tried: the button on the owner's PC with their own database. When the Wiki has the same patch, its records are used instead and loading a file says so.
 - **0.9.29** has PRs #142 (the local AI stays loaded while playing), #144 (one combined StarStrings text pack with stats and recipes) and a last correction to the answers (PR #141). Not tried on Windows by hand or beside the game.
 - **Combined text pack (2026-12-23, branch claude/text-pack-stats, PR #144, in 0.9.29).** The owner asked for one default pack with the most info, StarStrings and Smart Citizen combined. Smart Citizen is a separate
   program without a command line, so Nexus adds the same kind of facts itself: `text_stats.py` writes stats, recipes, material uses and missing part labels from the saved records into StarStrings while installing. Switch in Diagnostics, on by default. The patch-day helper now

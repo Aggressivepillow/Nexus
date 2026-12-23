@@ -8,7 +8,7 @@ import re
 from .item_value import money,quotes,where
 from . import ready_records
 from .ship_catalog import number,ships
-from .ship_pick import EDITION,STARTER,STARTER_PRICE,nested,newest_of
+from .ship_pick import EDITION,STARTER,STARTER_PRICE,hull_of,nested,newest_of
 
 # Ship names that are ordinary words: they only count when written with a capital inside the sentence.
 COMMON=frozenset(('arrow','basher','blade','clipper','command','cutter','defender','eclipse','fury','galaxy','guardian','hawk','herald','hurricane','intrepid',
@@ -97,8 +97,8 @@ def fields(row):
     add(r'crew|people|seats?|alone|solo|multi',low and (f'crew {low:g} to {high:g}' if high and high>low else f'crew {low:g}'))
     scm,top=nested(row,'speed','scm'),nested(row,'speed','max')
     add(r'fast|speed|quick|slow',scm and (f'top speed {top:,.0f} m/s in NAV mode, ' if top else '')+f'combat speed {scm:,.0f} m/s in SCM mode')
-    hull,shield=number(row.get('health')),number(row.get('shield_hp'))
-    add(r'tough|hull|shields?|hp|armor|armour|tank|better',hull and f'hull {hull:,.0f} HP'+(f', shields {shield:,.0f} HP' if shield else ''))
+    (hull,dated),shield=hull_of(row),number(row.get('shield_hp'))
+    add(r'tough|hull|shields?|hp|armor|armour|tank|better',hull and f'hull {hull:,.0f} HP'+(f' (figure from {dated})' if dated else '')+(f', shields {shield:,.0f} HP' if shield else ''))
     dps=nested(row,'weaponry','pilot_sustained_dps')
     add(r'damage|dps|fire ?power|better|combat|fight',dps and f'pilot sustained damage {dps:,.0f} per second')
     add(r'guns?|weapons?|armed|size',weapon_line(row))
