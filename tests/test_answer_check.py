@@ -51,13 +51,27 @@ def gang(title,tag):
 
 SHOP={'purchase':[{'terminal_name':'Cubby Blast Area18','price_buy':1200,'game_version':PATCH,'date_updated':'2026-12-01T00:00:00+00:00',
                    'starmap_location':{'name':'Area18','star_system_name':'Stanton'}}]}
+def armor(name,weight,cut,price):
+    return item(name,1,uex_prices=json.loads(json.dumps(SHOP).replace('1200',str(price))),description_data=[{'name':'Item Type','value':f'{weight} Armor'},{'name':'Damage Reduction','value':f'{cut}%'}])
+
+
+def world(name,parent,number,kind='Planet',mines=''):
+    return {**place(name,parent,kind,f'{name} is here.'+mines),'designation':number}
+
+
+MINES='\n\nPotential Ship Mineables:\nQuantainium\nIron\n\nPotential Hand Mineables:\nHadanite\nJanalite (Caves only)\n\nPotential Creatures\nMarok'
 DATA={'ships':SHIPS,
-      'locations':[place('Hurston',kind='Planet'),place('Lorville','Hurston','LandingZone','The main city of Hurston.'),
+      'locations':[world('Hurston','Stanton','Stanton I'),world('Crusader','Stanton','Stanton II'),world('ArcCorp','Stanton','Stanton III'),
+                   world('Green','Stanton','Stanton IV'),world('microTech','Stanton','Stanton IV',mines=MINES),
+                   *(world(n,'Hurston','Stanton I'+l,'Moon') for n,l in (('Arial','a'),('Aberdeen','b'),('Magda','c'),('Ita','d'))),world('Daymar','Crusader','Stanton IIb','Moon',MINES),
+                   place('Lorville','Hurston','LandingZone','The main city of Hurston.'),
                    place('Everus Harbor','Hurston',description='Services include: Refueling, Repair, Restocking, a Clinic, and Habs.')],
-      'items_Shield':[item('Alpha Wall',1,shield={'max_health':3000}),item('Beta Wall',1,shield={'max_health':2500})],
-      'items_Char_Armor_Torso':[item('Test Core',1,uex_prices=SHOP)],'items_WeaponGun':[item('Test Cannon',1,uex_prices=SHOP)],
+      'items_Shield':[item('Alpha Wall',1,shield={'max_health':3000},uex_prices=SHOP),item('Beta Wall',1,shield={'max_health':2500})],
+      'items_Char_Armor_Torso':[armor('Test Core','Light',20,1200),armor('Mid Core','Medium',30,2400),armor('Big Core','Heavy',40,4800)],'items_WeaponGun':[item('Test Cannon',1,uex_prices=SHOP)],
       'items_QuantumDrive':[item('Longstride',1,quantum_drive={'standard_jump':{'drive_speed':2.5e8}})],
-      'items_WeaponPersonal':[{'name':'Test Rifle','type':'WeaponPersonal','is_base_variant':True,'version':PATCH,'description_data':[],
+      'items_TractorBeam':[item('Test Tractor Beam',1,uex_prices=SHOP)],
+      'items_WeaponPersonal':[{'name':'P4-AR Rifle','type':'WeaponPersonal','is_base_variant':True,'version':PATCH,'description_data':[],
+                               'personal_weapon':{'type':'Assault Rifle','class':'Ballistic','magazine_size':40,'damage':{'dps_total':162,'alpha_total':12}}},{'name':'Test Rifle','type':'WeaponPersonal','is_base_variant':True,'version':PATCH,'description_data':[],
                                'personal_weapon':{'type':'Assault Rifle','class':'Ballistic','magazine_size':30,'damage':{'dps_total':300,'alpha_total':20}}}],
       'galactapedia_details':[article('Stanton System','The Stanton system has four planets, each sold to a megacorporation.'),article('Vanduul','A hostile species that raids Human worlds.'),
                               article('United Empire of Earth','The Empire governs most Human worlds.'),article('Pyro System','The Pyro system orbits an unstable flare star.'),

@@ -295,8 +295,9 @@ a few more. Nexus shows it as `Understood as: where can I refuel near Crusader`,
 
 ## Check answers
 
-**Diagnostics > Check answers** asks Nexus 50 common questions with known good answers (starter ships, ship facts, prices,
-best parts, missions or trade, refuel and clinic stops, shops, organizations, events, base building, lore, how things work, staying hidden).
+**Diagnostics > Check answers** asks Nexus 76 common questions with known good answers (starter ships, ship facts, prices,
+best parts, missions or trade, refuel and clinic stops, shops, organizations, events, base building, lore, how things work, staying hidden,
+ships by maker and budget, planets and moons, where to mine, your money log and crew).
 
 1. **Records and routing, no AI model.** Every wording, typed and spoken, must be acted on, reach the same place, and hand
    the model records that hold the right answer. Takes under a minute.
@@ -1221,6 +1222,19 @@ Nexus counts the items each shop is reported to sell and names the shop with the
 price range. The shops come from the UEX community price reports inside the downloaded item records, so a shop nobody reported
 is missing, and the reply gives the patch and date of the reports. Nexus does not know which shop is closest to you: name a
 place or system instead. Tested on real Alpha 4.10.3 records, not at the shops themselves.
+
+## Places, mining spots, ships by budget and armor
+
+These are answered from the downloaded records without the AI model:
+
+- **What planets are in Stanton?**, **what moons does Hurston have?**, **what stations are in Pyro?**
+- **Where can I mine Quantanium?**, **where can I find Hadanite?**, **what can I mine on Daymar?** The lists cover planets and
+  moons, not asteroid fields. **What is the most valuable ore?** needs saved commodity prices.
+- **Where is Cubby Blast?** names the places that shop is reported at. Nexus has no distances between places and says so.
+- **What does Drake make?**, **what ship can I buy with 2 million aUEC?**, **most expensive ship**, **smallest ship with a bed**.
+- **What's the best armor?**, **what's the damage of the P4-AR?**, **how much is a size 3 shield?**
+
+Tested on real Alpha 4.10.3 records, not in play on 5.0.
 
 ## Organizations
 

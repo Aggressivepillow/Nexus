@@ -7,7 +7,7 @@ drive" gave the model a lore article and "/rank" read web addresses aloud (answe
 import json
 import re
 from .gameplay import at
-from .item_value import money,quotes
+from .item_value import money,quotes,source_line,where
 from .ship_catalog import number
 from .voice_request import folded
 
@@ -35,7 +35,8 @@ def parse(text):
     mine=bool(re.search(r'\bmy (?:ship|fighter|vehicle)\b',t))
     for i,(name,words,*_) in enumerate(PARTS):
         found=re.search(r'\b'+BEST+r' (?:(?!ship\b|fighter\b|for\b)[\w-]+ ){0,2}?'+words+r'\b(?! (?:mission|contract|ship|for (?:a |the )?(?:pistol|rifle)))',plain) \
-            or re.search(r'\b(?:what|which) '+words+r' (?:should|do|would|can) (?:i|you)\b',plain)
+            or re.search(r'\b(?:what|which) '+words+r' (?:should|do|would|can) (?:i|you)\b',plain) \
+            or re.search(r'\b(?:what|which) '+words+r' (?:is|are) (?:the )?'+BEST+r'\b',plain)
         if not found:continue
         # "best gun" alone is about the gun in the player's hands (gun_ask); a size or a ship makes it a ship gun.
         gun=next((w for w,p in KIND_WORDS if p.search(plain)),None)
@@ -90,6 +91,30 @@ def line(part,value,row):
     return f'{row["name"]} ('+', '.join(bits)+')'
 
 
+PRICE=re.compile(r"(?:how much (?:is|are|does|do|for)|what (?:is|are) the (?:price|cost)s? (?:of|for)|what (?:does|do)) (?:an? |the |some )?(?P<x>[a-z0-9 ]{3,40}?)(?: cost)?")
+
+
+def price_reply(kb,text):
+    """What a size of part costs ("how much is a size 3 shield"), or None. A named part stays with item_value."""
+    t,_=folded(text)
+    m=PRICE.fullmatch(re.sub(r"\bwhat's\b",'what is',t).rstrip('?.! ')) if t and len(t)<=160 else None
+    size=SIZE.search(m['x']) if m else None
+    if size is None:return None
+    rest=' '.join(SIZE.sub(' ',m['x']).split());number_=int(size[1]) if size[1].isdigit() else NUMBERS[size[1]]
+    part=next((i for i,p in enumerate(PARTS) if re.fullmatch(p[1],rest)),None)
+    if part is None:return None
+    label=PARTS[part][0];found=ranked(kb,part,number_)
+    if not found:return f'I have no size {number_} {label} in my records.'
+    sold=[];info=None
+    for _,row in found:
+        buys,seen=quotes(row,'price_buy')
+        if buys:sold.append((buys[0][0],row['name'],where(buys[0][1],buys[0][2])));info=max(filter(None,(info,seen)))
+    if not sold:return f'No shop is reported to sell a size {number_} {label}.'
+    sold.sort();low,high=sold[0],sold[-1]
+    if len(sold)==1:return f'The only size {number_} {label} reported in a shop is the {low[1]}, {money(low[0])} at {low[2]}.\n'+source_line(info)
+    return f'A size {number_} {label} costs from {money(low[0])} ({low[1]} at {low[2]}) to {money(high[0])} ({high[1]} at {high[2]}). {len(sold)} are reported in shops.\n'+source_line(info)
+
+
 def reply(kb,text,profile=None):
     """The answer, or None when this is not a best-part question (or a bare "best gun", which means a hand weapon)."""
     asked=parse(text)
@@ -104,21 +129,21 @@ def reply(kb,text,profile=None):
         except ValueError:ship=None
     # "What mining head should I use?" follows on from the ship just talked about: the model gets that, this does not.
     if ship is None and (asked['loose'] or asked['size'] is None and not re.search(r'\b'+BEST+r'\b',text,re.I)):return None
-    where=slots(ship,category) if ship is not None else {}
-    if ship is not None and not where:return f'My records list no {name} slot you can change on the {ship["name"]}.'
-    sizes=[asked['size']] if asked['size'] is not None else sorted(where,reverse=True)[:3] if where else [1,2,3]
+    fits=slots(ship,category) if ship is not None else {}
+    if ship is not None and not fits:return f'My records list no {name} slot you can change on the {ship["name"]}.'
+    sizes=[asked['size']] if asked['size'] is not None else sorted(fits,reverse=True)[:3] if fits else [1,2,3]
     label=(asked['gun'] or name);lines=[]
     for size in sizes:
         best=ranked(kb,part,size,asked['gun'])[:LIMIT]
         if not best:continue
         head=f'Best size {size} {label}'
-        if size in where:head+=f' for the {ship["name"]}, which has {where[size][0]}'
+        if size in fits:head+=f' for the {ship["name"]}, which has {fits[size][0]}'
         first=line(part,*best[0]);rest='; '.join(line(part,*b) for b in best[1:])
         tie=len(best)>1 and best[0][0]==best[1][0]
         lines.append(f'{head}: {first}'+(('. Level with it: ' if tie else '. Next: ')+rest if rest else '')+'.')
-        if size in where and where[size][1]:lines.append(f'It comes with the {where[size][1]}.')
-    if ship is not None and asked['size'] is not None and asked['size'] not in where:
-        lines.append(f'The {ship["name"]} takes size '+' and '.join(str(s) for s in sorted(where))+f', so size {asked["size"]} will not fit it.')
+        if size in fits and fits[size][1]:lines.append(f'It comes with the {fits[size][1]}.')
+    if ship is not None and asked['size'] is not None and asked['size'] not in fits:
+        lines.append(f'The {ship["name"]} takes size '+' and '.join(str(s) for s in sorted(fits))+f', so size {asked["size"]} will not fit it.')
     if not lines:return f'I have no {label} with a recorded {measure}'+(f' in size {asked["size"]}' if asked['size'] else '')+'.'
-    if len(sizes)>1 and not where:lines.append('A part has to match your ship\'s slot size, so name your ship for the right one.')
+    if len(sizes)>1 and not fits:lines.append('A part has to match your ship\'s slot size, so name your ship for the right one.')
     return '\n'.join(lines)+f'\nRanked by {measure} only; power draw, heat and signature are not weighed.'

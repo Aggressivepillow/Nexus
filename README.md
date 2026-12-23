@@ -166,9 +166,9 @@ for conversation (no paid AI API), and deterministic offline advisors that work 
   can settle, and saves a scrubbed report to share (also copied to your Desktop).
 - **In your own words:** when no fixed wording fits, your local model picks which of Nexus's read-only lookups you mean, and follow-ups such as
   "and what about the Taurus?" repeat the last question with the new name (`understand.py`). It never picks a game action.
-- **Check answers:** Diagnostics > Check answers puts 50 common questions with known good answers through Nexus. First it
+- **Check answers:** Diagnostics > Check answers puts 76 common questions with known good answers through Nexus. First it
   checks, without the AI model, that typed and spoken wordings reach the right records and that those hold the answer. Then
-  your own Ollama model answers about 25 of them and each reply is graded: right answer, answer first, in-universe, no ship
+  your own Ollama model answers about 30 of them and each reply is graded: right answer, answer first, in-universe, no ship
   that was not in its records. A pass covers these questions only. Your chat history is not read or changed.
 - **StarStrings installer:** Diagnostics > Install / update StarStrings fetches MrKraken's community
   [StarStrings](https://github.com/MrKraken/StarStrings) text pack from GitHub, backs up your `global.ini` and

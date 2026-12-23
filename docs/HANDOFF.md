@@ -306,6 +306,9 @@ with `GGML_VK_VISIBLE_DEVICES`. Settings > Hardware has the "AI on its own GPU" 
     `Case` first. New sources in `core.answer`: `ship_facts` (named ship), `part_pick` (best part, no model), `field_notes`
     (how-to notes from guides up to 4.10, recheck after patches), `evidence.trim` (drops unrelated hits). Shops
     ("where can I buy armor?", `shop_ask.py`) and organizations (`org_ask.py`) were added 2026-12-22, also without the model.
+    2026-12-23 (branch claude/answer-check-2): 26 more questions, 76 in all, all right on the real 4.10.3 records without a model. New answers from the records:
+    `place_ask.py`, `ship_ask.py`, `armor_ask.py`, `gun_ask.named_reply`, `part_pick.price_reply`; 11 how-to notes (`field_notes`). Not graded by a real model yet.
+    The mining lists name planets and moons only, and come from 4.10.3: recheck them and the notes once 5.0 records are out (Nyx I opened in 5.0). M80 has a bed only by its record.
     The org texts carry a read date and need a recheck when in-ship org tools arrive (planned for release 1.0).
 
 - Check new Operations search, seat event summary and larger text on the upper monitor in 0.9.2.

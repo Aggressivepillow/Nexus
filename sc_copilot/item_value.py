@@ -24,6 +24,7 @@ PATTERNS=tuple((m,s,re.compile(p)) for m,s,p in (
     ('sell',True,r"(?:is|are) (?P<x>.+?) (?:sellable|worth selling)"),
     ('sell',True,r"can (?P<x>.+?) be sold(?: anywhere)?"),
     ('sell',True,r"(?:what is |where is )?(?:the )?best (?:place|spot|shop|terminal) to sell (?P<x>.+?)"),
+    ('sell',True,r"(?:what is |where is )?(?:the )?best price (?:for|on) (?P<x>.+?)"),
     ('value',True,r"(?:what|how much) (?:is|are) (?P<x>.+?) worth(?: (?:now|these days|right now|today))?"),
     # Indirect word order after "do you know ...": "what this item is worth", "if I can sell it", "where I can sell it".
     ('value',True,r"(?:what|how much) (?!(?:is|are|does|do|will|would|can|could) )(?P<x>.+?) (?:is|are) (?:worth|going for|selling for)"),
@@ -274,6 +275,25 @@ def commodity_reply(mode,name,fetched,raw,now):
     return '\n'.join(lines)
 
 
+CARGO=re.compile(r"(?:cargo|goods|commodit(?:y|ies)|trade goods)(?: (?:in|at|on|near|around) (?:the )?(?P<at>[\w' .-]{2,40}))?")
+
+
+def cargo_reply(cache,at):
+    """Where cargo in general sells: the terminals that buy the most different goods, from the saved commodity prices."""
+    want=re.sub(r'[^0-9a-z]','',(at or '').casefold()).removesuffix('system');found={}
+    for name,(_,raw) in cache.items():
+        try:rows=json.loads(raw)
+        except ValueError:continue
+        for r in rows if isinstance(rows,list) else []:
+            if not isinstance(r,dict) or not positive(r.get('price_sell')):continue
+            terminal,system=text(r.get('terminal_name'),200),text(r.get('star_system_name'))
+            if not terminal or want and want!=(system or '').casefold() and (want in ('stanton','pyro','nyx') or want not in re.sub(r'[^0-9a-z]','',terminal.casefold())):continue
+            found.setdefault((terminal,system),set()).add(name)
+    if not found:return ('No saved price shows a terminal that buys cargo'+(f' at {at.title()}' if at else '')+'. ' if cache else "I don't have saved cargo prices yet. ")+'Name the goods and I can look for a buyer, for example: where can I sell titanium.'
+    best=sorted(found.items(),key=lambda f:(-len(f[1]),f[0][0]))[:4]
+    return 'These terminals buy the most kinds of cargo: '+'; '.join(f'{where(t,s)} ({len(n)})' for (t,s),n in best)+'.\nTell me what you carry and I can find who pays most. From saved UEX community prices.'
+
+
 def lookup(kb,mode,query,*,now=None):
     """(reply, matched name) or (None, None) when nothing local matches the words."""
     now=time.time() if now is None else now;query=SHORT.get(query,query)
@@ -327,6 +347,10 @@ def reply(kb,text,*,now=None):
         if LAST['name'] and 0<=now-LAST['at']<=FOLLOWUP_SECONDS:query=LAST['name']
         else:return ("Which item? I can't see what you're holding, so say its name, "
                      "for example: what's a P4-AR worth, or can I sell Quantanium.")
+    if mode=='sell' and (cargo:=CARGO.fullmatch(query)):
+        try:
+            with kb.connect() as db:return cargo_reply(commodity_rows(db),cargo['at'])
+        except (sqlite3.Error,ValueError,TypeError,KeyError) as exc:return f'I could not read the local price data ({type(exc).__name__}). Try refreshing knowledge in Diagnostics.'
     try:answer,name=lookup(kb,mode,query,now=now)
     except (sqlite3.Error,ValueError,TypeError,KeyError) as exc:   # damaged local data must not break the conversation
         return f'I could not read the local price data ({type(exc).__name__}). Try refreshing knowledge in Diagnostics.'
