@@ -40,6 +40,12 @@ class VoiceLatencyTests(unittest.TestCase):
         silent=voice_latency.Trace(clock=lambda:70.0);silent.mark('speech_end');silent.mark('transcribed')
         self.assertIn('none reached a spoken reply',voice_latency.brief([silent]))
 
+    def test_pause_before_recognition_is_counted(self):
+        c=Clock();t=Trace('open mic',clock=c);c.t+=3;t.mark('speech_end',0.7);t.mark('listened')
+        for step,dt in (('transcribed',0.1),('first_text',0.5),('first_audio',0.4)):c.t+=dt;t.mark(step)
+        self.assertIn('1.7s from end of speech',t.finish());self.assertIn('pause over +0.7s; transcribed +0.1s',t.summary())
+        self.assertIn('pause 0.7s, transcribe 0.1s',voice_latency.brief([t]))
+
     def test_model_note(self):
         self.assertIn('Model load 6.2s',model_note({'load_duration_ms':6200,'generated_tokens_per_second':31.4}))
         self.assertEqual(model_note({'load_duration_ms':20}),'')

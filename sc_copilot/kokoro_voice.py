@@ -241,7 +241,8 @@ class Speaker:
         if not text:return self.generation
         with self.lock:
             if self.pending>=MAX_QUEUE:return self.generation
-            self.pending+=1;gen=self.generation
+            self.pending+=1;gen=self.generation;first=self.pending==1
+        if first:self.audio.put((gen,None,'off',0,False))      # open the audio device while the voice is still being made
         self.texts.put((gen,text[:MAX_TEXT],mood,recorded,voice))
         return gen
 
@@ -369,7 +370,7 @@ class Speaker:
         while True:
             try:gen,samples,effect,pause,last=self.audio.get(timeout=0.5 if output else None)
             except queue.Empty:
-                if output is not None:
+                if output is not None and not self.active():      # still making the next sentence: keep the device
                     try:output.close()
                     except Exception:pass
                     output=None
@@ -377,6 +378,7 @@ class Speaker:
             if not self._current(gen):continue
             try:
                 if output is None:output=self.output_factory(self.device)
+                if samples is None:continue
                 with self.lock:first=self.started_gen!=gen;self.started_gen=gen
                 if first:
                     self.on_event('started',gen)

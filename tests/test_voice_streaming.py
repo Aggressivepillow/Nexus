@@ -228,7 +228,7 @@ class DesktopStreamingTests(unittest.TestCase):
 
     def test_capture_stops_when_endpointer_says_done(self):
         w=self.w
-        w.recorder.stream=object();w.recorder.endpointer=MagicMock(done=False)
+        w.recorder.stream=object();w.recorder.endpointer=MagicMock(done=False,started=False)
         with patch.object(w,'finish_recording') as finish:
             w.check_endpoint();finish.assert_not_called()
             w.recorder.endpointer.done=True;w.check_endpoint();finish.assert_called_once()

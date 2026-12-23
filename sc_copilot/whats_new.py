@@ -18,7 +18,8 @@ NOTES={
     '0.9.23':('I can speak with a voice made from your own recording, under Settings > Voice > Your own voices.',),
     '0.9.24':('Teach me phrases of your own: say "when I say going dark, turn off the lights", or add them under Settings > Commands.',
               'Say "pause the music", "next song" or "what song is this?" and I handle your music player.',
-              'Everyone on your crew has a face in the chat. Pick their picture in the crew editor.'),
+              'Everyone on your crew has a face in the chat. Pick their picture in the crew editor.',
+              'I answer sooner after you stop talking, and the first command after launch no longer waits for speech recognition to load.'),
 }
 MAX_VERSIONS=3
 

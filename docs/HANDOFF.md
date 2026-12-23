@@ -10,6 +10,14 @@ conversations. [`CLAUDE.md`](../CLAUDE.md) holds the rules; this file holds the 
   open microphone (`copilot_voice.joke_asked`; the P40 step asks for it). Notes for 0.9.24 are in `whats_new.NOTES`; move them if another version ships this. Open: music control with a real player on the
   owner's PC (CI only shows that the script runs on Windows), and phrases with a real microphone. Still missing next to Wingman and why: overlay, simulated keys, phone or second PC (ruled out by the owner), saved
   multi-step phrases (on hold), self-update and web search (need the owner's OK), made-up portraits from an image model (needs a second large model).
+- **Faster spoken replies (owner request 2026-12-22: on par with Wingman AI; branch claude/faster-replies, no version bump).** `early_transcript.py` starts Whisper 0.24 s into the
+  0.7 s pause instead of after it (at most two early runs per sentence, not with automatic mic gain); the pause is not shorter. Whisper loads when co-pilot mode starts
+  (`warm_listening`), Ollama reads the fixed part of the "understand" prompt ahead (`understand.warm`), the audio device opens while Kokoro makes the first sentence, and the end-of-speech check runs
+  every 30 ms. Voice timings now count from the real end of speech, so they include the pause: **do not compare them with numbers from 0.9.23 and older.** Measured in a cloud container
+  (4-core Xeon, no GPU, synthetic speech, real Whisper base.en, Kokoro and Wiki records, 11 questions answered without the AI model): end of speech to first sound, median 2.09 s before and 1.63 s after;
+  to finished text 1.11 s and 0.70 s. What is left is the 0.7 s pause and Kokoro making the whole first sentence (0.4 to 1.7 s there); choosing the answer takes 0.1 s or less
+  when no model is needed. With Ollama 0.40.25 a prompt read once is kept even when another one comes in between, so `OLLAMA_NUM_PARALLEL` gains nothing. Not measured: the owner's PC, a real
+  microphone or speaker, beside the game, and the gain from opening the audio device early. A pause in the middle of a sentence now costs an extra Whisper run.
 - **0.9.23** is the build with PR #116 (voices from the player's own recording). Not tried on Windows by hand, with a real microphone or beside the game.
 - **0.9.22** (PR #118, Windows build 51180221762) has PRs #108 (understanding new wordings), #109 (stick buttons), #110 (radio chatter and own sounds), #111 (what each crew member can do), #112 (day and
   night), #113 (Wingman's smaller settings), #114 (ChatGPT plan, off until sign-in), #115 (colour themes) and #117 (asking about a screenshot). Joined here: a crew member's switches also limit what the model may look up
@@ -567,3 +575,4 @@ with `GGML_VK_VISIBLE_DEVICES`. Settings > Hardware has the "AI on its own GPU" 
 | 117 | Asking about a screenshot, read by a picture model on this PC |
 | 116 | Voices made from the player's own recording |
 | 118 | 0.9.22 release |
+| claude/faster-replies | Faster spoken replies: recognition starts during the pause, models loaded ahead |

@@ -100,16 +100,7 @@ class Transcriber:
         self.last_warnings=('no recognition diagnostics',)
         if type(cpu_threads) is not int or not 1<=cpu_threads<=4:raise ValueError('Voice thread limit must be 1–4.')
         if len(pcm) < RATE: return ''  # less than half a second
-        path = Path(model_path).expanduser().resolve()
-        # Upstream may fetch a tokenizer if absent. Refuse incomplete local bundles (preprocessor config is optional).
-        from .setup import WHISPER_FILES
-        for name in WHISPER_FILES:
-            if not (path / name).is_file():
-                raise ValueError('Select a complete local faster-whisper model directory (model.bin, config.json and tokenizer.json).')
-        if self.path != path or self.model is None or self.threads!=cpu_threads:
-            WhisperModel = whisper_model_class()
-            model = WhisperModel(str(path), device='cpu', compute_type='int8', local_files_only=True, cpu_threads=cpu_threads)
-            self.model, self.path, self.threads = model, path, cpu_threads
+        self._load(model_path, cpu_threads)
         from .voice_vocabulary import hint_text
         hints=hint_text(vocabulary)
         options={'hotwords':hints} if hints else {}
@@ -127,6 +118,21 @@ class Transcriber:
         if not parts:warnings.add('no speech recognized')
         self.last_warnings=tuple(sorted(warnings))
         return ' '.join(parts)[:4000]
+
+    def _load(self, model_path, cpu_threads):
+        path = Path(model_path).expanduser().resolve()
+        # Upstream may fetch a tokenizer if absent. Refuse incomplete local bundles (preprocessor config is optional).
+        from .setup import WHISPER_FILES
+        for name in WHISPER_FILES:
+            if not (path / name).is_file():
+                raise ValueError('Select a complete local faster-whisper model directory (model.bin, config.json and tokenizer.json).')
+        if self.path != path or self.model is None or self.threads!=cpu_threads:
+            WhisperModel = whisper_model_class()
+            model = WhisperModel(str(path), device='cpu', compute_type='int8', local_files_only=True, cpu_threads=cpu_threads)
+            self.model, self.path, self.threads = model, path, cpu_threads
+    def warm(self, model_path, *, cpu_threads=2):
+        """Load the model and its speech filter before the first command, on a worker thread."""
+        with self.lock:self._transcribe(bytes(RATE*2), model_path, cpu_threads=cpu_threads)
 
     def transcribe_review(self,pcm,model_path,*,cpu_threads=2,vocabulary=()):
         with self.lock:

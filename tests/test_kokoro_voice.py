@@ -58,6 +58,13 @@ class SpeakerTests(unittest.TestCase):
         self.assertAlmostEqual(out.blocks[0][0],0.5);self.assertEqual(sum(len(b) for b in out.blocks),9600+7200)   # 0.3 s of silence between the two
         self.assertFalse(s.active())
 
+    def test_audio_device_opens_while_the_voice_is_made_and_stays_open_between_sentences(self):
+        engine=FakeEngine(delay=0.7);events=Events();s=Speaker(lambda:engine,FakeOutput,events)
+        s.say('One.');s.say('Two.');time.sleep(0.3)
+        self.assertEqual(engine.texts,[]);self.assertEqual(len(FakeOutput.instances),1);self.assertEqual(events.items,[])
+        self.assertTrue(events.wait('finished'));self.assertEqual(len(FakeOutput.instances),1)
+        time.sleep(0.8);self.assertTrue(FakeOutput.instances[0].closed)
+
     def test_stop_drops_queue(self):
         engine=FakeEngine(delay=0.05);events=Events()
         s=Speaker(lambda:engine,FakeOutput,events)
