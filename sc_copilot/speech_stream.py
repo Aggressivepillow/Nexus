@@ -19,7 +19,7 @@ def boundary(text,start=0):
     return None
 
 def clean(text):
-    text=re.sub(r'\[(?:\d{1,4}|unverified reference|model URL removed)\]','',text)
+    text=re.sub(r'\[(?:w?\d{1,4}|unverified reference|model URL removed)\]','',text)
     text=re.sub(r'https?://\S+','',text)
     text=re.sub(r'`+|\*\*|__|^#{1,6}\s*|^\s*[-*•]\s+|^\s*\d+[.)]\s+','',text,flags=re.M)
     text=re.sub(r'\s+',' ',text)

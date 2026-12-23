@@ -288,3 +288,7 @@ Version 0.9.0 (PRs 35-64): About / self-test report shows 0.9.0; run the guided 
 0.9.24: Ask "how much fuel do I have?" five times, then open Diagnostics > Voice timings. The numbers now include the 0.7 s pause, so don't compare them with 0.9.23.
 0.9.24: Plug in a headset while Nexus is open, turn co-pilot mode off, press Refresh microphones and Refresh speakers: the headset is listed and works.
 0.9.24: Signed in to ChatGPT, turn on "Let ChatGPT work out what you mean" and ask something in unusual words: the chat says what was sent.
+0.9.25: Settings > Display > Updates, press Check for a new version: it says you have the newest version (0.9.25).
+0.9.25: Signed in to ChatGPT, turn on "Let ChatGPT search the web" and say "search the web for mining guides": the chat shows the search words and numbered pages, and she reads no web address aloud.
+0.9.25: Click a numbered page under that answer: it opens in your browser.
+0.9.25: With private mode on, ask for a web search: Nexus says it does not search.
