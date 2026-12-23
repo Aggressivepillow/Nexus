@@ -5,13 +5,17 @@ conversations. [`CLAUDE.md`](../CLAUDE.md) holds the rules; this file holds the 
 
 ## Where things stand
 
+- **Web search (owner's yes on 2026-12-23, branch claude/web-search, on top of 0.9.24, no version bump).** `web_ask.py`, `web_ask_qt.py` and a third ChatGPT switch, off by default. OpenAI's `web_search` runs on the owner's plan, so there is
+  no new account or cost; Tavily and Ollama's search were left out because both need a new account and key. OpenAI's preview page lists web search as supported on this route, "subject to model and account/workspace policy". Tested against a
+  stand-in only: whether the owner's models accept the tool, how long a search takes and how good the answers are is open. A refused tool is dropped and the question asked again without it (`Plan.no_web`). `tool_choice` is not sent,
+  because the route's pages don't mention it, so ChatGPT can answer without searching; the answer then says so. Notes are under 0.9.25 in `whats_new.NOTES`; move them if another version ships this.
 - **0.9.24** is the build with PRs #120 (own phrases, music control, crew faces), #121 and #125 (faster spoken replies), #122 (fixes from a bug hunt in 0.9.21 to 0.9.23) and #123 (ChatGPT may work
   out new wordings, own switch, off by default). Not tried on Windows by hand, with real sound devices, a music player, a ChatGPT account or in the game.
 - **Own phrases, music and crew faces (owner request 2026-12-22 to reach Wingman's level, branch claude/own-phrases, no version bump).** `own_phrases.py` (one phrase, one request or one
   fixed line; taught by voice or in Settings > Commands), `music.py` (Windows media controls through PowerShell, only when asked) and `portraits.py`. Also fixed: "tell me a joke" was dropped by the
   open microphone (`copilot_voice.joke_asked`; the P40 step asks for it). Notes for 0.9.24 are in `whats_new.NOTES`; move them if another version ships this. Open: music control with a real player on the
   owner's PC (CI only shows that the script runs on Windows), and phrases with a real microphone. Still missing next to Wingman and why: overlay, simulated keys, phone or second PC (ruled out by the owner), saved
-  multi-step phrases (on hold), self-update and web search (need the owner's OK), made-up portraits from an image model (needs a second large model).
+  multi-step phrases (on hold), self-update (needs the owner's OK), made-up portraits from an image model (needs a second large model).
 - **Faster spoken replies (owner request 2026-12-22: on par with Wingman AI; branch claude/faster-replies, no version bump).** `early_transcript.py` starts Whisper 0.24 s into the
   0.7 s pause instead of after it (at most two early runs per sentence, not with automatic mic gain); the pause is not shorter. Whisper loads when co-pilot mode starts
   (`warm_listening`), Ollama reads the fixed part of the "understand" prompt ahead (`understand.warm`), the audio device opens while Kokoro makes the first sentence, and the end-of-speech check runs
