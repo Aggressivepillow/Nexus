@@ -7,10 +7,11 @@ Wiki's older one, which is kept:
 - a stat block whose stated figures all equal the older record's is kept whole;
 - a changed block holds only the file's figures, so an old number never carries the new version;
 - ship hull health and hull parts are not in the file and are left out; the older hull figure stays under 'older';
-- a ship's gun and missile totals are the older ones times the change in damage of what it carries: only when the factory guns
-  (or missiles) are the same as before, and where the older record lists no single guns only when all changed by the same factor. Otherwise they are
-  left out. Sustained figures assume that heat and capacitor behave as before, which the file does not state for every gun.
+- a ship's gun totals, for the pilot and for the turrets, are added up again from the older record's list of guns with the new
+  figures of those guns; missiles by their change in damage. Only when the factory guns (or missiles) are the same as before and
+  every one of them has a new figure. Otherwise the total is left out.
 """
+import copy
 import hashlib
 import json
 import re
@@ -72,59 +73,87 @@ def fitted(row, kind):
     return sorted(out)
 
 
-def factor(names, gains):
-    """How much the damage of these guns or missiles changed, or None when there is no single answer."""
-    found = [gains.get(n) for n in names]
+MEASURES = {'dps': 'dps_total', 'sustained_dps': 'sustained_dps_total', 'alpha': 'alpha_total'}
+
+
+def figures(row):
+    """{'dps', 'sustained_dps', 'alpha'} of a gun record or {'damage'} of a missile record, only what is stated and above zero."""
+    gun = row.get('vehicle_weapon') if isinstance(row.get('vehicle_weapon'), dict) else {}
+    hurt = gun.get('damage') if isinstance(gun.get('damage'), dict) else {}
+    boom = row.get('missile') if isinstance(row.get('missile'), dict) else {}
+    found = {'dps': hurt.get('burst'), 'sustained_dps': hurt.get('sustained_60s'), 'alpha': hurt.get('alpha_total'), 'damage': boom.get('damage_total')}
+    return {k: v for k, v in found.items() if number(v) and v > 0}
+
+
+def gains(row, old):
+    """How much each figure of a gun or missile changed."""
+    new, was = figures(row), figures(old)
+    return {k: v / was[k] for k, v in new.items() if k in was}
+
+
+def factor(names, changed, key):
+    """How much one figure of all these guns or missiles changed, or None when there is no single answer."""
+    found = [changed.get(n, {}).get(key) for n in names]
     return sum(found) / len(found) if found and None not in found and max(found) - min(found) <= .02 * max(found) else None
 
 
-def weaponry(row, old, gains):
-    had = old.get('weaponry')
-    if not isinstance(had, dict):
-        return None
-    out, stock = {}, {}
+def total(guns, key, changed):
+    """The new sum of one figure over the older record's list of guns, or None when a gun that had the figure has no new one."""
+    out = 0
+    for gun in guns:
+        if number(gun.get(key)) and gun[key] > 0:
+            by = changed.get(str(gun.get('class_name')).casefold(), {}).get(key)
+            if not by:
+                return None
+            out += gun[key] * by
+    return round(out, 1) or None
+
+
+def listed(block):
+    guns = block.get('weapons') if isinstance(block, dict) else None
+    return [g for g in guns if isinstance(g, dict)] if isinstance(guns, list) else []
+
+
+def armament(row, old, changed):
+    """(weaponry, turrets) for the new version: the older record's lists of guns with the new figures of those guns."""
+    had = old.get('weaponry') if isinstance(old.get('weaponry'), dict) else {}
+    turrets = {k: [t for t in v if isinstance(t, dict)] for k, v in (old.get('turrets') if isinstance(old.get('turrets'), dict) else {}).items()
+               if isinstance(v, list)}
+    stock = {}
     for key, kind in (('guns', 'WeaponGun'), ('missiles', 'Missile')):
         names = sorted(n.casefold() for n in (row.get('factory') or {}).get(key, []) if isinstance(n, str))
         stock[key] = names if names == fitted(old, kind) else []
-    fixed = had.get('fixed_weapons') if isinstance(had.get('fixed_weapons'), dict) else {}
-    pilot = [g for g in fixed.get('weapons') or [] if isinstance(g, dict)]
-    names, rest = [str(g.get('class_name')).casefold() for g in pilot], list(stock['guns'])
-    for name in names:
-        if name in rest:
-            rest.remove(name)
-    alike = factor(stock['guns'], gains)
-    if alike:
-        out.update({k: round(v * alike, 1) for k, v in had.items() if number(v) and re.fullmatch(r'(pilot|turret)_\w+', k)})
-    elif stock['guns'] and len(rest) + len(names) == len(stock['guns']):   # the pilot's guns are listed one by one, a turret's are not
-        for total, each in (('pilot_dps', 'dps'), ('pilot_sustained_dps', 'sustained_dps'), ('pilot_alpha', 'alpha')):
-            if number(had.get(total)) and all(number(g.get(each)) and n in gains for g, n in zip(pilot, names)) \
-                    and abs(sum(g[each] for g in pilot) - had[total]) <= max(1, .01 * had[total]):
-                out[total] = round(sum(g[each] * gains[n] for g, n in zip(pilot, names)), 1)
-        turret = factor(rest, gains)
-        if turret:
-            out.update({k: round(v * turret, 1) for k, v in had.items() if number(v) and k.startswith('turret_')})
-    rack, missiles = had.get('missiles'), factor(stock['missiles'], gains)
+    pilot, crew = listed(had.get('fixed_weapons')), []
+    for turret in (t for group in turrets.values() for t in group):
+        (pilot if turret.get('is_pilot_slaveable') is True else crew).extend(listed(turret))
+    # Each gun of the ship is in exactly one of the two lists, or the lists are not used.
+    whole = bool(stock['guns']) and sorted(str(g.get('class_name')).casefold() for g in pilot + crew) == stock['guns']
+    out = {}
+    for side, guns in (('pilot', pilot), ('turret', crew)):
+        for key in MEASURES:
+            name = f'{side}_{key}'
+            if not number(had.get(name)):
+                continue
+            adds_up = whole and abs(sum(g[key] for g in guns if number(g.get(key))) - had[name]) <= max(1, .01 * had[name])
+            alike = factor(stock['guns'], changed, key)
+            new = total(guns, key, changed) if adds_up else had[name] * alike if alike else None
+            if new:
+                out[name] = round(new, 1)
+    for turret in (t for group in turrets.values() for t in group):
+        guns = listed(turret)
+        for key in ('weapons', *MEASURES.values()):
+            turret.pop(key, None)
+        if whole:
+            turret.update({name: new for key, name in MEASURES.items() if (new := total(guns, key, changed))})
+    rack, missiles = had.get('missiles'), factor(stock['missiles'], changed, 'damage')
     if missiles and isinstance(rack, dict):
         out['missiles'] = {'count': rack.get('count')}
         if number(had.get('total_missile_damage')):
             out['total_missile_damage'] = round(had['total_missile_damage'] * missiles, 1)
-    return out
+    return out if had else None, turrets
 
 
-def damage(row):
-    """(damage per shot or per missile, rounds a minute) of an item record."""
-    gun = row.get('vehicle_weapon') if isinstance(row.get('vehicle_weapon'), dict) else {}
-    boom = row.get('missile') if isinstance(row.get('missile'), dict) else {}
-    return (gun.get('damage_per_shot'), gun.get('rpm')) if gun else (boom.get('damage_total'), 0)
-
-
-def gain(row, old):
-    (new, rate), (was, had) = damage(row), damage(old)
-    usable = number(new) and number(was) and new > 0 and was > 0 and (rate == 0 or number(rate) and rate == had)
-    return new / was if usable else None
-
-
-def merged(row, old, ship, gains=None):
+def merged(row, old, ship, changed=None):
     """The record to save for one row of the file, from the older record with the same UUID."""
     out, same = dict(old), True
     out.pop('game_version', None)
@@ -141,7 +170,8 @@ def merged(row, old, ship, gains=None):
             out.pop(key, None)
         if number(old.get('health')):
             out['older'] = {'version': str(old.get('version'))[:80], 'health': old['health']}
-        out['weaponry'] = weaponry(row, old, gains or {})
+        weaponry, turrets = armament(row, copy.deepcopy(old), changed or {})
+        out.update({'weaponry': weaponry, **({'turrets': turrets} if 'turrets' in old else {})})
         if not all(unchanged(row[k], old.get(k)) for k in ('speed', 'agility', 'fuel') if k in row):
             for key in SHIP_DERIVED:
                 out.pop(key, None)
@@ -177,7 +207,7 @@ def read(path):
 def load(kb, path):
     """Save the file's figures as records of its version. Returns the report for the player."""
     version, rows = read(path)
-    groups, gains = {}, {}
+    groups, changed = {}, {}
     for ship, row in rows:
         groups.setdefault('ships' if ship else 'items_' + row['type'], []).append(row)
     saved, skipped, newer = 0, 0, False
@@ -200,8 +230,8 @@ def load(kb, path):
                         older[uid] = old
             known = [(row, older[row['uuid']]) for row in found if older.get(row['uuid'])]
             if category != 'ships':
-                gains.update({str(old.get('class_name')).casefold(): by for row, old in known if (by := gain(row, old))})
-            new = [{**merged(row, old, category == 'ships', gains), 'stats_file': True} for row, old in known]
+                changed.update({str(old.get('class_name')).casefold(): gains(row, old) for row, old in known})
+            new = [{**merged(row, old, category == 'ships', changed), 'stats_file': True} for row, old in known]
             skipped += len(found) - len(new)
             if not new:
                 continue

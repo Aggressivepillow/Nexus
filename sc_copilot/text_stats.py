@@ -85,7 +85,7 @@ def facts(category,row,text=''):
 def _gun_dps(row):
     modes=at(row,'vehicle_weapon.modes')
     best=[v for m in modes if isinstance(m,dict) and (v:=number(m.get('damage_per_second')))] if isinstance(modes,list) else []
-    return figure({'v':max(best)},'v') if best else None
+    return figure({'v':max(best)},'v') if best else figure(row,'vehicle_weapon.damage.burst')   # a stats file states one mode only
 
 
 def newest(kb):

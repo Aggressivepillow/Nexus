@@ -5,6 +5,10 @@ conversations. [`CLAUDE.md`](../CLAUDE.md) holds the rules; this file holds the 
 
 ## Where things stand
 
+- **More ship totals from the stats file (2026-12-23, branch claude/stats-totals, no version bump; follows PR #146).** The add-on now states fire rate, charged and beam guns and sustained damage by the same rules as the Wiki's own tool, and
+  `stats_file.armament` adds a ship's gun totals up from the older record's lists of guns (pilot, turrets the pilot can fire, crewed turrets). On a test copy of the Wiki 4.10.3 records with the real file: pilot damage for 221 of 245 ships (was 165),
+  turret damage for 73 of 98 (was 50), missiles unchanged at 193 of 203. Fixed: 0.9.30 carried the older damage figures inside a ship's `turrets` list into the new version's record; no answer reads them. Loading a file again replaces those records.
+  Twenty guns state two fire rates in the files; the Wiki's choice is used and best-gun answers say "fire rate not verified". Not tried: on the owner's PC with their own database, or against real damage in the game.
 - **0.9.30** has PR #146 (load ship and part stats from a file). Not tried on Windows by hand or with the owner's own database.
 - **Stats file import (owner request 2026-12-23, branch claude/stats-file, PR #146, in 0.9.30).** `stats_file.py` and Knowledge > Load ship and part stats from a file. The file comes from a separate add-on on
   the owner's PC, which is not in this repository; Nexus only reads its result. Tried with a real file against a test copy of the Wiki 4.10.3 records: 817 ships and parts loaded in about 3 s. Of the ships with recorded totals, pilot damage could be
