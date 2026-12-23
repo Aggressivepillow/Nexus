@@ -32,9 +32,8 @@ class PortraitTests(WindowBase):
 
     def test_the_editor_picks_renames_and_removes(self):
         from PySide6.QtWidgets import QMessageBox
-        from sc_copilot.crew_editor_qt import CrewEditor
-        editor=CrewEditor(self.w);self.addCleanup(editor.deleteLater);editor.list.setCurrentRow(1);self.assertEqual(editor.name.text(),'Mira');self.assertFalse(editor.plain_button.isVisibleTo(editor))
-        editor.use_picture(str(self.source));self.assertTrue(self.faces.has('Mira'));self.assertTrue(editor.plain_button.isVisibleTo(editor));self.assertFalse(editor.changed())
+        editor=self.w.crew_editor;editor.reload();editor.list.setCurrentRow(1);self.assertEqual(editor.name.text(),'Mira');self.assertTrue(editor.plain_button.isHidden())
+        editor.use_picture(str(self.source));self.assertTrue(self.faces.has('Mira'));self.assertFalse(editor.plain_button.isHidden());self.assertFalse(editor.changed())
         editor.name.setText('Myra');self.assertTrue(editor.store());self.assertTrue(self.faces.has('Myra'));self.assertFalse(self.faces.has('Mira'))
         with patch.object(QMessageBox,'question',return_value=QMessageBox.StandardButton.Yes):editor.remove()
         self.assertFalse(self.faces.has('Myra'));editor.add();self.assertFalse(editor.picture_button.isEnabled())

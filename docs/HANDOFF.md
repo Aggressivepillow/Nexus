@@ -5,6 +5,11 @@ conversations. [`CLAUDE.md`](../CLAUDE.md) holds the rules; this file holds the 
 
 ## Where things stand
 
+- **Crew page and a check of the newer screens (2026-12-23, branch claude/crew-page, on top of 0.9.25, no version bump).** The crew editor moved from a pop-up to Settings > Crew, as agreed with the owner's restyle; the traffic controller's own
+  three rows under Character are gone, because the same person is in the crew list. Edits are saved by Save, Save settings, picking somebody else, leaving the page and closing Nexus; what can't be saved stays in the fields with the reason
+  beside Save settings (not kept after closing). Every Settings page, the update bar, money log, memory and own-character windows were looked at in a Linux container (Inter font) at 1280x860 and 780x720, dark and light. Fixed: long buttons
+  were cut on both sides (`Flow.fold` breaks the words), a chosen entry was cut mid-letter (`PageComboBox`), slider tracks were nearly invisible in the light look, pale hint text, gaps under short notes, table words against the lines. Not seen
+  on Windows. Player notes for the next version are in the pull request, not in `whats_new.NOTES`.
 - **0.9.25** is the build with PRs #126 (web search through the ChatGPT plan, off by default) and #127 (Nexus updates itself from the public Releases page, owner's yes on 2026-12-23). The first merge with it publishes `v0.9.25`;
   the owner has to install it by hand once, later versions are offered inside Nexus. Not tried: a real ChatGPT account with web search, and an update from one published version to the next (needs 0.9.26).
 - **Web search (owner's yes on 2026-12-23, branch claude/web-search, on top of 0.9.24, no version bump).** `web_ask.py`, `web_ask_qt.py` and a third ChatGPT switch, off by default. OpenAI's `web_search` runs on the owner's plan, so there is
@@ -111,12 +116,12 @@ conversations. [`CLAUDE.md`](../CLAUDE.md) holds the rules; this file holds the 
 - **0.9.17** (PR #94, Windows build 51051156730, link sent 2026-12-22, not yet confirmed installed) has PRs #84 to #86 and #88 to #93. The owner
   approved merging finished work once every check passes (2026-12-22); big changes in direction still need a question first.
 - **Your own crew (owner request 2026-12-22, branch claude/own-crew, no version bump, ships with the next build).** `crew_members.py` (rules, table `crew_members`,
-  `address`, job prompts), `crew_editor_qt.py` (`CrewEditor` is an embeddable widget, `CrewDialog` a thin wrapper) and `controller_qt.py` (`Window.crew`). The microphone is always
+  `address`, job prompts), `crew_editor_qt.py` (`CrewEditor` fills Settings > Crew) and `controller_qt.py` (`Window.crew`). The microphone is always
   open, so a member answers only when called by name or job, or in a short follow-up (`still`, 30 s). `submit_background_voice` and `ask` take the name off and
   then run the same handlers as before inside `crew.floor(who)`, so the action gate and confirmations are untouched; `floor` only picks whose instant lines and voice are used.
   Traffic controller answers are still checked before they are spoken; other members' answers stream, and `add_stream_speech` drops a sentence that claims a clearance. The controller is
-  the row with job `control` once edited; its switch and voice stay the settings `controller` and `controller_voice`. Settings > Character > Your crew holds the
-  button and the traffic controller's three rows. Open: how reliably Whisper writes unusual names, and how well a small model keeps the characters apart; tests use no microphone or model.
+  the row with job `control` once edited; its switch and voice stay the settings `controller` and `controller_voice`. Both are changed on the
+  Crew page, or by voice. Open: how reliably Whisper writes unusual names, and how well a small model keeps the characters apart; tests use no microphone or model.
 - **Traffic controller, the first crew member (owner request 2026-12-22, branch claude/traffic-controller, built on the 0.9.18 branch, no version bump).** `controller.py`
   (`parse` decides who is meant, `Desk` holds what was really seen, `checked` strips made-up clearances from model answers) and `controller_qt.py` (`Window.crew`:
   switch, voice, hail). Not `crew*.py`: those are the crew-role planners. A hail goes through `action_gate` and `send_pending_action` like any request; `result` marks it as

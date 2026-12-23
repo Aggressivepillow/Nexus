@@ -209,17 +209,30 @@ class WindowTests(WindowBase):
 
     def test_editor(self):
         from PySide6.QtWidgets import QMessageBox
-        from sc_copilot.crew_editor_qt import CrewDialog
-        w=self.w;d=CrewDialog(w,w);self.addCleanup(d.deleteLater);e=d.editor
+        w=self.w;e=w.crew_editor;e.reload()
         self.assertEqual(e.list.count(),3);self.assertFalse(e.remove_button.isEnabled())
-        e.add();self.assertFalse(e.store());self.assertIn('name',e.status.text());e.example();self.assertTrue(e.store());self.assertEqual(len(w.crew.members),3)
+        e.add();self.assertFalse(e.store());self.assertIn('name',e.said);e.example();self.assertTrue(e.store());self.assertEqual(len(w.crew.members),3)
         new=w.crew.members[-1];self.assertNotIn(new.voice,('af_heart','am_puck',VOICE,w.kokoro_voice.currentData()))
-        e.name.setText('Mira');self.assertFalse(e.store());self.assertIn('already on your crew',e.status.text())
+        e.name.setText('Mira');self.assertFalse(e.store());self.assertIn('already on your crew',e.said)
         e.list.setCurrentRow(1);self.assertEqual(e.row,3);e.name.setText('Juno');e.list.setCurrentRow(1);self.assertEqual(e.row,1);self.assertEqual(w.crew.members[-1].name,'Juno')
-        e.on.setChecked(False);d.reject();self.assertIn('Not saved',e.status.text());e.store();self.assertFalse(w.crew.members[0].enabled);self.assertIsNone(w.crew.address('Mira, hello')[1])
+        e.on.setChecked(False);self.assertTrue(e.leave());self.assertFalse(w.crew.members[0].enabled);self.assertIsNone(w.crew.address('Mira, hello')[1])
         with patch.object(QMessageBox,'question',return_value=QMessageBox.StandardButton.Yes):e.remove()
         self.assertEqual([m.name for m in w.crew.members],['Dax','Juno'])
         e.on.setChecked(False);self.assertTrue(e.store());self.assertFalse(w.crew.enabled.isChecked());self.assertIsNone(w.crew.parse('requesting landing'))
+
+    def test_the_page_keeps_what_was_written(self):
+        w=self.w;e=w.crew_editor;pages=w.settings_sections;crew_page=pages.titles.index('Crew');w.show();w.tabs.setCurrentWidget(w.settings_tab);pages.setCurrentIndex(crew_page)
+        self.assertEqual(e.list.count(),3);e.list.setCurrentRow(1);e.attitude.setPlainText('Cheerful.');self.assertTrue(e.undo_button.isEnabled())
+        pages.setCurrentIndex(0);self.assertEqual(w.crew.members[0].attitude,'Cheerful.')                      # leaving the page saves
+        pages.setCurrentIndex(crew_page);self.assertEqual(e.name.text(),'Mira');e.name.setText('Dax');pages.setCurrentIndex(0)
+        self.assertEqual(w.crew.members[0].name,'Mira');self.assertIn('Mira is not saved yet',w.settings_status.text())
+        pages.setCurrentIndex(crew_page);self.assertEqual(e.name.text(),'Dax');w.save_settings();self.assertIn('Mira is not',w.settings_status.text())
+        e.undo();self.assertEqual(e.name.text(),'Mira');self.assertFalse(e.changed())
+        e.backstory.setPlainText('Born on a Caterpillar.');w.save_settings();self.assertEqual(w.crew.members[0].backstory,'Born on a Caterpillar.')
+
+    def test_the_page_follows_changes_made_elsewhere(self):
+        w=self.w;e=w.crew_editor;e.reload();self.assertTrue(e.on.isChecked());w.crew.enabled.setChecked(False);self.assertFalse(e.on.isChecked());self.assertFalse(e.changed())
+        e.attitude.setPlainText('Tired.');w.crew.enabled.setChecked(True);self.assertEqual(e.attitude.toPlainText(),'Tired.')      # unsaved writing stays
 
 
 if __name__=='__main__':unittest.main()

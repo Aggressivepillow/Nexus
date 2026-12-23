@@ -26,7 +26,7 @@ import importlib.util
 import urllib.request
 
 from .chat_qt import BoundedOutput,ChatLog
-from .settings_qt import Fold,Slider,Switch
+from .settings_qt import Fold,QuietLabel,Slider,Switch
 
 class WrappedNote(QLabel):
     """Keep all wrapped lines visible even in a height-constrained form."""
@@ -41,7 +41,7 @@ class WrappedNote(QLabel):
         width=max(1,self.width())
         # Measured from the words: heightForWidth never goes below an earlier, taller minimum, which left gaps after widening.
         words=self.fontMetrics().boundingRect(QRect(0,0,width,100000),int(Qt.TextFlag.TextWordWrap),self.text()).height()
-        height=max(self.fontMetrics().lineSpacing()*2+8,words+10)
+        height=words+10
         if self.minimumHeight()!=height:self.setMinimumHeight(height)
     def resizeEvent(self,event):
         super().resizeEvent(event)
@@ -49,12 +49,6 @@ class WrappedNote(QLabel):
     def changeEvent(self,event):
         super().changeEvent(event)
         self.fit_height()
-
-class QuietLabel(QLabel):
-    """A one-line note that takes no room while it has nothing to say."""
-    def __init__(self):super().__init__('');self.setObjectName('quiet');self.hide()
-    def setText(self,text):super().setText(text);self.setVisible(bool(text))
-    def clear(self):self.setText('')
 
 class SpareRoom(QWidget):
     """Space under the glance tiles. It never makes the window bigger: what is inside shows only when it fits."""
@@ -434,9 +428,10 @@ class Window(QWidget):
         settings_layout.setContentsMargins(0,0,0,0);settings_layout.setSpacing(0)
         from .settings_qt import SettingsPages
         self.settings_sections=SettingsPages();settings_layout.addWidget(self.settings_sections,1)
-        character_form,voice_form,listening_form,devices_form,game_form,alerts_form,memory_form,ai_form,hardware_form,display_form,commands_form,advanced_form=(
+        character_form,crew_form,voice_form,listening_form,devices_form,game_form,alerts_form,memory_form,ai_form,hardware_form,display_form,commands_form,advanced_form=(
             self.settings_sections.addPage(title,summary) for title,summary in (
-                ('Character','Who Nexus is, who else is on your crew, and how much they say.'),
+                ('Character','Who Nexus is, and how much Nexus says.'),
+                ('Crew','The people who fly with you: their names, voices, jobs and stories.'),
                 ('Voice','How Nexus sounds.'),
                 ('Listening','When Nexus listens to you, and how well it hears you.'),
                 ('Audio devices','Which microphone and speaker Nexus uses.'),
@@ -621,10 +616,10 @@ class Window(QWidget):
         self.banter=PageComboBox()
         for label,value in (('Off: no jokes unless you ask','off'),('Sometimes (default)','some'),('Lots: jokes and teasing','lots')):self.banter.addItem(label,value)
         self.banter.setCurrentIndex(max(0,self.banter.findData(profile.get('banter','some'))));form.addRow('Banter and jokes',self.banter)
-        form.addRow(heading('Your crew'))
-        self.crew_button=QPushButton('Add or change crew members');self.crew_button.setToolTip('People with their own name, voice and job. Call them by name or job.');self.crew_button.clicked.connect(self.edit_crew);form.addRow(self.crew_button)
         from .controller_qt import Controller
-        self.crew=Controller(self,form,PageComboBox(),settings);self.output.face=self.crew.face
+        self.crew=Controller(self,PageComboBox(),settings);self.output.face=self.crew.face
+        from .crew_editor_qt import CrewEditor
+        self.crew_editor=CrewEditor(self,crew_form)
         form.addRow(heading('Reply length'))
         self.verbosity_fields={}
         for key,title in [('verbosity','Written AI verbosity'),('speech_verbosity','Spoken reply verbosity')]:
@@ -707,7 +702,7 @@ class Window(QWidget):
         self.hardware_monitor_status=WrappedNote('Resource monitor disabled.');form.addRow(self.hardware_monitor_status)
         self.hardware_sample_note=WrappedNote('No resource sample yet. Refresh hardware readings.');form.addRow(self.hardware_sample_note)
         self.hardware_system_note=WrappedNote('System CPU: unknown | Available RAM: unknown');form.addRow(self.hardware_system_note)
-        self.gpu_cards=QWidget();self.gpu_cards_layout=QVBoxLayout(self.gpu_cards);self.gpu_cards_layout.setContentsMargins(0,0,0,0)
+        self.gpu_cards=QWidget();self.gpu_cards.setObjectName('cardButtons');self.gpu_cards_layout=QVBoxLayout(self.gpu_cards);self.gpu_cards_layout.setContentsMargins(0,0,0,0)
         form.addRow(self.gpu_cards)
         form=hardware_form
         self.hardware_budget_note=WrappedNote('');form.addRow(self.hardware_budget_note)
@@ -1487,7 +1482,7 @@ class Window(QWidget):
             widget=item.widget()
             if widget:widget.hide();widget.setParent(None);widget.deleteLater()
         if not sample['adapters']:
-            label=WrappedNote('No dedicated-memory GPU readings available.');layout.addWidget(label);return
+            label=WrappedNote('No dedicated-memory GPU readings available.');label.setObjectName('cardNote');layout.addWidget(label);return
         for row in sample['adapters']:
             card=QGroupBox(row['name'].replace('&','&&'));card.setToolTip(row['adapter'])
             group=QVBoxLayout(card)
@@ -1711,10 +1706,6 @@ class Window(QWidget):
         if self.character is None and self.pack.currentData()=='own':   # closed without writing one
             from .personality_packs import chosen,DEFAULT_PACK
             key=chosen(preferences(self.kb));self.pack.setCurrentIndex(max(0,self.pack.findData(DEFAULT_PACK if key=='own' else key)))
-
-    def edit_crew(self):
-        from .crew_editor_qt import CrewDialog
-        CrewDialog(self,self).exec()
 
     def active_pack(self):
         """The chosen pack for persona_lines.Voice: a key, or the player's own character as a Pack."""
@@ -3365,6 +3356,7 @@ class Window(QWidget):
                     self.set_resource_monitor_status('Saved policy changed; waiting for a fresh sample.')
                     self.sample_resources()
             self.settings_message('Settings saved locally at '+time.strftime('%H:%M:%S')+'.')
+            self.crew_editor.save_with_settings()
         except ValueError as exc:self.settings_message('Settings not saved: '+str(exc)[:240])
         except Exception as exc: self.settings_message('Settings not saved: '+type(exc).__name__)
     def settings_message(self,text):
@@ -5398,7 +5390,7 @@ class Window(QWidget):
             self.voice_status.setText('What Nexus remembers was deleted, but clearing the rest failed; database changes rolled back: '+type(exc).__name__);return
         try:self.portraits.clear()
         except OSError as exc:self.voice_status.setText('Some crew pictures are in use and were not deleted ('+type(exc).__name__+').')
-        self.output.clear();self.show_character(None);self.crew.reload(); self.persona.setCurrentText("balanced"); self.performance.setCurrentText("light"); self.model_tools.setChecked(False); self.older_memory.setChecked(False)
+        self.output.clear();self.show_character(None);self.crew.reload();self.crew_editor.reload(); self.persona.setCurrentText("balanced"); self.performance.setCurrentText("light"); self.model_tools.setChecked(False); self.older_memory.setChecked(False)
         for field in self.verbosity_fields.values():field.setCurrentText('medium')
         from .inference_settings import DEFAULTS as inference_defaults
         for key,field in self.inference_fields.items():field.setCurrentIndex(field.findData(inference_defaults[key]))
@@ -5548,6 +5540,7 @@ class Window(QWidget):
     def closeEvent(self,event):
         if not self.closing:
             self.closing=True
+            self.crew_editor.leave()
             self.save_window_placement()
             self.finish_game_session(self.session_tracker.end(),speak=False)   # Save the session in progress on exit.
             self.money.close()

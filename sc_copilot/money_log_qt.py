@@ -5,7 +5,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QAbstractItemView,QComboBox,QDialog,QHBoxLayout,QHeaderView,QLabel,QMessageBox,QPushButton,QTableWidget,QTableWidgetItem,QVBoxLayout
 
 from .money_log import KINDS,summary,within
-from .settings_qt import Switch
+from .settings_qt import QuietLabel,Switch
 
 NOTE=('Nexus sees how much your wallet changes while telemetry is connected, but not what you bought or sold. It knows a contract or a fine when '
       'the contract is tracked or the live log names it. For the rest, say "I sold 96 SCU of Agricium for 250k" or "that was for a P4-AR", or double-click a reason here.')
@@ -16,9 +16,9 @@ CHOICES=(('Today','today'),('Last 7 days','week'),('Last 30 days','month'),('Eve
 class MoneyDialog(QDialog):
     def __init__(self,keeper,parent=None):
         super().__init__(parent);self.log=keeper.log;self.filling=False;keeper.flush(keeper.moved)
-        self.setWindowTitle('Money log');self.resize(920,560)
+        self.setWindowTitle('Money log');self.resize(920,560);self.setMinimumSize(640,480)
         layout=QVBoxLayout(self)
-        note=QLabel(NOTE);note.setWordWrap(True);layout.addWidget(note)
+        note=QLabel(NOTE);note.setWordWrap(True);note.setObjectName('quiet');layout.addWidget(note)
         row=QHBoxLayout();layout.addLayout(row)
         self.enabled=Switch('Keep a money log');self.enabled.setChecked(self.log.on);self.enabled.toggled.connect(self.switch);row.addWidget(self.enabled);row.addStretch()
         self.period=QComboBox();self.period.setAccessibleName('Show entries from')
@@ -29,8 +29,8 @@ class MoneyDialog(QDialog):
         self.table.setAccessibleName('Money log');self.table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
         header=self.table.horizontalHeader()
         for column in range(5):header.setSectionResizeMode(column,QHeaderView.ResizeMode.Stretch if column==3 else QHeaderView.ResizeMode.ResizeToContents)
-        self.table.itemChanged.connect(self.changed);layout.addWidget(self.table)
-        self.status=QLabel('');self.status.setWordWrap(True);layout.addWidget(self.status)
+        self.table.itemChanged.connect(self.changed);layout.addWidget(self.table,1)
+        self.status=QuietLabel();self.status.setWordWrap(True);layout.addWidget(self.status)
         row=QHBoxLayout();layout.addLayout(row)
         self.delete_button=QPushButton('Delete selected');self.delete_button.clicked.connect(self.delete);row.addWidget(self.delete_button)
         self.clear_button=QPushButton('Delete everything');self.clear_button.clicked.connect(self.clear);row.addWidget(self.clear_button)
