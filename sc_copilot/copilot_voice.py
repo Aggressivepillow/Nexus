@@ -201,6 +201,8 @@ def wake_command(text,warnings=(),*,catalog=(),bindings=None,memory=None):
     if about_screenshot(text) is not None:return None if warnings else 'look'   # one local model look at a picture they took
     from .music import parse as about_music
     if about_music(text) is not None:return None if warnings else 'music'   # Windows' own media controls, never the game
+    from .web_ask import parse as web_search
+    if web_search(text) is not None:return None if warnings else 'web'   # their words go online, so never uncertain speech
     from .long_memory import saves,kind as memory_kind
     if memory is not None and saves(text) and memory_kind(memory,text) is not None:kind='remember'   # first, so uncertain speech never changes the memory
     elif (money:=memory.money.hears(text) if memory is not None and memory.money is not None else None) is not None:kind='shortcut' if money=='ask' else 'money'   # likewise

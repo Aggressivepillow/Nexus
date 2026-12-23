@@ -19,7 +19,7 @@ from .settings import load, save, update, problem
 from .hotkey import GlobalKey,STOP_ID
 from .delta import manifest, apply_delta
 from .advanced import journal_event
-from .release import VERSION, check_release, diagnostic_report, import_verified_snapshot
+from .release import VERSION, diagnostic_report, import_verified_snapshot
 from . import icons_rc   # noqa: F401  registers the pictures the stylesheet uses
 import json
 import importlib.util
@@ -166,7 +166,6 @@ class Window(QWidget):
         self.knowledge_sync_timer=QTimer(self);self.knowledge_sync_timer.setInterval(60000);self.knowledge_sync_timer.timeout.connect(self.knowledge_sync_tick)
         self.release_settings=QSettings(str(DATA/'release-check.ini'),QSettings.Format.IniFormat)
         self.window_settings=QSettings(str(DATA/'window.ini'),QSettings.Format.IniFormat)   # placement + glance view only
-        self.release_timer=QTimer(self);self.release_timer.setInterval(60000);self.release_timer.timeout.connect(self.release_tick)
         self.settings_path = DATA/'desktop-settings.json'
         self.sync_settings_path=DATA/'sync-presets.json'
         self.first_start=not self.settings_path.exists()
@@ -221,6 +220,8 @@ class Window(QWidget):
         self.ollama_note=QLabel('');self.ollama_note.setWordWrap(True);self.ollama_note.setTextFormat(Qt.TextFormat.PlainText);self.ollama_note.setObjectName('notice');ollama_row.addWidget(self.ollama_note,1)
         self.ollama_start=QPushButton('Start Ollama');self.ollama_start.clicked.connect(lambda:self.start_ollama());ollama_row.addWidget(self.ollama_start)
         self.ollama_banner.setVisible(False);layout.addWidget(self.ollama_banner)
+        from .self_update_qt import Updater
+        self.updater=Updater(self,DATA,self.release_settings);layout.addWidget(self.updater.banner)
         self.ollama_watch=None;self.ollama_unsaid=False;self.ollama_timer=QTimer(self);self.ollama_timer.setInterval(2000);self.ollama_timer.timeout.connect(self.ollama_tick)
         # Second-monitor glance strip: alert banner plus fixed large tiles (glance.py / glance_qt.py).
         from .glance_qt import GlanceStrip
@@ -276,6 +277,8 @@ class Window(QWidget):
         self.screenshots=ScreenshotAsk(self,DATA,settings)
         from .music_qt import Music
         self.music=Music(self)
+        from .web_ask_qt import WebAsk
+        self.web=WebAsk(self)
         button(row,'Screenshot…',lambda:self.screenshots.choose()).setToolTip('Ask about a screenshot you took. Type a question first, or leave it empty.')
         # Always-on wake (owner request 2026-12-20): manual Arm / Hold to talk / Disarm removed.
         # Co-pilot mode starts continuous wake listening.
@@ -729,7 +732,7 @@ class Window(QWidget):
         self.ui_font_size=PageIntegerSpinBox();self.ui_font_size.setRange(13,22);self.ui_font_size.setValue(settings['ui_font_size']);form.addRow('Interface text size (px)',self.ui_font_size)
         self.ui_font_size.valueChanged.connect(self.apply_ui_font)
         form.addRow('Motion',self.motion_box);form.addRow(WrappedNote('Motion applies at once. Reduced stops fades and moving effects; try it if your frame rate drops.'))
-        self.everyday.display(form,heading)
+        self.everyday.display(form,heading);self.updater.rows(form)
         self.apply_ui_font(self.ui_font_size.value())
         form=voice_form
         settings_note=WrappedNote('Windows speech uses the default device; optional neural speech supports selected output. Ctrl+Enter toggles recording within this app.');form.addRow(settings_note)
@@ -796,11 +799,6 @@ class Window(QWidget):
         dl.addWidget(heading('Health and releases'))
         button(dl,'Refresh diagnostics',self.check_health)
         button(dl,'Export privacy-minimal diagnostics',self.export_diagnostics)
-        button(dl,'Check for stable app release (internet)',lambda:self.run_job(check_release,self.release_result))
-        self.release_optin=Switch('Check for stable app releases daily while idle (internet)')
-        self.release_optin.setChecked(self.release_settings.value('enabled','no')=='yes')
-        self.release_optin.toggled.connect(self.configure_release_checks);dl.addWidget(self.release_optin)
-        self.release_notice=QLabel('Stable release status: not checked this session.');self.release_notice.setWordWrap(True);dl.addWidget(self.release_notice)
         button(dl,'Open official release page',self.open_release_page)
         kl.addWidget(heading('Snapshots and category updates'))
         button(kl,'Preview verified snapshot (no changes)',self.preview_snapshot)
@@ -1038,7 +1036,6 @@ class Window(QWidget):
             self.tray.setContextMenu(menu); self.tray.activated.connect(lambda reason:self.showNormal() if reason==QSystemTrayIcon.ActivationReason.Trigger else None); self.tray.show()
         self.apply_sync_default()
         if self.sync_enabled():self.knowledge_sync_timer.start()
-        if self.release_optin.isChecked():self.release_timer.start()
         self.restore_window_placement()
         self.output.appendPlainText('The knowledge base downloads if missing and updates when Nexus opens (turn off in the Knowledge tab). Use Ollama or offline advisors. Voice is opt-in; select a local Whisper model folder under Settings. No audio is saved. /help lists commands.')
 
@@ -1061,35 +1058,9 @@ class Window(QWidget):
     def patch_note_status(self):
         from .patch_notes import report
         self.run_job(lambda:report(self.kb),self.diagnostics.setPlainText)
-    def configure_release_checks(self,enabled):
-        self.release_settings.setValue('enabled','yes' if enabled else 'no')
-        self.release_settings.sync()
-        if enabled:self.release_timer.start()
-        else:self.release_timer.stop()
-
     def open_release_page(self):
         from .release import RELEASE_PAGE
         QDesktopServices.openUrl(QUrl(RELEASE_PAGE))
-
-    def release_tick(self):
-        if not self.release_optin.isChecked() or not self.idle_for_checks():return
-        try:due=int(self.release_settings.value('due',0))
-        except (TypeError,ValueError):due=0
-        now=int(time.time())
-        # Clamp an implausible future timestamp after a system clock change.
-        if now<due<=now+86400:return
-        self.run_job(check_release,lambda report:self.release_result(report,automatic=True))
-
-    def release_result(self,report,automatic=False):
-        from .release import newer_release_tag,release_check_delay
-        tag=newer_release_tag(report)
-        self.release_settings.setValue('due',int(time.time())+release_check_delay(report))
-        self.release_notice.setText(report)
-        if not automatic:self.diagnostics.setPlainText(report)
-        if tag and tag!=self.release_settings.value('notified_tag','') and (not automatic or self.release_optin.isChecked()):
-            self.output.appendPlainText('Application update available: '+tag+'. Review the official release page in Diagnostics; no installer downloaded.')
-            self.release_settings.setValue('notified_tag',tag)
-        self.release_settings.sync()
 
     def open_knowledge_dashboard(self):
         from .knowledge_dashboard import Dashboard
@@ -4406,7 +4377,7 @@ class Window(QWidget):
         from .stop_talking import asked as stop_asked
         control=who is not None and who.control;say=lambda value,**kw:self.crew.say(self.crew.facts(who),value,**kw);label=self.crew.label(self.crew.facts(who))
         if stop_asked(text,self.everyday.phrases):self.stop_talking();return
-        if not self.closing and self.background_authorized(origin) and (self.screenshots.take(text,origin,who,heard) or self.music.take(text,origin,who,heard)):return
+        if not self.closing and self.background_authorized(origin) and (self.screenshots.take(text,origin,who,heard) or self.music.take(text,origin,who,heard) or self.web.take(text,origin,who,heard)):return
         before=('','') if control else self.note_question(text,spoken=True);knows=self.understand.isChecked() and not control
         if not self.closing and self.background_authorized(origin):
             handled=self.crew.handle(text,'voice',who)
@@ -5216,7 +5187,7 @@ class Window(QWidget):
         typed=self.question.text().strip();q,who=self.crew.address(typed);control=who is not None and who.control;named=q!=typed
         from .stop_talking import asked as stop_asked
         if stop_asked(q,self.everyday.phrases):self.question.clear();self.stop_talking();return
-        if self.screenshots.take(q,'typed',who,typed) or self.music.take(q,'typed',who,typed):return
+        if self.screenshots.take(q,'typed',who,typed) or self.music.take(q,'typed',who,typed) or self.web.take(q,'typed',who,typed):return
         q=self.live_trade_command(q)
         if not q: return
         if not control:q=self.continued(q)
@@ -5613,7 +5584,7 @@ class Window(QWidget):
             self.inference_session.configure(False)
             self.setEnabled(False)
             for timer in (self.transition_timer,self.resource_timer,self.integrity_timer,self.delta_timer,
-                          self.acquisition_timer,self.knowledge_sync_timer,self.release_timer,self.market_timer,self.trade_alert_timer,self.price_alert_timer,
+                          self.acquisition_timer,self.knowledge_sync_timer,self.updater.timer,self.market_timer,self.trade_alert_timer,self.price_alert_timer,
                           self.reminder_timer,self.patch_timer,self.live_timer,self.ollama_timer,self.terrain_timer,self.timed_reminder_timer,self.reactions.timer,self.chatter.timer):
                 timer.stop()
             self.pending_delta=None;self.pending_acquisition=None;self.acquisition_repeat=0
@@ -5626,6 +5597,7 @@ class Window(QWidget):
             if self.whisper_cancel is not None:self.whisper_cancel.set()
             self.chatgpt.cancel_sign_in()
             if self.knowledge_cancel is not None:self.knowledge_cancel.set()
+            self.updater.stop()
             self.telemetry_passphrase=None;self.action_gate.cancel()
             if self.watcher is not None:self.watcher.requestInterruption()
             self.stick_buttons.close()
@@ -5637,7 +5609,7 @@ class Window(QWidget):
         if self.live_worker is not None and not self.live_worker.isRunning():self.stop_live_telemetry()
         if self.watcher is not None and not self.watcher.isRunning():self.stop_watch()
         busy=any(w is not None for w in (self.worker,self.voice_worker,self.reminder_worker,
-                                         self.resource_worker,self.live_worker,self.watcher,self.action_worker,self.self_test_worker,self.whisper_worker,self.knowledge_worker,self.reactions.worker,self.chatgpt.job))
+                                         self.resource_worker,self.live_worker,self.watcher,self.action_worker,self.self_test_worker,self.whisper_worker,self.knowledge_worker,self.reactions.worker,self.chatgpt.job,self.updater.worker))
         audio_busy=self.wake.state()!=QProcess.ProcessState.NotRunning or self.speech.state()!=QProcess.ProcessState.NotRunning or (self.neural is not None and self.neural.process.state()!=QProcess.ProcessState.NotRunning)
         if busy or audio_busy:
             self.voice_status.setText('Closing safely; waiting for active operations.')
@@ -5645,6 +5617,7 @@ class Window(QWidget):
         self.shutdown_timer.stop()
         if self.tray:self.tray.hide()
         event.accept()
+        if self.updater.chosen is not None:QTimer.singleShot(0,QApplication.quit)   # an open side window must not hold up the update
 
 class ErrorRelay(QObject):
     """Carries the type name of an uncaught error from any thread to the window."""
@@ -5687,7 +5660,7 @@ def main():
     QTimer.singleShot(4000,window.start_copilot_on_launch);window.watch_ollama()
     QTimer.singleShot(2500,window.auto_whisper)
     QTimer.singleShot(3000,window.auto_knowledge)
-    QTimer.singleShot(5000,window.start_telemetry_on_launch);QTimer.singleShot(5500,window.reactions.start);QTimer.singleShot(5500,window.chatter.start);QTimer.singleShot(500,window.start_keys);QTimer.singleShot(1000,window.everyday.start)
+    QTimer.singleShot(5000,window.start_telemetry_on_launch);QTimer.singleShot(5500,window.reactions.start);QTimer.singleShot(5500,window.chatter.start);QTimer.singleShot(500,window.start_keys);QTimer.singleShot(1000,window.everyday.start);QTimer.singleShot(1200,window.updater.start)
     QTimer.singleShot(2000,window.show_last_night);QTimer.singleShot(2500,window.show_calendar)
     QTimer.singleShot(6000,window.sticks_tick);window.sticks_timer.start()
-    code=app.exec();lock.unlock();return code
+    code=app.exec();lock.unlock();window.updater.install();return code
