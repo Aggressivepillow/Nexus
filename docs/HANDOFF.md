@@ -5,7 +5,7 @@ conversations. [`CLAUDE.md`](../CLAUDE.md) holds the rules; this file holds the 
 
 ## Where things stand
 
-- **0.9.24** is the build with PRs #120 (own phrases, music control, crew faces), #121 (faster spoken replies), #122 (fixes from a bug hunt in 0.9.21 to 0.9.23) and #123 (ChatGPT may work
+- **0.9.24** is the build with PRs #120 (own phrases, music control, crew faces), #121 and #125 (faster spoken replies), #122 (fixes from a bug hunt in 0.9.21 to 0.9.23) and #123 (ChatGPT may work
   out new wordings, own switch, off by default). Not tried on Windows by hand, with real sound devices, a music player, a ChatGPT account or in the game.
 - **Own phrases, music and crew faces (owner request 2026-12-22 to reach Wingman's level, branch claude/own-phrases, no version bump).** `own_phrases.py` (one phrase, one request or one
   fixed line; taught by voice or in Settings > Commands), `music.py` (Windows media controls through PowerShell, only when asked) and `portraits.py`. Also fixed: "tell me a joke" was dropped by the
@@ -17,9 +17,11 @@ conversations. [`CLAUDE.md`](../CLAUDE.md) holds the rules; this file holds the 
   (`warm_listening`), Ollama reads the fixed part of the "understand" prompt ahead (`understand.warm`), the audio device opens while Kokoro makes the first sentence, and the end-of-speech check runs
   every 30 ms. Voice timings now count from the real end of speech, so they include the pause: **do not compare them with numbers from 0.9.23 and older.** Measured in a cloud container
   (4-core Xeon, no GPU, synthetic speech, real Whisper base.en, Kokoro and Wiki records, 11 questions answered without the AI model): end of speech to first sound, median 2.09 s before and 1.63 s after;
-  to finished text 1.11 s and 0.70 s. What is left is the 0.7 s pause and Kokoro making the whole first sentence (0.4 to 1.7 s there); choosing the answer takes 0.1 s or less
+  to finished text 1.11 s and 0.70 s. What is left is mostly the 0.7 s pause and Kokoro making the first part of the answer; choosing the answer takes 0.1 s or less
   when no model is needed. With Ollama 0.40.25 a prompt read once is kept even when another one comes in between, so `OLLAMA_NUM_PARALLEL` gains nothing. Not measured: the owner's PC, a real
-  microphone or speaker, beside the game, and the gain from opening the audio device early. A pause in the middle of a sentence now costs an extra Whisper run.
+  microphone or speaker, beside the game, and the gain from opening the audio device early. Owner decision 2026-12-23, after two clips: a long
+  first sentence is made and spoken up to a comma, colon or semicolon first (`kokoro_voice.opening`; pause lengths unchanged; not for warnings, recordings or the player's own voice). With it the median to
+  first sound was 1.30, 1.39 and 1.52 s in three runs; one answer in the slowest run took 4.15 s, which did not come back and is unexplained. A pause in the middle of a sentence now costs an extra Whisper run.
 - **Bug hunt in the 0.9.21 to 0.9.23 features (2026-12-23, branch claude/bug-hunt-0923, no version bump, for 0.9.24).** Fixed: the sound device list was read once, so a headset plugged in later was never found
   (`voice.rescan`, only while no stream is open; streams open and close through `voice.opened` / `closed`); WASAPI devices refused 16 and 24 kHz (`voice.options` lets Windows convert); recording an own voice was
   refused while co-pilot mode listened, which is always (now `hold_listening`); radio chatter failed when a big crew had taken nearly all voices; an update from before 0.9.20 showed only the newest notes
@@ -589,9 +591,9 @@ with `GGML_VK_VISIBLE_DEVICES`. Settings > Hardware has the "AI on its own GPU" 
 | 117 | Asking about a screenshot, read by a picture model on this PC |
 | 116 | Voices made from the player's own recording |
 | 118 | 0.9.22 release |
-| claude/faster-replies | Faster spoken replies: recognition starts during the pause, models loaded ahead |
 | 119 | 0.9.23 release |
 | 120 | Own phrases, music control by voice and crew faces |
 | 121 | Spoken replies start sooner |
 | 122 | Fixes for sound devices, own voice, big crews, update notes, sticks and ChatGPT |
 | 123 | ChatGPT may work out new wordings, off by default |
+| 125 | Long first sentences start with their first part |
