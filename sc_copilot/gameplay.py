@@ -10,7 +10,9 @@ def category_query(category):
 
 
 def records(kb, category):
+    from . import ready_records
     with kb.connect() as db:
+        if ready_records.loaded(db):return list(ready_records.rows(db,category))
         return [json.loads(body) for (body,) in db.execute('SELECT body FROM records WHERE records MATCH ? AND category=?', (category_query(category),category))]
 
 

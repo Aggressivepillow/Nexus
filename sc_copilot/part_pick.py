@@ -4,8 +4,8 @@ Answered from the saved item records without the model, so the names and numbers
 "my ship" with a saved one) gives the size of its slots and the part fitted from the factory. Before this, "best quantum
 drive" gave the model a lore article and "/rank" read web addresses aloud (answer check 2026-12-21). Read-only.
 """
-import json
 import re
+from . import ready_records
 from .gameplay import at
 from .item_value import money,quotes,source_line,where
 from .ship_catalog import number
@@ -67,10 +67,8 @@ def ranked(kb,part,size,gun=None):
     from .ship_pick import patch
     _,_,category,path,_,_=PARTS[part];rows=[]
     with kb.connect() as db:
-        for body, in db.execute('SELECT body FROM records WHERE category=? LIMIT 5000',('items_'+category,)):
-            try:row=json.loads(body)
-            except ValueError:continue
-            if not isinstance(row,dict) or not isinstance(row.get('name'),str) or set(row.get('required_tags') or ())-{'miningMount'}:continue   # tied to one ship
+        for row in ready_records.rows(db,'items_'+category,5000):
+            if not isinstance(row.get('name'),str) or set(row.get('required_tags') or ())-{'miningMount'}:continue   # tied to one ship
             value=number(at(row,*path));here=number(row.get('size'))
             if not value or not here or size is not None and here!=size:continue
             if category=='WeaponGun' and (re.search(r'\b(?:tractor|mining|salvage)\b',row['name'],re.I) or gun and gun not in str(at(row,'vehicle_weapon','type')).casefold()):continue

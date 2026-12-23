@@ -8,6 +8,7 @@ import json
 import re
 import sqlite3
 
+from . import ready_records
 from .item_value import MAX_BYTES,clean,LEAD,money,quotes,source_line,text
 
 # word pattern, what to call it, item categories, optional test on the record
@@ -122,11 +123,18 @@ def reports(db,categories,test=None,weight=None,name_like=None):
     sql=f'SELECT name,body FROM records WHERE category IN ({marks})'
     if name_like:sql+=' AND instr(lower(body),?)>0';params.append(name_like)
     shops={};names={};latest=None
-    for name,raw in db.execute(sql+' ORDER BY rowid DESC LIMIT 20000',params):
-        if '"purchase"' not in raw or len(raw)>MAX_BYTES:continue
-        try:record=json.loads(raw)
-        except ValueError:continue
-        if not isinstance(record,dict):continue
+    def saved():
+        if ready_records.loaded(db):
+            found=[e for c in dict.fromkeys(categories) for e in ready_records.entries(db,'items_'+c)]
+            for _,name,size,record in sorted(found,key=lambda e:-e[0])[:20000]:
+                if size<=MAX_BYTES:yield name,record
+            return
+        for name,raw in db.execute(sql+' ORDER BY rowid DESC LIMIT 20000',params):
+            if '"purchase"' not in raw or len(raw)>MAX_BYTES:continue
+            try:record=json.loads(raw)
+            except ValueError:continue
+            if isinstance(record,dict):yield name,record
+    for name,record in saved():
         listed=record.get('uex_prices');listed=listed.get('purchase') if isinstance(listed,dict) else None
         for q in listed if isinstance(listed,list) else []:
             if isinstance(q,dict) and text(q.get('terminal_code')) and text(q.get('terminal_name'),200):names.setdefault(q['terminal_code'].strip(),set()).add(q['terminal_name'].strip())

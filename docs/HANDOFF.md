@@ -5,6 +5,10 @@ conversations. [`CLAUDE.md`](../CLAUDE.md) holds the rules; this file holds the 
 
 ## Where things stand
 
+- **Knowledge in memory (2026-12-23, branch claude/knowledge-in-memory, no version bump; player notes are in the pull request).** The owner asked to keep the knowledge on disk and load it into RAM while playing. Measured on the real
+  4.10.3 records (19,360, 183 MB file) with the 166 wordings of the answer check, in a cloud Linux container: a copy of the database in memory, or `mmap_size`, gained nothing; unpacking the JSON of whole categories again for every question
+  was the cost. `ready_records.py` keeps them unpacked while the game runs (445 MB): median 133 to 12 ms, 90th percentile 413 to 82 ms, all 166 answers identical. `ship_facts.named` also built two patterns per ship name on every question
+  (now skipped when the name is not in the text), which helps without the memory too: 133 to 101 ms. Not tried on Windows or beside the game.
 - **0.9.27** is a fix release with PRs #135 (follow-ups after a recommendation, questions that 0.9.26 took for room talk) and #136 (bug hunt over 0.9.24 to 0.9.26). Not tried on Windows by hand or beside the game.
 - **Bug hunt over 0.9.24 to 0.9.26 (2026-12-23, branch claude/bug-hunt-0926, no version bump, meant for 0.9.27; player notes are in the pull request).** Read: self-update with its installer and publish job, web search and the ChatGPT request, own phrases,
   music, faces, the crew page, the combat coach, sound and telemetry recovery and the new record answers. Nothing serious in the self-updater, and `self_update.offer` takes the real `v0.9.26` release as newer than 0.9.25. Fixed: (1) `chatgpt.request` reused the name

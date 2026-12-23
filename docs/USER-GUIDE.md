@@ -1381,6 +1381,18 @@ cost from saved UEX prices. Ask **what do I still need for my outpost?** at any 
 
 Existing installs fetch both the first time 0.9.5 opens.
 
+## Knowledge in memory while you play
+
+Settings > Hardware > **Keep my knowledge in memory while Star Citizen runs** (on by default). When Nexus sees the game, it loads its
+records from the disk into memory once, and answers from there. About five minutes after the game closes it gives the memory back.
+The line under the switch says what it is doing.
+
+- It took about 450 MB with the 4.10.3 records. Nothing is loaded with less than 8 GB free, and it lets go early when less than 3 GB is left.
+- The file on your disk stays the real copy. Nothing is saved only in memory, so a crash loses nothing.
+- An update of the records during play is in the next answer.
+- In a cloud Linux test with the real 4.10.3 records, looking up 166 questions took 12 ms instead of 133 ms at the median. That is the
+  lookup only: hearing you, the AI model and the voice take as long as before. Not measured on Windows or beside the game.
+
 ## When memory runs low
 
 With the optional RAM/CPU protection on, Nexus used to switch to a smaller AI context when memory was short, which made

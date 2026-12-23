@@ -6,6 +6,7 @@ record instead and writes one short line, the asked-about facts first. Read-only
 """
 import re
 from .item_value import money,quotes,where
+from . import ready_records
 from .ship_catalog import number,ships
 from .ship_pick import EDITION,STARTER,STARTER_PRICE,nested,newest_of
 
@@ -37,10 +38,11 @@ def capital(question,word):
 def named(names,question):
     """Ship names the question means, best match first; more than one when it names a family ("Cutlass"). Pure."""
     if not isinstance(question,str) or len(question)>400:return []
-    q=question.replace('\u2019',"'");spans=[]
+    q=question.replace('\u2019',"'");spans=[];low=q.lower() if q.isascii() else None
     for name in sorted(names,key=len,reverse=True):
         short=re.sub(r'^(?:MISC|Argo) ','',name)
         for form in dict.fromkeys((name,short)):
+            if low is not None and form.lower() not in low:continue      # a pattern per ship name is slow to build, and hardly any name is in there
             for m in re.finditer(r'(?<!\w)'+re.escape(form)+r"(?:'s|s)?(?!\w)",q,re.I):
                 if any(m.start()<e and m.end()>s for s,e,_ in spans):continue
                 if form.casefold() in COMMON and not capital(q,form) and not SHIP_TALK.search(q):continue
@@ -58,6 +60,7 @@ def named(names,question):
 
 def ship_list(kb):
     with kb.connect() as db:
+        if ready_records.loaded(db):return {n for _,n,_,_ in ready_records.entries(db,'ships') if isinstance(n,str) and 0<len(n)<=200}
         return {n for n, in db.execute("SELECT DISTINCT name FROM records WHERE category='ships' LIMIT 10001") if isinstance(n,str) and 0<len(n)<=200}
 
 
