@@ -107,7 +107,7 @@ class Window(QWidget):
         from .voice_review import TranscriptGate
         self.transcript_gate=TranscriptGate();self.transcription_generation=None
         self.dialogue_queue=[]; self.dialogue_deadline=0
-        self.context = 'Monitoring disabled.'
+        self.context = ''
         self.log_observation=None
         from .state_transitions import Tracker
         from collections import deque
@@ -201,15 +201,13 @@ class Window(QWidget):
         self.theme,self.look=settings['theme'],settings['look'];self.load_colours();self.setStyleSheet(self.base_style)
         QApplication.styleHints().colorSchemeChanged.connect(self.windows_look_changed)
         frame=QHBoxLayout(self);frame.setContentsMargins(0,0,0,0);frame.setSpacing(0);layout=QVBoxLayout();frame.addLayout(layout,1)   # the menu goes in front once the pages exist
-        layout.setContentsMargins(14,10,14,8);layout.setSpacing(8)
+        layout.setContentsMargins(14,10,14,8);layout.setSpacing(8);self.main_layout=layout
         # The living mark, the name and what Nexus is doing: on top of the menu, and beside the buttons in glance view.
         from .core_mark_qt import CoreMark
         self.brand_box=QWidget();self.brand_row=QBoxLayout(QBoxLayout.Direction.TopToBottom,self.brand_box);self.brand_row.setContentsMargins(0,0,0,0);self.brand_row.setSpacing(3)
         brand=QLabel('NEXUS');brand.setObjectName('brand');brand.setStyleSheet('font-size: 17px; letter-spacing: 3px;')
         self.mark_words=QLabel('Ready');self.mark_words.setObjectName('quiet');self.mark_words.setStyleSheet('font-size: 13px;');self.core_mark=CoreMark(self.mark_state,self.mark_words.setText)
         for part in (self.core_mark,brand,self.mark_words):self.brand_row.addWidget(part,0,Qt.AlignmentFlag.AlignCenter)
-        self.subtitle=QLabel('Unofficial fan project');self.subtitle.setObjectName('quiet');self.subtitle.setStyleSheet('font-size: 11px;');self.subtitle.setWordWrap(True);self.subtitle.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.subtitle.setToolTip('Unofficial fan project • Read-only game integration • AI on this PC, plus ChatGPT only if you sign in')
         self.status=QLabel(self.context);self.status.setWordWrap(True);self.status.setObjectName('quiet');self.status.setAlignment(Qt.AlignmentFlag.AlignRight|Qt.AlignmentFlag.AlignVCenter)
         # Shown only while Ollama is off (ollama_watch.py).
         self.ollama_banner=QWidget();ollama_row=QHBoxLayout(self.ollama_banner);ollama_row.setContentsMargins(0,0,0,0)
@@ -224,7 +222,8 @@ class Window(QWidget):
         from .settings_qt import card_page
         self.glance=GlanceStrip();layout.addWidget(self.glance)
         self.live_deck_status=self.glance.headline
-        glance_row=QHBoxLayout();layout.addLayout(glance_row);self.glance_row=glance_row
+        # The window's own buttons: a row of their own, or the end of the banner line on a wide screen (arrange).
+        self.controls=QWidget();glance_row=QHBoxLayout(self.controls);glance_row.setContentsMargins(0,0,0,0);layout.addWidget(self.controls);self.glance_row=glance_row
         self.glance_view_button=QPushButton('Glance view (Ctrl+G)');self.glance_view_button.setCheckable(True)
         self.glance_view_button.setToolTip('Hide the tabs and enlarge the readout for an upper monitor. Ctrl+G toggles it.')
         self.glance_view_button.toggled.connect(self.set_glance_view);glance_row.addWidget(self.glance_view_button)
@@ -280,7 +279,7 @@ class Window(QWidget):
         # Co-pilot mode starts continuous wake listening.
         self.conversation_timer=QTimer(self); self.conversation_timer.setInterval(1000); self.conversation_timer.timeout.connect(self.conversation_tick)
         self.dialogue_timer=QTimer(self); self.dialogue_timer.setInterval(200); self.dialogue_timer.timeout.connect(self.dialogue_tick)
-        self.voice_status=QLabel('Microphone off. Voice transcription is reviewed before sending.'); self.voice_status.setWordWrap(True);self.voice_status.setObjectName('quiet');footer=QHBoxLayout();layout.addLayout(footer);footer.addWidget(self.voice_status,3);footer.addWidget(self.status,2)
+        self.voice_status=QLabel('Microphone off.'); self.voice_status.setWordWrap(True);self.voice_status.setObjectName('quiet');footer=QHBoxLayout();layout.addLayout(footer);footer.addWidget(self.voice_status,3);footer.addWidget(self.status,2)
         self.shortcut=QShortcut(QKeySequence('Ctrl+Return'),self); self.shortcut.activated.connect(self.toggle_recording)
         self.question.returnPressed.connect(self.ask)
         from .sections_qt import Operations,heading
@@ -482,7 +481,7 @@ class Window(QWidget):
         self.listen_mode=PageComboBox()
         for value,label in LISTEN_MODES.items():self.listen_mode.addItem(label,value)
         self.listen_mode.setCurrentIndex(max(0,self.listen_mode.findData(listen_mode(settings['listen_mode']))))
-        self.listen_mode.setToolTip('Co-pilot mode: "Always listening" acts on commands and questions without a wake word; other talk is ignored. Audio is never saved.')
+        self.listen_mode.setToolTip('Co-pilot mode: "Always listening" acts on commands and questions without a wake word; other talk is ignored.')
         self.voice_stop=Switch('Stop Nexus by voice: say "stop talking" while it speaks (always listening only; a headset works best)');self.voice_stop.setChecked(settings['voice_stop']);form.addRow('',self.voice_stop)
         self.voice_stop.toggled.connect(lambda on:self.remember_choice('voice_stop',on))
         self.listen_mode.currentIndexChanged.connect(lambda _:self.stop_wake() if self.wake_listening_only() else None)
@@ -989,7 +988,7 @@ class Window(QWidget):
         from .voice_training import PHRASES
         training=QWidget(); training_scroll=QScrollArea();training_scroll.setWidgetResizable(True);training_scroll.setWidget(training);tabs.addTab(training_scroll,'Voice Training'); tl=card_page(training)
         tl.addWidget(heading('Vocabulary'))
-        training_help=QLabel('Local voice practice. Select your microphone and complete local Whisper model in Settings. Compare results in quiet conditions and with normal game audio. Training recordings are never submitted as questions or saved.');training_help.setWordWrap(True);tl.addWidget(training_help)
+        training_help=QLabel('Local voice practice. Select your microphone and complete local Whisper model in Settings. Compare results in quiet conditions and with normal game audio. Training recordings are never submitted as questions.');training_help.setWordWrap(True);tl.addWidget(training_help)
         self.training_phrase=PageComboBox();self.training_phrase.addItems(PHRASES);tl.addWidget(self.training_phrase)
         self.voice_hints=Switch('Use reviewed game vocabulary hints (session only; review voice questions before sending)');tl.addWidget(self.voice_hints)
         button(tl,'Add vocabulary from local knowledge',self.add_voice_vocabulary)
@@ -1022,10 +1021,10 @@ class Window(QWidget):
         button(tl,'Stop and score recording',self.finish_voice_training,False)
         button(tl,'Cancel training recording',self.cancel_voice_training,False)
         self.training_result=BoundedOutput();self.training_result.setReadOnly(True);tl.addWidget(self.training_result)
-        self.tabs=tabs
+        self.tabs=tabs;self.wide=None   # None until everything that arrange() moves is there
         tabs.currentChanged.connect(lambda _:self.fold_glance());self.settings_tab=settings_tab
         from .settings_qt import Rail
-        self.rail=Rail(tabs,self.brand_box,self.subtitle);frame.insertWidget(0,self.rail)
+        self.rail=Rail(tabs,self.brand_box);frame.insertWidget(0,self.rail)
         self.tray=None
         if QSystemTrayIcon.isSystemTrayAvailable():
             self.tray=QSystemTrayIcon(self.style().standardIcon(QStyle.StandardPixmap.SP_ComputerIcon),self)
@@ -1039,8 +1038,8 @@ class Window(QWidget):
             self.tray.setContextMenu(menu); self.tray.activated.connect(lambda reason:self.showNormal() if reason==QSystemTrayIcon.ActivationReason.Trigger else None); self.tray.show()
         self.apply_sync_default()
         if self.sync_enabled():self.knowledge_sync_timer.start()
-        self.restore_window_placement()
-        self.output.appendPlainText('The knowledge base downloads if missing and updates when Nexus opens (turn off in the Knowledge tab). Use Ollama or offline advisors. Voice is opt-in; select a local Whisper model folder under Settings. No audio is saved. /help lists commands.')
+        self.wide=False;self.restore_window_placement();self.arrange()
+        self.output.appendPlainText('Type a question below, or use your voice. /help lists commands. Knowledge updates when Nexus opens (switch in the Knowledge tab).')
 
     def load_colours(self):
         from . import theme
@@ -1183,7 +1182,7 @@ class Window(QWidget):
         page=self.tabs.widget(self.tabs.currentIndex() if index is None else index) if hasattr(self,'tabs') else None
         target=self.knowledge_splitter if page is self.knowledge_page else self.diagnostics_splitter if page is self.diagnostics_page else None
         if target is None or target.indexOf(self.diagnostics_log)==0:return
-        target.insertWidget(0,self.diagnostics_log);target.setSizes([420,240])
+        target.insertWidget(0,self.diagnostics_log);self.size_split(target)
 
     def show_knowledge_progress(self,value,caption='Knowledge download and check'):
         """Diagnostics bar: caption plus total % complete; value None leaves the bar unchanged."""
@@ -2016,7 +2015,7 @@ class Window(QWidget):
         if on:
             if self.copilot_saved is None and not getattr(self,'copilot_auto',False) and QMessageBox.question(self,'Turn on co-pilot mode?',
                 'Co-pilot mode listens for commands (always, or after your wake phrase: Settings > Listening), speaks replies and alerts, and keeps listening '
-                'until you turn it off. Audio is not saved. Game actions you ask for run at once; self-destruct, eject and jettison always need "confirm action". Continue?')!=QMessageBox.StandardButton.Yes:
+                'until you turn it off. Game actions you ask for run at once; self-destruct, eject and jettison always need "confirm action". Continue?')!=QMessageBox.StandardButton.Yes:
                 self.copilot_button.blockSignals(True);self.copilot_button.setChecked(False);self.copilot_button.blockSignals(False)
                 if getattr(self,'copilot_tray_action',None) is not None:self.copilot_tray_action.setChecked(False)
                 return
@@ -3835,7 +3834,7 @@ class Window(QWidget):
         from .voice_endpoint import Endpointer
         self.open_capture=True;self.recorder.endpointer=Endpointer(silence_ms=silence_ms(self.endpoint_value()),no_speech_ms=waiting_ms(self.everyday.longest.value()*1000),floor=self.open_floor,sensitivity=self.everyday.sensitivity.value());self.endpoint_timer.start()
         note,at=self.voice_note
-        self.voice_status.setText('Listening (no wake word needed). '+(note if note and time.monotonic()-at<60 else 'Audio is not saved.'))
+        self.voice_status.setText('Listening (no wake word needed). '+(note if note and time.monotonic()-at<60 else ''))
     def open_listening_only(self):
         """Always-listening capture that has not heard anyone speak yet, so it may be paused for speech or another job."""
         endpointer=self.recorder.endpointer
@@ -5410,7 +5409,7 @@ class Window(QWidget):
             if not self.watcher.wait(6500):
                 self.output.appendPlainText('Monitor is still stopping; try again.'); return False
             self.watcher.deleteLater();self.watcher=None
-        self.log_observation=None;self.context='Monitoring disabled.'; self.status.setText(self.context); self.refresh_observation_overlay()
+        self.log_observation=None;self.context=''; self.status.setText(self.context); self.refresh_observation_overlay()
         return True
     def clear(self):
         if self.live_worker is not None:
@@ -5473,6 +5472,48 @@ class Window(QWidget):
         from .situations import shown
         if shown(self.display_mode,self.live_state.scene())!=self.glance_scene:self.update_glance()
 
+    def resizeEvent(self,event):
+        super().resizeEvent(event);self.arrange()
+
+    def arrange(self):
+        """Lay the window out for its shape. On a wide screen the chat stands beside the live displays, the Diagnostics
+        and Knowledge buttons beside their results, and the buttons share the banner line, so nothing is squashed."""
+        from .window_placement import is_wide
+        if getattr(self,'wide',None) is None:return
+        wide=is_wide(self.width(),self.height())
+        if wide!=self.wide:
+            self.wide=wide;layout=self.main_layout
+            # Side by side needs more width than one below the other; without its own minimum the window could not be made narrow again.
+            # It is let go only once the new layout has worked out its sizes, or the old, wider figure would stretch the window again.
+            if wide:self.setMinimumSize(640,480)
+            else:QTimer.singleShot(0,self,self.release_minimum)
+            layout.setContentsMargins(*((22,14,22,12) if wide else (14,10,14,8)));layout.setSpacing(12 if wide else 8)
+            self.glance.grid.setSpacing(14 if wide else 8)
+            for split in (self.deck_splitter,self.diagnostics_splitter,self.knowledge_splitter):
+                split.setOrientation(Qt.Orientation.Horizontal if wide else Qt.Orientation.Vertical);split.setHandleWidth(18 if wide else 10)
+                self.size_split(split)
+        self.place_controls()
+
+    def release_minimum(self):
+        if not self.wide:self.setMinimumSize(0,0)
+
+    def size_split(self,split):
+        """The starting share of each side. You can still drag the line between them."""
+        if split is self.deck_splitter:
+            if split.count()<2:return   # glance view has the live display
+            if self.wide:side=min(1100,round(self.width()*0.36));split.setSizes([self.width()-side,side])
+            else:split.setSizes([480,320])
+        elif self.wide:split.setSizes([max(600,self.width()-1150),1150])   # the cards are 1080 wide at most
+        else:split.setSizes([420,240])
+
+    def place_controls(self):
+        """The buttons go at the end of the banner line on a wide screen; in glance view they keep their own row."""
+        layout=self.main_layout;banner=self.wide and not self.glance_view_button.isChecked()
+        if banner==(self.controls.parentWidget() is self.glance):return
+        if banner:self.glance.banner.addWidget(self.controls)
+        else:layout.insertWidget(layout.indexOf(self.glance)+1,self.controls)
+        self.controls.show()   # Qt hides a widget that changes parent.
+
     def build_display_controls(self,row):
         """Follow, fix or pin the displays, and how much they move. Saved in window.ini."""
         from .situations import AUTO,MODES,mode_title
@@ -5502,6 +5543,7 @@ class Window(QWidget):
         self.glance_smaller.setVisible(on);self.glance_larger.setVisible(on)
         self.move_live_panel(on);self.fold_glance();self.move_brand(on)
         if self.glance_view_button.isChecked()!=on:self.glance_view_button.setChecked(on)
+        if getattr(self,'wide',None) is not None:self.place_controls()
         self.window_settings.setValue('glance_view','1' if on else '0')
 
     def move_brand(self,glance):
@@ -5518,8 +5560,12 @@ class Window(QWidget):
     def move_live_panel(self,glance):
         """The one live display panel fills the space under the glance tiles, and goes back above the chat afterwards."""
         home=self.live_panel.parentWidget() is self.deck_splitter
-        if glance and home:self.deck_sizes=self.deck_splitter.sizes();self.glance_spacer.layout().addWidget(self.live_panel)
-        elif not glance and not home:self.deck_splitter.insertWidget(0,self.live_panel);self.deck_splitter.setStretchFactor(0,3);self.deck_splitter.setSizes(self.deck_sizes);self.live_panel.show()
+        if glance and home:self.deck_sizes=self.deck_splitter.sizes();self.deck_wide=getattr(self,'wide',False);self.glance_spacer.layout().addWidget(self.live_panel)
+        elif not glance and not home:
+            self.deck_splitter.insertWidget(0,self.live_panel);self.deck_splitter.setStretchFactor(0,3)
+            if self.deck_wide==getattr(self,'wide',False):self.deck_splitter.setSizes(self.deck_sizes)
+            else:self.size_split(self.deck_splitter)   # the shape changed meanwhile
+            self.live_panel.show()
         self.glance_spacer.fit()
 
     def view_command(self,text):

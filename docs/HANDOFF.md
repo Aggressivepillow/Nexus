@@ -5,6 +5,10 @@ conversations. [`CLAUDE.md`](../CLAUDE.md) holds the rules; this file holds the 
 
 ## Where things stand
 
+- **Wide-screen layout (owner request 2026-12-23, branch claude/wide-screen-layout, no version bump).** The owner keeps Nexus on an upper 3440 x 1440 monitor and found it scrunched and cluttered, and asked for the "unofficial fan project" and "audio is not saved" wording to go.
+  On a wide window (`window_placement.is_wide`) `Window.arrange` puts the chat beside the live displays, the Diagnostics and Knowledge buttons beside their results and the window buttons on the banner line; narrower windows look as before. CIG's Fankit and Fandom FAQ asks for its
+  notice on fan sites and pages, so it stays in the README (the GitHub page) and the installer notice, not in the app. Looked at with pictures in a Linux container only; not seen on the owner's screen or at Windows display scaling.
+  Player note for the next version: "On a wide screen the chat now sits beside the live displays, and there is less small print."
 - **0.9.31** has PR #148 (more ship gun totals from a stats file). A stats file loaded in 0.9.30 has to be loaded once more. Not tried on Windows by hand or with the owner's own database.
 - **More ship totals from the stats file (2026-12-23, branch claude/stats-totals, PR #148, in 0.9.31; follows PR #146).** The add-on now states fire rate, charged and beam guns and sustained damage by the same rules as the Wiki's own tool, and
   `stats_file.armament` adds a ship's gun totals up from the older record's lists of guns (pilot, turrets the pilot can fire, crewed turrets). On a test copy of the Wiki 4.10.3 records with the real file: pilot damage for 221 of 245 ships (was 165),

@@ -34,14 +34,14 @@ class VoiceTrainingTests(unittest.TestCase):
         result=evaluate(fake,b'\x00\x00'*RATE,'local',PHRASES[1],cpu_threads=1)
         self.assertEqual(fake.called,(2*RATE,'local',1))
         self.assertIn('word error rate 0.0%',result)
-        self.assertIn('no audio saved',result)
+        self.assertIn('single trial',result)
         self.assertIn('No model weights changed',result)
 
     def test_ambient_baseline_duration_and_clipping(self):
         from sc_copilot.voice_training import noise_baseline,calibration_report
         ambient=noise_baseline(struct.pack('<h',100)*RATE*3)
         self.assertEqual(ambient['seconds'],3)
-        self.assertIn('No audio retained',calibration_report(ambient))
+        self.assertIn('Ambient baseline',calibration_report(ambient))
         for pcm in (struct.pack('<h',100)*RATE*2,struct.pack('<h',32767)*RATE*3):
             with self.assertRaises(ValueError):noise_baseline(pcm)
 

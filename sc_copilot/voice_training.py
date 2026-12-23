@@ -60,7 +60,7 @@ def level_comparison(metrics,baseline):
 def calibration_report(metrics):
     level=metrics['rms_dbfs']
     return (f'Ambient baseline: {metrics["seconds"]:.2f}s; RMS '+('digital silence' if level is None else f'{level:.1f} dBFS')+
-            '. No audio retained. Keep microphone, gain and environment unchanged for comparison. Repeat after changing settings.')
+            '. Keep microphone, gain and environment unchanged for comparison. Repeat after changing settings.')
 
 def evaluate_trial(transcriber,pcm,path,reference,*,cpu_threads=2,vocabulary=(),baseline=None,adaptive=False):
     metrics=audio_metrics(pcm)
@@ -75,7 +75,7 @@ def evaluate_trial(transcriber,pcm,path,reference,*,cpu_threads=2,vocabulary=(),
     warnings=getattr(transcriber,'last_warnings',('diagnostics unavailable',))
     def db(v):return 'silence' if v is None else f'{v:.1f} dBFS'
     report='\n'.join([
-        'Local voice training result (single trial; no audio saved).',
+        'Local voice training result (single trial).',
         'Expected: '+reference,'Recognized: '+(actual or '(no speech)'),
         f'Word errors: {errors}/{total}; word error rate {100*errors/total:.1f}%.',
         f'Recording: {metrics["seconds"]:.2f}s; peak {db(metrics["peak_dbfs"])}; RMS {db(metrics["rms_dbfs"])}; clipped samples {metrics["clipped_pct"]:.2f}%.',
