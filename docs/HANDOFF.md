@@ -5,6 +5,9 @@ conversations. [`CLAUDE.md`](../CLAUDE.md) holds the rules; this file holds the 
 
 ## Where things stand
 
+- **AI kept loaded while playing (2026-12-23, branch claude/keep-ai-loaded, on top of claude/knowledge-in-memory, no version bump; player notes are in the pull request).** Ollama unloaded the model after 30 minutes without a question. With "AI runs on its own GPU" on,
+  `model_diagnostics.keep_loaded` renews that half hour while the game runs and loads the model once when the game is first seen without it; when the game closes the renewals stop and Ollama unloads by itself. It follows the last context size, and a manual unload is respected.
+  Tested with a stand-in only; which card the AI runs on is still not confirmed on the owner's PC.
 - **Knowledge in memory (2026-12-23, branch claude/knowledge-in-memory, no version bump; player notes are in the pull request).** The owner asked to keep the knowledge on disk and load it into RAM while playing. Measured on the real
   4.10.3 records (19,360, 183 MB file) with the 166 wordings of the answer check, in a cloud Linux container: a copy of the database in memory, or `mmap_size`, gained nothing; unpacking the JSON of whole categories again for every question
   was the cost. `ready_records.py` keeps them unpacked while the game runs (445 MB): median 133 to 12 ms, 90th percentile 413 to 82 ms, all 166 answers identical. `ship_facts.named` also built two patterns per ship name on every question

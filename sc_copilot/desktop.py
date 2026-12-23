@@ -673,7 +673,7 @@ class Window(QWidget):
         from .model_policy import DEFAULTS as policy_defaults
         self.workload=PageComboBox();self.workload.addItems(['manual','gameplay','desktop']);self.workload.setCurrentText(profile.get('workload','manual'));form.addRow('Model selection policy',self.workload)
         self.dedicated_gpu=Switch('AI runs on its own GPU (not the one the game uses)');self.dedicated_gpu.setChecked(ai_own_gpu(profile));form.addRow(self.dedicated_gpu)
-        form.addRow(Fold('What does its own GPU change?','Keeps the model loaded between questions, and RAM/CPU protection no longer downgrades it while you play. Pin Ollama to that GPU first (see Set up local AI). Choose the light/balanced/quality profile under Local AI > Performance ceiling / manual mode.'))
+        form.addRow(Fold('What does its own GPU change?','Keeps the model loaded between questions and for as long as Star Citizen runs, and RAM/CPU protection no longer downgrades it while you play. Pin Ollama to that GPU first (see Set up local AI). Choose the light/balanced/quality profile under Local AI > Performance ceiling / manual mode.'))
         self.resource_fields={}
         for key,caption,lo,hi in [('ram_reserve','Reserve available RAM (GiB)',2,128),('vram_total','Selected GPU nominal VRAM (GiB)',1,128),('vram_reserve','Reserve GPU memory (GiB)',0,96),('cpu_threads','Managed inference CPU threads',1,32),('gpu_layers','GPU layers (-1 automatic, 0 CPU only)',-1,128)]:
             field=PageIntegerSpinBox();field.setRange(lo,hi);field.setValue(int(profile.get(key,policy_defaults[key])));form.addRow(caption,field);self.resource_fields[key]=field
@@ -4689,8 +4689,8 @@ class Window(QWidget):
         def load():
             try:
                 from .model_diagnostics import lifecycle
-                ctx=Ollama(model,profile.get('performance','light')).configured(profile).performance[0]
-                lifecycle(model,True,keep_alive=DEDICATED_KEEP_ALIVE,num_ctx=ctx or None)
+                asker=Ollama(model,profile.get('performance','light')).configured(profile);ctx=asker.performance[0]
+                lifecycle(model,True,keep_alive=DEDICATED_KEEP_ALIVE,num_ctx=ctx or None);asker._loaded(ctx,DEDICATED_KEEP_ALIVE)
                 if words:
                     from .understand import warm
                     warm(Ollama(model,profile.get('performance','light')),profile)

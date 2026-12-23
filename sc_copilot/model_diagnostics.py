@@ -2,7 +2,7 @@
 import json
 import time
 import urllib.request
-from .core import NoRedirect,Ollama,strict_small_json,validate_local_model,citation_warning
+from .core import _HELD,DEDICATED_KEEP_ALIVE,NoRedirect,Ollama,strict_small_json,validate_local_model,citation_warning,keep_seconds
 
 
 def parse_residency(payload):
@@ -87,11 +87,32 @@ def lifecycle(model,load,*,opener=None,inventory=None,keep_alive='1m',num_ctx=No
     with opener.open(request,timeout=120 if load else 15) as response:
         raw=response.read(1024*1024+1)
     if len(raw)>1024*1024:raise ValueError('Oversized lifecycle reply.')
+    if not load:_HELD.pop(model,None)      # unloaded on request: keep_loaded must not bring it back
     payload=strict_small_json(raw.decode('utf-8'))
     if not isinstance(payload,dict) or payload.get('done') is not True or payload.get('error'):
         raise ValueError('Model lifecycle request not confirmed.')
     return {'model':model,'request':'load for one minute' if load else 'unload',
             'scope':'Server acknowledged request; check GPU residency to verify current allocation.'}
+
+
+RENEW=600      # seconds before Ollama would unload the model at which its stay is renewed
+
+
+def held(model,*,clock=time.monotonic):
+    """Is this model still loaded on the AI's own GPU, as far as this app's own requests tell?"""
+    return clock()<_HELD.get(model,(None,None,0))[2]
+
+
+def keep_loaded(model,profile,*,clock=time.monotonic,load=lifecycle):
+    """While the game runs: ask Ollama to keep the loaded model for another half hour when its time is nearly up. An empty request,
+    no answer is written. Never loads a model that is gone, and once these calls stop Ollama unloads it by itself. True when renewed."""
+    from .intelligence import ai_own_gpu
+    if not ai_own_gpu(profile) or profile.get('performance')=='offline' or not held(model,clock=clock):return False
+    ctx,gpu,until=_HELD[model]
+    if gpu is not None or until-clock()>RENEW:return False      # another GPU split would make Ollama reload it
+    load(model,True,keep_alive=DEDICATED_KEEP_ALIVE,num_ctx=ctx)
+    if model in _HELD:_HELD[model]=(ctx,gpu,max(_HELD[model][2],clock()+keep_seconds(DEDICATED_KEEP_ALIVE)))
+    return True
 
 
 def compare_models(*,inventory=None,provider_factory=None,cleanup=None,running=None):
