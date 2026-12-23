@@ -2,18 +2,12 @@ import tempfile
 import unittest
 from pathlib import Path
 from sc_copilot.core import Knowledge
-from sc_copilot.release import version_tuple, release_status, sha256_file, verify_snapshot, diagnostic_report
+from sc_copilot.release import version_tuple, sha256_file, verify_snapshot, diagnostic_report
 
 class ReleaseTests(unittest.TestCase):
     def test_versions(self):
         self.assertGreater(version_tuple('v0.10.0'),version_tuple('0.7.0'))
         with self.assertRaises(ValueError):version_tuple('0.8.0-beta')
-    def test_release(self):
-        self.assertIn('newer',release_status({'tag_name':'v99.0.0'}))
-        self.assertIn('No newer',release_status({'tag_name':'v0.8.0'}))
-        with self.assertRaises(ValueError):release_status({'tag_name':'v9.0.0','prerelease':True})
-    def test_untrusted_release_url(self):
-        self.assertNotIn('evil.invalid',release_status({'tag_name':'v1.0.0','html_url':'https://evil.invalid'}))
     def test_hash(self):
         with tempfile.TemporaryDirectory() as d:
             path=Path(d)/'snapshot.json';path.write_bytes(b'{}')
@@ -69,16 +63,6 @@ class ReleaseTests(unittest.TestCase):
             with self.assertRaises(ValueError):Ollama('model:cloud').chat([{'role':'user','content':'private fixture'}])
             with self.assertRaises(ValueError):model_readiness('model:cloud')
             transport.assert_not_called()
-
-    def test_update_notification_boundaries(self):
-        from sc_copilot.release import newer_release_tag,release_check_delay,UPDATE_INTERVAL,UPDATE_RETRY
-        report=release_status({'tag_name':'v99.0.0','html_url':'https://evil.invalid'})
-        self.assertEqual(newer_release_tag(report),'v99.0.0')
-        self.assertEqual(release_check_delay(report),UPDATE_INTERVAL)
-        self.assertIsNone(newer_release_tag(report.replace('github.com','evil.invalid')))
-        self.assertIsNone(newer_release_tag(release_status({'tag_name':'v0.8.0'})))
-        self.assertEqual(release_check_delay('No published stable release found (or repository is unavailable).'),UPDATE_RETRY)
-        self.assertEqual(release_check_delay('Release check unavailable (HTTP 403).'),UPDATE_RETRY)
 
     def test_personal_storage_diagnostics_do_not_disclose_retired_content(self):
         with tempfile.TemporaryDirectory() as d:

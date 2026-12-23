@@ -13,6 +13,8 @@ What Nexus does
 - Optional live game data and game actions through CIG's official local telemetry API for Star Citizen
   (127.0.0.1:2942). Game actions run only when you ask for one; Nexus never automates gameplay, never
   sends keystrokes and never reads game memory.
+- It reads the log file the game writes (Game.log), read only and on this PC, to notice things such as a
+  finished contract. This is on by default and CIG has not approved it; Settings has a switch to turn it off.
 - Game files change only if you choose to install the optional StarStrings community text file
   (global.ini and user.cfg in your LIVE folder). Nexus backs up the existing files first.
 
@@ -24,15 +26,18 @@ Limitations
 
 How Nexus uses your data
 - Everything you type or say, your settings, hangar, missions and the game telemetry stay on this PC
-  (in %LOCALAPPDATA%\SC-CoPilot). Nothing is sent to the developers. There are no ads, accounts or
-  analytics.
+  (in %LOCALAPPDATA%\SC-CoPilot). Nothing is sent to the developers. There are no ads or
+  analytics, and no Nexus account.
+- One exception, off until you sign in: with your own ChatGPT plan, open questions and the public records
+  that match them go to OpenAI (api.openai.com). Settings shows exactly what was sent last.
 - Telemetry is read from the game on this PC only and is never uploaded. The telemetry passphrase can be
   saved encrypted with Windows (DPAPI) for your user account only.
 - Nexus goes on the internet only to download public data and files: game and lore data from the Star
   Citizen Wiki (api.star-citizen.wiki, starcitizen.tools) and prices from UEX (uexcorp), the Whisper
-  speech model (huggingface.co), the optional Kokoro voice and StarStrings (github.com) and, when you
-  ask, an update check (api.github.com). These requests carry no personal data. Automatic downloads can be turned off in
-  Settings and Diagnostics.
+  speech model (huggingface.co), the optional Kokoro voice and StarStrings (github.com), and new versions
+  of Nexus (api.github.com and github.com). Nexus looks for a new version after it opens and every six hours,
+  and downloads and installs one only when you press the button. These requests carry no personal data.
+  Automatic checks and downloads can be turned off in Settings and Knowledge.
 - Uninstalling removes the program. Your data folder is kept so a reinstall keeps your data; delete
   %LOCALAPPDATA%\SC-CoPilot to remove it.
 

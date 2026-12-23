@@ -174,6 +174,8 @@ for conversation (no paid AI API), and deterministic offline advisors that work 
   [StarStrings](https://github.com/MrKraken/StarStrings) text pack from GitHub, backs up your `global.ini` and
   `user.cfg`, installs it into the LIVE folder and adds `g_language = english`. Optional update check (and
   auto-install) at start-up, and one-click restore. See the [User guide](docs/USER-GUIDE.md#starstrings-community-text-pack).
+- **Updates itself when you agree:** Nexus tells you about a new version on the public Releases page, downloads and checks it, and installs it after
+  your click. The installers are not signed. See the [User guide](docs/USER-GUIDE.md#updating-nexus).
 - **Patch-day helper:** Diagnostics > Patch-day helper, after a game update, clears the Star Citizen shader cache
   (with a separate yes before anything is deleted), updates StarStrings and refreshes the knowledge database in one
   run. Nexus also tells you in the Command deck when the game build has changed since the last run (local check, no

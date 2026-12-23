@@ -64,8 +64,8 @@ class AllPhases(unittest.TestCase):
     def test_release_no_redirect(self):
         from unittest.mock import patch,MagicMock
         from sc_copilot.core import NoRedirect
-        from sc_copilot.release import check_release
+        from sc_copilot.self_update import check
         opener=MagicMock();response=MagicMock();opener.open.return_value.__enter__.return_value=response
-        response.read.return_value=b'{"tag_name":"v1.0.0"}'
-        with patch('sc_copilot.release.urllib.request.build_opener',return_value=opener) as build:
-            self.assertIn('newer',check_release());self.assertIsInstance(build.call_args.args[0],NoRedirect)
+        response.read.return_value=b'{"tag_name":"v0.1.0"}'
+        with patch('sc_copilot.kokoro_setup.urllib.request.build_opener',return_value=opener) as build:
+            self.assertIn('newest',check()[1]);self.assertIsInstance(build.call_args.args[0],NoRedirect)
