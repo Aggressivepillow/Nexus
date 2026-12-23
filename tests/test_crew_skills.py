@@ -135,7 +135,7 @@ class WindowTests(made.WindowBase):
 
     def test_the_model_only_picks_lookups_they_may_do(self):
         self.limit('Mira','trade');seen=[]
-        with patch.object(self.w,'understood',side_effect=lambda text,provider,profile,before,only=None:seen.append(only)):
+        with patch.object(self.w,'understood',side_effect=lambda text,provider,profile,before,only=None,cloud=None:seen.append(only)):
             self.answered('Mira, how do I look cool?');self.answered('how do I look cool?')
         self.assertEqual(len(seen),2);self.assertNotIn('price',seen[0]);self.assertIn('refuel',seen[0]);self.assertIsNone(seen[1])
 

@@ -129,7 +129,7 @@ class Window(QWidget):
         from .session_memory import SessionMemory
         from .understand import Talk
         self.heard_question=None   # a sentence heard in the room that the model took for a question (work_out_voice)
-        self.talk=Talk()   # the last question, for "and what about the Taurus?" (understand.py)
+        self.before_typed=True;self.talk=Talk()   # the last question, for "and what about the Taurus?" (understand.py)
         self.session_memory=SessionMemory();self.clarify_words=None;self.voice_lines_state=None   # conversation layer: session only, in memory
         from .long_memory import LongMemory
         self.session_memory.lasting=LongMemory(DATA/'memory.json')   # what the player wants kept between sessions; private mode keeps none (see below)
@@ -2347,22 +2347,24 @@ class Window(QWidget):
         if full is None:return text
         self.output.appendPlainText(f'Follow-up understood as: {full}');return full
 
-    def note_question(self,text):
+    def note_question(self,text,spoken=False):
         """Keep a question for the next follow-up. Returns the one before it with the start of its answer."""
         from .voice_request import wanted
-        before=self.talk.last()
-        if not self.private_conversation.isChecked() and wanted(text):self.talk.asked(text)
+        before=self.talk.last();self.before_typed=not self.talk.spoken
+        if not self.private_conversation.isChecked() and wanted(text):self.talk.asked(text,spoken=spoken)
         return before
 
     def remember_meaning(self,question):
         if not self.private_conversation.isChecked():self.talk.asked(question)   # a follow-up fits the full question better than the player's own wording
 
-    def understood(self,text,provider,profile,before,only=None):
-        """Worker thread: (question, helper) for words no fixed wording takes, or None (understand.resolve). only: what the member asked may look up (Crew.uses)."""
+    def understood(self,text,provider,profile,before,only=None,cloud=None):
+        """Worker thread: (question, helper) for words no fixed wording takes, or None (understand.resolve). only: what the member asked may look up (Crew.uses).
+
+        cloud: ChatGPT's Reader for a question put to Nexus. Talk that was only overheard (work_out_voice) never gets one."""
         import sqlite3
         from .core import available_memory_bytes
         from .understand import resolve
-        try:return resolve(provider,self.kb,text,profile,*before,available=available_memory_bytes(),only=only)
+        try:return resolve(provider,self.kb,text,profile,*before,available=available_memory_bytes(),only=only,cloud=cloud)
         except (sqlite3.Error,OSError,ValueError):return None
 
     def could_be_question(self,text):
@@ -4346,7 +4348,7 @@ class Window(QWidget):
         control=who is not None and who.control;say=lambda value,**kw:self.crew.say(self.crew.facts(who),value,**kw);label=self.crew.label(self.crew.facts(who))
         if stop_asked(text,self.everyday.phrases):self.stop_talking();return
         if not self.closing and self.background_authorized(origin) and self.screenshots.take(text,origin,who,heard):return
-        before=('','') if control else self.note_question(text);knows=self.understand.isChecked() and not control
+        before=('','') if control else self.note_question(text,spoken=True);knows=self.understand.isChecked() and not control
         if not self.closing and self.background_authorized(origin):
             handled=self.crew.handle(text,'voice',who)
             if handled is not None:
@@ -4408,7 +4410,7 @@ class Window(QWidget):
         notes=self.session_notes(text);crew_args=self.crew.args(who);act=not control and self.crew.denied('actions') is None;only=self.crew.uses();cloud=self.chatgpt.plan.for_question(private=private,spoken=True,control=control)
         picked=[];metrics=[];meant=[]
         import threading
-        cancel=threading.Event();self.voice_cancel=cancel
+        cancel=threading.Event();self.voice_cancel=cancel;reader=self.chatgpt.plan.reader(private=private,spoken=True,control=control,cancel=cancel,unspoken=self.before_typed)
         # Stream the reply: Kokoro starts on the first finished sentence while the model keeps writing.
         self.stop_speech();self.stream_token+=1;token=self.stream_token;feed=self.speech_feed
         verbosity=self.verbosity_fields['speech_verbosity'].currentText()
@@ -4420,7 +4422,7 @@ class Window(QWidget):
             provider=Ollama(model,profile.get('performance','light'))
             action=self.model_action(text,provider,profile) if origin!='followup' and act else None
             if action is not None:picked.append(action);return ''
-            found=self.understood(text,provider,profile,before,only) if knows else None
+            found=self.understood(text,provider,profile,before,only,reader) if knows else None
             if found is not None:
                 meant.append(found)
                 if found[1]:return ''
@@ -4432,6 +4434,7 @@ class Window(QWidget):
             from .voice_review import reply_for_speech
             if self.voice_cancel is cancel:self.voice_cancel=None
             self.chatgpt.show()
+            if reader is not None and reader.note:self.output.appendPlainText(reader.note)
             if picked:
                 with self.crew.floor(who):value=self.propose_chat_action(picked[0],'model')
             elif meant and meant[0][1]:
@@ -4617,7 +4620,7 @@ class Window(QWidget):
         change=self.ollama_watch.tick(time.monotonic(),wanted)
         if change=='off':
             found=app_path() is not None
-            self.ollama_note.setText((MESSAGE if not self.chatgpt.plan.ready else MESSAGE.replace('but open questions do not','and ChatGPT answers open questions, but Nexus understands fewer wordings'))+('' if found else MISSING));self.ollama_start.setText('Start Ollama');self.ollama_start.setEnabled(True)
+            self.ollama_note.setText((MESSAGE if not self.chatgpt.plan.ready else MESSAGE.replace('but open questions do not','and ChatGPT answers open questions'+('' if self.chatgpt.plan.choices['understand'] else ', but Nexus understands fewer wordings')))+('' if found else MISSING));self.ollama_start.setText('Start Ollama');self.ollama_start.setEnabled(True)
             self.ollama_start.setVisible(found);self.ollama_banner.setVisible(True);self.output.appendPlainText(self.ollama_note.text());self.ollama_unsaid=not self.chatgpt.plan.ready
         elif change=='on':
             self.ollama_banner.setVisible(False);self.ollama_unsaid=False
@@ -5167,7 +5170,7 @@ class Window(QWidget):
         timings=None if self.private_conversation.isChecked() else self.inference_session
         notes=self.session_notes(q);crew_args=self.crew.args(who);act=not control and self.crew.denied('actions') is None;only=self.crew.uses();cloud=self.chatgpt.plan.for_question(private=self.private_conversation.isChecked(),control=control)
         from threading import Event
-        cancel=Event()
+        cancel=Event();reader=self.chatgpt.plan.reader(private=self.private_conversation.isChecked(),control=control,cancel=cancel,unspoken=self.before_typed)
         self.generation_chars=0
         def progress(size):self.generation_chars=size
         picked=[];metrics=[];meant=[]
@@ -5181,7 +5184,7 @@ class Window(QWidget):
             provider=Ollama(model,profile.get('performance','light'))
             action=self.model_action(q,provider,profile) if act else None
             if action is not None:picked.append(action);return ''
-            found=self.understood(q,provider,profile,before,only) if knows else None
+            found=self.understood(q,provider,profile,before,only,reader) if knows else None
             if found is not None:
                 meant.append(found)
                 if found[1]:return ''
@@ -5195,6 +5198,7 @@ class Window(QWidget):
             if self.live_token==live:self.live_token-=1;self.output.endLive()
             # Finishing the stream also advances the token, so check first.
             stopped=self.stream_token!=speech
+            if reader is not None and reader.note:self.output.appendPlainText(reader.note)
             if meant and not cancel.is_set():
                 self.output.appendPlainText('Understood as: '+meant[0][0]);self.remember_meaning(meant[0][0])
                 if meant[0][1]:

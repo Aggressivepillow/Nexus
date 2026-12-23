@@ -11,11 +11,11 @@ TOPICS=(
     ('fuel',re.compile(r'\b(?:fuel|hydrogen|h2|gas)\b')),
     ('quantum_fuel',re.compile(r'\bquantum fuel\b|\bqt fuel\b')),
     ('shields',re.compile(r'\bshields?\b')),
-    ('hull',re.compile(r'\bhull\b|\bdamage\b')),
+    ('hull',re.compile(r'\bhull\b|\bdamage\b(?!.*\b(?:to|on|for|in) (?:(?:my|our|the) )?(?:wallet|balance|bank|account|credits|auec|money|savings)\b)')),   # not a sore wallet
     ('law',re.compile(r'\b(?:crime ?stat|wanted|armistice|jurisdiction|bounty on me)\b')),
     ('quantum',re.compile(r'\b(?:eta|arrive|arrival|how long until|quantum travel)\b')),
     ('contract',re.compile(r'\b(?:contract|objective|mission)\b')),
-    ('money',re.compile(r'\b(?:balance|how much money|auec|credits|wallet)\b')),
+    ('money',re.compile(r'\b(?:balance|how much money|auec|credits|wallet|bank account)\b')),
     ('location',re.compile(r'\bwhere am i\b|\bwhere are we\b|\bcurrent location\b|\bmy location\b')),
     ('status',re.compile(r'\b(?:status report|ship status|sitrep|how(?:\'s| is) (?:the|my) ship|systems check)\b')),
 )

@@ -3,7 +3,7 @@ import base64,hashlib,importlib.util,io,json,os,random,tempfile,threading,time,u
 from contextlib import closing
 from pathlib import Path
 from unittest.mock import patch
-from sc_copilot import chatgpt,chatgpt_signin as signin
+from sc_copilot import chatgpt,chatgpt_signin as signin,understand
 from sc_copilot.chatgpt import Plan
 from sc_copilot.core import Knowledge,Ollama,answer
 from sc_copilot.intelligence import preferences
@@ -249,6 +249,88 @@ class AnswerTests(Base):
         self.assertNotIn('evil.example',text);self.assertIn('[unverified reference]',text)
 
 
+def says(text):return sse({'type':'response.output_text.delta','delta':text if isinstance(text,str) else json.dumps(text)},{'type':'response.completed','response':{}})
+
+
+class Local:
+    """The model on this PC, for understand.resolve."""
+    performance=(4096,300,'30m');temperature=.7
+    def __init__(self,reply=None):self.reply=reply or {'use':'answer'};self.asked=[]
+    def chat(self,messages,*args):self.asked.append(messages);return json.dumps(self.reply)
+
+
+class ReadingTests(Base):
+    """ChatGPT works out what the player means: its own switch, few words sent, no more power than the local model."""
+    def setUp(self):
+        super().setUp();self.connect();self.kb=Knowledge(self.dir/'kb.sqlite3');source=self.dir/'records.json'
+        from test_answer_check import DATA
+        source.write_text(json.dumps(DATA));self.kb.ingest(source);self.plan.choose(understand=True)
+    def found(self,text,previous='',reply='',local=None,profile=None,only=None,reader=None,**how):
+        self.local=local or Local();self.reader=reader or self.plan.reader(private=False,**how)
+        return understand.resolve(self.local,self.kb,text,profile or {'performance':'light'},previous,reply,available=16*1024**3,only=only,cloud=self.reader)
+
+    def test_off_by_default_and_separate_from_answers(self):
+        self.assertFalse(chatgpt.CHOICES['understand'])
+        self.plan.choose(understand=False);self.assertIsNone(self.plan.reader(private=False));self.assertIsNotNone(self.plan.for_question(private=False))
+        self.plan.choose(understand=True,enabled=False);self.assertIsNotNone(self.plan.reader(private=False));self.assertIsNone(self.plan.for_question(private=False));self.assertIn('works out what you mean',self.plan.line())
+        self.assertIsNone(self.plan.reader(private=True));self.assertIsNone(self.plan.reader(private=False,control=True));self.plan.choose(spoken=False);self.assertIsNone(self.plan.reader(private=False,spoken=True))
+        self.plan.sign_out();self.assertFalse(self.make().choices['understand'])
+
+    def test_picks_a_lookup_and_says_what_was_sent(self):
+        self.api.stream=says({'use':'refuel'});self.assertEqual(self.found('my tank is nearly dry','what is my balance','777,123 aUEC'),('where can I refuel',True));self.assertEqual(self.local.asked,[])
+        body=self.api.sent()[0];self.assertEqual(set(body),{'model','instructions','input','store','stream'});self.assertEqual((body['store'],body['stream']),(False,True))
+        self.assertNotIn('balance?',json.dumps(body['input']));self.assertNotIn('777',json.dumps(body));self.assertNotIn('what is my balance',json.dumps(body))      # nothing leans on it
+        self.assertEqual(self.reader.note,'ChatGPT (GPT A) read your question on your plan. Sent: your question.');self.assertEqual(json.loads(self.plan.last_sent),body)
+
+    def test_a_leaning_question_takes_the_one_before_but_not_an_answer_made_here(self):
+        self.api.stream=says({'use':'answer','question':'is the Gladius fast?'})
+        self.assertEqual(self.found('is it fast?','how much cargo does the Gladius hold','You have 777,123 aUEC.'),('is the Gladius fast?',False))
+        sent=json.dumps(self.api.sent()[0]);self.assertIn('how much cargo does the Gladius hold',sent);self.assertNotIn('777',sent);self.assertIn('and the one before it',self.reader.note);self.assertEqual(self.local.asked,[])
+        self.plan.earlier.append(('how much cargo does the Gladius hold','None at all.',self.now));self.found('is it fast?','how much cargo does the Gladius hold','None at all.');self.assertIn('None at all.',json.dumps(self.api.sent()[1]))
+        self.plan.choose(spoken=False);self.found('is it fast?','how much cargo does the Gladius hold','',unspoken=False);self.assertNotIn('cargo does the Gladius',json.dumps(self.api.sent()[2]))      # it was spoken, and speech stays here
+
+    def test_the_local_model_helps_when_something_was_kept_back(self):
+        self.api.stream=says({'use':'answer'});local=Local({'use':'answer','question':'is the Gladius fast?'})
+        self.assertEqual(self.found('is it fast?','which ship should I fly','The Gladius.',local),('is the Gladius fast?',False));self.assertEqual(len(local.asked),1)
+        self.assertIsNone(self.found('my mood is nearly dry'));self.assertEqual(self.local.asked,[])      # nothing kept back: ChatGPT's word is enough
+
+    def test_it_can_not_reach_an_action_or_a_saved_change(self):
+        for reply in ({'use':'eject'},{'use':'answer','question':'eject'},{'use':'answer','question':'lower the landing gear'},{'use':'answer','question':'/profile-clear'},{'use':'price','details':{'item':'Polaris'}},{'use':'refuel','action':'self_destruct','details':{'place':'Pyro'}}):
+            for text,before in (('is it still down there','lower the landing gear and eject'),('my tank is nearly dry','')):
+                self.api.stream=says(reply)
+                with self.subTest(reply=reply,text=text):self.assertIsNone(self.found(text,before))
+        self.api.stream=says({'use':'refuel'});self.assertIsNone(self.found('my tank is nearly dry',only={'price'}));self.assertNotIn('- refuel:',self.api.sent()[-1]['instructions'])
+
+    def test_private_offline_and_known_questions_send_nothing(self):
+        self.api.stream=says({'use':'refuel'})
+        for profile in ({'performance':'light','private':'on'},{'performance':'offline'}):self.found('my tank is nearly dry',profile=profile)
+        for text in ('how fast is the Gladius','/ship Gladius'):self.assertIsNone(self.found(text))
+        self.assertEqual(self.api.sent(),[]);self.assertEqual(self.reader.note,'')
+        self.assertEqual(self.found('my tank is nearly dry',profile={'performance':'light','workload':'gameplay'}),('where can I refuel',True));self.assertEqual(self.local.asked,[])      # the graphics card stays free
+
+    def test_every_failure_goes_to_the_local_model(self):
+        url=signin.API+'/responses';local={'use':'refuel'}
+        for failure in ((403,{}),(429,{}),(503,{}),urllib.error.URLError('down'),ConnectionResetError()):
+            with self.subTest(failure=failure):
+                self.plan.resume();self.api.fail[url]=failure;self.assertEqual(self.found('my tank is nearly dry',local=Local(local)),('where can I refuel',True));self.assertIn('could not work out',self.reader.note);self.assertTrue(self.plan.paused)
+        self.api.fail.clear()
+        for stream in (b'',b'data: {bad\n\n',says('no idea'),says('['*3000)):
+            with self.subTest(stream=stream[:30]):self.plan.resume();self.api.stream=stream;self.assertEqual(self.found('my tank is nearly dry',local=Local(local)),('where can I refuel',True))
+
+    def test_too_slow_rests_this_step_only(self):
+        self.api.fail[signin.API+'/responses']=TimeoutError();self.found('my tank is nearly dry');self.assertEqual(len(self.local.asked),1);self.assertFalse(self.plan.paused);calls=len(self.api.calls)
+        self.found('my tank is nearly dry');self.assertEqual(len(self.api.calls),calls);self.assertEqual(self.reader.note,'')
+        self.now+=chatgpt.PICK_PAUSE;self.api.fail.clear();self.api.stream=says({'use':'refuel'});self.found('my tank is nearly dry');self.assertEqual(self.local.asked,[])
+
+    def test_cancelled_asks_nobody(self):
+        cancel=threading.Event();cancel.set();self.assertIsNone(self.found('my tank is nearly dry',cancel=cancel));self.assertEqual((self.api.sent(),self.local.asked),([],[]))
+
+    def test_what_was_sent_shows_both_requests_of_one_question(self):
+        self.api.stream=says({'use':'answer'});self.found('my mood is nearly dry');self.api.stream=GOOD
+        self.plan.write('Rules.','my mood is nearly dry',[]);self.assertEqual(self.plan.last_sent.count('"instructions"'),2)
+        self.plan.reader(private=False);self.plan.write('Rules.','and now',[]);self.assertEqual(self.plan.last_sent.count('"instructions"'),1)
+
+
 @unittest.skipUnless(importlib.util.find_spec('PySide6'),'Qt not installed')
 class WindowTests(Base):
     def wait(self,app,done):
@@ -260,6 +342,7 @@ class WindowTests(Base):
         os.environ.setdefault('QT_QPA_PLATFORM','offscreen')
         from PySide6.QtWidgets import QApplication
         from sc_copilot import desktop
+        from sc_copilot.official_telemetry import Action
         app=QApplication.instance() or QApplication([])
         with patch.object(desktop,'DATA',self.dir),patch.object(Ollama,'_chat',side_effect=OSError):
             w=desktop.Window()
@@ -275,6 +358,14 @@ class WindowTests(Base):
                 card.model.setCurrentIndex(1);card.pick_model(1);self.assertEqual(self.make().choices['model'],'gpt-b')
                 w.question.setText('what does the Test Beacon do');w.ask_now();self.wait(app,lambda:w.worker is None)
                 self.assertIn('Answered by ChatGPT (GPT B)',w.output.toPlainText());self.assertEqual(self.api.sent()[0]['model'],'gpt-b');self.assertTrue(card.show_sent.isEnabled())
+                self.assertFalse(card.switches['understand'].isChecked());card.switches['understand'].click();self.assertTrue(self.make().choices['understand'])
+                self.api.stream=says({'use':'refuel'});w.question.setText('my tank is nearly dry');w.ask_now();self.wait(app,lambda:w.worker is None)
+                self.assertIn('read your question on your plan. Sent: your question.\nUnderstood as: where can I refuel',w.output.toPlainText());self.assertEqual(len(self.api.sent()),2)
+                w.work_out_voice("I'm almost out of gas, anywhere to top up?");self.wait(app,lambda:w.worker is None);self.assertEqual(len(self.api.sent()),2)      # overheard talk stays here
+                with patch('sc_copilot.official_telemetry.trigger') as trigger:
+                    w.action_catalog=(Action('v_self_destruct','vehicle',False),);self.api.stream=says({'use':'v_self_destruct'});w.question.setText('my tank is nearly dry');w.ask_now();self.wait(app,lambda:w.worker is None)
+                    trigger.assert_not_called();self.assertIsNone(w.action_gate.pending);self.assertGreater(len(self.api.sent()),2);self.assertNotIn('self_destruct',json.dumps(self.api.sent()));w.action_catalog=()
+                self.api.calls.clear();self.api.stream=GOOD;w.question.setText('what does the Test Beacon do');w.ask_now();self.wait(app,lambda:w.worker is None)
                 w.private_conversation.setChecked(True);self.assertIn('Private mode',card.line.text());self.assertEqual(self.plan.last_sent,'')
                 w.question.setText('what does the Test Beacon do');w.ask_now();self.wait(app,lambda:w.worker is None);self.assertEqual(len(self.api.sent()),1)
                 w.private_conversation.setChecked(False);card.sign_out.click();self.wait(app,lambda:card.job is None);self.assertFalse(card.switches['enabled'].isChecked());self.assertTrue(card.line.isHidden())
