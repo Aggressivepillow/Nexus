@@ -105,7 +105,7 @@ class BuildAndRunTests(unittest.TestCase):
         def acquire(kb,report):calls.append(('knowledge',kb));report('[1/3] ships: downloading…');return 'Knowledge acquisition: done.\n3 categories.'
         out=pd.run(self.data,['knowledge','starstrings','shaders'],root=root,names=['sc-alpha-4.0.2'],kb='KB',
                    progress=lines.append,install=install,acquire=acquire)
-        self.assertEqual(calls,['starstrings',('knowledge','KB')])
+        self.assertEqual(calls,[('knowledge','KB'),'starstrings'])
         self.assertLess(out.index('Shader cache'),out.index('StarStrings update failed (OSError)'))
         self.assertIn('Knowledge acquisition: done.',out);self.assertIn('[1/3] ships: downloading…',lines)
         self.assertTrue(out.endswith('Patch-day helper finished.'));self.assertFalse((root/'sc-alpha-4.0.2').exists())

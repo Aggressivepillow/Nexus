@@ -5,6 +5,9 @@ conversations. [`CLAUDE.md`](../CLAUDE.md) holds the rules; this file holds the 
 
 ## Where things stand
 
+- **Combined text pack (2026-12-23, branch claude/text-pack-stats on top of claude/starstrings-names, no version bump, for the next version).** The owner asked for one default pack with the most info, StarStrings and Smart Citizen combined. Smart Citizen is a separate
+  program without a command line, so Nexus adds the same kind of facts itself: `text_stats.py` writes stats, recipes, material uses and missing part labels from the saved records into StarStrings while installing. Switch in Diagnostics, on by default. The patch-day helper now
+  refreshes knowledge before the pack. On the real 5.0 pack with Wiki 4.10.3 records: 1,107 descriptions, 914 recipes, 53 materials, 57 labels, about 1 s. Figures stay 4.10.3 until newer records are saved. Smart Citizen's other changes (such as its own mission text) are not copied. Not seen in the game.
 - **StarStrings contract names (2026-12-23, branch claude/starstrings-names, no version bump, for the next version).** The pack adds "<EM4>[150 Rep] [BP]*</EM4>" to contract names; `actor_situation.plain` takes that and other colour tags out of the
   live log's and telemetry's contract names and objectives, so Nexus doesn't speak them or save them in the money log. Checked against every title in the 5.0 pack; not seen in a real log or telemetry with the pack installed.
 - **0.9.27** is a fix release with PRs #135 (follow-ups after a recommendation, questions that 0.9.26 took for room talk) and #136 (bug hunt over 0.9.24 to 0.9.26). Not tried on Windows by hand or beside the game.
