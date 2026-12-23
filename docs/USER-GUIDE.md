@@ -993,15 +993,22 @@ Since 0.9.12 Nexus gives short dogfighting tips while telemetry is connected, fo
 default. Turn it off with Operations > **Combat coach**, or say "combat coach off" and "combat coach on". It is separate from
 **Combat watch**, which calls out danger: either works without the other, and danger callouts always go first.
 
-- **During a fight**, at most one tip every 20 seconds, picked from your own ship: too slow under fire, decoupled and being hit,
-  boost running dry, a missile warning, shields and hull both low. When nothing is hitting you, it suggests a basic: match their
-  vector, strafe, avoid jousting, get closer. A term is explained the first time, then you get a short reminder.
-- **After a fight**, one line if your shields ran out or your hull took damage.
-- **When you ask**: "how do I match their vector?", "what is jousting?", "how do I dodge missiles?", "give me combat tips", or
-  `/dogfight` with vector, jousting, strafe, decoupled, range, boost, missiles, power, shields, escape or esp.
+- **During a fight**, it picks a tip from your own ship. Tips that can save the ship come first and may follow another tip after 8
+  seconds: being shot at in NAV (shields, weapons and flares are off there), shields switched off, a missile warning (flare, or
+  chaff when the flares are gone), and shields at 25 percent or less. Other tips are at least 20 seconds apart: weapons switched
+  off, nearly standing still, decoupled, boost running dry.
+- **When nothing is hitting you**, it suggests a basic, at most two in one fight: match their vector, strafe, aim at the pip, avoid
+  jousting, get closer. A term is explained the first time, then you get a short reminder, and reminders become rarer.
+- **After a fight, or after you die in one**, one line about what to do differently: leave sooner, use flares, don't switch to NAV
+  under fire, keep moving. After a clean fight it may say so, at most once every 10 minutes.
+- **"What does that mean?"** or "how do I do that?" within 45 seconds of a tip explains that tip.
+- **When you ask**: "how do I match their vector?", "how do I aim?", "how do I fight two ships?", "someone's on my tail, what do I
+  do?", "how do I dodge missiles?", "give me combat tips", or `/dogfight` with vector, jousting, strafe, decoupled, range, boost,
+  missiles, power, shields, escape, esp, nav, aim, many or chased. Keys it names are the usual ones; yours may differ.
 
-The game's telemetry has no enemies, so the coach cannot tell you where a target is or how it moves. The advice follows community
-guides for Alpha 4.6 to 4.10 and CIG's SDK 5.0.4 notes. It has only been tested with made-up telemetry, not in a real fight.
+The game's telemetry has no enemies, so the coach cannot tell you where a target is or how it moves. The advice follows CIG's
+Master Modes guide, its SDK 5.0.4 notes and community guides for Alpha 4.6 to 4.10 (listed in `combat_coach.py`). It has only been
+tested with made-up telemetry, not in a real fight.
 
 ### How to fight one ship
 
@@ -1015,6 +1022,8 @@ a Mantis, what do I do?" or "how do I escape a Buccaneer?", by voice or typed, o
 - It uses what your own ship can do against that enemy: EMP, missiles, blocking their jump, and turrets if someone sits in them.
 - When you're flying it, your ship's state counts too: damage lowers the odds, and Nexus first tells you about a weak hull or
   shields, weapons or shields that are switched off, or being in NAV.
+- Asked aloud in the middle of a fight ("I'm fighting a Mantis, what do I do?"), the answer is a few short sentences without the
+  comparison: what to do now, and when to leave. Typed, you get the full answer.
 - "Cutlass" alone means the Cutlass Black, and Nexus says which version it used.
 
 The numbers are for factory equipment, so another pilot's ship can differ. The odds are a rough guide from guns, shields and hull.
