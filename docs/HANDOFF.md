@@ -5,6 +5,11 @@ conversations. [`CLAUDE.md`](../CLAUDE.md) holds the rules; this file holds the 
 
 ## Where things stand
 
+- **Bug hunt over 0.9.24 to 0.9.26 (2026-12-23, branch claude/bug-hunt-0926, no version bump, meant for 0.9.27; player notes are in the pull request).** Read: self-update with its installer and publish job, web search and the ChatGPT request, own phrases,
+  music, faces, the crew page, the combat coach, sound and telemetry recovery and the new record answers. Nothing serious in the self-updater, and `self_update.offer` takes the real `v0.9.26` release as newer than 0.9.25. Fixed: (1) `chatgpt.request` reused the name
+  `asked` in a loop, so with web search on every question after the first told ChatGPT that the player had asked for a search; (2) Stop pressed while a finished download was being checked was ignored and Nexus still closed to install; (3) Update now
+  during a check did nothing and said nothing; (4) a remembered speaker that was missing at launch was not picked when it came back (`SoundRecovery.find_speaker`); (5) a web search by voice while Nexus was busy got no spoken reply; (6) the empty-crew line named the
+  old settings page. Found, left to the loose-wording work: `room_talk` drops real questions such as "where can I rent a ship?". Not tried on Windows, with a real account, real sound devices or a real update inside Nexus.
 - **0.9.26** is the build with PRs #129 (more answers from the records), #130 (long sessions, lost headsets), #131 (crew page), #132 (combat coach) and #133 (loose wording, misheard names, room talk). It is the first version an installed 0.9.25 can offer
   and install by itself. Not tried on Windows by hand, with real sound devices, in a real fight or beside the game.
 - **Long sessions (2026-12-23, branch claude/long-session, no version bump, meant for 0.9.26).** Hours of play were simulated at 30 times speed in a cloud Linux container: the real window, telemetry over

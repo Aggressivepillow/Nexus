@@ -12,6 +12,7 @@ class SoundRecovery:
     def __init__(self,owner):
         self.owner=owner;self.mic=Retry();self.voice=Retry();self.flow=Flow();self.changed=False;self.devices=None
         self.missing=''      # name of the chosen microphone while it is not connected and the Windows default stands in
+        self.speaker=''      # the same for the chosen speaker, when it was not there as Nexus started
         self.timer=QTimer(owner);self.timer.setInterval(1000);self.timer.timeout.connect(self.tick)
         self.settle=QTimer(owner);self.settle.setSingleShot(True);self.settle.setInterval(SETTLE_MS);self.settle.timeout.connect(self.look)
 
@@ -44,7 +45,7 @@ class SoundRecovery:
         if not (self.changed or self.mic.ready(now) or self.voice.ready(now)):return
         try:
             if not owner.rescan_sound():return      # someone is talking: try again in a second
-            self.changed=False;self.find_microphone()
+            self.changed=False;self.find_microphone();self.find_speaker()
         except Exception as exc:owner.voice_status.setText('Sound devices could not be read: '+type(exc).__name__)
         self.changed=False
         if self.mic.waiting:self.mic.tried()
@@ -65,6 +66,13 @@ class SoundRecovery:
         if at and self.missing:owner.voice_status.setText('Microphone connected again: '+wanted)
         elif wanted and not at and not self.missing:owner.voice_status.setText(f'Microphone not found: {wanted}. Using the Windows default until it is back.')
         self.missing=wanted if wanted and not at else ''
+
+    def find_speaker(self):
+        """Pick the remembered speaker once it is there. One lost later stays chosen: it is looked up by name for each reply."""
+        if not self.speaker:return
+        owner=self.owner;wanted=self.speaker;owner.refresh_outputs();box=owner.audio_output
+        at=next((i for i in range(1,box.count()) if box.itemText(i)==wanted),0)
+        if at:box.setCurrentIndex(at);self.speaker='';owner.voice_status.setText('Speaker connected again: '+wanted)
 
     def chosen(self):
         """The player picked a microphone by hand, so the lost one is no longer waited for."""
