@@ -114,14 +114,16 @@ class Keeper(unittest.TestCase):
         self.owner.closing=False;self.saved={};self.owner.remember_choice=self.saved.__setitem__
         self.playing=True;self.owner.live_state=SimpleNamespace(snapshot=lambda:('',{},self.playing))
         from sc_copilot import ready_records_qt as q
-        self.q=q;self.keeper=q.MemoryKeeper(self.owner,QFormLayout(self.owner),{'ready_records':True});self.addCleanup(self.keeper.close)
+        self.q=q;self.keeper=q.MemoryKeeper(self.owner,QFormLayout(self.owner),{'ready_records':True});self.addCleanup(self.settle);self.addCleanup(self.keeper.close)
         for p in (patch.object(q,'available_memory_bytes',lambda:self.free),patch('sc_copilot.awareness.process_status',lambda:'not observed')):p.start();self.addCleanup(p.stop)
         self.free=40*1024**3
 
     def look(self):
-        self.keeper.looked=None;self.keeper.tick()
+        self.settle();self.keeper.looked=None;self.keeper.tick()      # a look the switch started comes first, or this one would not run
+        self.settle();self.keeper.tick();return self.keeper.status.text()
+
+    def settle(self):
         if self.keeper.worker:self.keeper.worker.join(10)
-        self.keeper.tick();return self.keeper.status.text()
 
     def test_loads_while_playing_and_lets_go_afterwards(self):
         self.assertIn('Ready: ',self.look());self.assertTrue(rr.current(self.owner.kb))

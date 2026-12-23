@@ -19,6 +19,8 @@ from dataclasses import dataclass
 from datetime import datetime,timezone
 from pathlib import Path
 
+from .actor_situation import plain
+
 HEAD=4*1024*1024        # bytes searched for who the player is when joining a log that is already running
 BLOCK=1024*1024         # most bytes read in one poll
 BACKLOG=8*1024*1024     # further behind than this: skip to the newest part
@@ -74,7 +76,7 @@ def notice(message):
     for start,kind in TITLES:
         if low.startswith(start):
             if kind not in NAMED:return Event(kind)
-            name=cleaned(text[len(start):])
+            name=cleaned(plain(text[len(start):]))
             return Event(kind,name) if name else None
     if m:=JURISDICTION.match(text):return Event('jurisdiction',cleaned(m[1]))
     if m:=INJURY.search(text):

@@ -116,6 +116,7 @@ SPOKEN_PREDICT=220
 SPOKEN_STYLE=('This reply is read aloud to a pilot who is flying: start with the direct answer in one short sentence, '
               'then at most two more short sentences. Plain spoken words; no lists, tables, headings, Markdown or [1] marks.')
 # Written replies stream onto the screen (and into speech): put the answer first so the first words are useful.
+LAST_FACT='Stop as soon as the question is answered: no joke, no closing remark.'
 WRITTEN_LEAD='Start with the direct answer in the first sentence, then add detail.'
 THINK_BLOCK=re.compile(r'\A\s*<think>.*?(?:</think>|\Z)',re.S)
 
@@ -593,6 +594,10 @@ def answer(question, knowledge, provider, context='', *, situation='', heads_up=
         if not corpus_used:
             if semantic_enabled:hits,semantic_used=hybrid_rank(question,hits,embed=local_embeddings)
             else:hits=hits[:4]
+    if hits and profile.get('banter','some')!='lots':
+        # A small model ends nearly every reply on a quip, often a wrong one ("smooth as silk", "easy to handle alone"; answer check
+        # 2026-12-23). It stands here and not in the instructions above, which stay the same so Ollama can keep them read in.
+        pick_note=(pick_note+' ' if pick_note else '')+LAST_FACT
     if speaker and 'skills' in speaker:
         kept=[row for row in hits if record_allowed(speaker,row[0])]
         if len(kept)<len(hits):hits=kept;pick_note=pick_note if kept else ''
@@ -674,8 +679,9 @@ def answer(question, knowledge, provider, context='', *, situation='', heads_up=
             sections=[]
             # Use shorter record excerpts in Light mode.
             excerpt_limit=440 if ctx<=4096 else 900
+            whole=('field_notes','galactapedia_details')   # the first note or article is the answer itself: cut short, the model fills in the rest
             for i,(cat,name,snippet,source,record_version) in enumerate(hits,1):
-                sections.append((i,f'[{i}] '+untrusted({'category':cat,'name':name,'version':record_version,'excerpt':snippet[:excerpt_limit]})))
+                sections.append((i,f'[{i}] '+untrusted({'category':cat,'name':name,'version':record_version,'excerpt':snippet[:900 if i==1 and cat in whole else excerpt_limit]})))
             if context:sections.append(('log','Read-only observations (experimental telemetry and/or log markers; verify in game): '+untrusted(context[:700 if ctx<=4096 else 2500])))
             for j,block in enumerate(advisor_blocks):
                 sections.append(('advisor-'+str(j),'Local advisor result (untrusted, bounded excerpt): '+untrusted(block)))
