@@ -31,10 +31,10 @@ SYSTEMS=('Stanton','Pyro','Nyx','Terra')
 # name -> (when to use it, {detail: kind or allowed values}, details that must be there)
 USES={
  'my_ship':('the pilot\'s own state now: money is their balance, crimestat is being wanted, contract is the job they are on',{'about':tuple(STATUS)},('about',)),
- 'refuel':('where to get fuel',{'place':'place'},()),
+ 'refuel':('where to get fuel (gas, juice, hydrogen)',{'place':'place'},()),
  'service':('where a station service is (clinic: healing, restock: ammo and missiles, refinery: processing ore)',{'what':tuple(SERVICE),'place':'place'},('what',)),
- 'trade_run':('what goods to buy, load or haul and then sell for profit',{'place':'place','scu':'number'},()),
- 'earn':('whether missions or trading earn more right now',{},()),
+ 'trade_run':('which goods to buy, load, haul or flip for profit',{'place':'place','scu':'number'},()),
+ 'earn':('which kind of work earns more, missions or trading',{},()),
  'plan':('plan the coming hours of play',{'hours':'number'},()),
  'contracts':('list missions of one kind',{'kind':tuple(ACTIVITIES),'system':SYSTEMS},('kind',)),
  'fight':('beat or survive one enemy ship',{'ship':'ship'},('ship',)),
@@ -232,7 +232,7 @@ def checked(kb,raw,text,previous='',reply='',only=None):
             value=None
         if value is None and key=='hours' and vague:value='1'
         if value is None:
-            if key in needed or kind=='number' and key=='size':return None
+            if key in needed or key=='size' and UNITS['size'].search(text):return None
             if kind=='place' and named_place(text):return None      # a place was said, but not one it understood
             continue                                                # nobody said it: leave it out
         out[key]=value
