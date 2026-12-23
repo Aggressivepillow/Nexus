@@ -33,8 +33,8 @@ FORMS=tuple((mode,re.compile(pattern)) for mode,pattern in (
     ('fight',r"(?:what(?:'?s| is| are) )?(?P<foe>.{2,40}?)(?:'s|s')? weak(?:ness(?:es)?| ?(?:spots?|points?))"),
     ('fight',r"is (?P<foe>.{2,40}?) (?:dangerous|a threat|(?:hard|tough|easy) to (?:fight|beat|kill))"),
     # A bare "I'm fighting a ..." is talk in the room; it counts once the player asks for something.
-    ('fight',NOW+r' (?P<foe>.+?)'+OWN+HELP),
-    ('fight',r"(?P<foe>.{2,40}?) is (?:attacking|chasing|shooting(?: at)?|fighting|following|on) (?:me|us|my tail)"+HELP),
+    ('now',NOW+r' (?P<foe>.+?)'+OWN+HELP),
+    ('now',r"(?P<foe>.{2,40}?) is (?:attacking|chasing|shooting(?: at)?|fighting|following|on) (?:me|us|my tail)"+HELP),
 ))
 CALL=re.compile(r"^(?:(?:hey |ok |okay )?(?:nexus|copilot|co-pilot)\b[, ]*)?(?:(?:so|well|ok|okay|please|hey|now|and|but|quick|can you|could you)\b[, ]+)*")
 ARTICLE=re.compile(r"^(?:(?:an?|the|this|that|another|one|enemy|hostile|other) )+")
@@ -50,7 +50,7 @@ MANY=12            # missiles worth a warning in the spoken answer
 
 
 def parse(text):
-    """{'mode': fight|escape, 'foe': words, 'own': words or None} for a question about fighting one kind of ship, else None.
+    """{'mode': fight|now|escape, 'foe': words, 'own': words or None} for a question about fighting one kind of ship, else None.
     Pure, so it can't tell a ship from "a cold": reply() returns None when no ship is named."""
     if not isinstance(text,str) or not 5<=len(text.strip())<=160 or text.strip().startswith('/') or any(ord(c)<32 for c in text.strip()):return None
     t=' '.join(text.casefold().replace('\u2019',"'").split()).rstrip('?.! ');t=CALL.sub('',t,count=1)
@@ -174,7 +174,9 @@ def study(foe,own,rows,values=None):
     theirs=figures(foe);mine=figures(own,alone=True) if own else ordinary(rows)
     if own and values:mine['staying']=damaged(own,values)
     size=nested(foe,'size_class') or 0
-    return {'condition':condition(values) if own and values else [],'strengths':strengths(foe,own),'theirs':theirs,'mine':mine,'known':own is not None,'odds':odds(mine,theirs) if mine['guns'] else 'unarmed' if own else None,
+    flying=bool(own and values)
+    return {'condition':condition(values) if flying else [],'nav':flying and values.get('landed') is not True and values.get('master_mode')==NAV,
+            'weak':flying and ((h:=pct(values.get('hull_pct'))) is not None and h<=WEAK_HULL or (d:=pct(values.get('shield_pct'))) is not None and d<=WEAK_SHIELD),'strengths':strengths(foe,own),'theirs':theirs,'mine':mine,'known':own is not None,'odds':odds(mine,theirs) if mine['guns'] else 'unarmed' if own else None,
             'turn':compare(mine['turn'],theirs['turn']),'speed':compare(mine['speed'],theirs['speed']),
             'turrets':turret_guns(foe),'crewed':crewed(foe),'missiles':int(nested(foe,'weaponry','missiles','count') or 0),
             'ordnance':'missiles, torpedoes or bombs' if size>=5 or 'bomber' in str(foe.get('role')).casefold() else 'missiles',
@@ -196,7 +198,7 @@ def position(s):
     """Where to be, and why."""
     you='you' if s['known'] else 'most fighters'
     if s['turrets']:
-        return 'Its turrets can hit you from any side, even from behind, so never fly straight. '+('Keep sliding sideways, and stay close so the turrets have to swing after you.' if s['small'] else 'Keep your strongest shield side toward it.')
+        return 'Its turrets can hit you from almost any side, even from behind, so never fly straight. '+('Keep sliding sideways, and stay close so the turrets have to swing after you.' if s['small'] else 'Keep your strongest shield side toward it.')
     if s['odds']=='gunless':return 'Get behind it, match its speed and stay there.'
     if s['turn']==1:return f'Its guns mostly point forward, and it turns slower than {you}. Get behind it and match its speed.'
     if s['turn']==-1:return f"Its guns mostly point forward, but it turns faster than {you}. Don't chase it in circles: keep some distance, slide sideways, and shoot as it crosses your nose."
@@ -251,7 +253,17 @@ def mine(kb,words,values,names,rows,flown=None):
     return rows[found[0]] if found else None
 
 
+def quick(foe,own,s):
+    """For someone who is being shot at right now: what to do, in a few short sentences, without the comparison."""
+    away='Turn away at an angle and boost.'
+    if s['nav']:return "You're in NAV, so your shields, weapons and flares are off. Keep running and change direction, or switch to SCM to fight."
+    if s['weak']:return f"You're too damaged to stay. {away} "+('Drop a flare if you hear the missile warning.' if s['missiles'] else 'Come back when you have recovered.')
+    if s['odds'] in ('avoid','unarmed'):return f"Don't fight the {foe['name']} alone. {away}"+(' Its turrets can hit you from behind, so keep changing direction.' if s['turrets'] else '')
+    return ' '.join([*s['condition'],position(s),*special(s)[:1],'If your shields pass 25 percent, turn away at an angle and boost.'])
+
+
 def say(foe,own,s,note,mode):
+    if mode=='now':return quick(foe,own,s)
     if mode=='escape':
         return ' '.join([leaving(s),*special(s),'Drop a flare if it has a lock on you, and get out of its line of fire before you switch to NAV.' if s['missiles'] else 'Get out of its line of fire before you switch to NAV.',note]).strip()
     parts=[*s['condition'],verdict(foe,own,s)]
@@ -267,16 +279,16 @@ def say(foe,own,s,note,mode):
 
 def write(foe,own,s,note,mode):
     lines=[((leaving(s) if mode=='escape' else verdict(foe,own,s))+' '+note).strip()]
-    if mode=='fight':
+    if mode!='escape':
         lines+=['- Your ship right now: '+text[:1].lower()+text[1:] for text in s['condition']]
         if s['odds'] in ('avoid','unarmed'):lines.append('- If you have to: '+position(s)[:1].lower()+position(s)[1:])
         else:lines.append('- Where to be: '+position(s)[:1].lower()+position(s)[1:])
         lines.append('- Its shield: '+('it has separate sides. Pick one side and keep hitting it, because the others stay full.' if s['sides'] else 'one bubble all around, so every hit counts the same wherever it lands.'))
-    if mode=='fight':lines+=['- Your '+own['name']+': '+text[:1].lower()+text[1:] for text in s['strengths']]
+    if mode!='escape':lines+=['- Your '+own['name']+': '+text[:1].lower()+text[1:] for text in s['strengths']]
     if s['missiles']:lines.append(f"- It can carry {s['missiles']} {s['ordnance']}. When you hear the missile warning, drop a flare and change direction.")
     lines+=['- '+text for text in special(s)]
-    if mode=='fight':lines.append('- Getting out: '+leaving(s)[:1].lower()+leaving(s)[1:])
-    lines.append('- Before you switch to NAV, the travel mode, get out of its line of fire. Your shields and weapons are off in it.')
+    if mode!='escape':lines.append('- Getting out: '+leaving(s)[:1].lower()+leaving(s)[1:])
+    lines.append('- Before you switch to NAV, the travel mode, get out of its line of fire. Your shields, weapons and flares are off in it.')
     numbers=[('combat speed','speed',' m/s'),('turn rate (pitch plus yaw)','turn',' degrees a second'),('guns','guns',' damage a second'),('shields and hull','staying',' HP')]
     them=lambda key,unit:f"{s['theirs'][key]:,.0f}{unit}" if s['theirs'][key] else 'not recorded'
     me='your '+own['name'] if own else 'an ordinary fighter'

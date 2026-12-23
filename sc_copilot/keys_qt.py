@@ -40,7 +40,7 @@ class KeyField(QWidget):
     picked=Signal(str)
     def __init__(self,key,empty=False):
         super().__init__();self.key=key;self.setSizePolicy(QSizePolicy.Policy.Expanding,QSizePolicy.Policy.Preferred)
-        column=QVBoxLayout(self);column.setContentsMargins(0,0,0,0);column.setSpacing(4);row=QHBoxLayout();column.addLayout(row)
+        column=QVBoxLayout(self);column.setContentsMargins(0,0,0,0);column.setSpacing(4);row=QHBoxLayout();row.setSpacing(8);column.addLayout(row)
         self.button=Catcher();self.button.toggled.connect(self.wait);self.button.left.connect(lambda:self.button.setChecked(False));self.button.pressed_key.connect(self.take);row.addWidget(self.button,1)
         self.clear=QPushButton('Clear');self.clear.setAutoDefault(False);self.clear.setVisible(empty);self.clear.clicked.connect(lambda:self.choose(''));row.addWidget(self.clear)
         self.note=QLabel('');self.note.setObjectName('quiet');self.note.setWordWrap(True);self.note.hide();column.addWidget(self.note);self.show_key(key)

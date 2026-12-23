@@ -153,11 +153,10 @@ class WindowTests(made.WindowBase):
         self.assertIn('Dax',self.hear('Dax, who are you?')[0]);self.assertNotIn('Ask ',self.hear('Dax, remind me in 5 minutes to refuel')[0])
 
     def test_switches(self):
-        from sc_copilot.crew_editor_qt import CrewDialog
-        w=self.w;d=CrewDialog(w,w);self.addCleanup(d.deleteLater);e=d.editor;e.list.setCurrentRow(1)
-        self.assertEqual(e.name.text(),'Mira');self.assertTrue(e.skills_box.isHidden());self.assertIn('everything is on',e.skills_button.text());self.assertFalse(e.changed())
-        e.skills_button.click();self.assertFalse(e.skills_box.isHidden());self.assertTrue(all(s.isChecked() for s in e.skills.values()))
-        e.skills['trade'].setChecked(False);self.assertTrue(e.changed());self.assertIn('7 of 8',e.skills_button.text());self.assertTrue(e.store())
+        w=self.w;e=w.crew_editor;e.reload();e.list.setCurrentRow(1)
+        self.assertEqual(e.name.text(),'Mira');self.assertIn('Everything is on',e.skills_note.text());self.assertFalse(e.changed())
+        self.assertTrue(all(s.isChecked() for s in e.skills.values()))
+        e.skills['trade'].setChecked(False);self.assertTrue(e.changed());self.assertIn('7 of 8',e.skills_note.text());self.assertTrue(e.store())
         self.assertEqual(w.crew.members[0].off,('trade',));self.assertIn('Trading isn\'t my department.',self.hear('Mira, best trade run with 96 SCU')[0])
         e.list.setCurrentRow(2);self.assertFalse(any(s.isChecked() for s in e.skills.values()));e.list.setCurrentRow(0);self.assertTrue(all(s.isChecked() for s in e.skills.values()));self.assertIn('Landing',e.skills_note.text())
         e.skills['lore'].setChecked(False);self.assertTrue(e.store());self.assertEqual(w.crew.marlow().off,('lore',));e.add();self.assertTrue(all(s.isChecked() for s in e.skills.values()))

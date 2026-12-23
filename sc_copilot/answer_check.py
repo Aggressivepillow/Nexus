@@ -98,6 +98,22 @@ CASES=(
  Case('best-rifle','Prices and parts',("what's the best rifle",'best rifle'),'gun',says=('damage per second',)),
  Case('buy-armor','Prices and parts',('where can I buy armor?','what shops sell armor','where can I buy armor'),'advisor',says=('widest choice of armor','UEX')),
  Case('buy-guns','Prices and parts',('where can I buy ship weapons','who sells ship weapons'),'advisor',says=('ship weapons','UEX')),
+ Case('buy-tractor','Prices and parts',('where can I buy a tractor beam','who sells tractor beams'),'advisor',says=('tractor beams','UEX')),
+ Case('shield-price','Prices and parts',('how much is a size 1 shield','what does a size 1 shield cost'),'advisor',says=('size 1 shield',)),
+ Case('best-armor','Prices and parts',("what's the best armor",'best heavy armor','which armor should I wear'),'advisor',says=('Heavy armor','%')),
+ Case('gun-damage','Prices and parts',("what's the damage of the P4-AR",'how much damage does the P4-AR do'),'advisor',says=('P4-AR','per second')),
+ Case('sell-ship','Prices and parts',('where do I sell my ship','can I sell my ship'),'advisor',says=("can't sell a ship",)),
+ # Lists of ships
+ Case('drake-ships','Choosing a ship',('what does Drake make','what ships does Drake make','which ships are made by Drake'),'advisor',says=('Cutlass',),never=('Gladius',)),
+ Case('budget','Choosing a ship',('what ship can I buy with 2 million aUEC','what can I buy with 2 million credits','best ship under 2 million aUEC'),'advisor',says=('aUEC','Dearest you can afford')),
+ Case('dearest','Choosing a ship',("what's the most expensive ship",'which is the most expensive ship'),'advisor',says=('aUEC',)),
+ # Places
+ Case('stanton-planets','Places',('what planets are in Stanton','how many planets are in Stanton'),'advisor',says=('Hurston','Crusader','ArcCorp','microTech'),never=('Green',)),
+ Case('hurston-moons','Places',('what moons does Hurston have','what are the moons of Hurston'),'advisor',says=('Arial','Aberdeen','Magda','Ita'),never=('Cellin',)),
+ Case('quantanium','Places',('where can I mine Quantanium','where can I find Quantainium'),'advisor',says=('Quantainium','mining ship','Daymar')),
+ Case('mine-daymar','Places',('what can I mine on Daymar','what ore is on Daymar'),'advisor',says=('Quantainium','By hand')),
+ Case('cubby','Places',('where is Cubby Blast','where can I find Cubby Blast'),'advisor',says=('Area18',)),
+ Case('distance','Places',('how far is microTech from Hurston','what is the distance from Hurston to microTech'),'advisor',says=('starmap',),never=((r'\d+ ?(?:Gm|km|million)','it gives a distance that is in no record'),)),
  # Work
  Case('missions-or-trade','Money and work',('should I run missions or trade?',"what's better for money, missions or trading?"),'work'),
  Case('bounties','Money and work',('what bounty missions are there','show me bounty missions'),'contracts',says=('bounty',)),
@@ -132,6 +148,19 @@ CASES=(
  Case('to-pyro','How things work',('how do I get to Pyro','how do I travel to Pyro'),'model',('Jump points and other systems',),('jump',)),
  Case('missiles','How things work',('how do I dodge missiles','how do I dodge a missile'),'advisor',says=(('flare','decoy'),)),
  Case('fight-gladius','How things work',('how do I fight a Gladius?',"what's the best way to beat a Gladius",'how do I fight a Gladius'),'fight',says=('Gladius','boost')),
+ Case('revive','How things work',('how do I revive someone','how can I revive a downed friend'),'model',('Reviving someone and calling for rescue',),(('medpen','Hemozal','medical tool'),)),
+ Case('bed-logout','How things work',('how do I log out safely','what does bed logging do'),'model',('Logging out in a ship bed',),('bed',)),
+ Case('interdicted','How things work',('how do I escape an interdiction','what is quantum interdiction'),'model',('Quantum interdiction',),(('snare','dampener','fly','area'),)),
+ Case('emp','How things work',('what is an EMP','what does an EMP do'),'model',('Distortion weapons and EMP',),(('shut','disable','knock','parts','systems'),)),
+ Case('exec-hangar','How things work',('how do I open an executive hangar','what are executive hangars'),'model',('Executive hangars',),(('compboard','comp board'),)),
+ Case('send-money','How things work',('how do I send money to a friend','how can I send credits to a friend'),'model',('Money and friends',),('mobiGlas',)),
+ Case('wikelo','How things work',('what is a Wikelo mission','how do I trade with Wikelo'),'model',('Wikelo and his collection contracts',),('Wikelo',)),
+ # The player's own things; asked with nothing saved, so only the understanding is checked
+ Case('money-spent','Your own records',('what did I spend yesterday','how much did I spend yesterday'),'money',says=('money log',)),
+ Case('money-profit','Your own records',("what's my profit this week",'did I make a profit this week'),'money',says=('money log',)),
+ Case('sun','Your own records',('is it night in New Babbage','what time is it in New Babbage'),'sun',says=('sun','microTech')),
+ Case('crew','Your own records',('who is in my crew',"who's on duty"),'crew',says=('Just me',)),
+ Case('phrases','Your own records',('what are my phrases','list my phrases'),'phrases',says=('no phrases',)),
  # Staying hidden
  Case('hidden','How things work',('how do I stay hidden?','how do I hide from radar','how do I stay hidden'),'signature',says=(('power down','switch off'),)),
  Case('signatures','How things work',('what is EM signature','explain EM signature'),'signature',says=(('electrical noise',),)),
@@ -216,7 +245,17 @@ def heard(text):
     """Would always-on listening act on this sentence, rather than treat it as talk in the room?"""
     from .copilot_voice import wake_command
     from .game_input_policy import background_allowed
-    return bool(wake_command(text) or background_allowed(text,(),assisted=False))
+    return bool(wake_command(text) or background_allowed(text,(),assisted=False) or own(text))
+
+
+def own(text):
+    """(route, reply) for the player's own records as the window answers them with nothing saved, else None. Reads no file of theirs."""
+    from . import crew_members,money_log,own_phrases
+    asked=money_log.asked(text)
+    if asked is not None:return 'money',money_log.answer(money_log.MoneyLog(None),*asked,spoken=True)
+    if crew_members.roster_asked(text):return 'crew',crew_members.roster(())
+    if (own_phrases.managing(text) or ('',))[0]=='list':return 'phrases',own_phrases.listed([])
+    return None
 
 
 def trace(kb,text,provider,*,spoken=False,cancel=None):
@@ -225,6 +264,8 @@ def trace(kb,text,provider,*,spoken=False,cancel=None):
     from .copilot_voice import route,status_answer
     last=dict(item_value.LAST)
     try:
+        mine=own(text)
+        if mine is not None:return Trace(*mine)
         routed=route(text,None)
         if routed is not None and routed[0]!='ask':
             helped=helper(kb,routed,spoken)
@@ -248,6 +289,11 @@ def helper(kb,routed,spoken):
     if kind=='work':
         from .work_ask import reply
         return reply(kb,asked,{},[],spoken=spoken)
+    if kind=='sun':
+        import tempfile
+        from pathlib import Path
+        from .local_time import reply
+        with tempfile.TemporaryDirectory() as empty:return reply(kb,asked,{},spoken=spoken,path=Path(empty)/'sun_sightings.json')   # never the player's own sightings
     from . import base_plan,claim_ask,contract_ask,event_calendar,fight_ask,gun_ask,refuel_ask,service_ask,signature_ask,trade_ask
     module={'refuel':refuel_ask,'service':service_ask,'claim':claim_ask,'contracts':contract_ask,'gun':gun_ask,'events':event_calendar,'base':base_plan,'trade':trade_ask,'signature':signature_ask,'fight':fight_ask}.get(kind)
     return module.reply(kb,asked,{},spoken=spoken) if module is not None else ''
@@ -303,7 +349,7 @@ def unknown(kb,case):
     names=ship_list(kb)
     if not names:return 'No ship records yet. Download knowledge first.'
     if any(isinstance(item,Fact) and item.forms(kb) is None for entry in case.says for item in (entry if isinstance(entry,tuple) else (entry,))):return 'The record with the known good number is missing.'
-    if case.route=='model' and case.evidence and not any(name.startswith(prefix) for name in case.evidence for prefix in ('Flight','Quantum travel','Taking','Getting','Mining','CrimeStat','Medical','Jump','Making')):
+    if case.route=='model' and case.evidence and not any(name.startswith(prefix) for name in case.evidence for prefix in ('Flight','Quantum travel','Taking','Getting','Mining','CrimeStat','Medical','Jump','Making','Reviving','Logging','Quantum interdiction','Distortion','Executive hangars','Money and friends','Wikelo and')):
         with kb.connect() as db:
             for name in case.evidence:
                 if not db.execute('SELECT 1 FROM records WHERE name=? LIMIT 1',(name,)).fetchone():return f'No saved record for {name}.'

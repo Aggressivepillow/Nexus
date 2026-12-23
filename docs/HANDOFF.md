@@ -5,7 +5,23 @@ conversations. [`CLAUDE.md`](../CLAUDE.md) holds the rules; this file holds the 
 
 ## Where things stand
 
-- **0.9.25** is the build with PRs #126 (web search through the ChatGPT plan, off by default) and #127 (Nexus updates itself from the public Releases page, owner's yes on 2026-12-23). The first merge with it publishes `v0.9.25`;
+- **0.9.26** is the build with PRs #129 (more answers from the records), #130 (long sessions, lost headsets), #131 (crew page), #132 (combat coach) and #133 (loose wording, misheard names, room talk). It is the first version an installed 0.9.25 can offer
+  and install by itself. Not tried on Windows by hand, with real sound devices, in a real fight or beside the game.
+- **Long sessions (2026-12-23, branch claude/long-session, no version bump, meant for 0.9.26).** Hours of play were simulated at 30 times speed in a cloud Linux container: the real window, telemetry over
+  real gRPC, a growing `Game.log`, a fake Ollama server, and made-up microphone, speaker, speech recognition and voice. Memory, threads, open files, window objects, processor use and saved files
+  stayed level or within their limits; figures are in the pull request. Fixed: (1) one failed playback turned the Kokoro voice off until a restart, and a lost microphone was retried against a device list PortAudio reads
+  only once; `sound_recovery.py` and `sound_recovery_qt.py` (`Window.sound`) now notice a microphone that sends nothing for 3 s, read the devices again after 3 s and then less often, follow Windows'
+  plug-in events, keep the chosen microphone by name and use the Windows default while it is gone; (2) after a game restart the frame counter starts over, and every frame was dropped until it passed the old count (hours);
+  `Forwarder.reconnected`; (3) telemetry ended for good after 24 hours, or when the game cancelled the stream; (4) a replaced Kokoro player kept its threads and model (`Speaker.close`);
+  (5) unclear speech was recognized up to six times (`voice.TRIES`: two at most now). On 24 deliberately unclear clips the longest recognition went from 2.1 to 0.8 s with the same number right (6). An unsure early
+  result is followed by a second full run, so this can add up to the 4.15 s seen once; that exact answer was not reproduced. Not tried: real Windows sound devices, a headset being unplugged, the game, or a real session of hours.
+  Known limit, left as it was: after 10,000 saved exchanges the chat history takes no new ones and says so.
+- **Crew page and a check of the newer screens (2026-12-23, branch claude/crew-page, on top of 0.9.25, no version bump).** The crew editor moved from a pop-up to Settings > Crew, as agreed with the owner's restyle; the traffic controller's own
+  three rows under Character are gone, because the same person is in the crew list. Edits are saved by Save, Save settings, picking somebody else, leaving the page and closing Nexus; what can't be saved stays in the fields with the reason
+  beside Save settings (not kept after closing). Every Settings page, the update bar, money log, memory and own-character windows were looked at in a Linux container (Inter font) at 1280x860 and 780x720, dark and light. Fixed: long buttons
+  were cut on both sides (`Flow.fold` breaks the words), a chosen entry was cut mid-letter (`PageComboBox`), slider tracks were nearly invisible in the light look, pale hint text, gaps under short notes, table words against the lines. Not seen
+  on Windows. Player notes for the next version are in the pull request, not in `whats_new.NOTES`.
+- **0.9.25** (PR #128, Windows build 51276068290, published as `v0.9.25`, link sent 2026-12-23) has PRs #126 (web search through the ChatGPT plan, off by default) and #127 (Nexus updates itself from the public Releases page, owner's yes on 2026-12-23). The publish job worked;
   the owner has to install it by hand once, later versions are offered inside Nexus. Not tried: a real ChatGPT account with web search, and an update from one published version to the next (needs 0.9.26).
 - **Web search (owner's yes on 2026-12-23, branch claude/web-search, on top of 0.9.24, no version bump).** `web_ask.py`, `web_ask_qt.py` and a third ChatGPT switch, off by default. OpenAI's `web_search` runs on the owner's plan, so there is
   no new account or cost; Tavily and Ollama's search were left out because both need a new account and key. OpenAI's preview page lists web search as supported on this route, "subject to model and account/workspace policy". Tested against a
@@ -27,7 +43,7 @@ conversations. [`CLAUDE.md`](../CLAUDE.md) holds the rules; this file holds the 
   when no model is needed. With Ollama 0.40.25 a prompt read once is kept even when another one comes in between, so `OLLAMA_NUM_PARALLEL` gains nothing. Not measured: the owner's PC, a real
   microphone or speaker, beside the game, and the gain from opening the audio device early. Owner decision 2026-12-23, after two clips: a long
   first sentence is made and spoken up to a comma, colon or semicolon first (`kokoro_voice.opening`; pause lengths unchanged; not for warnings, recordings or the player's own voice). With it the median to
-  first sound was 1.30, 1.39 and 1.52 s in three runs; one answer in the slowest run took 4.15 s, which did not come back and is unexplained. A pause in the middle of a sentence now costs an extra Whisper run.
+  first sound was 1.30, 1.39 and 1.52 s in three runs; one answer in the slowest run took 4.15 s; the likely cause was found later (repeated recognition tries, see the long-session entry). A pause in the middle of a sentence now costs an extra Whisper run.
 - **Bug hunt in the 0.9.21 to 0.9.23 features (2026-12-23, branch claude/bug-hunt-0923, no version bump, for 0.9.24).** Fixed: the sound device list was read once, so a headset plugged in later was never found
   (`voice.rescan`, only while no stream is open; streams open and close through `voice.opened` / `closed`); WASAPI devices refused 16 and 24 kHz (`voice.options` lets Windows convert); recording an own voice was
   refused while co-pilot mode listened, which is always (now `hold_listening`); radio chatter failed when a big crew had taken nearly all voices; an update from before 0.9.20 showed only the newest notes
@@ -68,6 +84,11 @@ conversations. [`CLAUDE.md`](../CLAUDE.md) holds the rules; this file holds the 
   them with Windows Raw Input (`RIDEV_INPUTSINK`, one thread, message-only window), so the game keeps every press; mouse buttons 3 to 5 are polled every 15 ms. `buttons_qt.py` has the
   picker rows in Settings > Listening > Talk and stop keys. Settings `talk_button`, `silence_button`. In co-pilot mode a talk press during play is handled like always listening
   (no `tray_voice` needed). Open: only the start, device list and stop were run on Windows (CI, no stick attached); decoding real stick reports and use beside the game are not tested.
+- **Looser wordings, misheard names and room talk (owner request 2026-12-23, branch claude/understand-more, on top of 0.9.25, no version bump).** `misheard.py` (names by sound, after a cue word), `room_talk.py`
+  (talk for somebody else) and fixes in `understand.py`: a detail nobody said is left out instead of losing the whole question, `base_ship` for comparing families, follow-ups for price, shop and trade goods. Measured with qwen2.5:14b in a cloud container
+  against 0.9.24: the 74 practice sentences went from 57 to 70 understood, 21 misheard ones from 6 to all, 20 follow-ups were 18 before. On sentences kept aside until the fixes were in: 48 of 56, 16 of 16 and 14 of 15; most of
+  those misses were fixed afterwards. Of 40 room sentences the old filters took 21 for a question, now none; of 20 kept aside 4 got through, fixed since.
+  Sentences and speech mistakes were written by hand, so real Whisper mistakes, a microphone and the owner's PC are not tested. Player notes are in the pull request text, not yet in `whats_new.NOTES`.
 - **Understanding new wordings (owner request 2026-12-22, branch claude/understand-you, no version bump).** `understand.py`: `follow_up` swaps the ship, place or size
   in the last question without a model; `resolve` asks the local model to name one read-only entry of `USES`, checks every detail against the player's own words and returns a
   fixed question, which goes through the ordinary helpers. It cannot reach a game action, a deal or a setting. `only=` limits the entries (for crew members). On by default:
@@ -111,12 +132,12 @@ conversations. [`CLAUDE.md`](../CLAUDE.md) holds the rules; this file holds the 
 - **0.9.17** (PR #94, Windows build 51051156730, link sent 2026-12-22, not yet confirmed installed) has PRs #84 to #86 and #88 to #93. The owner
   approved merging finished work once every check passes (2026-12-22); big changes in direction still need a question first.
 - **Your own crew (owner request 2026-12-22, branch claude/own-crew, no version bump, ships with the next build).** `crew_members.py` (rules, table `crew_members`,
-  `address`, job prompts), `crew_editor_qt.py` (`CrewEditor` is an embeddable widget, `CrewDialog` a thin wrapper) and `controller_qt.py` (`Window.crew`). The microphone is always
+  `address`, job prompts), `crew_editor_qt.py` (`CrewEditor` fills Settings > Crew) and `controller_qt.py` (`Window.crew`). The microphone is always
   open, so a member answers only when called by name or job, or in a short follow-up (`still`, 30 s). `submit_background_voice` and `ask` take the name off and
   then run the same handlers as before inside `crew.floor(who)`, so the action gate and confirmations are untouched; `floor` only picks whose instant lines and voice are used.
   Traffic controller answers are still checked before they are spoken; other members' answers stream, and `add_stream_speech` drops a sentence that claims a clearance. The controller is
-  the row with job `control` once edited; its switch and voice stay the settings `controller` and `controller_voice`. Settings > Character > Your crew holds the
-  button and the traffic controller's three rows. Open: how reliably Whisper writes unusual names, and how well a small model keeps the characters apart; tests use no microphone or model.
+  the row with job `control` once edited; its switch and voice stay the settings `controller` and `controller_voice`. Both are changed on the
+  Crew page, or by voice. Open: how reliably Whisper writes unusual names, and how well a small model keeps the characters apart; tests use no microphone or model.
 - **Traffic controller, the first crew member (owner request 2026-12-22, branch claude/traffic-controller, built on the 0.9.18 branch, no version bump).** `controller.py`
   (`parse` decides who is meant, `Desk` holds what was really seen, `checked` strips made-up clearances from model answers) and `controller_qt.py` (`Window.crew`:
   switch, voice, hail). Not `crew*.py`: those are the crew-role planners. A hail goes through `action_gate` and `send_pending_action` like any request; `result` marks it as
@@ -150,6 +171,11 @@ conversations. [`CLAUDE.md`](../CLAUDE.md) holds the rules; this file holds the 
   (`work_ask.parse` adds `plan`, then `run_plan.session`) search one route over entered contracts, saved trade runs and refuel stops, with
   shared cargo, budget, time and a 20% fuel reserve. Unmeasured legs are jump counts from names (8 min, 10% each) and are
   marked as guessed. Open: live check of travel times and fuel per jump against a real session; tests use fixtures only.
+- **Combat coach for beginners, second round** (branch claude/coach-beginners, no version bump). `combat_coach.Coach`: `URGENT` tips
+  (NAV under fire, shields off, missile, leave at 25 percent) wait 8 s instead of 20; general tips stop 15 s after the last hit, two
+  per fight; reminders double their wait; `LESSONS` after a fight or a death (`dead=` from `live_state.life`); `explain` answers "what
+  does that mean?"; `watched=` skips what the combat watch just said. `fight_ask` mode `now` is the short spoken answer under fire.
+  Open: thresholds and timing in a real fight, and whether the death event arrives in Arena Commander.
 - **How to fight one ship** (branch claude/enemy-ship-tips, F027, no version bump, ships with the next build). `fight_ask.py` answers
   "how do I fight a Gladius?" from two saved ship records (the enemy's, and the player's: named, else telemetry, else the profile ship,
   else the median single-seat fighter), plus live damage, power and NAV state of the ship being flown, through `copilot_voice.route` like the other `*_ask` modules. `parse` is pure and can't tell a
@@ -319,6 +345,9 @@ with `GGML_VK_VISIBLE_DEVICES`. Settings > Hardware has the "AI on its own GPU" 
     `Case` first. New sources in `core.answer`: `ship_facts` (named ship), `part_pick` (best part, no model), `field_notes`
     (how-to notes from guides up to 4.10, recheck after patches), `evidence.trim` (drops unrelated hits). Shops
     ("where can I buy armor?", `shop_ask.py`) and organizations (`org_ask.py`) were added 2026-12-22, also without the model.
+    2026-12-23 (branch claude/answer-check-2): 26 more questions, 76 in all, all right on the real 4.10.3 records without a model. New answers from the records:
+    `place_ask.py`, `ship_ask.py`, `armor_ask.py`, `gun_ask.named_reply`, `part_pick.price_reply`; 11 how-to notes (`field_notes`). Not graded by a real model yet.
+    The mining lists name planets and moons only, and come from 4.10.3: recheck them and the notes once 5.0 records are out (Nyx I opened in 5.0). M80 has a bed only by its record.
     The org texts carry a read date and need a recheck when in-ship org tools arrive (planned for release 1.0).
 
 - Check new Operations search, seat event summary and larger text on the upper monitor in 0.9.2.
@@ -613,3 +642,10 @@ with `GGML_VK_VISIBLE_DEVICES`. Settings > Hardware has the "AI on its own GPU" 
 | 124 | 0.9.24 release |
 | 126 | Web search through the ChatGPT plan, off by default |
 | 127 | Nexus updates itself from the public Releases page |
+| (this branch) | Long sessions: lost sound devices come back, a restarted game is read at once, no 24-hour end of telemetry, fewer recognition tries |
+| 128 | 0.9.25 release |
+| 129 | More answers from the records: places, mining, ships by maker and budget, armor, how-to notes |
+| 130 | Long sessions: lost sound devices, game restarts, telemetry past 24 hours |
+| 131 | The crew's own Settings page, and fixes for cut-off buttons |
+| 132 | Combat coach for beginners: sooner, less repetition, a lesson after a death |
+| 133 | Better understanding of loose wording, misheard names put right, room talk ignored |

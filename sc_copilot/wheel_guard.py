@@ -1,7 +1,7 @@
 """Keep mouse-wheel navigation from silently editing form values, and make pages, tabs and buttons move smoothly."""
 from PySide6.QtCore import QObject,QEvent,QPointF,QRect,QRectF,Qt
 from PySide6.QtGui import QColor,QPainter,QWheelEvent
-from PySide6.QtWidgets import QApplication,QWidget,QComboBox,QAbstractScrollArea,QAbstractSpinBox,QSlider,QDial,QAbstractItemView,QPushButton,QScrollArea,QTabBar,QTabWidget
+from PySide6.QtWidgets import QApplication,QStyle,QStyleOptionComboBox,QStylePainter,QWidget,QComboBox,QAbstractScrollArea,QAbstractSpinBox,QSlider,QDial,QAbstractItemView,QPushButton,QScrollArea,QTabBar,QTabWidget
 from .motion_qt import Fade,animation,hover,scroll,still
 from .theme import COLORS
 
@@ -30,6 +30,15 @@ def scroll_page(control,event):
 
 
 class PageComboBox(QComboBox):
+    def paintEvent(self,_):
+        """A choice too long for the box ends in dots, not in the middle of a letter."""
+        p=QStylePainter(self);option=QStyleOptionComboBox();self.initStyleOption(option);style=self.style()
+        room=style.subControlRect(QStyle.ComplexControl.CC_ComboBox,option,QStyle.SubControl.SC_ComboBoxEditField,self).width()
+        if option.fontMetrics.horizontalAdvance(option.currentText)>room+3:option.currentText=option.fontMetrics.elidedText(option.currentText,Qt.TextElideMode.ElideRight,max(0,room))
+        p.drawComplexControl(QStyle.ComplexControl.CC_ComboBox,option);p.drawControl(QStyle.ControlElement.CE_ComboBoxLabel,option);p.end()
+    def showPopup(self):
+        """The open list is as wide as its longest choice."""
+        view=self.view();view.setMinimumWidth(min(view.sizeHintForColumn(self.modelColumn())+34,self.screen().availableGeometry().width()));super().showPopup()
     def wheelEvent(self,event):
         scroll_page(self,event)
 

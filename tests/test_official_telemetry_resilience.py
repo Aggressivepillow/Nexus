@@ -80,6 +80,36 @@ class ResilienceTests(unittest.TestCase):
         self.assertEqual(result,'Telemetry stopped.'); self.assertEqual(len(self.calls),2)
         self.assertTrue(any('unreadable frame: ValueError' in s for s in statuses),statuses)
 
+    def test_a_restarted_game_that_counts_from_the_start_is_read_at_once(self):
+        ships=[]
+        def stream(context,n):
+            yield self.frame(500000 if n==1 else 1,ship=f'SHIP_{n}')      # hours of frames before the restart
+            if n>1:
+                while context.is_active(): time.sleep(.05)
+        real=LiveState.update
+        def update(state,values,now=None,**kw): ships.append(values.get('ship_class')); return real(state,values,now,**kw)
+        from unittest.mock import patch
+        with patch.object(LiveState,'update',update): self.run_monitor(self.serve(stream),lambda:len(ships)>=2)
+        self.assertEqual(ships,['SHIP_1','SHIP_2'])
+
+    def test_a_stream_the_game_cancels_is_opened_again(self):
+        import grpc
+        def stream(context,n):
+            if n==1: context.abort(grpc.StatusCode.CANCELLED,'shutting down')
+            yield self.frame(n,ship='RSI_Aurora_MR')
+            while context.is_active(): time.sleep(.05)
+        self.run_monitor(self.serve(stream),lambda:len(self.calls)>=2)
+        self.assertEqual(len(self.calls),2)
+
+    def test_there_is_no_limit_on_how_long_nexus_keeps_listening(self):
+        now=[0.0]
+        def stream(context,n): yield self.frame(n,ship='RSI_Aurora_MR'); now[0]+=30*3600      # more than a day passes
+        stop=threading.Event(); factory=self.serve(stream); result=[]
+        worker=threading.Thread(target=lambda:result.append(official.monitor(self.PASS,stop,LiveState(),channel_factory=factory,clock=lambda:now[0])),daemon=True)
+        worker.start(); end=time.monotonic()+8
+        while len(self.calls)<2 and worker.is_alive() and time.monotonic()<end: time.sleep(.02)
+        stop.set(); worker.join(5); self.assertGreaterEqual(len(self.calls),2); self.assertEqual(result,['Telemetry stopped.'])
+
     def test_login_throttling_is_retried_not_terminal(self):
         import grpc
         def stream(context,n):

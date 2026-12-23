@@ -1,71 +1,90 @@
-"""Your crew: add, change and remove crew members. Rules and storage are in crew_members.py, who answers in controller_qt.py.
+"""Settings > Crew: add, change and remove crew members. Rules and storage are in crew_members.py, who answers in controller_qt.py.
 
-CrewEditor is a plain widget that saves its own changes, so it fits in a dialog or on a page. The traffic controller is in the list
-too: they can get another name, voice and story or go off duty, but always keep their job.
+CrewEditor fills the page with cards and saves its own changes: with Save, with Save settings, and by itself when the player picks somebody else or
+leaves the page. The traffic controller is in the list too: they can get another name, voice and story or go off duty, but always keep their job.
 """
 import sqlite3
 from dataclasses import replace
 
-from PySide6.QtCore import QSize,Qt
+from PySide6.QtCore import QEvent,QObject,QSize,Qt
 from PySide6.QtGui import QIcon
-from PySide6.QtWidgets import QComboBox,QDialog,QFileDialog,QFrame,QHBoxLayout,QLabel,QLineEdit,QListWidget,QMessageBox,QPlainTextEdit,QPushButton,QScrollArea,QVBoxLayout,QWidget
+from PySide6.QtWidgets import QFileDialog,QHBoxLayout,QLabel,QLineEdit,QListWidget,QMessageBox,QPlainTextEdit,QPushButton,QSizePolicy,QWidget
 
 from . import crew_members as crew,crew_skills
 from .controller_qt import SAMPLE
 from .kokoro_voice import VOICES
-from .settings_qt import Switch
 from .own_character import DEFAULT_MANNER,LIMITS,MANNERS
+from .sections_qt import heading
+from .settings_qt import Flow,Switch
+from .wheel_guard import PageComboBox
+
+FACE=44
+ROWS=5          # people below each other before the list scrolls by itself
 
 
-FACE=40
+class CrewList(QListWidget):
+    """Everyone as tiles, as many beside each other as fit, and as tall as it needs to be."""
+    def __init__(self):
+        super().__init__();self.setObjectName('crewList');self.setAccessibleName('Your crew');self.setIconSize(QSize(FACE,FACE));self.setWordWrap(True);self.setUniformItemSizes(True)
+        self.setFlow(QListWidget.Flow.LeftToRight);self.setWrapping(True);self.setResizeMode(QListWidget.ResizeMode.Adjust);self.setMovement(QListWidget.Movement.Static)
+        self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff);self.setTextElideMode(Qt.TextElideMode.ElideRight);self.setVerticalScrollMode(QListWidget.ScrollMode.ScrollPerPixel)
+        self.setSizePolicy(QSizePolicy.Policy.Expanding,QSizePolicy.Policy.Fixed)
+    def fit(self):
+        fm=self.fontMetrics();tall=max(FACE,fm.lineSpacing()*2)+18;room=self.viewport().width()-4
+        across=max(1,room//(FACE+fm.averageCharWidth()*17+24));rows=-(-max(1,self.count())//across);tile=QSize(max(60,room//across),tall)
+        for i in range(self.count()):self.item(i).setSizeHint(tile-QSize(6,6))
+        if tile!=self.gridSize():self.setGridSize(tile)
+        self.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded if rows>ROWS else Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        rim=self.height()-self.viewport().height();self.setFixedHeight(min(rows,ROWS)*tall+(rim if 0<=rim<=40 else 14)+4)      # before it is shown the difference means nothing
+        if rows<=ROWS:self.verticalScrollBar().setValue(0)
+    def resizeEvent(self,event):super().resizeEvent(event);self.fit()
+    def changeEvent(self,event):
+        super().changeEvent(event)
+        if event.type() in (QEvent.Type.FontChange,QEvent.Type.StyleChange):self.fit()
 
 
-def note(text=''):
-    label=QLabel(text);label.setWordWrap(True);return label
+class CrewEditor(QObject):
+    def __init__(self,owner,page):
+        super().__init__(owner);self.owner=owner;self.page=page;self.people=[];self.row=-1;self.filling=False;self.turn=0;self.said=''
+        def note(text=''):
+            from .desktop import WrappedNote
+            made=WrappedNote(text);made.setObjectName('cardNote');page.addRow(made);return made
+        page.addRow(heading('Your crew'))
+        note('Call them by name or job: "Mira, how are my shields?" or "Engineer, ...". The traffic controller handles landing calls. Anything else is answered by your ship computer.')
+        self.list=CrewList();self.list.currentRowChanged.connect(self.choose);page.addRow(self.list)
+        self.add_button=self.button('Add someone',self.add);page.addRow(self.add_button)
+        self.remove_button=self.button('Remove',self.remove);page.addRow(self.remove_button)
 
+        self.title_row=heading('Name and voice');page.addRow(self.title_row)
+        self.on=Switch('On duty');page.addRow(self.on)
+        face=QWidget();face.setObjectName('cardButtons');row=QHBoxLayout(face);row.setContentsMargins(0,0,0,0);row.setSpacing(14)
+        self.portrait=QLabel();self.portrait.setFixedSize(72,72);self.portrait.setAccessibleName('Their picture');row.addWidget(self.portrait)
+        holder=QWidget();holder.setObjectName('cardButtons');flow=Flow(holder);row.addWidget(holder,1)
+        self.picture_button=self.button('Choose a picture',self.pick_picture);flow.addWidget(self.picture_button)
+        self.plain_button=self.button('Remove picture',self.drop_picture);flow.addWidget(self.plain_button);page.addRow(face)
+        self.name=QLineEdit();self.name.setMaxLength(LIMITS['name']);self.name.setPlaceholderText('For example Mira');page.addRow('Name',self.name)
+        self.job=self.combo((key,value[0]) for key,value in crew.JOBS.items());page.addRow('Job',self.job)
+        self.title=QLineEdit();self.title.setMaxLength(crew.MAX_TITLE);self.title.setPlaceholderText('For example Bounty hunter');page.addRow('Name of the job',self.title)
+        self.voice=self.combo(VOICES.items());page.addRow('Voice',self.voice);self.form=page.cards[-1].form
+        self.about=note()
+        self.hear_button=self.button('Hear them',self.hear);page.addRow(self.hear_button)
+        self.example_button=self.button('Fill in an example',self.example);page.addRow(self.example_button)
 
-class CrewEditor(QWidget):
-    def __init__(self,owner,parent=None):
-        super().__init__(parent);self.owner=owner;self.people=[];self.row=-1;self.filling=False;self.turn=0
-        outer=QVBoxLayout(self);outer.setContentsMargins(0,0,0,0)
-        outer.addWidget(note('Call them by name or job: "Mira, how are my shields?" or "Engineer, ...". Anything else is answered by your ship computer.'))
-        columns=QHBoxLayout();outer.addLayout(columns,1)
-        left=QVBoxLayout();columns.addLayout(left,2)
-        self.list=QListWidget();self.list.setAccessibleName('Your crew');self.list.setMinimumWidth(170);self.list.setWordWrap(True);self.list.setSpacing(3);self.list.setIconSize(QSize(FACE,FACE))
-        self.list.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff);self.list.currentRowChanged.connect(self.choose);left.addWidget(self.list,1)
-        self.add_button=self.button('Add someone',self.add);left.addWidget(self.add_button)
-        self.remove_button=self.button('Remove',self.remove);left.addWidget(self.remove_button)
-        area=QScrollArea();area.setWidgetResizable(True);area.setFrameShape(QFrame.Shape.NoFrame);area.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff);columns.addWidget(area,5)
-        page=QWidget();form=QVBoxLayout(page);area.setWidget(page);self.area=area
-        self.on=Switch('On duty');form.addWidget(self.on)
-        row=QHBoxLayout();form.addLayout(row);self.portrait=QLabel();self.portrait.setFixedSize(72,72);self.portrait.setAccessibleName('Their picture');row.addWidget(self.portrait)
-        self.picture_button=self.button('Choose a picture',self.pick_picture);row.addWidget(self.picture_button);self.plain_button=self.button('Remove picture',self.drop_picture);row.addWidget(self.plain_button);row.addStretch(1)
-        self.name=QLineEdit();self.name.setMaxLength(LIMITS['name']);self.name.setPlaceholderText('For example Mira')
-        self.job=self.combo((key,value[0]) for key,value in crew.JOBS.items())
-        self.title=QLineEdit();self.title.setMaxLength(crew.MAX_TITLE);self.title.setPlaceholderText('For example Bounty hunter')
-        self.voice=self.combo(VOICES.items())
+        page.addRow(heading('Attitude and story'))
         self.attitude=QPlainTextEdit();self.attitude.setPlaceholderText('How they talk and treat you');self.attitude.setFixedHeight(96)
         self.backstory=QPlainTextEdit();self.backstory.setPlaceholderText('Where they come from and what they have been through');self.backstory.setFixedHeight(150)
-        for field in (self.attitude,self.backstory):field.setTabChangesFocus(True)
-        self.manner=self.combo((key,value[0]) for key,value in MANNERS.items())
-        self.attitude_count=QLabel();self.backstory_count=QLabel();self.job_label=QLabel('Job');self.title_label=QLabel('Name of the job')
-        for label,field in ((QLabel('Name'),self.name),(self.job_label,self.job),(self.title_label,self.title),(QLabel('Voice'),self.voice)):self.place(form,label,field)
-        self.hear_button=self.button('Hear them',self.hear);form.addWidget(self.hear_button)
-        self.about=note();form.addWidget(self.about)
-        self.skills_button=self.button('',lambda:self.fold(not self.skills_box.isVisibleTo(self.skills_box.parentWidget())));form.addWidget(self.skills_button)
-        self.skills_box=QFrame();box=QVBoxLayout(self.skills_box);box.setContentsMargins(12,4,4,8);form.addWidget(self.skills_box)
-        self.skills_note=note();box.addWidget(self.skills_note);self.skills={}
-        for key,(title,what,*_) in crew_skills.SKILLS.items():self.skills[key]=Switch(f'{title}: {what}');box.addWidget(self.skills[key])
-        self.skills_box.hide()
-        for label,field in ((self.attitude_count,self.attitude),(self.backstory_count,self.backstory),(QLabel('Quick replies'),self.manner)):self.place(form,label,field)
-        form.addStretch(1)
-        self.status=note();outer.addWidget(self.status)
-        bottom=QHBoxLayout();outer.addLayout(bottom)
-        self.save_button=self.button('Save',self.store);self.save_button.setProperty('primary',True);bottom.addWidget(self.save_button)
-        self.example_button=self.button('Fill in an example',self.example);bottom.addWidget(self.example_button);bottom.addStretch(1);self.bottom=bottom
+        for name,field in (('Attitude',self.attitude),('Backstory',self.backstory)):field.setTabChangesFocus(True);page.addRow(name,field)
+        words=page.cards[-1].form;self.attitude_count,self.backstory_count=(words.labelForField(field) for field in (self.attitude,self.backstory))
+        self.manner=self.combo((key,value[0]) for key,value in MANNERS.items());page.addRow('Quick replies',self.manner)
+
+        page.addRow(heading('What they can do'));self.skills_note=note();self.skills={}
+        for key,(title,what,*_) in crew_skills.SKILLS.items():self.skills[key]=Switch(f'{title}: {what}');page.addRow(self.skills[key])
+        self.save_button=self.button('Save',self.store);self.save_button.setProperty('primary',True);page.addRow(self.save_button)
+        self.undo_button=self.button('Undo changes',self.undo);page.addRow(self.undo_button)
         for signal in (self.name.textChanged,self.title.textChanged,self.attitude.textChanged,self.backstory.textChanged,self.job.currentIndexChanged,
                        self.voice.currentIndexChanged,self.manner.currentIndexChanged,self.on.toggled,*(s.toggled for s in self.skills.values())):signal.connect(self.refresh)
-        self.reload()
+        self.reload();page.installEventFilter(self)
+        owner.crew.enabled.toggled.connect(self.elsewhere);owner.crew.voices.currentIndexChanged.connect(self.elsewhere)      # "controller off" by voice
 
     @staticmethod
     def button(text,fn):
@@ -73,14 +92,41 @@ class CrewEditor(QWidget):
 
     @staticmethod
     def combo(items):
-        made=QComboBox();made.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon);made.setMinimumContentsLength(12)
+        made=PageComboBox()
         for key,label in items:made.addItem(label,key)
         return made
 
-    @staticmethod
-    def place(form,label,field):label.setBuddy(field);form.addWidget(label);form.addWidget(field)
+    def say(self,text):
+        """What happened, on the line beside Save settings, which is always in view."""
+        self.said=text
+        if hasattr(self.owner,'settings_status'):self.owner.settings_status.setText(text)
 
-    def fold(self,shown):self.skills_box.setVisible(shown);self.refresh()
+    # The page comes and goes ----------------------------------------------------------------------------------------------
+    def eventFilter(self,target,event):
+        if target is self.page and not event.spontaneous():
+            if event.type()==QEvent.Type.Show:self.elsewhere()
+            elif event.type()==QEvent.Type.Hide and not self.owner.closing:self.leave()
+        return super().eventFilter(target,event)
+
+    def elsewhere(self,*_):
+        """The crew may have changed outside this page. Unsaved writing stays."""
+        if not self.changed():self.reload(self.people[self.row].id)
+
+    def who(self):return self.people[self.row].name or self.name.text().strip() or 'The new crew member'
+
+    def leave(self):
+        """Keep what was written. What can't be saved stays in the fields, with the reason on screen."""
+        if not self.changed():return True
+        name=self.who()
+        if self.store():return True
+        self.say(f'{name} is not saved yet. {self.said}');return False
+
+    def save_with_settings(self):
+        if not self.changed():return
+        name=self.who()
+        if not self.store():self.say(f'Settings saved, but {name} is not: {self.said}')
+
+    def undo(self):self.show_member(self.row);self.say('Back to how it was.')
 
     # The list -----------------------------------------------------------------------------------------------------------
     def reload(self,ident=None):
@@ -90,14 +136,14 @@ class CrewEditor(QWidget):
 
     def show_list(self,row):
         self.filling=True;self.list.clear()
-        for i,m in enumerate(self.people):self.list.addItem(f'{m.name or "New"}\n{m.role.capitalize()}'+('' if m.enabled else ', off duty'));self.list.item(i).setIcon(QIcon(self.owner.portraits.face(m.name,FACE,self.devicePixelRatioF())))
-        self.list.setCurrentRow(row);self.filling=False;self.show_member(row)
+        for i,m in enumerate(self.people):self.list.addItem(f'{m.name or "New"}\n{m.role.capitalize()}'+('' if m.enabled else ', off duty'));self.list.item(i).setIcon(QIcon(self.owner.portraits.face(m.name,FACE,self.owner.devicePixelRatioF())))
+        self.list.fit();self.list.setCurrentRow(row);self.filling=False;self.show_member(row)
 
     def choose(self,row):
         if self.filling or row<0 or row==self.row:return
         if self.changed() and not self.store(reselect=False):      # what is wrong is on screen; stay with this member
             self.filling=True;self.list.setCurrentRow(self.row);self.filling=False;return
-        self.status.setText('');self.show_list(row)
+        self.say('');self.show_list(row)
 
     def show_member(self,row):
         self.row=row;m=self.people[row];self.filling=True
@@ -105,8 +151,8 @@ class CrewEditor(QWidget):
         for field,key in ((self.voice,m.voice),(self.manner,m.manner)):field.setCurrentIndex(max(0,field.findData(key)))
         for key,switch in self.skills.items():switch.setChecked(key not in m.off)
         if not m.control:self.job.setCurrentIndex(max(0,self.job.findData(m.job)))
-        self.job.setVisible(not m.control);self.job_label.setVisible(not m.control);self.remove_button.setEnabled(not m.control)
-        self.filling=False;self.original=self.values();self.show_face();self.refresh();self.area.verticalScrollBar().setValue(0)
+        self.form.setRowVisible(self.job,not m.control);self.remove_button.setEnabled(not m.control);self.title_row.setText('Name and voice'+(f': {m.name}' if m.name else ''))
+        self.filling=False;self.original=self.values();self.show_face();self.refresh()
 
     def values(self):
         return {'name':self.name.text(),'job':crew.CONTROL if self.people[self.row].control else self.job.currentData(),'title':self.title.text(),'voice':self.voice.currentData(),
@@ -117,13 +163,12 @@ class CrewEditor(QWidget):
 
     def refresh(self,*_):
         if self.filling:return
-        v=self.values();other=v['job']==crew.OTHER;self.title.setVisible(other);self.title_label.setVisible(other)
+        v=self.values();other=v['job']==crew.OTHER;self.form.setRowVisible(self.title,other)
         self.example_button.setEnabled(v['job'] not in (crew.OTHER,crew.CONTROL))
         for key,field,label in (('attitude',self.attitude,self.attitude_count),('backstory',self.backstory,self.backstory_count)):
             used=len(' '.join(field.toPlainText().split()));label.setText(f'{key.title()} ({used} of {LIMITS[key]} characters)'+(': shorten it to save' if used>LIMITS[key] else ''))
-        shown=self.skills_box.isVisibleTo(self.skills_box.parentWidget());on=len(crew_skills.SKILLS)-len(v['off'])
-        self.skills_button.setText(('Hide' if shown else 'Choose')+' what they can do ('+('everything is on' if not v['off'] else f'{on} of {len(crew_skills.SKILLS)} on')+')')
-        self.skills_note.setText('Switch off what they should leave to somebody else. They say so when you ask, and your ship computer can still do everything.'
+        on=len(crew_skills.SKILLS)-len(v['off']);self.undo_button.setEnabled(self.changed())
+        self.skills_note.setText(('Everything is on. ' if not v['off'] else f'{on} of {len(crew_skills.SKILLS)} on. ')+'Switch off what they should leave to somebody else. They say so when you ask, and your ship computer can still do everything.'
                                  +(' Landing and departure calls always stay with them.' if v['job']==crew.CONTROL else ''))
         if v['job']==crew.CONTROL:lines=['Handles landing and departure calls. Answers to '+(v['name'].strip() or 'their name')+', Control, Tower and ATC.']
         else:
@@ -146,25 +191,25 @@ class CrewEditor(QWidget):
 
     # Their picture ------------------------------------------------------------------------------------------------------
     def show_face(self):
-        name=self.people[self.row].name;faces=self.owner.portraits;self.portrait.setPixmap(faces.face(name,72,self.devicePixelRatioF()))
+        name=self.people[self.row].name;faces=self.owner.portraits;self.portrait.setPixmap(faces.face(name,72,self.owner.devicePixelRatioF()))
         self.picture_button.setEnabled(bool(name));self.picture_button.setToolTip('' if name else 'Save them first.');self.plain_button.setVisible(faces.has(name))
-        if self.list.item(self.row) is not None:self.list.item(self.row).setIcon(QIcon(faces.face(name,FACE,self.devicePixelRatioF())))
+        if self.list.item(self.row) is not None:self.list.item(self.row).setIcon(QIcon(faces.face(name,FACE,self.owner.devicePixelRatioF())))
         self.owner.output.viewport().update()
 
     def pick_picture(self):
-        path,_=QFileDialog.getOpenFileName(self,'Choose a picture','','Pictures (*.png *.jpg *.jpeg)')
+        path,_=QFileDialog.getOpenFileName(self.owner,'Choose a picture','','Pictures (*.png *.jpg *.jpeg)')
         if path:self.use_picture(path)
 
     def use_picture(self,path):
         name=self.people[self.row].name
-        try:self.owner.portraits.choose(name,path);self.status.setText(f'{name} has a new picture. Nexus keeps its own copy.')
-        except ValueError as exc:self.status.setText(str(exc).replace('screenshot','picture'))
-        except OSError as exc:self.status.setText('That picture could not be saved ('+type(exc).__name__+').')
+        try:self.owner.portraits.choose(name,path);self.say(f'{name} has a new picture. Nexus keeps its own copy.')
+        except ValueError as exc:self.say(str(exc).replace('screenshot','picture'))
+        except OSError as exc:self.say('That picture could not be saved ('+type(exc).__name__+').')
         self.show_face()
 
     def drop_picture(self):
         try:self.owner.portraits.remove(self.people[self.row].name)
-        except OSError as exc:self.status.setText('Not removed ('+type(exc).__name__+'). Try again.')
+        except OSError as exc:self.say('Not removed ('+type(exc).__name__+'). Try again.')
         self.show_face()
 
     # Changes ------------------------------------------------------------------------------------------------------------
@@ -175,18 +220,18 @@ class CrewEditor(QWidget):
         voice=next((v for v in VOICES if v not in used),next(iter(VOICES)))
         taken={m.job for m in self.people};job=next((j for j in crew.JOBS if j not in taken),crew.OTHER)
         self.people.append(crew.Member('',job,voice,manner=DEFAULT_MANNER));self.show_list(len(self.people)-1)
-        self.status.setText('Give them a name, a voice and a job, or fill in an example. Then press Save.');self.name.setFocus()
+        self.say('Give them a name, a voice and a job, or fill in an example. Then press Save.');self.name.setFocus()
 
     def example(self):
         v=self.values();made=crew.JOBS[v['job']][3]
         if any(v[k].strip() for k in ('attitude','backstory')) and not any(all(v[k]==sheet.get(k) for k in ('attitude','backstory')) for _,_,_,sheet in crew.JOBS.values()):
-            self.status.setText('There is already writing here. Clear the attitude and backstory first if you want the example instead.');return
+            self.say('There is already writing here. Clear the attitude and backstory first if you want the example instead.');return
         self.name.setText(made['name']);self.attitude.setPlainText(made['attitude']);self.backstory.setPlainText(made['backstory']);self.manner.setCurrentIndex(self.manner.findData(made['manner']))
-        self.status.setText('Change anything you like, then press Save.')
+        self.say('Change anything you like, then press Save.')
 
     def checked(self):
         try:return replace(crew.clean(self.values()),id=self.people[self.row].id)
-        except ValueError as exc:self.status.setText(str(exc));return None
+        except ValueError as exc:self.say(str(exc));return None
 
     def hear(self):
         member=self.checked()
@@ -204,17 +249,17 @@ class CrewEditor(QWidget):
         member=self.checked()
         if member is None:return False
         try:member=crew.save(self.owner.kb,member,self.computer())
-        except ValueError as exc:self.status.setText(str(exc));return False
-        except sqlite3.Error as exc:self.status.setText('Not saved ('+type(exc).__name__+'). Try again.');return False
+        except ValueError as exc:self.say(str(exc));return False
+        except sqlite3.Error as exc:self.say('Not saved ('+type(exc).__name__+'). Try again.');return False
         who=self.owner.crew
-        if member.control:      # their switch and voice are settings of their own, also shown in Settings > Character
+        if member.control:      # their switch and voice are settings of their own, which "controller off" by voice also changes
             who.enabled.setChecked(member.enabled);who.voices.setCurrentIndex(who.voices.findData(member.voice));self.owner.remember_choice('controller_voice',member.voice)
         old=self.people[self.row].name
         if old and old!=member.name:
             try:self.owner.portraits.rename(old,member.name)
             except OSError:pass      # the picture stays behind; the member is saved
         who.reload();self.people[self.row]=member;self.original=self.values()
-        self.status.setText(f'Saved. {member.name} is '+('on duty.' if member.enabled else 'off duty and does not answer.'))
+        self.say(f'Saved. {member.name} is '+('on duty.' if member.enabled else 'off duty and does not answer.'))
         if reselect:self.reload(member.id if not member.control else None)
         return True
 
@@ -222,28 +267,10 @@ class CrewEditor(QWidget):
         member=self.people[self.row]
         if member.control:return
         if member.id:
-            if QMessageBox.question(self,'Remove from the crew?',f'Remove {member.name}? Their story is deleted and can\'t be brought back.')!=QMessageBox.StandardButton.Yes:return
+            if QMessageBox.question(self.owner,'Remove from the crew?',f'Remove {member.name}? Their story is deleted and can\'t be brought back.')!=QMessageBox.StandardButton.Yes:return
             try:crew.delete(self.owner.kb,member.id)
-            except sqlite3.Error as exc:self.status.setText('Not removed ('+type(exc).__name__+'). Try again.');return
+            except sqlite3.Error as exc:self.say('Not removed ('+type(exc).__name__+'). Try again.');return
             try:self.owner.portraits.remove(member.name)
             except OSError:pass
             self.owner.crew.reload()
-        self.reload();self.status.setText(f'{member.name} left the crew.' if member.name else '')
-
-
-class CrewDialog(QDialog):
-    """The editor in a window of its own."""
-    def __init__(self,owner,parent=None):
-        super().__init__(parent);self.setWindowTitle('Your crew');self.resize(860,820);self.warned=False
-        layout=QVBoxLayout(self);self.editor=CrewEditor(owner,self);layout.addWidget(self.editor)
-        self.close_button=CrewEditor.button('Close',self.close);self.editor.bottom.addWidget(self.close_button)
-
-    def reject(self):
-        """Close or Escape: the first press warns when there is unsaved writing."""
-        if self.editor.changed() and not self.warned:
-            self.warned=True;self.editor.status.setText('Not saved yet. Press Save to keep it, or close again to throw it away.');return
-        super().reject()
-
-    def closeEvent(self,event):
-        if self.editor.changed() and not self.warned:self.reject();event.ignore();return
-        super().closeEvent(event)
+        self.reload();self.say(f'{member.name} left the crew.' if member.name else '')

@@ -112,3 +112,23 @@ def ranked(rows,kind):
         name,dps,shot=figures(row);value=shot if by_shot else dps
         if name in types and value:found.append((value,row))
     return [row for _,row in sorted(found,key=lambda f:(-f[0],f[1]['name']))]
+
+
+NAMED=(re.compile(r"(?:what is |how much is )?(?:the )?(?:damage|dps|stats?|fire rate|range|magazine size)(?: (?:of|for|on))(?: the| a| an)? (?P<x>[\w' -]{2,40})"),
+       re.compile(r"how much (?:damage|dps) (?:does|do) (?:the |a |an )?(?P<x>[\w' -]{2,40}?) (?:do|deal|have|make)"),
+       re.compile(r"(?:how (?:good|strong|powerful) is|what range does|how many (?:rounds|bullets|shots) does) (?:the |a |an )?(?P<x>[\w' -]{2,40}?)(?: (?:have|hold))?"))
+
+
+def named_reply(kb,text):
+    """The recorded numbers of one hand weapon ("what's the damage of the P4-AR"), or None when no single weapon is named."""
+    if not isinstance(text,str) or not 3<=len(text.strip())<=160:return None
+    t=re.sub(r"\b(what|how)'s\b",r'\1 is',clean(text))
+    m=next((m for p in NAMED if (m:=p.fullmatch(t))),None)
+    if m is None or t.startswith('/'):return None
+    squash=lambda v:re.sub(r'[^0-9a-z]','',v.casefold());want=squash(m['x'])
+    if len(want)<3:return None
+    kind=re.compile(r'\b(?:rifle|smg|lmg|hmg|pistol|shotgun|sniper|launcher)\b',re.I)
+    found=[row for row in weapons(kb) if want in (squash(row['name']),squash(kind.sub('',row['name'])))] or [row for row in weapons(kb) if squash(row['name']).startswith(want)]
+    if len(found)!=1:return None
+    facts=details(found[0])
+    return f'{found[0]["name"]}: {facts}.\nBefore armor and range falloff.' if any(figures(found[0])[1:]) else None

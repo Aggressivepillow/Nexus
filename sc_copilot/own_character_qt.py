@@ -4,6 +4,7 @@ import sqlite3
 from PySide6.QtCore import Signal
 from PySide6.QtWidgets import QComboBox,QDialog,QFrame,QHBoxLayout,QLabel,QLineEdit,QPlainTextEdit,QPushButton,QScrollArea,QVBoxLayout,QWidget
 
+from .settings_qt import QuietLabel
 from .own_character import DEFAULT_MANNER,EXAMPLE,LIMITS,MANNERS,clean,pack,save
 from .persona_lines import Voice
 
@@ -26,13 +27,13 @@ class CharacterEditor(QDialog):
         for key,(label,_,_) in MANNERS.items():self.manner.addItem(label,key)
         self.attitude_count=QLabel();self.backstory_count=QLabel()
         for label,field in ((QLabel('Name'),self.name),(self.attitude_count,self.attitude),(self.backstory_count,self.backstory),
-                            (QLabel('Quick replies (short instant lines, such as after a ship action)'),self.manner)):
+                            (self.note('Quick replies (short instant lines, such as after a ship action)'),self.manner)):
             label.setBuddy(field);layout.addWidget(label);layout.addWidget(field)
         self.preview=self.note('');layout.addWidget(self.preview)
         layout.addWidget(self.note('Everything else is written by your local AI from the attitude and backstory. In Light performance, everyday answers use '
                                    'the attitude and the start of the backstory; ask "what\'s your story?" and they use all of it.'))
         layout.addStretch(1)
-        self.status=self.note('');outer.addWidget(self.status)
+        self.status=QuietLabel();self.status.setWordWrap(True);outer.addWidget(self.status)
         row=QHBoxLayout();outer.addLayout(row)
         self.buttons={}
         for label,fn in (('Save and use',self.store),('Hear a greeting',self.hear),('Fill in an example',self.example),('Close',self.close)):

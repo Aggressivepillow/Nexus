@@ -3,10 +3,11 @@
 A page takes the same `addRow` calls as a QFormLayout. A row that is a section heading opens a new card, buttons in a row
 share a line, and everything wraps, so the pages also fit a narrow window at the largest text size.
 """
-from PySide6.QtCore import QPointF,QRect,QRectF,QSize,Qt,Signal
+from PySide6.QtCore import QPointF,QRect,QRectF,QSize,QTimer,Qt,Signal
 from PySide6.QtGui import QColor,QFontMetrics,QLinearGradient,QPainter,QPainterPath,QPen
 from PySide6.QtWidgets import (QAbstractButton,QCheckBox,QComboBox,QFrame,QFormLayout,QHBoxLayout,QLabel,QLayout,QLineEdit,QPushButton,QScrollArea,
                                QSizePolicy,QSlider,QStackedWidget,QToolButton,QVBoxLayout,QWidget)
+from shiboken6 import isValid
 from .motion_qt import Fade,animation,still
 from .paint_qt import blend
 from .theme import COLORS
@@ -17,6 +18,7 @@ PAGE_WIDTH=1080
 # Line icons on a 24 x 24 grid: each entry is a list of strokes, ('l', points) or ('e', x, y, width, height).
 ICONS={
     'Character':[('e',8,3,8,8),('l',(4,21),(4,18),(8,15),(16,15),(20,18),(20,21))],
+    'Crew':[('e',5.5,4,7,7),('l',(2.5,20),(2.5,17.5),(5.5,14.5),(12.5,14.5),(15.5,17.5),(15.5,20)),('l',(15,4.4),(17.6,5.6),(18.4,7.5),(17.6,9.4),(15,10.6)),('l',(17.5,14.8),(19.5,15.6),(21.5,17.8),(21.5,20))],
     'Voice':[('l',(4,9),(8,9),(13,5),(13,19),(8,15),(4,15),(4,9)),('l',(16,9),(17.5,12),(16,15)),('l',(19,6.5),(21.5,12),(19,17.5))],
     'Listening':[('l',(9,6),(9,12),(10.5,14),(13.5,14),(15,12),(15,6),(13.5,4),(10.5,4),(9,6)),('l',(5.5,11),(6.5,15),(9.5,17.5),(14.5,17.5),(17.5,15),(18.5,11)),('l',(12,17.5),(12,21))],
     'Audio devices':[('l',(4,17),(4,11),(6.5,6),(12,3.5),(17.5,6),(20,11),(20,17)),('l',(4,13.5),(7.5,13.5),(7.5,20),(4,20),(4,13.5)),('l',(20,13.5),(16.5,13.5),(16.5,20),(20,20),(20,13.5))],
@@ -104,6 +106,13 @@ class Slider(QWidget):
         if event.type() in (event.Type.FontChange,event.Type.StyleChange) and hasattr(self,'shown'):self.room()
 
 
+class QuietLabel(QLabel):
+    """A one-line note that takes no room while it has nothing to say."""
+    def __init__(self):super().__init__('');self.setObjectName('quiet');self.hide()
+    def setText(self,text):super().setText(text);self.setVisible(bool(text))
+    def clear(self):self.setText('')
+
+
 class Fold(QWidget):
     """An explanation that opens when you ask for it, so a page stays short."""
     def __init__(self,title,text):
@@ -142,7 +151,9 @@ class Chips(QWidget):
 
 class Flow(QLayout):
     """Buttons side by side, going on to the next line when the card is too narrow."""
-    def __init__(self,parent=None):super().__init__(parent);self.items=[];self.setContentsMargins(0,2,0,2);self.setSpacing(8)
+    def __init__(self,parent=None):
+        super().__init__(parent);self.items=[];self.late=[];self.setContentsMargins(0,2,0,2);self.setSpacing(8)
+        self.timer=QTimer(self);self.timer.setSingleShot(True);self.timer.timeout.connect(self.write)
     def addItem(self,item):self.items.append(item)
     def count(self):return len(self.items)
     def itemAt(self,i):return self.items[i] if 0<=i<len(self.items) else None
@@ -156,14 +167,32 @@ class Flow(QLayout):
         size=QSize()
         for item in self.items:size=size.expandedTo(item.minimumSize())
         return QSize(min(size.width(),300),size.height()+4)   # A long button must not widen the page.
+    @staticmethod
+    def fold(item,width):
+        """(the button's words, its size) in a line this wide: words that are too long for it go on below, instead of being cut off."""
+        size=item.sizeHint();button=item.widget()
+        if not isinstance(button,QPushButton):return None,size
+        fm=button.fontMetrics();now=button.text().split('\n');frame=size.width()-max(map(fm.horizontalAdvance,now));lines=['']
+        for word in ' '.join(now).split(' '):
+            longer=(lines[-1]+' '+word) if lines[-1] else word
+            if lines[-1] and frame+fm.horizontalAdvance(longer)>width:lines.append(word)
+            else:lines[-1]=longer
+        return '\n'.join(lines),QSize(frame+max(map(fm.horizontalAdvance,lines)),size.height()+(len(lines)-len(now))*fm.lineSpacing())
+    def write(self):
+        """Put the line breaks in once the layout is done: new words in the middle of it would leave the card with old heights."""
+        late,self.late=self.late,[]
+        for button,old,words in late:
+            if isValid(button) and button.text()==old:button.setText(words)
     def place(self,rect,move):
         x,y,tall=rect.x(),rect.y()+2,0
         for item in self.items:
-            size=item.sizeHint()
+            words,size=self.fold(item,rect.width())
             if x>rect.x() and x+size.width()>rect.x()+rect.width():x,y,tall=rect.x(),y+tall+self.spacing(),0
             if move:
-                button=item.widget();item.setGeometry(QRect(x,y,min(size.width(),rect.width()),size.height()))
-                if not button.toolTip() and size.width()>rect.width():button.setToolTip(button.text())   # Its words are cut off here.
+                button=item.widget()
+                if words is not None and words!=button.text():self.late.append((button,button.text(),words));self.timer.start(0)
+                item.setGeometry(QRect(x,y,min(size.width(),rect.width()),size.height()))
+                if words is not None and not button.toolTip() and size.width()>rect.width():button.setToolTip(button.text())   # Its words are cut off here.
             x+=size.width()+self.spacing();tall=max(tall,size.height())
         return y+tall+2-rect.y()
 
@@ -390,6 +419,10 @@ QWidget#cardBody, QWidget#cardButtons {{ background: transparent; }}
 QFrame#card QLabel#sectionHeading {{ color: {c['heading']}; background: transparent; border: none; border-bottom: 1px solid {c['edge']}; border-radius: 0; padding: 13px 14px; margin: 0; }}
 QFrame#card QLabel#cardNote {{ color: {c['muted']}; }}
 QFrame#card QLineEdit, QFrame#card QComboBox, QFrame#card QSpinBox {{ background: {c['inset']}; border-radius: 8px; padding: 8px 10px; }}
+QFrame#card QPlainTextEdit, QFrame#card QListWidget {{ background: {c['inset']}; border: 1px solid {c['border']}; border-radius: 8px; }}
+QFrame#card QPlainTextEdit:focus, QFrame#card QListWidget:focus {{ border: 1px solid {c['focus']}; }}
+QListWidget#crewList::item {{ border-radius: 7px; padding: 4px 6px; }}
+QListWidget#crewList::item:selected {{ background: {c['selected']}; color: {c['title']}; }}
 QFrame#card QPushButton {{ border-radius: 8px; padding: 8px 15px; }}
 QFrame#card QPushButton[chip="true"] {{ background: {c['selected']}; border-radius: 13px; padding: 4px 11px; }}
 QFrame#card QPushButton[chip="true"]:hover {{ border: 1px solid {c['accent']}; }}
@@ -398,7 +431,7 @@ QToolButton#foldHead {{ background: {c['inset']}; color: {c['text']}; border: 1p
 QToolButton#foldHead:hover, QToolButton#foldHead:focus {{ border: 1px solid {c['focus']}; }}
 QLabel#foldBody {{ color: {c['muted']}; padding: 10px 14px; }}
 QSlider {{ background: transparent; min-height: 26px; }}
-QSlider::groove:horizontal {{ height: 6px; background: {c['field']}; border-radius: 3px; }}
+QSlider::groove:horizontal {{ height: 6px; background: {c['border']}; border-radius: 3px; }}
 QSlider::sub-page:horizontal {{ background: {c['focus']}; border-radius: 3px; }}
 QSlider::handle:horizontal {{ background: {c['knob']}; width: 18px; height: 18px; margin: -6px 0; border-radius: 9px; border: 1px solid {c['focus']}; }}
 QSlider::handle:horizontal:focus {{ border: 3px solid {c['accent']}; }}

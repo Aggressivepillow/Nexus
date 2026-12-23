@@ -133,9 +133,9 @@ What you can say or type:
 
 **Comms effect, Nexus's own voice and personality packs.** Settings > Character > **Personality pack** picks a whole co-pilot character at once: Nexus (warm, quick, British, the default), Wingman (clipped flight-lead brevity on a long-range radio), Chief (gruff ship engineer on a helmet mic), Ghost (calm, softly spoken ship intelligence), Rook (cheeky, laid-back fixer), Netrunner (wired-in cyberpunk hacker on a digital datalink) and Hikari (cheerful Japanese co-pilot who mixes in simple Japanese words such as hai and ganbatte). A pack sets the Personality and the Kokoro voice, and changes Nexus's short spoken lines (for example Wingman says "Copy." where Nexus says "On it."). Click **Hear this pack**, then Save settings. You can still change each setting afterwards; **Custom** keeps your own choices. Each pack's voice is a blend of Kokoro voices, so it does not sound like stock Kokoro: the default is "Nexus signature" (mostly Emma), with "Nexus soft" and "Nexus synthetic" as alternatives in Settings > Voice > Kokoro voice. If your voice was still the stock Emma default it moves to Nexus signature once. Settings > Voice > **Comms effect** makes Kokoro sound like it comes over the ship's comms. It is off by default since 0.9.7, and an earlier saved effect is switched off once on upgrade. While it is off, packs leave it off; when it is on, choosing a pack also picks that pack's style. The choices are Off, Helmet mic (light), Ship comms (with a short squelch click at the start and end of each reply), Long-range radio (heavy) or Datalink (digital and crunchy, used by Netrunner). The effect applies to Kokoro only, not Piper or the Windows voice. Tested in automated tests and with rendered samples; not yet tested in a live game session.
 
-**Traffic controller.** Marlow is a second crew member with their own voice, on by default. No wake word or setup is needed: start with "Control", "Tower", "ATC" or "traffic control", or just say something only a controller would be asked, such as "requesting landing", "requesting departure", "am I cleared to land?" or "which hangar is mine?". Everything else stays with Nexus, and "Nexus, am I cleared to land?" gets Nexus. A landing or departure call uses the game's own action, once, because you asked; it needs telemetry with Game Telemetry Actions on, and Nexus says so when the call can't be made or fails. Marlow never says you are cleared unless the hangar message appeared in the live game log, can't see the hangar number, and forgets a call after 10 minutes or once you land or take off. Hangar and impound messages are read in Marlow's voice. Free questions ("Tower, how do I land?") go to the local AI in Marlow's character, and sentences that claim a clearance are removed before you hear them. Settings > Character > **Your crew** has the switch, the voice and a sample; "turn off the traffic controller" works too. Piper and Windows voices have only one voice, so there the line starts with "Traffic control". Tested without the game, a microphone or a real model. Kokoro voices now pause at commas and between sentences; urgent warnings do not wait.
+**Traffic controller.** Marlow is a second crew member with their own voice, on by default. No wake word or setup is needed: start with "Control", "Tower", "ATC" or "traffic control", or just say something only a controller would be asked, such as "requesting landing", "requesting departure", "am I cleared to land?" or "which hangar is mine?". Everything else stays with Nexus, and "Nexus, am I cleared to land?" gets Nexus. A landing or departure call uses the game's own action, once, because you asked; it needs telemetry with Game Telemetry Actions on, and Nexus says so when the call can't be made or fails. Marlow never says you are cleared unless the hangar message appeared in the live game log, can't see the hangar number, and forgets a call after 10 minutes or once you land or take off. Hangar and impound messages are read in Marlow's voice. Free questions ("Tower, how do I land?") go to the local AI in Marlow's character, and sentences that claim a clearance are removed before you hear them. Settings > **Crew** has them in the list, with **On duty**, the voice and **Hear them**; "turn off the traffic controller" works too. Piper and Windows voices have only one voice, so there the line starts with "Traffic control". Tested without the game, a microphone or a real model. Kokoro voices now pause at commas and between sentences; urgent warnings do not wait.
 
-**Your crew.** Settings > Character > **Your crew** > **Add or change crew members** lets you add as many people as you like, each with a name, a voice and a job (engineer, gunner, navigator, quartermaster, medic, first officer, science officer, or one you write yourself), plus an attitude and a backstory. **Fill in an example** gives you someone to start from, and **Hear them** plays the voice. There is still no wake word, so a crew member answers only when you call them, by name or by job: "Mira, how are my shields?", "Engineer, status report", "How do I use this gun, Dax?". A short follow-up within 30 seconds ("and the shields?", "why?", "thanks") stays with whoever just spoke; everything else goes to your ship computer. If a name is also a ship, pause after it or say "hey" first. Two people can't share a name, and nobody speaks with the ship computer's voice. "Who's on my crew?" lists them. Ask a crew member for a ship action and it works exactly as if you had asked Nexus, including the "confirm action" step for anything that can't be undone. **Choose what they can do** opens eight switches: ship controls, live ship readings, ships and gear, trading and prices, missions and travel, fighting advice, lore and people, and your history. Everything is on until you switch it off. A member turns down what is off and says who to ask instead ("Trading isn't my department. Ask Bram or your ship computer."), and your local AI isn't given those records or readings when it answers as them. The ship computer can always do everything, and reminders and small talk always work. A switch only takes something away: it never skips a confirmation. If something is off, your AI is told to pass the question on, but it can still say something about it from its own general knowledge. Warnings always come from the ship computer. Marlow is on the list too: you can change the name, voice and story or take them off duty, but landing calls stay their job. Clearing personal memory deletes the crew. Tested without the game, a microphone or a real model.
+**Your crew.** Settings > **Crew** > **Add someone** lets you add as many people as you like, each with a name, a voice and a job (engineer, gunner, navigator, quartermaster, medic, first officer, science officer, or one you write yourself), plus an attitude and a backstory. **Fill in an example** gives you someone to start from, and **Hear them** plays the voice. There is still no wake word, so a crew member answers only when you call them, by name or by job: "Mira, how are my shields?", "Engineer, status report", "How do I use this gun, Dax?". A short follow-up within 30 seconds ("and the shields?", "why?", "thanks") stays with whoever just spoke; everything else goes to your ship computer. If a name is also a ship, pause after it or say "hey" first. Two people can't share a name, and nobody speaks with the ship computer's voice. "Who's on my crew?" lists them. Ask a crew member for a ship action and it works exactly as if you had asked Nexus, including the "confirm action" step for anything that can't be undone. **What they can do** has eight switches: ship controls, live ship readings, ships and gear, trading and prices, missions and travel, fighting advice, lore and people, and your history. Everything is on until you switch it off. A member turns down what is off and says who to ask instead ("Trading isn't my department. Ask Bram or your ship computer."), and your local AI isn't given those records or readings when it answers as them. The ship computer can always do everything, and reminders and small talk always work. A switch only takes something away: it never skips a confirmation. If something is off, your AI is told to pass the question on, but it can still say something about it from its own general knowledge. Warnings always come from the ship computer. Changes are kept when you press Save or Save settings, pick somebody else or leave the page; **Undo changes** goes back to what was saved. Marlow is on the list too: you can change the name, voice and story or take them off duty, but landing calls stay their job. Clearing personal memory deletes the crew. Tested without the game, a microphone or a real model.
 
 **Write your own character.** Settings > Character > **Write your own character** opens an editor for a name, an attitude (up to 240 characters) and a backstory (up to 800), plus a style for the quick replies such as "Noted." and the lines after a ship action. **Fill in an example** shows one to start from, and **Save and use** switches to it at once. Your local AI then answers under that name and in that attitude; ask "what's your story?" to hear the backstory. She also answers to the name ("Aurora, how's my fuel?"). If the name is also a ship, say "hey Aurora" or pause after it, so "Aurora MR cargo" is still a question about the ship. The voice, comms effect and recorded warnings don't change, and the character is told never to change facts, numbers or warnings. In Light performance everyday answers use the attitude and about the first 240 characters of the backstory, so ship and lore records still fit. One character is kept on this PC; clearing memory deletes it. How well it stays in character depends on your model. Tested in automated tests only, not yet with a live model or by voice.
 
@@ -287,11 +287,16 @@ a few more. Nexus shows it as `Understood as: where can I refuel near Crusader`,
 
 - **Follow-ups.** For two minutes after a question, "and what about the Taurus?", "and near Crusader?" or "and size 2?" repeats
   that question with the new ship, place or size. That needs no AI model. "Is there a hospital there too?" also works, with the model.
+  "How much is it?" and "where can I get one?" work for the ship you just asked about, and "and gold?" for the next trade good.
+- **Misheard names.** Speech recognition often breaks ship and place names (typing slips count too). "Where can I refuel near crew sader" is read as
+  Crusader when the sound fits one known name, and the chat shows `Took "..." as: ...`. Common words are left alone.
 - **What it can't do.** It only picks questions. It never sends a game action, saves a deal or changes a setting, and it only uses
   names and numbers you said. If the model isn't sure, your question is answered the way it was before.
 - **Always listening.** Without the name "Nexus", a sentence such as "my hull is chewed up, who can patch my ship up?" reaches the model only
   when it asks for something and mentions flying (a ship, a place, fuel, cargo and so on). If the model doesn't take it for one of
   Nexus's questions, Nexus stays silent. Start with "Nexus, ..." for anything it lets pass.
+  Talk that is clearly for somebody else ("are you in the Gladius?", "what do you want for dinner?") is ignored, and the voice
+  line says so. Some room talk will still get through, and now and then it may ignore a question that was for Nexus.
 - **Speed.** Warnings, callouts, commands and the fixed wordings never wait for it. A question in a new wording takes one
   extra short model call, and so do some ordinary questions.
 - **Privacy.** The last question and the start of its answer stay in memory only. Private mode keeps none.
@@ -299,8 +304,9 @@ a few more. Nexus shows it as `Understood as: where can I refuel near Crusader`,
 
 ## Check answers
 
-**Diagnostics > Check answers** asks Nexus 50 common questions with known good answers (starter ships, ship facts, prices,
-best parts, missions or trade, refuel and clinic stops, shops, organizations, events, base building, lore, how things work, staying hidden).
+**Diagnostics > Check answers** asks Nexus 76 common questions with known good answers (starter ships, ship facts, prices,
+best parts, missions or trade, refuel and clinic stops, shops, organizations, events, base building, lore, how things work, staying hidden,
+ships by maker and budget, planets and moons, where to mine, your money log and crew).
 
 1. **Records and routing, no AI model.** Every wording, typed and spoken, must be acted on, reach the same place, and hand
    the model records that hold the right answer. Takes under a minute.
@@ -993,15 +999,22 @@ Since 0.9.12 Nexus gives short dogfighting tips while telemetry is connected, fo
 default. Turn it off with Operations > **Combat coach**, or say "combat coach off" and "combat coach on". It is separate from
 **Combat watch**, which calls out danger: either works without the other, and danger callouts always go first.
 
-- **During a fight**, at most one tip every 20 seconds, picked from your own ship: too slow under fire, decoupled and being hit,
-  boost running dry, a missile warning, shields and hull both low. When nothing is hitting you, it suggests a basic: match their
-  vector, strafe, avoid jousting, get closer. A term is explained the first time, then you get a short reminder.
-- **After a fight**, one line if your shields ran out or your hull took damage.
-- **When you ask**: "how do I match their vector?", "what is jousting?", "how do I dodge missiles?", "give me combat tips", or
-  `/dogfight` with vector, jousting, strafe, decoupled, range, boost, missiles, power, shields, escape or esp.
+- **During a fight**, it picks a tip from your own ship. Tips that can save the ship come first and may follow another tip after 8
+  seconds: being shot at in NAV (shields, weapons and flares are off there), shields switched off, a missile warning (flare, or
+  chaff when the flares are gone), and shields at 25 percent or less. Other tips are at least 20 seconds apart: weapons switched
+  off, nearly standing still, decoupled, boost running dry.
+- **When nothing is hitting you**, it suggests a basic, at most two in one fight: match their vector, strafe, aim at the pip, avoid
+  jousting, get closer. A term is explained the first time, then you get a short reminder, and reminders become rarer.
+- **After a fight, or after you die in one**, one line about what to do differently: leave sooner, use flares, don't switch to NAV
+  under fire, keep moving. After a clean fight it may say so, at most once every 10 minutes.
+- **"What does that mean?"** or "how do I do that?" within 45 seconds of a tip explains that tip.
+- **When you ask**: "how do I match their vector?", "how do I aim?", "how do I fight two ships?", "someone's on my tail, what do I
+  do?", "how do I dodge missiles?", "give me combat tips", or `/dogfight` with vector, jousting, strafe, decoupled, range, boost,
+  missiles, power, shields, escape, esp, nav, aim, many or chased. Keys it names are the usual ones; yours may differ.
 
-The game's telemetry has no enemies, so the coach cannot tell you where a target is or how it moves. The advice follows community
-guides for Alpha 4.6 to 4.10 and CIG's SDK 5.0.4 notes. It has only been tested with made-up telemetry, not in a real fight.
+The game's telemetry has no enemies, so the coach cannot tell you where a target is or how it moves. The advice follows CIG's
+Master Modes guide, its SDK 5.0.4 notes and community guides for Alpha 4.6 to 4.10 (listed in `combat_coach.py`). It has only been
+tested with made-up telemetry, not in a real fight.
 
 ### How to fight one ship
 
@@ -1015,6 +1028,8 @@ a Mantis, what do I do?" or "how do I escape a Buccaneer?", by voice or typed, o
 - It uses what your own ship can do against that enemy: EMP, missiles, blocking their jump, and turrets if someone sits in them.
 - When you're flying it, your ship's state counts too: damage lowers the odds, and Nexus first tells you about a weak hull or
   shields, weapons or shields that are switched off, or being in NAV.
+- Asked aloud in the middle of a fight ("I'm fighting a Mantis, what do I do?"), the answer is a few short sentences without the
+  comparison: what to do now, and when to leave. Typed, you get the full answer.
 - "Cutlass" alone means the Cutlass Black, and Nexus says which version it used.
 
 The numbers are for factory equipment, so another pilot's ship can differ. The odds are a rough guide from guns, shields and hull.
@@ -1234,6 +1249,19 @@ Nexus counts the items each shop is reported to sell and names the shop with the
 price range. The shops come from the UEX community price reports inside the downloaded item records, so a shop nobody reported
 is missing, and the reply gives the patch and date of the reports. Nexus does not know which shop is closest to you: name a
 place or system instead. Tested on real Alpha 4.10.3 records, not at the shops themselves.
+
+## Places, mining spots, ships by budget and armor
+
+These are answered from the downloaded records without the AI model:
+
+- **What planets are in Stanton?**, **what moons does Hurston have?**, **what stations are in Pyro?**
+- **Where can I mine Quantanium?**, **where can I find Hadanite?**, **what can I mine on Daymar?** The lists cover planets and
+  moons, not asteroid fields. **What is the most valuable ore?** needs saved commodity prices.
+- **Where is Cubby Blast?** names the places that shop is reported at. Nexus has no distances between places and says so.
+- **What does Drake make?**, **what ship can I buy with 2 million aUEC?**, **most expensive ship**, **smallest ship with a bed**.
+- **What's the best armor?**, **what's the damage of the P4-AR?**, **how much is a size 3 shield?**
+
+Tested on real Alpha 4.10.3 records, not in play on 5.0.
 
 ## Organizations
 

@@ -110,6 +110,15 @@ class FightAskTests(unittest.TestCase):
         # Another ship than the one being flown is judged on its record alone.
         self.assertNotIn('40 percent',say('how do I fight a Mantis in my Gladius',hull_pct=40.0))
 
+    def test_short_answer_in_the_middle_of_a_fight(self):
+        ask=lambda foe='Gladius',**state:self.ask(f"I'm fighting a {foe}, what do I do?",{**LIVE,**state},spoken=True)
+        for name in [s['name'] for s in SHIPS if s['name'] not in ('Storm','Blank')]:
+            for state in ({},{'hull_pct':30.0},{'master_mode':'VEHICLE_MASTER_MODE_NAVIGATION'}):
+                said=ask(name,**state);self.assertLessEqual(len(said.split()),75,said);self.assertNotIn('None',said)
+        self.assertIn('25 percent',ask());self.assertNotIn('straight trade',ask());self.assertTrue(ask(shield_pct=10.0).startswith("You're too damaged"))
+        self.assertIn('Keep running',ask(master_mode='VEHICLE_MASTER_MODE_NAVIGATION',shield_pct=0.0));self.assertTrue(ask('Hammerhead').startswith("Don't fight the Hammerhead alone"))
+        self.assertIn('- Where to be:',self.ask("I'm fighting a Gladius, what do I do?",LIVE))   # typed: the full answer
+
     def test_special_gear_only_when_fitted(self):
         self.assertIn('EMP',self.ask('how do I fight a Sabre Raven',spoken=True));self.assertIn('block your jump',self.ask('how do I escape a Mantis',spoken=True))
         black=next(s for s in SHIPS if s['name']=='Cutlass Black');self.assertFalse(carries(black,'QuantumInterdictionGenerator'));self.assertNotIn('block your jump',self.ask('how do I fight a Cutlass Black'))

@@ -37,6 +37,7 @@ KINDS=tuple((re.compile(p),label,cats,test) for p,label,cats,test in (
     (r"(?:ship )?power ?plants?",'power plants',('PowerPlant',),None),(r"(?:quantum|qt) drives?",'quantum drives',('QuantumDrive',),None),
     (r"(?:ship )?(?:components?|parts)",'ship components',('Shield','Cooler','PowerPlant','QuantumDrive','Radar'),None),
     (r"(?:ship )?radars?",'radars',('Radar',),None),(r"jump drives?",'jump drives',('JumpDrive',),None),
+    (r"(?:hand ?held )?tractor beams?(?: attachments?)?",'tractor beams',('TractorBeam','WeaponPersonal','WeaponAttachment','SalvageHead'),lambda r:'tractor beam' in str(r.get('name')).casefold() and 'battery' not in str(r.get('name')).casefold()),
     (r"mining (?:lasers?|heads?)",'mining lasers',('WeaponMining',),None),(r"mining modules?",'mining modules',('MiningModifier',),None),
     (r"mining gadgets?",'mining gadgets',('Gadget',),None),(r"salvage heads?",'salvage heads',('SalvageHead',),None),
     (r"(?:gun |weapon )?(?:attachments?|scopes?|sights?|suppressors?|silencers?)",'weapon attachments',('WeaponAttachment',),_sub('IronSight','Barrel','BottomAttachment')),
