@@ -117,6 +117,12 @@ def route_question(kb, question, profile, speaker=None):
     from .gameplay import command
     q=question.lower().strip(); cmd=None
     if len(q)>2000 or '|' in q or '\n' in q: return None
+    from .ship_ask import reply as ship_list   # "what does Drake make", "what ship can I buy with 1 million aUEC"
+    listed=ship_list(kb,question)
+    if listed is not None:return denied(speaker,'gear') or listed
+    from .part_pick import price_reply   # "how much is a size 3 shield"
+    priced=price_reply(kb,question)
+    if priced is not None:return denied(speaker,'gear') or priced
     from .item_value import reply as item_value   # owner request 2026-12-20: casual "can I sell this?" / "what's it worth?"
     value=item_value(kb,question)
     if value is not None:return denied(speaker,'trade') or value
@@ -126,6 +132,13 @@ def route_question(kb, question, profile, speaker=None):
     from .org_ask import reply as org_reply   # player organizations, guild halls and the factions of a system
     org=org_reply(kb,question)
     if org is not None:return denied(speaker,'lore') or org
+    from .place_ask import reply as place_reply   # "what moons does Hurston have", "where can I mine Quantanium", "where is Cubby Blast"
+    placed=place_reply(kb,question)
+    if placed is not None:return denied(speaker,'travel') or placed
+    from .armor_ask import reply as armor_reply   # "best heavy armor"
+    from .gun_ask import named_reply as gun_numbers   # "what's the damage of the P4-AR"
+    worn=armor_reply(kb,question) or gun_numbers(kb,question)
+    if worn is not None:return denied(speaker,'gear') or worn
     from .part_pick import reply as best_part   # "best size 3 shield", "best quantum drive for my Cutlass Black"
     part=best_part(kb,question,profile)
     if part is not None:return denied(speaker,'gear') or part

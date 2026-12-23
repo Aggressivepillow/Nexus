@@ -49,7 +49,7 @@ RESERVED=frozenset(('nexus','copilot','co-pilot','computer','control','controlle
 LOOSE=(r"(?=(?:what|which|where|when|why|how|who|whose|can|could|should|would|do|does|am|are|tell|give|show|turn|switch|set|open|close|raise|lower|lock|unlock|start|stop|check|plan|find|"
        r"compare|recommend|explain|describe|remind|request|put|retract|extend|deploy|fire|target|scan|spool|report|power|thanks|thank|say|repeat|introduce)(?:'?s|'?re)?\b)")
 STILL=re.compile(r"(?:and|but|also|what about|how about|why|how so|how come|which one|are you sure|is that|yes|yeah|yep|no|nope|confirm action|cancel action)\b",re.I)
-ROSTER=re.compile(r"(?:nexus[, ]+)?(?:who(?:'s| is| are|'re) (?:on|in|part of) (?:the|my|our) crew|(?:list|name) (?:the|my|our) crew(?: members)?|crew roll ?call|who do i have on (?:board|the crew))")
+ROSTER=re.compile(r"(?:nexus[, ]+)?(?:who(?:'s| is| are|'re) (?:on|in|part of) (?:the|my|our) crew|(?:list|name) (?:the|my|our) crew(?: members)?|crew roll ?call|who do i have on (?:board|(?:the|my) crew)|who(?:'s| is) (?:on (?:duty|board)|aboard)|who are my crew(?: members)?|introduce (?:the|my|our|your) crew)")
 MARK='\x1f'
 
 

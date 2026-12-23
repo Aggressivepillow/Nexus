@@ -64,12 +64,15 @@ NAMES={'today':'Today','yesterday':'Yesterday','week':'In the last 7 days','mont
 ASKS=(('log',re.compile(r"(?:(?:show|read|open|check|give)(?: me)? |what(?:'s| is) in )?(?:my |the )?money log")),
       ('spent',re.compile(r"what (?:did|have) i (?:spend|spent)(?: (?:my |any |all my )?money)?(?: on)?|where (?:did|has|is) (?:all )?my money (?:go|gone|going)")),
       ('spent',re.compile(r"how much (?:money |auec )?(?:did|have) i (?:spend|spent|pay|paid)(?: (?:on|for) (?P<topic>.{2,60}))?")),
+      ('log',re.compile(r"(?:did i (?:make|turn) (?:a |any )?profit|(?:what(?:'s| is| was) )?my (?:net )?(?:profit|earnings and spending)|am i (?:making|up|losing) (?:a )?(?:profit|money|or down)|have i made (?:a )?profit)")),
+      ('spent',re.compile(r"how much (?:money |auec )?(?:did|have) i (?:lose|lost)")),
+      ('earned',re.compile(r"what (?:did|have) i (?:earn|earned|make|made)")),
       ('earned',re.compile(r"where (?:did|does|has) (?:all )?my money (?:come|came) from")),
       ('earned',re.compile(r"how much (?:money |auec )?(?:did|have) i (?:make|made|earn|earned|get|got)(?: (?:(?:from|for|on|off|with|by|out of)(?: selling| doing)?|selling|doing) (?P<topic>.{2,60}))?")),
       ('sold',re.compile(r"what (?:did|have) i (?:sell|sold)")),('sold',re.compile(r"how much (?:did|have) i (?:sell|sold) (?P<topic>.{2,60}?)(?: for)?")),
       ('bought',re.compile(r"what (?:did|have) i (?:buy|bought)")),
-      ('last-in',re.compile(r"what(?:'s| is| was) my last (?:sale|payout|payment in)|what did i last sell")),
-      ('last-out',re.compile(r"what(?:'s| is| was) my last purchase|what did i last (?:buy|spend(?: money)?(?: on)?)")),
+      ('last-in',re.compile(r"what(?:'s| is| was) my last (?:sale|payout|payment in)|what did i (?:last sell|sell last)")),
+      ('last-out',re.compile(r"what(?:'s| is| was) my last purchase|what did i buy last|what did i last (?:buy|spend(?: money)?(?: on)?)")),
       ('last',re.compile(r"what(?:'s| is| was) my last (?:transaction|payment|wallet change)")))
 WANTED={'log':lambda e:True,'spent':lambda e:e['amount']<0,'earned':lambda e:e['amount']>0,'sold':lambda e:e['kind']=='sold','bought':lambda e:e['kind']=='bought',
         'last':lambda e:True,'last-in':lambda e:e['amount']>0,'last-out':lambda e:e['amount']<0}
@@ -104,6 +107,8 @@ def said(text):
             value=amount_of(m)
             if value is None:return None
         what=tidy(re.sub(r'^(?:an? |the |my |some )','',m['what'],flags=re.I),MAX_WHAT)
+        # "sold 32 SCU of titanium at Area18 for 200k": the place comes before the amount.
+        if kind in ('sold','bought') and not found.get('place') and (spot:=re.fullmatch(r"(.{2,}?) at ([\w][\w .'\-]{1,40})",what)):what,found['place']=spot[1],spot[2]
         if found.get('each'):
             count=_QUANTITY.match(what)['count']
             if not count:return None                       # "for 2k each" without how many
