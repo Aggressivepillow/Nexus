@@ -9,16 +9,17 @@ conversations. [`CLAUDE.md`](../CLAUDE.md) holds the rules; this file holds the 
   On a wide window (`window_placement.is_wide`) `Window.arrange` puts the chat beside the live displays, the Diagnostics and Knowledge buttons beside their results and the window buttons on the banner line; narrower windows look as before. CIG's Fankit and Fandom FAQ asks for its
   notice on fan sites and pages, so it stays in the README (the GitHub page) and the installer notice, not in the app. Looked at with pictures in a Linux container only; not seen on the owner's screen or at Windows display scaling.
   Player note for the next version: "On a wide screen the chat now sits beside the live displays, and there is less small print."
-- **More ship totals from the stats file (2026-12-23, branch claude/stats-totals, no version bump; follows PR #146).** The add-on now states fire rate, charged and beam guns and sustained damage by the same rules as the Wiki's own tool, and
+- **0.9.31** has PR #148 (more ship gun totals from a stats file). A stats file loaded in 0.9.30 has to be loaded once more. Not tried on Windows by hand or with the owner's own database.
+- **More ship totals from the stats file (2026-12-23, branch claude/stats-totals, PR #148, in 0.9.31; follows PR #146).** The add-on now states fire rate, charged and beam guns and sustained damage by the same rules as the Wiki's own tool, and
   `stats_file.armament` adds a ship's gun totals up from the older record's lists of guns (pilot, turrets the pilot can fire, crewed turrets). On a test copy of the Wiki 4.10.3 records with the real file: pilot damage for 221 of 245 ships (was 165),
   turret damage for 73 of 98 (was 50), missiles unchanged at 193 of 203. Fixed: 0.9.30 carried the older damage figures inside a ship's `turrets` list into the new version's record; no answer reads them. Loading a file again replaces those records.
   Twenty guns state two fire rates in the files; the Wiki's choice is used and best-gun answers say "fire rate not verified". Not tried: on the owner's PC with their own database, or against real damage in the game.
-- **0.9.30** has PR #146 (load ship and part stats from a file). Not tried on Windows by hand or with the owner's own database.
+- **0.9.30** (PR #147, Windows build 51418509557, published as `v0.9.30` on 2026-12-23) has PR #146 (load ship and part stats from a file). Not tried on Windows by hand or with the owner's own database.
 - **Stats file import (owner request 2026-12-23, branch claude/stats-file, PR #146, in 0.9.30).** `stats_file.py` and Knowledge > Load ship and part stats from a file. The file comes from a separate add-on on
   the owner's PC, which is not in this repository; Nexus only reads its result. Tried with a real file against a test copy of the Wiki 4.10.3 records: 817 ships and parts loaded in about 3 s. Of the ships with recorded totals, pilot damage could be
   carried over for 165 of 245, turret damage for 50 of 98 and missile damage for 193 of 203; the rest are left out and rankings by guns skip them. Hull health is not in the file, so answers give the older figure and name its version.
   Not tried: the button on the owner's PC with their own database. When the Wiki has the same patch, its records are used instead and loading a file says so.
-- **0.9.29** (PR #145, Windows build 51414577598) has PRs #142 (the local AI stays loaded while playing), #144 (one combined StarStrings text pack with stats and recipes) and a last correction to the answers (PR #141). Not tried on Windows by hand or beside the game.
+- **0.9.29** (PR #145, Windows build 51414577598, published as `v0.9.29`) has PRs #142 (the local AI stays loaded while playing), #144 (one combined StarStrings text pack with stats and recipes) and a last correction to the answers (PR #141). Not tried on Windows by hand or beside the game.
 - **Combined text pack (2026-12-23, branch claude/text-pack-stats, PR #144, in 0.9.29).** The owner asked for one default pack with the most info, StarStrings and Smart Citizen combined. Smart Citizen is a separate
   program without a command line, so Nexus adds the same kind of facts itself: `text_stats.py` writes stats, recipes, material uses and missing part labels from the saved records into StarStrings while installing. Switch in Diagnostics, on by default. The patch-day helper now
   refreshes knowledge before the pack. On the real 5.0 pack with Wiki 4.10.3 records: 1,107 descriptions, 914 recipes, 53 materials, 57 labels, about 1 s. Figures stay 4.10.3 until newer records are saved. Smart Citizen's other changes (such as its own mission text) are not copied. Not seen in the game.
@@ -706,3 +707,5 @@ with `GGML_VK_VISIBLE_DEVICES`. Settings > Hardware has the "AI on its own GPU" 
 | 144 | One combined StarStrings text pack: stats, crafting recipes, part labels |
 | 145 | 0.9.29 release |
 | 146 | Ship and part stats from a file |
+| 147 | 0.9.30 release |
+| 148 | More ship gun totals from a stats file |
