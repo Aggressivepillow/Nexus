@@ -12,6 +12,8 @@ from .core import DATA, Knowledge, Ollama, answer, NoRedirect
 from .intelligence import preferences, clear_preferences, PERSONAS, ai_own_gpu
 from .awareness import LogMonitor, discover_logs, NoticeGate, process_status
 from .neural import model_for_persona
+from .early_transcript import EarlyTranscript, certain
+from .voice_endpoint import FRAME, RATE
 from .voice import Recorder, Transcriber, devices, speech_command, speech_request, MAX_SECONDS, wake_command, wake_request
 from .settings import load, save, update, problem
 from .hotkey import GlobalKey,STOP_ID
@@ -175,7 +177,7 @@ class Window(QWidget):
                 from .intelligence import apply_own_gpu_default
                 apply_own_gpu_default(self.kb);settings['ai_gpu_default_applied']=True;update(self.settings_path,ai_gpu_default_applied=True)
             except (OSError,ValueError,sqlite3.Error):pass
-        self.recorder = Recorder(); self.transcriber = Transcriber(); self.voice_worker = None
+        self.recorder = Recorder(); self.transcriber = Transcriber(); self.early=EarlyTranscript(); self.voice_worker = None
         self.training_reference=None
         from .wake_training import Trials
         self.wake_trials=Trials();self.wake_trial=None
@@ -196,7 +198,7 @@ class Window(QWidget):
         self.stop_timer=QTimer(self);self.stop_timer.setInterval(100);self.stop_timer.timeout.connect(self.stop_tick)
         self.stream_token=0;self.stream_sentences=None;self.stream_speaking=False;self.stream_filler=False;self.stream_who=None;self.live_token=-1  # live (typed draft) tokens are negative, speech tokens are not
         self.speech_feed=SpeechFeed(self);self.speech_feed.text.connect(self.stream_text)
-        self.endpoint_timer=QTimer(self);self.endpoint_timer.setInterval(100);self.endpoint_timer.timeout.connect(self.check_endpoint)
+        self.endpoint_timer=QTimer(self);self.endpoint_timer.setInterval(30);self.endpoint_timer.timeout.connect(self.check_endpoint)
         self.wake=QProcess(self); self.wake.started.connect(self.send_wake); self.wake.finished.connect(self.wake_finished); self.wake.errorOccurred.connect(self.wake_error); self.wake_payload=b''; self.wake_armed=False
         self.timer = QTimer(self); self.timer.setSingleShot(True); self.timer.timeout.connect(self.finish_recording)
         self.hold_timer=QTimer(self); self.hold_timer.setInterval(40); self.hold_timer.timeout.connect(self.check_global_hold)
@@ -2047,7 +2049,7 @@ class Window(QWidget):
                 for b in boxes:b.setChecked(True)
             finally:self.copilot_enabling=False
             self.copilot_timer.start();self.copilot_tick()
-            self.warm_voice();self.warm_model()
+            self.warm_voice();self.warm_listening();self.warm_model()
             missing=[] if self.whisper_path.text().strip() else ['select a Whisper model folder in Settings > Listening for voice commands']
             if self.tray is None:missing.append('the system tray is unavailable, so only typed questions work')
             self.output.appendPlainText('Co-pilot mode on. Try: "status report", "how is my fuel", "where am I", "turn on the lights", '
@@ -3823,7 +3825,7 @@ class Window(QWidget):
         """The microphone is recording something the player said (an always-listening wait does not count)."""
         return self.recorder.stream is not None and not self.open_listening_only()
     def cancel_open_listen(self):
-        self.open_capture=False;self.open_heard=False;self.endpoint_timer.stop()
+        self.open_capture=False;self.open_heard=False;self.endpoint_timer.stop();self.early.cancel()
         if self.recorder.stream is not None:
             self.timer.stop()
             try:self.recorder.stop()
@@ -4083,6 +4085,20 @@ class Window(QWidget):
             device=self.mic.currentData();self.recorder.start(device);self.recording_device=device;self.timer.start(MAX_SECONDS*1000)
             self.voice_status.setText('RECORDING — release button or Ctrl+Enter to stop (30s maximum).')
         except Exception as exc:self.voice_status.setText('Microphone unavailable: '+type(exc).__name__)
+    def listening_settings(self):
+        """((Whisper folder, threads, words to expect), True when the session's word list asks for a review)."""
+        from .voice_vocabulary import BASE
+        terms=((self.character['name'],) if self.character and self.pack.currentData()=='own' else ())+tuple(self.voice_terms)+BASE if self.voice_hints.isChecked() else ()
+        threads=2 if preferences(self.kb).get('workload')=='gameplay' else 4
+        return (self.whisper_path.text().strip(),threads,(*self.everyday.words,*terms)),bool(terms)      # the player's own words help every time; only the session list asks for a review
+    def start_early(self,endpointer):
+        """The player may be done: recognize what was said so far while the pause runs on (early_transcript)."""
+        if not self.early.due(endpointer) or self.voice_adaptive.isChecked():return      # mic gain is worked out from the whole recording
+        key,_=self.listening_settings();start=endpointer.speech_start_frame if self.open_capture else None
+        def snapshot():
+            from .open_mic import trimmed
+            return trimmed(bytes(self.recorder.audio),start)
+        self.early.start(endpointer,snapshot,lambda pcm:self.transcriber.transcribe_review(pcm,key[0],cpu_threads=key[1],vocabulary=key[2]),key)
     def finish_recording(self):
         self.hold_timer.stop();self.talk_source=None
         if self.recorder.stream is None:return
@@ -4090,7 +4106,7 @@ class Window(QWidget):
         open_mic=self.open_capture;self.open_capture=False;open_endpointer=self.recorder.endpointer
         if self.voice_trace is not None:
             endpointer=self.recorder.endpointer
-            self.voice_trace.mark('speech_end')
+            self.voice_trace.mark('speech_end',endpointer.quiet_run*FRAME/RATE if endpointer is not None and endpointer.done else 0);self.voice_trace.mark('listened')
             if endpointer is not None and endpointer.reason=='no speech':self.voice_trace.note('No speech heard after the wake word.')
         reference=self.training_reference;self.training_reference=None
         noise=self.noise_capture;self.noise_capture=False
@@ -4119,17 +4135,14 @@ class Window(QWidget):
             from .open_mic import trimmed
             pcm=trimmed(pcm,open_endpointer.speech_start_frame)
             self.background_capture=True;self.background_origin='wake';self.open_heard=True
-        self.voice_status.setText('Transcribing locally…'); path=self.whisper_path.text().strip()
-        threads=2 if preferences(self.kb).get('workload')=='gameplay' else 4
-        self.transcription_generation=self.transcript_gate.generation
-        from .voice_vocabulary import BASE
-        terms=((self.character['name'],) if self.character and self.pack.currentData()=='own' else ())+tuple(self.voice_terms)+BASE if self.voice_hints.isChecked() else ()
-        self.transcription_hints=bool(terms);terms=(*self.everyday.words,*terms)      # the player's own words help every time; only the session list asks for a review
+        self.voice_status.setText('Transcribing locally…');self.transcription_generation=self.transcript_gate.generation
+        key,self.transcription_hints=self.listening_settings();path,threads,terms=key
         self.transcription_rules=tuple(self.voice_rules) if self.voice_corrections.isChecked() else ()
         self.transcription_learning=self.voice_learning.isChecked() and not self.private_conversation.isChecked() and preferences(self.kb).get('private')!='on'
         baseline=self.noise_reference if self.recording_device==self.noise_device else None
         self.transcription_adaptive=self.voice_adaptive.isChecked()
         adaptive=self.transcription_adaptive
+        early=self.early.take(open_endpointer,key) if reference is None and not adaptive else None
         if reference is not None:
             from .voice_training import evaluate_trial
             self.training_result.setPlainText('Scoring locally…')
@@ -4137,6 +4150,8 @@ class Window(QWidget):
             self.voice_worker.done.connect(self.show_training_result)
         else:
             def work():
+                done=certain(early.result()) if early is not None else None      # mostly finished during the pause
+                if done is not None:return done
                 if adaptive and pcm:
                     from .voice_sensitivity import prepare
                     adjusted,_,_=prepare(pcm,baseline)
@@ -4606,6 +4621,15 @@ class Window(QWidget):
         try:
             if self.kokoro_enabled.isChecked() and self.kokoro_playback() is not None:self.kokoro.warm()
         except Exception as exc:self.voice_status.setText('Kokoro voice unavailable: '+type(exc).__name__)
+    def warm_listening(self):
+        """Co-pilot start: load Whisper in the background so the first command does not wait for it."""
+        path,threads,_=self.listening_settings()[0]
+        if not path:return
+        def load():
+            try:self.transcriber.warm(path,cpu_threads=threads)
+            except Exception:pass   # a missing or broken model folder: the first command reports it
+        import threading
+        threading.Thread(target=load,daemon=True,name='whisper-warm').start()
     def watch_ollama(self):
         """Launch: check now and then whether the local AI answers, and say so when it does not."""
         from .ollama_watch import Watch
@@ -4641,11 +4665,15 @@ class Window(QWidget):
         if not ai_own_gpu(profile) or profile.get('performance')=='offline' or not model:return
         import threading
         from .core import DEDICATED_KEEP_ALIVE
+        words=self.understand.isChecked()
         def load():
             try:
                 from .model_diagnostics import lifecycle
                 ctx=Ollama(model,profile.get('performance','light')).configured(profile).performance[0]
                 lifecycle(model,True,keep_alive=DEDICATED_KEEP_ALIVE,num_ctx=ctx or None)
+                if words:
+                    from .understand import warm
+                    warm(Ollama(model,profile.get('performance','light')),profile)
             except Exception:pass   # Ollama not running or model missing: the first answer reports it
         threading.Thread(target=load,daemon=True,name='model-warm').start()
     def download_kokoro(self):
@@ -4674,6 +4702,7 @@ class Window(QWidget):
         if self.open_capture and endpointer.started and self.voice_trace is None:
             from .voice_latency import Trace
             self.voice_trace=Trace('open mic');self.voice_status.setText('Hearing you…')
+        self.start_early(endpointer)
         from .open_mic import speech_too_long
         if endpointer.done or (self.open_capture and speech_too_long(endpointer,self.everyday.longest.value()*1000)):self.endpoint_timer.stop();self.finish_recording()
     def finish_voice_trace(self):

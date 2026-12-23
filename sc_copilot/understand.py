@@ -368,6 +368,16 @@ def resolve(provider,kb,text,profile,previous='',reply='',available=None,only=No
     return (question,False) if settled(kb,question,profile) or not fixed(question) else None
 
 
+def warm(provider,profile):
+    """Let Ollama read the long fixed part of the prompt ahead of the first question. It keeps it, so later ones only add the words said."""
+    from copy import copy
+    from .core import DEDICATED_KEEP_ALIVE,available_memory_bytes
+    if not allowed(provider,profile,available_memory_bytes()):return
+    asker=copy(provider.configured(profile))
+    if asker.performance[0]<4096:return
+    asker.performance=(asker.performance[0],1,DEDICATED_KEEP_ALIVE);asker.chat(messages('hello'))
+
+
 def pick(provider,kb,text,previous='',reply='',*,keep=False,only=None):
     """What to answer instead of text, or None to answer it as it is. Runs on a worker thread; never raises on bad output."""
     if not usable(text):return None

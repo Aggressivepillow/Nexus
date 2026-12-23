@@ -26,6 +26,7 @@ class Endpointer:
         self.min_speech_frames=max(1,min_speech_ms*RATE//1000//FRAME)
         self.pending=bytearray();self.frames=0;self.floor=min(MAX_FLOOR,max(0.0,floor)) if isinstance(floor,(int,float)) else None   # floor: background learned by the previous quiet cycle
         self.loud_run=0;self.quiet_run=0;self.speech_frames=0;self.started=False
+        self.quiet_levels=[]                      # loudness of each frame of the current pause (early_transcript)
         self.done=False;self.reason=None;self.speech_end_frame=None;self.speech_start_frame=None
 
     def threshold(self):
@@ -47,7 +48,7 @@ class Endpointer:
             self.floor=min(level,MAX_FLOOR) if self.floor is None else min(self.floor,level)
         loud=level>=self.threshold()
         if loud:
-            self.loud_run+=1;self.quiet_run=0
+            self.loud_run+=1;self.quiet_run=0;self.quiet_levels=[]
             if self.loud_run>=START_FRAMES and not self.started:self.started=True;self.speech_start_frame=self.frames-START_FRAMES+1
             if self.started:self.speech_frames+=1
         else:
@@ -56,7 +57,7 @@ class Endpointer:
                 # Slowly follow background noise while nobody is speaking.
                 self.floor=min(MAX_FLOOR,self.floor*0.95+level*0.05)
             if self.started:
-                self.quiet_run+=1
+                self.quiet_levels.append(level);self.quiet_run+=1
                 if self.quiet_run>=self.silence_frames and self.speech_frames>=self.min_speech_frames:
                     self.done=True;self.reason='speech ended';self.speech_end_frame=self.frames-self.quiet_run
         if not self.started and self.frames>=self.no_speech_frames:

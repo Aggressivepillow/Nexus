@@ -16,6 +16,7 @@ NOTES={
               'Ask "look at my screenshot" and I read the newest one you took, once a picture model is set up under Settings > Local AI.',
               'If you want, sign in with your ChatGPT plan under Settings > Local AI, and it answers open questions. Off until you sign in.'),
     '0.9.23':('I can speak with a voice made from your own recording, under Settings > Voice > Your own voices.',),
+    '0.9.24':('I answer sooner after you stop talking, and the first command after launch no longer waits for speech recognition to load.',),
 }
 MAX_VERSIONS=3
 
