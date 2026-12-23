@@ -70,3 +70,11 @@ def parse(raw):
 def serialize(rect):
     if not valid_rect(rect):raise ValueError('Invalid window rectangle.')
     return ','.join(str(v) for v in rect)
+
+
+WIDE_FROM=1900   # points across: a 3440 x 1440 screen is still wide at 150% display scaling
+
+
+def is_wide(width,height):
+    """A window wide enough, and low enough for its width, that things belong side by side."""
+    return width>=WIDE_FROM and width>=2*height

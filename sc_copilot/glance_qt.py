@@ -73,13 +73,13 @@ class GlanceStrip(QFrame):
     def __init__(self,parent=None):
         super().__init__(parent)
         outer=QVBoxLayout(self);outer.setContentsMargins(0,4,0,4);outer.setSpacing(6)
-        banner=QHBoxLayout();outer.addLayout(banner)
+        banner=QHBoxLayout();outer.addLayout(banner);self.banner=banner
         self.badge=QLabel('');self.badge.setMinimumWidth(130);self.badge.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.headline=QLabel('');self.headline.setWordWrap(True)
         self.badge.setSizePolicy(QSizePolicy.Policy.Fixed,QSizePolicy.Policy.Preferred)
         self.headline.setSizePolicy(QSizePolicy.Policy.Ignored,QSizePolicy.Policy.Preferred)
         banner.addWidget(self.badge);banner.addWidget(self.headline,1)
-        grid=QGridLayout();grid.setSpacing(8);outer.addLayout(grid)
+        grid=QGridLayout();grid.setSpacing(8);outer.addLayout(grid);self.grid=grid
         self.slots=tuple(GlanceTile(label) for _,label in TILES);self.tiles=dict(zip((key for key,_ in TILES),self.slots))   # key shown -> tile
         self.lights=GlanceTile('Warning lights')
         for column,tile in enumerate((*self.slots,self.lights)):grid.addWidget(tile,0,column);grid.setColumnStretch(column,1)
