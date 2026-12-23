@@ -2325,7 +2325,7 @@ class Window(QWidget):
             try:self.sound_names=names(self.kb)
             except (sqlite3.Error,OSError,ValueError):return text
         right=repaired(text,self.sound_names)
-        if right!=text:self.output.appendPlainText(f'Heard "{text}", taken as: {right}')
+        if right!=text:self.output.appendPlainText(f'Took "{text}" as: {right}')
         return right
 
     def continued(self,text):

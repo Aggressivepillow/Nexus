@@ -313,7 +313,7 @@ class WindowTests(unittest.TestCase):
 
     def test_a_misheard_name_is_put_right_and_shown(self):
         self.heard_in_the_room('where can I refuel near lore vill'); shown = self.w.output.toPlainText()
-        self.assertIn('taken as: where can I refuel near Lorville', shown); self.assertIn('Everus Harbor', self.speak.call_args[0][0]); self.assertEqual(self.prompts, [])
+        self.assertIn('as: where can I refuel near Lorville', shown); self.assertIn('Everus Harbor', self.speak.call_args[0][0]); self.assertEqual(self.prompts, [])
 
     def test_the_model_does_not_hear_the_rest(self):
         self.reply = use('refuel'); self.heard_in_the_room('I like pizza'); self.heard_in_the_room("I'm almost out of gas, anywhere to top up?", ['low confidence'])
