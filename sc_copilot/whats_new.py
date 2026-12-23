@@ -54,6 +54,7 @@ NOTES={
               'The patch-day helper refreshes my knowledge first, so the text pack gets the newest figures.',
               'While you play I keep the local AI loaded, so a question after a long quiet flight no longer waits for it.'),
     '0.9.30':('Load ship and part stats for a new game version from a file, on the Knowledge page. Where the file has no hull health, I give the older figure and say so.',),
+    '0.9.31':('After you load a stats file, more ships have pilot and turret damage totals. If you loaded one before this update, load it once more.',),
 }
 MAX_VERSIONS=3
 BEFORE='0.9.19'      # the last version without notes
