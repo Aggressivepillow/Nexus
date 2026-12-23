@@ -5,6 +5,8 @@ conversations. [`CLAUDE.md`](../CLAUDE.md) holds the rules; this file holds the 
 
 ## Where things stand
 
+- **0.9.24** is the build with PRs #120 (own phrases, music control, crew faces), #121 (faster spoken replies), #122 (fixes from a bug hunt in 0.9.21 to 0.9.23) and #123 (ChatGPT may work
+  out new wordings, own switch, off by default). Not tried on Windows by hand, with real sound devices, a music player, a ChatGPT account or in the game.
 - **Own phrases, music and crew faces (owner request 2026-12-22 to reach Wingman's level, branch claude/own-phrases, no version bump).** `own_phrases.py` (one phrase, one request or one
   fixed line; taught by voice or in Settings > Commands), `music.py` (Windows media controls through PowerShell, only when asked) and `portraits.py`. Also fixed: "tell me a joke" was dropped by the
   open microphone (`copilot_voice.joke_asked`; the P40 step asks for it). Notes for 0.9.24 are in `whats_new.NOTES`; move them if another version ships this. Open: music control with a real player on the
@@ -24,7 +26,7 @@ conversations. [`CLAUDE.md`](../CLAUDE.md) holds the rules; this file holds the 
   (`whats_new.BEFORE`, `Window.first_start`); a stick whose arrival Windows did not announce was ignored (`Reader.refused`); ChatGPT requests called themselves Python-urllib, and a token reply without `scope` was refused.
   Checked: data written by the real 0.9.11, 0.9.14, 0.9.19 and 0.9.21 code opens in this version with settings, profile, memory, crew and money log kept; 10,000 made-up telemetry frames through reactions, chatter and sounds.
   Not checked: real Windows sound devices, a real stick, a real ChatGPT sign-in, the game. The device, stick and ChatGPT fixes come from reading the code, not from a reported failure.
-- **0.9.23** is the build with PR #116 (voices from the player's own recording). Not tried on Windows by hand, with a real microphone or beside the game.
+- **0.9.23** (PR #119, Windows build 51181819671, link sent 2026-12-22) has PR #116 (voices from the player's own recording). Not tried on Windows by hand, with a real microphone or beside the game.
 - **0.9.22** (PR #118, Windows build 51180221762) has PRs #108 (understanding new wordings), #109 (stick buttons), #110 (radio chatter and own sounds), #111 (what each crew member can do), #112 (day and
   night), #113 (Wingman's smaller settings), #114 (ChatGPT plan, off until sign-in), #115 (colour themes) and #117 (asking about a screenshot). Joined here: a crew member's switches also limit what the model may look up
   (`Crew.uses`), and hiding private details covers the ChatGPT account. Not tried on Windows by hand, with a real ChatGPT sign-in, a stick or in the game.
@@ -588,3 +590,8 @@ with `GGML_VK_VISIBLE_DEVICES`. Settings > Hardware has the "AI on its own GPU" 
 | 116 | Voices made from the player's own recording |
 | 118 | 0.9.22 release |
 | claude/faster-replies | Faster spoken replies: recognition starts during the pause, models loaded ahead |
+| 119 | 0.9.23 release |
+| 120 | Own phrases, music control by voice and crew faces |
+| 121 | Spoken replies start sooner |
+| 122 | Fixes for sound devices, own voice, big crews, update notes, sticks and ChatGPT |
+| 123 | ChatGPT may work out new wordings, off by default |
