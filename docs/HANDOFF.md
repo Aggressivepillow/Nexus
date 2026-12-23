@@ -254,6 +254,12 @@ with `GGML_VK_VISIBLE_DEVICES`. Settings > Hardware has the "AI on its own GPU" 
 
 ## Open work
 
+- **ChatGPT works out new wordings (proposed under the owner's requests of 2026-12-22 to use their own ChatGPT plan and to match Wingman AI, not asked for by name; branch claude/chatgpt-understand, no version bump).** `chatgpt.Reader` is asked by `understand.resolve(cloud=)` before the
+  local model; switch "Let ChatGPT work out what you mean" in the ChatGPT card, off by default, independent of the switch for answers. Its reply passes the same `checked` as the local
+  model's. Kept back: an earlier answer made on this PC (it can hold money or place), an earlier spoken question when speech is not to be sent, and overheard talk. When something was kept back
+  and ChatGPT finds nothing, the local model is asked too. Waits about 8 seconds (up to about 14 when the connection stalls), and rests 5 minutes after a slow one. Works when the "gameplay" workload bars the local model. Also fixed:
+  "what is the damage to my wallet" gave the hull. **Open:** tested against a stand-in only, so how well and how fast a real ChatGPT model picks is unknown. OpenAI's page for this sign-in names no field
+  for less reasoning, so none is sent.
 - **Answers from the owner's ChatGPT plan (owner request 2026-12-22, branch claude/chatgpt-plan, no version bump).** `chatgpt_signin.py` (OpenAI's flow for open-source apps
   that run locally, https://developers.openai.com/siwc/token-sharing-open-source: no app registration, key or approval; Nexus qualifies as MIT and local), `chatgpt.py`
   (`Plan`, `request`) and `chatgpt_qt.py` (card in Settings > Local AI, line by the chat box). One call in `core.answer`, after every matcher and tool; `None` means the local model

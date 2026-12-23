@@ -1,8 +1,9 @@
 """Open questions answered by ChatGPT on the player's own Plus or Pro plan (owner request 2026-12-22). Off until they sign in.
 
-It takes one step only: writing the free-form answer at the end of core.answer. Commands, matchers, tool picking, reactions,
-warnings and callouts never come here, and the local model answers whenever ChatGPT can't. What leaves the PC is built in
-`request` and nowhere else, from what the player allowed; `Plan.last_sent` keeps the exact text so they can read it.
+It takes two steps only. `Plan.write` writes the free-form answer at the end of core.answer. `Reader`, with a switch of its own that is
+off by default, reads what the player means when no fixed wording fits: understand.resolve checks its pick like the local model's, so it can
+only name a read-only lookup. Commands, matchers, picking a game action, reactions, warnings, callouts and talk that is only overheard never
+come here, and the local model takes over whenever ChatGPT can't. What leaves the PC is built in `request` and `reading`, and nowhere else, from what the player allowed; `Plan.last_sent` keeps the exact text so they can read it.
 Never sent: game log lines, the full telemetry readings, money, saved inventory, advisor results, sound recordings. Private mode sends nothing.
 
 Uses the documented public API only (https://developers.openai.com/siwc/token-sharing-open-source/models-and-inference).
@@ -27,10 +28,13 @@ SILENCE=45                   # seconds without a word from OpenAI before the loc
 LONGEST=150                  # seconds for a whole answer
 MAX_LINE=4*1024*1024
 MAX_STREAM=16*1024*1024
+PICK_SILENCE=6              # the same two for working out a question: the answer still has to come after it
+PICK_LONGEST=8
+PICK_PAUSE=5*60              # after one that was too slow; answers go on
 LIMIT_PAUSE=30*60            # after "limit reached"; OpenAI says not to guess when it resets
 EARLIER=4                    # earlier questions and answers sent along, only ones ChatGPT already had
 EARLIER_AGE=30*60
-CHOICES={'enabled':False,'spoken':True,'ship':False,'about':False,'model':'','model_name':''}
+CHOICES={'enabled':False,'understand':False,'spoken':True,'ship':False,'about':False,'model':'','model_name':''}
 LENGTH={'low':'Keep it under 80 words.','medium':'Keep it under 180 words unless a longer answer was asked for.','high':'Keep it under 400 words.'}
 DROPPED='\n\nThe link dropped, so here is my own answer. '
 
@@ -83,6 +87,11 @@ def request(model,system,question,hits,*,earlier=(),situation='',notes='',player
     return {'model':model,'instructions':system+('' if spoken else ' '+LENGTH.get(length,LENGTH['medium'])),'input':items,'store':False,'stream':True},sent
 
 
+def reading(model,messages):
+    """The request that asks what the player means: understand.messages as it is, so only their words and the list of lookups."""
+    return {'model':model,'instructions':messages[0]['content'],'input':[{'role':'user','content':messages[1]['content']}],'store':False,'stream':True}
+
+
 def refusal(status,code,param=''):
     """What an error from OpenAI means for the player and for the next question."""
     if code=='subscription_sharing_usage_limit_exceeded' or status==429:return Unavailable("your plan's or this app's limit is reached",pause=LIMIT_PAUSE)
@@ -102,9 +111,9 @@ def _fault(event):
     return refusal(0,code,param)
 
 
-def read_events(response,cancel=None,progress=None,on_text=None,clock=time.monotonic):
+def read_events(response,cancel=None,progress=None,on_text=None,clock=time.monotonic,longest=LONGEST):
     """The answer from OpenAI's event stream. Only response.completed counts as an answer."""
-    end=clock()+LONGEST;total=0;size=0;parts=[];data=[]
+    end=clock()+longest;total=0;size=0;parts=[];data=[]
     while True:
         if cancel is not None and cancel.is_set():raise GenerationCancelled()
         if clock()>end:raise Unavailable('ChatGPT took too long',pause=60)
@@ -132,23 +141,78 @@ def read_events(response,cancel=None,progress=None,on_text=None,clock=time.monot
         elif kind=='response.incomplete':raise Unavailable('ChatGPT did not finish its answer')
 
 
+FAULTS=(SignedOut,Offline,Unavailable,OSError,ValueError,TypeError,RecursionError)
+
+
+def trouble(exc):
+    """What one of FAULTS means for the player and for the next question."""
+    if isinstance(exc,Unavailable):return exc
+    if isinstance(exc,SignedOut):return Unavailable('you are signed out; sign in again in Settings > Local AI',stop=True)
+    if isinstance(exc,TimeoutError):return Unavailable('ChatGPT took too long',pause=60)
+    if isinstance(exc,(Offline,OSError)):return Unavailable('OpenAI could not be reached',pause=60)
+    return Unavailable('the answer from ChatGPT could not be read',pause=60)
+
+
+class Reader:
+    """Asks ChatGPT what one question means (understand.resolve). note: a line for the chat about what was sent, '' when nothing was."""
+    def __init__(self,plan,cancel=None,before=True):self.plan=plan;self.cancel=cancel;self.before=before;self.note=''
+
+    @property
+    def cancelled(self):return self.cancel is not None and self.cancel.is_set()
+
+    def known(self,question):
+        """The start of the answer to the last question, only when ChatGPT wrote that answer itself."""
+        plan=self.plan
+        with plan.guard:last=plan.earlier[-1] if plan.earlier else None
+        return ' '.join(last[1].split())[:240] if last and last[0]==question and plan.clock()-last[2]<EARLIER_AGE else ''
+
+    def ask(self,messages,leaning=False):
+        """ChatGPT's reply as text, or None: then the local model is asked. Worker thread; raises nothing."""
+        plan=self.plan
+        if plan.paused or plan.clock()<plan.pick_until or self.cancelled:return None
+        sent=False
+        try:
+            if not plan.choices['model']:plan.refresh_models()
+            with plan.guard:epoch=plan.epoch
+            body=reading(plan.choices['model'],messages)
+            with plan.guard:
+                if epoch==plan.epoch:plan.picked=plan.last_sent=json.dumps(body,ensure_ascii=False,indent=2)
+            sent=True;started=plan.clock()
+            with plan._call('POST','/responses',json.dumps(body,ensure_ascii=False).encode('utf-8'),PICK_SILENCE) as response:
+                answer=read_events(response,self.cancel,clock=plan.clock,longest=max(0,PICK_LONGEST-(plan.clock()-started)))
+        except GenerationCancelled:return None
+        except FAULTS as exc:
+            problem=trouble(exc);sent=sent and not isinstance(exc,(SignedOut,Offline))
+            if problem.reason=='ChatGPT took too long':plan.pick_until=plan.clock()+PICK_PAUSE      # too slow for this, but fine for an answer
+            else:plan._trouble(problem)
+            self.note='ChatGPT could not work out what you meant: '+problem.reason+'. '+('Your question may have reached OpenAI.' if sent else 'Nothing was sent.')
+            return None
+        with plan.guard:plan.faults=0;plan.reason=''
+        self.note='ChatGPT ('+plan.model_name+') read your question on your plan. Sent: your question'+(' and the one before it' if leaning else '')+'.'
+        return answer
+
+
 class Plan:
     """The player's plan as Nexus uses it: sign-in, choices, pauses, and what was sent."""
     def __init__(self,folder,*,session=None,open_url=_open,clock=time.monotonic):
         self.folder=Path(folder);self.session=session or Session(folder);self.open=open_url;self.clock=clock
         self.choices=load_choices(folder);self.models=[];self.guard=threading.Lock()
-        self.earlier=deque(maxlen=EARLIER);self.last_sent='';self.reason='';self.until=0.0;self.stopped=False;self.faults=0;self.epoch=0
+        self.earlier=deque(maxlen=EARLIER);self.last_sent='';self.picked='';self.pick_until=0.0;self.reason='';self.until=0.0;self.stopped=False;self.faults=0;self.epoch=0
 
     # Choices and state
     def choose(self,**changes):
         """Save a choice. Raises OSError when it can't be saved; it still holds until Nexus closes."""
         self.choices.update({k:v for k,v in changes.items() if k in CHOICES})
-        if {'enabled','model'}&changes.keys():self.resume()
+        if {'enabled','understand','model'}&changes.keys():self.resume()
         from .safe_store import write
         write(self.folder/'chatgpt.json',json.dumps(self.choices,indent=2),limit=65536)
 
     @property
     def on(self):return self.choices['enabled'] and self.session.signed_in
+    @property
+    def used(self):
+        """Is ChatGPT allowed to do anything at all?"""
+        return self.session.signed_in and (self.choices['enabled'] or self.choices['understand'])
     @property
     def paused(self):return self.stopped or self.clock()<self.until
     @property
@@ -156,22 +220,28 @@ class Plan:
     @property
     def model_name(self):return self.choices['model_name'] or self.choices['model'] or 'ChatGPT'
 
-    def resume(self):self.reason='';self.until=0.0;self.stopped=False;self.faults=0
+    def resume(self):self.reason='';self.until=self.pick_until=0.0;self.stopped=False;self.faults=0
 
     def forget(self):
         """Private mode, Clear memory and signing out: nothing sent before is kept or sent again."""
-        with self.guard:self.earlier.clear();self.last_sent='';self.epoch+=1
+        with self.guard:self.earlier.clear();self.last_sent=self.picked='';self.epoch+=1
 
     def for_question(self,*,private,spoken=False,control=False):
         """This plan when it may write the answer, else None. The traffic controller always stays on this PC."""
         return self if self.on and not private and not control and (not spoken or self.choices['spoken']) else None
 
+    def reader(self,*,private,spoken=False,control=False,cancel=None,unspoken=True):
+        """A Reader for one new question, else None. Call it once per question. unspoken: the question before this one was typed."""
+        with self.guard:self.picked=''
+        if not self.session.signed_in or not self.choices['understand'] or private or control or spoken and not self.choices['spoken']:return None
+        return Reader(self,cancel,before=unspoken or self.choices['spoken'])
+
     def line(self,private=False):
         """The note beside the chat box; '' when ChatGPT is not in use."""
-        if not self.choices['enabled'] or not self.session.signed_in and not self.reason:return ''
+        if not (self.choices['enabled'] or self.choices['understand']) or not self.session.signed_in and not self.reason:return ''
         if private:return 'Private mode: ChatGPT is not used'
         if not self.session.signed_in or self.paused:return 'ChatGPT is paused: '+self.reason+'. This PC answers instead'
-        return 'Using ChatGPT plan ('+self.model_name+')'
+        return ('Using ChatGPT plan (' if self.choices['enabled'] else 'ChatGPT works out what you mean (')+self.model_name+')'
 
     def _trouble(self,problem):
         with self.guard:
@@ -180,13 +250,13 @@ class Plan:
                 self.faults+=1;self.until=self.clock()+max(problem.pause,min(600,problem.pause*2**min(self.faults-1,5)))
 
     # Requests
-    def _call(self,method,path,body=None):
+    def _call(self,method,path,body=None,timeout=SILENCE):
         """One request with the player's token; a refused token is renewed once. Returns the open response."""
         token=self.session.token()
         for attempt in (0,1):
             headers={'Authorization':'Bearer '+token,'Accept':'text/event-stream' if body else 'application/json'}
             if body:headers['Content-Type']='application/json'
-            try:return self.open(urllib.request.Request(API+path,data=body,headers=headers,method=method),timeout=SILENCE)
+            try:return self.open(urllib.request.Request(API+path,data=body,headers=headers,method=method),timeout=timeout)
             except urllib.error.HTTPError as exc:
                 if exc.code==401 and not attempt:exc.close();token=self.session.token(renew=True,used=token);continue
                 code,param=self._error(exc);exc.close();raise refusal(exc.code,code,param) from None
@@ -224,8 +294,8 @@ class Plan:
         self.refresh_models();return email
 
     def sign_out(self):
-        self.choices['enabled']=False;self.forget();self.resume();self.models=[]
-        try:self.choose(enabled=False)
+        self.choices['enabled']=self.choices['understand']=False;self.forget();self.resume();self.models=[]
+        try:self.choose(enabled=False,understand=False)
         except OSError:pass          # without a sign-in the switch does nothing
         return self.session.sign_out()
 
@@ -245,15 +315,12 @@ class Plan:
                               notes=notes if allowed['about'] else '',player=player if allowed['about'] else None,**extra)
             raw=json.dumps(body,ensure_ascii=False).encode('utf-8')
             with self.guard:
-                if epoch==self.epoch:self.last_sent=json.dumps(body,ensure_ascii=False,indent=2)
+                if epoch==self.epoch:self.last_sent=(self.picked+'\n\n' if self.picked else '')+json.dumps(body,ensure_ascii=False,indent=2)
             with self._call('POST','/responses',raw) as response:answer=read_events(response,cancel,progress,text if on_text is not None else None)
         except GenerationCancelled:raise
-        except SignedOut:problem=Unavailable('you are signed out; sign in again in Settings > Local AI',stop=True);sent=[]
-        except Offline:problem=Unavailable('OpenAI could not be reached',pause=60);sent=[]
-        except Unavailable as exc:problem=exc
-        except TimeoutError:problem=Unavailable('ChatGPT took too long',pause=60)
-        except OSError:problem=Unavailable('OpenAI could not be reached',pause=60)
-        except (ValueError,TypeError,RecursionError):problem=Unavailable('the answer from ChatGPT could not be read',pause=60)
+        except FAULTS as exc:
+            problem=trouble(exc)
+            if isinstance(exc,(SignedOut,Offline)):sent=[]
         else:
             with self.guard:
                 self.faults=0;self.reason=''

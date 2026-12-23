@@ -11,6 +11,10 @@ LIVE={'ship_class':'Cutlass Black','shield_pct':82.4,'hull_pct':100.0,'hydrogen_
 class StatusTests(unittest.TestCase):
     def ask(self,text):return status_answer(text,LIVE,True)
 
+    def test_damage_to_a_wallet_is_about_money(self):
+        for text in ('what is the damage to my wallet',"what's the damage to my bank account",'how much damage did that do to our wallet'):self.assertEqual(topic(text),'money',text)
+        for text in ('what is the damage to my ship','how bad is my damage','how is my hull'):self.assertEqual(topic(text),'hull',text)
+
     def test_spoken_answers(self):
         self.assertEqual(self.ask("how's my fuel?"),'Your hydrogen fuel is at 35 percent, and your quantum fuel is at 61 percent.')
         self.assertEqual(self.ask('what is my quantum fuel'),'Your quantum fuel is at 61 percent.')

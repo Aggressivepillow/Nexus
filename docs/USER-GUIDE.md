@@ -94,6 +94,9 @@ With a ChatGPT Plus or Pro plan you can let ChatGPT write the answers to open qu
 3. Ask as usual. The line by the chat box says **Using ChatGPT plan**, and each answer ends with what was sent.
 
 - **What is sent:** your question as text, matching public records, how your character speaks, and up to four earlier questions that ChatGPT answered in the last half hour. Two switches add your ship and location, or your callsign, home, profile and what Nexus remembers. Your wallet, money log, game log, inventory and voice recordings are never added. **See exactly what was sent last** shows the whole request.
+- **Let ChatGPT work out what you mean** is a separate switch, off until you turn it on. When your wording is new, ChatGPT picks which Nexus lookup answers you, also in follow-ups like "is it fast?". It gets your words, the list of
+  lookups, and the question before it when yours leans on it (with the start of its answer only if ChatGPT wrote that one). The answer itself still comes from Nexus, and it can never pick a ship action. The chat says each time that ChatGPT read your question.
+  It adds one request to your plan per new wording. If ChatGPT is slow (about 8 seconds) or away, the local model does it. Speech that was not clearly meant for Nexus is never sent for this. It needs **Settings > Memory > Understand new wordings** on.
 - **What never uses it:** warnings, callouts, reactions, ship commands, slash commands, the traffic controller and everything Nexus answers from saved data. In private mode nothing is sent.
 - **Spoken questions** use it too. The microphone is always open in co-pilot mode, so a misheard remark can be sent; turn that switch off to keep speech on this PC.
 - **Limits:** questions count toward your plan. At the limit Nexus uses the local model for half an hour, then tries again. Nexus never buys credits. If you allow paid credits in your ChatGPT settings, OpenAI decides when they are used.

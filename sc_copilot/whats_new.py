@@ -19,7 +19,9 @@ NOTES={
     '0.9.24':('Teach me phrases of your own: say "when I say going dark, turn off the lights", or add them under Settings > Commands.',
               'Say "pause the music", "next song" or "what song is this?" and I handle your music player.',
               'Everyone on your crew has a face in the chat. Pick their picture in the crew editor.',
-              'I answer sooner after you stop talking, and the first command after launch no longer waits for speech recognition to load.'),
+              'I answer sooner after you stop talking, and the first command after launch no longer waits for speech recognition to load.',
+              'ChatGPT can work out what you mean when you say something in a new way. Turn it on under Settings > Local AI > ChatGPT plan; it is off until you do.',
+              'Asking about the damage to your wallet gives your balance, not your hull.'),
 }
 MAX_VERSIONS=3
 
