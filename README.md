@@ -36,6 +36,9 @@ for conversation (no paid AI API), and deterministic offline advisors that work 
   approved log reading; it is on by default and has its own switch under Settings > Star Citizen.
 - **Radio chatter:** now and then a short made-up exchange between other ships, the traffic controller or your crew, over a radio sound.
   Quiet in fights, during warnings, while landing and while you or Nexus talk; "radio chatter off" stops it. Not tried in the game yet.
+- **Your own phrases:** "when I say going dark, turn off the lights". One phrase stands for one thing Nexus already understands, or for a line it says back.
+- **Music:** "pause the music", "next song" and "what song is this?" through Windows' own media controls. No key is pressed and no account is needed. Not tried with a real player yet.
+- **Faces for the crew:** pick a picture for each crew member, shown in the chat and the crew editor.
 - **Your own sounds:** pick a sound file for events such as a destroyed ship, a finished contract or a missile warning.
 - **Official game telemetry (opt-in):** read-only connection to CIG's Star Citizen 5.0 telemetry API on this computer,
   feeding shield/hull, low-fuel, engineering warning panel (including incoming missile and hit indicators), atmosphere

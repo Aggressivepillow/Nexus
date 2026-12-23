@@ -5,6 +5,11 @@ conversations. [`CLAUDE.md`](../CLAUDE.md) holds the rules; this file holds the 
 
 ## Where things stand
 
+- **Own phrases, music and crew faces (owner request 2026-12-22 to reach Wingman's level, branch claude/own-phrases, no version bump).** `own_phrases.py` (one phrase, one request or one
+  fixed line; taught by voice or in Settings > Commands), `music.py` (Windows media controls through PowerShell, only when asked) and `portraits.py`. Also fixed: "tell me a joke" was dropped by the
+  open microphone (`copilot_voice.joke_asked`; the P40 step asks for it). Notes for 0.9.24 are in `whats_new.NOTES`; move them if another version ships this. Open: music control with a real player on the
+  owner's PC (CI only shows that the script runs on Windows), and phrases with a real microphone. Still missing next to Wingman and why: overlay, simulated keys, phone or second PC (ruled out by the owner), saved
+  multi-step phrases (on hold), self-update and web search (need the owner's OK), made-up portraits from an image model (needs a second large model).
 - **0.9.23** is the build with PR #116 (voices from the player's own recording). Not tried on Windows by hand, with a real microphone or beside the game.
 - **0.9.22** (PR #118, Windows build 51180221762) has PRs #108 (understanding new wordings), #109 (stick buttons), #110 (radio chatter and own sounds), #111 (what each crew member can do), #112 (day and
   night), #113 (Wingman's smaller settings), #114 (ChatGPT plan, off until sign-in), #115 (colour themes) and #117 (asking about a screenshot). Joined here: a crew member's switches also limit what the model may look up
