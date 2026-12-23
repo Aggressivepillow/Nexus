@@ -5,6 +5,9 @@ conversations. [`CLAUDE.md`](../CLAUDE.md) holds the rules; this file holds the 
 
 ## Where things stand
 
+- **Looser wordings, misheard names and room talk (owner request 2026-12-23, branch claude/understand-more, on top of 0.9.25, no version bump).** `misheard.py` (names by sound, after a cue word), `room_talk.py`
+  (talk for somebody else) and fixes in `understand.py`: a detail nobody said is left out instead of losing the whole question, `base_ship` for comparing families, follow-ups for price, shop and trade goods. MEASURED
+  Sentences and speech mistakes were written by hand, so real Whisper mistakes, a microphone and the owner's PC are not tested. Player notes are in the pull request text, not yet in `whats_new.NOTES`.
 - **0.9.25** is the build with PRs #126 (web search through the ChatGPT plan, off by default) and #127 (Nexus updates itself from the public Releases page, owner's yes on 2026-12-23). The first merge with it publishes `v0.9.25`;
   the owner has to install it by hand once, later versions are offered inside Nexus. Not tried: a real ChatGPT account with web search, and an update from one published version to the next (needs 0.9.26).
 - **Web search (owner's yes on 2026-12-23, branch claude/web-search, on top of 0.9.24, no version bump).** `web_ask.py`, `web_ask_qt.py` and a third ChatGPT switch, off by default. OpenAI's `web_search` runs on the owner's plan, so there is

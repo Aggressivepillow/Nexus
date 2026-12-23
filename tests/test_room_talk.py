@@ -9,12 +9,13 @@ class RoomTalkTests(unittest.TestCase):
     def test_talk_for_somebody_else(self):
         for said in ('what do you want for dinner', "who's bringing the drinks tonight", 'can you pick up the kids at three', "bro I need gas before we go to my mom's", 'that contract at work is killing me',
                      'are you in the Gladius or the Arrow', 'did you claim the ship yet', 'who took the Cutlass out', 'which one of you took my charger', 'is that pirate still behind you', 'I need to go to the doctor tomorrow',
-                     "what's your cargo worth man", 'how long until the pizza gets here', 'you want me to grab the cargo or are you getting it', 'are you selling that rifle'):
+                     "what's your cargo worth man", 'how long until the pizza gets here', 'you want me to grab the cargo or are you getting it', 'are you selling that rifle', 'which rifle did you give Mike',
+                     "who's got the insurance card", 'hey are the shields up on your end', 'what should we do with all this junk'):
             with self.subTest(said=said): self.assertTrue(aimed_elsewhere(said))
 
     def test_questions_for_nexus(self):
         for said in ('can you tell me about Pyro', 'what do you think of the Drake company', 'are you there', 'who are you', 'am I a wanted man', 'how is my fuel', 'do you know where Lorville is', 'can you find me a clinic',
-                     'my hull is chewed up, who can patch my ship up', 'I want the fastest quantum drive I can get', 'Nexus, what do you want for dinner', 'Nexus, did you see that', ''):
+                     'my hull is chewed up, who can patch my ship up', 'I want the fastest quantum drive I can get', 'Nexus, what do you want for dinner', 'Nexus, did you see that', 'where can I sell all this junk', 'how do I fight a van guard', ''):
             with self.subTest(said=said): self.assertFalse(aimed_elsewhere(said))
 
     def test_common_questions_are_never_dropped(self):

@@ -287,11 +287,16 @@ a few more. Nexus shows it as `Understood as: where can I refuel near Crusader`,
 
 - **Follow-ups.** For two minutes after a question, "and what about the Taurus?", "and near Crusader?" or "and size 2?" repeats
   that question with the new ship, place or size. That needs no AI model. "Is there a hospital there too?" also works, with the model.
+  "How much is it?" and "where can I get one?" work for the ship you just asked about, and "and gold?" for the next trade good.
+- **Misheard names.** Speech recognition often breaks ship and place names. "Where can I refuel near crew sader" is read as
+  Crusader when the sound fits one known name, and the chat shows `Heard "...", taken as: ...`. Common words are left alone.
 - **What it can't do.** It only picks questions. It never sends a game action, saves a deal or changes a setting, and it only uses
   names and numbers you said. If the model isn't sure, your question is answered the way it was before.
 - **Always listening.** Without the name "Nexus", a sentence such as "my hull is chewed up, who can patch my ship up?" reaches the model only
   when it asks for something and mentions flying (a ship, a place, fuel, cargo and so on). If the model doesn't take it for one of
   Nexus's questions, Nexus stays silent. Start with "Nexus, ..." for anything it lets pass.
+  Talk that is clearly for somebody else ("are you in the Gladius?", "what do you want for dinner?") is ignored, and the voice
+  line says so. Some room talk will still get through, and now and then it may ignore a question that was for Nexus.
 - **Speed.** Warnings, callouts, commands and the fixed wordings never wait for it. A question in a new wording takes one
   extra short model call, and so do some ordinary questions.
 - **Privacy.** The last question and the start of its answer stay in memory only. Private mode keeps none.

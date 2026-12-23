@@ -37,7 +37,7 @@ USES={
  'earn':('which kind of work earns more, missions or trading',{},()),
  'plan':('plan the coming hours of play',{'hours':'number'},()),
  'contracts':('list missions of one kind',{'kind':tuple(ACTIVITIES),'system':SYSTEMS},('kind',)),
- 'fight':('beat or survive one enemy ship',{'ship':'ship'},('ship',)),
+ 'fight':('how to fight, beat or survive one enemy ship, also tricks and tips for it',{'ship':'ship'},('ship',)),
  'escape':('get away from, or lose, one enemy ship that is chasing or shooting',{'ship':'ship'},('ship',)),
  'hide':('avoid being seen on radar or scanners, when no enemy ship is named',{},()),
  'ship_part':('the best ship part of one kind',{'part':tuple(p[0] for p in PARTS),'size':'number'},('part',)),
@@ -92,8 +92,22 @@ def ship_words(names,words):
     return None if not found else found[0] if len(found)==1 else words
 
 
+def base_ship(names,ship):
+    """One ship to compare with when a whole family was named: the plain model, the newest mark first. The answer shows which one it took."""
+    from .fight_ask import find
+    found=find(names,ship.casefold())
+    plain=[n for n in found if not re.search(r'wikelo|exec|pyam|edition',n,re.I)] or found
+    return min(plain,key=lambda n:(len(re.sub(r'\bMk \w+','',n).split()),'Mk II' not in n,'F7A' in n,n)) if plain else ship
+
+
 def ship_span(names,text):
     """(start, end) of the only ship a sentence names, or None when it names none or more than one."""
+    spans=ship_spans(names,text)
+    return spans[0] if len(spans)==1 else None
+
+
+def ship_spans(names,text):
+    """(start, end) of every ship a sentence names, longest names first."""
     words=list(re.finditer(r"[\w'.\-]+",text.replace('\u2019',"'")));spans=[]
     for size in range(min(5,len(words)),0,-1):
         for i in range(len(words)-size+1):
@@ -102,7 +116,7 @@ def ship_span(names,text):
             from .ship_facts import COMMON
             if size==1 and text[a:b].casefold() in COMMON and not text[a:b][0].isupper():continue
             if ship_words(names,text[a:b]):spans.append((a,b))
-    return spans[0] if len(spans)==1 else None
+    return spans
 
 
 def known_place(rows,words):
@@ -117,7 +131,7 @@ ABOUT_IT=((re.compile(r"^(?:(?:and|so|ok|okay|but)[, ]+)*(?:how much (?:is|are|f
 
 
 def follow_up(kb,text,previous):
-    """The full question a short follow-up stands for, or None. Only swaps a ship, place or size the last question had."""
+    """The full question a short follow-up stands for, or None. Only swaps a ship, place, size or trade good the last question had."""
     if not usable(text) or not usable(previous):return None
     from .ship_facts import ship_list
     for form,question in ABOUT_IT:
@@ -130,6 +144,10 @@ def follow_up(kb,text,previous):
     if not rest or len(rest.split())>6:return None
     bare=SIZE.fullmatch(rest)
     if bare:return SIZE.sub(lambda _:bare[0],previous,count=1) if len(SIZE.findall(previous))==1 else None
+    from .item_value import COMMODITIES
+    if rest.casefold() in COMMODITIES:
+        had=[m for m in re.finditer(r"[A-Za-z][\w-]*(?: [A-Za-z][\w-]*)?",previous) if m[0].casefold() in COMMODITIES] or [m for m in re.finditer(r"[A-Za-z][\w-]*",previous) if m[0].casefold() in COMMODITIES]
+        return previous[:had[0].start()]+rest+previous[had[0].end():] if len(had)==1 else None
     if prep is None or prep['prep'].casefold() in ('for','with','in'):
         names=ship_list(kb);ship=ship_words(names,rest)
         if ship:
@@ -236,6 +254,9 @@ def checked(kb,raw,text,previous='',reply='',only=None):
             if kind=='place' and named_place(text):return None      # a place was said, but not one it understood
             continue                                                # nobody said it: leave it out
         out[key]=value
+    if use=='compare':
+        from .ship_facts import ship_list
+        names=ship_list(kb);out={key:base_ship(names,ship) for key,ship in out.items()}
     question=wording(use,out)
     return question if question and usable(question) and answers(question) else None
 
@@ -331,7 +352,7 @@ def answers(question):
 
 
 # Plain knowledge questions ("who are the Vanduul", "how fast is the Gladius"): nothing in them is about the player.
-PLAIN=re.compile(r"^(?:who (?:is|are|was|were|made|makes|built|founded|owns|rules|runs)\s|who's\s(?!buying|selling|got|hiring|after|chasing)|why\s|where(?:'s| is)(?:\s+(?!nearest|closest)[\w'-]+){1,4}[?.! ]*$|tell me (?:about|the lore)\s|how (?:fast|big|long|tall|large|heavy|old)\s|how (?:many|does)\s"
+PLAIN=re.compile(r"^(?:who (?:is|are|was|were|made|makes|built|founded|owns|rules|runs)\s|who's\s(?!buying|selling|got|hiring|after|chasing)|why\s|where(?:'s| is)(?:\s+(?!nearest|closest)[\w'-]+){1,4}[?.! ]*$|tell me (?:about|the lore)\s|how (?:fast|big|long(?! (?:does it take|until|till|before)\b)|tall|large|heavy|old)\s|how (?:many|does)\s"
                  r"|how much \w+ (?:does|do|can)\s|(?:what|which) (?:company|ship|ships)\s|best(?:\s+[\w'-]+){1,4}[?.! ]*$|what (?:does|did|happened|was|were)\s|what(?:'s| is| are)(?:\s+(?:the|a|an))?(?:\s+[\w'-]+){1,2}[?.! ]*$"
                  r"|what(?:'s| is) the (?:lore|history|story|top speed|speed|crew|cargo|size|range|difference|purpose)\b)",re.I)
 PERSONAL=re.compile(r"\b(?:i|i'm|im|i've|i'll|i'd|me|my|mine|we|us|our)\b",re.I)
@@ -345,6 +366,7 @@ def taken(text):
 
 
 SHOP_AROUND=re.compile(r"\b(?:where|who(?:'s| is| has| does| sells| fixes| can| buys)?|any(?:where|body|one)) (?:(?:can|do|should|could|would|might) )?(?:i|we|sells?|got|buys?|buying|selling|does|closest|nearest)\b",re.I)
+ON_ME=re.compile(r"\b(?:(?:lose|shake|beat|outrun) (?:him|her|it|them)|on my tail|behind me|(?:is there|any|got) (?:\w+ )?(?:work|jobs?|contracts?|missions?))\b",re.I)      # a chase or a search for work, not "how do I"
 
 
 def certain(text,previous=''):
@@ -353,15 +375,15 @@ def certain(text,previous=''):
     from .field_notes import picks as how_to
     from .ship_pick import want
     # A note on healing is no answer to where the nearest clinic is.
-    return bool(how_to(text)) and not SHOP_AROUND.search(text) and not named_place(text) or want(text) is not None
+    return bool(how_to(text)) and not SHOP_AROUND.search(text) and not ON_ME.search(text) and not named_place(text) or want(text) is not None
 
 
 # Always listening hears the whole room, so a sentence no filter takes must both ask for something and be about flying
 # before the model is asked what it means. Saying "Nexus" first skips this.
-ASKING=re.compile(r"\?|\b(?:who(?:'s| is)? (?:can|could|will|sells|buys|takes|has|got|buying|selling)|where (?:to|at)|what's the plan|(?:give|make|get|show) me|help me|help\b|tips|i need|i got|i've got|i don't want|i want|i wanna|can i|can't|did i|any|anything|which one|size up|map out|plan|what (?:should|do|can|would|goes)|where (?:can|could|do|should|would|might|is)|which|how (?:do|long|should|can|could|much|many|am|are|is)|how's|"
+ASKING=re.compile(r"\?|\b(?:who(?:'s| is)? (?:can|could|will|sells|buys|takes|has|got|buying|selling)|where (?:to|at)|what's the plan|who does|any(?:body|one)|where(?:'s| is)|when do|(?:give|make|get|show) me|help me|help\b|tips|i need|i got|i've got|i don't want|i want|i wanna|can i|can't|did i|any|anything|which one|what gun|size up|map out|plan|check on|won't leave|trying to|slip by|what (?:should|do|can|would|goes)|where (?:can|could|do|should|would|might|is)|which|how (?:do|long|should|can|could|much|many|am|are|is)|how's|"
                   r"is there|are there|anywhere|somewhere|got any|i need (?:to|an?|some)|i want to|should i|any \w+ (?:work|jobs|contracts|missions))\b",re.I)
 TOPICAL=re.compile(r"\b(?:ships?|hull|shields?|fuel|refuel|gas|juice|tank|repairs?|patch|restock|scu|cargo|haul\w*|bount(?:y|ies)|contracts?|missions?|traders?|trad(?:e|ing)|auec|crime ?stat|claim|insurance|"
-                   r"coolers?|power plants?|quantum|rifles?|shotguns?|pistols?|smg|lmg|armor|clinic|doctor|doc|medic|ore|missiles|hydrogen|stealth|sniper|racing|race|verse|money|cash|next hour|night|session|seen?|see me|earn\w*|hospital|med ?beds?|refinery|mining|salvag\w+|radar|scanners?|pirates?|outlaws?)\b",re.I)
+                   r"coolers?|power plants?|quantum|rifles?|shotguns?|pistols?|smg|lmg|armor|clinic|doctor|doc|medic|ore|missiles|hydrogen|stealth|sniper|racing|race|deliver\w*|mercenar(?:y|ies)|packages|engines?|hurt|guns?|scrap|expos?|sales|noticed|hours|everything|verse|money|cash|next hour|night|session|seen?|see me|earn\w*|hospital|med ?beds?|refinery|mining|salvag\w+|radar|scanners?|pirates?|outlaws?)\b",re.I)
 
 
 def maybe(kb,text):
@@ -371,7 +393,7 @@ def maybe(kb,text):
     if TOPICAL.search(text):return True
     from .refuel_ask import locations
     from .ship_facts import ship_list
-    if ship_span(ship_list(kb),text):return True
+    if ship_spans(ship_list(kb),text):return True
     rows=locations(kb);return any(known_place(rows,m['place']) for m in PLACED.finditer(text))
 
 
