@@ -116,10 +116,28 @@ class CheckedTests(Base):
 
     def test_nothing_the_player_did_not_say_gets_through(self):
         for reply, text in (
-                (use('refuel', place='Lorville'), 'I need gas'), (use('escape', ship='Gladius'), 'someone is all over me'),
+                (use('refuel', place='Lorville'), 'I need gas near Levski'), (use('escape', ship='Gladius'), 'someone is all over me'),
                 (use('plan', hours=96), 'I have 96 scu, what now'), (use('price', item='Test Core'), 'what does that armor cost'),
-                (use('compare', ship='Gladius', other='Arrow'), 'is the Gladius better than the rest'), (use('ship_part', part='shield', size=3), 'best shield for me')):
+                (use('compare', ship='Gladius', other='Arrow'), 'is the Gladius better than the rest'), (use('ship_part', part='shield', size=3), 'best size 2 shield for me')):
             with self.subTest(text=text): self.assertIsNone(self.got(reply, text))
+
+    def test_details_nobody_said_are_left_out_when_they_can_be(self):
+        for reply, text, want in (
+                (use('refuel', place='Lorville'), 'I need gas', 'where can I refuel'), (use('service', what='clinic', place='nearest'), 'I need a doc', 'where is the nearest clinic'),
+                (use('ship_part', part='shield', size=1), 'best shield for me', 'what is the best shield'), (use('plan', hours=8), 'map out my night', 'plan my evening'), (use('plan', hours=1), 'what do I do for the next hour', 'plan my next 1 hours'),
+                (use('contracts', kind='racing', system='Stanton'), 'any races on', 'what racing contracts are there')):
+            with self.subTest(text=text): self.assertEqual(self.got(reply, text), want)
+
+    def test_a_family_of_ships_is_compared_by_its_plain_model(self):
+        names = ['F7C-M Super Hornet Mk II', 'F7C Hornet Mk I', 'F7C Hornet Mk II', 'F7A Hornet Mk II', 'F7 Hornet Mk Wikelo', 'Avenger Titan', 'Avenger Titan Renegade', 'Nomad']
+        for said, want in (('hornet', 'F7C Hornet Mk II'), ('titan', 'Avenger Titan'), ('Nomad', 'Nomad'), ('nothing', 'nothing')):
+            with self.subTest(said=said): self.assertEqual(u.base_ship(names, said), want)
+
+    def test_a_note_does_not_hide_a_chase_or_a_search_for_work(self):
+        for text in ('got a Mantis trying to pull me out of quantum, how do I lose him', 'I want to salvage for somebody, is there work like that', 'how long does it take to get a new Constellation after it dies'):
+            with self.subTest(text=text): self.assertFalse(u.certain(text))
+        for text in ('how do I quantum travel', 'how do I salvage', 'how long is the Carrack'):
+            with self.subTest(text=text): self.assertTrue(u.certain(text))
 
     def test_bad_model_output_changes_nothing(self):
         for reply in ('', 'refuel', '{', '[]', '{"use":"eject"}', '{"use":["refuel"]}', '{"use":"service","details":"repair"}', '{"use":"service","details":{"what":"bribe"}}',
@@ -133,7 +151,7 @@ class CheckedTests(Base):
     def test_a_leaning_question_may_take_the_name_from_the_last_one(self):
         last = 'where can I refuel near Hurston'
         self.assertEqual(self.got(use('service', what='clinic', place='Hurston'), 'is there a hospital there too?', last, FRESH), 'where is the nearest clinic to Hurston')
-        self.assertIsNone(self.got(use('service', what='clinic', place='Hurston'), 'where is a hospital', last, FRESH))
+        self.assertEqual(self.got(use('service', what='clinic', place='Hurston'), 'where is a hospital', last, FRESH), 'where is the nearest clinic')   # not leaning: near the ship
         full = {'use': 'answer', 'question': 'is the Gladius good in a fight?'}
         self.assertEqual(self.got(full, 'is it good in a fight?', 'how fast is the Gladius', ''), 'is the Gladius good in a fight?')
         self.assertIsNone(self.got({'use': 'answer', 'question': 'is the Idris good in a fight?'}, 'is it good in a fight?', 'how fast is the Gladius', ''))
@@ -161,6 +179,15 @@ class FollowUpTests(Base):
                 ('where can I refuel', 'what about near Lorville', 'where can I refuel near Lorville'),
                 ('what is the best size 1 shield', 'and size 2?', 'what is the best size 2 shield')):
             with self.subTest(text=text): self.assertEqual((u.follow_up(self.kb, text, last) or '').casefold(), want.casefold())
+
+    def test_price_and_shop_of_the_ship_just_asked_about(self):
+        last = 'how much cargo does the Nomad hold'
+        self.assertEqual(u.follow_up(self.kb, 'and how much is it?', last), 'how much is a Nomad'); self.assertEqual(u.follow_up(self.kb, 'where can I buy one', last), 'where can I buy a Nomad')
+        self.assertIsNone(u.follow_up(self.kb, 'how much is it', 'what is the best rifle'))
+
+    def test_the_next_trade_good(self):
+        self.assertEqual(u.follow_up(self.kb, 'and Agricium', 'where can I sell gold'), 'where can I sell Agricium'); self.assertEqual(u.follow_up(self.kb, 'what about gold?', 'where can I sell Laranite?'), 'where can I sell gold?')
+        self.assertIsNone(u.follow_up(self.kb, 'and gold', 'how is my fuel'))
 
     def test_leaves_everything_else_alone(self):
         for last, text in (('', 'what about the Nomad'), ('who are the Vanduul', 'what about the Nomad'), ('how fast is the Gladius', 'what about lunch'),
@@ -276,6 +303,17 @@ class WindowTests(unittest.TestCase):
         for self.reply in ({'use': 'answer'}, {'use': 'eject'}, 'hello'):
             self.heard_in_the_room('the cargo came in late, what can you do'); self.speak.assert_not_called()
         self.assertEqual(self.picks(), 3); self.assertIn('did not sound like a question', self.w.voice_note[0]); self.assertNotIn('Heard:', self.w.output.toPlainText()); self.sent.assert_not_called()
+
+    def test_talk_for_somebody_else_is_ignored(self):
+        for text in ('what do you want for dinner?', 'that contract at work is killing me', 'are you in the Gladius or the Arrow?'):
+            with self.subTest(text=text): self.assertIsNone(self.heard_in_the_room(text)); self.assertIn('meant for somebody else', self.w.voice_note[0])
+        self.speak.assert_not_called(); self.assertEqual(self.prompts, [])
+        self.assertIsNotNone(self.heard_in_the_room('Nexus, what do you want for dinner?')); self.assertIsNotNone(self.heard_in_the_room('I just finished the bounty contract for 25k'))
+        self.assertEqual(self.typed('what do you want for dinner?').count('A plain answer.'), 2)
+
+    def test_a_misheard_name_is_put_right_and_shown(self):
+        self.heard_in_the_room('where can I refuel near lore vill'); shown = self.w.output.toPlainText()
+        self.assertIn('as: where can I refuel near Lorville', shown); self.assertIn('Everus Harbor', self.speak.call_args[0][0]); self.assertEqual(self.prompts, [])
 
     def test_the_model_does_not_hear_the_rest(self):
         self.reply = use('refuel'); self.heard_in_the_room('I like pizza'); self.heard_in_the_room("I'm almost out of gas, anywhere to top up?", ['low confidence'])

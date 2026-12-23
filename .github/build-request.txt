@@ -299,3 +299,5 @@ Version 0.9.0 (PRs 35-64): About / self-test report shows 0.9.0; run the guided 
 0.9.26: After a combat tip, ask "what does that mean?": she explains it.
 0.9.26: Ask "where can I mine Quantanium?", "what does Drake make?" and "what's the best armor?".
 0.9.26: Settings > Crew: change a crew member's story, open another page and come back: the text is still there.
+0.9.26: Without saying Nexus, talk to somebody in the room for a minute: she stays quiet. Then ask "where can I refuel near Crusader?": she answers.
+0.9.26: Ask "how much is a Gladius?", then "where can I get one?": the second answer is about the Gladius.

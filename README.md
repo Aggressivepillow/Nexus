@@ -164,6 +164,8 @@ for conversation (no paid AI API), and deterministic offline advisors that work 
   memory, a real chat answer, the knowledge database, Windows speech (and Whisper, if set), the game telemetry port,
   frames and action list. Each check shows pass, warn, fail or skip with its time, fills the play-test steps the code
   can settle, and saves a scrubbed report to share (also copied to your Desktop).
+- **Misheard names and room talk:** ship and place names that speech recognition broke up ("crew sader") are put right (`misheard.py`), and
+  always-on listening leaves talk for somebody else alone (`room_talk.py`).
 - **In your own words:** when no fixed wording fits, your local model picks which of Nexus's read-only lookups you mean, and follow-ups such as
   "and what about the Taurus?" repeat the last question with the new name (`understand.py`). It never picks a game action.
 - **Check answers:** Diagnostics > Check answers puts 76 common questions with known good answers through Nexus. First it

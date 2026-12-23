@@ -126,7 +126,7 @@ class Window(QWidget):
         from .understand import Talk
         self.heard_question=None   # a sentence heard in the room that the model took for a question (work_out_voice)
         self.before_typed=True;self.talk=Talk()   # the last question, for "and what about the Taurus?" (understand.py)
-        self.session_memory=SessionMemory();self.clarify_words=None;self.voice_lines_state=None   # conversation layer: session only, in memory
+        self.session_memory=SessionMemory();self.clarify_words=None;self.sound_names=None;self.voice_lines_state=None   # conversation layer: session only, in memory
         from .long_memory import LongMemory
         self.session_memory.lasting=LongMemory(DATA/'memory.json')   # what the player wants kept between sessions; private mode keeps none (see below)
         from .money_log import Keeper
@@ -2312,10 +2312,22 @@ class Window(QWidget):
         from .action_intent import model_pick
         return model_pick(provider,text,catalog)
 
+    def heard_right(self,text):
+        """Misheard ship, place and trade good names put right ("near crew sader" is Crusader), shown when it changed something (misheard.py)."""
+        import sqlite3
+        from .misheard import names,repaired
+        if not self.sound_names or not self.sound_names['ship']:      # built once a session, and again after knowledge is loaded
+            try:self.sound_names=names(self.kb)
+            except (sqlite3.Error,OSError,ValueError):return text
+        right=repaired(text,self.sound_names)
+        if right!=text:self.output.appendPlainText(f'Took "{text}" as: {right}')
+        return right
+
     def continued(self,text):
         """The full question behind "and what about the Taurus?", or the text itself (understand.follow_up; no model)."""
         import sqlite3
         from .understand import follow_up
+        text=self.heard_right(text)
         if self.session_memory.expects():return text
         try:full=follow_up(self.kb,text,self.talk.last()[0])
         except (sqlite3.Error,OSError,ValueError):return text
@@ -2341,6 +2353,14 @@ class Window(QWidget):
         from .understand import resolve
         try:return resolve(provider,self.kb,text,profile,*before,available=available_memory_bytes(),only=only,cloud=cloud)
         except (sqlite3.Error,OSError,ValueError):return None
+
+    def for_somebody_else(self,text,warnings,overheard):
+        """Talk in the room that would pass as a question ("what do you want for dinner"). Commands, notes and replies to Nexus are not touched (room_talk.py)."""
+        if not overheard or self.session_memory.expects() or self.crew.address(text)[1] is not None or self.crew.wants(text,warnings):return False
+        from .conversation import kind
+        from .copilot_voice import wake_command
+        from .room_talk import aimed_elsewhere
+        return aimed_elsewhere(text) and kind(self.session_memory,text,self.action_catalog) is None and wake_command(text,warnings,catalog=self.action_catalog,bindings=self.action_bindings,memory=self.session_memory) in (None,'status','shortcut')
 
     def could_be_question(self,text):
         import sqlite3
@@ -4220,6 +4240,9 @@ class Window(QWidget):
                 if who is None or not who.control:
                     full=self.continued(asked)
                     if full!=asked:text=self.crew.named(who,full)
+            if self.for_somebody_else(text,warnings,open_heard or origin=='followup' and self.listen_mode.currentData()=='always'):
+                self.followup_capture_question=None;self.voice_status.setText('Voice not sent: it sounded meant for somebody else.')
+                self.voice_note=(f'Last heard "{text.strip()[:80]}": not sent, it sounded meant for somebody else. Say "Nexus" first if it was for her.',time.monotonic());return
             said=self.crew.address(text)[0];judged=self.crew.for_filter(text)   # the filters judge the words, not the name in front of them
             allowed=question_allowed(judged,warnings,assisted=assisted) if origin=='followup' else background_allowed(judged,warnings,assisted=assisted)
             # Co-pilot phrases ("tell me a rumor", "landing gear down", "status report") are not questions, so the strict
