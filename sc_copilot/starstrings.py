@@ -15,6 +15,7 @@ import io
 import json
 import os
 import re
+import sqlite3
 import string
 import time
 import urllib.error
@@ -128,12 +129,12 @@ def load_state(data_dir):
 
 
 def save_state(data_dir,state):
-    keep={k:state[k] for k in ('game_dir','check_on_launch','auto_install','installed','last_check') if k in state}
+    keep={k:state[k] for k in ('game_dir','check_on_launch','auto_install','add_stats','installed','last_check') if k in state}
     safe_store.write(Path(data_dir)/STATE_NAME,json.dumps(keep,indent=1,sort_keys=True),limit=MAX_STATE)
 
 
 def set_option(data_dir,key,value):
-    if key not in ('game_dir','check_on_launch','auto_install'):raise ValueError('Unknown StarStrings option.')
+    if key not in ('game_dir','check_on_launch','auto_install','add_stats'):raise ValueError('Unknown StarStrings option.')
     state=read_state(data_dir)
     if key=='game_dir':
         if value:state['game_dir']=str(normalise_game_dir(value))
@@ -425,8 +426,19 @@ def check(data_dir,op=None,drives=None):
     return report+'\n'+'\n'.join(tail),release,update
 
 
-def install_latest(data_dir,op=None,drives=None,force=False):
-    """Check, download, verify and install. One explicit user action (or the opt-in launch auto-install)."""
+def _with_extras(ini,extras):
+    """The pack with Nexus's own facts added, or the pack as downloaded when that fails for any reason a record can cause."""
+    if extras is None:return ini,''
+    try:
+        more,note=extras(ini)
+        if len(more)>MAX_INI or validate_ini(more)!=validate_ini(ini):raise ValueError('unexpected result')
+        return more,'\n'+note
+    except (ValueError,TypeError,KeyError,AttributeError,sqlite3.Error) as exc:return ini,f'\nThe extra facts were left out ({type(exc).__name__}); StarStrings itself is complete.'
+
+
+def install_latest(data_dir,op=None,drives=None,force=False,extras=None):
+    """Check, download, verify and install. One explicit user action (or the opt-in launch auto-install).
+    extras(ini bytes) -> (ini bytes, note) may add to the verified pack (text_stats.chosen)."""
     report,state,live=local_status(data_dir,drives)
     if not live:return report
     op=op or opener()
@@ -436,9 +448,10 @@ def install_latest(data_dir,op=None,drives=None,force=False):
             return report+'\nStarStrings is already up to date; nothing changed.'
         ini,build=extract(download(release,op))
         build=build or fetch_build(release,op)
+        ini,note=_with_extras(ini,extras)
     except urllib.error.HTTPError as exc:return f'StarStrings download unavailable (HTTP {exc.code}); nothing changed.'
     except (OSError,ValueError) as exc:return f'StarStrings not installed: {exc if isinstance(exc,ValueError) else type(exc).__name__}. Nothing in the game folder changed.'
-    try:return install(live,ini,release,data_dir,build)
+    try:return install(live,ini,release,data_dir,build)+note
     except PermissionError:
         return 'Windows refused to write to the Star Citizen folder. Close Star Citizen and the RSI Launcher and try again, or check folder permissions.'
     except ValueError as exc:return f'StarStrings not installed: {exc} Nothing in the game folder changed.'

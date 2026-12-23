@@ -338,6 +338,15 @@ and has to be updated after every game patch, or contracts show blank or missing
   `Data/Localization/english/global.ini` from it, and writes it to `LIVE\data\Localization\english\global.ini`.
   It adds `g_language = english` to your existing `user.cfg` and leaves every other line alone, as the StarStrings
   README asks. If `user.cfg` set another language, that one line is changed to English and the report says so.
+- **Extra facts from Nexus** (switch **Add stats, crafting recipes and more part labels to the item texts**, on by default): before the
+  pack is written, Nexus adds figures from your saved knowledge to the item and ship descriptions. Ship weapons get damage, rate of
+  fire and range; personal weapons damage; missiles damage, speed and lock; shields, power plants, coolers, quantum drives and radars
+  their main figures; ships shield, hull, speed, cargo and crew. Craftable items list their materials, materials say how many
+  blueprints use them, and ship parts StarStrings leaves plain get a label such as `Mil/1/A`. Every block names the game version its
+  figures are from, for example `Stats (4.10.3)`: they can be older than the game. The text is fixed at install time, so after a
+  knowledge update install again to get newer figures. Needs downloaded knowledge; without it you get StarStrings as it is.
+- CIG has allowed custom `global.ini` files for translations and leaves third-party packs to your own discretion. It has not said
+  whether packs with added information, from StarStrings or from Nexus, are fine.
 - Before changing anything it copies the current `global.ini` and `user.cfg` to `starstrings-backups\<date-time>` in
   the Nexus data folder (the last 5 are kept). **Restore files from before last StarStrings install** puts them back.
 - Nexus finds the LIVE folder in the usual RSI Launcher places on every drive (`Program Files\Roberts Space
@@ -351,7 +360,7 @@ and has to be updated after every game patch, or contracts show blank or missing
   through Nexus at least once. Both are off by default.
 
 Close Star Citizen before installing and restart it afterwards. Only LIVE is supported (StarStrings advises against
-using it on PTU). Tested with fake GitHub responses and a fake game folder; not yet run against a real install.
+using it on PTU). Tested with fake GitHub responses, the real 5.0 pack file and a fake game folder; not yet seen in the game.
 
 ## Patch-day helper
 
