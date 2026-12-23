@@ -15,7 +15,7 @@ class RoomTalkTests(unittest.TestCase):
 
     def test_questions_for_nexus(self):
         for said in ('can you tell me about Pyro', 'what do you think of the Drake company', 'are you there', 'who are you', 'am I a wanted man', 'how is my fuel', 'do you know where Lorville is', 'can you find me a clinic',
-                     'my hull is chewed up, who can patch my ship up', 'I want the fastest quantum drive I can get', 'Nexus, what do you want for dinner', 'Nexus, did you see that', 'where can I sell all this junk', 'how do I fight a van guard', ''):
+                     'my hull is chewed up, who can patch my ship up', 'I want the fastest quantum drive I can get', 'Nexus, what do you want for dinner', 'Nexus, did you see that', 'where can I sell all this junk', 'who is in my crew', 'how do I fight a van guard', ''):
             with self.subTest(said=said): self.assertFalse(aimed_elsewhere(said))
 
     def test_common_questions_are_never_dropped(self):
