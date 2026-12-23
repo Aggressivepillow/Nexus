@@ -34,4 +34,4 @@ def tidy(text,spoken=False):
 
 def for_ears(text):
     """A finished reply without the notes under it (what was left out, freshness, sources)."""
-    return FOOTER.split(text,maxsplit=1)[0].rstrip() or text
+    return re.sub(r'\s*\[w\d\]','',FOOTER.split(text,maxsplit=1)[0]).rstrip() or text

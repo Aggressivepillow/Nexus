@@ -25,6 +25,7 @@ NOTES={
               'Refresh microphones and Refresh speakers now find a headset you plugged in after I started.',
               'Recording your own voice pauses my listening by itself, so I no longer answer what you read out.',
               'More microphones and speakers work, also the ones Windows lists as WASAPI.'),
+    '0.9.25':('I can search the web when you ask: "search the web for mining guides". It uses your ChatGPT plan, and it is off until you turn it on under Settings > Local AI > ChatGPT plan.',),
 }
 MAX_VERSIONS=3
 BEFORE='0.9.19'      # the last version without notes

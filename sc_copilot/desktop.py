@@ -276,6 +276,8 @@ class Window(QWidget):
         self.screenshots=ScreenshotAsk(self,DATA,settings)
         from .music_qt import Music
         self.music=Music(self)
+        from .web_ask_qt import WebAsk
+        self.web=WebAsk(self)
         button(row,'Screenshot…',lambda:self.screenshots.choose()).setToolTip('Ask about a screenshot you took. Type a question first, or leave it empty.')
         # Always-on wake (owner request 2026-12-20): manual Arm / Hold to talk / Disarm removed.
         # Co-pilot mode starts continuous wake listening.
@@ -4383,7 +4385,7 @@ class Window(QWidget):
         from .stop_talking import asked as stop_asked
         control=who is not None and who.control;say=lambda value,**kw:self.crew.say(self.crew.facts(who),value,**kw);label=self.crew.label(self.crew.facts(who))
         if stop_asked(text,self.everyday.phrases):self.stop_talking();return
-        if not self.closing and self.background_authorized(origin) and (self.screenshots.take(text,origin,who,heard) or self.music.take(text,origin,who,heard)):return
+        if not self.closing and self.background_authorized(origin) and (self.screenshots.take(text,origin,who,heard) or self.music.take(text,origin,who,heard) or self.web.take(text,origin,who,heard)):return
         before=('','') if control else self.note_question(text,spoken=True);knows=self.understand.isChecked() and not control
         if not self.closing and self.background_authorized(origin):
             handled=self.crew.handle(text,'voice',who)
@@ -5193,7 +5195,7 @@ class Window(QWidget):
         typed=self.question.text().strip();q,who=self.crew.address(typed);control=who is not None and who.control;named=q!=typed
         from .stop_talking import asked as stop_asked
         if stop_asked(q,self.everyday.phrases):self.question.clear();self.stop_talking();return
-        if self.screenshots.take(q,'typed',who,typed) or self.music.take(q,'typed',who,typed):return
+        if self.screenshots.take(q,'typed',who,typed) or self.music.take(q,'typed',who,typed) or self.web.take(q,'typed',who,typed):return
         q=self.live_trade_command(q)
         if not q: return
         if not control:q=self.continued(q)

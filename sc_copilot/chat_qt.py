@@ -1,8 +1,10 @@
 """The text areas: a bounded read-only log, and the chat, which draws each message as a card."""
-from PySide6.QtCore import QRectF,Qt
-from PySide6.QtGui import QColor,QPainter,QPen,QTextCursor
+import re
+from PySide6.QtCore import QRectF,Qt,QUrl
+from PySide6.QtGui import QColor,QDesktopServices,QPainter,QPen,QTextCharFormat,QTextCursor
 from PySide6.QtWidgets import QApplication,QHBoxLayout,QPlainTextEdit,QPushButton,QWidget
 from .theme import COLORS
+PAGE=re.compile(r'\[w(\d)\] .* — (https?://\S+)')      # a web page under an answer (web_ask.Found.note)
 
 class BoundedOutput(QPlainTextEdit):
     def __init__(self):
@@ -92,7 +94,7 @@ class ChatLog(BoundedOutput):
     FACE=24
     face=staticmethod(lambda line,size,ratio:None)      # Window puts the crew's faces here: a picture for a message's first line, or None
     def __init__(self):
-        super().__init__();self.setObjectName('chat');self.document().setDocumentMargin(20)
+        super().__init__();self.setObjectName('chat');self.viewport().setMouseTracking(True);self.document().setDocumentMargin(20)
         self.tools=QWidget(self);self.tools.setObjectName('chatTools');row=QHBoxLayout(self.tools);row.setContentsMargins(4,4,4,4);row.setSpacing(4)
         self.copy_button=QPushButton('Copy');self.copy_button.setToolTip('Copy the whole chat');self.copy_button.clicked.connect(self.copy_all)
         self.clear_button=QPushButton('Clear');self.clear_button.setToolTip('Empty the chat on screen. What Nexus remembers stays.');self.clear_button.clicked.connect(self.wipe)
@@ -119,7 +121,25 @@ class ChatLog(BoundedOutput):
         for line,kind in kinds(text):
             block=self.document().findBlockByNumber(start+line)
             if block.isValid():block.setUserState(NEXUS if reply and kind!=CONTROL else kind)
-        self.viewport().update()
+        self.links(start);self.viewport().update()
+    def links(self,start):
+        """Web pages an answer cites open with a click, on their line and on their [w1] in the text. Only a click opens anything."""
+        from .web_ask import address
+        blocks=[];block=self.document().findBlockByNumber(max(0,start))
+        while block.isValid():blocks.append(block);block=block.next()
+        pages={m[1]:m[2] for b in blocks if (m:=PAGE.fullmatch(b.text())) and address(m[2])}
+        if not pages:return
+        for block in blocks:
+            for m in re.finditer(r'\[w(\d)\]|https?://\S+',block.text()):
+                url=pages.get(m[1]) if m[1] else m[0] if m[0] in pages.values() else None
+                if not url:continue
+                fmt=QTextCharFormat();fmt.setAnchor(True);fmt.setAnchorHref(url);fmt.setFontUnderline(True);fmt.setForeground(QColor(COLORS['accent']))
+                cursor=QTextCursor(self.document());cursor.setPosition(block.position()+m.start());cursor.setPosition(block.position()+m.end(),QTextCursor.MoveMode.KeepAnchor);cursor.mergeCharFormat(fmt)
+    def mouseMoveEvent(self,event):
+        super().mouseMoveEvent(event);self.viewport().setCursor(Qt.CursorShape.PointingHandCursor if self.anchorAt(event.position().toPoint()) else Qt.CursorShape.IBeamCursor)
+    def mouseReleaseEvent(self,event):
+        super().mouseReleaseEvent(event);url=self.anchorAt(event.position().toPoint())
+        if url and event.button()==Qt.MouseButton.LeftButton and not self.textCursor().hasSelection():QDesktopServices.openUrl(QUrl(url))
     def gap(self):
         """An empty line between a message and the next one."""
         last=self.document().lastBlock()
