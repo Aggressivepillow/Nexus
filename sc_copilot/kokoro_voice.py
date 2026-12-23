@@ -179,12 +179,13 @@ class SoundDeviceOutput:
     """Blocking writer for one utterance session."""
     def __init__(self,device=None):
         import sounddevice as sd
-        self.stream=sd.OutputStream(samplerate=RATE,channels=1,dtype='float32',device=device);self.stream.start()
+        from .voice import opened,options
+        self.stream=opened(sd.OutputStream,samplerate=RATE,channels=1,dtype='float32',device=device,**options(sd,device,'output'))
     def write(self,block):
         self.stream.write(block.reshape(-1,1))
     def close(self):
-        try:self.stream.stop()
-        finally:self.stream.close()
+        from .voice import closed
+        closed(self.stream)
 
 class Speaker:
     """Queue sentences with say(); events go to on_event(kind, generation) from worker threads.

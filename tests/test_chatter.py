@@ -73,6 +73,17 @@ class PickTests(unittest.TestCase):
         picker=Exchanges(random.Random(4))
         for _ in range(200):self.assertNotIn('Marigold',' '.join(n+' '+t for n,_,t in picker.next(CREW,'nexus_signature',port=True,avoid=('marigold',))))
 
+    def test_a_big_crew_never_breaks_it(self):
+        """With most voices taken, only one stranger is left, or none."""
+        from sc_copilot.kokoro_voice import VOICES
+        jobs=[job for job in JOBS if job!='other'];computer='nexus_signature'
+        crew=[marlow()]+[Member(f'Crew {i}',jobs[i%len(jobs)],voice,id=i+1) for i,voice in enumerate(v for v in VOICES if v!=computer)]
+        for size in range(len(crew)+1):
+            picks=Exchanges(random.Random(size))
+            for _ in range(60):
+                for name,voice,text in picks.next(crew[:size],computer,port=True,avoid=(CALLS[size%len(CALLS)],)):
+                    self.assertNotIn('{',text);self.assertNotEqual(name,CALLS[size%len(CALLS)]);self.assertNotEqual(voice,computer)
+
     def test_how_often(self):
         picker=Exchanges(random.Random(5))
         for key,(low,high) in EVERY.items():self.assertTrue(low<=picker.wait(key)<=high)

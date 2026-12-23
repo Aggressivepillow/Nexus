@@ -25,6 +25,7 @@ from pathlib import Path
 from socketserver import TCPServer
 
 from .core import NoRedirect,strict_small_json
+from .release import VERSION
 
 ISSUER='https://auth.openai.com'
 AUTHORIZE=ISSUER+'/api/accounts/authorize'
@@ -59,8 +60,12 @@ class Offline(SignInError):
     """OpenAI could not be reached or is busy. The sign-in is kept."""
 
 
+AGENT='Nexus/'+VERSION         # the default "Python-urllib" is turned away by many bot filters
+
+
 def _open(request,timeout=30):
     # The PC's proxy settings and certificate checks apply; a redirect is an error, so a token never follows one to another host.
+    if not request.has_header('User-agent'):request.add_header('User-Agent',AGENT)
     return urllib.request.build_opener(NoRedirect()).open(request,timeout=timeout)
 
 
@@ -249,7 +254,8 @@ class Session:
         except OSError:raise Offline('OpenAI could not be reached. Check the internet connection and try again.') from None
         except (ValueError,TypeError,RecursionError):raise SignInError('The answer from OpenAI did not pass the safety checks, so nothing was connected.') from None
         if client and known[client]['sub']!=claims['sub']:raise SignInError('That is a different ChatGPT account. Use "Use a different account" for it.')
-        if PLAN_SCOPE not in str(data.get('scope','')).split():raise SignInError('You signed in, but using your plan was not allowed. Sign in again and allow it.')
+        # OAuth lets the reply leave the scope out when everything asked for was granted (RFC 6749, 5.1).
+        if data.get('scope') is not None and PLAN_SCOPE not in str(data['scope']).split():raise SignInError('You signed in, but using your plan was not allowed. Sign in again and allow it.')
         email=claims.get('email') if isinstance(claims.get('email'),str) else ''
         with self.lock:
             if cancel.is_set():raise SignInError('Sign-in cancelled.')

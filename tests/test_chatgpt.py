@@ -125,6 +125,14 @@ class SignInTests(Base):
         with self.assertRaisesRegex(signin.SignInError,'using your plan was not allowed'):self.connect()
         self.assertFalse(self.plan.session.signed_in)
 
+    def test_a_reply_that_leaves_the_scope_out_granted_all_of_it(self):
+        self.api.scope=None;self.connect();self.assertTrue(self.plan.session.signed_in)
+
+    def test_requests_name_nexus_instead_of_python(self):
+        from sc_copilot.release import VERSION
+        with patch.object(urllib.request,'build_opener') as made:signin._open(urllib.request.Request(signin.TOKEN))
+        self.assertEqual(made.return_value.open.call_args.args[0].get_header('User-agent'),'Nexus/'+VERSION)
+
     def test_forged_signature(self):
         self.api.key=make_key(2)
         with self.assertRaisesRegex(signin.SignInError,'safety checks'):self.connect()

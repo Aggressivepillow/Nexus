@@ -28,6 +28,48 @@ def whisper_model_class():
     from faster_whisper import WhisperModel
     return WhisperModel
 
+OPENING=threading.RLock()   # held while a stream opens and while the device list is read again
+OPEN=set()                  # ids of the open sound streams
+
+
+def options(sd,device,kind):
+    """Extra stream settings for a device. Windows' own sound system (WASAPI) refuses every rate but the device's unless it may convert."""
+    if device is None:return {}
+    try:
+        host=sd.query_hostapis(sd.query_devices(device,kind)['hostapi'])['name']
+        return {'extra_settings':sd.WasapiSettings(auto_convert=True)} if isinstance(host,str) and 'WASAPI' in host else {}
+    except Exception:return {}      # opening the stream says what is wrong
+
+
+def opened(make,**settings):
+    """Open and start a stream made by make(**settings); closed again when it won't start."""
+    with OPENING:
+        stream=make(**settings)
+        try:stream.start()
+        except Exception:
+            stream.close();raise
+        OPEN.add(id(stream))
+    return stream
+
+
+def closed(stream):
+    """Stop and close a stream from opened()."""
+    try:
+        try:stream.stop()
+        finally:stream.close()
+    finally:OPEN.discard(id(stream))
+
+
+def rescan():
+    """Read the sound devices again: PortAudio lists them once, so something plugged in later stays unknown. It closes every
+    stream, so this does nothing and returns False while one is open."""
+    import sounddevice as sd
+    with OPENING:
+        if OPEN:return False
+        sd._terminate();sd._initialize()
+    return True
+
+
 class Recorder:
     def __init__(self):
         self.stream = None
@@ -48,20 +90,14 @@ class Recorder:
             endpointer = self.endpointer
             if endpointer is not None:
                 endpointer.feed(bytes(data))
-        stream = sd.RawInputStream(samplerate=RATE, channels=1, dtype='int16', device=device, callback=callback)
-        try:
-            stream.start()
+        try: self.stream = opened(sd.RawInputStream, samplerate=RATE, channels=1, dtype='int16', device=device, callback=callback, **options(sd,device,'input'))
         except Exception:
-            try: stream.close()
-            finally: self.audio.clear()
-            raise
-        self.stream = stream
+            self.audio.clear(); raise
     def stop(self):
         try:
             if self.stream is not None:
                 stream, self.stream = self.stream, None
-                try: stream.stop()
-                finally: stream.close()
+                closed(stream)
             if self.overflow: raise RuntimeError('Microphone overflow; try again')
             return bytes(self.audio)
         finally:

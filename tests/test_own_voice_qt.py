@@ -1,4 +1,5 @@
 """Settings > Voice > Your own voices, with every dialog answered by the test."""
+import contextlib
 import importlib.util
 import os
 import tempfile
@@ -29,6 +30,11 @@ class OwnVoiceSettings(unittest.TestCase):
         test=self
         class Window(QWidget):
             buttons=[];wake_armed=False;recorder=mock.Mock(stream=None);mic=mock.Mock(currentData=lambda:None)
+            pauses=0
+            @contextlib.contextmanager
+            def hold_listening(self):
+                self.pauses+=1;self.wake_armed=False      # as Window does for a listener that only waits
+                yield
             def settings_message(self,text):test.messages.append(text)
             def stop_speech(self):return True
             def speak(self,text):test.spoken.append(text)
@@ -65,8 +71,14 @@ class OwnVoiceSettings(unittest.TestCase):
         self.answers(YES,YES);self.patch(own_voice_qt,'capture',lambda device:np.zeros(24000*20,dtype=np.float32))
         self.press('Record a new voice');self.assertIn('silent',self.messages[-1])
 
-    def test_listening_must_be_off_to_record(self):
-        self.window.wake_armed=True;self.press('Record a new voice');self.assertIn('Stop co-pilot listening',self.messages[-1])
+    def test_always_listening_pauses_while_recording(self):
+        self.answers(YES,YES);self.patch(own_voice_qt,'capture',lambda device:self.speech());self.patch(own_voice_qt.QInputDialog,'getText',lambda *a:('Me',True))
+        self.window.wake_armed=True;self.press('Record a new voice')
+        self.assertEqual(self.window.pauses,1);self.assertEqual(list(pocket_voice.listing(self.dir).values()),['Me'])
+
+    def test_a_microphone_in_use_is_not_recorded(self):
+        self.window.recorder=mock.Mock();self.patch(own_voice_qt,'capture',mock.Mock(side_effect=AssertionError))
+        self.press('Record a new voice');self.assertIn('still in use',self.messages[-1])
 
     def test_download_shows_size_and_terms_first(self):
         from sc_copilot import pocket_setup

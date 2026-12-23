@@ -16,8 +16,11 @@ NOTES={
               'Ask "look at my screenshot" and I read the newest one you took, once a picture model is set up under Settings > Local AI.',
               'If you want, sign in with your ChatGPT plan under Settings > Local AI, and it answers open questions. Off until you sign in.'),
     '0.9.23':('I can speak with a voice made from your own recording, under Settings > Voice > Your own voices.',),
+    '0.9.24':('Refresh microphones and Refresh speakers now find a headset you plugged in after I started.','Recording your own voice pauses my listening by itself, so I no longer answer what you read out.',
+              'More microphones and speakers work, also the ones Windows lists as WASAPI.'),
 }
 MAX_VERSIONS=3
+BEFORE='0.9.19'      # the last version without notes
 
 
 def news(seen,version=VERSION,notes=NOTES):

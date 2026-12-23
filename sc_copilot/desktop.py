@@ -167,6 +167,7 @@ class Window(QWidget):
         self.release_timer=QTimer(self);self.release_timer.setInterval(60000);self.release_timer.timeout.connect(self.release_tick)
         self.settings_path = DATA/'desktop-settings.json'
         self.sync_settings_path=DATA/'sync-presets.json'
+        self.first_start=not self.settings_path.exists()
         settings = load(self.settings_path)
         self.settings_problem=problem(self.settings_path)   # shown once the window is up (show_settings_problem)
         if not settings['ai_gpu_default_applied'] and not self.settings_problem:
@@ -3588,8 +3589,16 @@ class Window(QWidget):
         path,_=QFileDialog.getOpenFileName(self,'Select a trusted standalone Piper executable','','piper.exe (piper.exe)')
         if path:
             self.neural_enabled.setChecked(False); self.piper_executable.setText(path)
-    def refresh_outputs(self):
+    def rescan_sound(self):
+        """Look for sound devices that were plugged in after Nexus started. False while something is recording or playing."""
+        from .voice import rescan
+        with self.hold_listening():
+            if self.capturing() or self.talking():return False
+            self.stop_listener.close();return rescan()
+    def refresh_outputs(self,again=False):
+        """again: the player asked, so newly plugged in devices are looked for too."""
         try:
+            if again and not self.rescan_sound():self.voice_status.setText('Nexus is still using the sound. Try again in a moment to find devices you just plugged in.')
             from PySide6.QtMultimedia import QMediaDevices
             previous=self.audio_output.currentData()
             values=list(QMediaDevices.audioOutputs())
@@ -3607,16 +3616,21 @@ class Window(QWidget):
         args=dict(device=self.mic.currentData(),whisper=self.whisper_path.text().strip(),phrase=self.wake_phrase.text(),neural=self.neural_enabled.isChecked(),executable=self.piper_executable.text().strip(),voices={'piper_model':self.piper_model.text(),**{'piper_'+name:field.text() for name,field in self.piper_personas.items()}},persona=self.persona.currentText(),volume=self.volume.value())
         if self.run_job(lambda:report(**args),self.diagnostics.setPlainText):self.tabs.setCurrentIndex(3)
 
-    def refresh_mics(self):
+    def refresh_mics(self,again=False):
         try:
-            previous=self.mic.currentData();old_label=self.mic.currentText()
+            previous=self.mic.currentData();old_label=self.mic.currentText();busy=again and not self.rescan_sound()
             values=devices(); self.mic.clear(); self.mic.addItem('System default',None)
             for idx,name in values:self.mic.addItem(f'{idx}: {name}',idx)
             match=self.mic.findData(previous)
+            if again and previous is not None and (match<0 or self.mic.itemText(match)!=old_label):
+                # A new device moves the numbers of the others: the same name is the same microphone.
+                self.noise_reference=None;self.noise_device=None
+                name=self.everyday.name(old_label);match=next((i for i in range(1,self.mic.count()) if self.everyday.name(self.mic.itemText(i))==name),-1)
+                old_label=self.mic.itemText(match)
             if previous is not None and match>=0 and self.mic.itemText(match)==old_label:self.mic.setCurrentIndex(match)
             elif previous is not None:
                 self.voice_status.setText('Previous input is no longer an exact match. System default selected; review before recording.');return
-            self.voice_status.setText(f'{len(values)} microphone inputs found.')
+            self.voice_status.setText(f'{len(values)} microphone inputs found.'+(' Nexus is still using the sound: try again in a moment to find one you just plugged in.' if busy else ''))
         except Exception as exc: self.voice_status.setText('Audio unavailable: '+type(exc).__name__)
     def set_global_hotkey(self, enabled):
         try:

@@ -1,10 +1,16 @@
 # Handoff notes
 
-State of Nexus as of 2026-12-21, written so another assistant (or person) can pick up the work without the earlier
+State of Nexus as of 2026-12-23, written so another assistant (or person) can pick up the work without the earlier
 conversations. [`CLAUDE.md`](../CLAUDE.md) holds the rules; this file holds the state and the history behind them.
 
 ## Where things stand
 
+- **Bug hunt in the 0.9.21 to 0.9.23 features (2026-12-23, branch claude/bug-hunt-0923, no version bump, for 0.9.24).** Fixed: the sound device list was read once, so a headset plugged in later was never found
+  (`voice.rescan`, only while no stream is open; streams open and close through `voice.opened` / `closed`); WASAPI devices refused 16 and 24 kHz (`voice.options` lets Windows convert); recording an own voice was
+  refused while co-pilot mode listened, which is always (now `hold_listening`); radio chatter failed when a big crew had taken nearly all voices; an update from before 0.9.20 showed only the newest notes
+  (`whats_new.BEFORE`, `Window.first_start`); a stick whose arrival Windows did not announce was ignored (`Reader.refused`); ChatGPT requests called themselves Python-urllib, and a token reply without `scope` was refused.
+  Checked: data written by the real 0.9.11, 0.9.14, 0.9.19 and 0.9.21 code opens in this version with settings, profile, memory, crew and money log kept; 10,000 made-up telemetry frames through reactions, chatter and sounds.
+  Not checked: real Windows sound devices, a real stick, a real ChatGPT sign-in, the game. The device, stick and ChatGPT fixes come from reading the code, not from a reported failure.
 - **0.9.23** is the build with PR #116 (voices from the player's own recording). Not tried on Windows by hand, with a real microphone or beside the game.
 - **0.9.22** (PR #118, Windows build 51180221762) has PRs #108 (understanding new wordings), #109 (stick buttons), #110 (radio chatter and own sounds), #111 (what each crew member can do), #112 (day and
   night), #113 (Wingman's smaller settings), #114 (ChatGPT plan, off until sign-in), #115 (colour themes) and #117 (asking about a screenshot). Joined here: a crew member's switches also limit what the model may look up

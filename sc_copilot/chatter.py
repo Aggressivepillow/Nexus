@@ -92,7 +92,8 @@ def cast(script,crew,computer,rng):
     names=[c for c in CALLS if spoken(c) not in {spoken(m.name) for m in on}]
     strangers=[v for v in STRANGERS if v in VOICES and v not in used|{m.voice for m in on}] or [v for v in STRANGERS if v not in used]
     for name,voice,who in zip(rng.sample(names,2),rng.sample(strangers,min(2,len(strangers))),('one','two')):parts[who]=(name,voice)
-    return parts if all(who in parts for who in need) else None
+    named=[who for who in ('one','two') if any('{'+who+'}' in text for _,text in script.lines)]
+    return parts if all(who in parts for who in need+named) else None      # a big crew can leave too few voices for two strangers
 
 
 class Exchanges:
@@ -116,10 +117,11 @@ class Exchanges:
         if index in self.heard:self.heard.remove(index)
         self.heard.append(index)
         taken={spoken(a) for a in avoid if a}
-        spare=[c for c in CALLS if spoken(c) not in taken and c not in (parts['one'][0],parts['two'][0])]
-        for who in ('one','two'):
+        others=[who for who in ('one','two') if who in parts];used=[parts[who][0] for who in others]
+        spare=[c for c in CALLS if spoken(c) not in taken and c not in used]
+        for who in others:
             if spoken(parts[who][0]) in taken:parts[who]=(spare.pop(),parts[who][1])
-        words={'one':parts['one'][0],'two':parts['two'][0],'ship':self.rng.choice(SHIPS),'goods':self.rng.choice(GOODS)}
+        words={**{who:parts[who][0] for who in others},'ship':self.rng.choice(SHIPS),'goods':self.rng.choice(GOODS)}
         return [(*parts[who],text.format(**words)) for who,text in SCRIPTS[index].lines]
 
 
