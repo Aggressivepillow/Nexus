@@ -664,3 +664,4 @@ with `GGML_VK_VISIBLE_DEVICES`. Settings > Hardware has the "AI on its own GPU" 
 | 134 | 0.9.26 release |
 | 135 | Follow-ups after a recommendation, and questions wrongly taken for room talk |
 | 136 | Bug hunt over 0.9.24 to 0.9.26 |
+| 139 | Knowledge updates that failed after changes on the wiki (lifeforms, commodities, comm links) |
