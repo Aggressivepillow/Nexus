@@ -427,9 +427,10 @@ def citation_warning(text,allowed):
     return 'Citation warning: model referenced unavailable evidence '+', '.join(f'[{i}]' for i in sorted(invalid)[:20])+'. Do not rely on those references.'
 
 
-def answer(question, knowledge, provider, context='', *, situation='', heads_up=(), resource_monitor=None,voice_followup=False,voice_reference=None,inference_session=None,cancel=None,progress=None,spoken=False,on_text=None,on_metrics=None,session_notes='',speaker=None,cloud=None):
+def answer(question, knowledge, provider, context='', *, situation='', heads_up=(), resource_monitor=None,voice_followup=False,voice_reference=None,inference_session=None,cancel=None,progress=None,spoken=False,on_text=None,on_metrics=None,session_notes='',speaker=None,cloud=None,web=False):
     """speaker: a crew member's character sheet (crew_members.Member.sheet) who answers instead of the ship computer.
-    cloud: the player's signed-in ChatGPT plan (chatgpt.Plan), or None. It only writes the free-form answer at the very end."""
+    cloud: the player's signed-in ChatGPT plan (chatgpt.Plan), or None. It only writes the free-form answer at the very end.
+    web: question is what to search the web for, at the player's request. ChatGPT gets those words and nothing about the player; no record or local model answers instead."""
     from time import perf_counter
     started=perf_counter()
     timing_ticket=inference_session.ticket() if inference_session is not None else None
@@ -439,6 +440,7 @@ def answer(question, knowledge, provider, context='', *, situation='', heads_up=
     from .prompt_boundary import untrusted
     if not isinstance(question,str) or len(question)>33000:return 'Request exceeds the 33,000-character input limit.'
     from .crew_skills import allowed as may,denied,denied_command,record_allowed,prompt as limits
+    if web:provider=None
     if question.strip().startswith('/') and (refused:=denied_command(speaker,question.strip())):return refused
     if question.strip().lower() in ('/briefing','/daily-briefing','daily briefing','what should i do right now?','what should i do right now'):
         from .briefing import briefing
@@ -447,15 +449,15 @@ def answer(question, knowledge, provider, context='', *, situation='', heads_up=
     if question.strip()=='/status': return context+'\n'+snapshot_match(knowledge,context)
     from .conversation_intent import introduction
     from .own_character import active,about_self,rename
-    conversational=introduction(question)
+    conversational=introduction(question) if not web else None
     if conversational is not None:
         # No retrieval, old conversation, tool planning or model call for
         # a basic greeting or introduction. Do not invent unrelated topics.
         character=speaker or (active(knowledge,preferences(knowledge)) if knowledge is not None else None)
         if character is None:return conversational
         if not about_self(question):return rename(conversational,character) if speaker is None else rename(conversational,character).replace("your ship's co-pilot",'your '+speaker['title']).replace('your co-pilot','your '+speaker['title'])
-    direct = control(knowledge, question)
-    if direct is None: direct = command(knowledge, question)
+    direct = control(knowledge, question) if not web else None
+    if direct is None and not web: direct = command(knowledge, question)
     if direct is not None: return direct
     stamp=knowledge.memory_stamp()
     profile = preferences(knowledge)
@@ -463,8 +465,8 @@ def answer(question, knowledge, provider, context='', *, situation='', heads_up=
     if profile.get('private')=='on':timing_ticket=None
     if len(question)>8000:return 'Conversational request exceeds 8,000 characters. Shorten the question or use an explicit planner command.'
     character=speaker or active(knowledge,profile)
-    own_story=character is not None and about_self(question)   # answered in character by the model, without records
-    routed = None if own_story else route_question(knowledge, question, profile, speaker)
+    own_story=character is not None and not web and about_self(question)   # answered in character by the model, without records
+    routed = None if own_story or web else route_question(knowledge, question, profile, speaker)
     if routed is not None:
         if spoken:   # web addresses and command names are for the screen
             routed=re.sub(r' ?\[snapshot [^\]\n]*\]','',routed);routed=re.sub(r'\n\nOffline advisor \([^\n]*\)$','',routed)
@@ -553,7 +555,8 @@ def answer(question, knowledge, provider, context='', *, situation='', heads_up=
     from .ship_facts import picks as ship_facts
     from .field_notes import picks as how_to,RULE as HOW_TO
     noted=how_to(question)
-    if own_story:hits=[];pick_note='The question is about you, not the records: answer from your character notes in two or three sentences, without citations.'
+    if web:hits=[]
+    elif own_story:hits=[];pick_note='The question is about you, not the records: answer from your character notes in two or three sentences, without citations.'
     elif patch_unresolved:
         hits=[]
     elif anchor:
@@ -642,10 +645,15 @@ def answer(question, knowledge, provider, context='', *, situation='', heads_up=
         if cloud is not None and profile.get('private')!='on' and profile.get('performance')!='offline':
             # The player's callsign and home are in the manner; they go along only when they allowed that. Advisor results never do.
             anonymous=Voice(profile.get('persona','balanced'),'',character_pack or chosen(profile),profile.get('banter','some'),'').prompt_rule()
-            written,cloud_note=cloud.write(messages[0]['content'] if cloud.choices['about'] else messages[0]['content'].replace(manner,anonymous),question,hits,
+            written,cloud_note=cloud.write(messages[0]['content'] if cloud.choices['about'] and not web else messages[0]['content'].replace(manner,anonymous),question,hits,
                 situation=situation,notes=notes,player={k:profile[k] for k in ('ship','location','goal','role') if k in profile},hint=pick_note,anchor=anchor or '',
-                spoken=spoken,length=profile.get('verbosity','medium'),cancel=cancel,progress=progress,on_text=on_text)
+                spoken=spoken,length=profile.get('verbosity','medium'),cancel=cancel,progress=progress,on_text=on_text,asked=web)
             if written is not None:provider=written;adaptive_notice=managed_notice=''
+        if web and provider is None:
+            from .web_ask import REFUSED
+            if cancel is not None and cancel.is_set():return 'Generation cancelled.'
+            if cloud is None or profile.get('private')=='on' or profile.get('performance')=='offline':return 'I did not search the web: private or offline mode is on.'
+            return REFUSED if cloud.no_web else 'I could not search the web: '+(cloud.reason or 'ChatGPT gave no answer')+'.'
         if provider is None: raise OSError('No model configured')
         if isinstance(provider,Ollama):
             ctx,predict,_=provider.performance
@@ -711,7 +719,7 @@ def answer(question, knowledge, provider, context='', *, situation='', heads_up=
             result+='\n\n'+warning
         # Numbers with cargo, money, XP or rep units must come from what the model was given.
         from .fact_check import unverified,note as unverified_note
-        flagged=unverified(result,question,context,situation,notes,tool_results,'\n'.join(snippet for _,_,snippet,_,_ in hits))
+        flagged=() if getattr(provider,'web',False) else unverified(result,question,context,situation,notes,tool_results,'\n'.join(snippet for _,_,snippet,_,_ in hits))
         if flagged:result+='\n\n'+unverified_note(flagged)
         if isinstance(provider,Ollama):
             sources=model_sources

@@ -5,13 +5,19 @@ conversations. [`CLAUDE.md`](../CLAUDE.md) holds the rules; this file holds the 
 
 ## Where things stand
 
-- **0.9.24** is the build with PRs #120 (own phrases, music control, crew faces), #121 and #125 (faster spoken replies), #122 (fixes from a bug hunt in 0.9.21 to 0.9.23) and #123 (ChatGPT may work
+- **0.9.25** is the build with PRs #126 (web search through the ChatGPT plan, off by default) and #127 (Nexus updates itself from the public Releases page, owner's yes on 2026-12-23). The first merge with it publishes `v0.9.25`;
+  the owner has to install it by hand once, later versions are offered inside Nexus. Not tried: a real ChatGPT account with web search, and an update from one published version to the next (needs 0.9.26).
+- **Web search (owner's yes on 2026-12-23, branch claude/web-search, on top of 0.9.24, no version bump).** `web_ask.py`, `web_ask_qt.py` and a third ChatGPT switch, off by default. OpenAI's `web_search` runs on the owner's plan, so there is
+  no new account or cost; Tavily and Ollama's search were left out because both need a new account and key. OpenAI's preview page lists web search as supported on this route, "subject to model and account/workspace policy". Tested against a
+  stand-in only: whether the owner's models accept the tool, how long a search takes and how good the answers are is open. A refused tool is dropped and the question asked again without it (`Plan.no_web`). `tool_choice` is not sent,
+  because the route's pages don't mention it, so ChatGPT can answer without searching; the answer then says so. Notes are under 0.9.25 in `whats_new.NOTES`; move them if another version ships this.
+- **0.9.24** (PR #124, Windows build 51232994837, link sent 2026-12-23) has PRs #120 (own phrases, music control, crew faces), #121 and #125 (faster spoken replies), #122 (fixes from a bug hunt in 0.9.21 to 0.9.23) and #123 (ChatGPT may work
   out new wordings, own switch, off by default). Not tried on Windows by hand, with real sound devices, a music player, a ChatGPT account or in the game.
 - **Own phrases, music and crew faces (owner request 2026-12-22 to reach Wingman's level, branch claude/own-phrases, no version bump).** `own_phrases.py` (one phrase, one request or one
   fixed line; taught by voice or in Settings > Commands), `music.py` (Windows media controls through PowerShell, only when asked) and `portraits.py`. Also fixed: "tell me a joke" was dropped by the
   open microphone (`copilot_voice.joke_asked`; the P40 step asks for it). Notes for 0.9.24 are in `whats_new.NOTES`; move them if another version ships this. Open: music control with a real player on the
   owner's PC (CI only shows that the script runs on Windows), and phrases with a real microphone. Still missing next to Wingman and why: overlay, simulated keys, phone or second PC (ruled out by the owner), saved
-  multi-step phrases (on hold), self-update and web search (need the owner's OK), made-up portraits from an image model (needs a second large model).
+  multi-step phrases (on hold), made-up portraits from an image model (needs a second large model).
 - **Faster spoken replies (owner request 2026-12-22: on par with Wingman AI; branch claude/faster-replies, no version bump).** `early_transcript.py` starts Whisper 0.24 s into the
   0.7 s pause instead of after it (at most two early runs per sentence, not with automatic mic gain); the pause is not shorter. Whisper loads when co-pilot mode starts
   (`warm_listening`), Ollama reads the fixed part of the "understand" prompt ahead (`understand.warm`), the audio device opens while Kokoro makes the first sentence, and the end-of-speech check runs
@@ -241,6 +247,7 @@ conversations. [`CLAUDE.md`](../CLAUDE.md) holds the rules; this file holds the 
 | Date | Decision |
 |---|---|
 | 2026-12-22 | Wingman AI is the example for how Nexus should feel. Read `Game.log` live, read only, on by default, with a switch and a note that CIG has not approved it (`game_log.py`). Simulated key presses and overlays stay out. Cloud AI only as the owner's own plan (later the same day): ChatGPT through OpenAI's sign-in, off until used; Anthropic allows no plan login in other apps. |
+| 2026-12-23 | Nexus may update itself: installers are published on the public GitHub page, Nexus tells the player and installs only when they agree. |
 | 2026-12-21 | Divide controls into labeled sections and enlarge text and normal-view telemetry tiles for second-monitor use. |
 | 2026-12-21 | Answers start with the answer (no "Lovely") and stay in-universe: no "the game". Setup and errors stay literal. |
 | 2026-12-18 | App renamed to **Nexus**. Keep `AppId`, install dir and the `SC-CoPilot` data dir for upgrades. Personal use only. |
@@ -263,6 +270,12 @@ with `GGML_VK_VISIBLE_DEVICES`. Settings > Hardware has the "AI on its own GPU" 
 `qwen2.5:3b`; the owner chose a larger model (`qwen2.5:7b` to `14b`) for the second card.
 
 ## Open work
+
+- **Nexus updates itself (owner decision 2026-12-23: "Yes, let it update itself", with installers on the public GitHub page; branch claude/self-update, no version bump, meant for 0.9.25).** `self_update.py`,
+  `self_update_qt.py`, `FromNexus` in the installer script, and the `publish` job (`scripts/publish-release.sh`, `release_contents.py`, `release_notes.py`). It replaces the opt-in release check in Diagnostics. The first version with
+  it has to be installed by hand. `scripts/verify_self_update.py` runs the real installer on the Windows runner: Nexus still closing, and Nexus that never ends. **Open:** the publish job and an update from one published version to the
+  next can only be seen once two versions are published; not tried on the owner's PC. A code-signing certificate costs money, so it needs the owner's OK. An installation cut off halfway (power loss) can leave a mix of files; the way out is
+  running the installer again.
 
 - **ChatGPT works out new wordings (proposed under the owner's requests of 2026-12-22 to use their own ChatGPT plan and to match Wingman AI, not asked for by name; branch claude/chatgpt-understand, no version bump).** `chatgpt.Reader` is asked by `understand.resolve(cloud=)` before the
   local model; switch "Let ChatGPT work out what you mean" in the ChatGPT card, off by default, independent of the switch for answers. Its reply passes the same `checked` as the local
@@ -597,3 +610,6 @@ with `GGML_VK_VISIBLE_DEVICES`. Settings > Hardware has the "AI on its own GPU" 
 | 122 | Fixes for sound devices, own voice, big crews, update notes, sticks and ChatGPT |
 | 123 | ChatGPT may work out new wordings, off by default |
 | 125 | Long first sentences start with their first part |
+| 124 | 0.9.24 release |
+| 126 | Web search through the ChatGPT plan, off by default |
+| 127 | Nexus updates itself from the public Releases page |

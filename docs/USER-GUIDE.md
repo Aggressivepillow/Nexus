@@ -97,6 +97,10 @@ With a ChatGPT Plus or Pro plan you can let ChatGPT write the answers to open qu
 - **Let ChatGPT work out what you mean** is a separate switch, off until you turn it on. When your wording is new, ChatGPT picks which Nexus lookup answers you, also in follow-ups like "is it fast?". It gets your words, the list of
   lookups, and the question before it when yours leans on it (with the start of its answer only if ChatGPT wrote that one). The answer itself still comes from Nexus, and it can never pick a ship action. The chat says each time that ChatGPT read your question.
   It adds one request to your plan per new wording. If ChatGPT is slow (about 8 seconds) or away, the local model does it. Speech that was not clearly meant for Nexus is never sent for this. It needs **Settings > Memory > Understand new wordings** on.
+- **Let ChatGPT search the web** is off until you turn it on. For open questions about something recent, such as a new patch, news or a guide, OpenAI then searches the web. You can also ask for it: "search the web for mining guides",
+  "look up the Idris price online", or "search the web for that" after a question. The question and the search words go online. A search you ask for sends only its words and the last few questions ChatGPT answered, never your ship or
+  profile. For other open questions, what your two switches add goes to OpenAI too; ChatGPT is told to keep it out of the search words, but Nexus can't enforce that. Each answer shows the search words and numbered pages; click one to open it.
+  Pages can be wrong or out of date. If your ChatGPT model can't search, Nexus says so and answers without it. A search counts toward your plan. There is no web search without the ChatGPT sign-in.
 - **What never uses it:** warnings, callouts, reactions, ship commands, slash commands, the traffic controller and everything Nexus answers from saved data. In private mode nothing is sent.
 - **Spoken questions** use it too. The microphone is always open in co-pilot mode, so a misheard remark can be sent; turn that switch off to keep speech on this PC.
 - **Limits:** questions count toward your plan. At the limit Nexus uses the local model for half an hour, then tries again. Nexus never buys credits. If you allow paid credits in your ChatGPT settings, OpenAI decides when they are used.
@@ -860,9 +864,18 @@ Diagnostics now separates last attempt from last successful acquisition and its 
 Mining, salvage, hauling, trading, bounty, medical, exploration and engineering workflows now include advanced preparation, operating decisions, contingencies and links to existing local advisors. Ask `give me a workflow for mining` or use `/profession-workflow mining`. The original readiness checks remain player-declared. `/guide crafting` covers blueprint and material planning without assuming current feature availability. Generic official references link to the verified RSI Beginner Guides hub where individual article URLs were not confirmed.
 
 
-### Stable application update notifications
-Diagnostics includes an opt-in daily check for published stable releases in the project's fixed GitHub repository. It runs only while visible and idle, persists consent, and retries unavailable checks after six hours. A newer stable version produces a local notification once per tag and a status message. The release page is opened only by an explicit user action. No download, executable launch or automatic installation occurs. Windows CI preview artifacts are not stable releases and do not trigger this notification; compare trusted release hashes and signatures independently before installing.
+### Updating Nexus
 
+From 0.9.25 on, Nexus looks for a new version on its public GitHub page after it opens and every six hours. When there is one, a bar at the top of the window offers it:
+
+- **Update now** downloads the installer, checks it, closes Nexus, installs the new version and opens Nexus again. When Star Citizen is running, Nexus waits after the download until you press **Install now**.
+- **Later** hides the bar until the next check. **Skip this version** hides it until there is a newer one, or until you press **Check for a new version**.
+
+The switch and the check button are in Settings > Display > Updates. Nothing about you is sent. Your settings and records are in another folder, which the installer does not touch.
+
+Nexus runs the installer only when its size and SHA-256 are what GitHub reports and when GitHub's build robot uploaded it. That catches a damaged or swapped download. The installer is not signed with a certificate, so this does not protect you if someone takes over the project's GitHub account: keep two-factor sign-in on for that account.
+
+If an update does not finish, Nexus says so the next time it opens. If Nexus does not open at all, download the installer from https://github.com/Aggressivepillow/Nexus/releases and run it; your data is kept. Versions before 0.9.25 can't update themselves, and neither can a copy that was not put in place by the installer.
 
 ### Managed gameplay inference budget
 Managed gameplay caps requested Ollama CPU threads at four (two when sampled system CPU load is at least 85%). Explicit desktop mode retains the configured thread request. Gameplay generation is capped at 180 tokens for low written verbosity, 350 for medium/default and 650 for high, never above the admitted model profile. Context capacity is preserved for evidence. Speech verbosity remains independent. Managed inference requests immediate model release as before. These are runtime request limits and conservative defaults, not OS-level CPU affinity or measured FPS improvements. Physical GPU placement and supported AMD backend must be verified on the target PC.

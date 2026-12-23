@@ -89,6 +89,8 @@ jobs:
           $p = Start-Process -FilePath 'dist/Nexus/Nexus.exe' -PassThru
           if (-not $p.WaitForExit(60000)) { $p.Kill(); throw 'Smoke test timed out' }
           if ($p.ExitCode -ne 0) { throw "Smoke test failed: $($p.ExitCode)" }
+      - name: No user data or secrets in what gets published (release gate)
+        run: python scripts/release_contents.py dist/Nexus
       - name: Compile per-user installer
         shell: pwsh
         run: |
@@ -109,6 +111,9 @@ jobs:
       - name: Verify historical cross-build upgrade and synthetic data preservation
         shell: pwsh
         run: ./scripts/verify-upgrade.ps1 -PriorRoot "$env:RUNNER_TEMP/historical-preview"
+      - name: Verify the update that Nexus starts itself
+        timeout-minutes: 12
+        run: python scripts/verify_self_update.py
       - name: Record dependencies and installer checksum
         shell: pwsh
         run: |
@@ -119,6 +124,8 @@ jobs:
           if (!(Test-Path "dist/installer/Nexus-Setup-$version.exe")) { throw 'Installer version mismatch' }
           @{version=$version; commit=$env:GITHUB_SHA; run_id=$env:GITHUB_RUN_ID; attempt=$env:GITHUB_RUN_ATTEMPT; signed=$false} | ConvertTo-Json | Set-Content dist/installer/build-info.json
           Get-ChildItem dist/installer/*.exe | ForEach-Object { "$((Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower())  $($_.Name)" } | Set-Content dist/installer/SHA256SUMS.txt
+          python scripts/release_notes.py dist/installer/RELEASE-NOTES.md
+          if ($LASTEXITCODE -ne 0) { throw 'Release notes failed' }
       - name: Record synthetic database performance baseline
         shell: pwsh
         run: python -m sc_copilot.benchmarks --rows 20000 --repeats 20 --soak-cycles 100 --output dist/installer/benchmark.json
@@ -142,3 +149,24 @@ jobs:
             dist/artifact-manifest.json
           if-no-files-found: error
           include-hidden-files: true
+  publish:
+    # Owner decision 2026-12-23: Nexus updates itself from the public releases of this repository (sc_copilot/self_update.py).
+    # Publishes the exact installer the build job tested. Only for main, and only this job may write.
+    needs: build
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v7
+        with:
+          name: SC-CoPilot-Windows-preview
+          path: ${{ runner.temp }}/build
+      - name: Publish this version unless it is already there
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/publish-release.sh "$RUNNER_TEMP/build/installer"

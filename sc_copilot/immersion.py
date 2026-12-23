@@ -10,7 +10,7 @@ import re
 # Sentences that explain the program rather than the world.
 LITERAL=re.compile(r"\b(?:telemetry|passphrase|options|settings?|key ?bind(?:s|ings?)?|console|log|logs|install\w*|launcher|client|sdk|api|gpu|cpu|vram|ram|fps|frame rate"
                    r"|self-test|diagnostic\w*|microphone|ollama|windows|website|user\.cfg|cig|cloud imperium|play-?test|exported?|unofficial|real money|video game)\b",re.I)
-SEGMENT=re.compile(r'[^\n]+?(?:[.!?]+(?=\s)|$)|\n+',re.M)
+SEGMENT=re.compile(r'\[w\d\] [^\n]*://[^\n]*|[^\n]+?(?:[.!?]+(?=\s)|$)|\n+',re.M)
 CHECK=re.compile(r'\b(?:verify|check|confirm|consult|compare|review|look|recheck|reconcile)\b',re.I)
 ART=re.compile(r"\b(an?) in-(?:the-)?game (\w)",re.I)
 ADJECTIVE=re.compile(r"\bin-(?:the-)?game (?=\w)(?!(?:and|or|to|before|after|for|at|when|with|yet|now)\b)",re.I)
@@ -37,7 +37,7 @@ def _article(m):
 
 
 def _segment(s):
-    if 'game' not in s.casefold() or LITERAL.search(s):return s
+    if 'game' not in s.casefold() or s.startswith('[w') and '://' in s or LITERAL.search(s):return s
     out=[]
     for i,part in enumerate(re.split(r'("[^"\n]*")',s)):
         if i%2==0:
