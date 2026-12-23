@@ -20,7 +20,7 @@ import stat
 import time
 from pathlib import Path
 
-from . import safe_store,starstrings
+from . import safe_store,starstrings,text_stats
 
 STATE_NAME='patch_day.json'
 MAX_STATE=64*1024
@@ -28,7 +28,7 @@ SHADER_PARENT='Star Citizen'
 BUILD_DIR_RE=re.compile(r'^(sc-alpha|sc-beta|sc-|starcitizen)[\w.\-]*$',re.IGNORECASE)
 MAX_SCAN_FILES=200_000
 MAX_TARGETS=64
-STEPS=('shaders','starstrings','knowledge')
+STEPS=('shaders','knowledge','starstrings')   # knowledge first: the text pack takes its figures from it
 
 
 # ---- state -----------------------------------------------------------------------------------------------------
@@ -201,12 +201,6 @@ def run(data_dir,steps,*,root=None,names=(),kb=None,progress=None,install=None,a
     if 'shaders' in steps:
         try:note(clear_shaders(root,names))
         except OSError as exc:note(f'Shader cache: not cleared ({type(exc).__name__}).')
-    if 'starstrings' in steps:
-        install=install or (lambda d:starstrings.install_latest(d))
-        note('StarStrings: updating…')
-        try:result=install(data_dir)
-        except Exception as exc:result=f'StarStrings update failed ({type(exc).__name__}).'
-        note(result.splitlines()[-1] if result else 'StarStrings: no result.')
     if 'knowledge' in steps:
         if kb is None and acquire is None:note('Knowledge: not refreshed (no knowledge database).')
         else:
@@ -220,6 +214,12 @@ def run(data_dir,steps,*,root=None,names=(),kb=None,progress=None,install=None,a
             result=(result or '').strip() or 'Knowledge: no result.'
             if result.startswith('Operation failed:'):result+='\nNo knowledge was changed. Check that this PC can open https://api.star-citizen.wiki in a browser.'
             note(result)
+    if 'starstrings' in steps:
+        install=install or (lambda d:starstrings.install_latest(d,force=True,extras=text_stats.chosen(d,kb)))
+        note('StarStrings: updating…')
+        try:result=install(data_dir)
+        except Exception as exc:result=f'StarStrings update failed ({type(exc).__name__}).'
+        note(result.splitlines()[-1] if result else 'StarStrings: no result.')
     build,_=game_build(data_dir,drives)
     try:mark_done(data_dir,build)
     except OSError:pass

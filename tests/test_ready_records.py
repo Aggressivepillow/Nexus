@@ -110,23 +110,35 @@ class Keeper(unittest.TestCase):
         self.app=QApplication.instance() or QApplication([])
         folder=tempfile.TemporaryDirectory();self.addCleanup(folder.cleanup);self.addCleanup(rr.drop)
         self.owner=QWidget();self.owner.kb=Knowledge(Path(folder.name)/'k.sqlite');fill(self.owner.kb,DATA)
+        self.warmed=[];self.owner.model=SimpleNamespace(text=lambda:'m:7b');self.owner.warm_model=lambda:self.warmed.append(1)
         self.owner.closing=False;self.saved={};self.owner.remember_choice=self.saved.__setitem__
         self.playing=True;self.owner.live_state=SimpleNamespace(snapshot=lambda:('',{},self.playing))
         from sc_copilot import ready_records_qt as q
-        self.q=q;self.keeper=q.MemoryKeeper(self.owner,QFormLayout(self.owner),{'ready_records':True});self.addCleanup(self.keeper.close)
+        self.q=q;self.keeper=q.MemoryKeeper(self.owner,QFormLayout(self.owner),{'ready_records':True});self.addCleanup(self.settle);self.addCleanup(self.keeper.close)
         for p in (patch.object(q,'available_memory_bytes',lambda:self.free),patch('sc_copilot.awareness.process_status',lambda:'not observed')):p.start();self.addCleanup(p.stop)
         self.free=40*1024**3
 
     def look(self):
-        self.keeper.looked=None;self.keeper.tick()
+        self.settle();self.keeper.looked=None;self.keeper.tick()      # a look the switch started comes first, or this one would not run
+        self.settle();self.keeper.tick();return self.keeper.status.text()
+
+    def settle(self):
         if self.keeper.worker:self.keeper.worker.join(10)
-        self.keeper.tick();return self.keeper.status.text()
 
     def test_loads_while_playing_and_lets_go_afterwards(self):
         self.assertIn('Ready: ',self.look());self.assertTrue(rr.current(self.owner.kb))
         self.playing=False;self.assertIn('Ready: ',self.look())
         self.keeper.watch.seen=time.monotonic()-1000
         self.assertEqual(self.look(),self.q.WAITING);self.assertIsNone(rr._shelf)
+
+    def test_the_ai_is_loaded_once_and_then_kept(self):
+        from sc_copilot import core
+        self.addCleanup(core._HELD.clear);self.keeper.enabled.setChecked(False);self.keeper.worker.join(10);self.warmed.clear()
+        self.look();self.look();self.assertEqual(self.warmed,[1])      # gone before the game started: loaded once, not again and again
+        core._HELD['m:7b']=(8192,None,time.monotonic()+100)
+        with patch('sc_copilot.model_diagnostics.lifecycle') as load,patch.object(self.q,'keep_loaded',wraps=lambda m,p:__import__('sc_copilot.model_diagnostics',fromlist=['x']).keep_loaded(m,p,load=load)):
+            self.look();self.look();self.playing=False;core._HELD['m:7b']=(8192,None,time.monotonic()+100);self.look()
+        self.assertEqual(load.call_count,1);self.assertEqual(self.warmed,[1])
 
     def test_switch_and_little_memory(self):
         self.free=1024**3;self.assertEqual(self.look(),self.q.SHORT);self.assertIsNone(rr._shelf)

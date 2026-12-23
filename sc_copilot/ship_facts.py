@@ -154,7 +154,7 @@ def picks(kb,question,*,version=None,limit=MAX_SHIPS):
     rows=[]
     for name in found:
         _,_,source,recorded=record_fields(by_name[name]);rows.append(('ships',name,facts(by_name[name],question),source,recorded))
-    note='Evidence selection: the local records of the ships named in the question, with their stock equipment. Give only the facts the question asks for, with these exact numbers; leave the rest out. No opinion and no guess about handling or upgrades. Only when the answer itself is missing, say you do not know it.'
+    note='Evidence selection: the local records of the ships named in the question. Give only the facts the question asks for, with these exact numbers; leave the rest out. Nothing else: no opinion and no guess. Only when the answer itself is missing, say you do not know it.'
     asked=question.casefold()
     if len(found)>1 and not all(re.sub(r'^MISC ','',n).casefold() in asked for n in found):note+=' The question names a ship family: give the figure per version, or ask which one.'
     return rows,note

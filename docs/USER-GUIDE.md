@@ -79,7 +79,7 @@ Rendered offscreen in tests only; not yet checked in a live game.
 If the game runs on one graphics card and Ollama on another (for example the game on an RX 9070 XT and the AI on an RX 6700 XT with 12 GB):
 
 1. Pin Ollama to the AI card. With AMD and Vulkan, set the Windows user variable `GGML_VK_VISIBLE_DEVICES` to that card's number (Ollama's server log lists each "inference compute" device), then restart Ollama from the tray. With NVIDIA use `CUDA_VISIBLE_DEVICES`. See [Ollama's GPU docs](https://docs.ollama.com/gpu).
-2. **AI runs on its own GPU** (Settings > Hardware) is on by default. On the first launch after this change an older saved "off" is reset to on once; untick it and Save if the AI shares the game's GPU. With it on, Nexus keeps the model loaded for 30 minutes between questions instead of reloading it, and the optional RAM/CPU protection no longer drops the model to Light while the game is busy (it still stops below 2 GiB free RAM). In the managed Gameplay policy, the system RAM reserve drops to at most 4 GiB, CPU load no longer caps the size, and Quality (14b) is allowed if the VRAM estimate for that card fits.
+2. **AI runs on its own GPU** (Settings > Hardware) is on by default. On the first launch after this change an older saved "off" is reset to on once; untick it and Save if the AI shares the game's GPU. With it on, Nexus keeps the model loaded for 30 minutes between questions instead of reloading it, and for as long as Star Citizen runs (it unloads by itself within half an hour after the game closes; tested with a stand-in for Ollama only), and the optional RAM/CPU protection no longer drops the model to Light while the game is busy (it still stops below 2 GiB free RAM). In the managed Gameplay policy, the system RAM reserve drops to at most 4 GiB, CPU load no longer caps the size, and Quality (14b) is allowed if the VRAM estimate for that card fits.
 3. In Settings > Local AI pick the model and profile. On 12 GB, `qwen2.5:7b` with Balanced (8K context, 650-token replies) has room to spare. `qwen2.5:14b` with Balanced fits but is close to the limit, and Quality (12K) may spill onto the CPU. Nexus sends its own context size, so Ollama's `OLLAMA_CONTEXT_LENGTH` doesn't change Nexus answers. **Reply token ceiling** under Local AI can lower the reply length; it can't go above the profile's.
 4. Run **Set up local AI**, ask one question, then run `ollama ps` in a terminal: PROCESSOR should say 100% GPU.
 
@@ -338,6 +338,15 @@ and has to be updated after every game patch, or contracts show blank or missing
   `Data/Localization/english/global.ini` from it, and writes it to `LIVE\data\Localization\english\global.ini`.
   It adds `g_language = english` to your existing `user.cfg` and leaves every other line alone, as the StarStrings
   README asks. If `user.cfg` set another language, that one line is changed to English and the report says so.
+- **Extra facts from Nexus** (switch **Add stats, crafting recipes and more part labels to the item texts**, on by default): before the
+  pack is written, Nexus adds figures from your saved knowledge to the item and ship descriptions. Ship weapons get damage, rate of
+  fire and range; personal weapons damage; missiles damage, speed and lock; shields, power plants, coolers, quantum drives and radars
+  their main figures; ships shield, hull, speed, cargo and crew. Craftable items list their materials, materials say how many
+  blueprints use them, and ship parts StarStrings leaves plain get a label such as `Mil/1/A`. Every block names the game version its
+  figures are from, for example `Stats (4.10.3)`: they can be older than the game. The text is fixed at install time, so after a
+  knowledge update install again to get newer figures. Needs downloaded knowledge; without it you get StarStrings as it is.
+- CIG has allowed custom `global.ini` files for translations and leaves third-party packs to your own discretion. It has not said
+  whether packs with added information, from StarStrings or from Nexus, are fine.
 - Before changing anything it copies the current `global.ini` and `user.cfg` to `starstrings-backups\<date-time>` in
   the Nexus data folder (the last 5 are kept). **Restore files from before last StarStrings install** puts them back.
 - Nexus finds the LIVE folder in the usual RSI Launcher places on every drive (`Program Files\Roberts Space
@@ -351,7 +360,7 @@ and has to be updated after every game patch, or contracts show blank or missing
   through Nexus at least once. Both are off by default.
 
 Close Star Citizen before installing and restart it afterwards. Only LIVE is supported (StarStrings advises against
-using it on PTU). Tested with fake GitHub responses and a fake game folder; not yet run against a real install.
+using it on PTU). Tested with fake GitHub responses, the real 5.0 pack file and a fake game folder; not yet seen in the game.
 
 ## Patch-day helper
 

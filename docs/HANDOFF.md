@@ -5,7 +5,18 @@ conversations. [`CLAUDE.md`](../CLAUDE.md) holds the rules; this file holds the 
 
 ## Where things stand
 
-- **0.9.28** has PRs #138 (StarStrings notes kept out of contract names), #139 (knowledge updates that failed after changes on the Wiki), #140 (knowledge kept in memory while playing) and #141 (answers the second answer check got wrong). Not tried on Windows by hand or beside the game.
+- **Stats file import (owner request 2026-12-23, branch claude/stats-file, no version bump; player notes are in the pull request).** `stats_file.py` and Knowledge > Load ship and part stats from a file. The file comes from a separate add-on on
+  the owner's PC, which is not in this repository; Nexus only reads its result. Tried with a real file against a test copy of the Wiki 4.10.3 records: 817 ships and parts loaded in about 3 s. Of the ships with recorded totals, pilot damage could be
+  carried over for 165 of 245, turret damage for 50 of 98 and missile damage for 193 of 203; the rest are left out and rankings by guns skip them. Hull health is not in the file, so answers give the older figure and name its version.
+  Not tried: the button on the owner's PC with their own database. When the Wiki has the same patch, its records are used instead and loading a file says so.
+- **0.9.29** has PRs #142 (the local AI stays loaded while playing), #144 (one combined StarStrings text pack with stats and recipes) and a last correction to the answers (PR #141). Not tried on Windows by hand or beside the game.
+- **Combined text pack (2026-12-23, branch claude/text-pack-stats, PR #144, in 0.9.29).** The owner asked for one default pack with the most info, StarStrings and Smart Citizen combined. Smart Citizen is a separate
+  program without a command line, so Nexus adds the same kind of facts itself: `text_stats.py` writes stats, recipes, material uses and missing part labels from the saved records into StarStrings while installing. Switch in Diagnostics, on by default. The patch-day helper now
+  refreshes knowledge before the pack. On the real 5.0 pack with Wiki 4.10.3 records: 1,107 descriptions, 914 recipes, 53 materials, 57 labels, about 1 s. Figures stay 4.10.3 until newer records are saved. Smart Citizen's other changes (such as its own mission text) are not copied. Not seen in the game.
+- **AI kept loaded while playing (2026-12-23, branch claude/keep-ai-loaded, PR #142, in 0.9.29).** Ollama unloaded the model after 30 minutes without a question. With "AI runs on its own GPU" on,
+  `model_diagnostics.keep_loaded` renews that half hour while the game runs and loads the model once when the game is first seen without it; when the game closes the renewals stop and Ollama unloads by itself. It follows the last context size, and a manual unload is respected.
+  Tested with a stand-in only; which card the AI runs on is still not confirmed on the owner's PC.
+- **0.9.28** (PR #143) has PRs #138 (StarStrings notes kept out of contract names), #139 (knowledge updates that failed after changes on the Wiki), #140 (knowledge kept in memory while playing) and #141 (answers the second answer check got wrong). Not tried on Windows by hand or beside the game.
 - **StarStrings contract names (2026-12-23, branch claude/starstrings-names, no version bump, for the next version).** The pack adds "<EM4>[150 Rep] [BP]*</EM4>" to contract names; `actor_situation.plain` takes that and other colour tags out of the
   live log's and telemetry's contract names and objectives, so Nexus doesn't speak them or save them in the money log. Checked against every title in the 5.0 pack; not seen in a real log or telemetry with the pack installed.
 - **Three knowledge updates that failed with `ValueError` (reported by the owner on 0.9.27, fixed 2026-12-23, branch claude/fix-lifeforms-sync, no version bump, meant for 0.9.28).** All three came from changes on the wiki. (1) `lifeforms`: starcitizen.tools
@@ -17,11 +28,6 @@ conversations. [`CLAUDE.md`](../CLAUDE.md) holds the rules; this file holds the 
   was the cost. `ready_records.py` keeps them unpacked while the game runs (445 MB): median 133 to 12 ms, 90th percentile 413 to 82 ms, all 166 answers identical. `ship_facts.named` also built two patterns per ship name on every question
   (now skipped when the name is not in the text), which helps without the memory too: 133 to 101 ms. Not tried on Windows or beside the game.
 - **0.9.27** (PR #137, Windows build 51335799550, published as `v0.9.27` on 2026-12-23) is a fix release with PRs #135 (follow-ups after a recommendation, questions that 0.9.26 took for room talk) and #136 (bug hunt over 0.9.24 to 0.9.26). Not tried on Windows by hand or beside the game.
-- **Stats file import (owner request 2026-12-23, branch claude/stats-file, no version bump; player notes are in the pull request).** `stats_file.py` and Knowledge > Load ship and part stats from a file. The file comes from a separate add-on on
-  the owner's PC, which is not in this repository; Nexus only reads its result. Tried with a real file against a test copy of the Wiki 4.10.3 records: 817 ships and parts loaded in about 3 s. Of the ships with recorded totals, pilot damage could be
-  carried over for 165 of 245, turret damage for 50 of 98 and missile damage for 193 of 203; the rest are left out and rankings by guns skip them. Hull health is not in the file, so answers give the older figure and name its version.
-  Not tried: the button on the owner's PC with their own database. When the Wiki has the same patch, its records are used instead and loading a file says so.
-- **0.9.27** is a fix release with PRs #135 (follow-ups after a recommendation, questions that 0.9.26 took for room talk) and #136 (bug hunt over 0.9.24 to 0.9.26). Not tried on Windows by hand or beside the game.
 - **Bug hunt over 0.9.24 to 0.9.26 (2026-12-23, branch claude/bug-hunt-0926, no version bump, meant for 0.9.27; player notes are in the pull request).** Read: self-update with its installer and publish job, web search and the ChatGPT request, own phrases,
   music, faces, the crew page, the combat coach, sound and telemetry recovery and the new record answers. Nothing serious in the self-updater, and `self_update.offer` takes the real `v0.9.26` release as newer than 0.9.25. Fixed: (1) `chatgpt.request` reused the name
   `asked` in a loop, so with web search on every question after the first told ChatGPT that the player had asked for a search; (2) Stop pressed while a finished download was being checked was ignored and Nexus still closed to install; (3) Update now
@@ -686,3 +692,6 @@ with `GGML_VK_VISIBLE_DEVICES`. Settings > Hardware has the "AI on its own GPU" 
 | 139 | Knowledge updates that failed after changes on the wiki (lifeforms, commodities, comm links) |
 | 140 | Knowledge kept in memory while Star Citizen runs |
 | 141 | Corrections from the second answer check, fewer closing quips |
+| 142 | The local AI stays loaded while Star Citizen runs |
+| 143 | 0.9.28 release |
+| 144 | One combined StarStrings text pack: stats, crafting recipes, part labels |
