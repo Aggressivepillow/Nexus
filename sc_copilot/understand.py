@@ -30,10 +30,10 @@ SYSTEMS=('Stanton','Pyro','Nyx','Terra')
 
 # name -> (when to use it, {detail: kind or allowed values}, details that must be there)
 USES={
- 'my_ship':('the pilot\'s own state now: money is their balance, crimestat is being wanted',{'about':tuple(STATUS)},('about',)),
+ 'my_ship':('the pilot\'s own state now: money is their balance, crimestat is being wanted, contract is the job they are on',{'about':tuple(STATUS)},('about',)),
  'refuel':('where to get fuel',{'place':'place'},()),
- 'service':('where a station service is',{'what':tuple(SERVICE),'place':'place'},('what',)),
- 'trade_run':('what cargo to load or haul for profit, with this much space',{'place':'place','scu':'number'},()),
+ 'service':('where a station service is (clinic: healing, restock: ammo and missiles, refinery: processing ore)',{'what':tuple(SERVICE),'place':'place'},('what',)),
+ 'trade_run':('what goods to buy, load or haul and then sell for profit',{'place':'place','scu':'number'},()),
  'earn':('whether missions or trading earn more right now',{},()),
  'plan':('plan the coming hours of play',{'hours':'number'},()),
  'contracts':('list missions of one kind',{'kind':tuple(ACTIVITIES),'system':SYSTEMS},('kind',)),
@@ -111,16 +111,25 @@ def known_place(rows,words):
 
 
 # Follow-ups --------------------------------------------------------------------------------------------------------
+IT=r"(?:it|one|that|that one|them|those|this|this one)"
+ABOUT_IT=((re.compile(r"^(?:(?:and|so|ok|okay|but)[, ]+)*(?:how much (?:is|are|for|does) "+IT+r"(?: cost| go for| going for| run me)?|what(?:'s| is) the price)[?.! ]*$",re.I),'how much is a {}'),
+          (re.compile(r"^(?:(?:and|so|ok|okay|but)[, ]+)*(?:where (?:can|do|could) (?:i|you) (?:buy|get|find|pick up) "+IT+r"(?: up)?|where(?:'s| is) "+IT+r" sold|who sells "+IT+r")[?.! ]*$",re.I),'where can I buy a {}'))
+
+
 def follow_up(kb,text,previous):
     """The full question a short follow-up stands for, or None. Only swaps a ship, place or size the last question had."""
     if not usable(text) or not usable(previous):return None
+    from .ship_facts import ship_list
+    for form,question in ABOUT_IT:
+        if form.match(' '.join(text.split())):
+            span=ship_span(ship_list(kb),previous)
+            return question.format(previous[span[0]:span[1]]) if span else None      # any other item: item_value knows the last one
     match=FOLLOWS.match(' '.join(text.split()))
     if match is None:return None
     said=match['x'];prep=PREP.match(said);rest=ARTICLE.sub('',PREP.sub('',said,count=1)).strip()
     if not rest or len(rest.split())>6:return None
     bare=SIZE.fullmatch(rest)
     if bare:return SIZE.sub(lambda _:bare[0],previous,count=1) if len(SIZE.findall(previous))==1 else None
-    from .ship_facts import ship_list
     if prep is None or prep['prep'].casefold() in ('for','with','in'):
         names=ship_list(kb);ship=ship_words(names,rest)
         if ship:
@@ -211,29 +220,40 @@ def checked(kb,raw,text,previous='',reply='',only=None):
         return full if full and wanted(full) and answers(full) else None      # a question, never a statement to save
     if not isinstance(use,str) or use not in USES or only is not None and use not in only:return None
     _,kinds,needed=USES[use];given=data.get('details');given=given if isinstance(given,dict) else {}
-    out={}
+    vague=bool(re.search(r'\b(?:next|an) hour\b',heard,re.I));out={}
     for key,kind in kinds.items():
         value=given.get(key)
-        if value in (None,'','null'):
+        if value in (None,'','null') or isinstance(value,str) and value.strip().casefold() in VAGUE:
             if key in needed:return None
             continue
         value=detail(kb,kind,value,heard,text)
-        if key in UNITS and value is not None and not UNITS[key].search(heard):value=None    # "96 scu" is not 96 hours
+        if key in UNITS and value is not None and not UNITS[key].search(heard):
+            if key=='hours' and not vague:return None      # "96 scu" is not 96 hours, so it was not about time at all
+            value=None
+        if value is None and key=='hours' and vague:value='1'
         if value is None:
-            if key in needed or kind not in ('place','number'):return None
-            if kind=='number':
-                if key=='size' or use=='plan':return None
-                continue
-            if not re.search(r'\b(?:here|nearby|around|closest|nearest)\b',text,re.I):return None   # it heard a place that nobody said
-            continue
+            if key in needed or kind=='number' and key=='size':return None
+            if kind=='place' and named_place(text):return None      # a place was said, but not one it understood
+            continue                                                # nobody said it: leave it out
         out[key]=value
     question=wording(use,out)
     return question if question and usable(question) and answers(question) else None
 
 
+VAGUE=frozenset(('nearest','the nearest','closest','nearby','here','near me','around here','current','current location','my location','somewhere','anywhere','unknown','none','n/a','any'))
+PLACE_SAID=re.compile(r"\b(?:near|around|by|close to|next to|over at|from|at)\s+(?!(?:here|me|us|my|the (?:moment|time)|this|a|an|all|least|once|night|home|now|one|myself|it|that|them|people|jobs?)\b)(?:the\s+)?[\w']{3,}",re.I)
+
+
+def named_place(text):
+    """Did the player name some place, known or not?"""
+    return PLACE_SAID.search(text) is not None
+
+
 def detail(kb,kind,value,heard,text):
     """One detail, checked by its kind; None when it can't be trusted."""
-    if isinstance(kind,tuple):return next((k for k in kind if isinstance(value,str) and k.casefold()==value.strip().casefold()),None)
+    if isinstance(kind,tuple):
+        value=next((k for k in kind if isinstance(value,str) and k.casefold()==value.strip().casefold()),None)
+        return value if kind is not SYSTEMS or value and spoken_words(value,heard) else None
     if kind=='number':
         value=float(value) if type(value) in (int,float) or isinstance(value,str) and re.fullmatch(r'\d{1,6}(?:\.\d+)?',value.strip()) else None
         said=[float(n) for n in re.findall(r'\d+(?:\.\d+)?',heard.replace(',',''))]+[float(NUMBER[w]) for w in words_of(heard) if w in NUMBER]
@@ -311,7 +331,9 @@ def answers(question):
 
 
 # Plain knowledge questions ("who are the Vanduul", "how fast is the Gladius"): nothing in them is about the player.
-PLAIN=re.compile(r"^(?:who(?:'s)?\s|why\s|when\s|where(?:'s| is)(?:\s+(?!nearest|closest)[\w'-]+){1,4}[?.! ]*$|tell me (?:about|the lore)\s|how much \w+ (?:does|do|can)\s|(?:what|which) (?:company|ship|ships)\s|best(?:\s+[\w'-]+){1,4}[?.! ]*$|how (?:fast|big|long|tall|large|heavy|old|does|do|many)\s|what (?:does|do|did|happened|was|were)\s|what(?:'s| is| are)(?:\s+[\w'-]+){1,6}[?.! ]*$)",re.I)
+PLAIN=re.compile(r"^(?:who (?:is|are|was|were|made|makes|built|founded|owns|rules|runs)\s|who's\s(?!buying|selling|got|hiring|after|chasing)|why\s|where(?:'s| is)(?:\s+(?!nearest|closest)[\w'-]+){1,4}[?.! ]*$|tell me (?:about|the lore)\s|how (?:fast|big|long|tall|large|heavy|old)\s|how (?:many|does)\s"
+                 r"|how much \w+ (?:does|do|can)\s|(?:what|which) (?:company|ship|ships)\s|best(?:\s+[\w'-]+){1,4}[?.! ]*$|what (?:does|did|happened|was|were)\s|what(?:'s| is| are)(?:\s+(?:the|a|an))?(?:\s+[\w'-]+){1,2}[?.! ]*$"
+                 r"|what(?:'s| is) the (?:lore|history|story|top speed|speed|crew|cargo|size|range|difference|purpose)\b)",re.I)
 PERSONAL=re.compile(r"\b(?:i|i'm|im|i've|i'll|i'd|me|my|mine|we|us|our)\b",re.I)
 
 
@@ -322,25 +344,30 @@ def taken(text):
     return routed is not None and routed[0]!='ask' or topic(text) is not None
 
 
+SHOP_AROUND=re.compile(r"\b(?:where|who(?:'s| is| has| does| sells| fixes| can| buys)?|any(?:where|body|one)) (?:(?:can|do|should|could|would|might) )?(?:i|we|sells?|got|buys?|buying|selling|does|closest|nearest)\b",re.I)
+
+
 def certain(text,previous=''):
     """The ordinary answer already has the right source, so asking the model first would only cost time."""
     if PLAIN.match(text) and not PERSONAL.search(re.sub(r'^tell me\b','',text,flags=re.I)) and not (previous and POINTING.search(text)):return True
     from .field_notes import picks as how_to
     from .ship_pick import want
-    return bool(how_to(text)) or want(text) is not None
+    # A note on healing is no answer to where the nearest clinic is.
+    return bool(how_to(text)) and not SHOP_AROUND.search(text) and not named_place(text) or want(text) is not None
 
 
 # Always listening hears the whole room, so a sentence no filter takes must both ask for something and be about flying
 # before the model is asked what it means. Saying "Nexus" first skips this.
-ASKING=re.compile(r"\?|\b(?:who (?:can|could|will|sells|buys|takes)|what (?:should|do|can|would|goes)|where (?:can|could|do|should|would|might|is)|which|how (?:do|long|should|can|could|much|many|am|are|is)|how's|"
+ASKING=re.compile(r"\?|\b(?:who(?:'s| is)? (?:can|could|will|sells|buys|takes|has|got|buying|selling)|where (?:to|at)|what's the plan|(?:give|make|get|show) me|help me|help\b|tips|i need|i got|i've got|i don't want|i want|i wanna|can i|can't|did i|any|anything|which one|size up|map out|plan|what (?:should|do|can|would|goes)|where (?:can|could|do|should|would|might|is)|which|how (?:do|long|should|can|could|much|many|am|are|is)|how's|"
                   r"is there|are there|anywhere|somewhere|got any|i need (?:to|an?|some)|i want to|should i|any \w+ (?:work|jobs|contracts|missions))\b",re.I)
 TOPICAL=re.compile(r"\b(?:ships?|hull|shields?|fuel|refuel|gas|juice|tank|repairs?|patch|restock|scu|cargo|haul\w*|bount(?:y|ies)|contracts?|missions?|traders?|trad(?:e|ing)|auec|crime ?stat|claim|insurance|"
-                   r"coolers?|power plants?|quantum|rifles?|shotguns?|pistols?|smg|lmg|armor|clinic|doctor|hospital|med ?beds?|refinery|mining|salvag\w+|radar|scanners?|pirates?|outlaws?)\b",re.I)
+                   r"coolers?|power plants?|quantum|rifles?|shotguns?|pistols?|smg|lmg|armor|clinic|doctor|doc|medic|ore|missiles|hydrogen|stealth|sniper|racing|race|verse|money|cash|next hour|night|session|seen?|see me|earn\w*|hospital|med ?beds?|refinery|mining|salvag\w+|radar|scanners?|pirates?|outlaws?)\b",re.I)
 
 
 def maybe(kb,text):
     """Could this sentence, heard without "Nexus" in front, be a question for her? Only then is the model asked."""
-    if not usable(text) or not ASKING.search(text):return False
+    from .room_talk import aimed_elsewhere
+    if not usable(text) or not ASKING.search(text) or aimed_elsewhere(text):return False
     if TOPICAL.search(text):return True
     from .refuel_ask import locations
     from .ship_facts import ship_list

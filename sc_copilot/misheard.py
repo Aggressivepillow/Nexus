@@ -1,0 +1,101 @@
+"""Names speech recognition got wrong: "where can I refuel near crew sader" means Crusader.
+
+Compares how words sound with the ship, place and trade good names Nexus knows. Only the words in a name's place are looked at
+("near ...", "fight a ...", "how much is a ..."), only when they are not a known name already, and only one clear match is used.
+The player sees what it was taken for. Pure and local: no model, nothing saved.
+"""
+import difflib
+import re
+
+# Names worth hearing wrong: the records also hold hundreds of asteroids and outposts, which would match by chance.
+PLACES=frozenset(('Planet','Moon','LandingZone','Star','SolarSystem','Manmade','Manmade_VisibleOnInteraction','JumpPoint'))
+NEAR=re.compile(r"\b(?:near(?:est)?(?: to)?|around|in|at|by|from|to|close to|over)\s+",re.I)
+SHIP=re.compile(r"\b(?:fight|beat|kill|escape|outrun|versus|vs|against|claim on|compare|buy|cost of|how (?:much|fast|big) (?:is|does|are)|flying|much cargo does)\s+(?:(?:an?|the|my|from)\s+)*",re.I)
+GOODS=re.compile(r"\b(?:sell|unload|offload|haul|buying|selling)\s+(?:(?:an?|the|my|some)\s+)*",re.I)
+END=re.compile(r"[?.!,]|\b(?:and|or|vs|versus|with|for|near|around|in|at|cost|costs|hold|holds|carry|please|go|have|now)\b",re.I)
+# Heard this way often enough, and too short or too different to go by sound alone.
+FIXED=((re.compile(r"\b(\d+) (?:skews?|s\.? ?c\.? ?u\.?s?|s see you|issue)\b",re.I),r'\1 scu'),
+       (re.compile(r"\b(my|the) whole(?=[?.! ]*$)",re.I),r'\1 hull'),
+       (re.compile(r"\bquantum (?:feel|fool|full|few)\b",re.I),'quantum fuel'),
+       (re.compile(r"\bcrime (?:stab|stats?|start|that)\b",re.I),'crimestat'),
+       (re.compile(r"\b(in|to|near|around) (?:pie ?row|pie ?ro|pirow|tyro|pyre o)\b",re.I),r'\1 Pyro'),
+       (re.compile(r"\b(in|to|near|around) (?:stand ?in|stan ton|standton|staten)\b",re.I),r'\1 Stanton'),
+       (re.compile(r"\b(?:a ?you ?easy|a ?u ?e ?c|alpha you see)\b",re.I),'aUEC'))
+ORDINARY=frozenset('''armor armour ammo weapon weapons guns rifle rifles pistol pistols helmet helmets clothes clothing food drinks water medicine medpen medpens supplies ship ships fighter
+fighters shield shields cooler coolers missile missiles paint paints pirate pirates player players cargo stuff things some more another other here there home work night today
+tonight tomorrow town city store shop station money cash credits something anything someone people house party power engine engines radar scanner space planet moon enemy enemies
+dinner lunch time times first last next long cost costs'''.split())
+SOUNDS=((r'ph','f'),(r'gh(?=[td]|$)',''),(r'wr','r'),(r'sch|sh','S'),(r'ch','k'),(r'ck|q','k'),(r'c(?=[iey])','s'),(r'c','k'),(r'x','ks'),(r'z','s'),(r'nd','n'),(r'dg','j'))
+
+
+def letters(text):return re.sub(r'[^a-z0-9]','',str(text).casefold())
+
+
+def sound(text):
+    """The consonants a listener would hear, for example "krsdr" for both Crusader and "crew sader"."""
+    s=letters(re.sub(r'\bkn','n',str(text),flags=re.I))
+    for pattern,to in SOUNDS:s=re.sub(pattern,to,s)
+    return re.sub(r'(.)\1+',r'\1',re.sub(r'[aeiouhwy]','',s))
+
+
+def names(kb):
+    """{'place'|'ship'|'good': {letters: name}} from the saved records."""
+    from .fight_ask import NICKNAMES
+    from .item_value import COMMODITIES
+    from .refuel_ask import locations,system_name
+    from .ship_facts import FILLER,ship_list
+    out={'place':{},'ship':{},'good':{letters(n):n.title() for n in COMMODITIES}}
+    for row in locations(kb):
+        kind=row.get('type');kind=kind.get('name') if isinstance(kind,dict) else None
+        if kind in PLACES and len(letters(row['name']))>=4:out['place'].setdefault(letters(row['name']),row['name'])
+        if system_name(row):out['place'].setdefault(letters(system_name(row)),system_name(row))
+    for name in ship_list(kb):
+        short=re.sub(r'^(?:MISC|Argo) ','',name);out['ship'].setdefault(letters(short),short)
+        plain=re.sub(r'\s+Mk [IVX]+\b','',short);out['ship'].setdefault(letters(plain),plain)      # nobody says the mark
+        for word in re.findall(r"[A-Za-z][A-Za-z'\-]{3,}",short):
+            if word.casefold() not in FILLER:out['ship'].setdefault(letters(word),word)
+    for word in NICKNAMES:out['ship'].setdefault(letters(word),word)
+    return out
+
+
+def match(words,known):
+    """The one known name these words sound like, or None."""
+    said=letters(words)
+    if len(said)<4 or said in known or said in ORDINARY:return known.get(said)
+    heard=sound(words);found=[]
+    for key,name in known.items():
+        if abs(len(key)-len(said))>4:continue
+        alike=difflib.SequenceMatcher(None,said,key).ratio();same=len(heard)>=3 and heard==sound(key)
+        if same and alike>=(.6 if " " in words.strip() else .75) or alike>=.84 and said[0]==key[0]:found.append((alike+.2*same,name))
+    found.sort(key=lambda f:-f[0])
+    return found[0][1] if found and (len(found)==1 or found[0][0]-found[1][0]>.05) else None
+
+
+def span(text,start,known):
+    """(end, name) for the words right after a cue, longest first; None when they are a known name or like none."""
+    stop=END.search(text,start);rest=text[start:stop.start() if stop else len(text)]
+    # "buck and ear" holds a joining word, so also look past the first one.
+    wide=re.split(r'[?.!,]',text[start:],maxsplit=1)[0]
+    for part in dict.fromkeys((rest,wide)):
+        words=list(re.finditer(r"[\w'-]+",part))[:4]
+        for n in range(len(words),0,-1):
+            said=part[:words[n-1].end()];exact=known.get(letters(said));name=exact or match(said,known)
+            if name is None:continue
+            # "constellation tourist" is more than a Constellation, but "Gladius over" is not: the last word must be part of the name.
+            if not exact and any(letters(part[:words[i-1].end()]) in known for i in range(1,n)) and sound(said)!=sound(name) and \
+               difflib.SequenceMatcher(None,letters(words[n-1][0]),letters(name.split()[-1])).ratio()<.55:continue
+            return start+words[n-1].end(),name
+    return None
+
+
+def repaired(text,known):
+    """The sentence with misheard names put right, or the text itself."""
+    if not isinstance(text,str) or not 4<=len(text)<=240 or text.lstrip().startswith('/'):return text
+    for pattern,to in FIXED:text=pattern.sub(to,text)
+    for cue,kind in ((NEAR,'place'),(SHIP,'ship'),(GOODS,'good')):
+        for found in reversed(list(cue.finditer(text))):
+            hit=span(text,found.end(),known[kind])
+            if hit is None:continue
+            said=text[found.end():hit[0]]
+            if said.casefold()!=hit[1].casefold():text=text[:found.end()]+hit[1]+text[hit[0]:]
+    return text
