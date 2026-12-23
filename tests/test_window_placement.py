@@ -76,7 +76,9 @@ class WindowPersistenceTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d, patch.object(desktop,'DATA',Path(d)):
             w=desktop.Window();w.show()
             splits=(w.deck_splitter,w.diagnostics_splitter,w.knowledge_splitter)
-            def size(width,height):w.resize(width,height);app.processEvents();w.arrange()
+            def size(width,height):
+                w.resize(width,height)
+                for _ in range(3):app.processEvents()
             size(3440,1400)
             self.assertEqual([s.orientation() for s in splits],[Qt.Orientation.Horizontal]*3)
             self.assertIs(w.controls.parentWidget(),w.glance)   # the buttons share the banner line
@@ -88,6 +90,7 @@ class WindowPersistenceTests(unittest.TestCase):
             size(1280,860)
             # The side by side layout must not stop the window from being made narrow. Some test fonts need more than 1280 anyway.
             self.assertEqual(w.width(),max(1280,w.minimumSizeHint().width()))
+            size(3440,1400);size(800,860);self.assertEqual(w.width(),max(800,w.minimumSizeHint().width()))
             self.assertEqual([s.orientation() for s in splits],[Qt.Orientation.Vertical]*3)
             self.assertIs(w.controls.parentWidget(),w)
             w.close();app.processEvents()

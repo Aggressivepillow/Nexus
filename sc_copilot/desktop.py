@@ -5484,13 +5484,18 @@ class Window(QWidget):
         if wide!=self.wide:
             self.wide=wide;layout=self.main_layout
             # Side by side needs more width than one below the other; without its own minimum the window could not be made narrow again.
-            self.setMinimumSize(*((900,600) if wide else (0,0)))
+            # It is let go only once the new layout has worked out its sizes, or the old, wider figure would stretch the window again.
+            if wide:self.setMinimumSize(640,480)
+            else:QTimer.singleShot(0,self,self.release_minimum)
             layout.setContentsMargins(*((22,14,22,12) if wide else (14,10,14,8)));layout.setSpacing(12 if wide else 8)
             self.glance.grid.setSpacing(14 if wide else 8)
             for split in (self.deck_splitter,self.diagnostics_splitter,self.knowledge_splitter):
                 split.setOrientation(Qt.Orientation.Horizontal if wide else Qt.Orientation.Vertical);split.setHandleWidth(18 if wide else 10)
                 self.size_split(split)
         self.place_controls()
+
+    def release_minimum(self):
+        if not self.wide:self.setMinimumSize(0,0)
 
     def size_split(self,split):
         """The starting share of each side. You can still drag the line between them."""
