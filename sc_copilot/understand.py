@@ -228,7 +228,7 @@ def parsed(raw):
 def checked(kb,raw,text,previous='',reply='',only=None):
     """The question to answer instead, from the model's JSON, or None. Nothing the player did not say gets through."""
     data=parsed(raw)
-    if data is None:return None
+    if data is None or set(data)-{'use','details','question'}:return None      # anything else was never asked for
     use=data.get('use');leaning=leans(text,previous)
     heard=text+' '+previous+' '+reply if leaning else text
     if isinstance(use,str) and use in STATUS:data={'details':{'about':use}};use='my_ship'      # small models name the reading itself

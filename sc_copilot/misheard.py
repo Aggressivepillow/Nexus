@@ -14,13 +14,13 @@ SHIP=re.compile(r"\b(?:fight|beat|kill|escape|outrun|versus|vs|against|claim on|
 GOODS=re.compile(r"\b(?:sell|unload|offload|haul|buying|selling)\s+(?:(?:an?|the|my|some)\s+)*",re.I)
 END=re.compile(r"[?.!,]|\b(?:and|or|vs|versus|with|for|near|around|in|at|cost|costs|hold|holds|carry|please|go|have|now)\b",re.I)
 # Heard this way often enough, and too short or too different to go by sound alone.
-FIXED=((re.compile(r"\b(\d+) (?:skews?|s\.? ?c\.? ?u\.?s?|s see you|issue)\b",re.I),r'\1 scu'),
+FIXED=((re.compile(r"\b(\d+) (?!scu\b)(?:skews?|s\.? ?c\.? ?u\.?s?|s see you|issue)\b",re.I),r'\1 scu'),
        (re.compile(r"\b(my|the) whole(?=[?.! ]*$)",re.I),r'\1 hull'),
        (re.compile(r"\bquantum (?:feel|fool|full|few)\b",re.I),'quantum fuel'),
        (re.compile(r"\bcrime (?:stab|stats?|start|that)\b",re.I),'crimestat'),
        (re.compile(r"\b(in|to|near|around) (?:pie ?row|pie ?ro|pirow|tyro|pyre o)\b",re.I),r'\1 Pyro'),
        (re.compile(r"\b(in|to|near|around) (?:stand ?in|stan ton|standton|staten)\b",re.I),r'\1 Stanton'),
-       (re.compile(r"\b(?:a ?you ?easy|a ?u ?e ?c|alpha you see)\b",re.I),'aUEC'))
+       (re.compile(r"\b(?!auec\b)(?:a ?you ?easy|a ?u ?e ?c|alpha you see)\b",re.I),'aUEC'))
 ORDINARY=frozenset('''armor armour ammo weapon weapons guns rifle rifles pistol pistols helmet helmets clothes clothing food drinks water medicine medpen medpens supplies ship ships fighter
 fighters shield shields cooler coolers missile missiles paint paints pirate pirates player players cargo stuff things some more another other here there home work night today
 tonight tomorrow town city store shop station money cash credits something anything someone people house party power engine engines radar scanner space planet moon enemy enemies

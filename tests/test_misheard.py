@@ -22,7 +22,7 @@ class RepairTests(unittest.TestCase):
 
     def test_right_names_and_ordinary_words_stay(self):
         for said in ('where can I refuel near Crusader', 'where can I buy armor?', 'how much is a pizza', 'how do I fight a cold', 'can I land at night', 'where can I sell my stuff', 'compare the Gladius and the Arrow',
-                     'the whole crew is here', '/ship cut lass', '', 'x' * 500, 'how do I fight a fire in the kitchen', 'lower the landing gear'):
+                     'the whole crew is here', '/ship cut lass', '', 'x' * 500, 'how do I fight a fire in the kitchen', 'lower the landing gear', 'I sold 96 SCU of gold for 5000 AUEC', 'any crimestat'):
             with self.subTest(said=said): self.assertEqual(m.repaired(said, KNOWN), said)
         self.assertIsNone(m.repaired(None, KNOWN))
 
