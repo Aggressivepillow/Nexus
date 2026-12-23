@@ -88,14 +88,21 @@ def from_file(window):
 def capture(device,seconds=RECORD_SECONDS):
     """Record from the chosen microphone at the model's rate."""
     import sounddevice as sd
-    audio=sd.rec(seconds*pocket_voice.SR,samplerate=pocket_voice.SR,channels=1,dtype='float32',device=device);sd.wait()
+    from .voice import closed,opened,options
+    stream=opened(sd.InputStream,samplerate=pocket_voice.SR,channels=1,dtype='float32',device=device,**options(sd,device,'input'))
+    try:audio,_=stream.read(seconds*pocket_voice.SR)
+    finally:closed(stream)
     return audio.reshape(-1)
 
 
 def record(window):
-    if not ready(window):return
+    if ready(window):
+        with window.hold_listening():start_recording(window)      # always listening would answer what is read out
+
+
+def start_recording(window):
     if window.recorder.stream is not None or window.wake_armed:
-        window.settings_message('Stop co-pilot listening first, so Nexus does not answer what you read out.');return
+        window.settings_message('The microphone is still in use. Wait until Nexus is done listening, then try again.');return
     if not confirmed(window):return
     if QMessageBox.question(window,'Record a voice',f'Press Yes, then read this aloud in your normal voice for {RECORD_SECONDS} seconds, in a quiet room:\n\n'+SCRIPT)!=QMessageBox.StandardButton.Yes:return
     window.stop_speech();device=window.mic.currentData()

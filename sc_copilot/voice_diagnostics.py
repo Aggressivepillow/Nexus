@@ -1,7 +1,7 @@
 """Explicit local voice readiness; no recording, inference, playback or network."""
 from pathlib import Path
 from .setup import voice_files
-from .voice import RATE,wake_request,speech_command
+from .voice import RATE,options,wake_request,speech_command
 from .neural import model_for_persona
 
 def microphone(device,*,backend=None):
@@ -10,7 +10,7 @@ def microphone(device,*,backend=None):
             import sounddevice as backend
         info=backend.query_devices(device,'input')
         if info['max_input_channels']<1:raise ValueError('No input channels')
-        backend.check_input_settings(device=device,channels=1,dtype='int16',samplerate=RATE)
+        backend.check_input_settings(device=device,channels=1,dtype='int16',samplerate=RATE,**options(backend,device,'input'))
     except Exception as exc:
         return 'Selected/default microphone format unavailable ('+type(exc).__name__+'). Refresh microphones, choose another input, and check Windows microphone permissions.'
     return 'Selected/default microphone reports support for 16 kHz mono int16. No stream opened; capture not tested.'

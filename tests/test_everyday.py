@@ -103,6 +103,14 @@ class WindowTests(unittest.TestCase):
         w.output.beginLive();w.output.appendLive('half');w.output.wipe();self.assertEqual(w.output.toPlainText().strip(),'');w.output.appendLive('rest');self.assertIn('rest',w.output.toPlainText())
         w.output.endLive()
 
+    def test_an_update_from_before_the_notes_tells_all_that_was_missed(self):
+        w=self.window(volume=40);w.everyday.start();text=w.output.toPlainText()
+        told=whats_new.news(whats_new.BEFORE);self.assertGreater(len(told),1)
+        for version,_ in told:self.assertIn('New in '+version,text)
+
+    def test_a_first_start_tells_only_this_version(self):
+        w=self.window();w.everyday.start();self.assertEqual(w.output.toPlainText().count('New in '),1)
+
     def test_whats_new_is_told_once(self):
         w=self.window(whats_new_seen='0.9.19');w.everyday.start();self.assertIn('New in '+VERSION,w.output.toPlainText());w.output.clear()
         w.everyday.settings=settings.load(w.settings_path);w.everyday.start();self.assertEqual(w.output.toPlainText(),'')
@@ -114,6 +122,16 @@ class WindowTests(unittest.TestCase):
         w.mic.setCurrentIndex(0)
         with patch.object(self.desktop,'devices',lambda:[(1,'Webcam')]):w.everyday.start()
         self.assertIsNone(w.mic.currentData());self.assertIn('not found',w.voice_status.text())
+
+    def test_refresh_finds_what_was_plugged_in_and_keeps_the_choice(self):
+        w=self.window()
+        with patch.object(self.desktop,'devices',lambda:[(1,'Webcam'),(4,'Headset')]),patch('sc_copilot.voice.rescan') as rescan:
+            w.refresh_mics();rescan.assert_not_called();w.mic.setCurrentIndex(w.mic.findData(4))
+        with patch.object(self.desktop,'devices',lambda:[(1,'New one'),(2,'Webcam'),(5,'Headset')]),patch('sc_copilot.voice.rescan',return_value=True) as rescan:
+            w.refresh_mics(True);rescan.assert_called_once()
+        self.assertEqual(w.mic.currentData(),5);self.assertEqual(w.listening_hold,0)
+        with patch.object(self.desktop,'devices',lambda:[(1,'New one')]),patch('sc_copilot.voice.rescan',return_value=False):w.refresh_mics(True)
+        self.assertIsNone(w.mic.currentData())
 
     def test_microphone_test_lets_go(self):
         w=self.window();e=w.everyday

@@ -4,6 +4,7 @@ import base64, importlib.util, io, json, os, shutil, subprocess, sys, tempfile, 
 from pathlib import Path
 from unittest.mock import Mock, patch
 
+from sc_copilot import voice
 from sc_copilot.voice import (Recorder, devices, speech_command, speech_request, wake_command, wake_request,
                               SPEAK_SCRIPT, WAKE_SCRIPT, MAX_BYTES, RATE)
 
@@ -53,6 +54,36 @@ class RecorderTests(unittest.TestCase):
     def test_devices_lists_inputs_only(self):
         with patch.dict('sys.modules',{'sounddevice':fake_sounddevice()}):
             self.assertEqual(devices(),[(1,'Headset mic'),(2,'Array')])
+
+
+class SoundDevices(unittest.TestCase):
+    def setUp(self):
+        self.lib=fake_sounddevice();self.addCleanup(voice.OPEN.clear)
+        p=patch.dict('sys.modules',{'sounddevice':self.lib});p.start();self.addCleanup(p.stop)
+
+    def host(self,name):
+        self.lib.query_devices.return_value={'hostapi':2};self.lib.query_hostapis.return_value={'name':name}
+
+    def test_wasapi_devices_may_convert_the_rate(self):
+        self.host('Windows WASAPI');r=Recorder();r.start(7);r.stop()
+        self.lib.WasapiSettings.assert_called_once_with(auto_convert=True)
+        self.assertIs(self.lib.RawInputStream.call_args.kwargs['extra_settings'],self.lib.WasapiSettings.return_value)
+
+    def test_other_devices_and_the_default_get_no_extra_settings(self):
+        self.host('MME')
+        for device in (7,None):
+            r=Recorder();r.start(device);r.stop();self.assertNotIn('extra_settings',self.lib.RawInputStream.call_args.kwargs)
+
+    def test_the_device_list_is_read_again_only_without_an_open_stream(self):
+        r=Recorder();r.start();self.assertFalse(voice.rescan());self.lib._terminate.assert_not_called()
+        r.stop();self.assertTrue(voice.rescan());self.lib._terminate.assert_called_once();self.lib._initialize.assert_called_once()
+
+    def test_a_stream_that_failed_to_start_or_stop_does_not_block_it(self):
+        stream=self.lib.RawInputStream.return_value;stream.start.side_effect=OSError('busy')
+        with self.assertRaises(OSError):Recorder().start()
+        stream.start.side_effect=None;stream.stop.side_effect=OSError('gone');r=Recorder();r.start()
+        with self.assertRaises(OSError):r.stop()
+        self.assertTrue(voice.rescan())
 
 
 class SpeechCommandTests(unittest.TestCase):
