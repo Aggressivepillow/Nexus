@@ -8,6 +8,9 @@ import re
 
 MAX_LEVELS=8
 CONTROL=re.compile(r'[\x00-\x1f\x7f-\x9f]')
+# What the StarStrings text pack adds to contract names ("<EM4>[150/400 Rep] [BP]*</EM4>"), and the game's own colour tags.
+PACK_NOTE=re.compile(r'\[(?:[-+\d][-+\d/., ]{0,80} Rep|BP)\]\*?',re.I)
+TAG=re.compile(r'</?EM\d{0,2}>',re.I)
 QT_STATES={'QUANTUM_TRAVEL_STATE_'+s:s.lower() for s in ('OFF','IDLE','ALIGNING','TRAVELING','COOLDOWN')}
 KEYS=('location_names','jurisdiction','armistice_zone','crime_stat','qt_state','qt_destination','qt_eta_s','qt_remaining_km',
       'contract_title','contract_id','contract_giver','contract_objective','contract_done','contract_total','contract_ends_ms')
@@ -16,6 +19,10 @@ def text(value,limit=100):
     if not isinstance(value,str):return None
     value=' '.join(value.split())
     return value if 1<=len(value)<=limit and not CONTROL.search(value) else None
+
+def plain(value):
+    """A contract name or objective as a person would say it: no colour tags, no StarStrings reputation or blueprint notes."""
+    return ' '.join(TAG.sub(' ',PACK_NOTE.sub(' ',value)).split()) if isinstance(value,str) else value
 
 def name(item):
     return text(getattr(item,'display_name',None)) or text(getattr(item,'id',None))
@@ -73,13 +80,13 @@ class Contracts:
     @staticmethod
     def read(details,present):
         out={}
-        title=text(present(details,'title'),120)
+        title=text(plain(present(details,'title')),120)
         if title:out['contract_title']=title
         ident=text(present(details,'contract_id'),80)
         if ident:out['contract_id']=ident
         giver=text(present(details,'giver_name'),120)
         if giver:out['contract_giver']=giver
-        objective=text(present(details,'current_objective.text'),200)
+        objective=text(plain(present(details,'current_objective.text')),200)
         if objective:out['contract_objective']=objective
         done,total=present(details,'objectives_completed') or 0,present(details,'objectives_total') or 0
         if type(total) is int and 0<total<=100 and type(done) is int and 0<=done<=total:
