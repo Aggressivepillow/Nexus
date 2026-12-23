@@ -38,5 +38,7 @@ def wanted(text):
     """True for a spoken question or request for information. Slash commands and command separators never pass."""
     phrase,named=folded(text)
     if not phrase or any(c in phrase for c in '/;|') or IDLE.match(phrase):return False
+    from .combat_coach import trouble   # "someone's on my tail, what do I do?"
+    if trouble(phrase):return True
     phrase=NEWCOMER.sub('',phrase,count=1)
     return bool(PICK.match(phrase) or QUESTION.match(phrase+' ') and ' ' in phrase or TELL.match(phrase+' ') or named and len(phrase.split())>1)

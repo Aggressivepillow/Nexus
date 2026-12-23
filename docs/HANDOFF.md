@@ -164,6 +164,11 @@ conversations. [`CLAUDE.md`](../CLAUDE.md) holds the rules; this file holds the 
   (`work_ask.parse` adds `plan`, then `run_plan.session`) search one route over entered contracts, saved trade runs and refuel stops, with
   shared cargo, budget, time and a 20% fuel reserve. Unmeasured legs are jump counts from names (8 min, 10% each) and are
   marked as guessed. Open: live check of travel times and fuel per jump against a real session; tests use fixtures only.
+- **Combat coach for beginners, second round** (branch claude/coach-beginners, no version bump). `combat_coach.Coach`: `URGENT` tips
+  (NAV under fire, shields off, missile, leave at 25 percent) wait 8 s instead of 20; general tips stop 15 s after the last hit, two
+  per fight; reminders double their wait; `LESSONS` after a fight or a death (`dead=` from `live_state.life`); `explain` answers "what
+  does that mean?"; `watched=` skips what the combat watch just said. `fight_ask` mode `now` is the short spoken answer under fire.
+  Open: thresholds and timing in a real fight, and whether the death event arrives in Arena Commander.
 - **How to fight one ship** (branch claude/enemy-ship-tips, F027, no version bump, ships with the next build). `fight_ask.py` answers
   "how do I fight a Gladius?" from two saved ship records (the enemy's, and the player's: named, else telemetry, else the profile ship,
   else the median single-seat fighter), plus live damage, power and NAV state of the ship being flown, through `copilot_voice.route` like the other `*_ask` modules. `parse` is pure and can't tell a

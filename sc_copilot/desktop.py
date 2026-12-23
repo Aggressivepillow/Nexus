@@ -2191,6 +2191,8 @@ class Window(QWidget):
         """Conversation layer (conversation.handle). Returns (reply or None, text to run again or None)."""
         from .conversation import handle
         self.anticipator.activity(time.monotonic())
+        explained=self.coach.explain(text,time.monotonic())   # "what does that mean?" right after a tip
+        if explained is not None:return self.crew.denied('combat') or explained,None
         reply=self.view_command(text)
         if reply is None:reply=self.tip_command(text)
         if reply is None:reply=self.mfd_command(text)
@@ -2520,7 +2522,7 @@ class Window(QWidget):
         spoken=self.speak_alerts.isChecked()
         busy=(self.capturing() or self.voice_worker is not None or self.action_gate.pending is not None or bool(self.combat_speaker.waiting)
               or self.combat_speaker.last is not None and now-self.combat_speaker.last<self.combat_speaker.GAP or self.talking())
-        tip=self.coach.update(values if fresh else {},now,quiet=not (spoken and busy))
+        tip=self.coach.update(values if fresh else {},now,quiet=not (spoken and busy),dead=self.live_state.life=='dead',watched=self.combat_alerts.isChecked())
         if tip is None:return
         self.output.appendPlainText('Combat coach: '+tip)
         if spoken:self.speak(tip)
