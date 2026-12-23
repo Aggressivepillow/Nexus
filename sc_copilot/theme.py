@@ -24,7 +24,7 @@ LIGHT={
     'background':'#f1eff5','surface':'#ffffff','field':'#f7f5fa',
     'text':'#25222d','muted':'#5b5668','accent':'#6a4aa3',
     'border':'#b9b3c6','button':'#e8e3f1','hover':'#ddd3ee',
-    'selected':'#d5c8ec','disabled':'#7a7587','focus':'#7c5cb6',
+    'selected':'#d5c8ec','disabled':'#6f6a7c','focus':'#7c5cb6',
     'scroll':'#8d86a0',
     'ok':'#1d6b34','caution':'#7d4e00','critical':'#a81f2b','stale':'#5b5668','off':'#6b6678',
     'caution_bg':'#fdf0d3','critical_bg':'#fbe0e2',
@@ -83,6 +83,8 @@ QLineEdit, QPlainTextEdit, QTextEdit, QComboBox, QSpinBox, QTableWidget, QListVi
     background: {c['field']}; border: 1px solid {c['border']}; border-radius: 6px; padding: 6px;
     selection-background-color: {c['selected']}; selection-color: {c['text']};
 }}
+QLineEdit {{ placeholder-text-color: {c['disabled']}; }}
+QPlainTextEdit {{ placeholder-text-color: {c['disabled']}; }}
 QLineEdit:hover, QComboBox:hover, QSpinBox:hover {{ border: 1px solid {c['scroll']}; }}
 QLineEdit:focus, QPlainTextEdit:focus, QTextEdit:focus, QComboBox:focus, QSpinBox:focus, QTableWidget:focus, QPushButton:focus {{
     border: 1px solid {c['focus']};
@@ -115,6 +117,7 @@ QTabBar::tab:hover {{ background: {c['surface']}; color: {c['text']}; }}
 QTabBar::tab:selected {{ color: {c['title']}; }}
 QTabBar QToolButton {{ background: {c['button']}; border: 1px solid {c['border']}; border-radius: 4px; }}
 QHeaderView::section {{ background: {c['surface']}; color: {c['text']}; border: 1px solid {c['border']}; padding: 5px; }}
+QTableWidget::item {{ padding: 3px 7px; }}
 QTableWidget {{ gridline-color: {c['border']}; }}
 QGroupBox {{ border: 1px solid {c['border']}; border-radius: 8px; margin-top: 14px; padding: 8px; }}
 QGroupBox::title {{ subcontrol-origin: margin; left: 8px; padding: 0 4px; color: {c['text']}; }}

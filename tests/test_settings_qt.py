@@ -47,6 +47,13 @@ class SettingsPagesTests(unittest.TestCase):
         self.assertTrue(pages.narrow);self.assertLess(pages.side.width(),wide);self.assertEqual(pages.menu.items[0].toolTip(),'Voice')
         self.assertEqual(pages.search.text(),'');self.assertFalse(any(card.isHidden() for card in pages.widget(0).cards))
 
+    def test_long_button_words_go_on_below_instead_of_being_cut(self):
+        from PySide6.QtWidgets import QPushButton
+        words='Check voice configuration (no recording or playback)';pages=self.pages();page=pages.widget(0);button=QPushButton(words);page.addRow(button)
+        pages.resize(330,600);pages.show();[self.app.processEvents() for _ in range(5)]
+        self.assertIn('\n',button.text());self.assertEqual(button.text().replace('\n',' '),words);self.assertGreaterEqual(button.width(),button.sizeHint().width())
+        pages.resize(1200,600);[self.app.processEvents() for _ in range(5)];self.assertEqual(button.text(),words)
+
     def test_switch_is_a_check_box_that_wraps(self):
         from PySide6.QtCore import Qt
         from PySide6.QtTest import QTest

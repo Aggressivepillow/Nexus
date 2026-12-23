@@ -1,6 +1,7 @@
 """Settings > Memory > What Nexus remembers: see, change, add and delete it. Logic in long_memory.py."""
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QAbstractItemView,QCheckBox,QDialog,QHBoxLayout,QHeaderView,QLabel,QLineEdit,QMessageBox,QPushButton,QTableWidget,QTableWidgetItem,QVBoxLayout
+from PySide6.QtWidgets import QAbstractItemView,QDialog,QHBoxLayout,QHeaderView,QLabel,QLineEdit,QMessageBox,QPushButton,QTableWidget,QTableWidgetItem,QVBoxLayout
+from .settings_qt import QuietLabel,Switch
 from .long_memory import KINDS,MAX_TEXT,LIMITS,_SECRET,day,tidy
 
 LOCKED='Could not save: the memory file is in use by another program. Try again in a moment.'
@@ -9,21 +10,21 @@ LOCKED='Could not save: the memory file is in use by another program. Try again 
 class MemoryDialog(QDialog):
     def __init__(self,store,parent=None):
         super().__init__(parent);self.store=store;self.filling=False
-        self.setWindowTitle('What Nexus remembers');self.resize(680,520)
+        self.setWindowTitle('What Nexus remembers');self.resize(680,520);self.setMinimumSize(480,420)
         layout=QVBoxLayout(self)
         note=QLabel('Kept on this PC between sessions, and given to the local AI when it fits your question. Say "remember that my org is Red Wind", '
-                    '"what do you remember" or "forget that". Double-click a line to change it.');note.setWordWrap(True);layout.addWidget(note)
-        self.enabled=QCheckBox('Remember things between sessions');self.enabled.setChecked(store.on);self.enabled.toggled.connect(self.switch);layout.addWidget(self.enabled)
+                    '"what do you remember" or "forget that". Double-click a line to change it.');note.setWordWrap(True);note.setObjectName('quiet');layout.addWidget(note)
+        self.enabled=Switch('Remember things between sessions');self.enabled.setChecked(store.on);self.enabled.toggled.connect(self.switch);layout.addWidget(self.enabled)
         self.table=QTableWidget(0,3);self.table.setHorizontalHeaderLabels(['What','Kind','When']);self.table.verticalHeader().hide()
         self.table.setAccessibleName('What Nexus remembers');self.table.setWordWrap(True)
         self.table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
         header=self.table.horizontalHeader();header.setSectionResizeMode(0,QHeaderView.ResizeMode.Stretch)
         for column in (1,2):header.setSectionResizeMode(column,QHeaderView.ResizeMode.ResizeToContents)
-        self.table.itemChanged.connect(self.changed);layout.addWidget(self.table)
+        self.table.itemChanged.connect(self.changed);layout.addWidget(self.table,1)
         row=QHBoxLayout();layout.addLayout(row)
         self.new=QLineEdit();self.new.setMaxLength(MAX_TEXT);self.new.setPlaceholderText('Add something, for example: my org is Red Wind');self.new.setAccessibleName('Something to remember');row.addWidget(self.new)
         self.add_button=QPushButton('Add');self.add_button.clicked.connect(self.add);row.addWidget(self.add_button)
-        self.status=QLabel('');self.status.setWordWrap(True);layout.addWidget(self.status)
+        self.status=QuietLabel();self.status.setWordWrap(True);layout.addWidget(self.status)
         row=QHBoxLayout();layout.addLayout(row)
         self.delete_button=QPushButton('Delete selected');self.delete_button.clicked.connect(self.delete);row.addWidget(self.delete_button)
         self.clear_button=QPushButton('Delete everything');self.clear_button.clicked.connect(self.clear);row.addWidget(self.clear_button)
