@@ -53,6 +53,7 @@ NOTES={
     '0.9.29':('Install StarStrings gives you one combined pack: StarStrings plus damage, shield and speed figures, crafting recipes and what materials are used for. The switch is in Diagnostics.',
               'The patch-day helper refreshes my knowledge first, so the text pack gets the newest figures.',
               'While you play I keep the local AI loaded, so a question after a long quiet flight no longer waits for it.'),
+    '0.9.30':('Load ship and part stats for a new game version from a file, on the Knowledge page. Where the file has no hull health, I give the older figure and say so.',),
 }
 MAX_VERSIONS=3
 BEFORE='0.9.19'      # the last version without notes
