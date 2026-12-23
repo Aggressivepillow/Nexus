@@ -27,6 +27,14 @@ NOTES={
               'More microphones and speakers work, also the ones Windows lists as WASAPI.'),
     '0.9.25':('I can search the web when you ask: "search the web for mining guides". It uses your ChatGPT plan, and it is off until you turn it on under Settings > Local AI > ChatGPT plan.',
               'I tell you when a new version of me is out, and install it when you press Update now. Turn it off under Settings > Display > Updates.'),
+    '0.9.26':('If your headset or speaker drops out for a moment, my voice and my hearing come back by themselves.',
+              'When you restart Star Citizen, I follow the new session straight away.',
+              'The combat coach speaks up sooner when it matters, repeats itself less, and gives one lesson after you die in a fight.',
+              'After a tip, ask "what does that mean?". You can also ask "how do I aim?" or "someone\'s on my tail, what do I do?".',
+              'Ask where to mine something, where a shop is, what a maker builds, or what ship you can buy with your money.',
+              'Ask how to revive someone, get out of an interdiction or open an executive hangar, or for your profit this week.',
+              'Your crew has its own page: Settings > Crew. What you write is kept when you leave the page.',
+              'Long buttons and choices are no longer cut off in a narrow window, and sliders are easier to see in the light look.'),
 }
 MAX_VERSIONS=3
 BEFORE='0.9.19'      # the last version without notes

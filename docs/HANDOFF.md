@@ -5,6 +5,8 @@ conversations. [`CLAUDE.md`](../CLAUDE.md) holds the rules; this file holds the 
 
 ## Where things stand
 
+- **0.9.26** is the build with PRs #129 (more answers from the records), #130 (long sessions, lost headsets), #131 (crew page) and #132 (combat coach). It is the first version an installed 0.9.25 can offer
+  and install by itself. Not tried on Windows by hand, with real sound devices, in a real fight or beside the game.
 - **Long sessions (2026-12-23, branch claude/long-session, no version bump, meant for 0.9.26).** Hours of play were simulated at 30 times speed in a cloud Linux container: the real window, telemetry over
   real gRPC, a growing `Game.log`, a fake Ollama server, and made-up microphone, speaker, speech recognition and voice. Memory, threads, open files, window objects, processor use and saved files
   stayed level or within their limits; figures are in the pull request. Fixed: (1) one failed playback turned the Kokoro voice off until a restart, and a lost microphone was retried against a device list PortAudio reads
@@ -19,7 +21,7 @@ conversations. [`CLAUDE.md`](../CLAUDE.md) holds the rules; this file holds the 
   beside Save settings (not kept after closing). Every Settings page, the update bar, money log, memory and own-character windows were looked at in a Linux container (Inter font) at 1280x860 and 780x720, dark and light. Fixed: long buttons
   were cut on both sides (`Flow.fold` breaks the words), a chosen entry was cut mid-letter (`PageComboBox`), slider tracks were nearly invisible in the light look, pale hint text, gaps under short notes, table words against the lines. Not seen
   on Windows. Player notes for the next version are in the pull request, not in `whats_new.NOTES`.
-- **0.9.25** is the build with PRs #126 (web search through the ChatGPT plan, off by default) and #127 (Nexus updates itself from the public Releases page, owner's yes on 2026-12-23). The first merge with it publishes `v0.9.25`;
+- **0.9.25** (PR #128, Windows build 51276068290, published as `v0.9.25`, link sent 2026-12-23) has PRs #126 (web search through the ChatGPT plan, off by default) and #127 (Nexus updates itself from the public Releases page, owner's yes on 2026-12-23). The publish job worked;
   the owner has to install it by hand once, later versions are offered inside Nexus. Not tried: a real ChatGPT account with web search, and an update from one published version to the next (needs 0.9.26).
 - **Web search (owner's yes on 2026-12-23, branch claude/web-search, on top of 0.9.24, no version bump).** `web_ask.py`, `web_ask_qt.py` and a third ChatGPT switch, off by default. OpenAI's `web_search` runs on the owner's plan, so there is
   no new account or cost; Tavily and Ollama's search were left out because both need a new account and key. OpenAI's preview page lists web search as supported on this route, "subject to model and account/workspace policy". Tested against a
@@ -636,3 +638,8 @@ with `GGML_VK_VISIBLE_DEVICES`. Settings > Hardware has the "AI on its own GPU" 
 | 126 | Web search through the ChatGPT plan, off by default |
 | 127 | Nexus updates itself from the public Releases page |
 | (this branch) | Long sessions: lost sound devices come back, a restarted game is read at once, no 24-hour end of telemetry, fewer recognition tries |
+| 128 | 0.9.25 release |
+| 129 | More answers from the records: places, mining, ships by maker and budget, armor, how-to notes |
+| 130 | Long sessions: lost sound devices, game restarts, telemetry past 24 hours |
+| 131 | The crew's own Settings page, and fixes for cut-off buttons |
+| 132 | Combat coach for beginners: sooner, less repetition, a lesson after a death |
