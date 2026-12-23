@@ -81,6 +81,11 @@ class FileTests(unittest.TestCase):
         stop=threading.Event();stop.set();self.assertIn('stopped',su.run(self.data,OFFER,Web(BODY),cancel=stop));self.assertFalse(self.file.exists())
         with patch('sc_copilot.self_update.shutil.disk_usage') as disk:disk.return_value.free=10;self.assertIn('disk space',su.run(self.data,OFFER,Web(BODY)))
 
+    def test_stop_counts_while_the_finished_file_is_checked(self):
+        import threading
+        stop=threading.Event();self.assertEqual(su.run(self.data,OFFER,Web(BODY),lambda p:stop.set() if p=='100' else None,stop),su.STOPPED)
+        self.assertEqual(su.run(self.data,OFFER,Web()),'')      # the checked file is kept for the next try
+
     def begin(self,offer=OFFER,**options):
         calls=[];problem=su.start(self.data,offer,Path('C:/Users/A B/SC-CoPilot'),popen=options.get('popen',lambda *a,**k:calls.append((a,k))));return problem,calls
 
@@ -173,6 +178,17 @@ class WindowTests(unittest.TestCase):
 
     def test_a_failed_download_can_be_tried_again(self):
         self.find();self.press('The download did not work: x.');self.assertIn('did not work',self.u.note.text());self.assertEqual(self.u.go.text(),'Try again');self.assertTrue(self.u.go.isEnabled());self.assertIsNone(self.u.chosen)
+
+    def test_stop_at_the_last_moment_never_installs(self):
+        self.find()
+        with patch.object(self.w,'close') as close,patch.object(su,'run',lambda *a,**k:''):
+            self.u.press();self.u.worker.wait(5000);self.u.put_off();self.finish();close.assert_not_called()      # Stop is pressed when the worker is done
+        self.assertIsNone(self.u.chosen);self.assertIn('stopped',self.u.note.text());self.assertEqual(self.u.go.text(),'Try again')
+
+    def test_update_now_during_a_check_says_so(self):
+        self.find()
+        with patch.object(self.u,'job',return_value=False):self.u.press()
+        self.assertIn('Still looking',self.u.note.text());self.assertTrue(self.u.go.isEnabled())
 
     def test_while_the_game_runs_it_waits_for_a_second_click(self):
         self.find()

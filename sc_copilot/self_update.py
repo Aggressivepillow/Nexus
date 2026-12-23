@@ -34,6 +34,7 @@ CHUNK=1024*1024
 MIN_SIZE=1024*1024
 MAX_SIZE=1024*CHUNK
 MAX_REDIRECTS=3
+STOPPED='The update was stopped. Nothing was changed.'
 FLAGS=('/SILENT','/SUPPRESSMSGBOXES','/NORESTART','/NOCANCEL','/SP-','/NEXUSUPDATE=1')
 
 
@@ -138,7 +139,7 @@ def run(data_dir,found,op=None,report=None,cancel=None):
     try:download(data_dir,found,op,report,cancel)
     except ValueError as exc:return f'The download did not work: {exc}. Nothing was changed.'
     except OSError as exc:return f'The download did not work ({type(exc).__name__}). Nothing was changed.'
-    return ''
+    return STOPPED if cancel is not None and cancel.is_set() else ''      # Stop also counts while the finished file is being checked
 
 
 def installed_folder():

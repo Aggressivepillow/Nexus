@@ -11,6 +11,10 @@ LIVE={'ship_class':'Cutlass Black','shield_pct':82.4,'hull_pct':100.0,'hydrogen_
 class StatusTests(unittest.TestCase):
     def ask(self,text):return status_answer(text,LIVE,True)
 
+    def test_the_strongest_shield_is_not_the_own_shield(self):
+        for text in ('give me the strongest size 3 shield there is','tell me the toughest shield'):self.assertIsNone(topic(text),text)
+        for text in ('how are my shields','is my strongest shield still up','is my shield strongest at the front'):self.assertEqual(topic(text),'shields',text)
+
     def test_damage_to_a_wallet_is_about_money(self):
         for text in ('what is the damage to my wallet',"what's the damage to my bank account",'how much damage did that do to our wallet'):self.assertEqual(topic(text),'money',text)
         for text in ('what is the damage to my ship','how bad is my damage','how is my hull'):self.assertEqual(topic(text),'hull',text)

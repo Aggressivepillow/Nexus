@@ -28,7 +28,10 @@ class WebAsk:
             if cancel.is_set():owner.output.appendPlainText('Stopped the web search.');return
             self.reply(reply,origin,who,generation)
         if not owner.run_job(work,finished,label='Searching the web'):
-            owner.output.appendPlainText('Another operation is running. Ask for the web search again in a moment.');return True
+            busy='Another operation is running. Ask for the web search again in a moment.'
+            if spoken:owner.output.appendPlainText('Voice command: '+(heard or text));self.reply(busy,origin,who)      # said out loud: silence would seem like not being heard
+            else:owner.output.appendPlainText(busy)
+            return True
         if not spoken:owner.question.clear()
         owner.output.appendPlainText(('Voice command: ' if spoken else '\nYou: ')+(heard or text))
         if not owner.private_conversation.isChecked():owner.talk.asked(query,spoken=spoken)

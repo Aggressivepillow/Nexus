@@ -101,15 +101,16 @@ class Updater(QObject):
             problem=self_update.run(self.data,offer,report=report,cancel=cancel)
             self.in_game=not problem and process_status()=='StarCitizen.exe observed'
             return problem
-        if not self.job(work,self.downloaded):return
+        if not self.job(work,self.downloaded):self.note.setText('Still looking for the newest version. Press Update now again in a moment.');return
         self.cancel=cancel
         self.note.setText(f'Downloading Nexus {offer.version}…');self.go.setEnabled(False);self.later.setText('Stop');self.skip.hide()
 
     def progress(self,percent):
-        if self.offer is not None and not self.owner.closing:self.note.setText(f'Downloading Nexus {self.offer.version}: {percent}%')
+        if self.offer is not None and not self.owner.closing and not (self.cancel is not None and self.cancel.is_set()):self.note.setText(f'Downloading Nexus {self.offer.version}: {percent}%')
 
     def downloaded(self,problem):
         if self.owner.closing:return
+        if not problem and self.cancel is not None and self.cancel.is_set():problem=self_update.STOPPED      # Stop was pressed as the download ended
         if problem:self.show_offer(problem);return
         self.ready=True
         if self.in_game or self.owner.live_state.snapshot()[0]=='Receiving frames':self.show_offer()      # not in the middle of the game: the player picks the moment

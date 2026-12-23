@@ -38,6 +38,12 @@ NOTES={
               'Ask how to revive someone, get out of an interdiction or open an executive hangar, or for your profit this week.',
               'Your crew has its own page: Settings > Crew. What you write is kept when you leave the page.',
               'Long buttons and choices are no longer cut off in a narrow window, and sliders are easier to see in the light look.'),
+    '0.9.27':('After I recommend a gun or ship part, ask "where do I buy one" or "how much is it".',
+              'With always-on listening I hear questions about renting a ship again, and a few others I had started to ignore.',
+              'With web search on, ChatGPT no longer treats every follow-up question as a request to search the web.',
+              'Pressing Stop at the very end of an update download now stops it. Before, I could still close and install.',
+              'If your headset was off when I started, I use its speaker as soon as you connect it.',
+              'When you ask for a web search by voice while I am busy, I say so.'),
 }
 MAX_VERSIONS=3
 BEFORE='0.9.19'      # the last version without notes
