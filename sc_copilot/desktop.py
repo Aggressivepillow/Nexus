@@ -680,6 +680,11 @@ class Window(QWidget):
         form.addRow(Fold('Is Nexus slow only while you play?','Windows Game Mode gives the game most of the processor and graphics card. If answers or speech only drag while Star Citizen runs, '
                          'try turning it off in Windows Settings > Gaming > Game Mode, and turn it back on if the game runs worse.'))
         form=hardware_form
+        form.addRow(heading('Knowledge in memory'))
+        from .ready_records_qt import MemoryKeeper
+        self.memory_keeper=MemoryKeeper(self,form,settings)   # started by the launcher, like the reactions
+        form.addRow(Fold('What does this change?','Answers from my records come sooner, because I unpack the records once and not again for every question. It takes about 450 MB of memory while you play, given back about five minutes after Star Citizen closes. '
+                         'The copy on your disk stays the real one, so nothing is lost if Nexus or the PC stops, and updates during play are used straight away.'))
         form.addRow(heading('GPU selection'))
         self.gpu_adapter=QLineEdit(profile.get('gpu_adapter',''));self.gpu_adapter.setMaxLength(64);form.addRow('WDDM adapter LUID (recheck after reboot)',self.gpu_adapter)
         self.hybrid=Switch('Allow CPU/hybrid in desktop mode');self.hybrid.setChecked(profile.get('hybrid')=='on');form.addRow(self.hybrid)
@@ -5600,7 +5605,7 @@ class Window(QWidget):
             self.updater.stop()
             self.telemetry_passphrase=None;self.action_gate.cancel()
             if self.watcher is not None:self.watcher.requestInterruption()
-            self.stick_buttons.close();self.sound.close()
+            self.stick_buttons.close();self.sound.close();self.memory_keeper.close()
             for key in (self.global_voice,self.global_stop):
                 try:key.disable()
                 except OSError:pass
@@ -5660,7 +5665,7 @@ def main():
     QTimer.singleShot(4000,window.start_copilot_on_launch);window.watch_ollama()
     QTimer.singleShot(2500,window.auto_whisper)
     QTimer.singleShot(3000,window.auto_knowledge)
-    QTimer.singleShot(5000,window.start_telemetry_on_launch);QTimer.singleShot(5500,window.reactions.start);QTimer.singleShot(5500,window.chatter.start);QTimer.singleShot(500,window.start_keys);QTimer.singleShot(1000,window.everyday.start);QTimer.singleShot(1500,window.sound.start);QTimer.singleShot(1200,window.updater.start)
+    QTimer.singleShot(5000,window.start_telemetry_on_launch);QTimer.singleShot(5500,window.reactions.start);QTimer.singleShot(5500,window.chatter.start);QTimer.singleShot(7000,window.memory_keeper.start);QTimer.singleShot(500,window.start_keys);QTimer.singleShot(1000,window.everyday.start);QTimer.singleShot(1500,window.sound.start);QTimer.singleShot(1200,window.updater.start)
     QTimer.singleShot(2000,window.show_last_night);QTimer.singleShot(2500,window.show_calendar)
     QTimer.singleShot(6000,window.sticks_tick);window.sticks_timer.start()
     code=app.exec();lock.unlock();window.updater.install();return code

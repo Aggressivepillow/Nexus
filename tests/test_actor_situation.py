@@ -1,6 +1,6 @@
 import unittest
 from sc_copilot import official_telemetry as official
-from sc_copilot.actor_situation import Contracts,describe,project as situation
+from sc_copilot.actor_situation import plain,Contracts,describe,project as situation
 from sc_copilot.live_telemetry import LiveState,present,project
 
 
@@ -58,6 +58,12 @@ class ContractTests(unittest.TestCase):
     def test_invalid_counts_dropped(self):
         msg=message();d=msg.actor.state.tracked_contract.details;d.title='T';d.objectives_completed=5;d.objectives_total=2
         self.assertEqual(Contracts().update(msg,present),{'contract_title':'T'})
+
+    def test_starstrings_notes_and_colour_tags_are_left_out(self):
+        msg=message();d=msg.actor.state.tracked_contract.details
+        d.title='Salvager Needed (Small) <EM4>[-50/100 Rep] [BP]*</EM4>';d.current_objective.text='Scan the <EM4>asteroid</EM4>'
+        self.assertEqual(Contracts().update(msg,present),{'contract_title':'Salvager Needed (Small)','contract_objective':'Scan the asteroid'})
+        self.assertEqual(plain('Report [Urgent]'),'Report [Urgent]')
 
     def test_forwarder_reads_contract_from_skipped_frames(self):
         class Clock:

@@ -44,6 +44,12 @@ NOTES={
               'Pressing Stop at the very end of an update download now stops it. Before, I could still close and install.',
               'If your headset was off when I started, I use its speaker as soon as you connect it.',
               'When you ask for a web search by voice while I am busy, I say so.'),
+    '0.9.28':('Creatures, characters, commodities and comm links update again.',
+              'Contract names stay clean when you use the StarStrings text pack.',
+              'While you play I keep my knowledge in memory, so answers from my records come sooner. The switch is in Settings > Hardware.',
+              'Ask for the best ship for salvage and I answer again. I also say when two ships are equal, and name the best one to fly alone.',
+              'Answers about ships, lore and how things work stop at the facts. Set humour to lots to get the jokes back.',
+              'Clearer help on getting to Pyro, mining, med beds, EMPs, executive hangars, claiming a ship and sending money.'),
 }
 MAX_VERSIONS=3
 BEFORE='0.9.19'      # the last version without notes

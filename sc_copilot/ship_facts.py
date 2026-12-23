@@ -6,6 +6,7 @@ record instead and writes one short line, the asked-about facts first. Read-only
 """
 import re
 from .item_value import money,quotes,where
+from . import ready_records
 from .ship_catalog import number,ships
 from .ship_pick import EDITION,STARTER,STARTER_PRICE,nested,newest_of
 
@@ -37,10 +38,11 @@ def capital(question,word):
 def named(names,question):
     """Ship names the question means, best match first; more than one when it names a family ("Cutlass"). Pure."""
     if not isinstance(question,str) or len(question)>400:return []
-    q=question.replace('\u2019',"'");spans=[]
+    q=question.replace('\u2019',"'");spans=[];low=q.lower() if q.isascii() else None
     for name in sorted(names,key=len,reverse=True):
         short=re.sub(r'^(?:MISC|Argo) ','',name)
         for form in dict.fromkeys((name,short)):
+            if low is not None and form.lower() not in low:continue      # a pattern per ship name is slow to build, and hardly any name is in there
             for m in re.finditer(r'(?<!\w)'+re.escape(form)+r"(?:'s|s)?(?!\w)",q,re.I):
                 if any(m.start()<e and m.end()>s for s,e,_ in spans):continue
                 if form.casefold() in COMMON and not capital(q,form) and not SHIP_TALK.search(q):continue
@@ -58,6 +60,7 @@ def named(names,question):
 
 def ship_list(kb):
     with kb.connect() as db:
+        if ready_records.loaded(db):return {n for _,n,_,_ in ready_records.entries(db,'ships') if isinstance(n,str) and 0<len(n)<=200}
         return {n for n, in db.execute("SELECT DISTINCT name FROM records WHERE category='ships' LIMIT 10001") if isinstance(n,str) and 0<len(n)<=200}
 
 
@@ -133,7 +136,7 @@ def facts(row,question=''):
     parts=fields(row);asked=[t for ask,t in parts if re.search(r'\b(?:'+ask+r')\b',question,re.I)]
     if not asked and re.search(r'\b(?:hold|carry|carries|holds)\b',question,re.I):asked=[t for ask,t in parts if ask.startswith('cargo')]
     if STARTER.search(question):asked=[t for t in (starter(row),) if t]+asked
-    text='; '.join(asked+[t for _,t in parts if t not in asked])
+    text='; '.join(asked+[t for _,t in parts if t not in asked and not t.startswith('no ')])      # what it lacks only when asked: it became the point of an answer about cargo
     about=row.get('description');about=about.get('en_EN') if isinstance(about,dict) else about
     if isinstance(about,str) and re.search(r'\b(?:about|what is|what\'s|good for|purpose)\b',question,re.I):text+='. '+' '.join(about.split())[:260]
     return text[:1].upper()+text[1:]+'.'
@@ -151,7 +154,7 @@ def picks(kb,question,*,version=None,limit=MAX_SHIPS):
     rows=[]
     for name in found:
         _,_,source,recorded=record_fields(by_name[name]);rows.append(('ships',name,facts(by_name[name],question),source,recorded))
-    note='Evidence selection: the local records of the ships named in the question, with their stock equipment. Use these numbers exactly; if the answer is not among them, say it is not in the records.'
+    note='Evidence selection: the local records of the ships named in the question, with their stock equipment. Give only the facts the question asks for, with these exact numbers; leave the rest out. No opinion and no guess about handling or upgrades. Only when the answer itself is missing, say you do not know it.'
     asked=question.casefold()
     if len(found)>1 and not all(re.sub(r'^MISC ','',n).casefold() in asked for n in found):note+=' The question names a ship family: give the figure per version, or ask which one.'
     return rows,note

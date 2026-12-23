@@ -17,11 +17,13 @@ def fetch_index(category,version='',*,opener=None,max_pages=200,pause=.1):
     endpoint,versioned,id_key,name_key=INDEXES[category]
     if versioned and not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9.\-]{0,79}',version):raise ValueError('Exact requested game version required.')
     if not versioned and version:raise ValueError('Archive indexes are not game-versioned; leave version blank.')
-    opener=opener or urllib.request.build_opener(NoRedirect(),urllib.request.ProxyHandler({})); rows=[]; seen=set(); expected=None; transferred=0
+    opener=opener or urllib.request.build_opener(NoRedirect(),urllib.request.ProxyHandler({})); rows=[]; seen=set(); expected=None; transferred=0; nameless=0
     retry=RetryBudget()
     for page in range(1,max_pages+1):
         params={'page[number]':page,'page[size]':100}
         if versioned:params['version']=version
+        # The list carries every full article text; in all languages (about 120 MB on 2026-12-23) it passes LIMIT.
+        if category=='comm_links_index':params['locale']='en'
         url='https://api.star-citizen.wiki/api/'+endpoint
         req=urllib.request.Request(url+'?'+urlencode(params),headers={'Accept':'application/json','User-Agent':'SC-CoPilot/preview'})
         raw=retry.read(opener,req,timeout=30,limit=16*1024*1024)
@@ -40,7 +42,12 @@ def fetch_index(category,version='',*,opener=None,max_pages=200,pause=.1):
                 from .blueprint_knowledge import normalize
                 record=normalize(record)
             ident=record.get(id_key); name=record.get(name_key)
-            if not isinstance(ident,(int,str)) or isinstance(ident,bool) or not str(ident).strip() or str(ident) in seen or not isinstance(name,str) or not name.strip():raise ValueError('Missing or duplicate index identity.')
+            if not isinstance(ident,(int,str)) or isinstance(ident,bool) or not str(ident).strip() or str(ident) in seen:raise ValueError('Missing or duplicate index identity.')
+            if category=='commodities_index' and name=='':
+                # Unfinished game entries (EvidenceBox, VIPCryopod, Vlk_Limpet in 4.10.3) have an empty name: nothing to look up.
+                seen.add(str(ident));nameless+=1
+                continue
+            if not isinstance(name,str) or not name.strip():raise ValueError('Missing or duplicate index identity.')
             tags=[record[k] for k in ('version','game_version') if k in record and record[k] is not None]
             if versioned and any(t!=version for t in tags):raise ValueError('Returned record version does not match request.')
             actual=tags[0] if tags else None
@@ -53,9 +60,10 @@ def fetch_index(category,version='',*,opener=None,max_pages=200,pause=.1):
                 row['requested_version']=version
                 if actual:row['version']=actual
             rows.append(row);seen.add(str(ident))
-        if len(rows)>total:raise ValueError('Index count mismatch.')
+        if len(rows)+nameless>total:raise ValueError('Index count mismatch.')
         if page==last:
-            if len(rows)!=total:raise ValueError('Index count mismatch.')
+            if len(rows)+nameless!=total:raise ValueError('Index count mismatch.')
+            if not rows:raise ValueError('No named index entries; no index produced.')
             return rows
         if pause:time.sleep(pause)
     raise ValueError('Index pagination limit reached.')

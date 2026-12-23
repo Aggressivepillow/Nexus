@@ -5,6 +5,18 @@ conversations. [`CLAUDE.md`](../CLAUDE.md) holds the rules; this file holds the 
 
 ## Where things stand
 
+- **0.9.28** has PRs #138 (StarStrings notes kept out of contract names), #139 (knowledge updates that failed after changes on the Wiki), #140 (knowledge kept in memory while playing) and #141 (answers the second answer check got wrong). Not tried on Windows by hand or beside the game.
+- **StarStrings contract names (2026-12-23, branch claude/starstrings-names, no version bump, for the next version).** The pack adds "<EM4>[150 Rep] [BP]*</EM4>" to contract names; `actor_situation.plain` takes that and other colour tags out of the
+  live log's and telemetry's contract names and objectives, so Nexus doesn't speak them or save them in the money log. Checked against every title in the 5.0 pack; not seen in a real log or telemetry with the pack installed.
+- **Three knowledge updates that failed with `ValueError` (reported by the owner on 0.9.27, fixed 2026-12-23, branch claude/fix-lifeforms-sync, no version bump, meant for 0.9.28).** All three came from changes on the wiki. (1) `lifeforms`: starcitizen.tools
+  renamed "Mission Givers" to "Mission givers" on 2026-12-22 and the character subcategories likewise; titles are case-sensitive and an unknown one answers with an empty list. `lifeform_index.WIKI_TITLES` maps our stored labels to the current titles; only
+  Fauna and Characters are required now. (2) `commodities_index`: three commodities without a name are left out. (3) `comm_links_index`: the list carries full article texts (about 120 MB), so it asks for English only. Every sync target was run against the live
+  wiki in a container; not yet run on the owner's PC. **Watch:** `comm_links_details` keeps all languages and could reach the 64 MB category limit once thousands of articles are stored.
+- **Knowledge in memory (2026-12-23, branch claude/knowledge-in-memory, PR #140, in 0.9.28).** The owner asked to keep the knowledge on disk and load it into RAM while playing. Measured on the real
+  4.10.3 records (19,360, 183 MB file) with the 166 wordings of the answer check, in a cloud Linux container: a copy of the database in memory, or `mmap_size`, gained nothing; unpacking the JSON of whole categories again for every question
+  was the cost. `ready_records.py` keeps them unpacked while the game runs (445 MB): median 133 to 12 ms, 90th percentile 413 to 82 ms, all 166 answers identical. `ship_facts.named` also built two patterns per ship name on every question
+  (now skipped when the name is not in the text), which helps without the memory too: 133 to 101 ms. Not tried on Windows or beside the game.
+- **0.9.27** (PR #137, Windows build 51335799550, published as `v0.9.27` on 2026-12-23) is a fix release with PRs #135 (follow-ups after a recommendation, questions that 0.9.26 took for room talk) and #136 (bug hunt over 0.9.24 to 0.9.26). Not tried on Windows by hand or beside the game.
 - **0.9.27** is a fix release with PRs #135 (follow-ups after a recommendation, questions that 0.9.26 took for room talk) and #136 (bug hunt over 0.9.24 to 0.9.26). Not tried on Windows by hand or beside the game.
 - **Bug hunt over 0.9.24 to 0.9.26 (2026-12-23, branch claude/bug-hunt-0926, no version bump, meant for 0.9.27; player notes are in the pull request).** Read: self-update with its installer and publish job, web search and the ChatGPT request, own phrases,
   music, faces, the crew page, the combat coach, sound and telemetry recovery and the new record answers. Nothing serious in the self-updater, and `self_update.offer` takes the real `v0.9.26` release as newer than 0.9.25. Fixed: (1) `chatgpt.request` reused the name
@@ -350,12 +362,17 @@ with `GGML_VK_VISIBLE_DEVICES`. Settings > Hardware has the "AI on its own GPU" 
     history. On the real 4.10.3 records 13 of the first 41 questions came out right before the fixes and all 41 after; two stealth questions came with PR #80. **Part 2 ran once on the
     owner's PC** (2026-12-22, 0.9.19, qwen2.5:14b): all passed, but nine replies were poor or wrong. Fixed since: `reply_polish.py` (sign-offs,
     [1] in speech, notes not read aloud), clearer ship and how-to records, more records per prompt (`core.instruction_cost`), stricter
-    checks. Not yet rerun with a real model: ask for a new `Nexus-answer-check-*.json`. When an answer is wrong in play, add a
+    checks. **It ran again on 0.9.27** (2026-12-23, qwen2.5:14b): 30 of 33 model answers and 12 of 13 new wordings passed, but about ten of the
+    passed ones were wrong or ended in a quip. Fixed for 0.9.28 (branch claude/answer-check-3): "best ship for salvage" is no longer taken for a
+    mining laser, the first how-to note or article reaches the model whole (it was cut at 440 characters), equal ships are named as equal with the
+    cheaper one first, the best ship to fly alone is named beside one that needs a crew, `core.LAST_FACT` stops the closing jokes on answers from
+    records (free talk and the "lots" humour setting keep them), clearer notes, stricter checks. Asked again with qwen2.5:14b on a CPU in the build
+    container, on the light profile; not yet on the owner's PC. When an answer is wrong in play, add a
     `Case` first. New sources in `core.answer`: `ship_facts` (named ship), `part_pick` (best part, no model), `field_notes`
     (how-to notes from guides up to 4.10, recheck after patches), `evidence.trim` (drops unrelated hits). Shops
     ("where can I buy armor?", `shop_ask.py`) and organizations (`org_ask.py`) were added 2026-12-22, also without the model.
     2026-12-23 (branch claude/answer-check-2): 26 more questions, 76 in all, all right on the real 4.10.3 records without a model. New answers from the records:
-    `place_ask.py`, `ship_ask.py`, `armor_ask.py`, `gun_ask.named_reply`, `part_pick.price_reply`; 11 how-to notes (`field_notes`). Not graded by a real model yet.
+    `place_ask.py`, `ship_ask.py`, `armor_ask.py`, `gun_ask.named_reply`, `part_pick.price_reply`; 11 how-to notes (`field_notes`).
     The mining lists name planets and moons only, and come from 4.10.3: recheck them and the notes once 5.0 records are out (Nyx I opened in 5.0). M80 has a bed only by its record.
     The org texts carry a read date and need a recheck when in-ship org tools arrive (planned for release 1.0).
 
@@ -660,3 +677,8 @@ with `GGML_VK_VISIBLE_DEVICES`. Settings > Hardware has the "AI on its own GPU" 
 | 134 | 0.9.26 release |
 | 135 | Follow-ups after a recommendation, and questions wrongly taken for room talk |
 | 136 | Bug hunt over 0.9.24 to 0.9.26 |
+| 137 | 0.9.27 release |
+| 138 | StarStrings notes kept out of contract names |
+| 139 | Knowledge updates that failed after changes on the wiki (lifeforms, commodities, comm links) |
+| 140 | Knowledge kept in memory while Star Citizen runs |
+| 141 | Corrections from the second answer check, fewer closing quips |

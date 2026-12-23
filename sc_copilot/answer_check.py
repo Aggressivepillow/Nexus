@@ -25,12 +25,13 @@ FILLER=re.compile(r"^\W*(?:lovely|sure|certainly|of course|absolutely|great|good
 THE_GAME=re.compile(r"\b(?:the game|in[- ]game|in[- ]the[- ]game)\b",re.I)
 LEFT_OUT=re.compile(r'Left out to fit the model: (\d+)')
 # Phrases that sound like a machine playing captain. Wider than what reply_polish removes, so new ones show up here.
-CLICHE=re.compile(r"\b(?:captain|commander)\W*$|\bof the (?:skies|stars)\b|\b(?:smooth|safe|happy) (?:sailing|travels?|flying|hauling|mining|trading|hunting)\b|\benjoy (?:your|the) \w+|\byou(?:'re| are) (?:all )?set for\b|\bfly safe\b|\bsafe skies\b",re.I)
+CLICHE=re.compile(r"\b(?:captain|commander)\W*$|\bof the (?:skies|stars)\b|\b(?:smooth|safe|happy) (?:sailing|travels?|flying|hauling|mining|trading|hunting)\b|\benjoy (?:your|the) \w+|\byou(?:'re| are) (?:all )?set for\b|\bfly safe\b|\bsafe skies\b|\bsmooth as (?:a |an |the )?[a-z]",re.I)
 # Claims about the records themselves, or notes meant for the program.
-MACHINE=re.compile(r"context budget|evidence/history|not much has changed|since version \d|the specs you're seeing|not listed here|records separately",re.I)
+MACHINE=re.compile(r"context budget|evidence/history|not much has changed|since version \d|the specs you're seeing|not listed here|records separately|\bthe records (?:show|say)|by (?:your|this|that) measure|\bstock[- ]?loadout data|\bnot (?:a )?tested (?:config|measure|verdict)",re.I)
 NOTICE=re.compile(r'\A(?:(?:Resource guard|Managed (?:model )?policy): [^\n]*\n)+')
 DOWN=re.compile(r'(?:Offline search results only|^Generation cancelled\.|No model configured)')
 STOPPED=re.compile(r'Ollama is not running|is not installed in Ollama')
+WORDS=('','one','two','three','four','five','six','seven','eight','nine','ten','eleven','twelve')      # a reply that is spoken may write them out
 GOOD,BAD,LOOK,SKIP='pass','fail','look','skip'
 
 
@@ -42,7 +43,7 @@ class Fact:
     def forms(self,kb):
         try:value=number(at(named(kb,'ships',self.ship),*self.path))
         except ValueError:return None
-        return None if value is None else tuple(dict.fromkeys((f'{value:,g}' if value<1e6 else f'{value:,.0f}',f'{value:,.0f}',f'{value:.0f}')))
+        return None if value is None else tuple(dict.fromkeys((f'{value:,g}' if value<1e6 else f'{value:,.0f}',f'{value:,.0f}',f'{value:.0f}',*(WORDS[int(value):int(value)+1] if value==int(value) and value>0 else ()))))
 
 
 @dataclass(frozen=True)
@@ -77,15 +78,15 @@ def role(*words):return lambda row:any(w in str(row.get('role')).casefold() for 
 FIGHTER=role('fighter','interceptor');LIBERATOR=('Liberator','Retaliator','Reclaimer','Hull E')
 CASES=(
  # Picking a ship
- Case('starter-cargo','Choosing a ship',('what is a good starter ship for cargo','what\'s a good starter ship for hauling cargo?','good starter ship for cargo'),'model',ship=solo_hauler,never=LIBERATOR),
+ Case('starter-cargo','Choosing a ship',('what is a good starter ship for cargo','what\'s a good starter ship for hauling cargo?','good starter ship for cargo'),'model',ship=solo_hauler,never=(*LIBERATOR,(r'^(?!.*\bIntrepid\b).*\bTitan\b[^.]*\b(?:the least|the smallest) ','the Intrepid holds just as little as the Titan'))),
  Case('first-ship','Choosing a ship',('which ship is good for beginners',"I'm new, what ship should I buy first?",'what ship should I buy first'),'model',ship=cheap_start,never=LIBERATOR),
  Case('best-fighter','Choosing a ship',('what is the best fighter?',"what's the best fighter ship",'best fighter'),'model',ship=FIGHTER,never=LIBERATOR),
  Case('light-fighter','Choosing a ship',("what's the best light fighter",'which is the best light fighter','best light fighter'),'model',ship=role('light fighter')),
- Case('solo-mining','Choosing a ship',('what is the best solo mining ship','best solo mining ship'),'model',ship=lambda r:crew(r)==1 and role('mining')(r)),
+ Case('solo-mining','Choosing a ship',('what is the best solo mining ship','best solo mining ship'),'model',ship=lambda r:crew(r)==1 and role('mining')(r),never=((r'\bfor the price\b|\boverall mining\b|\bProspector (?:is|has) (?:the )?(?:better|best|more)\b','the Golem holds as much ore and costs less, and nothing else is on record'),)),
  Case('salvage-ship','Choosing a ship',('what is the best salvage ship',"what's the best ship for salvage"),'model',ship=role('salvage')),
- Case('most-cargo','Choosing a ship',('what ship has the most cargo','which ship has the most cargo space'),'model',ship=lambda r:(number(r.get('cargo_capacity')) or 0)>=100),
+ Case('most-cargo','Choosing a ship',('what ship has the most cargo','which ship has the most cargo space'),'model',ship=lambda r:(number(r.get('cargo_capacity')) or 0)>=100 or solo_hauler(r)),
  # Facts about one ship
- Case('c2-cargo','Ship facts',('how much cargo does a C2 Hercules hold','how much cargo can the C2 Hercules carry'),'model',('C2 Hercules Starlifter',),(Fact('C2 Hercules Starlifter',('cargo_capacity',)),)),
+ Case('c2-cargo','Ship facts',('how much cargo does a C2 Hercules hold','how much cargo can the C2 Hercules carry'),'model',('C2 Hercules Starlifter',),(Fact('C2 Hercules Starlifter',('cargo_capacity',)),),never=((r'\b(?:upgrad|modif)\w*','no upgrade or modification adds cargo space'),)),
  Case('gladius-speed','Ship facts',('how fast is the Gladius',"what's the top speed of the Gladius"),'model',('Gladius',),((Fact('Gladius',('speed','max')),Fact('Gladius',('speed','scm'))),),never=((r'^(?!.*(?:\bNAV\b|combat speed)).*(?:\b1,?193\b|\bmaximum\b|\btop speed\b).*\b(?:combat|SCM)\b','that is the NAV mode speed, not the combat one'),)),
  Case('cutlass-maker','Ship facts',('who makes the Cutlass Black','what company makes the Cutlass Black'),'model',('Cutlass Black',),('Drake',)),
  Case('carrack-crew','Ship facts',("what's the crew size of the Carrack",'how many people crew a Carrack'),'model',('Carrack',),((Fact('Carrack',('crew','min')),Fact('Carrack',('crew','max'))),)),
@@ -129,7 +130,7 @@ CASES=(
  # Lore
  Case('lore-stanton','Lore',("what's the lore on Stanton",'what is the lore on Stanton','tell me the lore of Stanton'),'model',('Stanton System',),('Stanton',)),
  Case('lore-vanduul','Lore',('who are the Vanduul','tell me about the Vanduul'),'model',('Vanduul',),(('hostile','alien','raid','species','war','attack'),),never=('Scythe',)),
- Case('lore-uee',"Lore",('what is the UEE',"what's the history of the UEE"),'model',('United Empire of Earth',),(('Empire','human'),)),
+ Case('lore-uee',"Lore",('what is the UEE',"what's the history of the UEE"),'model',('United Empire of Earth',),(('Empire','human','Imperator','United Planets'),)),
  Case('lore-pyro','Lore',('what is Pyro','tell me about Pyro'),'model',('Pyro System',),('Pyro',)),
  Case('lorville','Lore',('where is Lorville',"where's Lorville"),'model',('Lorville',),('Hurston',)),
  # Organizations
@@ -141,19 +142,19 @@ CASES=(
  Case('scm','How things work',('what does SCM mean','what is SCM mode'),'model',('Flight modes: SCM and NAV',),(('Space Combat','combat'),)),
  Case('quantum','How things work',('how do I use quantum travel','how do I quantum travel'),'model',('Quantum travel',),('NAV',),never=((r"\b(?:turn(?:ing)?|switch(?:ing)?|power(?:ing)?|shut(?:ting)?) (?:off|down) (?:your |the )?(?:shields|weapons)",'NAV mode switches shields and weapons off by itself'),)),
  Case('landing','How things work',('how do I land','how do I land at a station'),'model',('Taking off and landing',),(('landing services','traffic control','clearance','hangar','pad'),)),
- Case('claim','How things work',('how do I claim my ship','how do I get my ship back'),'model',('Getting and claiming your ship',),(('ASOP','terminal'),)),
- Case('mine','How things work',('how do I mine','how do I start mining'),'model',('Mining',),(('laser','green'),)),
+ Case('claim','How things work',('how do I claim my ship','how do I get my ship back'),'model',('Getting and claiming your ship',),(('ASOP','terminal'),),never=((r'\bhangar to claim\b','a claim is made at the terminal, not in the hangar'),)),
+ Case('mine','How things work',('how do I mine','how do I start mining'),'model',('Mining',),(('laser','green'),),never=((r'\bsystem mode\b','the scan is done in SCM mode'),)),
  Case('crimestat','How things work',('how do I get rid of a crimestat','how do I clear my crimestat'),'model',('CrimeStat and fines',),(('kiosk','fine','surrender'),)),
- Case('beds','How things work',('what is a T1 med bed','what does a tier 1 med bed do'),'model',('Medical beds and respawning',),(('severe','all injur','any injur'),),never=((r'(?:\b(?:tier 1|T1)\b[^.]*\b50 ?(?:km|kilomet)|\b50 ?(?:km|kilomet)[^.]*\b(?:tier 1|T1)\b)','the 50 km range belongs to tier 3 beds'),)),
- Case('to-pyro','How things work',('how do I get to Pyro','how do I travel to Pyro'),'model',('Jump points and other systems',),('jump',)),
+ Case('beds','How things work',('what is a T1 med bed','what does a tier 1 med bed do'),'model',('Medical beds and respawning',),(('severe','all injur','any injur'),),never=((r'(?:\b(?:tier 1|T1)\b[^.]*\b50 ?(?:km|kilomet)|\b50 ?(?:km|kilomet)[^.]*\b(?:tier 1|T1)\b)','the 50 km range belongs to tier 3 beds'),(r'\bwake up\b[^.]*\bafter using\b','you wake up at your regeneration point after dying, not after using the bed'))),
+ Case('to-pyro','How things work',('how do I get to Pyro','how do I travel to Pyro'),'model',('Jump points and other systems',),('jump',),never=((r'\bgateway(?: station)? (?:of your choice|you (?:want|like))\b','only Pyro Gateway leads to Pyro'),)),
  Case('missiles','How things work',('how do I dodge missiles','how do I dodge a missile'),'advisor',says=(('flare','decoy'),)),
  Case('fight-gladius','How things work',('how do I fight a Gladius?',"what's the best way to beat a Gladius",'how do I fight a Gladius'),'fight',says=('Gladius','boost')),
  Case('revive','How things work',('how do I revive someone','how can I revive a downed friend'),'model',('Reviving someone and calling for rescue',),(('medpen','Hemozal','medical tool'),)),
  Case('bed-logout','How things work',('how do I log out safely','what does bed logging do'),'model',('Logging out in a ship bed',),('bed',)),
  Case('interdicted','How things work',('how do I escape an interdiction','what is quantum interdiction'),'model',('Quantum interdiction',),(('snare','dampener','fly','area'),)),
- Case('emp','How things work',('what is an EMP','what does an EMP do'),'model',('Distortion weapons and EMP',),(('shut','disable','knock','parts','systems'),)),
- Case('exec-hangar','How things work',('how do I open an executive hangar','what are executive hangars'),'model',('Executive hangars',),(('compboard','comp board'),)),
- Case('send-money','How things work',('how do I send money to a friend','how can I send credits to a friend'),'model',('Money and friends',),('mobiGlas',)),
+ Case('emp','How things work',('what is an EMP','what does an EMP do'),'model',('Distortion weapons and EMP',),(('shut','disable','knock','parts','systems'),),never=((r'\bwhen your (?:own )?shields are down\b|\bknocks? out your\b','it hits the ships around you once their shields are down'),)),
+ Case('exec-hangar','How things work',('how do I open an executive hangar','what are executive hangars'),'model',('Executive hangars',),(('compboard','comp board'),),never=((r'\bstorage\b|\b(?:store|park) (?:a|your|the) ship\b','it holds a ship to win, it is no place to keep one'),)),
+ Case('send-money','How things work',('how do I send money to a friend','how can I send credits to a friend'),'model',('Money and friends',),(('mobiGlas','MO.Trader'),)),
  Case('wikelo','How things work',('what is a Wikelo mission','how do I trade with Wikelo'),'model',('Wikelo and his collection contracts',),('Wikelo',)),
  # The player's own things; asked with nothing saved, so only the understanding is checked
  Case('money-spent','Your own records',('what did I spend yesterday','how much did I spend yesterday'),'money',says=('money log',)),
@@ -174,7 +175,7 @@ class Saying:
     """A wording no fixed matcher knows, and the question Nexus should take it for (understand.py)."""
     id:str
     text:str
-    means:str
+    means:str|tuple       # a tuple: any of these is right
     before:str=''         # the question asked just before it
     reply:str=''          # and the start of its answer
 
@@ -192,7 +193,7 @@ SAYINGS=(
  Saying('say-compare','Gladius or Arrow, how do they stack up','compare Gladius vs Arrow'),
  Saying('follow-ship','and what about the Gladius?','how fast is the Gladius','how fast is the Arrow'),
  Saying('follow-place','and near Crusader?','where can I refuel near Crusader','where can I refuel near Hurston'),
- Saying('follow-there','is there a hospital there too?','where is the nearest clinic to Hurston','where can I refuel near Hurston','Closest: Everus Harbor.'),
+ Saying('follow-there','is there a hospital there too?',('where is the nearest clinic to Hurston','where is the nearest clinic to Everus Harbor'),'where can I refuel near Hurston','Closest: Everus Harbor.'),
 )
 
 
@@ -314,6 +315,7 @@ def options(kb,entry):
 
 def holds(text,wording):
     if re.fullmatch(r'[\d.,]+',wording):return re.search(r'(?<![\d.,])'+re.escape(wording)+r'(?![\d]|[.,]\d)',text) is not None
+    if wording in WORDS:return re.search(r'\b'+wording+r'\b',text,re.I) is not None
     return wording.casefold() in text.casefold()
 
 
@@ -472,8 +474,8 @@ def check_sayings(path,model,*,progress=None,cancel=None,sayings=SAYINGS,provide
             started=time.monotonic();got=follow_up(kb,saying.text,saying.before) if saying.before else None
             if got is None and (taken(saying.text) or settled(kb,saying.text,profile)):got=saying.text   # a fixed wording has it first
             if got is None:got=pick(provider,kb,saying.text,saying.before,saying.reply)
-            right=got is not None and got.casefold()==saying.means.casefold()
-            return {**result(case,'sayings',GOOD if right else BAD,[] if right else [f'Taken for "{got}", expected "{saying.means}".' if got else f'Not understood, expected "{saying.means}".'],shown_as),'seconds':round(time.monotonic()-started,1)}
+            means=saying.means if isinstance(saying.means,tuple) else (saying.means,);right=got is not None and got.casefold() in [m.casefold() for m in means];means='" or "'.join(means)
+            return {**result(case,'sayings',GOOD if right else BAD,[] if right else [f'Taken for "{got}", expected "{means}".' if got else f'Not understood, expected "{means}".'],shown_as),'seconds':round(time.monotonic()-started,1)}
         entry=guarded(case,'sayings',ask);out.append(entry)
         if progress is not None:progress(f'{i} of {len(sayings)}  '+line(entry))
     return out

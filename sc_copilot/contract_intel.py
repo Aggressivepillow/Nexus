@@ -5,15 +5,12 @@ reward_currency, reputation_gained, has_chain, has_prerequisites, once_only, ill
 fail_if_became_criminal and time_to_complete_minutes. The game's contract_id is matched to the uuid first, then
 the title (and giver) is matched. Telemetry ids and titles are local data, so nothing leaves this computer.
 """
-import json
 import math
+from . import ready_records
 
 def missions(kb):
     with kb.connect() as db:
-        for (body,) in db.execute("SELECT body FROM records WHERE category='missions'"):
-            try:row=json.loads(body)
-            except ValueError:continue
-            if isinstance(row,dict):yield row
+        yield from ready_records.rows(db,'missions')
 
 def find(kb,contract_id=None,title=None,giver=None):
     """(record, how) for the tracked contract, or (None, reason)."""

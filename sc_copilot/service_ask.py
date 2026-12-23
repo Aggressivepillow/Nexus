@@ -68,6 +68,7 @@ def reply(kb,ask,values=None,*,spoken=False):
     fixes=ask['service']=='repair'
     note=' Cities have no service list in my records, so they are not included.'
     if tier is None and fixes:return f'None of the stations in my records near {where} list ship services.'+note
+    if tier==0 and fixes and ask.get('place'):return f"{same[0]['name']} itself services ships, so land there and ask for repairs from the pad."
     if tier==0 and fixes:return f"You are at {same[0]['name']}, which services ships, so ask for repairs from the landing pad."
     if tier is None:return f'None of the stations in my records near {where} list that service.'+note
     if tier==0:return f"{same[0]['name']} itself lists {'a clinic' if ask['service']=='clinic' else 'a refinery' if ask['service']=='refinery' else ask['service']}."
