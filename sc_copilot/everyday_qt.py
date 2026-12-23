@@ -121,8 +121,9 @@ class Everyday:
             if not wanted:continue
             refresh();at=next((i for i in range(1,box.count()) if self.name(box.itemText(i))==wanted),0);box.setCurrentIndex(at)
             if not at and key=='mic_name':owner.sound.missing=wanted      # picked again when it is plugged in
+            if not at and key=='speaker_name':owner.sound.speaker=wanted
             if not at:owner.voice_status.setText(f'{"Microphone" if key=="mic_name" else "Speaker"} not found: {wanted}. Using the Windows default.')
-        owner.mic.activated.connect(lambda _:owner.sound.chosen())
+        owner.mic.activated.connect(lambda _:owner.sound.chosen());owner.audio_output.activated.connect(lambda _:setattr(owner.sound,'speaker',''))
         seen=self.settings['whats_new_seen']
         if seen!=VERSION:
             if self.news.isChecked():self.tell(whats_new.news(seen or (whats_new.BEFORE if self.updated else '')))

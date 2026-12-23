@@ -95,6 +95,18 @@ class WindowTests(unittest.TestCase):
         self.found=[(1,'Webcam'),(3,'Headset')];w.sound.look()      # Windows says something was plugged in
         self.assertEqual(w.mic.currentData(),3);self.assertEqual(w.sound.missing,'')
 
+    def test_a_speaker_missing_at_the_start_is_picked_when_it_appears(self):
+        w=self.w;box=w.audio_output;w.sound.speaker='Headset speaker'
+        def outputs(names):
+            def refresh(again=False):
+                box.clear();box.addItem('System default',None)
+                for name in names:box.addItem(name,name)
+            return patch.object(w,'refresh_outputs',refresh)
+        with outputs(['Monitor']):w.sound.look()
+        self.assertEqual((box.currentIndex(),w.sound.speaker),(0,'Headset speaker'))
+        with outputs(['Monitor','Headset speaker']):w.sound.look()
+        self.assertEqual((box.currentText(),w.sound.speaker),('Headset speaker',''));box.setCurrentIndex(0)
+
     def test_picking_another_microphone_ends_the_wait_for_the_old_one(self):
         w=self.w;w.sound.missing='Headset';w.sound.mic_failed();w.sound.chosen()
         self.assertEqual(w.sound.missing,'');self.assertFalse(w.sound.mic.waiting)

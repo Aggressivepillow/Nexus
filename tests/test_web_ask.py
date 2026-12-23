@@ -97,6 +97,12 @@ class SearchTests(ChatGPTAnswers):
         for word in ('Zephyrine','Orison','Cutlass','Daymar','Bob','hums at Crusader'):self.assertNotIn(word,sent)
         self.assertIn('test beacon news',sent);self.assertIn('It answered without searching the web.',self.look())
 
+    def test_a_follow_up_is_no_request_for_a_search(self):
+        for _ in range(2):self.ask()
+        self.assertEqual(len(self.api.sent()[1]['input']),3)      # the first question and answer go along
+        for body in self.api.sent():self.assertNotIn('asked for a web search',body['instructions'])
+        self.look();self.assertIn('asked for a web search',self.api.sent()[2]['instructions'])
+
     def test_nothing_is_sent_when_it_may_not(self):
         self.assertEqual(self.plan.searching(private=True),web_ask.PRIVATE);self.plan.choose(spoken=False);self.assertEqual(self.plan.searching(private=False,spoken=True),web_ask.SPOKEN);self.assertEqual(self.plan.searching(private=False),'')
         for key,value in (('private','on'),('performance','offline')):
@@ -149,6 +155,9 @@ class WindowTests(Base):
                 with patch.object(w,'background_authorized',return_value=True),patch.object(w.crew,'say',side_effect=lambda who,text,**kw:said.append(text)):
                     self.assertTrue(w.web.take('search the web for that','wake'));wait()
                 self.assertIn('Question: star citizen news',json.dumps(self.api.sent()[1]));self.assertEqual(said[0],'Searching the web.');self.assertTrue(said[1].startswith('The patch adds a new station. Pyro'));self.assertNotIn('http',said[1])
+                with patch.object(w,'background_authorized',return_value=True),patch.object(w.crew,'say',side_effect=lambda who,text,**kw:said.append(text)),patch.object(w,'run_job',return_value=False):
+                    self.assertTrue(w.web.take('search the web for news','wake'))
+                self.assertIn('Another operation is running',said[-1])
                 w.private_conversation.setChecked(True);ask('search the web for star citizen news');self.assertIn(web_ask.PRIVATE,w.output.toPlainText());self.assertEqual(len(self.api.sent()),2)
             finally:w.close();app.processEvents()
 

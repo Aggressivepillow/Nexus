@@ -85,7 +85,7 @@ class CallTests(unittest.TestCase):
 
     def test_roster(self):
         self.assertTrue(crew.roster_asked("Who's on my crew?"));self.assertFalse(crew.roster_asked('How many crew does a Carrack need?'))
-        said=crew.roster(self.people);self.assertIn('Mira, engineer',said);self.assertNotIn('Lin',said)
+        said=crew.roster(self.people);self.assertIn('Mira, engineer',said);self.assertNotIn('Lin',said);self.assertIn('Settings, Crew.',crew.roster(()))
 
     def test_small_talk(self):
         mira=member(backstory='You fixed things.')
