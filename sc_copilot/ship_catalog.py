@@ -16,9 +16,13 @@ def number(value):
 def ships(kb,names=None):
     """Every ship record, or only those with one of the given exact names."""
     names=None if names is None else list(names)[:50]
-    where='' if names is None else ' AND name IN ('+','.join('?'*len(names))+')'
+    from .ready_records import entries,loaded
     with kb.connect() as db:
-        for (body,) in db.execute("SELECT body FROM records WHERE category='ships'"+where,names or ()):
+        if names is None or loaded(db):
+            for _,name,_,row in entries(db,'ships'):
+                if (names is None or name in names) and isinstance(row.get('name'),str):yield row
+            return
+        for (body,) in db.execute("SELECT body FROM records WHERE category='ships' AND name IN ("+','.join('?'*len(names))+')',names):
             try:row=json.loads(body)
             except ValueError:continue
             if isinstance(row,dict) and isinstance(row.get('name'),str):yield row

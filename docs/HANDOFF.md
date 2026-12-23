@@ -5,14 +5,19 @@ conversations. [`CLAUDE.md`](../CLAUDE.md) holds the rules; this file holds the 
 
 ## Where things stand
 
-- **0.9.28** has PRs #138 (StarStrings notes kept out of contract names) and #139 (knowledge updates that failed after changes on the Wiki). Not tried on Windows by hand or beside the game.
+- **0.9.28** has PRs #138 (StarStrings notes kept out of contract names), #139 (knowledge updates that failed after changes on the Wiki) and #140 (knowledge kept in memory while playing). Not tried on Windows by hand or beside the game.
 - **StarStrings contract names (2026-12-23, branch claude/starstrings-names, no version bump, for the next version).** The pack adds "<EM4>[150 Rep] [BP]*</EM4>" to contract names; `actor_situation.plain` takes that and other colour tags out of the
   live log's and telemetry's contract names and objectives, so Nexus doesn't speak them or save them in the money log. Checked against every title in the 5.0 pack; not seen in a real log or telemetry with the pack installed.
 - **Three knowledge updates that failed with `ValueError` (reported by the owner on 0.9.27, fixed 2026-12-23, branch claude/fix-lifeforms-sync, no version bump, meant for 0.9.28).** All three came from changes on the wiki. (1) `lifeforms`: starcitizen.tools
   renamed "Mission Givers" to "Mission givers" on 2026-12-22 and the character subcategories likewise; titles are case-sensitive and an unknown one answers with an empty list. `lifeform_index.WIKI_TITLES` maps our stored labels to the current titles; only
   Fauna and Characters are required now. (2) `commodities_index`: three commodities without a name are left out. (3) `comm_links_index`: the list carries full article texts (about 120 MB), so it asks for English only. Every sync target was run against the live
   wiki in a container; not yet run on the owner's PC. **Watch:** `comm_links_details` keeps all languages and could reach the 64 MB category limit once thousands of articles are stored.
+- **Knowledge in memory (2026-12-23, branch claude/knowledge-in-memory, PR #140, in 0.9.28).** The owner asked to keep the knowledge on disk and load it into RAM while playing. Measured on the real
+  4.10.3 records (19,360, 183 MB file) with the 166 wordings of the answer check, in a cloud Linux container: a copy of the database in memory, or `mmap_size`, gained nothing; unpacking the JSON of whole categories again for every question
+  was the cost. `ready_records.py` keeps them unpacked while the game runs (445 MB): median 133 to 12 ms, 90th percentile 413 to 82 ms, all 166 answers identical. `ship_facts.named` also built two patterns per ship name on every question
+  (now skipped when the name is not in the text), which helps without the memory too: 133 to 101 ms. Not tried on Windows or beside the game.
 - **0.9.27** (PR #137, Windows build 51335799550, published as `v0.9.27` on 2026-12-23) is a fix release with PRs #135 (follow-ups after a recommendation, questions that 0.9.26 took for room talk) and #136 (bug hunt over 0.9.24 to 0.9.26). Not tried on Windows by hand or beside the game.
+- **0.9.27** is a fix release with PRs #135 (follow-ups after a recommendation, questions that 0.9.26 took for room talk) and #136 (bug hunt over 0.9.24 to 0.9.26). Not tried on Windows by hand or beside the game.
 - **Bug hunt over 0.9.24 to 0.9.26 (2026-12-23, branch claude/bug-hunt-0926, no version bump, meant for 0.9.27; player notes are in the pull request).** Read: self-update with its installer and publish job, web search and the ChatGPT request, own phrases,
   music, faces, the crew page, the combat coach, sound and telemetry recovery and the new record answers. Nothing serious in the self-updater, and `self_update.offer` takes the real `v0.9.26` release as newer than 0.9.25. Fixed: (1) `chatgpt.request` reused the name
   `asked` in a loop, so with web search on every question after the first told ChatGPT that the player had asked for a search; (2) Stop pressed while a finished download was being checked was ignored and Nexus still closed to install; (3) Update now
@@ -667,6 +672,7 @@ with `GGML_VK_VISIBLE_DEVICES`. Settings > Hardware has the "AI on its own GPU" 
 | 134 | 0.9.26 release |
 | 135 | Follow-ups after a recommendation, and questions wrongly taken for room talk |
 | 136 | Bug hunt over 0.9.24 to 0.9.26 |
-| 139 | Knowledge updates that failed after changes on the wiki (lifeforms, commodities, comm links) |
 | 137 | 0.9.27 release |
 | 138 | StarStrings notes kept out of contract names |
+| 139 | Knowledge updates that failed after changes on the wiki (lifeforms, commodities, comm links) |
+| 140 | Knowledge kept in memory while Star Citizen runs |

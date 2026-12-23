@@ -9,6 +9,7 @@ import json
 import re
 import sqlite3
 
+from . import ready_records
 from .item_value import LEAD,clean,commodity_rows,money,positive
 
 SYSTEMS=('Stanton','Pyro','Nyx')
@@ -55,10 +56,8 @@ def places(db):
     """Planets, moons, stations and cities of the newest saved patch: [{'name','kind','parent','system','text'}]."""
     from .ship_pick import patch
     rows=[];seen={}
-    for raw, in db.execute("SELECT body FROM records WHERE category='locations' LIMIT 20000"):
-        try:row=json.loads(raw)
-        except ValueError:continue
-        if isinstance(row,dict) and isinstance(row.get('name'),str) and not JUNK.search(row['name']):rows.append(row)
+    for row in ready_records.rows(db,'locations'):
+        if isinstance(row.get('name'),str) and not JUNK.search(row['name']):rows.append(row)
     if not rows:return []
     newest=max(patch(r.get('version')) for r in rows)
     for row in rows:
@@ -201,10 +200,16 @@ def shop_reply(db,words):
     found={};latest=''
     sql="SELECT body FROM records WHERE category GLOB 'items_*' AND instr(lower(body),?)>0 LIMIT 20000"
     first=max(re.findall(r"[a-z0-9]+",words.casefold()),key=len)
-    for raw, in db.execute(sql,(first,)):
-        if '"purchase"' not in raw:continue
-        try:row=json.loads(raw)
-        except ValueError:continue
+    def saved():
+        ready=ready_records.group(db,'items_')
+        if ready is not None:
+            for _,_,_,row in ready[:20000]:yield row
+            return
+        for raw, in db.execute(sql,(first,)):
+            if '"purchase"' not in raw:continue
+            try:yield json.loads(raw)
+            except ValueError:continue
+    for row in saved():
         listed=row.get('uex_prices') if isinstance(row,dict) else None;listed=listed.get('purchase') if isinstance(listed,dict) else None
         for q in listed if isinstance(listed,list) else []:
             if not isinstance(q,dict):continue

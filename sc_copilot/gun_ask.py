@@ -4,8 +4,8 @@ Ranks the saved Wiki weapon records (standard versions, not paint variants) by o
 sniper rifles, crossbows and launchers, damage per second for the rest. Recoil, spread, armor and time to kill are not
 in the ranking, and the reply says so. Local records only; no model is called and nothing is sent to the game.
 """
-import json
 import re
+from . import ready_records
 from .item_value import money,quotes,where
 from .ship_catalog import number
 
@@ -47,10 +47,8 @@ def weapons(kb):
     """Newest standard record per weapon name with usable damage numbers."""
     newest={}
     with kb.connect() as db:
-        for (body,) in db.execute("SELECT body FROM records WHERE category='items_WeaponPersonal'"):
-            try:row=json.loads(body)
-            except ValueError:continue
-            if not isinstance(row,dict) or not isinstance(row.get('name'),str) or row.get('is_base_variant') is False:continue
+        for row in ready_records.rows(db,'items_WeaponPersonal'):
+            if not isinstance(row.get('name'),str) or row.get('is_base_variant') is False:continue
             old=newest.get(row['name'].casefold())
             if old is None or patch(row.get('version'))>patch(old.get('version')):newest[row['name'].casefold()]=row
     return list(newest.values())

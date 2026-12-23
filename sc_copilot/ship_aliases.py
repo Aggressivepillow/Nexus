@@ -32,8 +32,9 @@ def resolve(db,name):
     return next(iter(matches),None)
 
 def mentions(db,question):
-    hits=[]
+    hits=[];low=question.lower() if question.isascii() else None
     for phrase,choices in sorted(catalog(db).items(),key=lambda pair:len(pair[0]),reverse=True):
+        if low is not None and phrase.lower() not in low:continue      # building a pattern per ship name is slow
         for match in re.finditer(r'(?<!\w)'+re.escape(phrase)+r'(?!\w)',question,re.I):
             if any(match.start()<end and match.end()>start for start,end,_ in hits):continue
             # Ambiguous longer phrases also occupy their span; never fall back to a shorter name.

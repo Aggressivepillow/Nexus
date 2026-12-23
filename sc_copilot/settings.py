@@ -24,6 +24,8 @@ DEFAULTS['understand']=True
 DEFAULTS['reactions']=True
 # Live Game.log reading (game_log.py), kill counting included. On by default by owner decision 2026-12-22, knowing CIG has not approved it.
 DEFAULTS['game_log']=True
+# Owner request 2026-12-23: the knowledge records stay unpacked in memory while the game runs (ready_records.py).
+DEFAULTS['ready_records']=True
 # Ask about a screenshot (screenshot_ask.py): the local picture model, and a folder other than the game's own.
 DEFAULTS['vision_model']='qwen3-vl:4b-instruct'
 DEFAULTS['screenshot_folder']=''

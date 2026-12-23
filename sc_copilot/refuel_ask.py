@@ -4,8 +4,8 @@ Answers from the saved Wiki location records only: orbital stations and rest sto
 ships. The records carry no distances or routes, so stops are ordered by the planet they belong to and the reply says
 so. Nothing is fetched, nothing is sent to the game, and no model is called.
 """
-import json
 import re
+from . import ready_records
 
 SPOKEN=2;TYPED=5
 FUEL=r"(?:re-?fuel(?:ing|ling)?|fuel|gas|petrol|hydrogen)"
@@ -64,10 +64,8 @@ def locations(kb):
     """Newest saved record per (name, system)."""
     newest={}
     with kb.connect() as db:
-        for (body,) in db.execute("SELECT body FROM records WHERE category='locations'"):
-            try:row=json.loads(body)
-            except ValueError:continue
-            if not isinstance(row,dict) or not isinstance(row.get('name'),str):continue
+        for row in ready_records.rows(db,'locations'):
+            if not isinstance(row.get('name'),str):continue
             spot=(key(row['name']),key(system_name(row)));old=newest.get(spot)
             if old is None or patch(row)>patch(old):newest[spot]=row
     return list(newest.values())
