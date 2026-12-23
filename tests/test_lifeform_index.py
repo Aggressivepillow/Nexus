@@ -120,3 +120,27 @@ class LifeformTests(unittest.TestCase):
         self.assertIn('Deceased Characters',result[0]['wiki_categories'])
         self.assertEqual(result[0]['role'],'Local curated role')
         self.assertNotIn('version',result[0])
+
+    def test_renamed_wiki_categories_keep_stored_labels(self):
+        """2026-12-22: the Wiki moved 'Mission Givers' to 'Mission givers' and every update failed."""
+        f=Fixture([members([(1,'Example NPC')]),members([(1,'Example NPC')]),
+                   {'query':{'pages':[{'pageid':1,'ns':0,'title':'Example NPC','lastrevid':101}]}}])
+        rows=fetch('npcs',opener=f,pause=0,expanded=False)
+        self.assertEqual([q['cmtitle'] for q in f.queries[:2]],[['Category:Characters'],['Category:Mission givers']])
+        self.assertEqual(rows[0]['wiki_categories'],['Characters','Mission Givers'])
+        from sc_copilot.lifeform_index import WIKI_TITLES
+        self.assertEqual(WIKI_TITLES['UEE Faction Characters'],'UEE faction characters')
+        self.assertEqual(WIKI_TITLES["Xi'an Characters"],"Xi'an characters")
+
+    def test_old_title_is_tried_and_a_missing_label_category_does_not_block(self):
+        page={'query':{'pages':[{'pageid':1,'ns':0,'title':'Example NPC','lastrevid':101}]}}
+        f=Fixture([members([(1,'Example NPC')]),members([]),members([(1,'Example NPC')]),page])
+        rows=fetch('npcs',opener=f,pause=0,expanded=False)
+        self.assertEqual(f.queries[2]['cmtitle'],['Category:Mission Givers'])
+        self.assertIn('Mission Givers',rows[0]['wiki_categories'])
+        f=Fixture([members([(1,'Example NPC')]),members([]),members([]),page])
+        self.assertEqual(fetch('npcs',opener=f,pause=0,expanded=False)[0]['wiki_categories'],['Characters'])
+
+    def test_empty_main_character_category_is_still_refused(self):
+        with self.assertRaisesRegex(ValueError,'Empty required category'):
+            fetch('npcs',opener=Fixture([members([])]*2),pause=0,expanded=False)

@@ -136,7 +136,7 @@ class CheckedTests(Base):
     def test_a_note_does_not_hide_a_chase_or_a_search_for_work(self):
         for text in ('got a Mantis trying to pull me out of quantum, how do I lose him', 'I want to salvage for somebody, is there work like that', 'how long does it take to get a new Constellation after it dies'):
             with self.subTest(text=text): self.assertFalse(u.certain(text))
-        for text in ('how do I quantum travel', 'how do I salvage', 'how long is the Carrack'):
+        for text in ('how do I quantum travel', 'how do I salvage', 'how long is the Carrack', "what's the best ship for salvage", 'which ship is best for mining', 'fastest ship'):
             with self.subTest(text=text): self.assertTrue(u.certain(text))
 
     def test_bad_model_output_changes_nothing(self):

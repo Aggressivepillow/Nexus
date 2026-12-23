@@ -4,10 +4,10 @@ Every armor record states how much damage its weight class takes off, so the cla
 saved cores and helmets 2026-12-23: light 20%, medium 30%, heavy 40%). The reply names the classes from the records and the
 cheapest full-price core or helmet a shop is reported to sell. Read-only local records, no model.
 """
-import json
 import re
 import sqlite3
 
+from . import ready_records
 from .item_value import LEAD,clean,money,quotes,source_line,where
 
 BEST=r"(?:best|strongest|toughest|good|top|most protective|highest rated)"
@@ -35,10 +35,8 @@ def armor(db,piece):
     """{class: {'cut': most common reduction in %, 'rows': [(price, name, place, system)], 'info': (patch, date)}} of the newest saved patch."""
     from .ship_pick import patch
     rows=[]
-    for raw, in db.execute('SELECT body FROM records WHERE category=? LIMIT 5000',('items_Char_Armor_'+('Helmet' if piece=='helmet' else 'Torso'),)):
-        try:row=json.loads(raw)
-        except ValueError:continue
-        if isinstance(row,dict) and isinstance(row.get('name'),str) and isinstance(row.get('description_data'),list):rows.append(row)
+    for row in ready_records.rows(db,'items_Char_Armor_'+('Helmet' if piece=='helmet' else 'Torso'),5000):
+        if isinstance(row.get('name'),str) and isinstance(row.get('description_data'),list):rows.append(row)
     newest=max((patch(r.get('version')) for r in rows),default=[]);cuts={};out={}
     for row in rows:
         if patch(row.get('version'))!=newest:continue

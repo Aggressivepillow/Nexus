@@ -90,6 +90,11 @@ MEASURES={'fight':(fight,'the pilot\'s sustained weapon damage times hull plus s
           'medical':(medical,'best medical bed tier (T1 is the best), then the number of those beds')}
 JOB_MEASURE={'mining':'ore','salvage':'cargo','combat':'fight','exploration':'range','medical':'medical','racing':'scm','interception':'top speed','refueling':'range',
              'data running':'top speed','bombing':'missiles','gunship':'fight','troop transport and boarding':'hull'}
+# What the first ship is ahead in, in the words the answer should use (answer check 2026-12-23: "best by your measure, stock loadout data only").
+AHEAD={'fight':'gun damage and how much damage it can take, taken together (handling and price are not counted)','firepower':'gun damage from the pilot seat','missiles':'missile, torpedo and bomb damage',
+       'shield':'shields','hull':'hull strength','range':'quantum travel range','top speed':'top speed','scm':'combat speed (handling is not counted)','ore':'how much ore it holds',
+       'cargo':'cargo space','size':'length','medical':'the level of its medical beds'}
+FACTS_ONLY=' Say nothing about a ship that its line does not say: no guesses about handling, comfort, upgrades or value for money.'
 MOST=r"(?:most|longest|highest|best|biggest|largest|strongest|greatest) "
 SUPER=(('top speed',re.compile(r"\b(?:fastest|quickest) (?:(?:light|medium|heavy|stealth|solo|single seat) )?"+SHIP+r"|\bship\b.{0,20}\b"+MOST+r"(?:top |max(?:imum)? )?speed\b",re.I)),)+tuple(
     (name,re.compile(r"\b"+SHIP+r".{0,30}?\b"+MOST+words+r"\b",re.I)) for name,words in
@@ -177,6 +182,29 @@ def rank_facts(row,measure):
     return '; '.join(parts)+'.'
 
 
+def cost(row):
+    """Sort key: what a ship costs with real money, else with aUEC; unknown last."""
+    price=number(row.get('msrp'));buys,_=quotes(row,'price_buy')
+    return price is None,price or 0,buys[0][0] if buys else float('inf')
+
+
+def tied(rows,value):
+    """A line for the model when ships are equal in the number they are ranked by: without it "8 SCU" twice became "the least" (answer check 2026-12-23)."""
+    groups={}
+    for row in rows:groups.setdefault(value(row),[]).append(row['name'])
+    same=[names for names in groups.values() if len(names)>1]
+    return ''.join(' Exactly equal in this: '+' and '.join(names)+'; neither has more or less.' if len(names)==2 else ' Exactly equal in this: '+', '.join(names)+'.' for names in same)+(' Between equals, name the cheaper one first.' if same else '')
+
+
+def with_solo(pool,limit):
+    """(the ships to offer, a line for the model): when the first needs a crew, the best one to fly alone is offered and named too."""
+    top=pool[:limit];crew=nested(top[0],'crew','min')
+    alone=next((row for row in pool if nested(row,'crew','min')==1),None)
+    if not crew or crew<2 or alone is None:return top,''
+    if alone not in top:top=top[:limit-1]+[alone]
+    return top,f' The {top[0]["name"]} needs a crew of at least {crew:g}, so also name the best one to fly alone: {alone["name"]}.'
+
+
 def ranked(kb,question,*,version=None,limit=4):
     """picks() for "best fighter" and "fastest ship": one stated measure over the matching local ship records."""
     asked=rank_want(question)
@@ -188,18 +216,19 @@ def ranked(kb,question,*,version=None,limit=4):
                     and (job is None or job[2].search(role(row))) and (weight+' fighter' if weight and job and job[0]=='combat' else weight) in role(row)
                     and (not solo or nested(row,'crew','min')==1)])
     if not pool:return None
-    pool.sort(key=lambda row:(-value(row),row['name']))
+    pool.sort(key=lambda row:(-value(row),*cost(row),row['name']))      # equally good: the cheaper one first
     chosen='flight-ready ships with a quantum drive'+(f', role: {weight+" " if weight else ""}{job[0]}' if job else f', role: {weight}' if weight else '')+(', flyable by one person' if solo else '')
     if measure=='fight' and job[0]=='combat' and not weight:
         # One list would only show the heaviest; a light fighter is a different job from a heavy one.
         best=[next((row for row in pool if name in role(row)),None) for name in CLASSES]
         found=[row for row in best if row is not None]
-        if len(found)>1:pool=[r for i,r in enumerate(found) if r not in found[:i]];chosen+=', the top one of each fighter class (light, medium, heavy, stealth)'
+        if len(found)>1:pool=sorted((r for i,r in enumerate(found) if r not in found[:i]),key=lambda row:-value(row));chosen+=', the top one of each fighter class (light, medium, heavy, stealth)'
+    pool,alone=with_solo(pool,limit)
     from .import_boundary import record_fields
     rows=[]
-    for row in pool[:limit]:
+    for row in pool:
         name,_,source,record_version=record_fields(row);rows.append(('ships',name,rank_facts(row,measure),source,record_version))
-    return rows,f'Evidence selection: local ship records; {chosen}, ranked by {rule}. Recommend only from these ships, name the measure, and say it is stock-loadout data, not a tested verdict.'
+    return rows,f'Evidence selection: local ship records; {chosen}, sorted by {rule}. Recommend only from these ships. The first one leads on {AHEAD[measure]}: say that in everyday words and leave out how the list was made.'+tied(pool,value)+alone+FACTS_ONLY
 
 
 def picks(kb,question,*,version=None,limit=4):
@@ -234,4 +263,4 @@ def picks(kb,question,*,version=None,limit=4):
     if job:chosen+=f', with a {job[0]} role'
     if bed:chosen+=', with a bed'
     chosen+=', ranked by '+('cargo capacity' if cargo else 'pledge price, lowest first')
-    return rows,f'Evidence selection: local ship records; {chosen}. Recommend only from these ships.'
+    return rows,f'Evidence selection: local ship records; {chosen}. Recommend only from these ships.'+(tied(sorted(fits,key=order)[:limit],lambda row:number(row.get('cargo_capacity'))) if cargo else '')+FACTS_ONLY

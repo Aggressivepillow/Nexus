@@ -173,6 +173,34 @@ class ReplyTests(Base):
                 ('lorville','Lorville is on Hurston.\n\nContext budget omitted 1 optional evidence/history section(s).','about its records')):
             with self.subTest(name=name):
                 row=self.grade(name,reply,prompt=reply);self.assertEqual(row['status'],ac.BAD);self.assertIn(problem,' '.join(row['problems']))
+    def test_problems_from_the_owners_second_report(self):
+        """Replies of qwen2.5:14b on 0.9.27 (2026-12-23) that passed although they were wrong or ended in a stock phrase."""
+        for name,reply,problem in (
+                ('starter-cargo',"The Nomad is your best bet with 24 SCU. The Avenger Titan has the least cargo space at 8 SCU, so it's not ideal.",'just as little'),
+                ('light-fighter','The Gladius is the best light fighter by your measure.','about its records'),
+                ('most-cargo','The Hull C has the most cargo space. This is based on stock-loadout data, not tested measurements.','about its records'),
+                ('solo-mining','The Golem has the same ore capacity but is less expensive. However, the Prospector offers better overall mining capabilities for the price.','costs less'),
+                ('c2-cargo','The C2 Hercules carries 696 SCU. Not bad for medium freight, but upgrades could boost that number.','no upgrade'),
+                ('gladius-speed','The top speed of the Gladius is 1,193 m/s in NAV mode. Smooth as a gliding blade, indeed.','stock phrase'),
+                ('carrack-crew','A Carrack crews 6 to 12 people. The records show it can accommodate up to 12.','about its records'),
+                ('claim','Head to an ASOP terminal to pick up your ship, then go to the named hangar to claim it.','at the terminal'),
+                ('mine','Scan by tapping Tab in system mode and switch on your mining laser.','SCM mode'),
+                ('beds','A tier 1 med bed heals all injuries. You wake up at your chosen regeneration point after using it.','after dying'),
+                ('to-pyro','Quantum travel to the gateway station of your choice, then fly into the jump point.','only Pyro Gateway'),
+                ('emp',"An EMP knocks out your ship's systems. It works best when your shields are down.",'ships around you'),
+                ('exec-hangar','Executive hangars are special storage units where you can keep a ship permanently. You need seven compboards.','ship to win')):
+            with self.subTest(name=name):
+                row=self.grade(name,reply,prompt=reply);self.assertEqual(row['status'],ac.BAD);self.assertIn(problem,' '.join(row['problems']))
+        for name,reply in (('lore-uee','The UEE grew out of the United Planets of Earth and is led by an elected Imperator.'),('send-money','Use the MO.Trader app to send credits to a friend.'),
+                           ('emp',"An EMP knocks out parts of nearby ships once their shields are down."),('to-pyro','Quantum travel to Pyro Gateway, then fly into the jump point.')):
+            with self.subTest(right=name):self.assertEqual(self.grade(name,reply,prompt=reply)['problems'],[])
+    def test_the_first_note_or_article_is_never_cut_short(self):
+        """At the smallest context records are shortened to 440 characters; the end of a how-to note was lost and made up."""
+        from sc_copilot.field_notes import NOTES
+        for name,note in (('mine','Mining'),('beds','Medical beds and respawning')):
+            text=next(n[2] for n in NOTES if n[0]==note);prompt=ac.trace(ac.Quiet(self.kb.path,performance='light'),self.case(name).asks[-1],ac.Listener('any','light',False),spoken=True).prompt
+            self.assertGreater(len(text),440);self.assertIn(json.dumps(text)[-60:-1],prompt,name)
+        self.assertLessEqual(max(len(n[2]) for n in NOTES),900)
     def test_right_answers_with_similar_words_pass(self):
         for name,reply in (('titan-starter','Yes, the Avenger Titan is a good starter ship.'),('quantum','Hold B for NAV mode. Your shields and weapons switch off by themselves.'),
                            ('gladius-speed','The Gladius tops out at 1,193 m/s in NAV mode, and 211 m/s in combat mode.'),('beds','A tier 1 bed heals all injuries. The 50 km range is for tier 3.')):
@@ -228,6 +256,19 @@ class ModelRunTests(Base):
         self.assertIn('Taken for "where can I refuel", expected "what is my balance"',rows['say-rich']['problems'][0]);self.assertIn('Not understood',rows['say-wanted']['problems'][0])
         self.assertIn('New wordings your AI model understood: ',ac.summary(list(rows.values())))
         cancel=threading.Event();cancel.set();self.assertEqual(ac.check_sayings(self.kb.path,'any',cancel=cancel),[])
+    def test_there_can_mean_either_place(self):
+        saying=next(s for s in ac.SAYINGS if s.id=='follow-there')
+        for place,status in (('Hurston',ac.GOOD),('Everus Harbor',ac.GOOD),('Crusader',ac.BAD)):
+            with patch('sc_copilot.understand.pick',return_value='where is the nearest clinic to '+place),self.subTest(place=place):
+                self.assertEqual(ac.check_sayings(self.kb.path,'any',provider=ac.Listener('any','light',False),sayings=(saying,))[0]['status'],status)
+    def test_the_model_is_not_asked_what_a_ship_question_means(self):
+        # "best ship for salvage" was taken for "best mining laser" (0.9.27).
+        class Guess(self.Model):
+            def _chat(self,messages,cancel=None,progress=None,on_text=None):
+                if '"use"' in messages[0]['content']:raise AssertionError('asked')
+                return super()._chat(messages,cancel,progress,on_text)
+        row=ac.check_model(self.kb.path,'any',provider=Guess('The Vulture.'),cases=[self.case('salvage-ship')])[0]
+        self.assertNotIn('understood as',' '.join(row['problems']));self.assertNotIn('failed',' '.join(row['problems']))
     def test_a_common_question_taken_for_another_is_wrong(self):
         with patch('sc_copilot.understand.resolve',return_value=('where can I refuel',True)):
             row=ac.check_model(self.kb.path,'any',provider=self.Model('x'),cases=[self.case('c2-cargo')])[0]
