@@ -84,6 +84,7 @@ def line(part,value,row):
     unit=PARTS[part][4];bits=[unit(value)]
     if row.get('grade') and row.get('class'):bits.append(f'grade {row["grade"]} {str(row["class"]).lower()}'[:40])
     if PARTS[part][2]=='WeaponGun' and isinstance(at(row,'vehicle_weapon','type'),str):bits.append(at(row,'vehicle_weapon','type')[:40].lower())
+    if 'Not verified' in str(at(row,'vehicle_weapon','rate_note')):bits.append('fire rate not verified')   # stats_file.py: the files state two
     buys,_=quotes(row,'price_buy')
     if buys:bits.append(f'from {money(buys[0][0])} at {buys[0][1]}')
     return f'{row["name"]} ('+', '.join(bits)+')'
