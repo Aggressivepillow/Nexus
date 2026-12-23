@@ -49,6 +49,7 @@ class ServiceTests(unittest.TestCase):
         said=self.ask('nearest repair station',spoken=True)
         self.assertTrue(said.startswith('Repair stops around Hurston: Everus Harbor (at Hurston).'),said)
         self.assertIn('rather than repairs',said);self.assertIn("can't measure exact distances",said)
+        self.assertIn('Everus Harbor itself services ships',self.ask('where can I repair near Everus Harbor'))      # named, so the player need not be there
         self.assertIn('You are at Everus Harbor',self.ask('nearest repair station',{'location_names':('Stanton','Hurston','Everus Harbor')}))
         self.assertIn('None of the stations',self.ask('repair stations in Pyro'))
 

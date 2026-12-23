@@ -395,9 +395,9 @@ def certain(text,previous=''):
     """The ordinary answer already has the right source, so asking the model first would only cost time."""
     if PLAIN.match(text) and not PERSONAL.search(re.sub(r'^tell me\b','',text,flags=re.I)) and not (previous and POINTING.search(text)):return True
     from .field_notes import picks as how_to
-    from .ship_pick import want
+    from .ship_pick import rank_want,want
     # A note on healing is no answer to where the nearest clinic is.
-    return bool(how_to(text)) and not SHOP_AROUND.search(text) and not ON_ME.search(text) and not named_place(text) or want(text) is not None
+    return bool(how_to(text)) and not SHOP_AROUND.search(text) and not ON_ME.search(text) and not named_place(text) or want(text) is not None or rank_want(text) is not None
 
 
 # Always listening hears the whole room, so a sentence no filter takes must both ask for something and be about flying

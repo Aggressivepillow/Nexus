@@ -282,7 +282,9 @@ def picks(kb, question, *, version=None):
     from .import_boundary import record_fields
     name, _, source, recorded = record_fields(row)
     first = (CATEGORY, name, re.sub(r'\[([^\]]+)\]\([^)]*\)', r'\1', passage(article_text(row), question, 2700))[:900], source, recorded)
-    return ([here] if here else []) + [first] + [hit for hit in kb.search(topic, limit=4, version=version) if hit[1] != name][:2]
+    # Index rows are only links; and more than these do not fit beside a whole article at the smallest context.
+    more = [hit for hit in kb.search(topic, limit=8, version=version) if hit[1] != name and hit[0] != 'galactapedia_index']
+    return ([here] if here else []) + [first] + ([] if here else more[:1])
 
 
 def lookup(kb, query):

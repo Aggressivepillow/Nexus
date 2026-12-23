@@ -5,7 +5,7 @@ conversations. [`CLAUDE.md`](../CLAUDE.md) holds the rules; this file holds the 
 
 ## Where things stand
 
-- **0.9.28** has PRs #138 (StarStrings notes kept out of contract names), #139 (knowledge updates that failed after changes on the Wiki) and #140 (knowledge kept in memory while playing). Not tried on Windows by hand or beside the game.
+- **0.9.28** has PRs #138 (StarStrings notes kept out of contract names), #139 (knowledge updates that failed after changes on the Wiki), #140 (knowledge kept in memory while playing) and #141 (answers the second answer check got wrong). Not tried on Windows by hand or beside the game.
 - **StarStrings contract names (2026-12-23, branch claude/starstrings-names, no version bump, for the next version).** The pack adds "<EM4>[150 Rep] [BP]*</EM4>" to contract names; `actor_situation.plain` takes that and other colour tags out of the
   live log's and telemetry's contract names and objectives, so Nexus doesn't speak them or save them in the money log. Checked against every title in the 5.0 pack; not seen in a real log or telemetry with the pack installed.
 - **Three knowledge updates that failed with `ValueError` (reported by the owner on 0.9.27, fixed 2026-12-23, branch claude/fix-lifeforms-sync, no version bump, meant for 0.9.28).** All three came from changes on the wiki. (1) `lifeforms`: starcitizen.tools
@@ -362,12 +362,17 @@ with `GGML_VK_VISIBLE_DEVICES`. Settings > Hardware has the "AI on its own GPU" 
     history. On the real 4.10.3 records 13 of the first 41 questions came out right before the fixes and all 41 after; two stealth questions came with PR #80. **Part 2 ran once on the
     owner's PC** (2026-12-22, 0.9.19, qwen2.5:14b): all passed, but nine replies were poor or wrong. Fixed since: `reply_polish.py` (sign-offs,
     [1] in speech, notes not read aloud), clearer ship and how-to records, more records per prompt (`core.instruction_cost`), stricter
-    checks. Not yet rerun with a real model: ask for a new `Nexus-answer-check-*.json`. When an answer is wrong in play, add a
+    checks. **It ran again on 0.9.27** (2026-12-23, qwen2.5:14b): 30 of 33 model answers and 12 of 13 new wordings passed, but about ten of the
+    passed ones were wrong or ended in a quip. Fixed for 0.9.28 (branch claude/answer-check-3): "best ship for salvage" is no longer taken for a
+    mining laser, the first how-to note or article reaches the model whole (it was cut at 440 characters), equal ships are named as equal with the
+    cheaper one first, the best ship to fly alone is named beside one that needs a crew, `core.LAST_FACT` stops the closing jokes on answers from
+    records (free talk and the "lots" humour setting keep them), clearer notes, stricter checks. Asked again with qwen2.5:14b on a CPU in the build
+    container, on the light profile; not yet on the owner's PC. When an answer is wrong in play, add a
     `Case` first. New sources in `core.answer`: `ship_facts` (named ship), `part_pick` (best part, no model), `field_notes`
     (how-to notes from guides up to 4.10, recheck after patches), `evidence.trim` (drops unrelated hits). Shops
     ("where can I buy armor?", `shop_ask.py`) and organizations (`org_ask.py`) were added 2026-12-22, also without the model.
     2026-12-23 (branch claude/answer-check-2): 26 more questions, 76 in all, all right on the real 4.10.3 records without a model. New answers from the records:
-    `place_ask.py`, `ship_ask.py`, `armor_ask.py`, `gun_ask.named_reply`, `part_pick.price_reply`; 11 how-to notes (`field_notes`). Not graded by a real model yet.
+    `place_ask.py`, `ship_ask.py`, `armor_ask.py`, `gun_ask.named_reply`, `part_pick.price_reply`; 11 how-to notes (`field_notes`).
     The mining lists name planets and moons only, and come from 4.10.3: recheck them and the notes once 5.0 records are out (Nyx I opened in 5.0). M80 has a bed only by its record.
     The org texts carry a read date and need a recheck when in-ship org tools arrive (planned for release 1.0).
 
@@ -676,3 +681,4 @@ with `GGML_VK_VISIBLE_DEVICES`. Settings > Hardware has the "AI on its own GPU" 
 | 138 | StarStrings notes kept out of contract names |
 | 139 | Knowledge updates that failed after changes on the wiki (lifeforms, commodities, comm links) |
 | 140 | Knowledge kept in memory while Star Citizen runs |
+| 141 | Corrections from the second answer check, fewer closing quips |

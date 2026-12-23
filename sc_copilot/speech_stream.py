@@ -60,10 +60,11 @@ class SentenceStream:
     def _accept(self,piece):
         from .immersion import in_universe
         text=in_universe(clean(piece))
+        if self.model:
+            from .reply_polish import direct,stock
+            text=direct(text)
+            if self.sent and stock(text):return []
         if not text or not re.search(r'[A-Za-z0-9]',text):return []
-        if self.model and self.sent:
-            from .reply_polish import stock
-            if stock(text):return []
         if self.spoken+len(text)>self.budget:
             self.closed=True;self.truncated=True
             return ['Full response is in the text output.'] if self.sent else [text[:self.budget]]

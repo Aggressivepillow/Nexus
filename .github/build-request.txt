@@ -309,3 +309,4 @@ Version 0.9.0 (PRs 35-64): About / self-test report shows 0.9.0; run the guided 
 0.9.28: Let the automatic knowledge sync run: lifeforms no longer ends in "Operation failed: ValueError".
 0.9.28: With the StarStrings text pack installed, accept a contract: she says its name without "EM4" or "Rep".
 0.9.28: Settings > Hardware > Knowledge in memory: with Star Citizen running it says Ready within a minute, and Waiting about five minutes after the game closes.
+0.9.28: Ask "what is the best ship for salvage?": she names a salvage ship and ends without a joke. Then run Diagnostics > Check answers again.
