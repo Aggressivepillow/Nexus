@@ -5,12 +5,13 @@ Every release adds its own entry here (tests/test_everyday.py checks that the cu
 from .release import VERSION,version_tuple
 
 NOTES={
-    '0.9.36':("Pages use a wide screen better: cards stand in two columns, and the readout tiles stay on the Command deck.",
+    '0.9.36':('Board a ship and I\'ll tell you a little about it, from my records. Switch it off under Settings > Star Citizen.',
+              "Pages use a wide screen better: cards stand in two columns, and the readout tiles stay on the Command deck.",
               'Your saved records are safer when a virus scanner or backup program has a file open, and your own game text files are always kept.',
               'With 5.0 stats loaded, hull figures show again and are marked as the older ones.',
               'I use less of your processor while nothing is happening, and my AI answers have a little less to read before they start.',
               "There's a new Outfit page: try armor and clothes together by picture, see the price and where to buy it, and save outfits.",
-              'Pull up sounds like a cockpit warning. After a warning I finish what I was telling you. The end of a warning no longer arrives late, I no longer ask you to spell names, and radio chatter is off unless you turn it on.',
+              'Pull up and the altitude warning have a new, clearer voice. After a warning I finish what I was telling you. The end of a warning no longer arrives late, I no longer ask you to spell names, and radio chatter is off unless you turn it on.',
               'The Knowledge tab shows how much is downloaded. I update myself from the Wiki once a week, Update all knowledge gets it now, and you can keep talking while it runs.',
               'Diagnostics has a new switch that records how your PC copes while you play and saves a file to your Desktop.',
               'The screen no longer shifts about while I start up, and I dropped the note about the wake word.',
