@@ -1043,6 +1043,19 @@ the same limits and confirmations. Nexus can also say a line back: "when I say s
 "Pause the music", "play music", "next song", "previous song" and "what song is this?" go to the player Windows shows in its own media panel (beside the volume slider), such as Spotify or a
 browser. Nexus presses no keys, needs no account and sends nothing to the game or the internet. It can't search for a song or change the music's volume.
 
+## Say again, voice speed and your list
+
+Say or type any of these. Nothing here goes to the game, a model or the network.
+
+- "Say that again", "repeat that" or "what did you say": Nexus repeats the last thing it said, including a warning or
+  callout. Radio chatter is not counted. A crew member called by name repeats their own last answer.
+- "Speak slower", "speak faster", "speak up", "lower your voice": one step on the speed or volume slider, saved.
+- "Add medical pens to my list" (or shopping list, to-do list, checklist), "what's on my list", "tick off medical pens"
+  or "tick off number two", "clear my list". The list is kept in `checklist.json` in the data folder, up to 40 items.
+  Private mode lets you hear it but not change it.
+
+Unclear speech can ask for a repeat or read the list, never change anything. Not tried with a real microphone or speaker.
+
 ## Your own sounds
 
 Settings > Voice > **Your own sounds**: pick something that happens, then **Choose a sound** (WAV, MP3, OGG, FLAC or M4A, up to 20 MB). Nexus keeps

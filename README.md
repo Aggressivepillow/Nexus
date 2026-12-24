@@ -47,6 +47,9 @@ for conversation (no paid AI API), and deterministic offline advisors that work 
 - **Radio chatter:** off unless you turn it on. Now and then two made-up pilots have a short call over a radio sound.
   Quiet in fights, during warnings, while landing and while you or Nexus talk; "radio chatter off" stops it. Not tried in the game yet.
 - **Your own phrases:** "when I say going dark, turn off the lights". One phrase stands for one thing Nexus already understands, or for a line it says back.
+- **Say again, voice speed and a list:** "say that again" repeats the last thing Nexus said, warnings included. "Speak slower",
+  "speak faster", "speak up" and "lower your voice" move the speed and volume sliders one step. "Add quantum fuel to my list",
+  "what's on my list", "tick off quantum fuel" and "clear my list" keep a to-do list on this PC. Not tried with a real microphone.
 - **Music:** "pause the music", "next song" and "what song is this?" through Windows' own media controls. No key is pressed and no account is needed. Not tried with a real player yet.
 - **Faces for the crew:** pick a picture for each crew member, shown in the chat and the crew editor.
 - **Your own sounds:** pick a sound file for events such as a destroyed ship, a finished contract or a missile warning.
