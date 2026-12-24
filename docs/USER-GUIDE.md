@@ -682,6 +682,8 @@ Managed gameplay/desktop admission now queries Ollama's loopback running-model i
 
 Knowledge > Load ship and part stats from a file takes the stats file made by the separate add-on. The figures are saved as new records marked with their game version, beside the older Wiki records, and answers use the newest ones. Only ships and parts the Wiki already lists are loaded, so download the Wiki knowledge first. What the file does not state is left out: hull health comes from the older record and the answer says from which version, and a ship's gun or missile total is missing when it can't be worked out from its factory weapons. Knowledge > Roll back latest category update undoes a load one category at a time. Once the Wiki has the same patch you don't need the file. Not tried inside Nexus on Windows yet.
 
+Knowledge > Update all knowledge: Wiki, my game files and StarStrings does everything in one click, if you have the add-on (Nexus-RDR.exe). The first time it asks where the program is. It downloads all Wiki knowledge (internet), reads your game files, loads the figures on top, and installs StarStrings again if Nexus installed it before (internet). This takes several minutes. Everything is saved on disk; with the memory option on, a copy is also held in RAM while you play. Close Star Citizen first. CIG has not approved reading the game's files. Not tried on Windows yet.
+
 ### Knowledge-source compatibility and offline reconciliation
 
 Diagnostics > Check Wiki category compatibility (internet) explicitly sends only the selected category and exact version to the public Wiki API, requests one sampled record, and checks the envelope, pagination, identity, version and category-specific fields. A successful sample does not prove full coverage or live availability. Mission acquisition now explicitly requests ungrouped variants. Diagnostics > Review verified local source reconciliation accepts a normalized JSON object mapping 1–10 supported categories to nonempty record lists, an independently trusted SHA-256, and the exact source patch. It verifies the source bytes, rejects conflicting version fields, and creates a separate additive proposal without contacting the internet or changing the database. Review and apply the proposal using existing delta validation and rollback controls. Historical and absent records are retained; unversioned or unsupported categories require a separate reviewed acquisition. Database restore is blocked during active resource sampling or enabled resource monitoring in addition to previous monitoring restrictions.
@@ -1171,12 +1173,12 @@ do?". Nexus opens the newest PNG or JPEG in the game's own screenshot folder, or
 ## Asking for a starter or cargo ship
 
 Ask **what is a good starter ship for cargo**, **what is the best cargo ship** or **best starter ship for mining**.
-Nexus ranks the ship records saved on this PC and gives the local AI up to four of them as numbered sources, with cargo,
-role, minimum crew, pledge price and the reported in-game price when one is recorded. Only flight-ready ships with a
+Nexus ranks the ship records saved on this PC and lists up to four, with cargo when you asked about it and the reported
+in-game price (or the real-money price when there is none). A short question is answered straight from the records; a
+longer one with more wishes goes to your AI model with those records as numbered sources. Only flight-ready ships with a
 quantum drive count. A starter is a ship the Wiki labels Starter, or one with a pledge price up to $65.
 
-Prices and stats come from community records and can lag the live patch. Tested with real Wiki records and a stand-in
-model, not yet with Ollama or in the game.
+Prices and stats come from community records and can lag the live patch. Tested with real Wiki records, not in the game.
 
 ## Glance view by voice and refuel stops
 
@@ -1236,14 +1238,15 @@ offer, and time spent before you tracked a contract is not counted. Not yet test
 ## Best fighter, fastest ship and other rankings
 
 Ask **what's the best fighter?**, **best solo light fighter**, **fastest ship**, **ship with the most shields** or **longest
-quantum range**. Nexus ranks the ship records saved on this PC and always says which number it ranked by:
+quantum range**. Nexus ranks the ship records saved on this PC and always says which number it ranked by. No AI model is needed:
 
 - Fighters: the pilot's sustained weapon damage times hull plus shield health, with the default loadout. Missiles, turrets,
   handling and price are not in the ranking.
 - Mining: ore capacity. Salvage and hauling: cargo. Exploration: quantum range. Racing: SCM speed. Medical: best bed tier.
   Interception and data running: top speed.
 
-One number never settles "best", so the answer lists several ships with their figures. Tested with the live Wiki records,
+One number never settles "best", so the answer lists several ships with their figures. When the best one needs a crew,
+it also names the best one to fly alone. Tested with the live Wiki records,
 not in the game.
 
 ## Clinics, refineries and other station services

@@ -1,7 +1,7 @@
 import json,tempfile,unittest
 from pathlib import Path
 from sc_copilot.core import Knowledge,Ollama,answer
-from sc_copilot.ship_pick import facts,picks,rank_want,want
+from sc_copilot.ship_pick import facts,picks,rank_want,reply,want
 
 Q='what is a good starter ship for cargo'
 
@@ -101,11 +101,31 @@ class ShipPickTests(unittest.TestCase):
             def chat(self,messages):seen.append(messages[-1]['content']);return 'The Nomad [1] carries 24 SCU.'
         class Other:
             def chat(self,messages):seen.append(messages[-1]['content']);return 'The Nomad [1] carries 24 SCU.'
+        long=Q+', one that I can fly on my own on quiet evenings and still sell later when I want something bigger'     # too many wishes for a fixed answer
         for provider in (Local(),Other()):
-            reply=answer(Q,self.kb,provider)
+            reply=answer(long,self.kb,provider)
             self.assertIn('Cargo 24 SCU',seen[-1]);self.assertIn('Recommend only from these ships',seen[-1])
             self.assertNotIn('Liberator',seen[-1]);self.assertNotIn('Good starter cargo ship',seen[-1])
             self.assertIn('[1] Nomad — https://example.test/Nomad',reply);self.assertNotIn('Unverified',reply)
+
+    def test_short_ship_questions_are_answered_from_the_records(self):
+        class Never(Ollama):
+            def chat(self,messages):raise AssertionError('asked the model')
+        said=answer(Q,self.kb,Never())
+        self.assertIn('most cargo first',said);self.assertIn('Nomad: 24 SCU',said);self.assertIn('$80 real money, no shop price',said);self.assertNotIn('Liberator',said)
+        self.assertIsNone(reply(self.kb,'is the Avenger Titan a good starter ship'))      # about one named ship
+        self.assertIsNone(reply(self.kb,'how much cargo does the Nomad hold'))
+        self.assertIsNone(reply(self.kb,Q+' '+'x'*100))
+
+    def test_equal_cheaper_and_crewed_ships_are_said_plainly(self):
+        def armed(name,dps,hull,crew,price):
+            return ship(name,0,'Light Fighter',price,weaponry={'pilot_sustained_dps':dps},health=hull,shield_hp=0,crew={'min':crew})
+        kb=self.load([armed('Twin Seat',100,900,2,200),armed('Solo',200,100,1,90),armed('Tank',10,800,1,70)],'fighters')
+        said=reply(kb,'best light fighter')
+        self.assertIn('the Twin Seat, 100 gun damage a second, 900 hull and shields',said);self.assertIn('It needs a crew of 2. Flying alone, take the Solo',said)
+        self.assertEqual(said.count('Solo'),1)
+        kb=self.load([ship('Prospector',0,'Light Mining',175,ore_capacity=32),ship('Golem',0,'Starter / Light Mining',60,ore_capacity=32)],'mining')
+        self.assertIn('are equal for ore space: 32 SCU of ore. The Golem is the cheaper one, $60 real money',reply(kb,'best solo mining ship'))
 
     def test_other_questions_keep_text_search(self):
         seen=[]
