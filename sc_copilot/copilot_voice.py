@@ -189,6 +189,17 @@ def joke_asked(text):
     said=phrase(text);return len(said.split())>=3 and JOKE.fullmatch(said) is not None
 
 
+def _blueprint(text):
+    from .blueprints_owned import parse
+    return parse(text)
+
+
+def _sum(text):
+    from .scan_ask import parse as scan
+    from .split_ask import parse as split
+    return scan(text) is not None or split(text) is not None
+
+
 def wake_command(text,warnings=(),*,catalog=(),bindings=None,memory=None):
     """Kind of local co-pilot command the words after the wake phrase ask for, or None.
 
@@ -211,15 +222,22 @@ def wake_command(text,warnings=(),*,catalog=(),bindings=None,memory=None):
     if stop_asked(text):return 'quiet'   # before every other reading: "stop" is never a game action
     from .black_box import asked as about_damage
     if about_damage(text):return 'status'   # read only: what the black box recorded
+    from .handy import parse as about_handy
+    if (small:=about_handy(text)) is not None:return None if warnings and small[0] not in ('again','show') else 'handy'   # her own voice and the player's list
     from .screenshot_ask import parse as about_screenshot
     if about_screenshot(text) is not None:return None if warnings else 'look'   # one local model look at a picture they took
     from .music import parse as about_music
     if about_music(text) is not None:return None if warnings else 'music'   # Windows' own media controls, never the game
+    from . import verse_tools,game_backup
+    if (verse:=verse_tools.parse(text)) is not None:return None if warnings and verse in verse_tools.SAVES else 'verse'
+    if game_backup.asked(text) is not None:return None if warnings else 'verse'   # copies files, so never uncertain speech
     from .web_ask import parse as web_search
     if web_search(text) is not None:return None if warnings else 'web'   # their words go online, so never uncertain speech
     from .long_memory import saves,kind as memory_kind
     if memory is not None and saves(text) and memory_kind(memory,text) is not None:kind='remember'   # first, so uncertain speech never changes the memory
     elif (money:=memory.money.hears(text) if memory is not None and memory.money is not None else None) is not None:kind='shortcut' if money=='ask' else 'money'   # likewise
+    elif (noted:=_blueprint(text)) is not None and noted[0] in ('add','drop'):kind='remember'   # changes a saved list, so never uncertain speech
+    elif noted is not None or _sum(text):kind='shortcut'
     elif view_request(text) is not None or mode_request(text) is not None:kind='view'
     elif (mfd:=mfd_kind(text)) is not None:kind='mfd' if mfd in ('save','clear') else 'mfd_help'
     elif topic(text) is not None:kind='status'

@@ -48,6 +48,7 @@ CLEAN=re.compile(r"[^\w .,'()#/&:+-]+")
 BODY=re.compile(r'\b(head|torso|left arm|right arm|left leg|right leg)\b',re.I)
 # The start of the visor message -> kind. What follows it is the name. None: known and deliberately ignored.
 TITLES=(
+    ('received blueprint:','blueprint'),('received blueprint','blueprint'),
     ('contract accepted:','contract-accepted'),('contract complete:','contract-complete'),('contract failed:','contract-failed'),
     ('contract withdrawn:','contract-withdrawn'),('contract shared:','contract-shared'),
     ('new objective:','objective-new'),('objective complete:','objective-complete'),('objective failed:','objective-failed'),
@@ -58,7 +59,7 @@ TITLES=(
     ('your vehicle is being impounded','impounding'),('obstructing parking area','impounding'),('exit the restricted area','impounding'),
     ('vehicle impounded:','impounded'),('bleeding: you are bleeding','bleeding'),('you are bleeding','bleeding'),
 )
-NAMED=frozenset(k for _,k in TITLES if k.startswith(('contract','objective')))
+NAMED=frozenset(k for _,k in TITLES if k.startswith(('contract','objective','blueprint')))
 JURISDICTION=re.compile(r'entered (.{2,60}?) jurisdiction\b',re.I)
 INJURY=re.compile(r'\b(minor|moderate|severe) injury detected\b',re.I)
 TIER=re.compile(r'\btier ([123]) treatment required\b',re.I)

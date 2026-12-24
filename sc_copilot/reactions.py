@@ -27,6 +27,7 @@ REMARK_TOKENS=48
 
 # kind -> (importance, fact with {name}, prepared remarks)
 LINES={
+    'blueprint':(NOTABLE,'New blueprint: {name}.',('Something new to craft.','That goes in the book.')),
     'contract-accepted':(NOTABLE,'Contract accepted: {name}.',("Let's go and earn it.",'Right, to work.','I like the sound of that one.')),
     'contract-complete':(NOTABLE,'Contract complete: {name}.',('Nicely done.','That went rather well.','Good work.')),
     'contract-failed':(NOTABLE,'We lost the contract: {name}.',('It happens. On to the next one.','Shake it off.','There will be others.')),

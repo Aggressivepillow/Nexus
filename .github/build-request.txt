@@ -326,3 +326,4 @@ Version 0.9.0 (PRs 35-64): About / self-test report shows 0.9.0; run the guided 
 0.9.40: Ask what a med bed does and what logging out in a bed does, then run Diagnostics > Check answers.
 0.9.41: Run Diagnostics > Long voice check, and check that a performance record appears on the Desktop after playing.
 0.9.42: Update from inside Nexus and check that voice input works straight away.
+0.9.43: Say "say that again", ask "are the servers up", "tell me about my fleet", a scan number, and "add medical pens to my list".

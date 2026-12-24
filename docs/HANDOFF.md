@@ -5,7 +5,19 @@ conversations. [`CLAUDE.md`](../CLAUDE.md) holds the rules; this file holds the 
 
 ## Where things stand
 
-- **0.9.42** fixes voice input failing after an update (installer `RedirectionGuard=no`; paths saved under the old data folder name are translated). Passed on the Windows runner; not yet on the owner's PC.
+- **0.9.43** has PRs #196 (hangar timer, server status, settings backup), #197 (fleet summary, shopping list, guns against armor), #198 (mining and money answers, blueprint list) and claude/voice-handy (say that again, voice speed and volume, to-do list). Not tried on the owner's PC, by voice or in the game.
+- **Fleet summary, shopping list and guns against armor (owner request 2026-12-24: what other Star Citizen tools have; branch claude/fleet-and-shopping, no version bump).**
+  `fleet_summary.py` answers about the player's whole hangar; the Loadout page lists where to buy the changed parts, with a total and Copy list; `gun_ask.armor_reply` gives a
+  hand weapon's damage after light, medium or heavy armor. Checked on real 4.10.3 Wiki records in a Linux container. Not tried on Windows, by voice or in the game.
+  Player note for the next version: "Ask about your whole fleet or what it is missing, ask what a gun does against heavy armor, and the Loadout page now makes a shopping list."
+- **Trading and mining quick answers (owner request 2026-12-24: compare with other Star Citizen tools; branch claude/mining-money-answers, no version bump).**
+  `scan_ask.py` (scan signature to ore and rock count), `split_ask.py` (payout split), load value in `item_value.load_reply`,
+  `blueprints_owned.py` (`DATA/blueprints_owned.json`, fed by a new `blueprint` game-log event). The signature table is community
+  figures (sources in the module). The "Received Blueprint:" message wording is taken from another tool (T3SoD/NexusApp, MIT)
+  and has not been seen in the owner's log. Not tried by voice or in the game. Not built, needing UEX data Nexus does not fetch
+  yet: which refinery gives the best yield.
+  Player note for the next version: "Tell me a scan number and I'll name the ore. I can value a load, split a payout, and keep track of your blueprints."
+- **0.9.42** (PR #195, published 2026-12-24 16:02 UTC) fixes voice input failing after an update (installer `RedirectionGuard=no`; paths saved under the old data folder name are translated). Passed on the Windows runner; not yet on the owner's PC.
 - **0.9.41** (PR #194, published 2026-12-24 15:33 UTC) has PRs #192 (long voice check) and #193 (performance record on by default, owner request). Neither has run on the owner's PC.
 - **0.9.40** (PR #191, published 2026-12-24 15:02 UTC) has PR #190 (med bed and bed logout answers) and clearer output from the folder-rename CI check. The 0.9.39 build failed that check once for an unknown reason and passed on a re-run.
 - **0.9.39** (PR #189, published 2026-12-24 11:35 UTC) has PRs #186 (everyday ship questions from the records), #187 (tabs fill the window, Text panel button) and #188 (black box for recent ship damage). Not tried on the owner's PC or in a fight.
@@ -408,6 +420,11 @@ with `GGML_VK_VISIBLE_DEVICES`. Settings > Hardware has the "AI on its own GPU" 
 
 ## Open work
 
+- **Hangar timer, server status and settings backup (owner request 2026-12-24: compare with every other Star Citizen app and build what is missing; branch claude/verse-tools, no version bump).** `verse_tools.py` and `game_backup.py` (`Window.verse`).
+  The hangar start comes from ArkanisCorporation/Exec-Hangar (MIT) or the player's own sighting. Restoring a backup writes `actionmaps.xml` and `attributes.xml`, only from the Operations button after a yes; `sticks.py` still never writes them.
+  Looked at and not built: star maps and surface navigation (needs a position the telemetry does not give), in-game overlays (ruled out), org websites, editing `user.cfg` for performance, a hauling stop planner (left to the trading comparison).
+  **Open:** not tried on Windows, with the real tracker or status page from Nexus, with a real join line or a real game folder.
+  Player note for the next version: "Ask if the executive hangar is open, whether the servers are up or which server you're on, say \"start a keycard timer\", and say \"back up my controls\" to keep a copy of your keybinds, settings and characters."
 - **Security and data safety pass (owner request 2026-12-23: fine tune and update; branch claude/security-data-safety, no version bump).** Saved files another program holds are no longer saved over with less
   (session log, reputation, reminders, tool fits, refinery register, MFD layouts, recorded voices; `safe_store.locked`); the passphrase is written in one step; StarStrings keeps the first backup (the player's own
   files) for good; Whisper downloads are pinned to one revision; the Windows build uses `constraints-windows.txt`. Looked at and left as they are: self-update checks, ChatGPT sign-in, secrets in bug reports and
@@ -843,3 +860,9 @@ with `GGML_VK_VISIBLE_DEVICES`. Settings > Hardware has the "AI on its own GPU" 
 | 192 | Long voice check |
 | 193 | Performance record on by default |
 | 194 | 0.9.41 release |
+| 197 | Fleet summary, loadout shopping list, gun damage against armor |
+| 198 | Scan signature, load value, crew split and blueprint list answers |
+| 195 | 0.9.42 release |
+| 196 | Hangar timer, server status, settings backup |
+| 197 | Fleet summary, shopping list, guns against armor |
+| 198 | Mining and money answers, blueprint list |

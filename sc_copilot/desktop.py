@@ -282,6 +282,10 @@ class Window(QWidget):
         self.screenshots=ScreenshotAsk(self,DATA,settings)
         from .music_qt import Music
         self.music=Music(self)
+        from .verse_tools_qt import Verse
+        self.verse=Verse(self,DATA)
+        from .handy_qt import Handy
+        self.handy=Handy(self,DATA)
         from .web_ask_qt import WebAsk
         self.web=WebAsk(self)
         button(row,'Screenshot…',lambda:self.screenshots.choose()).setToolTip('Ask about a screenshot you took. Type a question first, or leave it empty.')
@@ -303,6 +307,8 @@ class Window(QWidget):
         button(ol,'Inventory by location',lambda:open_inventory(self))
         button(ol,'Ship controls cheat sheet (your keybinds, second monitor)',self.open_keybind_sheet,False)
         button(ol,'Flight sticks (left/right order, js1/js2 swap fix)',self.open_sticks,False)
+        button(ol,'Back up game controls, settings and characters',lambda:self.show_reply(self.verse.back_up()),False)
+        button(ol,'Restore a settings backup…',self.verse.open_restore,False)
         # Owner request 2026-12-21: say when the sticks look swapped. Local file stat only, every 30 s; nothing sent to the game.
         self.sticks_seen=None;self.sticks_timer=QTimer(self);self.sticks_timer.setInterval(30000);self.sticks_timer.timeout.connect(self.sticks_tick)
         for label,fn in [('Game integration policy',self.integration_policy),('Import knowledge',self.import_kb),('Show hangar',lambda:self.run_command('/hangar')),('Show inventory',lambda:self.run_command('/inventory')),('Show profile',lambda:self.run_command('/profile')),('Clear memory',self.clear)]: button(ol,label,fn)
@@ -2008,6 +2014,10 @@ class Window(QWidget):
         if denied:return 'reply',denied
         handled=session_command(text,self.session_tracker,private=self.private_conversation.isChecked(),path=DATA/'session_log.json')
         if handled is not None:return 'reply',(handled[1] or handled[0]) if origin=='voice' else handled[0]
+        from .blueprints_owned import parse as blueprint_words,reply as blueprint_reply
+        if (noted:=blueprint_words(text)) is not None and noted[0] in ('add','drop'):
+            if self.private_conversation.isChecked() or preferences(self.kb).get('private')=='on':return 'reply',"Private mode is on, so I'm leaving your blueprint list alone."
+            return 'reply',self.crew.denied('gear') or blueprint_reply(text)
         status,values,fresh=self.live_state.snapshot()
         connected=self.live_worker is not None and self.live_stop is not None and not self.live_stop.is_set()
         if not connected:fresh,values=False,{}
@@ -4491,7 +4501,7 @@ class Window(QWidget):
         from .stop_talking import asked as stop_asked
         control=who is not None and who.control;say=lambda value,**kw:self.crew.say(self.crew.facts(who),value,**kw);label=self.crew.label(self.crew.facts(who))
         if stop_asked(text,self.everyday.phrases):self.stop_talking();return
-        if not self.closing and self.background_authorized(origin) and (self.screenshots.take(text,origin,who,heard) or self.music.take(text,origin,who,heard) or self.web.take(text,origin,who,heard)):return
+        if not self.closing and self.background_authorized(origin) and (self.handy.take(text,origin,who,heard) or self.screenshots.take(text,origin,who,heard) or self.music.take(text,origin,who,heard) or self.verse.take(text,origin,who,heard) or self.web.take(text,origin,who,heard)):return
         before=('','') if control else self.note_question(text,spoken=True);knows=self.understand.isChecked() and not control
         if not self.closing and self.background_authorized(origin):
             handled=self.crew.handle(text,'voice',who)
@@ -4638,7 +4648,7 @@ class Window(QWidget):
         from .immersion import in_universe
         text=in_universe(text)
         self.said=None if interject or radio else dict(text=text,voice=voice,who=who,mood=mood)
-        self.watch_for_stop(text,sequence)
+        self.watch_for_stop(text,sequence,aside=bool(radio))
         self.followup_question=followup_question if followup else None
         try:
             if self.kokoro_enabled.isChecked() and self.kokoro_playback(*((radio,) if radio else ())) is not None:
@@ -4684,8 +4694,9 @@ class Window(QWidget):
     def neural_speech_finished(self,success):
         self.complete_followup_playback('neural',success)
         if success:self.finish_voice_trace()
-    def watch_for_stop(self,text,sequence=False):
+    def watch_for_stop(self,text,sequence=False,aside=False):
         """Nexus starts to speak: from now on the player can say "stop talking"."""
+        self.handy.speaking(aside)
         if not sequence:self.speech_serial+=1;self.spoken_text=''   # lines of one crew dialogue belong together
         self.spoken_text+=' '+text;self.stop_timer.start()
     def transcribe_stop(self,pcm):
@@ -5385,7 +5396,7 @@ class Window(QWidget):
         typed=self.question.text().strip();q,who=self.crew.address(typed);control=who is not None and who.control;named=q!=typed
         from .stop_talking import asked as stop_asked
         if stop_asked(q,self.everyday.phrases):self.question.clear();self.stop_talking();return
-        if self.screenshots.take(q,'typed',who,typed) or self.music.take(q,'typed',who,typed) or self.web.take(q,'typed',who,typed):return
+        if self.handy.take(q,'typed',who,typed) or self.screenshots.take(q,'typed',who,typed) or self.music.take(q,'typed',who,typed) or self.verse.take(q,'typed',who,typed) or self.web.take(q,'typed',who,typed):return
         q=self.live_trade_command(q)
         if not q: return
         if not control:q=self.continued(q)
@@ -5821,7 +5832,7 @@ class Window(QWidget):
             self.save_window_placement()
             self.finish_game_session(self.session_tracker.end(),speak=False)   # Save the session in progress on exit.
             self.money.close()
-            self.stop_timer.stop();self.stop_listener.close();self.everyday.close();self.music.close()
+            self.stop_timer.stop();self.stop_listener.close();self.everyday.close();self.music.close();self.verse.close()
             self.performance_record.stop(wait=1.0)   # a record still running is kept
             self.awards.stop();self.event_sounds.stop()
             if getattr(self,'flight_watch',None) is not None:self.flight_watch.close()

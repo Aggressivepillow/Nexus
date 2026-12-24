@@ -223,6 +223,15 @@ Tested: phrase parsing, undo mapping, multi-part sending, clarification, recap a
   cargo). Nexus ships no ore prices or densities. Then `/rock 12000 | quantainium 18, agricium 12, inert 70 | 80` uses the
   scanner's mass and composition and your refinery method's yield percent to estimate the refined SCU and aUEC per ore.
   Inert is skipped, ores without a saved value are listed by kg. It is an estimate, not a refinery quote.
+- **Scan signatures:** ask "what is a 9510 signature?" or "I'm getting 9510 on the scanner" for the ore and how many rocks,
+  and "what's the signature of gold?" for the figures. Community figures for 4.10 and 5.0; check them against your scanner.
+- **Load value:** "what is 30 SCU of RMC worth?" multiplies the best saved UEX sell price. A terminal may not take it all.
+- **Crew split:** "split 600k four ways", or "split 1.2 million between 3 after 50k costs". `/op-split` still saves shares for
+  an operation.
+- **Blueprints:** while game log reading is on, each blueprint you receive is noted (not in private mode). Ask "what
+  blueprints do I have?" or "do I have the P4-AR blueprint?"; say "I have the P4-AR blueprint" for ones you got earlier and
+  "forget the P4-AR blueprint" to remove one. They are kept in `blueprints_owned.json` in the data folder. The log message is
+  known from another tool and has not been seen with Nexus yet.
 - Not tested in the live game yet. Timer accuracy depends on the time you type; Nexus does not read the refinery terminal.
 
 ## Voice and crew
@@ -711,7 +720,11 @@ Knowledge > Load ship and part stats from a file takes the stats file made by th
 
 ## Loadout page
 
-Choose **Loadout** on the left and type a ship's name. The left side lists its hardpoints with what the factory fits. Pick another part from a list to change it, or "Empty" to take it out; only parts whose type, size and tags the records say will fit are listed. The right side adds up damage, missiles, shields, power and coolant from the fitted parts, shows the factory figure next to each one you changed, and lists what the ship record states about hull, armor, flight, fuel and signature. A figure the records lack shows as a dash, and a part with only an older game version's figures is marked. Weight and signature are for the factory parts, and power use is not worked out. Your choices are saved per ship on this PC (not in private mode); **Back to factory loadout** removes them. Check the fit in game: the records can be wrong or behind. Tried with 4.10.3 Wiki records in Linux, not yet on Windows.
+Choose **Loadout** on the left and type a ship's name. The left side lists its hardpoints with what the factory fits. Pick another part from a list to change it, or "Empty" to take it out; only parts whose type, size and tags the records say will fit are listed. The right side adds up damage, missiles, shields, power and coolant from the fitted parts, shows the factory figure next to each one you changed, and lists what the ship record states about hull, armor, flight, fuel and signature. A figure the records lack shows as a dash, and a part with only an older game version's figures is marked. Weight and signature are for the factory parts, and power use is not worked out. Your choices are saved per ship on this PC (not in private mode); **Back to factory loadout** removes them. Check the fit in game: the records can be wrong or behind.
+
+When you change a part, a **Shopping list** appears above the figures: the cheapest shop reported for each new part, grouped by shop, with a total. Parts no shop reports are listed apart and are not in the total. **Copy list** puts it on the clipboard. It lists the lowest reported prices, not the shortest trip.
+
+Tried with 4.10.3 Wiki records in Linux, not yet on Windows.
 
 Knowledge > Update all knowledge: Wiki, my game files and StarStrings does everything in one click, if you have the add-on (Nexus-RDR.exe). The first time it asks where the program is. It fetches whatever is new on the Wiki (internet; knowledge you already have is not downloaded again), reads your game files, loads the figures on top, and installs StarStrings again if Nexus installed it before (internet). This takes several minutes. Everything is saved on disk; with the memory option on, a copy is also held in RAM while you play. Close Star Citizen first. CIG has not approved reading the game's files. Not tried on Windows yet.
 
@@ -720,6 +733,12 @@ Knowledge > Update all knowledge: Wiki, my game files and StarStrings does every
 Diagnostics > Check Wiki category compatibility (internet) explicitly sends only the selected category and exact version to the public Wiki API, requests one sampled record, and checks the envelope, pagination, identity, version and category-specific fields. A successful sample does not prove full coverage or live availability. Mission acquisition now explicitly requests ungrouped variants. Diagnostics > Review verified local source reconciliation accepts a normalized JSON object mapping 1–10 supported categories to nonempty record lists, an independently trusted SHA-256, and the exact source patch. It verifies the source bytes, rejects conflicting version fields, and creates a separate additive proposal without contacting the internet or changing the database. Review and apply the proposal using existing delta validation and rollback controls. Historical and absent records are retained; unversioned or unsupported categories require a separate reviewed acquisition. Database restore is blocked during active resource sampling or enabled resource monitoring in addition to previous monitoring restrictions.
 
 Provider references reviewed: https://api.star-citizen.wiki/developers and https://skmtc.dev/starcitizenwiki/apis/star-citizen-wiki-api/docs/api/missions/get . Credit api.star-citizen.wiki. Provider documentation states commercial use is not permitted; confirm content rights and terms before redistribution. This batch validates against documented interfaces and synthetic fixtures, not successful live API calls.
+
+### Your fleet added up
+
+Ask **tell me about my fleet**, **what is my fleet worth?**, **how much cargo can my ships carry?** or **what is my fleet
+missing?** Nexus reads your hangar list (`/hangar-add`, or a HangarXPLOR import) and the saved ship records. The worth is
+today's standard pledge prices, not what you paid. A job counts as covered when a ship's listed role says so.
 
 ### Manual hangar availability
 
@@ -1042,6 +1061,19 @@ the same limits and confirmations. Nexus can also say a line back: "when I say s
 
 "Pause the music", "play music", "next song", "previous song" and "what song is this?" go to the player Windows shows in its own media panel (beside the volume slider), such as Spotify or a
 browser. Nexus presses no keys, needs no account and sends nothing to the game or the internet. It can't search for a song or change the music's volume.
+
+## Say again, voice speed and your list
+
+Say or type any of these. Nothing here goes to the game, a model or the network.
+
+- "Say that again", "repeat that" or "what did you say": Nexus repeats the last thing it said, including a warning or
+  callout. Radio chatter is not counted. A crew member called by name repeats their own last answer.
+- "Speak slower", "speak faster", "speak up", "lower your voice": one step on the speed or volume slider, saved.
+- "Add medical pens to my list" (or shopping list, to-do list, checklist), "what's on my list", "tick off medical pens"
+  or "tick off number two", "clear my list". The list is kept in `checklist.json` in the data folder, up to 40 items.
+  Private mode lets you hear it but not change it.
+
+Unclear speech can ask for a repeat or read the list, never change anything. Not tried with a real microphone or speaker.
 
 ## Your own sounds
 
@@ -1374,6 +1406,10 @@ values, so compare with your HUD. Nexus gives no detection distance. Asking chan
 Ask **best sniper rifle**, **what SMG should I use?** or **best FPS weapon**. Snipers, crossbows and launchers are ranked by
 damage per shot, the rest by damage per second. Recoil, spread and armor are not in the ranking.
 
+Ask **what does the P4-AR do against heavy armor?** for its damage per shot and per second after what light, medium or heavy
+armor takes off. Every gun loses the same share to a given armor weight (stun aside), so armor does not change which gun is
+best. Head and limb hits are not in the records, so Nexus does not count shots to kill.
+
 ## Event calendar
 
 Ask **what events are coming up?**, **when is Invictus?**, **is IAE on?** or **are there Luminalia contracts?** Nexus lists the
@@ -1475,3 +1511,21 @@ Tested with a stand-in for Ollama.
 - **Database not encrypted:** the self-test shows `"app_database_encrypted": false`. That is expected. Your Nexus data is
   protected by your Windows account; turn on BitLocker or device encryption to protect it if the PC is stolen. Only the
   telemetry passphrase is encrypted by Nexus itself.
+
+## Executive hangar, server status and timers
+
+- **"Is the executive hangar open?"** says open or closed, how long until it changes and how many of the five lights should
+  be green. The start time comes from the community tracker [Exec-Hangar](https://github.com/ArkanisCorporation/Exec-Hangar),
+  asked at most every six hours and only when you ask. If it is wrong on your server, say **"the executive hangar just
+  opened"** (or closed) and Nexus counts from that.
+- **"Start a keycard timer"** (15 minutes), **"start a compboard timer"** or **"start a red keycard timer"** (30 minutes)
+  sets a reminder. The times are the tracker's figures.
+- **"Are the servers up?"** reads RSI's status page.
+- **"What server am I on?"** reads the shard of the last server you joined from the game log.
+
+## Backing up your controls and settings
+
+Say **"back up my controls"**, or press **Operations > Back up game controls, settings and characters**. Nexus copies your
+keybinds (active and exported), game settings, saved characters and `user.cfg` into a dated folder in its own data folder.
+To put one back, close Star Citizen and press **Operations > Restore a settings backup…**. The files there now are backed
+up first. Do this before a big patch or a reinstall. Restoring has not been tried with a real install yet.

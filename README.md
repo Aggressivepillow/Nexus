@@ -4,7 +4,7 @@ A personal, local-first desktop companion for Star Citizen on Windows. Formerly 
 that, SC Co-Pilot). Unofficial fan project, not affiliated with or endorsed by Cloud Imperium Games. Nexus's own code is MIT licensed ([`LICENSE`](LICENSE); the Star Citizen SDK parts keep CIG's terms).
 Third-party licences and the open items before a public release: [`docs/THIRD-PARTY-LICENCES.md`](docs/THIRD-PARTY-LICENCES.md).
 
-> **Status: preview 0.9.42, unsigned, not a stable release.** CI builds and tests the app on Windows. No live game,
+> **Status: preview 0.9.43, unsigned, not a stable release.** CI builds and tests the app on Windows. No live game,
 > local AI, audio or GPU hardware acceptance, independent security audit, or signed release is claimed.
 > See [Personal-only release review](docs/PERSONAL-RELEASE-REVIEW.md) and [Release gates](docs/RELEASE-GATES.md).
 
@@ -20,7 +20,11 @@ for conversation (no paid AI API), and deterministic offline advisors that work 
 - **Fleet, hangar and inventory:** hangar availability, inventory by location and ship compartment, crafting and
   material planning.
 - **Loadout page:** pick a ship, see its stats and hardpoints, choose a part for each one and watch damage, shields,
-  quantum travel and the rest change. Built on Nexus's own saved records; parts with only older figures are marked.
+  quantum travel and the rest change. A shopping list says where to buy what you changed, what it costs, and copies to the clipboard. Built on Nexus's own saved records; parts with only older figures are marked.
+- **Your fleet added up:** "tell me about my fleet", "what is my fleet worth" (standard pledge prices), "how much cargo can my ships
+  carry" and "what is my fleet missing", from your hangar list and the saved ship records.
+- **Guns against armor:** "what does the P4-AR do against heavy armor" gives damage per shot and per second after what that armor
+  weight takes off. It does not count shots to kill, because the records have no head or limb figures.
 - **Outfit page:** pick armor and clothing for each place on the body by picture, see each piece's figures, the shop
   price, carrying space and weight of the whole outfit and where to buy it, and save outfits. Pictures are loaded from the
   Star Citizen Wiki while the page is open and kept on this PC; **Show pictures** turns that off. Real pictures and Windows
@@ -47,6 +51,9 @@ for conversation (no paid AI API), and deterministic offline advisors that work 
 - **Radio chatter:** off unless you turn it on. Now and then two made-up pilots have a short call over a radio sound.
   Quiet in fights, during warnings, while landing and while you or Nexus talk; "radio chatter off" stops it. Not tried in the game yet.
 - **Your own phrases:** "when I say going dark, turn off the lights". One phrase stands for one thing Nexus already understands, or for a line it says back.
+- **Say again, voice speed and a list:** "say that again" repeats the last thing Nexus said, warnings included. "Speak slower",
+  "speak faster", "speak up" and "lower your voice" move the speed and volume sliders one step. "Add quantum fuel to my list",
+  "what's on my list", "tick off quantum fuel" and "clear my list" keep a to-do list on this PC. Not tried with a real microphone.
 - **Music:** "pause the music", "next song" and "what song is this?" through Windows' own media controls. No key is pressed and no account is needed. Not tried with a real player yet.
 - **Faces for the crew:** pick a picture for each crew member, shown in the chat and the crew editor.
 - **Your own sounds:** pick a sound file for events such as a destroyed ship, a finished contract or a missile warning.
@@ -71,6 +78,12 @@ for conversation (no paid AI API), and deterministic offline advisors that work 
 - **Mining and refinery:** `/refinery-add ARC-L1 | 2h 15m` starts a refinery job timer that Nexus announces when it is
   done; `/rock mass | ore percent, ... | yield` estimates a rock's value from ore prices and kg per SCU you save with
   `/ore-set`. See the user guide.
+- **Scan signatures:** "what is a 9510 signature?" names the ore and how many rocks; "what's the signature of Quantainium?"
+  gives the figures. A fixed table of community figures, not yet checked in the game.
+- **Load value and crew split:** "what is 30 SCU of RMC worth?" uses the best saved UEX sell price; "split 600k four ways
+  after 50k costs" works out each share.
+- **Your blueprints:** blueprints you receive are noted from the game log; ask "what blueprints do I have?" or "do I have the
+  P4-AR blueprint?", and say "I have the P4-AR blueprint" for older ones. The log message is not yet seen in the owner's game.
 - **Trade from here:** `/trade-here 4.5 | 96 | balance | 0 | 120` ranks cached UEX trades that buy at your current
   location first, then on the same planet or moon, then in the same system. With official telemetry connected, the
   location and `balance` come from the game; otherwise type the location as a sixth field.
@@ -89,6 +102,12 @@ for conversation (no paid AI API), and deterministic offline advisors that work 
   saved Wiki ship records and which systems telemetry reports as on; not live signature readings or detection distances.
 - **Station services, claims, contracts and FPS weapons:** "nearest clinic", "nearest repair station", "how long is the claim on my
   Carrack?", "what racing contracts are there?", "best sniper rifle". From saved Wiki records; not live availability.
+- **Executive hangar and server status:** "is the executive hangar open?", "are the servers up?", "what server am I on?" and
+  "start a keycard timer" (also compboard and red keycard). The hangar time comes from the community tracker
+  [Exec-Hangar](https://github.com/ArkanisCorporation/Exec-Hangar) or from you ("the executive hangar just opened"); status
+  from RSI's status page. Both are fetched only when you ask. The server comes from the game log. Not tried in the game.
+- **Settings backup:** "back up my controls" keeps a dated copy of your keybinds, game settings and saved characters.
+  Operations > Restore a settings backup puts one back with the game closed. Tried on made-up files only.
 - **Day and night:** tell Nexus once "the sun is setting at Lorville" and it can answer "is it night at Lorville?" or "when is
   sunrise?" for the places it knows on that planet or moon in Stanton. It never guesses before a sighting. Not tried in the game yet.
 - **Event calendar:** "what events are coming up?", "when is Invictus?", "XenoThreat contracts". Dates are the usual ones from past
