@@ -4,6 +4,7 @@ import time
 from contextlib import contextmanager
 import threading
 import sqlite3
+from collections import deque
 from PySide6.QtCore import QRect,QObject, QThread, Signal, Slot, QTimer, QProcess, Qt, QSettings, QUrl
 from PySide6.QtGui import QShortcut, QKeySequence, QTextCursor, QDesktopServices
 from PySide6.QtWidgets import (QApplication,QWidget,QVBoxLayout,QHBoxLayout,QBoxLayout,QGridLayout,QPlainTextEdit,QLineEdit,QPushButton,QLabel,QFileDialog,QInputDialog,QTabWidget,QComboBox,QSpinBox,QFormLayout,QSystemTrayIcon,QMenu,QMessageBox,QScrollArea,QTableWidget,QTableWidgetItem,QHeaderView,QSplitter,QSizePolicy,QProgressBar,QGroupBox)
@@ -139,6 +140,7 @@ class Window(QWidget):
         from .terrain_watch import TerrainWatch
         from .combat_watch import Speaker
         self.terrain_watch=TerrainWatch();self.combat_speaker=Speaker()
+        self.advice=deque(maxlen=4)      # what the Command deck just warned or advised, so the AI knows it too (with_advice)
         from .combat_coach import Coach
         self.coach=Coach()
         self.terrain_timer=QTimer(self);self.terrain_timer.setInterval(250);self.terrain_timer.timeout.connect(self.terrain_tick);self.terrain_timer.timeout.connect(self.scene_tick)
@@ -1942,6 +1944,10 @@ class Window(QWidget):
         status,values,fresh=self.live_state.snapshot()
         connected=self.live_worker is not None and self.live_stop is not None and not self.live_stop.is_set()
         live=(values if connected else {},fresh and connected,status if connected else 'telemetry not connected')
+        from .body_ask import parse as about_body,reply as body_reply
+        if (topic:=about_body(text)) is not None:
+            feed=self.reactions
+            return self.crew.denied('ship') or body_reply(topic,live[0],live[1],feed.hurts,time.monotonic(),log=feed.reading(),status=live[2])
         marked=text.strip().endswith('?');short=short_reply(text,*live) if origin=='voice' or not marked else None
         if short is not None:
             from .game_actions import parse
@@ -1965,6 +1971,7 @@ class Window(QWidget):
         denied=self.crew.denied('actions')
         if denied:return denied
         kind,detail=result
+        if kind=='say':return detail
         if kind=='choose':return choose_reply(detail)
         return self.propose_chat_action(detail,origin)
 
@@ -1975,7 +1982,9 @@ class Window(QWidget):
         if not (self.live_worker is not None and self.live_stop is not None and not self.live_stop.is_set()):values,fresh={},False
         light=preferences(self.kb).get('performance','light') in ('light','offline')
         limits=self.manual_awareness.limits
-        return {'situation':brief(values,fresh,self.kb,light=light,limits=limits),'heads_up':tuple(heads_up(values,fresh,limits,kb=self.kb))}
+        from .situation_brief import with_advice
+        text=with_advice(brief(values,fresh,self.kb,light=light,limits=limits),self.advice,time.monotonic(),light=light)
+        return {'situation':text,'heads_up':tuple(heads_up(values,fresh,limits,kb=self.kb))}
 
     def copilot_route(self,text,origin='typed'):
         """Live status answers, recap and voice shortcuts. ('reply', text) | ('ask', slash command) | None."""
@@ -2599,7 +2608,7 @@ class Window(QWidget):
               or self.combat_speaker.last is not None and now-self.combat_speaker.last<self.combat_speaker.GAP or self.talking() or self.held is not None)
         tip=self.coach.update(values if fresh else {},now,quiet=not (spoken and busy),dead=self.live_state.life=='dead',watched=self.combat_alerts.isChecked())
         if tip is None:return
-        self.output.appendPlainText('Combat coach: '+tip)
+        self.output.appendPlainText('Combat coach: '+tip);self.advice.append((now,tip))
         if spoken:self.speak(tip)
 
     def mark_state(self):
@@ -2617,7 +2626,7 @@ class Window(QWidget):
         """Show new combat notices and say the most serious fresh one. True when one was spoken."""
         from .combat_watch import CRITICAL,Life
         now=time.monotonic();notices=self.live_state.drain_combat_notices()
-        for _,message in notices:self.output.appendPlainText('Combat watch: '+message)
+        for _,message in notices:self.output.appendPlainText('Combat watch: '+message);self.advice.append((time.monotonic(),message))
         self.combat_speaker.add(notices,now)
         if self.combat_speaker.waiting:self.chatter.cut()   # made-up talk never holds up a callout
         if self.closing or not self.speak_alerts.isChecked() or self.capturing() or self.voice_worker is not None or self.action_gate.pending is not None:return False
@@ -2633,7 +2642,7 @@ class Window(QWidget):
         message=self.terrain_watch.update(values if fresh else {},time.monotonic())
         if message is None and not self.closing and not self.combat_tick():self.coach_tick()
         if message is None or self.closing:return
-        self.output.appendPlainText('Flight warning: '+message)
+        self.output.appendPlainText('Flight warning: '+message);self.advice.append((time.monotonic(),message))
         window=getattr(self,'flight_watch',None)
         if window is not None and window.official and window.voice.isChecked():return   # that window speaks its own
         if self.speak_alerts.isChecked() and not self.capturing() and self.voice_worker is None:
@@ -2652,7 +2661,7 @@ class Window(QWidget):
         if fresh:self.mfd_boarding(values)
         goal=None if self.private_conversation.isChecked() else self.session_memory.goal
         for tip in self.anticipator.update(values,now,rate=self.live_state.quantum_rate(values.get('ship_class')),goal=goal):
-            self.output.appendPlainText('Co-pilot tip: '+tip.message);self.anticipator.shown(tip,now)
+            self.output.appendPlainText('Co-pilot tip: '+tip.message);self.anticipator.shown(tip,now);self.advice.append((now,tip.message))
             if tip.plan and not self.session_memory.expects():self.session_memory.ask('power',tip.plan)   # "yes" runs it.
         tip=self.anticipator.ready(now) if speak else None
         # Never talk over a game action that is waiting for the player's confirmation.

@@ -21,6 +21,7 @@ STATUS={'reading':'Reading the game log live.','missing':'Waiting for Star Citiz
 
 class ReactionFeed:
     def __init__(self,owner,layout,data_dir,settings):
+        self.hurts=[]      # injuries the log reported this run (body_ask), never saved
         self.owner=owner;self.data=data_dir
         self.reactor=reactions.Reactor();self.reader=None;self.looked=None
         self.names={};self.kills=0;self.recent=deque(maxlen=6)
@@ -48,6 +49,10 @@ class ReactionFeed:
         if text!=self.status.text():self.status.setText(text)
 
     # Reading ----------------------------------------------------------------------------------------------------
+    def reading(self):
+        """Whether the game log, the only place injuries are told, is being read."""
+        return self.reader is not None and self.reader.status=='reading'
+
     def events(self,now):
         if not self.log.isChecked():return []
         if self.reader is None:
@@ -92,6 +97,8 @@ class ReactionFeed:
         reacting=self.enabled.isChecked()
         owner.anticipator.log_live=reacting and self.reader is not None and self.reader.status=='reading' and self.reader.player is not None
         alive=owner.live_state.life is None
+        if owner.live_state.life=='dead':self.hurts.clear()      # a new body after respawning
+        self.hurts+=[(e.name,e.extra,e.amount,now) for e in found if e.kind=='injury'];del self.hurts[:-12]
         owner.crew.desk.update(values);owner.money.update(values,now)
         for event in found:
             owner.money.event(event,now)
