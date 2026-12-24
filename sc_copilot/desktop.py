@@ -121,7 +121,9 @@ class Window(QWidget):
         self.bug_recorder=BugRecorder()   # last ~2 min of sanitized telemetry for Report bug; session memory only
         from .session_log import Tracker as SessionTracker
         self.session_tracker=SessionTracker()   # aUEC, contracts and time played per game session; shared across reconnects
-        self.live_state=LiveState(recorder=self.bug_recorder,session=self.session_tracker);self.live_worker=None;self.live_stop=None
+        from .black_box import BlackBox
+        self.black_box=BlackBox()   # recent damage, in memory only; shared across reconnects
+        self.live_state=LiveState(recorder=self.bug_recorder,session=self.session_tracker,black_box=self.black_box);self.live_worker=None;self.live_stop=None
         # Official CIG telemetry: passphrase in memory only, never saved or logged.
         from .game_actions import Gate,load_bindings
         self.telemetry_passphrase=None;self.action_gate=Gate();self.action_catalog=();self.action_worker=None;self.actions_auto_tried=False
@@ -240,6 +242,8 @@ class Window(QWidget):
         self.copilot_button=QPushButton('Co-pilot mode');self.copilot_button.setCheckable(True)
         self.copilot_button.setToolTip('Hands-free: always listening (or wake word), spoken replies and spoken alerts together. Game actions you ask for run at once; self-destruct, eject and jettison always need "confirm action".')
         self.copilot_button.toggled.connect(self.set_copilot_mode);glance_row.addWidget(self.copilot_button);glance_row.addStretch(1)
+        from .side_text_qt import SideText
+        self.side_text=SideText(self,glance_row)
         self.build_display_controls(glance_row)
         self.open_floor=None;self.voice_note=('',0.0);self.not_listening='';self.copilot_saved=None;self.listening_hold=0;self.copilot_timer=QTimer(self);self.copilot_timer.setInterval(30000);self.copilot_timer.timeout.connect(self.copilot_tick)
         # Owner request 2026-12-20: the live displays are built into the Command deck; Ctrl+L or "Pop out" opens them
@@ -264,7 +268,7 @@ class Window(QWidget):
         self.generation_progress=QuietLabel();cl.addWidget(self.generation_progress)
         row=QHBoxLayout(); cl.addLayout(row); row.addWidget(self.question,1); self.buttons=[]
         def button(parent,name,fn,busy=True):
-            b=QPushButton(name); b.clicked.connect(fn); parent.addWidget(b)
+            b=QPushButton(name); b.clicked.connect(self.side_text.expect); b.clicked.connect(fn); parent.addWidget(b)
             if busy: self.buttons.append(b)
             return b
         button(row,'Ask',self.ask).setProperty('primary',True)
@@ -287,7 +291,7 @@ class Window(QWidget):
         self.dialogue_timer=QTimer(self); self.dialogue_timer.setInterval(200); self.dialogue_timer.timeout.connect(self.dialogue_tick)
         self.voice_status=QLabel('Microphone off.'); self.voice_status.setWordWrap(True);self.voice_status.setObjectName('quiet');footer=QHBoxLayout();layout.addLayout(footer);footer.addWidget(self.voice_status,3);footer.addWidget(self.status,2)
         self.shortcut=QShortcut(QKeySequence('Ctrl+Return'),self); self.shortcut.activated.connect(self.toggle_recording)
-        self.question.returnPressed.connect(self.ask)
+        self.question.returnPressed.connect(self.side_text.expect);self.question.returnPressed.connect(self.ask)
         from .sections_qt import Operations,heading
         self.operations=Operations()
         tabs.addTab(self.operations,'Operations')
@@ -1058,6 +1062,7 @@ class Window(QWidget):
             self.tray.setContextMenu(menu); self.tray.activated.connect(lambda reason:self.showNormal() if reason==QSystemTrayIcon.ActivationReason.Trigger else None); self.tray.show()
         self.apply_sync_default()
         if self.sync_enabled():self.knowledge_sync_timer.start()
+        self.side_text.watch()
         self.wide=False;self.restore_window_placement();self.arrange()
         self.output.appendPlainText('Type a question below, or use your voice. /help lists commands. Knowledge updates when Nexus opens (switch in the Knowledge tab).')
 
@@ -1205,6 +1210,7 @@ class Window(QWidget):
         target=self.knowledge_splitter if page is self.knowledge_page else self.diagnostics_splitter if page is self.diagnostics_page else None
         if target is None or target.indexOf(self.diagnostics_log)==0:return
         target.insertWidget(0,self.diagnostics_log);self.size_split(target)
+        self.diagnostics_log.setVisible(self.side_text.shown)   # moving it between tabs would show it again
 
     def show_knowledge_progress(self,value,caption='Knowledge download and check'):
         """Diagnostics bar: caption plus total % complete; value None leaves the bar unchanged."""
@@ -1868,7 +1874,7 @@ class Window(QWidget):
         self.live_state=LiveState(condition_alerts=self.condition_alerts.isChecked(),fuel_alerts=self.fuel_alerts.isChecked(),
                                   engineering_alerts=self.engineering_alerts.isChecked(),survival_alerts=self.survival_alerts.isChecked(),
                                   gameplay_events=self.gameplay_events.isChecked(),combat_alerts=self.combat_alerts.isChecked(),travel_alerts=self.travel_alerts.isChecked(),
-                                  recorder=self.bug_recorder,session=self.session_tracker)
+                                  recorder=self.bug_recorder,session=self.session_tracker,black_box=self.black_box)
         history=History(self.kb) if self.live_record.isChecked() and not self.private_conversation.isChecked() else None
         stop=threading.Event();state=self.live_state;self.telemetry_failure=None;self.actions_auto_tried=False
         def work():
@@ -1946,6 +1952,10 @@ class Window(QWidget):
         status,values,fresh=self.live_state.snapshot()
         connected=self.live_worker is not None and self.live_stop is not None and not self.live_stop.is_set()
         live=(values if connected else {},fresh and connected,status if connected else 'telemetry not connected')
+        from .black_box import asked
+        if asked(text):
+            feed=self.reactions
+            return self.crew.denied('ship') or self.black_box.report(time.monotonic(),live[0] if live[1] else {},feed.ship,log=feed.reading())
         from .body_ask import parse as about_body,reply as body_reply
         if (topic:=about_body(text)) is not None:
             feed=self.reactions
@@ -2365,7 +2375,8 @@ class Window(QWidget):
         """Actions go straight to the game (owner decision 2026-12-20); destructive and model-picked ones wait for
         "confirm action". Either way one player request sends at most one action, through the same rate limits."""
         from .game_actions import needs_confirmation
-        if needs_confirmation(proposal.action,self.action_confirm.currentData(),proposal.origin):return proposal.describe()
+        if needs_confirmation(proposal.action,self.action_confirm.currentData(),proposal.origin):
+            self.side_text.open();return proposal.describe()   # what waits for a yes is shown, not only said
         return self.send_pending_action(switch=False) or self.voice_lines().action_sent(proposal.action)
 
     def model_action(self,text,provider,profile):
@@ -5665,6 +5676,7 @@ class Window(QWidget):
             for split in (self.deck_splitter,self.diagnostics_splitter,self.knowledge_splitter):
                 split.setOrientation(Qt.Orientation.Horizontal if wide else Qt.Orientation.Vertical);split.setHandleWidth(18 if wide else 10)
                 self.size_split(split)
+            self.side_text.apply()   # hidden, the question box stays below the displays on any shape
         self.place_controls()
 
     def release_minimum(self):
@@ -5714,7 +5726,7 @@ class Window(QWidget):
         """Glance view hides the tabs and enlarges the readout; replies and the question box stay reachable."""
         on=bool(on);self.tabs.setVisible(not on);self.rail.setVisible(not on);self.glance_spacer.setVisible(on);self.glance.set_large(on)
         self.glance_smaller.setVisible(on);self.glance_larger.setVisible(on)
-        self.move_live_panel(on);self.fold_glance();self.move_brand(on)
+        self.side_text.button.setVisible(not on);self.move_live_panel(on);self.fold_glance();self.move_brand(on)
         if self.glance_view_button.isChecked()!=on:self.glance_view_button.setChecked(on)
         if getattr(self,'wide',None) is not None:self.place_controls()
         self.window_settings.setValue('glance_view','1' if on else '0')

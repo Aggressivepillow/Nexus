@@ -14,6 +14,22 @@ from .theme import COLORS
 
 WRAP=int(Qt.TextFlag.TextWordWrap|Qt.AlignmentFlag.AlignLeft|Qt.AlignmentFlag.AlignVCenter)
 PAGE_WIDTH=1080
+COLUMNS=4;COLUMN_WIDTH=780;WIDEST=1700   # how many columns of cards, the width that earns another, the widest one gets
+
+def spread(high,columns):
+    """Which column each card goes in: reading order runs down, then right, with the tallest column as short as it can be."""
+    def fill(cap):
+        at,used,out=0,0,[]
+        for height in high:
+            if used and used+height>cap:at+=1;used=0
+            used+=height;out.append(at)
+        return out
+    low,top=max(high,default=0),sum(high)
+    while low<top:
+        mid=(low+top)//2
+        if fill(mid)[-1]<columns:top=mid
+        else:low=mid+1
+    return fill(low)
 
 # Line icons on a 24 x 24 grid: each entry is a list of strokes, ('l', points) or ('e', x, y, width, height).
 ICONS={
@@ -242,43 +258,48 @@ class Card(QFrame):
 
 
 class CardColumn(QWidget):
-    """Cards below each other, or in two columns side by side when there is room, so a wide screen shows more without
-    scrolling. Fill it like a layout: a section heading opens the next card."""
+    """Cards below each other, or in up to four columns side by side when there is room, so a wide screen is filled and
+    shows more without scrolling. Fill it like a layout: a section heading opens the next card."""
     def __init__(self):
         super().__init__();self.setObjectName('cardColumn');self.setMaximumWidth(PAGE_WIDTH);self.cards=[];self.placed=None
         self.column=QVBoxLayout(self);self.column.setContentsMargins(0,0,0,0);self.column.setSpacing(16)
-        row=QHBoxLayout();row.setSpacing(16);self.sides=[QVBoxLayout(),QVBoxLayout()]
-        for side in self.sides:side.setSpacing(16);side.addStretch(1);row.addLayout(side,1)
+        row=QHBoxLayout();row.setSpacing(16);self.sides=[QVBoxLayout() for _ in range(COLUMNS)]
+        for i,side in enumerate(self.sides):side.setSpacing(16);side.addStretch(1);row.addLayout(side,0 if i else 1)
         self.column.addLayout(row);self.column.addStretch(1)
     def addRow(self,*row):
         title=len(row)==1 and isinstance(row[0],QLabel) and row[0].objectName()=='sectionHeading'
         if title or not self.cards:
             self.cards.append(Card(row[0] if title else None));self.sides[0].insertWidget(self.sides[0].count()-1,self.cards[-1]);self.placed=None
-            if len(self.cards)==2:self.setMaximumWidth(2*PAGE_WIDTH-200)
+            if len(self.cards)>1:self.setMaximumWidth(min(len(self.cards),COLUMNS)*WIDEST)
         if not title:self.cards[-1].add(*row)
     def addWidget(self,widget):self.addRow(widget)
     def addLayout(self,layout):self.addRow(layout)
     def two(self):
         """Room for two columns, each wide enough for a label beside its field, whatever the text size."""
         return len(self.cards)>1 and self.width()>=min(self.fontMetrics().averageCharWidth()*165,2*PAGE_WIDTH-200)   # large or unusual fonts still get two at full width
+    def columns(self,visible):
+        """How many columns fit the width now, never more than there are cards to show."""
+        wanted=max(2 if self.two() else 1,min(COLUMNS,self.width()//COLUMN_WIDTH))
+        widest=max((card.minimumSizeHint().width() for card in self.cards),default=1)
+        return max(1,min(wanted,visible,(self.width()+16)//(max(1,widest)+16)))
     def arrange(self):
-        """Put each card in its column: reading order runs down the left, then the right, at the most even split."""
+        """Put each card in its column: reading order runs down the left, then the next, at the most even split."""
         if not self.cards:return
-        two=self.two();spare=0 if two else max(0,self.width()-PAGE_WIDTH)
+        hidden=[card.testAttribute(Qt.WidgetAttribute.WA_WState_ExplicitShowHide) and card.isHidden() for card in self.cards]
+        count=self.columns(len(hidden)-sum(hidden));spare=max(0,self.width()-PAGE_WIDTH) if count==1 else 0
         margins=self.column.contentsMargins()
         if margins.left()!=spare//2:self.column.setContentsMargins(spare//2,0,spare-spare//2,0)
-        split=len(self.cards)
-        if two:
-            wide=(self.width()-16)//2
-            high=[0 if card.testAttribute(Qt.WidgetAttribute.WA_WState_ExplicitShowHide) and card.isHidden() else
-                  max(card.heightForWidth(wide),card.sizeHint().height())+16 for card in self.cards]
-            split=min(range(1,len(high)+1),key=lambda k:max(sum(high[:k]),sum(high[k:])))
-        if split==self.placed:return
-        self.placed=split
-        for i,card in enumerate(self.cards):
+        places=[0]*len(self.cards)
+        if count>1:
+            wide=(self.width()-16*(count-1))//count
+            places=spread([0 if gone else max(card.heightForWidth(wide),card.sizeHint().height())+16 for card,gone in zip(self.cards,hidden)],count)
+        if (count,places)==self.placed:return
+        self.placed=(count,places)
+        for card,place in zip(self.cards,places):
             for side in self.sides:side.removeWidget(card)
-            side=self.sides[0 if i<split else 1];side.insertWidget(side.count()-1,card)
-        row=self.column.itemAt(self.column.count()-2).layout();row.setStretch(1,1 if two else 0);row.setSpacing(16 if two else 0)
+            side=self.sides[place];side.insertWidget(side.count()-1,card)
+        row=self.column.itemAt(self.column.count()-2).layout();row.setSpacing(16 if count>1 else 0)
+        for i in range(COLUMNS):row.setStretch(i,1 if i<count else 0)
     def resizeEvent(self,event):super().resizeEvent(event);self.arrange()
     def showEvent(self,event):super().showEvent(event);self.arrange()
     def minimumSizeHint(self):

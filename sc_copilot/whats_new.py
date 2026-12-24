@@ -5,6 +5,9 @@ Every release adds its own entry here (tests/test_everyday.py checks that the cu
 from .release import VERSION,version_tuple
 
 NOTES={
+    '0.9.39':('Ask me what just happened and I\'ll check the black box: what you lost, and whether it looks like a missile, gunfire or a collision. When I can\'t tell, I\'ll say so.',
+              'Ask how many can crew a ship, how big it is, what guns or parts it comes with or whether it has a med bed, and I read it from my records.',
+              'Each tab now fills the window. Press Text panel to see the chat and results at the side; with it off, the question box stays at the bottom.'),
     '0.9.38':('The folders are now called Nexus. Your settings, records and voices were kept.',
               'The screen no longer jumps while I wait for the game, and your CrimeStat is at the top of every page.',
               'Injuries are now named by body part, such as "your right arm has a moderate injury", and shown on the figure in the live displays with the medical bed you need. A medical bed treatment clears them.',

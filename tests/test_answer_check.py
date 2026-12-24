@@ -189,7 +189,7 @@ class ReplyTests(Base):
                 ('most-cargo','The Hull C has the most cargo space. This is based on stock-loadout data, not tested measurements.','about its records'),
                 ('c2-cargo','The C2 Hercules carries 696 SCU. Not bad for medium freight, but upgrades could boost that number.','no upgrade'),
                 ('gladius-speed','The top speed of the Gladius is 1,193 m/s in NAV mode. Smooth as a gliding blade, indeed.','stock phrase'),
-                ('carrack-crew','A Carrack crews 6 to 12 people. The records show it can accommodate up to 12.','about its records'),
+                ('c2-cargo','The C2 holds 696 SCU. The records show it can carry up to 696 SCU.','about its records'),
                 ('claim','Head to an ASOP terminal to pick up your ship, then go to the named hangar to claim it.','at the terminal'),
                 ('mine','Scan by tapping Tab in system mode and switch on your mining laser.','SCM mode'),
                 ('beds','A tier 1 med bed heals all injuries. You wake up at your chosen regeneration point after using it.','after dying'),
@@ -199,7 +199,7 @@ class ReplyTests(Base):
                 ('interdicted','Interdiction stops other ships from jumping out of the system.','leaving the system'),
                 ('send-money','Open the MO.Trader app. In CommLink you can share resources.','Wallet app'),
                 ('c2-cargo','The C2 Hercules holds 696 SCU. No more details available.','about its records'),
-                ('carrack-crew','A Carrack crews 6 to 12 people according to the records.','about its records'),
+                ('c2-cargo','The C2 Hercules holds 696 SCU according to the records.','about its records'),
                 ('exec-hangar','Executive hangars are special storage units where you can keep a ship permanently. You need seven compboards.','ship to win')):
             with self.subTest(name=name):
                 row=self.grade(name,reply,prompt=reply);self.assertEqual(row['status'],ac.BAD);self.assertIn(problem,' '.join(row['problems']))
