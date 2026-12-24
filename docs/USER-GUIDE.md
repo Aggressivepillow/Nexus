@@ -895,7 +895,7 @@ From 0.9.25 on, Nexus looks for a new version on its public GitHub page after it
 - **Update now** downloads the installer, checks it, closes Nexus, installs the new version and opens Nexus again. When Star Citizen is running, Nexus waits after the download until you press **Install now**.
 - **Later** hides the bar until the next check. **Skip this version** hides it until there is a newer one, or until you press **Check for a new version**.
 
-The switch and the check button are in Settings > Display > Updates. Nothing about you is sent. Your settings and records are in another folder, which the installer does not touch.
+The switch and the check button are in Settings > Updates. Nothing about you is sent. Your settings and records are in another folder, which the installer does not touch.
 
 Nexus runs the installer only when its size and SHA-256 are what GitHub reports and when GitHub's build robot uploaded it. That catches a damaged or swapped download. The installer is not signed with a certificate, so this does not protect you if someone takes over the project's GitHub account: keep two-factor sign-in on for that account.
 
@@ -957,7 +957,7 @@ and in pictures of the window, but not yet by hand on Windows, with a real micro
   cover other tabs, small status lines or windows that open on their own, Nexus can still say your callsign aloud, and it can't hide anything the game shows.
 - **Colours** (Settings > Display): a dark or a light look, or the same as Windows, and six colour themes. Dark grey and lilac stays the default. The change shows at once.
   Warnings keep their colours, and the live displays stay dark like a cockpit screen.
-- **What is new**: after an update the chat shows what changed, once. Settings > Display turns that off or shows it again.
+- **What is new**: after an update the chat shows what changed, once. Settings > Updates turns that off or shows it again.
 
 ## Reactions
 
@@ -1149,7 +1149,7 @@ The last two seat changes appear in **Seat and gameplay events**. Press Review a
 The main pages are in the menu down the left side of the window. In the chat your own words are on lilac cards, Nexus answers on grey ones and the
 traffic controller on green ones; plain lines are notes from the program.
 
-**Settings** has a menu on the left: Character, Voice, Listening, Alerts, Memory, Local AI, Hardware, Display, Commands and Advanced. Type
+**Settings** has a menu on the left: Character, Voice, Listening, Alerts, Memory, Local AI, Hardware, Display, Commands, Advanced and Updates. Type
 in **Find a setting** to search every page at once; it matches titles, labels, switches and buttons. In a narrow window the menu shows icons only and
 the search box is hidden. While Settings is open the readout tiles are folded away and the banner above them stays. **Save settings** saves all pages.
 
