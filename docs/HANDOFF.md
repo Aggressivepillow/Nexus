@@ -9,9 +9,9 @@ This repository is public. Never put names, e-mail addresses, local paths, devic
 
 ## Start here
 
-1. `main` is the only branch that matters. The latest release is **0.9.45** (GitHub Releases); installed copies of
+1. `main` is the only branch that matters. The latest release is **0.9.46** (GitHub Releases); installed copies of
    Nexus offer it by themselves.
-2. Nothing is waiting to be built. The next step is the owner using 0.9.45 and reporting back (see "Ask the owner for").
+2. Nothing is waiting to be built. The next step is the owner using 0.9.46 and reporting back (see "Ask the owner for").
 3. Before building something new, read "Owner decisions" and "Ruled out or on hold".
 
 ## Working with the owner
@@ -27,13 +27,12 @@ This repository is public. Never put names, e-mail addresses, local paths, devic
 
 ## Where things stand
 
-- **Mining and hauling (owner request 2026-12-24: "Add them all"; branch claude/mining-hauling, no version bump).** `rock_break.py`
+- **0.9.46** (2026-12-24, owner request: "Add them all", then released on their yes): mining and hauling (PR #204). `rock_break.py`
   ("can my laser break ...", community rule mass x 0.2 / (1 - resistance), mort13 via IrregularsToolkit, MIT), `/rock` with
   downloaded prices and a rock given in SCU, and `hauling.py` (stop list and suggested order from the log's objective lines).
   The objective wording comes from covalex-relay and starglance (MIT) and has not been seen in the owner's log: ask for a
   `Game.log` from a session with two or three hauling contracts. That the scanner shows a rock's SCU is also unconfirmed.
   Not tried on Windows, by voice or in the game.
-  Player note for the next version: "Ask if your laser can break a rock, value a rock without setting prices, and ask for your hauling stops."
 - **0.9.45** (2026-12-24, owner request): the Long voice check runs for an hour. The fixed list comes first, then
   questions about the names in the saved records (`voice_sweep_names.py`, about 4,800 on 4.10.3 records). Fixes a crash
   on "what is the damage of the <knife>". The typed half was run on real records; the spoken half not at all.
@@ -91,6 +90,7 @@ This repository is public. Never put names, e-mail addresses, local paths, devic
   place names and Nyx answers. Review `event_calendar.USUAL` yearly and `base_plan.STATUS` when CIG ships base building.
 
 ### Ask the owner for
+- A `Game.log` from a session with two or three hauling contracts (checks the stop list)
 - Diagnostics > Long voice check again (an hour since 0.9.45; also tests PR #201), and a `Nexus-performance-<date>.json` after playing
   (also for where the 5 s of an AI-model answer go).
 - Whether voice still works right after an update (the 0.9.42 fix), and whether 0.9.44 moved the program to
@@ -185,5 +185,5 @@ Good to know:
 
 ## Pull request history
 
-Every pull request up to #202 is merged or was closed because its commits arrived another way. `git log --merges` and
+Every pull request up to #204 is merged or was closed because its commits arrived another way. `git log --merges` and
 the GitHub Releases page say which version has what.

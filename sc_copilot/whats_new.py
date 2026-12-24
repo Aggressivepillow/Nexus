@@ -5,6 +5,9 @@ Every release adds its own entry here (tests/test_everyday.py checks that the cu
 from .release import VERSION,version_tuple
 
 NOTES={
+    '0.9.46':('Ask if your laser can break a rock: tell me its mass and resistance from the scan.',
+              'Value a rock without typing in ore prices: give its size in SCU and I use the downloaded sell prices.',
+              'Ask for your hauling stops and I list every pick-up and drop-off in a sensible order.'),
     '0.9.45':('The Long voice check now runs for about an hour: the usual list first, then questions about the ships, places, goods and guns in my records.',
               'Asking the damage of a knife no longer makes me stumble.'),
     '0.9.44':('Ask where to refine an ore and I\'ll name the stations with the best yield.',
