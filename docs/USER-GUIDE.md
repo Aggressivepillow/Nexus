@@ -223,6 +223,9 @@ Tested: phrase parsing, undo mapping, multi-part sending, clarification, recap a
   cargo). Nexus ships no ore prices or densities. Then `/rock 12000 | quantainium 18, agricium 12, inert 70 | 80` uses the
   scanner's mass and composition and your refinery method's yield percent to estimate the refined SCU and aUEC per ore.
   Inert is skipped, ores without a saved value are listed by kg. It is an estimate, not a refinery quote.
+- **Best refinery:** "where should I refine Quantainium?", "best refinery for gold in Stanton", "what is the fastest refining
+  method?". Station yields and method ratings are UEX community figures, saved by knowledge sync at most once a week or at
+  once with `/refinery-yields`; the answer says how old they are.
 - **Scan signatures:** ask "what is a 9510 signature?" or "I'm getting 9510 on the scanner" for the ore and how many rocks,
   and "what's the signature of gold?" for the figures. Community figures for 4.10 and 5.0; check them against your scanner.
 - **Load value:** "what is 30 SCU of RMC worth?" multiplies the best saved UEX sell price. A terminal may not take it all.

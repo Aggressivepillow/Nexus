@@ -78,6 +78,9 @@ for conversation (no paid AI API), and deterministic offline advisors that work 
 - **Mining and refinery:** `/refinery-add ARC-L1 | 2h 15m` starts a refinery job timer that Nexus announces when it is
   done; `/rock mass | ore percent, ... | yield` estimates a rock's value from ore prices and kg per SCU you save with
   `/ore-set`. See the user guide.
+- **Best refinery:** "where should I refine Quantainium?" (add "in Stanton" to narrow it) names the stations with the best
+  yield, and "which refining method is cheapest?" reads UEX's ratings. Fetched with knowledge sync once a week, or with
+  `/refinery-yields`.
 - **Scan signatures:** "what is a 9510 signature?" names the ore and how many rocks; "what's the signature of Quantainium?"
   gives the figures. A fixed table of community figures, not yet checked in the game.
 - **Load value and crew split:** "what is 30 SCU of RMC worth?" uses the best saved UEX sell price; "split 600k four ways

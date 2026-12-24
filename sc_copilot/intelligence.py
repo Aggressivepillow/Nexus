@@ -120,6 +120,9 @@ def route_question(kb, question, profile, speaker=None):
     from .fleet_summary import reply as fleet_reply   # "tell me about my fleet", "what is my fleet missing"
     fleet=fleet_reply(kb,question)
     if fleet is not None:return denied(speaker,'gear') or fleet
+    from .refinery_yields import reply as refinery_reply   # "where should I refine Quantainium"
+    refined=refinery_reply(kb,question)
+    if refined is not None:return denied(speaker,'trade') or refined
     from .scan_ask import reply as scan_reply   # "what is a 9510 signature"
     scanned=scan_reply(question)
     if scanned is not None:return denied(speaker,'trade') or scanned
