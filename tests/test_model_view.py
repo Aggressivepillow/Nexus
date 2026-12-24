@@ -51,11 +51,11 @@ def glb(parts=(('Body', 0.0), ('Guns', 3.0)), *, stride=None, bad_index=False, u
             + struct.pack('<II', len(blob), 0x004E4942) + bytes(blob))
 
 
-def put(folder, ident, kind='ship', name='Test Ship', data=None):
+def put(folder, ident, kind='ship', name='Test Ship', data=None, **more):
     models = Path(folder) / model_view.FOLDER
     models.mkdir(exist_ok=True)
     (models / (ident + '.glb')).write_bytes(data or glb())
-    (models / (ident + '.json')).write_text(json.dumps({'format': model_view.FORMAT, 'kind': kind, 'name': name, 'version': '5.0.0'}))
+    (models / (ident + '.json')).write_text(json.dumps({'format': model_view.FORMAT, 'kind': kind, 'name': name, 'version': '5.0.0', **more}))
 
 
 class ModelFileTests(unittest.TestCase):
@@ -77,6 +77,28 @@ class ModelFileTests(unittest.TestCase):
         self.assertEqual([d['part'] for d in model['draws']], [0, 1])
         self.assertEqual((model['low'], model['high']), ((-1, -1, 0), (4, 1, 0)))
         self.assertEqual(model['triangles'], 4)
+
+    def test_things_fit_by_type_and_size_and_choices_are_kept(self):
+        move = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 10, 0, 0, 1]
+        put(self.temp.name, 'ship', points=[{'name': 'Nose', 'type': 'ship_gun', 'sizes': [2, 3], 'matrix': move, 'fitted': 'gun3'},
+                                            {'name': 'Nose', 'type': 'ship_gun', 'matrix': move}, {'name': 'Bad', 'type': 'x', 'matrix': [1]}])
+        for ident, kind, size in (('gun3', 'ship_gun', 3), ('gun5', 'ship_gun', 5), ('rifle', 'rifle', 1)):
+            put(self.temp.name, ident, 'item', ident, type=kind, size=size, data=glb((('Gun', 0.0),)))
+        found = model_view.listing(self.temp.name)
+        ship, items = found[0], {m['id']: m for m in found if m['kind'] == 'item'}
+        self.assertEqual([p['name'] for p in ship['points']], ['Nose'])
+        self.assertEqual([i for i, m in items.items() if model_view.fits(ship['points'][0], m)], ['gun3'])
+        self.assertEqual(model_view.chosen(ship, {}, items), {'Nose': 'gun3'})
+        model_view.write_choices(self.temp.name, {'ship': {'Nose': ''}})
+        self.assertEqual(model_view.chosen(ship, model_view.read_choices(self.temp.name), items), {'Nose': ''})
+        self.assertEqual(model_view.chosen(ship, {'ship': {'Nose': 'gun5'}}, items), {'Nose': ''})
+
+        base, gun = model_view.load(ship['path']), model_view.load(items['gun3']['path'])
+        both = model_view.compose(base, [(ship['points'][0], 'gun3', gun)])
+        self.assertEqual(both['parts'], ['Body', 'Guns', 'Nose'])
+        self.assertEqual(both['high'][0], 11)
+        self.assertEqual(both['triangles'], base['triangles'] + gun['triangles'])
+        self.assertEqual(model_view.compose(base, [(ship['points'][0], '', None)])['parts'], both['parts'])
 
     def test_damaged_files_are_refused(self):
         for data in (b'', b'nope' * 10, glb()[:200], glb(bad_index=True), glb(uri=True), glb(parts=())):
@@ -122,6 +144,17 @@ class ModelPageTests(unittest.TestCase):
         self.assertEqual([page.parts.item(i).text() for i in range(page.parts.count())], ['Body', 'Guns'])
         page.parts.item(1).setCheckState(__import__('PySide6.QtCore').QtCore.Qt.CheckState.Unchecked)
         self.assertEqual(page.view.hidden_parts, {1})
+
+    def test_picking_for_a_spot_is_remembered(self):
+        put(self.temp.name, 'a', points=[{'name': 'Nose', 'type': 'ship_gun', 'matrix': list(model_view.IDENTITY), 'fitted': None}])
+        put(self.temp.name, 'gun', 'item', 'Test gun', type='ship_gun', data=glb((('Gun', 0.0),)))
+        page = self.page()
+        if page.view.renderer is None:          # no OpenGL here: the lists are only drawn once a model shows
+            return
+        box = page.combos['Nose']
+        self.assertEqual([box.itemText(i) for i in range(box.count())], ['Nothing', 'Test gun'])
+        page.pick('Nose', 'gun')
+        self.assertEqual(self.page().picks, {'Nose': 'gun'})
 
     def test_a_damaged_model_is_named_not_fatal(self):
         put(self.temp.name, 'a', data=b'not a model')

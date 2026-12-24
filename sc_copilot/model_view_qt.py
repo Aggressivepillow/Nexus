@@ -9,12 +9,14 @@ from PySide6.QtGui import (QImage, QMatrix3x3, QMatrix4x4, QOffscreenSurface, QO
                            QVector4D)
 from PySide6.QtOpenGL import (QOpenGLBuffer, QOpenGLFramebufferObject, QOpenGLFramebufferObjectFormat, QOpenGLShader,
                               QOpenGLShaderProgram, QOpenGLTexture)
-from PySide6.QtWidgets import QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QPushButton, QSplitter, QVBoxLayout, QWidget
+from PySide6.QtWidgets import (QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QPushButton,
+                               QScrollArea, QSplitter, QVBoxLayout, QWidget)
 from shiboken6 import VoidPtr
 
 from . import model_view
 from .core import DATA
 from .theme import COLORS
+from .wheel_guard import PageComboBox
 
 FIELD = 35.0            # degrees the camera sees, top to bottom
 MAX_SIDE = 2400         # pixels of the drawn picture
@@ -220,8 +222,9 @@ class ModelView(QWidget):
         self.yaw, self.pitch, self.zoom = 35.0, 15.0, 1.0
         self.again()
 
-    def open(self, model):
-        """Show a parsed model. Returns False, with the reason on screen, where it can't be drawn."""
+    def open(self, model, keep=False):
+        """Show a parsed model; keep=True leaves the camera and switched-off parts (something was attached).
+        Returns False, with the reason on screen, where it can't be drawn."""
         try:
             if self.renderer is None:
                 self.renderer = Renderer()
@@ -229,9 +232,12 @@ class ModelView(QWidget):
         except RuntimeError as exc:
             self.close_model(str(exc))
             return False
-        self.hidden_parts = set()
         self.message = ''
-        self.reset()
+        if keep:
+            self.again()
+        else:
+            self.hidden_parts = set()
+            self.reset()
         return True
 
     def close_model(self, message):
@@ -328,6 +334,8 @@ class ModelPage(QWidget):
         super().__init__()
         self.folder = folder or DATA
         self.found, self.shown, self.looked = [], None, False
+        self.items, self.loaded, self.base, self.picks, self.combos = {}, {}, None, {}, {}
+        self.saved = model_view.read_choices(self.folder)
         column = QVBoxLayout(self)
         column.setContentsMargins(14, 10, 8, 8)
         self.split = QSplitter(Qt.Orientation.Horizontal)
@@ -347,7 +355,15 @@ class ModelPage(QWidget):
         self.parts = QListWidget()
         self.parts.setAccessibleName('Parts of the model')
         self.parts.setWordWrap(True)
-        lines.addWidget(self.parts, 3)
+        lines.addWidget(self.parts, 2)
+        self.attach_title = words('Attached', 'sectionHeading')
+        lines.addWidget(self.attach_title)
+        self.attach = QScrollArea()
+        self.attach.setWidgetResizable(True)
+        self.attach.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        lines.addWidget(self.attach, 4)
+        self.attach_title.hide()
+        self.attach.hide()
         left.setMinimumWidth(170)
         self.split.addWidget(left)
         self.view = ModelView()
@@ -374,7 +390,10 @@ class ModelPage(QWidget):
     def refresh(self):
         self.looked = True
         keep = self.shown['id'] if self.shown else None
-        self.found = model_view.listing(self.folder)
+        everything = model_view.listing(self.folder)
+        self.found = [m for m in everything if m['kind'] != 'item']
+        self.items = {m['id']: m for m in everything if m['kind'] == 'item'}
+        self.loaded = {}
         self.models.blockSignals(True)
         self.models.clear()
         for model in self.found:
@@ -383,6 +402,7 @@ class ModelPage(QWidget):
         self.shown = None
         if not self.found:
             self.parts.clear()
+            self.draw_picks(None)
             self.view.close_model(EMPTY)
             self.about.setText('')
             return
@@ -398,30 +418,106 @@ class ModelPage(QWidget):
         self.parts.blockSignals(True)
         self.parts.clear()
         self.parts.blockSignals(False)
+        self.draw_picks(None)
         self.setCursor(Qt.CursorShape.WaitCursor)
         try:
-            model = model_view.load(entry['path'])
+            self.base = model_view.load(entry['path'])
         except (OSError, ValueError) as exc:
-            self.view.close_model(str(exc) if isinstance(exc, ValueError) else 'That model file could not be read.')
-            self.about.setText('')
+            self.fail(exc)
             return
         finally:
             self.unsetCursor()
         self.shown = entry
-        if not self.view.open(model):
-            self.about.setText('')
+        self.picks = model_view.chosen(entry, self.saved, self.items)
+        if not self.show_model(keep=False):
             return
         self.parts.blockSignals(True)
-        for number, name in enumerate(model['parts']):
+        for number, name in enumerate(self.base['parts']):
             item = QListWidgetItem(name)
             item.setFlags(Qt.ItemFlag.ItemIsEnabled | Qt.ItemFlag.ItemIsUserCheckable)
             item.setData(Qt.ItemDataRole.UserRole, number)
             item.setCheckState(Qt.CheckState.Checked)
             self.parts.addItem(item)
         self.parts.blockSignals(False)
+        self.draw_picks(entry)
+
+    def fail(self, exc):
+        self.view.close_model(str(exc) if isinstance(exc, ValueError) else 'That model file could not be read.')
+        self.about.setText('')
+
+    def item_model(self, ident):
+        """An item's parsed model, read once; None when its file can't be used."""
+        if ident not in self.loaded:
+            try:
+                self.loaded[ident] = model_view.load(self.items[ident]['path'])
+            except (OSError, ValueError):
+                self.loaded[ident] = None
+        return self.loaded[ident]
+
+    def show_model(self, keep):
+        entry = self.shown
+        attached, broken = [], []
+        for point in entry['points']:
+            ident = self.picks.get(point['name'], '')
+            item = self.item_model(ident) if ident else None
+            if ident and item is None:
+                broken.append(self.items[ident]['name'])
+            attached.append((point, ident, item))
+        try:
+            model = model_view.compose(self.base, attached)
+        except ValueError as exc:
+            self.fail(exc)
+            return False
+        if not self.view.open(model, keep):
+            self.about.setText('')
+            return False
         size = ' x '.join(f'{b - a:.1f}' for a, b in zip(model['low'], model['high']))
-        self.about.setText(f"{entry['name']} · {size} m · made from game version {entry['version'] or 'unknown'}. "
-                           'Drag to turn, scroll to zoom.')
+        said = (f"{entry['name']} · {size} m · made from game version {entry['version'] or 'unknown'}. "
+                'Drag to turn, scroll to zoom.')
+        self.about.setText(said + (' Could not read: ' + ', '.join(broken) + '.' if broken else ''))
+        return True
+
+    def draw_picks(self, entry):
+        """One pick list per attach point."""
+        self.combos = {}
+        holder = QWidget()
+        holder.setObjectName('cardBody')
+        holder.setMinimumWidth(1)
+        lines = QVBoxLayout(holder)
+        lines.setContentsMargins(0, 0, 4, 0)
+        lines.setSpacing(3)
+        for point in entry['points'] if entry else ():
+            size = point['sizes']
+            title = point['name'] + ('' if size is None else f' · size {size[0]}' if size[0] == size[1] else f' · size {size[0]} to {size[1]}')
+            lines.addWidget(words(title))
+            box = PageComboBox()
+            box.setAccessibleName(point['name'])
+            box.setMinimumContentsLength(10)
+            box.setSizeAdjustPolicy(box.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
+            box.addItem('Nothing', '')
+            for ident, item in self.items.items():
+                if model_view.fits(point, item):
+                    box.addItem(item['name'], ident)
+            box.setCurrentIndex(max(0, box.findData(self.picks.get(point['name'], ''))))
+            box.activated.connect(lambda at, name=point['name'], box=box: self.pick(name, box.itemData(at)))
+            lines.addWidget(box)
+            self.combos[point['name']] = box
+        lines.addStretch(1)
+        self.attach.setWidget(holder)
+        has = bool(entry and entry['points'])
+        self.attach_title.setVisible(has)
+        self.attach.setVisible(has)
+
+    def pick(self, point, ident):
+        if self.shown is None or self.picks.get(point, '') == ident:
+            return
+        self.picks[point] = ident
+        self.saved.setdefault(self.shown['id'], {})[point] = ident
+        try:
+            model_view.write_choices(self.folder, self.saved)
+        except (OSError, ValueError):
+            pass                                   # the choice still shows; it is only not remembered
+        self.show_model(keep=True)
 
     def switched(self, item):
         self.view.show_part(item.data(Qt.ItemDataRole.UserRole), item.checkState() == Qt.CheckState.Checked)

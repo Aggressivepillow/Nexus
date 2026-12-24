@@ -3,18 +3,26 @@
 Owner request 2026-12-23: ships and outfits in 3D. Nexus never opens the game's data files: the owner's separate add-on converts
 them on their PC and leaves `<id>.glb` (plain glTF 2.0, everything inside the file) and `<id>.json` in DATA/models. Nothing from
 the game is in this repository or the installer. The root's direct children are the parts the page can switch off.
+
+A ship or outfit's note may list `points` (where something can be put on: name, type, sizes, matrix, fitted), and notes of kind
+`item` describe the things that go there (type, size). The player's choices are kept in DATA/model_choices.json.
 """
 import json
 import math
+import os
 import struct
+import tempfile
 from pathlib import Path
 
 FOLDER = 'models'
 FORMAT = 'nexus-model-v1'
-KINDS = ('ship', 'outfit')
+KINDS = ('ship', 'outfit', 'item')
+CHOICES_FILE = 'model_choices.json'
+MAX_NOTE = 64 * 1024
+MAX_POINTS = 100
 MAX_FILE = 200 * 1024 * 1024
 MAX_JSON = 16 * 1024 * 1024
-MAX_MODELS = 500
+MAX_MODELS = 3000
 MAX_NODES = 20000
 MAX_DEPTH = 64
 MAX_DRAWS = 20000
@@ -23,7 +31,7 @@ WIDE = {'SCALAR': 1, 'VEC2': 2, 'VEC3': 3, 'VEC4': 4}
 
 
 def listing(folder):
-    """[{id, name, kind, version, path}] of the converted models in DATA/models, by kind and name. Broken notes are left out."""
+    """[{id, name, kind, version, type, size, points, path}] in DATA/models, by kind and name. Broken notes are left out."""
     found = []
     try:
         notes = sorted((Path(folder) / FOLDER).glob('*.json'))[:MAX_MODELS]
@@ -33,8 +41,8 @@ def listing(folder):
         model = note.with_suffix('.glb')
         try:
             with note.open('rb') as f:
-                raw = f.read(4097)
-            data = json.loads(raw.decode('utf-8')) if len(raw) <= 4096 else None
+                raw = f.read(MAX_NOTE + 1)
+            data = json.loads(raw.decode('utf-8')) if len(raw) <= MAX_NOTE else None
             if not model.is_file():
                 continue
         except (OSError, ValueError, RecursionError):
@@ -43,8 +51,108 @@ def listing(folder):
                 or not isinstance(data.get('name'), str) or not data['name'].strip():
             continue
         found.append({'id': note.stem, 'name': data['name'].strip()[:120], 'kind': data['kind'],
-                      'version': str(data.get('version') or '')[:80], 'path': model})
+                      'version': str(data.get('version') or '')[:80], 'type': str(data.get('type') or '')[:40],
+                      'size': data['size'] if type(data.get('size')) is int else None,
+                      'points': points(data.get('points')), 'path': model})
     return sorted(found, key=lambda m: (KINDS.index(m['kind']), m['name'].casefold()))
+
+
+# ---- what goes where ----------------------------------------------------------------------------------------------------
+
+def points(value):
+    """The usable attach points of a note; a broken one is left out."""
+    out, names = [], set()
+    for point in value[:MAX_POINTS] if isinstance(value, list) else ():
+        if not isinstance(point, dict) or not isinstance(point.get('name'), str) or not isinstance(point.get('type'), str):
+            continue
+        name = point['name'].strip()[:60]
+        try:
+            matrix = tuple(numbers(point.get('matrix'), 16))
+        except ValueError:
+            continue
+        if not name or name in names:
+            continue
+        sizes = point.get('sizes')
+        sizes = tuple(sizes) if isinstance(sizes, list) and len(sizes) == 2 and all(type(s) is int for s in sizes) else None
+        fitted = point.get('fitted')
+        names.add(name)
+        out.append({'name': name, 'type': point['type'][:40], 'sizes': sizes, 'matrix': matrix,
+                    'fitted': fitted if isinstance(fitted, str) else None})
+    return out
+
+
+def fits(point, item):
+    if item['kind'] != 'item' or item['type'] != point['type']:
+        return False
+    return point['sizes'] is None or item['size'] is None or point['sizes'][0] <= item['size'] <= point['sizes'][1]
+
+
+def chosen(entry, saved, items):
+    """{point name: item id or ''} for one ship or outfit: the player's choice, else what the model came with."""
+    mine = saved.get(entry['id'], {})
+    out = {}
+    for point in entry['points']:
+        ident = mine.get(point['name'], point['fitted'] or '')
+        out[point['name']] = ident if ident in items and fits(point, items[ident]) else ''
+    return out
+
+
+def read_choices(folder):
+    """{model id: {point name: item id}}. A missing or damaged file gives an empty one."""
+    try:
+        with (Path(folder) / CHOICES_FILE).open('rb') as f:
+            raw = f.read(1024 * 1024 + 1)
+        data = json.loads(raw.decode('utf-8')) if len(raw) <= 1024 * 1024 else None
+    except (OSError, ValueError, RecursionError):
+        return {}
+    if not isinstance(data, dict):
+        return {}
+    return {k: {p: i for p, i in v.items() if isinstance(i, str)} for k, v in data.items() if isinstance(v, dict)}
+
+
+def write_choices(folder, data):
+    folder = Path(folder)
+    folder.mkdir(parents=True, exist_ok=True)
+    handle, temp = tempfile.mkstemp(dir=folder, suffix='.part')
+    try:
+        with os.fdopen(handle, 'w', encoding='utf-8') as f:
+            json.dump(data, f, ensure_ascii=False)
+        os.replace(temp, folder / CHOICES_FILE)
+    finally:
+        Path(temp).unlink(missing_ok=True)
+
+
+def compose(base, attached):
+    """The base model with items on it. attached: [(point, item id, item model or None)], one per point, in point order;
+    each point is a part after the base's own, so part numbers stay the same whatever is picked."""
+    out = {**base, 'parts': list(base['parts']), 'draws': list(base['draws']), 'meshes': dict(base['meshes']),
+           'images': dict(base['images'])}
+    low, high = list(base['low']), list(base['high'])
+    for point, ident, item in attached:
+        part = len(out['parts'])
+        out['parts'].append(point['name'])
+        if item is None:
+            continue
+        out['meshes'].update({(ident, key): shape for key, shape in item['meshes'].items()})
+        out['images'].update({(ident, key): picture for key, picture in item['images'].items()})
+        for draw in item['draws']:
+            place = multiply(point['matrix'], draw['matrix'])
+            out['draws'].append({**draw, 'part': part, 'matrix': place, 'mesh': (ident, draw['mesh']),
+                                 'textures': {k: (ident, v) for k, v in draw['textures'].items()}})
+            stretch(low, high, place, item['meshes'][draw['mesh']]['box'])
+        if len(out['draws']) > MAX_DRAWS:
+            raise ValueError('That is more than the viewer can show at once.')
+        out['triangles'] += item['triangles']
+    out['low'], out['high'] = tuple(low), tuple(high)
+    return out
+
+
+def stretch(low, high, place, box):
+    a, b = box
+    for corner in ((x, y, z) for x in (a[0], b[0]) for y in (a[1], b[1]) for z in (a[2], b[2])):
+        point = apply(place, corner)
+        for i in range(3):
+            low[i], high[i] = min(low[i], point[i]), max(high[i], point[i])
 
 
 # ---- the .glb file ------------------------------------------------------------------------------------------------------
@@ -218,11 +326,7 @@ def parse(data):
                 if len(draws) > MAX_DRAWS:
                     raise ValueError('The model has too many parts.')
                 triangles += shape['indices'][3] // 3
-                a, b = shape['box']
-                for corner in ((x, y, z) for x in (a[0], b[0]) for y in (a[1], b[1]) for z in (a[2], b[2])):
-                    point = apply(place, corner)
-                    for i in range(3):
-                        low[i], high[i] = min(low[i], point[i]), max(high[i], point[i])
+                stretch(low, high, place, shape['box'])
         for child in node.get('children', []):
             walk(child, place, part, depth + 1)
 
