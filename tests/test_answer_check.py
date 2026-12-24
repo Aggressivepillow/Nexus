@@ -206,6 +206,12 @@ class ReplyTests(Base):
         for name,reply in (('lore-uee','The UEE grew out of the United Planets of Earth and is led by an elected Imperator.'),('send-money','Open the Wallet app in your mobiGlas and send the credits.'),
                            ('emp',"An EMP knocks out parts of nearby ships once their shields are down."),('to-pyro','Quantum travel to Pyro Gateway, then fly into the jump point.')):
             with self.subTest(right=name):self.assertEqual(self.grade(name,reply,prompt=reply)['problems'],[])
+    def test_tier_one_bed_does_not_set_a_whole_system_respawn(self):
+        """qwen2.5:14b on 0.9.36 (2026-12-24) said this and passed."""
+        reply='A tier 1 med bed heals all injuries and sets your regeneration point to the entire system.'
+        row=self.grade('beds',reply,prompt=reply);self.assertEqual(row['status'],ac.BAD);self.assertIn('one bed or hospital',' '.join(row['problems']))
+        reply='A tier 1 bed heals all injuries. Set it as your regeneration point and it brings you back if you die within 750 million km.'
+        self.assertEqual(self.grade('beds',reply,prompt=reply)['problems'],[])
     def test_the_first_note_or_article_is_never_cut_short(self):
         """At the smallest context records are shortened to 440 characters; the end of a how-to note was lost and made up."""
         from sc_copilot.field_notes import NOTES
