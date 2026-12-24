@@ -3874,7 +3874,7 @@ class Window(QWidget):
         from .voice_endpoint import Endpointer
         self.open_capture=True;self.recorder.endpointer=Endpointer(silence_ms=silence_ms(self.endpoint_value()),no_speech_ms=waiting_ms(self.everyday.longest.value()*1000),floor=self.open_floor,sensitivity=self.everyday.sensitivity.value());self.endpoint_timer.start()
         note,at=self.voice_note
-        self.voice_status.setText('Listening (no wake word needed). '+(note if note and time.monotonic()-at<60 else ''))
+        self.voice_status.setText('Listening. '+(note if note and time.monotonic()-at<60 else ''))
     def open_listening_only(self):
         """Always-listening capture that has not heard anyone speak yet, so it may be paused for speech or another job."""
         endpointer=self.recorder.endpointer
