@@ -5,7 +5,8 @@ conversations. [`CLAUDE.md`](../CLAUDE.md) holds the rules; this file holds the 
 
 ## Where things stand
 
-- **0.9.37** has PRs #177 (3D view page) and #179 (tier 1 med bed answer). Not tried on Windows or with the converted models.
+- **0.9.38** has PRs #180 (installed folders renamed to Nexus; the Windows upgrade from 0.9.36 passed in CI) and #181 (banner jumping, CrimeStat). Not tried on the owner's PC.
+- **0.9.37** (PR #178, published 2026-12-24 05:37 UTC) has PRs #177 (3D view page) and #179 (tier 1 med bed answer). Not tried on Windows or with the converted models.
 - **3D view (owner request 2026-12-23, branch claude/model-viewer).** New tab showing ships and outfits the owner's add-on converted on their PC (`DATA/models/<id>.glb` + `<id>.json`, format `nexus-model-v1`; root nodes are the parts with switches; a note's `points` and notes of kind `item` give pick lists for what goes where, saved in `DATA/model_choices.json`). Looked at in Linux on a virtual screen with made-up test models only; not yet with the converted models or on Windows. The conversion scripts are on branch `3d-models` of the private nexus-RDR repository, run by hand on the owner's PC; a button in Nexus that runs them is not built. CIG's licence bars reading the files; the owner was told and chose to test, then to go on.
   Player note for the next version: "There's a new 3D view page. It shows the ships and outfits your add-on has converted, and you can turn them, switch parts off and pick what goes on each spot."
 - **0.9.36** (PR #176, published 2026-12-24 05:00 UTC) has PRs #164 (two card columns), #166 (safer saved files, pinned build), #167 (voice commands and status), #168 (lighter and quicker), #169 (answers with 5.0 stats), #170 (Outfit page), #171 (warning voice and speech), #172 (knowledge progress, weekly updates), #173 (performance record), #174 (start-up nudging) and #175 (ship remarks). Not tried on Windows by hand or in the game.
@@ -800,3 +801,6 @@ with `GGML_VK_VISIBLE_DEVICES`. Settings > Hardware has the "AI on its own GPU" 
 | 176 | 0.9.36 release |
 | 177 | 3D view page for converted ships and outfits |
 | 179 | Tier 1 med bed answer corrected |
+| 178 | 0.9.37 release |
+| 180 | Installed folders renamed to Nexus |
+| 181 | Banner stops jumping; CrimeStat on every tab |

@@ -5,6 +5,8 @@ Every release adds its own entry here (tests/test_everyday.py checks that the cu
 from .release import VERSION,version_tuple
 
 NOTES={
+    '0.9.38':('The folders are now called Nexus. Your settings, records and voices were kept.',
+              'The screen no longer jumps while I wait for the game, and your CrimeStat is at the top of every page.'),
     '0.9.37':('There\'s a new 3D view page. It shows the ships and outfits your add-on has converted, and you can turn them, switch parts off and pick what goes on each spot.',
               'Medical beds: a tier 1 bed sets your regeneration point to that one bed or hospital, not a whole system.'),
     '0.9.36':('Board a ship and I\'ll tell you a little about it, from my records. Switch it off under Settings > Star Citizen.',
