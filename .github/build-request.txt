@@ -323,3 +323,4 @@ Version 0.9.0 (PRs 35-64): About / self-test report shows 0.9.0; run the guided 
 0.9.37: Open the 3D view page. With converted models in place, turn one and switch a part off.
 0.9.38: Update from inside Nexus. Saved settings, records and voices are still there, and the data folder is now called Nexus.
 0.9.39: Ask "what just happened" after taking damage, ask how many can crew a named ship, and open each tab to check it fills the window.
+0.9.40: Ask what a med bed does and what logging out in a bed does, then run Diagnostics > Check answers.

@@ -1,6 +1,6 @@
 import unittest
 
-from sc_copilot.field_notes import NOTES, picks
+from sc_copilot.field_notes import NOTES, picks, said
 from sc_copilot.item_value import parse
 
 
@@ -54,6 +54,21 @@ class BeginnerNotes(unittest.TestCase):
         self.assertIsNone(parse('how do i buy a ship'))
         self.assertIsNone(parse('where can i sell my gems'))
         self.assertEqual(parse('how much does the gladius cost')[1], 'gladius')
+
+    def test_plain_bed_questions_are_answered_without_the_model(self):
+        for question, reach in (('what is a T1 med bed', '750 million km'), ('What does a tier 3 med bed do?', '50 km'), ("what's a tier 2 medical bed", '8,000 km')):
+            with self.subTest(question=question):
+                self.assertIn(reach, said(question))
+                self.assertIn('does not move your regeneration point', said(question))
+        self.assertIn('come back in that bed', said('how do I log out safely'))
+        self.assertIn('come back in that bed', said('what does bed logging do'))
+        self.assertIn('set it yourself', said('how do I set my respawn point'))
+
+    def test_longer_bed_questions_still_reach_their_own_advisor(self):
+        for question in ('where is the nearest med bed', 'how do I revive someone with a med bed', 'does the cutlass red have a med bed',
+                         'how do I log out of the mobiGlas app', 'what is a medpen'):
+            with self.subTest(question=question):
+                self.assertIsNone(said(question))
 
 
 if __name__ == '__main__':

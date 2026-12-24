@@ -5,7 +5,8 @@ conversations. [`CLAUDE.md`](../CLAUDE.md) holds the rules; this file holds the 
 
 ## Where things stand
 
-- **0.9.39** has PRs #186 (everyday ship questions from the records), #187 (tabs fill the window, Text panel button) and #188 (black box for recent ship damage). Not tried on the owner's PC or in a fight.
+- **0.9.40** has PR #190 (med bed and bed logout answers) and clearer output from the folder-rename CI check. The 0.9.39 build failed that check once for an unknown reason and passed on a re-run.
+- **0.9.39** (PR #189, published 2026-12-24 11:35 UTC) has PRs #186 (everyday ship questions from the records), #187 (tabs fill the window, Text panel button) and #188 (black box for recent ship damage). Not tried on the owner's PC or in a fight.
 - **Tabs fill the window, text panel at the side (owner request 2026-12-23, branch claude/full-width-tabs).** New "Text panel" button (`side_text_qt.py`), off at first: chat and results log show only when wanted; card pages use up to four columns. Seen only offscreen on Linux at 3440 and 1280.
   Player note for the next version: "Each tab now fills the window. Press Text panel to see the chat and results at the side; with it off, the question box stays at the bottom."
 - **0.9.38** (PR #182, published 2026-12-24 09:05 UTC) has PRs #180 (installed folders renamed to Nexus; the Windows upgrade from 0.9.36 passed in CI) #181 (banner jumping, CrimeStat; two Windows-only failures fixed in the release: a slow refusal no longer reads as connected, and CrimeStat is drawn smaller) #183 (injuries by body part, read from the game log) and #184 (3D view as a character panel; tried with made-up models only), plus #185 (beginner how-to notes and four answer fixes). Not tried on the owner's PC.
@@ -465,8 +466,11 @@ with `GGML_VK_VISIBLE_DEVICES`. Settings > Hardware has the "AI on its own GPU" 
     misread the lists (the Blade "most durable" with the least hull, "cheaper" without saying in which money), missed that a med bed has to be set
     as your regeneration point, said interdiction stops leaving a system, and the send-money note named an old app (MO.Trader; it is the Wallet app now,
     starcitizen.tools/MobiGlas). Since branch claude/answer-check-4, short ship picks ("best fighter", "good starter ship for cargo") are written from the
-    records by `ship_pick.reply` without the model; longer ones still go to it. So Check answers now asks the model 26 questions. When an answer is wrong in play, add a
-    `Case` first. New sources in `core.answer`: `ship_facts` (named ship), `part_pick` (best part, no model), `field_notes`
+    records by `ship_pick.reply` without the model; longer ones still go to it. When an answer is wrong in play, add a
+    `Case` first. **The owner ran it on 0.9.39** (2026-12-24): all passed, but the model
+    said that a med bed, and a bed logout, set your respawn point. Since branch claude/answer-check-5 plain med bed and bed logout questions are
+    answered from the note without the model (`field_notes.said`), and the landing and money notes are reworded (the model had left out the landing
+    gear; both asked again with qwen2.5:14b on a CPU). New sources in `core.answer`: `ship_facts` (named ship), `part_pick` (best part, no model), `field_notes`
     (how-to notes from guides up to 4.10, recheck after patches), `evidence.trim` (drops unrelated hits). Shops
     ("where can I buy armor?", `shop_ask.py`) and organizations (`org_ask.py`) were added 2026-12-22, also without the model.
     2026-12-23 (branch claude/answer-check-2): 26 more questions, 76 in all, all right on the real 4.10.3 records without a model. New answers from the records:
@@ -827,3 +831,5 @@ with `GGML_VK_VISIBLE_DEVICES`. Settings > Hardware has the "AI on its own GPU" 
 | 186 | Everyday ship questions from the records |
 | 187 | Tabs fill the window; Text panel button |
 | 188 | Black box for recent ship damage |
+| 189 | 0.9.39 release |
+| 190 | Med bed and bed logout answers |

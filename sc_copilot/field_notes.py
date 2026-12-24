@@ -32,7 +32,7 @@ NOTES=(
  ('Hydrogen and quantum fuel',r'\b(?:hydrogen|quantum|types? of|two) (?:and (?:hydrogen|quantum) )?fuels?\b|\bfuel types?\b',
   'Ships carry two fuels. Hydrogen feeds the normal engines and thrusters. Quantum fuel feeds the quantum drive and is only spent on quantum travel. A station that refuels ships fills both.',MODES),
  ('Taking off and landing',r'\bland(?:ing)?\b(?! (?:zones?|gear))|\btake ?off\b|\bleave (?:the |my )?hangar\b',
-  'To land at a station or city: get within about 5 to 7 km, call Landing Services from the communications screen or the mobiGlas, and wait for a hangar or pad. Follow the marker to the one you were given, slow down, lower the landing gear and set down gently, then wait for the landing confirmation before you power off. To take off, ask for departure the same way, wait until the hangar doors are open, lift gently and raise the gear once you are clear.',LAND),
+  'To land at a station or city: get within about 5 to 7 km, call Landing Services from the communications screen or the mobiGlas, and wait for a hangar or pad. Follow the marker to the one you were given and slow down. Lower the landing gear before you touch down, set down gently, then wait for the landing confirmation before you power off. To take off, ask for departure the same way, wait until the hangar doors are open, lift gently and raise the gear once you are clear.',LAND),
  ('Jump points and other systems',r'\bjump (?:point|gate|tunnel|drive)s?\b|\b(?:get|go|travel|fly) (?:from [\w ]{3,20} )?to (?:the )?(?:pyro|stanton|nyx)\b|\b(?:what|which) (?:star )?systems\b',
   'Stanton, Pyro and Nyx are joined by jump points. Each gateway station is named after the system it leads to: from Stanton, quantum travel to Pyro Gateway to get to Pyro, or to Nyx Gateway to get to Nyx. Ask traffic control there for clearance, then fly into the jump point in NAV mode and steer through the tunnel. The ship needs a jump drive and enough quantum fuel. Clearance is refused at CrimeStat 3 or higher.',JUMP),
  ('Getting and claiming your ship',r'\b(?:claim|retrieve|spawn|call|get|expedite)\b(?: \w+){0,2} (?:ships?|vehicles?|claims?)\b(?!.*\b(?:long|salvage)\b)|\bship insurance\b|\binsurance work',
@@ -120,7 +120,7 @@ NOTES=(
  ('aUEC',r'\ba?uec\b(?!.*\b(?:cost|price|worth|much|have|balance)\b)|\bcurrency\b',
   'aUEC (Alpha United Earth Credits) is the money you earn from contracts, trading, mining and salvage, and spend on ships, gear, fuel and repairs. "Alpha" means it can be reset while development goes on.',CARGO),
  ('Making money as a beginner',r'\b(?:make|earn|making|earning) (?:some |more |fast |quick |good |easy )*(?:money|auec|uec|credits|cash)\b|\bmoney fast\b',
-  'Good first money: hauling and delivery contracts from the mobiGlas, since they need little gear and none of your own cash. Hand mining with a multi-tool and an OreBit attachment, or scraping wrecks with a Cambio-Lite attachment, also start cheap. Trading pays by how much cargo money you can put at risk, so it comes later.',CARGO),
+  'Good first money: hauling and delivery contracts from the mobiGlas, since they need little gear and none of your own cash. Hand mining with a multi-tool and an OreBit attachment, or scraping wrecks with a Cambio-Lite attachment, also start cheap. Trading needs your own money to buy the cargo first, and you can lose it, so leave that until you have money to spare.',CARGO),
 )
 COMPILED=tuple((title,re.compile(pattern,re.I),text,source,(seen or [VERSION])[0]) for title,pattern,text,source,*seen in NOTES)
 ASKING=re.compile(r'\b'+HOW+r'\b',re.I)
@@ -140,6 +140,27 @@ def picks(question,limit=2):
     if money[1].search(q) or not ASKING.search(q) or OTHER.search(asked):
         return [('field_notes',money[0],money[2],money[3],money[4])] if money[1].search(q) else []
     return [('field_notes',title,text,source,version) for title,pattern,text,source,version in COMPILED if pattern.search(q)][:limit]
+
+
+# The model twice said that healing or logging out in a bed moves the respawn point, so these plain questions are answered as written.
+TIERS={'1':('all injuries, severe ones included','750 million km'),'2':('minor and moderate injuries','8,000 km'),'3':('minor injuries','50 km')}
+BEDS_ASKED=re.compile(r"(?:what(?: is|'s| does)|what do) (?:(?:a|an|the) )?(?:(?:tier ?|t)(?P<tier>[123]) )?med(?:ical)? ?beds?(?: do)?"
+                      r"|how (?:do|can) i (?:set|change) my (?:respawn|regeneration|regen|spawn) (?:point|location)",re.I)
+LOGOUT_ASKED=re.compile(r"how (?:do|can) i (?:log ?(?:out|off)(?: safely| in (?:a |my )?(?:ship )?bed)?|bed ?log)|what (?:does|is) bed ?log(?:ging)?(?: do)?",re.I)
+
+
+def said(question):
+    """The whole answer to a plain question about med beds or logging out, else None. Pure."""
+    if not isinstance(question,str) or len(question)>120:return None
+    q=question.replace('\u2019',"'").strip().rstrip('?.! ')
+    notes={title:text for title,_,text,_,_ in COMPILED}
+    if LOGOUT_ASKED.fullmatch(q):return notes['Logging out in a ship bed']
+    asked=BEDS_ASKED.fullmatch(q)
+    if not asked:return None
+    if not asked['tier']:return notes['Medical beds and respawning']
+    heals,reach=TIERS[asked['tier']]
+    return (f"A tier {asked['tier']} med bed heals {heals}. Being healed there does not move your regeneration point: you set that yourself at the bed's medical screen. "
+            f"If you set it on a ship's tier {asked['tier']} bed, it brings you back when you die within about {reach} of that bed, as long as the bed still exists and has MedGel left.")
 
 
 RULE='Evidence selection: Nexus field notes, summarised from published guides that cover Alpha 5.0 and earlier. Answer from the note in plain words for a beginner, in at most a few steps.'
