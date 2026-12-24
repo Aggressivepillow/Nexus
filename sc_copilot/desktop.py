@@ -6,7 +6,7 @@ import threading
 import sqlite3
 from PySide6.QtCore import QRect,QObject, QThread, Signal, Slot, QTimer, QProcess, Qt, QSettings, QUrl
 from PySide6.QtGui import QShortcut, QKeySequence, QTextCursor, QDesktopServices
-from PySide6.QtWidgets import (QApplication,QWidget,QVBoxLayout,QHBoxLayout,QBoxLayout,QGridLayout,QPlainTextEdit,QLineEdit,QPushButton,QLabel,QFileDialog,QInputDialog,QTabWidget,QComboBox,QSpinBox,QFormLayout,QSystemTrayIcon,QMenu,QStyle,QMessageBox,QScrollArea,QTableWidget,QTableWidgetItem,QHeaderView,QSplitter,QSizePolicy,QProgressBar,QGroupBox)
+from PySide6.QtWidgets import (QApplication,QWidget,QVBoxLayout,QHBoxLayout,QBoxLayout,QGridLayout,QPlainTextEdit,QLineEdit,QPushButton,QLabel,QFileDialog,QInputDialog,QTabWidget,QComboBox,QSpinBox,QFormLayout,QSystemTrayIcon,QMenu,QMessageBox,QScrollArea,QTableWidget,QTableWidgetItem,QHeaderView,QSplitter,QSizePolicy,QProgressBar,QGroupBox)
 from .wheel_guard import PageComboBox, PageIntegerSpinBox, ClickTabWidget
 from .core import DATA, Knowledge, Ollama, answer, NoRedirect
 from .intelligence import preferences, clear_preferences, PERSONAS, ai_own_gpu
@@ -21,6 +21,7 @@ from .delta import manifest, apply_delta
 from .advanced import journal_event
 from .release import VERSION, diagnostic_report, import_verified_snapshot
 from . import icons_rc   # noqa: F401  registers the pictures the stylesheet uses
+from . import app_icon
 import json
 import importlib.util
 import urllib.request
@@ -97,6 +98,7 @@ class Window(QWidget):
         self.shutdown_timer=QTimer(self);self.shutdown_timer.setSingleShot(True);self.shutdown_timer.timeout.connect(self.close)
         self.foreground_callback=None
         self.setWindowTitle('Nexus | '+VERSION+' preview')
+        QApplication.setWindowIcon(app_icon.icon())   # every window and dialog, the taskbar and the tray
         self.resize(980,720)
         self.kb = Knowledge(DATA/'knowledge.sqlite')
         self.watcher = None
@@ -1024,13 +1026,15 @@ class Window(QWidget):
         button(tl,'Stop and score recording',self.finish_voice_training,False)
         button(tl,'Cancel training recording',self.cancel_voice_training,False)
         self.training_result=BoundedOutput();self.training_result.setReadOnly(True);tl.addWidget(self.training_result)
+        from .loadout_board_qt import LoadoutPage
+        self.loadout_page=LoadoutPage(self);tabs.insertTab(5,self.loadout_page,'Loadout')
         self.tabs=tabs;self.wide=None   # None until everything that arrange() moves is there
         tabs.currentChanged.connect(lambda _:self.fold_glance());self.settings_tab=settings_tab
         from .settings_qt import Rail
         self.rail=Rail(tabs,self.brand_box);frame.insertWidget(0,self.rail)
         self.tray=None
         if QSystemTrayIcon.isSystemTrayAvailable():
-            self.tray=QSystemTrayIcon(self.style().standardIcon(QStyle.StandardPixmap.SP_ComputerIcon),self)
+            self.tray=QSystemTrayIcon(app_icon.icon(),self);self.tray.setToolTip('Nexus')
             menu=QMenu(self); self.tray_menu=menu; show=menu.addAction('Show co-pilot'); show.triggered.connect(self.showNormal)
             hide=menu.addAction('Hide to tray'); hide.triggered.connect(self.hide_to_tray)
             wake_voice=menu.addAction('Arm background wake conversation (10 min)');wake_voice.triggered.connect(self.start_background_conversation)

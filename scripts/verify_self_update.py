@@ -50,7 +50,7 @@ def main():
         hold=work/'hold';hold.write_text('');os.environ['SC_COPILOT_SMOKE_HOLD']=str(hold)
         nexus=subprocess.Popen([str(exe)]);time.sleep(1);need(nexus.poll() is None,'Nexus should still be running')
         setup=update(data,found,target);time.sleep(10)
-        need(nexus.poll() is None,'the held Nexus ended on its own');need(setup.poll() is None and old.read_text()=='old version','the installer did not wait for Nexus')
+        need(nexus.poll() is None,f'the held Nexus ended on its own (exit code {nexus.poll()})');need(setup.poll() is None and old.read_text()=='old version','the installer did not wait for Nexus')
         hold.unlink();del os.environ['SC_COPILOT_SMOKE_HOLD']
         need(nexus.wait(90)==0,'Nexus was not left to end by itself');again=False;deadline=time.time()+300
         while time.time()<deadline and not again:

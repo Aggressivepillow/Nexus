@@ -56,18 +56,19 @@ class StatsFile(unittest.TestCase):
         from sc_copilot.ship_catalog import ships
         load(self.kb,self.file([gun(NEW,20)],[NEW_SHIP]))
         self.assertEqual(named(self.kb,'ships','Testbird')['version'],NEW)
+        from sc_copilot.gameplay import ship_summary
+        self.assertIn('Hull HP: 5000 (from version 4.0.0)',ship_summary(named(self.kb,'ships','Testbird')))
         self.assertEqual(named(self.kb,'items_WeaponGun','Test Repeater')['version'],NEW)
         self.assertEqual([r['version'] for r in records(self.kb,'items_WeaponGun')],[NEW])
         self.assertEqual([r['version'] for r in ships(self.kb)],[NEW])
         self.assertIn('Testbird',names(self.kb)[0])
 
     def test_answers_after_loading_keep_the_older_hull(self):
-        from sc_copilot.gameplay import named,ship_summary
+        from sc_copilot.gameplay import named
         from sc_copilot.ship_catalog import live_line
         from sc_copilot.ship_pick import figure
         load(self.kb,self.file([gun(NEW,20)],[NEW_SHIP]))
         row=named(self.kb,'ships','Testbird')
-        self.assertIn('Hull HP (figure from 4.0.0): 5000',ship_summary(row))
         self.assertIn('hull about 2,500 of 5,000 HP',live_line(self.kb,{'ship_class':'TEST_Bird','hull_pct':50}))
         self.assertIn('6,200 hull and shields (hull figure from 4.0.0)',figure(row,'fight'))
 
