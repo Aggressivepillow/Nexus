@@ -5,6 +5,8 @@ Every release adds its own entry here (tests/test_everyday.py checks that the cu
 from .release import VERSION,version_tuple
 
 NOTES={
+    '0.9.45':('The Long voice check now runs for about an hour: the usual list first, then questions about the ships, places, goods and guns in my records.',
+              'Asking the damage of a knife no longer makes me stumble.'),
     '0.9.44':('Ask where to refine an ore and I\'ll name the stations with the best yield.',
               'I now understand the words I misheard in your long voice check, like Gladius, Cutlass, Carrack and "launch chaff".',
               'Updating from inside me now moves my program to the folder called Nexus.'),

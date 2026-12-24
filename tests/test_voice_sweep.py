@@ -1,3 +1,4 @@
+import json
 import tempfile
 import unittest
 import wave
@@ -8,6 +9,7 @@ from unittest.mock import patch
 
 from sc_copilot import answer_check as ac
 from sc_copilot import voice_sweep as sweep
+from sc_copilot import voice_sweep_names as names
 from sc_copilot.action_intent import match
 from sc_copilot.core import Knowledge
 
@@ -55,6 +57,41 @@ class SweepTests(unittest.TestCase):
         results = sweep.check(self.path, hear=hear, cancel=cancel, sentences=[('action v_lights', 'L', 'lights'), ('stop', 'S', 'be quiet'), ('stop', 'S', 'shut up')])
         self.assertEqual([r['status'] for r in results], [ac.BAD, ac.GOOD])
         self.assertIn('OSError', results[0]['problems'][0])
+
+    def test_questions_about_saved_names_follow_the_list_until_the_time_is_up(self):
+        records = self.folder / 'r.json'
+        records.write_text(json.dumps({'ships': [{'name': n, 'version': '4.10.3-LIVE.1'} for n in ('MISC Prospector', 'Aurora Mk II', 'Ares Star Fighter Ion Wikelo Sneak Special')]}))
+        kb = Knowledge(self.path)
+        kb.ingest(records)
+        self.assertEqual(sorted(names.records(kb)['ship']), ['Aurora', 'Prospector'])
+        extra = names.extra(kb, 1)
+        self.assertEqual(len(extra), len({e[2] for e in extra}))
+        self.assertNotEqual([e[2] for e in extra], [e[2] for e in names.extra(kb, 2)])
+        ticks = iter(range(0, 10000, 10))
+        kept = []
+        results = sweep.check(self.path, sentences=[('stop', 'S', 'be quiet')], extras=True, seconds=200, keep=lambda out: kept.append(len(out)), clock=lambda: next(ticks))
+        self.assertEqual([r['extra'] for r in results[:2]], [False, True])
+        self.assertLess(len(results), len(extra) + 1)
+        self.assertIn('Questions about saved names', sweep.summary(results))
+
+    def test_another_name_heard_with_another_answer_is_a_fault(self):
+        item = ('answer', 'Ship names', 'how much is a Gladius', 'Gladius')
+        with patch.object(sweep, 'follow', lambda kb, text, actions, provider: ('answer', text)):
+            results = sweep.check(self.path, hear=lambda s: 'how much is a Gladiator', sentences=[item])
+        self.assertIn('Heard another name', results[0]['problems'][0])
+
+    def test_a_long_list_of_faults_is_cut_on_screen(self):
+        rows = [{'question': f'q{i}', 'status': ac.BAD, 'problems': ['x']} for i in range(sweep.SHOWN + 5)]
+        self.assertIn('and 5 more', sweep.summary(rows))
+
+    def test_the_hour_long_run_saves_one_report_and_drops_the_unfinished_one(self):
+        from sc_copilot.answer_check_qt import work_long
+        said = []
+        with patch.object(sweep, 'LIST', 'stop|Stop\n' + '\n'.join(f'be quiet {i}' for i in range(101))), patch.object(sweep, 'SECONDS', 600):
+            text = work_long(self.path, '', self.folder, said.append, Event(), desktop=self.folder)
+        self.assertIn('Report saved', text)
+        self.assertEqual([p.name for p in (self.folder / 'reports').iterdir() if 'unfinished' in p.name], [])
+        self.assertTrue(any('minutes left' in line for line in said))
 
     def test_speech_is_read_from_the_file_windows_writes(self):
         def run(command, input, **options):
