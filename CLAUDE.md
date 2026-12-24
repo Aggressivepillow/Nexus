@@ -42,6 +42,8 @@ Decision (2026-12-20): a request runs at once, with no second confirmation, exce
 | `sc_copilot/gameplay.py` | Core `/ship`, `/loadout`, `/rank`, `/trade`, `/hangar`, `/inventory` ... commands. |
 | `sc_copilot/planner_catalog.py` | Discovery catalog for the Planner tab (title, verb, example, category, effect). |
 | `sc_copilot/self_test.py` | Diagnostics > Run self-test: checks with pass/warn/fail/skip and timings, play-test auto-fill (`PLAYTEST` map), scrubbed report. Qt glue in `self_test_qt.py` (own worker, not `run_job`). |
+| `sc_copilot/body_ask.py` | Questions about the player's own health, injuries, food, water and air (`Window.ship_question`). Injuries come only from the game log (`ReactionFeed.hurts`). |
+| `sc_copilot/ship_commands.py` | Countermeasures, scan mode, power on/off, pips and flight ready wordings to the game's own action ids, called by `action_intent.match`. |
 | `sc_copilot/ship_state.py` | "Is my gear up?", "are my doors locked?": parses and answers ship-state questions from telemetry (`Window.ship_question`, before every action matcher). `asks()` also makes `action_intent` and `game_actions` refuse them. |
 | `sc_copilot/answer_check.py` | Diagnostics > Check answers: `CASES` with known good answers; part 1 needs no model (also in CI), part 2 grades the player's model. Add a `Case` when an answer was wrong. |
 | `sc_copilot/understand.py` | New wordings and follow-ups: `follow_up` puts the new ship, place or size into the last question (no model); `resolve` lets the model name one read-only entry of `USES`, whose details must be the player's own words. Ends in an ordinary fixed question, never an action. New lookup: add it to `USES` and `wording`. |

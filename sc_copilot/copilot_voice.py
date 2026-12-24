@@ -6,6 +6,7 @@ explore mode, session recap). Nothing here sends game input.
 """
 import re
 from .game_actions import normalized
+from .ship_state import POWER
 
 TOPICS=(
     ('fuel',re.compile(r'\b(?:fuel|hydrogen|h2|gas)\b')),
@@ -17,8 +18,9 @@ TOPICS=(
     ('contract',re.compile(r'\b(?:contract|objective|mission)\b')),
     ('money',re.compile(r'\b(?:balance|how much money|auec|credits|wallet|bank account)\b')),
     ('location',re.compile(r'\bwhere am i\b|\bwhere are we\b|\bcurrent location\b|\bmy location\b')),
-    ('status',re.compile(r'\b(?:status report|ship status|sitrep|how(?:\'s| is) (?:the|my) ship|systems check)\b')),
+    ('status',re.compile(r'\b(?:status report|ship status|sitrep|how(?:\'s| is) (?:the|my) ship|systems check)\b|\b(?:current|my) status(?: report)?(?: please)?$')),
 )
+HAPPENED=re.compile(r'\bwhat(?: just)? happened to (?:my|the|our) ship\b|\bwhat(?:\'s| is) (?:wrong|damaged) (?:with|on) (?:my|the|our) ship\b')
 # Only short questions about the player's own ship or situation; not "what fuel does a Cutlass use".
 OWN=re.compile(r'\b(?:my|our|we|i|me|the ship|status|sitrep|eta|where am i|where are we)\b')
 GENERAL=re.compile(r'^(?:how (?:do|can|should|would) (?:i|we|you) (?!do(?:ing)?\b|look\b|stand\b)|how to |why )|\b(?:best|which|compare|buy|recommend|price|cost|does a|do the|of a|for a)\b|(?<!my )(?<!our )\b(?:strongest|toughest|fastest) (?:size \w+ )?(?:shields?|hull|quantum|ship)\b')
@@ -29,7 +31,8 @@ SEEKS=re.compile(r"\b(?:anywhere|somewhere|any place|nearest|closest|who(?:'s| i
 
 def topic(text):
     from .ship_state import asks
-    return known_topic(text) or ('ship_state' if asks(text) else None)
+    from .body_ask import parse as about_body
+    return known_topic(text) or ('ship_state' if asks(text) else 'body' if about_body(text) else None)
 
 
 def known_topic(text):
@@ -38,6 +41,7 @@ def known_topic(text):
     if checked is not None:return checked
     phrase=normalized(text)
     if not phrase or len(phrase)>120 or phrase.startswith('/') or GENERAL.search(phrase) or SEEKS.search(phrase) or not OWN.search(phrase):return None
+    if HAPPENED.search(phrase):return 'damage'
     for name,pattern in TOPICS:
         if name=='fuel' and TOPICS[1][1].search(phrase):return 'quantum_fuel'
         if pattern.search(phrase):return name
@@ -91,8 +95,16 @@ def status_answer(text,values,fresh,status='disconnected'):
         return say(line or 'Not in quantum travel')
     if name=='contract':
         return say(*[l for l in lines if l.startswith(('Contract:','Next objective:'))] or ['No tracked contract'])
-    # status: the at-a-glance numbers, spoken.
     lights=[k[8:].replace('_',' ') for k,v in values.items() if k.startswith('warning_') and isinstance(v,str) and ('_MAJOR_' in v or '_MINOR_' in v)]
+    if name=='damage':   # the game reports no cause, only how things stand now
+        off=[label for key,label in POWER.items() if values.get(key) is False and key!='power_gravity_generators']
+        now=say(pct(values,'hull_pct') and 'hull '+pct(values,'hull_pct'),pct(values,'shield_pct') and 'shields '+pct(values,'shield_pct'),
+                off and 'Switched off: '+', '.join(off),('Warnings: '+', '.join(lights)) if lights else 'No warning lights')
+        return "The game doesn't tell me what caused it. Right now: "+now
+    if values.get('actor_locomotion')=='ACTOR_LOCOMOTION_STATE_ON_FOOT':   # no ship to report: the player instead
+        from .body_ask import readings
+        return say(*[l for l in ('On foot',where(values) and 'at '+where(values),readings(values).rstrip('.')) if l])
+    # status: the at-a-glance numbers, spoken.
     return say(values.get('ship_class') if isinstance(values.get('ship_class'),str) else None,
                pct(values,'shield_pct') and 'shields '+pct(values,'shield_pct'),pct(values,'hull_pct') and 'hull '+pct(values,'hull_pct'),
                pct(values,'hydrogen_fuel_pct') and 'hydrogen '+pct(values,'hydrogen_fuel_pct'),
