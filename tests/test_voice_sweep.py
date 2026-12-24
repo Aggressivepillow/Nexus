@@ -77,6 +77,24 @@ class SweepTests(unittest.TestCase):
         for text in ("don't put the gear down", 'should i put the gear down', 'put the gear down and open the doors'):
             self.assertIsNone(match(text, sweep.catalog()), text)
 
+    def test_what_whisper_heard_on_the_players_pc_is_put_right(self):
+        from sc_copilot.misheard import repaired
+        known = {'place': {}, 'ship': {}, 'good': {}}
+        for heard, meant in (('How much is AC2 Hercules?', 'How much is a C2 Hercules?'), ('How fast is the gladiest?', 'How fast is the Gladius?'),
+                             ('who makes the cutless black.', 'who makes the Cutlass black.'), ('What is the crew size of the karak?', 'What is the crew size of the Carrack?'),
+                             ('What is the best size to, quantum drive?', 'What is the best size 2 quantum drive?'), ('What is a tear to medbed?', 'What is a tier 2 medbed?'),
+                             ('MI thirsty.', 'am I thirsty.'), ('Speaks lower.', 'speak slower.'), ('Launch players', 'Launch flares'), ('Launch Chief', 'Launch chaff'),
+                             ('Where do I sell my door?', 'Where do I sell my ore?')):
+            with self.subTest(heard=heard):
+                self.assertEqual(repaired(heard, known), meant)
+
+    def test_room_talk_is_not_turned_into_an_order(self):
+        from sc_copilot.misheard import repaired
+        known = {'place': {}, 'ship': {}, 'good': {}}
+        for text in ('shoot players', 'we should launch players into the sun', 'the chief said to launch', 'she speaks lower than him', 'he is mad at the bed'):
+            with self.subTest(text=text):
+                self.assertEqual(repaired(text, known), text)
+
 
 if __name__ == '__main__':
     unittest.main()
