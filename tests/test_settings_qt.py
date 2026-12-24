@@ -82,5 +82,21 @@ class SettingsPagesTests(unittest.TestCase):
                 w.tabs.setCurrentIndex(0);self.assertFalse(w.glance.lights.isHidden())
             finally:w.close();self.app.processEvents()
 
+    def test_a_wide_page_shows_two_columns_and_goes_back_to_one(self):
+        from sc_copilot.settings_qt import PAGE_WIDTH
+        pages=self.pages();page=pages.widget(0);column=page.column;settle=lambda:[self.app.processEvents() for _ in range(5)]
+        first,second=page.cards;pages.resize(3200,900);pages.show();settle()
+        self.assertGreater(column.width(),PAGE_WIDTH);self.assertLess(first.x(),second.x());self.assertEqual(first.y(),second.y())
+        pages.search.setText('helmet');settle();self.assertTrue(first.isHidden());pages.search.clear();settle();self.assertEqual(first.y(),second.y())
+        pages.resize(900,900);settle()
+        self.assertEqual(first.x(),second.x());self.assertLess(first.y(),second.y());self.assertLessEqual(first.width(),column.width())
+
+    def test_a_page_too_narrow_for_two_keeps_its_cards_at_one_width(self):
+        from sc_copilot.settings_qt import PAGE_WIDTH,CardColumn
+        from sc_copilot.sections_qt import heading
+        column=CardColumn();self.addCleanup(column.deleteLater)
+        column.addRow(heading('One'));column.addRow(heading('Two'))
+        column.two=lambda:False;column.resize(PAGE_WIDTH+200,400);column.show();[self.app.processEvents() for _ in range(5)]
+        self.assertEqual([card.width() for card in column.cards],[PAGE_WIDTH,PAGE_WIDTH]);self.assertEqual(column.cards[0].x(),100)
 
 if __name__=='__main__':unittest.main()

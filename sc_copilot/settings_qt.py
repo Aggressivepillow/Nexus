@@ -240,16 +240,50 @@ class Card(QFrame):
 
 
 class CardColumn(QWidget):
-    """Cards below each other. Fill it like a layout: a section heading opens the next card."""
+    """Cards below each other, or in two columns side by side when there is room, so a wide screen shows more without
+    scrolling. Fill it like a layout: a section heading opens the next card."""
     def __init__(self):
-        super().__init__();self.setObjectName('cardColumn');self.setMaximumWidth(PAGE_WIDTH);self.cards=[]
-        self.column=QVBoxLayout(self);self.column.setContentsMargins(0,0,0,0);self.column.setSpacing(16);self.column.addStretch(1)
+        super().__init__();self.setObjectName('cardColumn');self.setMaximumWidth(PAGE_WIDTH);self.cards=[];self.placed=None
+        self.column=QVBoxLayout(self);self.column.setContentsMargins(0,0,0,0);self.column.setSpacing(16)
+        row=QHBoxLayout();row.setSpacing(16);self.sides=[QVBoxLayout(),QVBoxLayout()]
+        for side in self.sides:side.setSpacing(16);side.addStretch(1);row.addLayout(side,1)
+        self.column.addLayout(row);self.column.addStretch(1)
     def addRow(self,*row):
         title=len(row)==1 and isinstance(row[0],QLabel) and row[0].objectName()=='sectionHeading'
-        if title or not self.cards:self.cards.append(Card(row[0] if title else None));self.column.insertWidget(self.column.count()-1,self.cards[-1])
+        if title or not self.cards:
+            self.cards.append(Card(row[0] if title else None));self.sides[0].insertWidget(self.sides[0].count()-1,self.cards[-1]);self.placed=None
+            if len(self.cards)==2:self.setMaximumWidth(2*PAGE_WIDTH-200)
         if not title:self.cards[-1].add(*row)
     def addWidget(self,widget):self.addRow(widget)
     def addLayout(self,layout):self.addRow(layout)
+    def two(self):
+        """Room for two columns, each wide enough for a label beside its field, whatever the text size."""
+        return len(self.cards)>1 and self.width()>=min(self.fontMetrics().averageCharWidth()*165,2*PAGE_WIDTH-200)   # large or unusual fonts still get two at full width
+    def arrange(self):
+        """Put each card in its column: reading order runs down the left, then the right, at the most even split."""
+        if not self.cards:return
+        two=self.two();spare=0 if two else max(0,self.width()-PAGE_WIDTH)
+        margins=self.column.contentsMargins()
+        if margins.left()!=spare//2:self.column.setContentsMargins(spare//2,0,spare-spare//2,0)
+        split=len(self.cards)
+        if two:
+            wide=(self.width()-16)//2
+            high=[0 if card.testAttribute(Qt.WidgetAttribute.WA_WState_ExplicitShowHide) and card.isHidden() else
+                  max(card.heightForWidth(wide),card.sizeHint().height())+16 for card in self.cards]
+            split=min(range(1,len(high)+1),key=lambda k:max(sum(high[:k]),sum(high[k:])))
+        if split==self.placed:return
+        self.placed=split
+        for i,card in enumerate(self.cards):
+            for side in self.sides:side.removeWidget(card)
+            side=self.sides[0 if i<split else 1];side.insertWidget(side.count()-1,card)
+        row=self.column.itemAt(self.column.count()-2).layout();row.setStretch(1,1 if two else 0);row.setSpacing(16 if two else 0)
+    def resizeEvent(self,event):super().resizeEvent(event);self.arrange()
+    def showEvent(self,event):super().showEvent(event);self.arrange()
+    def minimumSizeHint(self):
+        """One column's width, so a window made narrower can go back to one column."""
+        hint=super().minimumSizeHint()
+        width=max((card.minimumSizeHint().width() for card in self.cards),default=hint.width())
+        return QSize(width,hint.height())
 
 
 def card_page(page):
@@ -261,14 +295,14 @@ class SettingsPage(QScrollArea):
     """One subject. Takes rows like a form; `cards` holds its groups."""
     def __init__(self,title,summary):
         super().__init__();self.setWidgetResizable(True);self.setObjectName('settingsPage')
-        page=QWidget();page.setObjectName('settingsCanvas');column=card_page(page);page.layout().setContentsMargins(22,14,18,18);self.cards=column.cards;self.addRow=column.addRow;self.addWidget=column.addWidget
+        page=QWidget();page.setObjectName('settingsCanvas');column=card_page(page);page.layout().setContentsMargins(22,14,18,18);self.cards=column.cards;self.column=column;self.addRow=column.addRow;self.addWidget=column.addWidget
         name=QLabel(title);name.setObjectName('pageTitle');about=QLabel(summary);about.setObjectName('quiet');about.setWordWrap(True)
         top=QVBoxLayout();top.setSpacing(2);top.addWidget(name);top.addWidget(about);column.column.insertLayout(0,top);self.setWidget(page)
     def filter(self,words):
         """Show the cards that hold these words; how many there are."""
         shown=0
         for card in self.cards:hit=card.matches(words);card.setVisible(hit);shown+=hit
-        return shown
+        self.column.arrange();return shown
 
 
 class MenuItem(QAbstractButton):
