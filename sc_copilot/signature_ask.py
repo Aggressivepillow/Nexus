@@ -51,6 +51,8 @@ def parse(text):
     if not isinstance(text,str) or not 3<=len(text.strip())<=160 or text.strip().startswith('/'):return None
     t=re.sub(r'\s+',' ',text.casefold().replace('\u2019',"'").strip()).rstrip('?.! ')
     t=re.sub(r'^(?:(?:hey |ok |okay )?(?:nexus|copilot|co-pilot)[, ]+)?(?:please |can you |could you |show me )*','',t,count=1)
+    from .scan_ask import parse as rock_scan   # "what is a 9510 signature" is a mining scan, not stealth
+    if rock_scan(text) is not None:return None
     if OTHER.search(t) or not QUESTION.match(t) and not re.match(r'stealth (?:tips?|advice)\b',t):return None
     named=[key for key,pattern in WHICH if pattern.search(t)]
     if not named and not TOPIC.search(t) and not HIDE.search(t):return None

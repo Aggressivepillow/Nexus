@@ -223,6 +223,15 @@ Tested: phrase parsing, undo mapping, multi-part sending, clarification, recap a
   cargo). Nexus ships no ore prices or densities. Then `/rock 12000 | quantainium 18, agricium 12, inert 70 | 80` uses the
   scanner's mass and composition and your refinery method's yield percent to estimate the refined SCU and aUEC per ore.
   Inert is skipped, ores without a saved value are listed by kg. It is an estimate, not a refinery quote.
+- **Scan signatures:** ask "what is a 9510 signature?" or "I'm getting 9510 on the scanner" for the ore and how many rocks,
+  and "what's the signature of gold?" for the figures. Community figures for 4.10 and 5.0; check them against your scanner.
+- **Load value:** "what is 30 SCU of RMC worth?" multiplies the best saved UEX sell price. A terminal may not take it all.
+- **Crew split:** "split 600k four ways", or "split 1.2 million between 3 after 50k costs". `/op-split` still saves shares for
+  an operation.
+- **Blueprints:** while game log reading is on, each blueprint you receive is noted (not in private mode). Ask "what
+  blueprints do I have?" or "do I have the P4-AR blueprint?"; say "I have the P4-AR blueprint" for ones you got earlier and
+  "forget the P4-AR blueprint" to remove one. They are kept in `blueprints_owned.json` in the data folder. The log message is
+  known from another tool and has not been seen with Nexus yet.
 - Not tested in the live game yet. Timer accuracy depends on the time you type; Nexus does not read the refinery terminal.
 
 ## Voice and crew

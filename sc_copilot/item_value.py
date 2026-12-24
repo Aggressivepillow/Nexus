@@ -296,6 +296,24 @@ def cargo_reply(cache,at):
     return 'These terminals buy the most kinds of cargo: '+'; '.join(f'{where(t,s)} ({len(n)})' for (t,s),n in best)+'.\nTell me what you carry and I can find who pays most. From saved UEX community prices.'
 
 
+LOAD=re.compile(r'(?P<n>\d{1,3}(?:,\d{3})+|\d{1,6}(?:\.\d+)?) ?(?:scu|s c u)(?: of)? (?P<what>.{2,60})')
+
+
+def load_reply(cache,what,count,now):
+    """What a load would sell for: "what is 30 SCU of RMC worth". None when no saved price names the goods."""
+    count=float(count.replace(',',''))
+    best,_=find_name(cache,SHORT.get(what,what))
+    if not best or match_score(SHORT.get(what,what),best[0])[0]:
+        goods=SHORT.get(what,what)
+        return f"I don't have a saved price for {goods} yet, so I can't value the load. Knowledge sync fills them in over time." if ' '.join(words(goods)) in COMMODITIES else None
+    if not count>0:return None
+    name=best[0];fetched,raw=cache[name];rows=json.loads(raw)
+    sells=sorted(((r['price_sell'],text(r.get('terminal_name'),200) or 'unknown terminal',text(r.get('star_system_name'))) for r in (rows if isinstance(rows,list) else []) if isinstance(r,dict) and positive(r.get('price_sell'))),key=lambda r:-r[0])
+    if not sells:return f'No terminal in my saved prices buys {name}.'
+    price,terminal,system=sells[0];tail=commodity_reply('value',name,fetched,raw,now).splitlines()[-1]
+    return f'{count:g} SCU of {name} would sell for about {money(price*count)} at {where(terminal,system)}, at {money(price)} per SCU. The terminal may not take it all.\n{tail}'
+
+
 def lookup(kb,mode,query,*,now=None):
     """(reply, matched name) or (None, None) when nothing local matches the words."""
     now=time.time() if now is None else now;query=SHORT.get(query,query)
@@ -353,6 +371,11 @@ def reply(kb,text,*,now=None):
         try:
             with kb.connect() as db:return cargo_reply(commodity_rows(db),cargo['at'])
         except (sqlite3.Error,ValueError,TypeError,KeyError) as exc:return f'I could not read the local price data ({type(exc).__name__}). Try refreshing knowledge in Diagnostics.'
+    if mode in ('sell','value') and (load:=LOAD.fullmatch(query)):
+        try:
+            with kb.connect() as db:found=load_reply(commodity_rows(db),load['what'],load['n'],now)
+        except (sqlite3.Error,ValueError,TypeError,KeyError) as exc:return f'I could not read the local price data ({type(exc).__name__}). Try refreshing knowledge in Diagnostics.'
+        if found is not None:return found
     try:answer,name=lookup(kb,mode,query,now=now)
     except (sqlite3.Error,ValueError,TypeError,KeyError) as exc:   # damaged local data must not break the conversation
         return f'I could not read the local price data ({type(exc).__name__}). Try refreshing knowledge in Diagnostics.'

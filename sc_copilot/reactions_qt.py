@@ -120,6 +120,13 @@ class ReactionFeed:
         owner.output.appendPlainText('Nexus: '+text)
         if aloud:owner.speak(text)
 
+    def keep_blueprint(self,event):
+        from . import blueprints_owned
+        from .intelligence import preferences
+        if self.owner.private_conversation.isChecked() or preferences(self.owner.kb).get('private')=='on':return
+        try:blueprints_owned.add(event.name,blueprints_owned.path(self.data))
+        except (OSError,ValueError):pass      # held by another program: the player can still say it
+
     def kill(self,event,now):
         from .combat_watch import URGENT
         owner=self.owner;self.kills+=1;line=reactions.kill_line(self.ship(event.name),self.kills)
@@ -149,6 +156,7 @@ class ReactionFeed:
             owner.black_box.event(event,now)
             owner.money.event(event,now)
             owner.crew.desk.event(event,now)
+            if event.kind=='blueprint':self.keep_blueprint(event)
             if event.kind=='kill':self.kill(event,now)
             elif reacting:self.reactor.event(event,now,ship=self.ship(event.name) if event.kind=='ship-lost' else '',tracked=bool(values.get('contract_title')),alive=alive)
         owner.event_sounds.update(found,values,now,self.ship)
