@@ -93,6 +93,15 @@ begin
   Result := ExpandConstant('{param:NEXUSUPDATE|0}') = '1';
 end;
 
+{ An update started inside Nexus names the folder Nexus runs from (/DIR=, self_update.py), which outranks InstallDir. Every installed
+  Nexus does that, so the old default folder is swapped for the new one here. }
+procedure InitializeWizard;
+begin
+  if FromNexus and (CompareText(RemoveBackslashUnlessRoot(Previous), OldDir) = 0) and
+     (CompareText(RemoveBackslashUnlessRoot(WizardForm.DirEdit.Text), OldDir) = 0) then
+    WizardForm.DirEdit.Text := InstallDir('');
+end;
+
 { Windows does not let a running program be opened for writing, so this tells whether Nexus has really ended. }
 function IsFree(const Name: String): Boolean;
 var
