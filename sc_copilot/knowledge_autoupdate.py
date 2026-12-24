@@ -2,7 +2,9 @@
 
 When the Diagnostics option is on (the default), Nexus checks its knowledge base each time it opens and fetches only
 the parts that can have changed (owner request 2026-12-20: "update new info only so it's quicker"; 2026-12-23: nothing
-saved is downloaded again only because time passed):
+saved is downloaded again only because time passed; 2026-12-23: the automatic check runs at most once every 7 days, so a
+new game version can wait up to a week unless the player presses "Update all knowledge", which checks at once; empty core
+categories, failed ones and missing item types are still fetched at the next launch):
 - core categories (ships, locations, missions) empty: the full acquisition (bootstrap_knowledge.acquire);
 - game data (ships, locations, missions, item groups): only when the Star Citizen Wiki reports a new game version
   (corrections the Wiki makes within a version wait for the next one, or for the manual refresh);
@@ -28,6 +30,7 @@ from .bootstrap_knowledge import TARGETS, ARCHIVE_TARGETS, BLUEPRINT_TARGETS, to
 from .wiki_refresh import UNGROUPED_ITEMS
 
 DAY = 24 * 3600
+WEEK = 7 * DAY             # owner request 2026-12-23: automatic checks at most this often
 ARCHIVE_STALE = 30 * DAY   # owner request 2026-12-23: a full lore refresh monthly, in case articles were rewritten
 CORE = ('ships', 'locations', 'missions')
 GAME = tuple(t for t in TARGETS if t not in ARCHIVE_TARGETS)
@@ -101,10 +104,11 @@ def completed(report):
 
 
 def run(kb, *, last_version='', archive_last=0, failed=(), have=None, now=None, cancel=None, progress=None, discover=None,
-        acquire=None):
+        acquire=None, checked=0):
     """Run the launch check. Returns dict(state, version, report, game, archive).
 
-    state: 'current' (nothing to do), 'updated' (every due target succeeded), 'partial' (some targets failed),
+    checked: when the last check ran (the automatic launch check passes it; the manual button doesn't).
+    state: 'recent' (checked within WEEK, no network), 'current' (nothing to do), 'updated' (every due target succeeded), 'partial' (some targets failed),
     'failed' (nothing downloaded), 'stopped' (Nexus closed first). The window adds 'deferred' when the shared refresh
     lock or a provider cooldown (refresh_coordination.coordinated) skipped the run. game/archive say which parts ran.
     """
@@ -116,6 +120,12 @@ def run(kb, *, last_version='', archive_last=0, failed=(), have=None, now=None, 
     report = progress or (lambda line: None)
     missing = missing_core(kb)
     extra = missing_extra(kb)
+    failed = tuple(t for t in failed if t)
+    recent = not missing and not _old(checked, now, WEEK)
+    if recent and not extra and not set(failed) & set(GAME):
+        report('Knowledge was checked less than 7 days ago; nothing to download.' + total_note(1, 1))
+        return dict(state='recent', version=last_version, game=False, archive=False, blueprints=False,
+                    report='Knowledge was checked less than 7 days ago.')
     report('Checking the Star Citizen Wiki for a new game version…' + total_note(0, 1))
     try:
         version = discover()
@@ -123,12 +133,16 @@ def run(kb, *, last_version='', archive_last=0, failed=(), have=None, now=None, 
         return dict(state='failed', version='', game=False, archive=False, blueprints=False, report=(
             f'Knowledge update skipped: could not reach the Star Citizen Wiki ({type(exc).__name__}). '
             'Existing knowledge kept; Nexus tries again next launch.'))
-    targets, reason = plan(missing, version, now, last_version=last_version, archive_last=archive_last, extra=extra, failed=failed)
+    new_version = version != last_version
+    if recent:   # only finish what is incomplete; a new game version and the lore wait for the weekly check
+        targets, reason = plan(missing, version, now, last_version=version, archive_last=now, extra=extra, failed=failed)
+    else:
+        targets, reason = plan(missing, version, now, last_version=last_version, archive_last=archive_last, extra=extra, failed=failed)
     if not missing:   # what the automatic sync already saved for this game version isn't fetched again
         targets = tuple(t for t in targets if (have or {}).get(t) != version or t in extra)
     if not targets:
         report(f'Knowledge base is current (Wiki game version {version}).' + total_note(1, 1))
-        return dict(state='current', version=version, game=False, archive=False, blueprints=False,
+        return dict(state='current', version=version, game=False, archive=False, blueprints=False, checked=not recent,
                     report=f'Knowledge base is current (Wiki game version {version}).')
     report(f'Updating knowledge base ({reason}): {len(targets)} of {len(TARGETS)} categories…')
     text = acquire(kb, discover=lambda: version, progress=report, cancel=cancel, targets=targets)
@@ -142,8 +156,11 @@ def run(kb, *, last_version='', archive_last=0, failed=(), have=None, now=None, 
     else:
         state = 'updated'
     done = succeeded(text, targets)
-    return dict(state=state, version=version, report=f'Knowledge update ({reason}):\n' + text,
-                done=done, failed=tuple(t for t in targets if t not in done), **scope(targets))
+    parts = scope(targets)
+    if recent and new_version:
+        parts['game'] = False   # the rest of the game data is still from the older version
+    return dict(state=state, version=version, report=f'Knowledge update ({reason}):\n' + text, checked=not recent,
+                done=done, failed=tuple(t for t in targets if t not in done), **parts)
 
 
 def succeeded(report, targets):
@@ -163,6 +180,9 @@ def _parts(result):
 def summary(result):
     """One short line for the chat output."""
     state, version = result['state'], result['version']
+    if state == 'recent':
+        return ('Knowledge was checked less than 7 days ago, so nothing was downloaded. To check now, press '
+                '"Update all knowledge" on the Knowledge tab.')
     if state == 'current':
         return (f'Knowledge base is up to date with the Star Citizen Wiki (game data {version}, the newest version the Wiki '
                 'has published; it can lag a new patch by days and Nexus updates when it changes).')
@@ -182,10 +202,13 @@ def summary(result):
 
 def records(result, now):
     """Settings to save after a run: timestamps (and the Wiki version) for the parts that downloaded something.
-    Nothing for 'current', 'failed', 'stopped' or 'deferred', so those parts are tried again next launch."""
-    if result['state'] not in ('updated', 'partial'):
+    Nothing for 'failed', 'stopped' or 'deferred', so those are tried again next launch. A completed check also notes
+    its time, which spaces the automatic checks."""
+    if result['state'] not in ('current', 'updated', 'partial'):
         return {}
-    saved = {}
+    saved = {'knowledge_checked': int(now)} if result.get('checked') else {}
+    if result['state'] == 'current':
+        return saved
     if result.get('game'):
         saved.update(launch_last=int(now), launch_version=str(result.get('version', ''))[:80])
     if result.get('archive'):
