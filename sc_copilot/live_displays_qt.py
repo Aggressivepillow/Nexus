@@ -8,7 +8,7 @@ Data comes from `LiveState.live_view` (see live_displays.py for what is real and
 import math
 import time
 from collections import deque
-from PySide6.QtCore import QPointF,QRectF,Qt
+from PySide6.QtCore import QPointF,QRectF,QSize,Qt
 from PySide6.QtGui import QColor,QLinearGradient,QPainter,QPainterPath,QPen,QTransform
 from PySide6.QtWidgets import QCheckBox,QHBoxLayout,QLabel,QPushButton,QVBoxLayout,QWidget
 from .motion import Pacer,clamp,ease_in_out,mix
@@ -404,6 +404,18 @@ class StatusView(Display):
         p.setPen(NO_PEN);p.setBrush(g);p.drawPath(area);p.setPen(QPen(QColor(ACCENT['flight']),1.8));p.setBrush(NO_BRUSH);p.drawPath(path);p.restore()
 
 
+class SteadyLabel(QLabel):
+    """One line whose words never move what is around it: always the same width in a layout, long words cut short with
+    the whole text on hover. The connection status changes several times while Nexus starts."""
+    def setText(self,text):
+        super().setText(text);self.setToolTip(text)
+    def sizeHint(self):return QSize(self.fontMetrics().averageCharWidth()*48,super().sizeHint().height())
+    def minimumSizeHint(self):return QSize(self.fontMetrics().averageCharWidth()*12,super().minimumSizeHint().height())
+    def paintEvent(self,_):
+        p=QPainter(self);p.setPen(self.palette().color(self.foregroundRole()));box=self.contentsRect()
+        p.drawText(box,int(self.alignment()),self.fontMetrics().elidedText(self.text(),Qt.TextElideMode.ElideRight,box.width()))
+
+
 class ActivityBadge(QWidget):
     """Animated icon for what you are doing now."""
     def __init__(self,parent=None):
@@ -441,7 +453,7 @@ class LiveDisplaysPanel(QWidget):
         self.last=None   # (scene, ship class) last shown from a fresh frame
         layout=QVBoxLayout(self);layout.setContentsMargins(0,0,0,0);layout.setSpacing(4);self.top=QWidget();top=QHBoxLayout(self.top);top.setContentsMargins(0,3,0,3);layout.addWidget(self.top);self.docked=False
         self.badge=ActivityBadge();top.addWidget(self.badge)
-        self.status=QLabel('');self.status.setObjectName('quiet');top.addWidget(self.status,1)
+        self.status=SteadyLabel('');self.status.setObjectName('quiet');top.addWidget(self.status,1)
         self.auto=QCheckBox('Auto-switch tabs');self.auto.setChecked(True)
         self.auto.setToolTip('Switch tabs with what you are doing: jump to the Quantum tab when you spool, Body when you leave your seat, Ship when you fly, mine, salvage or fight.');top.addWidget(self.auto)
         self.pop_out_button=None
