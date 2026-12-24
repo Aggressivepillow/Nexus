@@ -250,7 +250,7 @@ def answer(row,is_ship,field,every,*,spoken=False):
     keys=[];
     for part in parts:keys+=[k for k in ASKED.get(part,()) if k in table and k not in keys]
     cells=[c for c in (cell(row,table[k]) for k in keys) if c]
-    if not cells:      # any other column, by the words of its own name
+    if not cells and not keys:      # any other column, by the words of its own name; a named figure that isn't there stays unknown
         wanted=set(tokens(field))
         cells=[f'{k} {v}' for k,v in columns(row) if wanted and wanted<=set(tokens(k))][:8]
     if cells:return f'{name}: '+', '.join(cells)+version_note(row)+'.'

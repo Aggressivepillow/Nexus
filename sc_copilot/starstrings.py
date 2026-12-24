@@ -10,6 +10,7 @@ redirect once to GitHub's asset hosts. No proxy, HTTPS only, size caps, SHA-256 
 The zip is never extracted to disk; only the one expected member is read. Existing files are backed up into the
 Nexus data folder before anything in the game folder changes, and writes are atomic.
 """
+import functools
 import hashlib
 import io
 import json
@@ -17,6 +18,7 @@ import os
 import re
 import sqlite3
 import string
+import threading
 import time
 import urllib.error
 import urllib.parse
@@ -42,6 +44,7 @@ MAX_CFG=256*1024
 STATE_NAME='starstrings.json'
 MAX_STATE=64*1024
 BACKUP_DIR='starstrings-backups'
+_WRITING=threading.Lock()   # the knowledge update and a button can now run side by side; one writes the game folder at a time
 KEEP_BACKUPS=5
 LANGUAGE_LINE='g_language = english'
 DEFAULT_SUFFIXES=(r'Program Files\Roberts Space Industries\StarCitizen',r'Roberts Space Industries\StarCitizen',
@@ -345,6 +348,13 @@ def install(live,ini_bytes,release,data_dir,build='',now=None):
                       'Restart Star Citizen to load the new text.'])
 
 
+def _one_writer(change):
+    @functools.wraps(change)
+    def locked(*args,**kwargs):
+        with _WRITING:return change(*args,**kwargs)
+    return locked
+
+@_one_writer
 def restore_latest(data_dir):
     """Undo the most recent install from its backup."""
     root=Path(data_dir)/BACKUP_DIR
@@ -439,6 +449,7 @@ def _with_extras(ini,extras):
     except (ValueError,TypeError,KeyError,AttributeError,sqlite3.Error) as exc:return ini,f'\nThe extra facts were left out ({type(exc).__name__}); StarStrings itself is complete.'
 
 
+@_one_writer
 def install_latest(data_dir,op=None,drives=None,force=False,extras=None):
     """Check, download, verify and install. One explicit user action (or the opt-in launch auto-install).
     extras(ini bytes) -> (ini bytes, note) may add to the verified pack (text_stats.chosen)."""

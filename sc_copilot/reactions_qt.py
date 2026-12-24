@@ -9,7 +9,7 @@ from copy import copy
 from PySide6.QtCore import QTimer
 from PySide6.QtWidgets import QLabel
 
-from . import game_log,reactions
+from . import game_log,reactions,ship_remarks
 from .settings_qt import Switch
 
 LOOK_AGAIN=60      # seconds between searches for the installed game while it is not found
@@ -24,14 +24,16 @@ class ReactionFeed:
         self.hurts=[]      # injuries the log reported this run (body_ask), never saved
         self.owner=owner;self.data=data_dir
         self.reactor=reactions.Reactor();self.reader=None;self.looked=None
-        self.names={};self.kills=0;self.recent=deque(maxlen=6)
+        self.names={};self.boarding=ship_remarks.Boarding();self.kills=0;self.recent=deque(maxlen=6)
         self.pending=None;self.worker=None;self.remark=''
         self.enabled=Switch('Reactions: Nexus comments on contracts, zones, injuries, money, arrivals and ships');self.enabled.setChecked(settings['reactions'])
         self.log=Switch('Read the game log live (read only): contracts, injuries, hangar calls and destroyed ships');self.log.setChecked(settings['game_log'])
+        self.ships=Switch('Ship remarks: a short word about a ship you board, from the saved records, never in a fight');self.ships.setChecked(settings['ship_remarks'])
         self.note=QLabel(NOTE);self.note.setWordWrap(True)
         self.status=QLabel('');self.status.setWordWrap(True)
         self.enabled.toggled.connect(lambda on:self.choose('reactions',on));self.log.toggled.connect(lambda on:self.choose('game_log',on))
-        for widget in (self.enabled,self.log,self.note,self.status):layout.addWidget(widget)
+        self.ships.toggled.connect(lambda on:self.choose('ship_remarks',on))
+        for widget in (self.enabled,self.ships,self.log,self.note,self.status):layout.addWidget(widget)
         self.timer=QTimer(owner);self.timer.setInterval(500);self.timer.timeout.connect(self.tick)
         self.show_status()
 
@@ -40,6 +42,7 @@ class ReactionFeed:
 
     def choose(self,key,on):
         if key=='game_log' and not on:self.reader=None;self.looked=None
+        if key=='ship_remarks':self.boarding.waiting=None
         if key=='reactions':self.reactor=reactions.Reactor();self.pending=None
         self.owner.remember_choice(key,on);self.show_status()
 
@@ -79,6 +82,44 @@ class ReactionFeed:
             self.names[class_name]=game_log.ship_name(class_name,known)
         return self.names[class_name]
 
+    def record(self,name='',class_name=''):
+        """The saved record of a ship, by the name on the visor or by the telemetry's class."""
+        import sqlite3
+        from .ship_catalog import by_class
+        try:return by_class(self.owner.kb,class_name) if class_name else ship_remarks.find(self.owner.kb,name)
+        except (sqlite3.Error,OSError):return None
+
+    def board(self,found,values,now):
+        """Which ship was just boarded: the game log's channel message, or the pilot seat in the telemetry."""
+        if not self.ships.isChecked():return
+        warm=self.owner.voice_lines().flavoured
+        for event in found:
+            if event.kind in ship_remarks.TROUBLE:self.boarding.trouble(now)
+            elif event.kind=='boarded':self.boarding.board(self.record(name=event.name),now,warm)
+            elif event.kind=='ship-left':self.boarding.left(event.name)
+        class_name=values.get('ship_class') if values.get('actor_crew_role')=='ACTOR_CREW_ROLE_PILOT' else None
+        if class_name!=self.boarding.seat:
+            self.boarding.seat=class_name
+            if class_name:self.boarding.board(self.record(class_name=class_name),now,warm)
+
+    def fighting(self,values,now):
+        from .anticipation import under_fire
+        owner=self.owner;speaker=owner.combat_speaker;tracker=owner.live_state.combat_tracker
+        return (under_fire(values) or owner.live_state.life is not None or bool(speaker.waiting)
+                or speaker.last is not None and 0<=now-speaker.last<ship_remarks.CALM
+                or owner.coach.tracker.current is not None or tracker is not None and tracker.current is not None)
+
+    def say_ship(self,values,now):
+        """Say the remark that is due, when nothing else wants to be heard."""
+        owner=self.owner
+        text=self.boarding.due(now,fighting=self.fighting(values,now))
+        if not text or self.pending is not None or self.urgent() or self.quiet():return
+        aloud=owner.speak_alerts.isChecked()
+        if aloud and not owner.can_speak_notice():return
+        self.boarding.done()
+        owner.output.appendPlainText('Nexus: '+text)
+        if aloud:owner.speak(text)
+
     def kill(self,event,now):
         from .combat_watch import URGENT
         owner=self.owner;self.kills+=1;line=reactions.kill_line(self.ship(event.name),self.kills)
@@ -106,15 +147,19 @@ class ReactionFeed:
             if event.kind=='kill':self.kill(event,now)
             elif reacting:self.reactor.event(event,now,ship=self.ship(event.name) if event.kind=='ship-lost' else '',tracked=bool(values.get('contract_title')),alive=alive)
         owner.event_sounds.update(found,values,now,self.ship)
-        if not reacting:return
+        self.board(found,values,now)
+        if not reacting:self.say_ship(values,now);return
         if values:self.reactor.update(values,now,ship=self.ship(values.get('ship_class')),law=not owner.travel_alerts.isChecked())
+        if self.ships.isChecked() and self.boarding.covered:   # the remark says welcome aboard itself
+            self.reactor.waiting=[r for r in self.reactor.waiting if r.kind!='aboard']
         from .anticipation import under_fire
         fighting=under_fire(values) or not alive
         if self.pending is not None and self.pending[0].level!=reactions.URGENT and any(r.level==reactions.URGENT for r in self.reactor.waiting):
             self.pending=None;self.remark=''      # something urgent came up; the other one keeps its place in the queue
         if self.pending is not None:self.finish(now,fighting);return
         reaction=self.reactor.next(now,fighting=fighting)
-        if reaction is None or self.quiet():return
+        if reaction is None:self.say_ship(values,now);return
+        if self.quiet():return
         self.pending=(reaction,now+(reactions.REMARK_WAIT if self.ask(reaction) else 0));self.finish(now,fighting)
 
     def waiting(self):
@@ -127,7 +172,7 @@ class ReactionFeed:
     def quiet(self):
         """Someone is talking or an answer is on its way, so this can wait."""
         owner=self.owner
-        return owner.talking() or owner.capturing() or owner.voice_worker is not None or owner.worker is not None or owner.action_gate.pending is not None
+        return owner.talking() or owner.held is not None or owner.capturing() or owner.voice_worker is not None or owner.worker is not None or owner.action_gate.pending is not None
 
     def ask(self,reaction):
         """Let the local model write the remark, only when it is already loaded. True when it was asked."""

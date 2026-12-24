@@ -32,6 +32,9 @@ BUDGET=tuple(re.compile(p) for p in (
 EXTREME=re.compile(r"(?:what is |which is |what are |which |what )?(?:the )?(?P<a>most expensive|priciest|dearest|cheapest|smallest|biggest|largest|least expensive) (?P<job>[a-z ]{0,24}?)(?:space)?ships?"
                    r"(?P<bed> (?:with|that has|which has|you can sleep in)(?: (?:a|one))?(?: beds?)?)?(?: (?:to buy|there is|in the verse|i can buy))?(?: (?P<cash>in|for) (?:a?uec|credits))?")
 SELL=re.compile(r"(?:where|how) (?:can|do|could) i sell (?:my|a|this) (?:ship|fighter|spaceship)|can i sell (?:my|a|this) (?:ship|fighter|spaceship)|can (?:you|ships) (?:sell|be sold)(?: ships| your ship)?")
+# "Who makes the Cutlass Black": one fact, said as it stands (answer check 2026-12-23: the model added "No other details needed").
+MADE_BY=(re.compile(r"(?:who|what company|which company|what manufacturer|which manufacturer) (?:makes|made|builds|built|manufactures) (?:the |a |an )?(?P<x>[\w' .-]{2,60})"),
+         re.compile(r"who (?:is|are) (?:the )?(?P<x>[\w' .-]{2,60}) (?:made|built) by"))
 MOST=14
 
 
@@ -40,12 +43,14 @@ def amount(m):
 
 
 def parse(question):
-    """('maker', name) | ('budget', aUEC, job words) | ('extreme', which, bed, cash) | ('sell',) | None. Pure."""
+    """('made', words naming a ship) | ('maker', name) | ('budget', aUEC, job words) | ('extreme', which, bed, cash) | ('sell',) | None. Pure."""
     t=clean(question)
     if not t or t.startswith('/') or len(t)>160:return None
     t=re.sub(r'\s+(?:please|right now)$','',LEAD.sub('',t,count=1).strip(' ,'))
     t=re.sub(r'\ba million\b','1 million',t);t=re.sub(r'\bhalf 1 million\b','500000',t)
     if SELL.fullmatch(t):return ('sell',)
+    for pattern in MADE_BY:
+        if m:=pattern.fullmatch(t):return 'made',m['x'].strip()
     for pattern in BY_MAKER:
         if m:=pattern.fullmatch(t):return 'maker',next(n for n,w in MAKERS if re.fullmatch(w,m['maker']))
     for pattern in BUDGET:
@@ -94,6 +99,11 @@ def reply(kb,question):
     """The answer, or None when text is no such question or no ship records are saved."""
     ask=parse(question)
     if ask is None:return None
+    if ask[0]=='made':
+        from .stat_ask import ship
+        with kb.connect() as db:row=ship(db,ask[1])
+        maker=row.get('manufacturer') if isinstance(row,dict) else None;maker=maker.get('name') if isinstance(maker,dict) else None
+        return f'{maker[:80]} makes the {row["name"][:100]}.' if isinstance(maker,str) and maker.strip() else None
     if ask[0]=='sell':return "You can't sell a ship for aUEC. One bought with real money can only be melted for store credit on the RSI website. Cargo, parts and loot are what sells: ask me where to sell one of those."
     rows=[r for r in newest_of(list(ships(kb))) if not EDITION.search(r['name'])]
     if not rows:return None

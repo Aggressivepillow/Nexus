@@ -13,10 +13,11 @@ from .sections_qt import heading
 from .settings_qt import Switch
 from .wheel_guard import PageComboBox,PageIntegerSpinBox
 
-NOTE=('Made-up talk between other ships, the traffic controller and your crew, for atmosphere. None of it is real information and nobody is talking to you. '
+NOTE=('Made-up radio calls between other pilots, for atmosphere. None of it is real information and nobody is talking to you. '
       'It needs the Kokoro voices and game telemetry, and stays quiet in a fight, during warnings, while you land and while you or Nexus talk. '
       'Say "radio chatter off" at any time.')
-SAMPLE=(('Marigold','am_puck','Quiet out here today.'),('Tin Whistle','af_bella','I like quiet.'),('Marigold','am_puck','Same here. Just wanted to tell somebody.'))
+SAMPLE=(('Marigold','am_puck','Tin Whistle, this is Marigold. I found my lucky glove. Over.'),('Tin Whistle','af_bella','Marigold, Tin Whistle. Where was it? Over.'),
+        ('Marigold','am_puck','On my hand. Marigold out.'))
 EFFECT='ship'          # always sounds like a radio, so it is never mistaken for a real call
 
 
@@ -26,7 +27,7 @@ class ChatterFeed:
         self.owner=owner;self.exchanges=chatter.Exchanges();self.watch=combat_watch.Tracker()
         self.lines=[];self.speaking=False;self.next_at=0;self.sample=False;self.last=('',0.0);self.busy_at=self.due=None
         form.addRow(heading('Radio chatter'))
-        self.enabled=Switch('Radio chatter: short exchanges between other ships and your crew');self.enabled.setChecked(settings['chatter']);form.addRow(self.enabled)
+        self.enabled=Switch('Radio chatter: short radio calls between other pilots');self.enabled.setChecked(settings['chatter']);form.addRow(self.enabled)
         self.often=PageComboBox()
         for key,label in chatter.OFTEN.items():self.often.addItem(label,key)
         self.often.setCurrentIndex(max(0,self.often.findData(settings['chatter_often'])));form.addRow('How often',self.often)
@@ -86,7 +87,7 @@ class ChatterFeed:
         """The player or Nexus is busy with each other."""
         owner=self.owner
         return bool(owner.capturing() or owner.voice_worker is not None or owner.worker is not None or owner.action_worker is not None or owner.action_gate.pending is not None
-                    or owner.dialogue_queue or owner.listening_hold or owner.wake_trial is not None or owner.followup_pending or owner.background_capture
+                    or owner.dialogue_queue or owner.held is not None or owner.listening_hold or owner.wake_trial is not None or owner.followup_pending or owner.background_capture
                     or owner.question.text().strip() or owner.session_memory.expects() or owner.reactions.waiting() or owner.event_sounds.active)
 
     # Speaking -----------------------------------------------------------------------------------------------------
@@ -111,7 +112,7 @@ class ChatterFeed:
         if why or danger or owner.talking() or self.occupied() or self.busy_at is None:self.busy_at=now;return
         if now<self.due or now-self.busy_at<chatter.CALM:return
         self.due=now+self.exchanges.wait(self.often.currentData())
-        self.lines=self.exchanges.next(owner.crew.crew(),owner.kokoro_voice.currentData(),port=values.get('landed') is True or values.get('armistice_zone') is True,avoid=(owner.callsign.text(),))
+        self.lines=self.exchanges.next(owner.crew.crew(),owner.kokoro_voice.currentData(),avoid=(owner.callsign.text(),))
         if self.lines:self.sample=False;self.say(now,first=True)
 
     def say(self,now,first=False):

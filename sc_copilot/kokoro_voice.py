@@ -8,6 +8,7 @@ Text is untrusted model output; it is only read aloud.
 import queue
 import re
 import threading
+from collections import deque
 from pathlib import Path
 from . import voice_clips
 from .kokoro_mood import HOLD,INPUTS
@@ -48,6 +49,7 @@ RATE=24000
 BLOCK=2400                    # 100 ms per write, so stop() is quick
 MAX_TEXT=600                  # one queued piece; longer text is split by the caller
 MAX_QUEUE=40
+TAIL=0.4                      # seconds of silence written when nothing more is ready, so no part of a word waits in the device
 CLOSE=object()                # queued after a reply's last sentence: plays the comms release burst
 
 def np_float(value):
@@ -211,7 +213,7 @@ class Speaker:
     def __init__(self,engine_factory,output_factory=SoundDeviceOutput,on_event=None,own_factory=None):
         self.engine_factory=engine_factory;self.own_factory=own_factory;self.own_engine=None;self.own='';self.own_bad=None;self.own_warnings=False;self.output_factory=output_factory;self.on_event=on_event or (lambda kind,gen:None)
         self.engine=None;self.lock=threading.Lock();self.generation=0;self.texts=queue.Queue();self.audio=queue.Queue()
-        self.pending=0;self.started_gen=None;self.speed=1.0;self.volume=0.8;self.device=None;self.voice=None;self.error=None
+        self.pending=0;self.queued=deque();self.started_gen=None;self.speed=1.0;self.volume=0.8;self.device=None;self.voice=None;self.error=None
         self.device_lost=False      # the last failure came from the sound device, not from making the voice
         self.effect='off';self.gen_effect={}
         self.strength=1.0;self.clips=True;self.ready={};self.ready_key=None;self.ready_left=[];self.joined=None
@@ -241,6 +243,8 @@ class Speaker:
         """The sentences to play from recordings, or None to speak the reply live. They are the Nexus voice, so only its blends use them,
         and the player's own voice, which keeps the acted warnings unless the player asked for theirs."""
         if not self.clips:return None
+        sentences=list(sentences)
+        if voice_clips.cockpit(sentences) and not (self._own() and self.own_warnings):return voice_clips.plan(sentences)
         if self._own():
             if self.own_warnings:return None
         elif not str(self.voice or DEFAULT_VOICE).startswith('nexus_'):return None
@@ -261,7 +265,7 @@ class Speaker:
             first=self.pending==0;gen=self.generation
             # Warnings, recordings and the player's own voice (made in pieces already) stay whole.
             whole=not first or recorded or mood in ('alert','urgent') or voice is None and self._own()
-            pieces=[text[:MAX_TEXT]] if whole else opening(text[:MAX_TEXT]);self.pending+=len(pieces)
+            pieces=[text[:MAX_TEXT]] if whole else opening(text[:MAX_TEXT]);self.pending+=len(pieces);self.queued.extend(pieces)
         if first:self.audio.put((gen,None,'off',0,False))      # open the audio device while the voice is still being made
         for piece in pieces:self.texts.put((gen,piece,mood,recorded,voice))
         return gen
@@ -270,16 +274,20 @@ class Speaker:
         """Queue the comms release burst after the sentences said so far. False (nothing queued) when the effect is off."""
         if self.effect=='off':return False
         with self.lock:
-            self.pending+=1;gen=self.generation
+            self.pending+=1;gen=self.generation;self.queued.append(None)
         self.texts.put((gen,CLOSE,None,False,None))
         return True
 
     def active(self):
         with self.lock:return self.pending>0
 
+    def unsaid(self):
+        """The sentences of this reply that have not been played to their end, the one playing now included."""
+        with self.lock:return [text for text in self.queued if text is not None]
+
     def stop(self):
         with self.lock:
-            self.generation+=1;self.pending=0;self.started_gen=None
+            self.generation+=1;self.pending=0;self.queued.clear();self.started_gen=None
         for q in (self.texts,self.audio):
             try:
                 while True:q.get_nowait()
@@ -295,6 +303,7 @@ class Speaker:
     def _done_one(self,gen):
         with self.lock:
             if gen!=self.generation:return False
+            if self.queued:self.queued.popleft()
             self.pending=max(0,self.pending-1);return self.pending==0
 
     @staticmethod
@@ -421,6 +430,12 @@ class Speaker:
                 for start in range(0,len(scaled),BLOCK):
                     if not self._current(gen):break
                     output.write(scaled[start:start+BLOCK])
+                # A sound device may hold back a last part-filled buffer until more arrives or it is closed, which cut the end
+                # off "Proximity warning" and played it later (owner report 2026-12-23). Silence pushes it out at once.
+                if last and len(quiet) and self.audio.empty():
+                    left=int(RATE*TAIL)
+                    while left>0 and self._current(gen) and self.audio.empty():
+                        output.write(quiet[:left]);left-=len(quiet)
                 if last and self._done_one(gen):self.on_event('finished',gen)
             except Exception as exc:
                 self.error=type(exc).__name__;self.device_lost=True

@@ -21,13 +21,12 @@ ARCHIVES={'lifeforms','galactapedia_index','comm_links_index','galactapedia_deta
 # Independent target deadlines; one admitted job at a time, with round-robin
 # fairness among due targets. These are attempt intervals, not freshness guarantees.
 DETAIL_STALE=30*86400   # saved lore articles are read again after a month
+WEEK=7*86400   # owner request 2026-12-23: saved knowledge is looked at again at most this often; market prices stay live
 def cadence(target):
     if target not in TARGETS:raise ValueError('Unknown sync target.')
     if target=='market':return 1800
     if target in DETAILS:return 900
-    if target in ARCHIVES:return 7*86400   # lore follows no game version: look for new entries weekly
-    if target=='commodities_index':return 21600
-    return 21600
+    return WEEK
 
 def next_target(deadlines,now,cursor=0):
     if type(cursor) is not int or cursor<0:raise ValueError('Invalid sync cursor.')
@@ -54,7 +53,7 @@ def freshness_label(target,now,success,scope,provider_version):
     if not 0<success<=now:return 'no successful acquisition recorded'
     if target in versioned_targets() and provider_version and scope!=provider_version:
         return 'older or unknown requested scope'
-    if now-success>2*cadence(target):return 'overdue acquisition evidence'
+    if now-success>2*(cadence(target) if target=='market' else WEEK):return 'overdue acquisition evidence'
     return 'recent successful batch' if target in DETAILS or target=='market' else 'recent successful acquisition'
 
 def outcome_delay(target,report):
@@ -63,7 +62,9 @@ def outcome_delay(target,report):
     if target=='market' and 'provider rate limited' in report:return 900
     if target=='market' and 'refresh failed (' in report:return 1800
     if outcome_kind(target,report) in ('failed','no index'):return 1800
-    if target in DETAILS and 'More indexed details pending.' in report:return 300
+    if target in DETAILS:
+        if 'More indexed details pending.' in report:return 300
+        if 'All indexed details are already saved' in report:return WEEK
     return cadence(target)
 
 def apply_internal(kb, category, path, gate):

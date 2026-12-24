@@ -198,6 +198,8 @@ class Window(QWidget):
         self.stop_timer=QTimer(self);self.stop_timer.setInterval(100);self.stop_timer.timeout.connect(self.stop_tick)
         self.stream_token=0;self.stream_sentences=None;self.stream_speaking=False;self.stream_filler=False;self.stream_who=None;self.live_token=-1  # live (typed draft) tokens are negative, speech tokens are not
         self.speech_feed=SpeechFeed(self);self.speech_feed.text.connect(self.stream_text)
+        self.said=None;self.held=None      # what an answer being spoken is, and one a warning cut off (interrupted.py)
+        self.held_timer=QTimer(self);self.held_timer.setInterval(200);self.held_timer.timeout.connect(self.resume_answer)
         self.endpoint_timer=QTimer(self);self.endpoint_timer.setInterval(30);self.endpoint_timer.timeout.connect(self.check_endpoint)
         self.wake=QProcess(self); self.wake.started.connect(self.send_wake); self.wake.finished.connect(self.wake_finished); self.wake.errorOccurred.connect(self.wake_error); self.wake_payload=b''; self.wake_armed=False
         self.timer = QTimer(self); self.timer.setSingleShot(True); self.timer.timeout.connect(self.finish_recording)
@@ -773,6 +775,8 @@ class Window(QWidget):
         self.answer_check_button.setToolTip('Asks Nexus about 40 common questions and grades the replies: right records, right answer, no invented ships. Press again to stop. Your chat history is not touched.')
         self.playtest_button=button(dl,'Play-test checklist (in game)',self.open_playtest)
         button(dl,'Voice timings (where the delay is, last 20 voice answers)',self.show_voice_timings,False)
+        from .perf_record_qt import Recorder as PerfRecorder
+        self.performance_record=PerfRecorder(self,DATA);dl.addWidget(self.performance_record.switch)
         self.report_bug_button=button(dl,'Report bug (Ctrl+Shift+B)',lambda:self.open_bug_report(),False)
         self.report_bug_button.setToolTip('Save a scrubbed report with recent telemetry and diagnostics. The passphrase is never included.')
         button(dl,'Open live displays in their own window (Ctrl+L)',self.open_live_displays,False)
@@ -788,9 +792,14 @@ class Window(QWidget):
         self.knowledge_splitter=QSplitter(Qt.Orientation.Vertical);self.knowledge_splitter.setChildrenCollapsible(False);self.knowledge_splitter.setHandleWidth(10)
         knowledge_layout.addWidget(self.knowledge_splitter,1)
         kn=QWidget();self.knowledge_actions=QScrollArea();self.knowledge_actions.setWidgetResizable(True);self.knowledge_actions.setWidget(kn)
-        self.knowledge_actions.setMinimumHeight(90);self.knowledge_splitter.addWidget(self.knowledge_actions);kl=card_page(kn)
+        self.knowledge_actions.setMinimumHeight(330);self.knowledge_splitter.addWidget(self.knowledge_actions);kl=card_page(kn)
         self.knowledge_splitter.setStretchFactor(0,3);self.knowledge_splitter.setStretchFactor(1,2)
         tabs.currentChanged.connect(self.place_diagnostics_log)
+        kl.addWidget(heading('Your knowledge'))
+        self.knowledge_tracker=QProgressBar();self.knowledge_tracker.setRange(0,100);self.knowledge_tracker.setFormat('%p% downloaded');kl.addWidget(self.knowledge_tracker)
+        self.knowledge_tracker_note=QLabel();self.knowledge_tracker_note.setWordWrap(True);self.knowledge_tracker_note.setTextFormat(Qt.TextFormat.PlainText);kl.addWidget(self.knowledge_tracker_note)
+        button(kl,'Update all knowledge: Wiki, my game files and StarStrings (internet)',self.read_game_stats)
+        tabs.currentChanged.connect(self.show_knowledge_tracker)
         kl.addWidget(heading('Downloads and sync'))
         button(kl,'Knowledge dashboard',self.open_knowledge_dashboard)
         button(dl,'Guided setup / readiness checklist',self.show_setup)
@@ -868,7 +877,6 @@ class Window(QWidget):
         kl.addWidget(heading('Patch and data quality'))
         button(kl,'Discover Wiki default patch (internet)',self.discover_patch)
         button(kl,'Check Wiki category compatibility (internet)',self.check_wiki_provider)
-        button(kl,'Update all knowledge: Wiki, my game files and StarStrings (internet)',self.read_game_stats)
         button(kl,'Load ship and part stats from a file',self.load_stats_file)
         button(kl,'Review verified local source reconciliation',self.propose_local_source)
         button(kl,'Review verified local lore archive',self.propose_local_archive)
@@ -1029,6 +1037,8 @@ class Window(QWidget):
         self.training_result=BoundedOutput();self.training_result.setReadOnly(True);tl.addWidget(self.training_result)
         from .loadout_board_qt import LoadoutPage
         self.loadout_page=LoadoutPage(self);tabs.insertTab(5,self.loadout_page,'Loadout')
+        from .outfit_qt import OutfitPage
+        self.outfit_page=OutfitPage(self);tabs.insertTab(6,self.outfit_page,'Outfit')
         self.tabs=tabs;self.wide=None   # None until everything that arrange() moves is there
         tabs.currentChanged.connect(lambda _:self.fold_glance());self.settings_tab=settings_tab
         from .settings_qt import Rail
@@ -1180,6 +1190,7 @@ class Window(QWidget):
             self.knowledge_sync_settings.sync()
             self.diagnostics.appendPlainText(f'Automatic sync target {target}:\n'+report[:4000])
             self.hide_knowledge_progress()
+            self.show_knowledge_tracker()
         worker=Worker(work)
         worker.done.connect(lambda text:None if self.closing else finished(text))
         def ended():
@@ -1200,8 +1211,23 @@ class Window(QWidget):
         self.knowledge_progress.setFormat(caption.replace('%','%%')+': total %p% complete');self.knowledge_progress.show()
     def hide_knowledge_progress(self):
         self.knowledge_progress.hide()
+    def show_knowledge_tracker(self,*_):
+        """The percent downloaded at the top of the Knowledge tab; counted only while that tab is open."""
+        if self.closing or self.tabs.currentWidget() is not self.knowledge_page:return
+        from .bootstrap_knowledge import TARGETS
+        from .knowledge_progress import measure,describe
+        value=lambda key:str(self.knowledge_sync_settings.value(key,'') or '')[:2000]
+        succeeded={t for t in TARGETS if self.sync_number('success/'+t)}
+        if value('launch_version'):   # an earlier full download, from before each set was noted
+            succeeded|=set(TARGETS)-set(value('launch_failed').split(','))
+        try:state=measure(self.kb,succeeded)
+        except (OSError,sqlite3.Error):
+            self.knowledge_tracker_note.setText('The knowledge database could not be read just now.');return
+        self.knowledge_tracker.setValue(state['percent'])
+        self.knowledge_tracker_note.setText(describe(state,self.sync_number('knowledge_checked'),automatic=self.knowledge_launch.isChecked()))
     def configure_knowledge_launch(self,enabled):
         self.knowledge_sync_settings.setValue('launch_update','yes' if enabled else 'no');self.knowledge_sync_settings.sync()
+        self.show_knowledge_tracker()
     def auto_knowledge(self):
         """Launch: download the knowledge base if empty, else only the parts that can have changed (knowledge_autoupdate.plan).
         Own worker (like auto_whisper), so buttons and wake listening stay usable; closing stops it between categories."""
@@ -1209,11 +1235,11 @@ class Window(QWidget):
         import threading
         from . import knowledge_autoupdate
         from .refresh_coordination import coordinated
-        seen=self.knowledge_seen()
+        seen=self.knowledge_seen();checked=self.sync_number('knowledge_checked')
         self.knowledge_cancel=cancel=threading.Event();result={}
         def work(report):
             def perform():
-                result.update(knowledge_autoupdate.run(self.kb,cancel=cancel,progress=report,**seen))
+                result.update(knowledge_autoupdate.run(self.kb,cancel=cancel,progress=report,checked=checked,**seen))
                 return result['report']
             return coordinated(self.kb,perform)
         worker=Worker(work,reports_progress=True)
@@ -1234,6 +1260,7 @@ class Window(QWidget):
         saved=records(result,time.time()) if result else {}
         for key,value in saved.items():self.knowledge_sync_settings.setValue(key,value)
         if saved:self.knowledge_sync_settings.sync()
+        self.show_knowledge_tracker()
     def auto_knowledge_progress(self,line):
         if self.closing:return
         line=str(line)[:300]
@@ -1246,7 +1273,7 @@ class Window(QWidget):
         self.hide_knowledge_progress()
         from . import knowledge_autoupdate
         self.remember_knowledge(result)
-        if result['state']!='current':self.diagnostics.setPlainText(str(result['report'])[:20000])
+        if result['state'] not in ('current','recent'):self.diagnostics.setPlainText(str(result['report'])[:20000])
         self.output.appendPlainText(knowledge_autoupdate.summary(result))
     def bootstrap_knowledge(self):
         """Manual Wiki acquisition on its own worker (owner request 2026-12-20), like auto_knowledge: other buttons stay
@@ -1273,6 +1300,10 @@ class Window(QWidget):
             if report.startswith('Operation failed:'):
                 report+=('\nNo knowledge was changed. Check that this PC can open https://api.star-citizen.wiki in a browser '
                          '(firewall, VPN or antivirus HTTPS filtering can block it), then try again.')
+            from .bootstrap_knowledge import TARGETS
+            from .knowledge_autoupdate import succeeded
+            for target in succeeded(report,TARGETS):self.knowledge_sync_settings.setValue('success/'+target,int(time.time()))
+            self.knowledge_sync_settings.sync();self.show_knowledge_tracker()
             self.diagnostics.setPlainText(f'Knowledge acquisition (started {started}) finished.\n'+report)
         worker=Worker(lambda report:coordinated(self.kb,lambda:acquire(self.kb,progress=report,cancel=cancel)),reports_progress=True)
         worker.progress.connect(progress);worker.done.connect(finished)
@@ -1881,7 +1912,7 @@ class Window(QWidget):
         if not may_speak(enabled=True,visible=True,busy=False,recording=self.capturing(),
                          transcribing=self.voice_worker is not None,wake=self.wake_armed and not listening_only,
                          conversation=self.followup_pending or self.background_capture,
-                         speech=self.speech.state()!=QProcess.ProcessState.NotRunning or bool(self.neural and self.neural.active or self.kokoro is not None and self.kokoro.active),
+                         speech=self.held is not None or self.speech.state()!=QProcess.ProcessState.NotRunning or bool(self.neural and self.neural.active or self.kokoro is not None and self.kokoro.active),
                          dialogue=bool(self.dialogue_queue)):return
         # Pause a wake listener that is only waiting for the phrase; co-pilot mode re-arms it after speech ends.
         if listening_only and not self.stop_wake():return
@@ -2381,8 +2412,11 @@ class Window(QWidget):
         import sqlite3
         from .core import available_memory_bytes
         from .understand import resolve
+        started=time.monotonic();trace=self.voice_trace
         try:return resolve(provider,self.kb,text,profile,*before,available=available_memory_bytes(),only=only,cloud=cloud)
         except (sqlite3.Error,OSError,ValueError):return None
+        finally:
+            if trace is not None and time.monotonic()-started>=0.3:trace.mark('understood')   # the model was asked what the words mean
 
     def for_somebody_else(self,text,warnings,overheard):
         """Talk in the room that would pass as a question ("what do you want for dinner"). Commands, notes and replies to Nexus are not touched (room_talk.py)."""
@@ -2571,7 +2605,7 @@ class Window(QWidget):
         now=time.monotonic();_,values,fresh=self.live_state.snapshot()
         spoken=self.speak_alerts.isChecked()
         busy=(self.capturing() or self.voice_worker is not None or self.action_gate.pending is not None or bool(self.combat_speaker.waiting)
-              or self.combat_speaker.last is not None and now-self.combat_speaker.last<self.combat_speaker.GAP or self.talking())
+              or self.combat_speaker.last is not None and now-self.combat_speaker.last<self.combat_speaker.GAP or self.talking() or self.held is not None)
         tip=self.coach.update(values if fresh else {},now,quiet=not (spoken and busy),dead=self.live_state.life=='dead',watched=self.combat_alerts.isChecked())
         if tip is None:return
         self.output.appendPlainText('Combat coach: '+tip);self.advice.append((now,tip))
@@ -2599,7 +2633,7 @@ class Window(QWidget):
         message=self.combat_speaker.next(now,talking=self.talking())
         if message is None:return False
         mood='calm' if message in Life.DEAD+Life.BACK else 'urgent' if self.combat_speaker.level>=CRITICAL else 'alert'   # nothing to shout about once it is over
-        self.speak(message,mood=mood);return True
+        self.speak(message,mood=mood,**({'interject':True} if mood=='calm' else {}));return True      # a calm callout interrupts like the rest
 
     def terrain_tick(self):
         """Pull-up and collision callouts, four times a second. They cut into Nexus's own speech and skip the notice cooldown,
@@ -2632,7 +2666,8 @@ class Window(QWidget):
         tip=self.anticipator.ready(now) if speak else None
         # Never talk over a game action that is waiting for the player's confirmation.
         if tip is not None and self.action_gate.pending is None and self.can_speak_notice(urgent=tip.safety):
-            self.anticipator.spoken(tip,now);self.speak(tip.message,**({'mood':'alert'} if tip.safety else {}))
+            from .voice_clips import altitude
+            self.anticipator.spoken(tip,now);self.speak(altitude(tip.message),**({'mood':'alert'} if tip.safety else {}))
             if tip.plan and (not self.session_memory.expects() or self.session_memory.pending[0]=='power'):self.session_memory.ask('power',tip.plan)
 
     def stop_live_telemetry(self):
@@ -3224,22 +3259,33 @@ class Window(QWidget):
     def load_stats_file(self):
         from .stats_file import load
         path,_=QFileDialog.getOpenFileName(self,'Choose the stats file','','Stats file (*.json)')
-        if path:self.run_job(lambda:load(self.kb,path),self.diagnostics.setPlainText)
+        if path:self.knowledge_job(lambda:load(self.kb,path),self.diagnostics.setPlainText,'Loading the stats file. You can keep talking to Nexus.')
     def read_game_stats(self):
         from .game_reader import refresh,remember,saved,wiki
         program=saved(DATA)
         if not program:
             program,_=QFileDialog.getOpenFileName(self,'Where is Nexus-RDR.exe?','','Game file reader (Nexus-RDR*.exe)')
-            if not program:return
-            try:remember(DATA,program)
+            try:
+                if program:remember(DATA,program)
             except (OSError,ValueError) as exc:self.diagnostics.setPlainText(str(exc) if isinstance(exc,ValueError) else f'Not saved ({type(exc).__name__}).');return
         seen,result=self.knowledge_seen(),{}
         def work(report):
             return refresh(self.kb,DATA,program,lambda kb,progress:wiki(kb,progress,seen,result),extras=self.starstrings.extras,progress=report)
         def done(text):
             self.remember_knowledge(result);self.diagnostics.setPlainText(text)
-        if self.run_job(work,done,progress=lambda line:self.diagnostics.appendPlainText(str(line)[:300])):
-            self.diagnostics.setPlainText('Updating all knowledge. This can take several minutes.')
+        self.knowledge_job(work,done,'Updating all knowledge. This can take several minutes; you can keep talking to Nexus.',progress=True)
+    def knowledge_job(self,work,done,message,progress=False):
+        """A long knowledge job on the knowledge worker, not run_job, which closes the open microphone until the job ends."""
+        if self.closing:return False
+        if self.knowledge_worker is not None:
+            self.diagnostics.setPlainText('A knowledge update is still running. Try again when it finishes.');return False
+        worker=Worker(work,reports_progress=progress)
+        if progress:worker.progress.connect(lambda line:None if self.closing else self.diagnostics.appendPlainText(str(line)[:300]))
+        worker.done.connect(lambda text:None if self.closing else done(text))
+        def ended():
+            self.knowledge_worker=None;worker.deleteLater()
+        worker.finished.connect(ended);self.knowledge_worker=worker
+        self.diagnostics.setPlainText(message);worker.start();return True
     def propose_local_source(self):
         from .local_acquisition import propose
         source,_=QFileDialog.getOpenFileName(self,'Trusted category records source','','JSON (*.json)')
@@ -3417,7 +3463,7 @@ class Window(QWidget):
             validate_configuration(self.gpu_adapter.text().strip(),self.gpu_bound.isChecked(),self.resource_fields['vram_total'].value(),self.resource_fields['vram_reserve'].value())
             from .game_input_policy import validate_mappings
             command_keys=validate_mappings({phrase:field.text() for phrase,field in self.voice_command_keys.items()},strict=True)
-            update(self.settings_path,**dict(own_voice=self.own_voice.currentData() or '',own_voice_warnings=self.own_voice_warnings.isChecked(),ai_gpu_default_applied=True,voice_command_keys=command_keys,model=self.model.text().strip(),whisper_path=self.whisper_path.text().strip(),voice=self.voice.text().strip(),wake_phrase=self.wake_phrase.text().strip(),wake_copilot_applied=True,listen_mode=self.listen_mode.currentData() or 'always',telemetry_on_launch=self.telemetry_launch.isChecked(),rate=self.rate.value(),volume=self.volume.value(),speak_replies=self.speak_replies.isChecked(),speak_alerts=self.speak_alerts.isChecked(),combat_callouts=self.combat_alerts.isChecked(),combat_coach=self.combat_coach.isChecked(),understand=self.understand.isChecked(),reactions=self.reactions.enabled.isChecked(),game_log=self.reactions.log.isChecked(),**self.screenshots.saved(),voice_stop=self.voice_stop.isChecked(),controller=self.crew.enabled.isChecked(),controller_voice=self.crew.voices.currentData(),chatter=self.chatter.enabled.isChecked(),chatter_often=self.chatter.often.currentData(),chatter_volume=self.chatter.level.value(),event_sounds=self.event_sounds.enabled.isChecked(),event_sounds_volume=self.event_sounds.level.value(),proactive_level=self.proactive_level.currentData(),proactive_muted=sorted(self.anticipator.muted),copilot_on_launch=self.copilot_on_launch.isChecked(),action_confirm=self.action_confirm.currentData(),whisper_auto_download=self.whisper_auto.isChecked(),alerts=self.alerts.isChecked(),overlay_opacity=self.legacy_overlay_opacity,ui_font_size=self.ui_font_size.value(),piper_executable=self.piper_executable.text(),piper_model=self.piper_model.text(),kokoro_enabled=self.kokoro_enabled.isChecked(),kokoro_voice=self.kokoro_voice.currentData() or 'nexus_signature',kokoro_emma_applied=True,kokoro_signature_applied=True,voice_expression=self.voice_expression.currentData(),voice_clips=self.voice_clips.isChecked(),comms_effect=self.comms_effect.currentData() or 'off',comms_off_applied=True,endpoint_ms=self.endpoint_value(),talk_key=self.global_voice.combo,talk_key_on=self.talk_wanted,talk_hold=self.global_hold.isChecked(),stop_key=self.global_stop.combo,talk_button=self.stick_buttons.saved('talk'),silence_button=self.stick_buttons.saved('silence'),**{'piper_'+name:field.text() for name,field in self.piper_personas.items()}))
+            update(self.settings_path,**dict(own_voice=self.own_voice.currentData() or '',own_voice_warnings=self.own_voice_warnings.isChecked(),ai_gpu_default_applied=True,voice_command_keys=command_keys,model=self.model.text().strip(),whisper_path=self.whisper_path.text().strip(),voice=self.voice.text().strip(),wake_phrase=self.wake_phrase.text().strip(),wake_copilot_applied=True,listen_mode=self.listen_mode.currentData() or 'always',telemetry_on_launch=self.telemetry_launch.isChecked(),rate=self.rate.value(),volume=self.volume.value(),speak_replies=self.speak_replies.isChecked(),speak_alerts=self.speak_alerts.isChecked(),combat_callouts=self.combat_alerts.isChecked(),combat_coach=self.combat_coach.isChecked(),understand=self.understand.isChecked(),reactions=self.reactions.enabled.isChecked(),ship_remarks=self.reactions.ships.isChecked(),game_log=self.reactions.log.isChecked(),**self.screenshots.saved(),voice_stop=self.voice_stop.isChecked(),controller=self.crew.enabled.isChecked(),controller_voice=self.crew.voices.currentData(),chatter=self.chatter.enabled.isChecked(),chatter_often=self.chatter.often.currentData(),chatter_volume=self.chatter.level.value(),event_sounds=self.event_sounds.enabled.isChecked(),event_sounds_volume=self.event_sounds.level.value(),proactive_level=self.proactive_level.currentData(),proactive_muted=sorted(self.anticipator.muted),copilot_on_launch=self.copilot_on_launch.isChecked(),action_confirm=self.action_confirm.currentData(),whisper_auto_download=self.whisper_auto.isChecked(),alerts=self.alerts.isChecked(),overlay_opacity=self.legacy_overlay_opacity,ui_font_size=self.ui_font_size.value(),piper_executable=self.piper_executable.text(),piper_model=self.piper_model.text(),kokoro_enabled=self.kokoro_enabled.isChecked(),kokoro_voice=self.kokoro_voice.currentData() or 'nexus_signature',kokoro_emma_applied=True,kokoro_signature_applied=True,voice_expression=self.voice_expression.currentData(),voice_clips=self.voice_clips.isChecked(),comms_effect=self.comms_effect.currentData() or 'off',comms_off_applied=True,endpoint_ms=self.endpoint_value(),talk_key=self.global_voice.combo,talk_key_on=self.talk_wanted,talk_hold=self.global_hold.isChecked(),stop_key=self.global_stop.combo,talk_button=self.stick_buttons.saved('talk'),silence_button=self.stick_buttons.saved('silence'),**{'piper_'+name:field.text() for name,field in self.piper_personas.items()}))
             preferences(self.kb,'callsign',self.callsign.text().strip());preferences(self.kb,'pack',self.pack.currentData() or 'custom')
             preferences(self.kb,'home',self.home_location.text().strip());preferences(self.kb,'banter',self.banter.currentData() or 'some')
             preferences(self.kb,'persona',self.persona.currentText()); preferences(self.kb,'performance',self.performance.currentText()); preferences(self.kb,'tools','on' if self.model_tools.isChecked() else 'off'); preferences(self.kb,'memory','on' if self.older_memory.isChecked() else 'off')
@@ -4537,7 +4583,9 @@ class Window(QWidget):
             # Only successful wake-origin playback earns one follow-up.
             followup=origin=='wake' and self.followup_voice.isChecked() and self.background_wake_active()
             if not picked and not (meant and meant[0][1]) and self.end_stream_speech(value,followup):
-                self.followup_question=text if followup and not self.private_conversation.isChecked() else None;return
+                self.followup_question=text if followup and not self.private_conversation.isChecked() else None
+                if self.held is not None:self.held.question=self.followup_question
+                return
             self.crew.say(who,reply_for_speech(value,verbosity),followup=followup,followup_question=text if not self.private_conversation.isChecked() else None)
         if self.run_job(work,reply):self.output.appendPlainText('Background question: '+heard);self.everyday.waiting(cancel)
         else:
@@ -4558,19 +4606,23 @@ class Window(QWidget):
         if not self.transcript_gate.current(token) or not self.isVisible() or not isinstance(text,str) or len(text)>4000:return False
         self.question.setText(text); self.tabs.setCurrentIndex(0); self.question.setFocus(); self.voice_status.setText('Review transcription and press Ask to send.')
         return True
-    def speak(self,text,persona=None,sequence=False,followup=False,followup_question=None,mood=None,voice=None,who='Traffic control',radio=None):
+    def speak(self,text,persona=None,sequence=False,followup=False,followup_question=None,mood=None,voice=None,who='Traffic control',radio=None,interject=None):
         """mood (voice_mood.MOODS): how serious the line is, set by the caller. Left out, it is calm, or light for a joke just made.
         voice: a crew member's Kokoro voice, who: what to call them where there is only one voice; None is the ship computer.
-        radio: (comms effect, percent of the volume) for made-up chatter (chatter_qt.py), so it always sounds like a radio and never as loud."""
+        radio: (comms effect, percent of the volume) for made-up chatter (chatter_qt.py), so it always sounds like a radio and never as loud.
+        interject: a warning or callout. An answer it cuts off goes on afterwards (resume_answer). Left out, the mood decides."""
+        if interject is None:interject=mood in ('alert','urgent')
         if not voice:self.crew.last=None   # the ship computer has the word: "thanks" is no longer for someone else
         if mood is None:mood='light' if text and text==self.light_line else 'calm'
         if self.closing:return
         # Speech and microphone never overlap: pause a listener that is only waiting for the phrase.
         if self.wake_listening_only() and not self.stop_wake():return
         if self.wake_armed or self.wake.state()!=QProcess.ProcessState.NotRunning or self.recorder.stream is not None or (self.voice_worker and self.voice_worker.isRunning()):return
-        if not self.stop_speech(preserve_queue=sequence):return
+        if interject:self.hold_answer()
+        if not self.stop_speech(preserve_queue=sequence,keep_held=interject):return
         from .immersion import in_universe
         text=in_universe(text)
+        self.said=None if interject or radio else dict(text=text,voice=voice,who=who,mood=mood)
         self.watch_for_stop(text,sequence)
         self.followup_question=followup_question if followup else None
         try:
@@ -4643,12 +4695,59 @@ class Window(QWidget):
         self.followup_pending=False;self.followup_expires=0;self.followup_generation+=1
         if self.voice_cancel is not None:self.voice_cancel.set()
         self.stop_speech()
-    def stop_speech(self,preserve_queue=False):
+    def hold_answer(self):
+        """A warning is about to speak: keep what is left of an answer being said or written."""
+        if self.held is not None:return      # a second warning: the answer is already kept
+        from .interrupted import Held
+        kokoro=self.kokoro if self.kokoro is not None and self.kokoro.active else None
+        held=None
+        if self.stream_sentences is not None:      # still being written
+            left=kokoro.speaker.unsaid() if kokoro and self.stream_speaking and not self.stream_filler else []
+            voice=self.crew.voice_for(self.stream_who) if self.stream_who is not None else None
+            held=Held(time.monotonic(),left,voice,self.stream_who,open=True,token=self.stream_token)
+        elif self.said is not None and self.talking():
+            said=self.said;followup=self.followup_playback is not None
+            if kokoro:
+                left=kokoro.speaker.unsaid()
+                if left:held=Held(time.monotonic(),left,kokoro.speaker_voice,said['who'],mood=kokoro.mood,followup=followup,question=self.followup_question)
+            elif said['text']:
+                held=Held(time.monotonic(),[said['text']],said['voice'],said['who'],mood=said['mood'],followup=followup,question=self.followup_question,kokoro=False)
+        if held is not None:self.held=held;self.held_timer.start()
+    def resume_answer(self):
+        """Go on with a held answer once no warning is speaking or waiting."""
+        held=self.held
+        if held is None or self.closing:self.held=None;self.held_timer.stop();return
+        # The stream was given up, or the job ended without finishing it: nothing more is coming.
+        if held.open and (held.token!=self.stream_token or self.worker is None):held.open=False
+        now=time.monotonic()
+        due=held.due(now,bool(self.talking() or self.capturing() or self.voice_worker is not None or self.combat_speaker.waiting or self.terrain_watch.pulling(now)))
+        if due=='wait':return
+        if due=='drop' or not (held.sentences or held.open):self.held=None;return
+        if not held.kokoro:
+            self.held=None
+            self.speak(held.sentences[0],followup=held.followup,followup_question=held.question,mood=held.mood,voice=held.voice,who=held.who,interject=False);return
+        if self.wake_listening_only() and not self.stop_wake():return
+        try:kokoro=self.kokoro_playback()
+        except Exception as exc:self.held=None;self.voice_status.setText(str(exc));return
+        if kokoro is None:self.held=None;return
+        if self.wake_armed or self.recorder.stream is not None:return
+        self.held=None
+        self.watch_for_stop(' '.join(held.sentences))
+        kokoro.begin(held.mood,voice=held.voice)
+        for sentence in held.sentences:kokoro.add(sentence)
+        self.said=dict(text='',voice=held.voice,who=held.who,mood=held.mood)
+        if held.open:self.stream_speaking=True;self.stream_filler=False;return
+        self.followup_question=held.question
+        if held.followup and self.volume.value()>0:self.followup_playback=('kokoro',self.followup_generation)
+        kokoro.end()
+    def stop_speech(self,preserve_queue=False,keep_held=False):
         self.followup_playback=None;self.followup_pending=False;self.followup_expires=0;self.followup_question=None
         if not preserve_queue:self.dialogue_queue.clear();self.dialogue_timer.stop();self.chatter.forget()
         if self.neural: self.neural.stop()
         if self.kokoro is not None:self.kokoro.stop()
-        self.stream_token+=1;self.stream_sentences=None;self.stream_speaking=False
+        if not keep_held:self.held=None
+        if self.held is not None and self.held.open:self.stream_speaking=False      # the answer goes on being written, into held
+        else:self.stream_token+=1;self.stream_sentences=None;self.stream_speaking=False
         if self.speech.state()!=QProcess.ProcessState.NotRunning:
             self.speech_cancelled=True;self.speech.kill(); self.speech.waitForFinished(1500)
         return self.speech.state()==QProcess.ProcessState.NotRunning and (self.neural is None or self.neural.process.state()==QProcess.ProcessState.NotRunning)
@@ -4737,7 +4836,7 @@ class Window(QWidget):
         if not ai_own_gpu(profile) or profile.get('performance')=='offline' or not model:return
         import threading
         from .core import DEDICATED_KEEP_ALIVE
-        words=self.understand.isChecked()
+        words=self.understand.isChecked();kb=self.kb
         def load():
             try:
                 from .model_diagnostics import lifecycle
@@ -4746,6 +4845,8 @@ class Window(QWidget):
                 if words:
                     from .understand import warm
                     warm(Ollama(model,profile.get('performance','light')),profile)
+                from .core import warm_instructions
+                warm_instructions(Ollama(model,profile.get('performance','light')),profile,kb)
             except Exception:pass   # Ollama not running or model missing: the first answer reports it
         threading.Thread(target=load,daemon=True,name='model-warm').start()
     def download_kokoro(self):
@@ -4801,6 +4902,7 @@ class Window(QWidget):
         self.stream_filler=False;self.add_stream_speech(sentences)
     def begin_stream(self):
         """Open the voice for a streamed answer. False when the microphone is in use: the answer then stays in text."""
+        if self.held is not None and self.held.open:return True      # kept until the warning is over
         if not self.stream_speaking:
             # Speech and microphone never overlap: pause a listener that is only waiting for the phrase (as speak() does).
             if self.wake_listening_only():self.stop_wake()
@@ -4809,6 +4911,7 @@ class Window(QWidget):
             if who is None:self.crew.last=None;self.kokoro.begin()
             else:self.crew.took(who,'');self.kokoro.begin(voice=self.crew.voice_for(who))
             self.stream_speaking=True;self.stream_filler=False;self.watch_for_stop('')
+            self.said=dict(text='',voice=None,who=who,mood='calm')
         return True
     def add_stream_speech(self,sentences):
         from .controller import claims
@@ -4816,10 +4919,12 @@ class Window(QWidget):
             if self.stream_who is not None:
                 if claims(sentence):continue      # a clearance the model made up (controller.checked does the same for the screen)
                 self.crew.took(self.stream_who,(self.crew.lines.get(self.stream_who.id,'')+' '+sentence).strip())
+            if self.held is not None and self.held.open:self.held.sentences.append(sentence);continue
             self.kokoro.add(sentence);self.spoken_text+=' '+sentence
     def end_stream_speech(self,value,followup):
         """Reply complete: say what is left of the streamed text plus any heads-up line; True if streaming spoke."""
         stream,self.stream_sentences=self.stream_sentences,None;self.stream_token+=1
+        if self.held is not None and self.held.open:return self.end_held_speech(stream,value,followup)
         if stream is None or not self.stream_speaking or self.kokoro is None or not self.kokoro.active:return False
         rest=stream.finish()
         if self.stream_filler and not rest:self.kokoro.end();return False      # only "one moment" was said: the caller says the answer itself
@@ -4829,6 +4934,24 @@ class Window(QWidget):
         if heads:self.kokoro.add('Heads-up: '+heads[1])
         if followup and self.volume.value()>0:self.followup_playback=('kokoro',self.followup_generation)
         self.kokoro.end();return True
+    def end_held_speech(self,stream,value,followup):
+        """The answer was finished while a warning had the voice: keep the rest of it for afterwards."""
+        held=self.held;held.open=False;held.followup=followup
+        if stream is not None:
+            self.add_stream_speech_held(stream.finish())
+            if not stream.sent:      # not streamed at all (answered without the model)
+                from .speech_stream import SentenceStream
+                from .voice_review import reply_for_speech
+                whole=SentenceStream('high')
+                self.add_stream_speech_held(whole.feed(reply_for_speech(value,self.verbosity_fields['speech_verbosity'].currentText()))+whole.finish())
+            else:
+                import re
+                heads=re.search(r'^Heads-up: (.{1,300})$',value,re.M)
+                if heads:held.sentences.append('Heads-up: '+heads[1])
+        if not held.sentences:self.held=None;return False
+        return True
+    def add_stream_speech_held(self,sentences):
+        self.held.open=True;self.add_stream_speech(sentences);self.held.open=False
     def toggle_overlay(self):
         self.voice_status.setText('Overlay removed from standalone companion.')
 
@@ -5442,7 +5565,7 @@ class Window(QWidget):
                          busy=self.worker is not None,recording=self.capturing(),
                          transcribing=self.voice_worker is not None,wake=self.wake_armed and not self.wake_listening_only(),
                          conversation=self.conversation_busy(),
-                         speech=self.speech.state()!=QProcess.ProcessState.NotRunning or bool(self.neural and self.neural.active or self.kokoro is not None and self.kokoro.active),
+                         speech=self.held is not None or self.speech.state()!=QProcess.ProcessState.NotRunning or bool(self.neural and self.neural.active or self.kokoro is not None and self.kokoro.active),
                          dialogue=bool(self.dialogue_queue),draft=bool(self.question.text().strip()))
     def show_alert(self,message):
         if not self.closing and self.sender() is self.watcher and self.alerts.isChecked():
@@ -5679,6 +5802,7 @@ class Window(QWidget):
             self.finish_game_session(self.session_tracker.end(),speak=False)   # Save the session in progress on exit.
             self.money.close()
             self.stop_timer.stop();self.stop_listener.close();self.everyday.close();self.music.close()
+            self.performance_record.stop(wait=1.0)   # a record still running is kept
             self.awards.stop();self.event_sounds.stop()
             if getattr(self,'flight_watch',None) is not None:self.flight_watch.close()
             if self.ship_status is not None:self.ship_status.close()
@@ -5689,7 +5813,7 @@ class Window(QWidget):
             self.setEnabled(False)
             for timer in (self.transition_timer,self.resource_timer,self.integrity_timer,self.delta_timer,
                           self.acquisition_timer,self.knowledge_sync_timer,self.updater.timer,self.market_timer,self.trade_alert_timer,self.price_alert_timer,
-                          self.reminder_timer,self.patch_timer,self.live_timer,self.ollama_timer,self.terrain_timer,self.timed_reminder_timer,self.reactions.timer,self.chatter.timer):
+                          self.reminder_timer,self.patch_timer,self.live_timer,self.ollama_timer,self.terrain_timer,self.timed_reminder_timer,self.held_timer,self.reactions.timer,self.chatter.timer):
                 timer.stop()
             self.pending_delta=None;self.pending_acquisition=None;self.acquisition_repeat=0
             self.market_schedule=None;self.market_cursor=0

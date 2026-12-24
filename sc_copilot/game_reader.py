@@ -89,6 +89,9 @@ def refresh(kb, data, program, download, extras=None, run=subprocess.run, live=N
     """
     state = starstrings.load_state(data)
     live = live or starstrings.resolve_game_dir(state)[0]
+    if not program:   # no reader chosen: the Wiki part still runs
+        progress('Checking the Star Citizen Wiki for new knowledge…')
+        return download(kb, progress) + '\nYour game files were not read, because Nexus-RDR.exe was not chosen.'
     if not live:
         return 'Star Citizen LIVE folder not found. Choose it with "Choose Star Citizen folder for StarStrings", then try again.'
     progress('Checking the Star Citizen Wiki for new knowledge…')

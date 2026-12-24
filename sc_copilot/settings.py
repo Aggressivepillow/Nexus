@@ -22,6 +22,8 @@ DEFAULTS['combat_coach']=True
 DEFAULTS['understand']=True
 # Owner request 2026-12-22: Nexus comments on what happens (reactions.py).
 DEFAULTS['reactions']=True
+# Owner request 2026-12-23: a short remark about the ship just boarded (ship_remarks.py).
+DEFAULTS['ship_remarks']=True
 # Live Game.log reading (game_log.py), kill counting included. On by default by owner decision 2026-12-22, knowing CIG has not approved it.
 DEFAULTS['game_log']=True
 # Owner request 2026-12-23: the knowledge records stay unpacked in memory while the game runs (ready_records.py).
@@ -35,9 +37,11 @@ DEFAULTS['voice_stop']=True
 DEFAULTS['controller']=True
 DEFAULTS['controller_voice']='controller_bright'
 # Owner request 2026-12-22 (Wingman AI's features): made-up radio chatter (chatter.py) and the player's own sounds (event_sounds.py).
-DEFAULTS['chatter']=True
+DEFAULTS['chatter']=False             # owner request 2026-12-23; was on
 DEFAULTS['chatter_often']='some'
 DEFAULTS['chatter_volume']=55         # percent of the voice volume
+# A file saved while chatter was on by default (no chatter_off_applied) is switched off once; turning it on again is kept.
+DEFAULTS['chatter_off_applied']=True
 DEFAULTS['event_sounds']=True         # silent until the player picks a file
 DEFAULTS['event_sounds_volume']=70
 # Tip kinds the player muted with "stop suggesting that" (anticipation.KINDS); "resume tips" clears them.
@@ -144,6 +148,7 @@ def validate(raw):
     if raw.get('kokoro_signature_applied') is not True and result['kokoro_voice']==OLD_SIGNATURE_VOICE:
         result['kokoro_voice']=DEFAULTS['kokoro_voice']
     if raw.get('comms_off_applied') is not True:result['comms_effect']=DEFAULTS['comms_effect']
+    if raw.get('chatter_off_applied') is not True:result['chatter']=DEFAULTS['chatter']
     return result
 
 MAX_SETTINGS_BYTES = 1024 * 1024

@@ -4,7 +4,7 @@ A personal, local-first desktop companion for Star Citizen on Windows. Formerly 
 that, SC Co-Pilot). Unofficial fan project, not affiliated with or endorsed by Cloud Imperium Games. Nexus's own code is MIT licensed ([`LICENSE`](LICENSE); the Star Citizen SDK parts keep CIG's terms).
 Third-party licences and the open items before a public release: [`docs/THIRD-PARTY-LICENCES.md`](docs/THIRD-PARTY-LICENCES.md).
 
-> **Status: preview 0.9.35, unsigned, not a stable release.** CI builds and tests the app on Windows. No live game,
+> **Status: preview 0.9.36, unsigned, not a stable release.** CI builds and tests the app on Windows. No live game,
 > local AI, audio or GPU hardware acceptance, independent security audit, or signed release is claimed.
 > See [Personal-only release review](docs/PERSONAL-RELEASE-REVIEW.md) and [Release gates](docs/RELEASE-GATES.md).
 
@@ -21,6 +21,10 @@ for conversation (no paid AI API), and deterministic offline advisors that work 
   material planning.
 - **Loadout page:** pick a ship, see its stats and hardpoints, choose a part for each one and watch damage, shields,
   quantum travel and the rest change. Built on Nexus's own saved records; parts with only older figures are marked.
+- **Outfit page:** pick armor and clothing for each place on the body by picture, see each piece's figures, the shop
+  price, carrying space and weight of the whole outfit and where to buy it, and save outfits. Pictures are loaded from the
+  Star Citizen Wiki while the page is open and kept on this PC; **Show pictures** turns that off. Real pictures and Windows
+  are not yet tried.
 - **Planner and dashboards:** a searchable catalog of 100+ local operations, expeditions, crew roles and
   objectives (personal planning records only), after-action review.
 - **Voice (optional):** push-to-talk transcription with faster-whisper, Windows speech output, wake word. Since 0.8.5 voice is on by default: co-pilot mode (wake-phrase listening plus spoken replies and alerts) starts when Nexus opens, including after an upgrade. Turn it off in Settings > Alerts > Start co-pilot mode when Nexus opens. Settings > Listening > **Download Whisper model** fetches an English model (`base.en`, 145 MB, or `small.en`, 484 MB) from Hugging Face after you confirm, checks its SHA-256 and selects it. When no Whisper folder is set, Nexus downloads `base.en` this way when it opens (turn that off in Settings > Listening). Whisper runs on the CPU.
@@ -36,7 +40,9 @@ for conversation (no paid AI API), and deterministic offline advisors that work 
 - **Reactions:** Nexus comments in character on contracts, zones, injuries, money, arrivals, kills and lost ships, from the
   telemetry and from `Game.log` (contracts, injuries, kills, lost ships), which it reads live and never changes. CIG has not
   approved log reading; it is on by default and has its own switch under Settings > Star Citizen.
-- **Radio chatter:** now and then a short made-up exchange between other ships, the traffic controller or your crew, over a radio sound.
+- **Ship remarks:** board a ship and Nexus says a word about it from the saved records: role, a figure, or a quoted line about
+  its looks or use. Once per ship, not in a fight, with its own switch. Not tried in the game yet.
+- **Radio chatter:** off unless you turn it on. Now and then two made-up pilots have a short call over a radio sound.
   Quiet in fights, during warnings, while landing and while you or Nexus talk; "radio chatter off" stops it. Not tried in the game yet.
 - **Your own phrases:** "when I say going dark, turn off the lights". One phrase stands for one thing Nexus already understands, or for a line it says back.
 - **Music:** "pause the music", "next song" and "what song is this?" through Windows' own media controls. No key is pressed and no account is needed. Not tried with a real player yet.
@@ -154,9 +160,10 @@ for conversation (no paid AI API), and deterministic offline advisors that work 
 - **Flight warnings and incident review:** optional altitude, sink-rate, gear and radiation (Geiger) callouts from the
   official telemetry or the local [SC Telemetry Deck](https://github.com/Sokren/sc-telemetry-deck) web app, and
   manual review of a selected `Game.log` or crash log.
-- **Knowledge updates:** public Star Citizen Wiki data downloads at first launch. Later launches make one version
-  request and fetch only what can have changed (game data after a new Wiki game version or weekly, lore weekly) and
-  write only new or changed entries; off switch in the Knowledge tab. UEX prices and persistent sync stay opt-in.
+- **Knowledge updates:** public Star Citizen Wiki data downloads at first launch. After that, at most once every 7
+  days, Nexus makes one version request and fetches only what can have changed (game data after a new Wiki game version,
+  lore monthly) and writes only new or changed entries; **Update all knowledge** checks at once, and the Knowledge tab
+  shows how much is downloaded; off switch in the Knowledge tab. UEX prices and persistent sync stay opt-in.
   Version checks and rollback apply to both.
 - **Play-test checklist and Report bug:** a 59-step in-game walk through every live feature with pass/fail/skip,
   notes, re-test marks for fixed steps, voice timings on voice steps and a scrubbed Markdown **Export report**
@@ -327,8 +334,8 @@ This is a single-user build. These earlier features are retired from the support
   A third switch, also off by default, lets ChatGPT search the web for open questions, or when you say "search the web for ...". The question and the search words go online
   through OpenAI; the answer shows the words that were used and the pages. Never in private mode. Not tried with a real account either.
 - No background network calls except these launch checks, each with an off switch: the knowledge base downloads from
-  the Star Citizen Wiki if it is empty, and at later launches fetches only what can have changed: game data after a
-  new Wiki game version (or weekly), lore weekly (Knowledge tab), and Whisper `base.en` downloads if no voice model is set (Settings > Listening). Price lookups
+  the Star Citizen Wiki if it is empty, and at most once every 7 days fetches only what can have changed: game data after
+  a new Wiki game version, lore monthly (Knowledge tab), and Whisper `base.en` downloads if no voice model is set (Settings > Listening). Price lookups
   happen only when you ask, or when you enable persistent knowledge sync or the StarStrings start-up check.
 - No game memory reading or input injection. The only game files Nexus changes are the StarStrings `global.ini` and
   the `g_language` line in `user.cfg`, when you install StarStrings (backed up first).

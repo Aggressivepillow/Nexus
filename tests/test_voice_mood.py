@@ -139,6 +139,33 @@ class RecordingTests(unittest.TestCase):
             s.configure(voice='wingman');self.assertIsNone(s.recordings(['x']))
             s.configure(voice='nexus_soft',clips=False);self.assertIsNone(s.recordings(['x']))
 
+    def test_a_descent_warning_is_called_as_altitude(self):
+        for message in ('Sink rate. 20 meters per second.','Sink rate, 20 meters a second at 90 meters.','Coming down fast, 20 meters a second, 90 meters up.'):
+            self.assertEqual(voice_clips.altitude(message),voice_clips.ALTITUDE)
+        self.assertEqual(voice_clips.altitude('Check gear.'),'Check gear.')
+        stream=SentenceStream('high');self.assertEqual(stream.feed(voice_clips.ALTITUDE)+stream.finish(),[voice_clips.ALTITUDE])
+
+    @unittest.skipUnless(HAS_NUMPY,VOICE_DEPS)
+    def test_the_cockpit_pull_up_plays_with_every_voice(self):
+        s=Speaker(Engine,Output)
+        for text in voice_clips.COCKPIT:
+            self.assertIsNotNone(voice_clips.load(text))
+            for voice in ('nexus_soft','wingman'):
+                s.configure(voice=voice);self.assertEqual(s.recordings([text]),[text])
+            s.configure(voice='wingman',clips=False);self.assertIsNone(s.recordings([text]))
+
+    @unittest.skipUnless(HAS_NUMPY,VOICE_DEPS)
+    def test_silence_follows_the_last_sentence_so_its_end_is_not_held_back(self):
+        import numpy as np
+        done=threading.Event();written=[]
+        class Keeps(Output):
+            def write(self,block):written.append(block.copy())
+        with mock.patch.object(voice_clips,'load',return_value=np.ones(1000,dtype=np.float32)):
+            s=Speaker(Engine,Keeps,lambda kind,gen:kind=='finished' and done.set());s.configure()
+            s.say('Break off.','urgent',True);self.assertTrue(done.wait(5))
+        self.assertGreater(len(written),2);self.assertFalse(any(block.any() for block in written[1:]))
+        self.assertGreaterEqual(sum(len(block) for block in written[1:]),9000)
+
     def test_a_recording_plays_without_loading_the_voice_model(self):
         done=threading.Event()
         def factory():raise AssertionError('model loaded')

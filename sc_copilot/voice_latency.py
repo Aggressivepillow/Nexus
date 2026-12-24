@@ -6,6 +6,7 @@ import time
 from collections import deque
 
 STEPS=(('heard','wake word heard'),('speech_end','you stopped talking'),('listened','pause over'),('transcribed','transcribed'),
+       ('understood','wording worked out'),
        ('first_text','first words written'),('first_audio','first words spoken'),('done','reply finished'))
 HISTORY=deque(maxlen=20)
 
@@ -16,7 +17,7 @@ class Trace:
         """ago: seconds since it happened, for the end of speech, which is only known once the pause is over."""
         if step in dict(STEPS) and step not in self.marks:self.marks[step]=self.clock()-ago
     def note(self,text):
-        if isinstance(text,str) and len(self.notes)<4:self.notes.append(text[:120])
+        if isinstance(text,str) and len(self.notes)<4:self.notes.append(text[:200])
     def seconds(self,a,b):
         if a in self.marks and b in self.marks and self.marks[b]>=self.marks[a]:return self.marks[b]-self.marks[a]
         return None
@@ -63,7 +64,8 @@ def model_note(metrics):
     """Short hint from Ollama's own timing fields (load time means the model was not kept in memory)."""
     if not isinstance(metrics,dict):return ''
     load=metrics.get('load_duration_ms');speed=metrics.get('generated_tokens_per_second')
-    out=[]
+    out=[];read=metrics.get('prompt_eval_duration_ms')
+    if isinstance(read,(int,float)) and read>=500:out.append(f'Model read the question and records {read/1000:.1f}s.')
     if isinstance(load,(int,float)) and load>=1500:out.append(f'Model load {load/1000:.1f}s (tick Settings > "AI runs on its own GPU" to keep it loaded).')
     if isinstance(speed,(int,float)) and speed>0:out.append(f'Model speed {speed:.0f} tokens/s.')
     return ' '.join(out)
