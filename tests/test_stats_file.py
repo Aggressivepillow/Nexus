@@ -95,6 +95,12 @@ class StatsFile(unittest.TestCase):
         new=merged({**NEW_SHIP,'speed':{'scm':250,'max':1000}},OLD_SHIP,True)
         self.assertEqual(new['speed'],{'scm':250,'max':1000});self.assertNotIn('emission',new)
 
+    def test_gear_has_its_own_list(self):
+        self.assertIn('Loaded stats for 1 ',load(self.kb,self.file(gear=[gun(NEW,12)])))
+        self.assertEqual(set(self.rows('items_WeaponGun')),{OLD,NEW})
+        for bad in ('no',[{**gun(NEW,1),'type':'a b'}]):
+            with self.assertRaises(ValueError):load(self.kb,self.file(gear=bad))
+
     def test_refuses_other_files(self):
         for bad in ({'format':'x'},{'version':'5.0'},{'ships':[ship(OLD)]},{'items':[{**gun(NEW,1),'type':'a b'}]},{'items':'no'}):
             with self.subTest(bad),self.assertRaises(ValueError):load(self.kb,self.file(**{'items':[],'ships':[],**bad}))
