@@ -5,9 +5,10 @@ conversations. [`CLAUDE.md`](../CLAUDE.md) holds the rules; this file holds the 
 
 ## Where things stand
 
+- **0.9.39** has PRs #186 (everyday ship questions from the records), #187 (tabs fill the window, Text panel button) and #188 (black box for recent ship damage). Not tried on the owner's PC or in a fight.
 - **Tabs fill the window, text panel at the side (owner request 2026-12-23, branch claude/full-width-tabs).** New "Text panel" button (`side_text_qt.py`), off at first: chat and results log show only when wanted; card pages use up to four columns. Seen only offscreen on Linux at 3440 and 1280.
   Player note for the next version: "Each tab now fills the window. Press Text panel to see the chat and results at the side; with it off, the question box stays at the bottom."
-- **0.9.38** has PRs #180 (installed folders renamed to Nexus; the Windows upgrade from 0.9.36 passed in CI) #181 (banner jumping, CrimeStat; two Windows-only failures fixed in the release: a slow refusal no longer reads as connected, and CrimeStat is drawn smaller) #183 (injuries by body part, read from the game log) and #184 (3D view as a character panel; tried with made-up models only), plus #185 (beginner how-to notes and four answer fixes). Not tried on the owner's PC.
+- **0.9.38** (PR #182, published 2026-12-24 09:05 UTC) has PRs #180 (installed folders renamed to Nexus; the Windows upgrade from 0.9.36 passed in CI) #181 (banner jumping, CrimeStat; two Windows-only failures fixed in the release: a slow refusal no longer reads as connected, and CrimeStat is drawn smaller) #183 (injuries by body part, read from the game log) and #184 (3D view as a character panel; tried with made-up models only), plus #185 (beginner how-to notes and four answer fixes). Not tried on the owner's PC.
 - **0.9.37** (PR #178, published 2026-12-24 05:37 UTC) has PRs #177 (3D view page) and #179 (tier 1 med bed answer). Not tried on Windows or with the converted models.
 - **Beginner how-to answers (owner request 2026-12-24: keep finding things to improve; branch claude/beginner-answers, no version bump).** About 110 beginner questions were run through the answer routing on real 4.10.3 records. Many how-to
   questions reached the model with no note, so it had nothing to answer from. `field_notes` now has 19 more notes (first session, contracts, seats, storing, inventory, death, food, armistice, weapons, targeting, cargo, doors, renting,
@@ -822,3 +823,7 @@ with `GGML_VK_VISIBLE_DEVICES`. Settings > Hardware has the "AI on its own GPU" 
 | 183 | Injuries by body part |
 | 184 | 3D view as a character panel |
 | 185 | Beginner how-to answers |
+| 182 | 0.9.38 release |
+| 186 | Everyday ship questions from the records |
+| 187 | Tabs fill the window; Text panel button |
+| 188 | Black box for recent ship damage |
