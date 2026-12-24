@@ -28,7 +28,8 @@ This repository is public. Never put names, e-mail addresses, local paths, devic
 ## Where things stand
 
 - **0.9.44** (2026-12-24): best refinery answers (PR #200), fixes for the words Whisper got wrong in the owner's first
-  long voice check (PR #201), and this handoff.
+  long voice check (PR #201), a fix so an update started inside Nexus moves the program to `Programs\Nexus` (checked on the
+  Windows runner, not on the owner's PC), and this handoff.
 - **0.9.43:** hangar and keycard timers, server status, settings backup, fleet summary, loadout shopping list, gun
   damage against armor, mining and money answers, blueprint list, "say that again", voice speed and volume, to-do list.
 - **0.9.38 to 0.9.42:** folders renamed to Nexus, injuries by body part, character-panel 3D view, beginner how-to
@@ -69,11 +70,6 @@ This repository is public. Never put names, e-mail addresses, local paths, devic
 ## Open work
 
 ### Known faults
-- **Program folder after an in-app update:** `self_update.py` passes `/DIR=<current folder>`, which overrides
-  `InstallDir` in `installer/SC-CoPilot.iss`, so a copy updated from inside Nexus stays in `Programs\SC-CoPilot`
-  (the data folder rename does work). Found on the owner's PC with 0.9.43. The fix has to be on the installer side,
-  because the `/DIR` comes from the Nexus already installed, and `scripts/verify_rename.py` or
-  `verify_self_update.py` should update the way Nexus does.
 - The folder-rename step of the Windows build has hung twice (35-minute limit). Cause unknown; a re-run passed.
 - The local model calls Lorville "the capital of Hurston", which the records do not say. It also repeats some mistakes
   whatever the prompt says; answer those from the records without the model, as for med beds.
@@ -87,7 +83,8 @@ This repository is public. Never put names, e-mail addresses, local paths, devic
 ### Ask the owner for
 - Diagnostics > Long voice check again (to test PR #201), and a `Nexus-performance-<date>.json` after playing
   (also for where the 5 s of an AI-model answer go).
-- Whether voice still works right after an update (the 0.9.42 fix), and where the program folder is.
+- Whether voice still works right after an update (the 0.9.42 fix), and whether 0.9.44 moved the program to
+  `Programs\Nexus`.
 - Diagnostics > Check answers on their model (med bed, bed logout, landing and money notes were fixed after their last run).
 
 ### Not yet tried on the owner's PC or in the game
@@ -144,7 +141,7 @@ Good to know:
 - **Code and releases:** this repository. **Game-file add-on:** the owner's private repository `nexus-RDR` (its `main`
   builds `Nexus-RDR.exe`; branch `3d-models` has the model conversion scripts). Never commit game data, extracted
   files or converted models to this repository; never bundle `cgf-converter` (GPL-2.0).
-- **On the owner's PC:** program in `%LOCALAPPDATA%\Programs\Nexus` (or still `SC-CoPilot`, see Known faults); data in
+- **On the owner's PC:** program in `%LOCALAPPDATA%\Programs\Nexus` (still `SC-CoPilot` until updated to 0.9.44); data in
   `%LOCALAPPDATA%\Nexus` (knowledge database, settings, logs of Nexus, `models`, `reports`). After a game patch:
   run `Nexus-RDR.exe` with the game closed, load its file on the Knowledge tab, install StarStrings again.
 - **Data sources:** `api.star-citizen.wiki`, `starcitizen.tools` and `media.starcitizen.tools` (Wiki), `api.uexcorp.uk`
@@ -179,5 +176,5 @@ Good to know:
 
 ## Pull request history
 
-Every pull request up to #201 is merged or was closed because its commits arrived another way. `git log --merges` and
+Every pull request up to #202 is merged or was closed because its commits arrived another way. `git log --merges` and
 the GitHub Releases page say which version has what.
