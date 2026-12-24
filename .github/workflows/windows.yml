@@ -111,6 +111,9 @@ jobs:
       - name: Verify historical cross-build upgrade and synthetic data preservation
         shell: pwsh
         run: ./scripts/verify-upgrade.ps1 -PriorRoot "$env:RUNNER_TEMP/historical-preview"
+      - name: Verify the upgrade from a published version renames the folders to Nexus and keeps the data
+        timeout-minutes: 15
+        run: python scripts/verify_rename.py
       - name: Verify the update that Nexus starts itself
         timeout-minutes: 12
         run: python scripts/verify_self_update.py

@@ -5,7 +5,7 @@ from .intelligence import preferences
 
 def main():
     kb=Knowledge(DATA/'knowledge.sqlite')
-    print('SC Co-Pilot terminal companion. /help lists commands; /quit exits. No game inputs.')
+    print('Nexus terminal companion. /help lists commands; /quit exits. No game inputs.')
     while True:
         try: question=input('Pilot> ').strip()
         except (EOFError,KeyboardInterrupt): break

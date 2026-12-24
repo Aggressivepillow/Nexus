@@ -10,6 +10,7 @@ from PySide6.QtCore import QTimer
 from PySide6.QtWidgets import QLabel
 
 from . import game_log,reactions,ship_remarks
+from .body_ask import latest
 from .settings_qt import Switch
 
 LOOK_AGAIN=60      # seconds between searches for the installed game while it is not found
@@ -58,12 +59,11 @@ class ReactionFeed:
 
     def events(self,now):
         if not self.log.isChecked():return []
-        if self.reader is None:
-            if self.looked is not None and now-self.looked<LOOK_AGAIN:return []
+        if self.looked is None or now-self.looked>=LOOK_AGAIN:     # again later too: the player may move from LIVE to PTU
             self.looked=now
             try:path=game_log.locate(self.data)
             except (OSError,ValueError):path=None
-            if path is not None:self.reader=game_log.Reader(path)
+            if path is not None and (self.reader is None or path!=getattr(self.reader,'path',path)):self.reader=game_log.Reader(path)
         found=self.reader.poll() if self.reader is not None else []
         self.show_status()
         return found
@@ -139,7 +139,11 @@ class ReactionFeed:
         owner.anticipator.log_live=reacting and self.reader is not None and self.reader.status=='reading' and self.reader.player is not None
         alive=owner.live_state.life is None
         if owner.live_state.life=='dead':self.hurts.clear()      # a new body after respawning
-        self.hurts+=[(e.name,e.extra,e.amount,now) for e in found if e.kind=='injury'];del self.hurts[:-12]
+        for e in found:
+            if e.kind=='injury':self.hurts.append((e.name,e.extra,e.amount,now))
+            elif e.kind=='healed':self.hurts=[h for h in self.hurts if h[0] not in e.name.split(',')]
+        del self.hurts[:-12]
+        owner.live_state.injuries=tuple((part,severity,tier) for part,severity,tier,_ in latest(self.hurts))   # the body display
         owner.crew.desk.update(values);owner.money.update(values,now)
         for event in found:
             owner.black_box.event(event,now)

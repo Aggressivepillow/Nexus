@@ -119,6 +119,7 @@ class LiveState:
         self.values={};self.received=None;self.status='Not connected'
         from .situations import Follower
         self.follower=Follower()   # Steady scene for the live displays and glance tiles.
+        self.injuries=()   # (part, severity, tier) the game log reported (reactions_qt)
         self.life=None   # 'downed' or 'dead' from the game's events until a spawn/respawn (Live displays).
         self.sections_value=None   # Latest official vehicle/actor sections for Flight warnings (session only).
         from .bug_report import Recorder
@@ -270,7 +271,7 @@ class LiveState:
         from .live_displays import view
         status,values,fresh=self.snapshot(now)
         with self.lock:life,scene=self.life,self.follower.current
-        return view(status,values,fresh,life,scene)
+        return view(status,values,fresh,life,scene,self.injuries)
 
     def scene(self):
         with self.lock:return self.follower.current

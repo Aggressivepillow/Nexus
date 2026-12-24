@@ -1042,7 +1042,7 @@ class Window(QWidget):
         from .outfit_qt import OutfitPage
         self.outfit_page=OutfitPage(self);tabs.insertTab(6,self.outfit_page,'Outfit')
         from .model_view_qt import ModelPage
-        self.model_page=ModelPage();tabs.insertTab(7,self.model_page,'3D view')
+        self.model_page=ModelPage(self);tabs.insertTab(7,self.model_page,'3D view')
         self.tabs=tabs;self.wide=None   # None until everything that arrange() moves is there
         tabs.currentChanged.connect(lambda _:self.fold_glance());self.settings_tab=settings_tab
         from .settings_qt import Rail
@@ -1326,7 +1326,7 @@ class Window(QWidget):
         self.tabs.setCurrentIndex(3)
         def work():
             rows=setup_steps(self.kb,model,performance,whisper,active)
-            return 'Co-Pilot '+VERSION+' — setup checklist\n\n'+'\n\n'.join(name+': '+state for name,state in rows)+'\n\nNext: Knowledge → Import verified knowledge update; Settings → choose Offline or copy model setup command; Diagnostics → Check selected local model; Operations → optional game monitoring. Save settings after changes.'
+            return 'Nexus '+VERSION+' — setup checklist\n\n'+'\n\n'.join(name+': '+state for name,state in rows)+'\n\nNext: Knowledge → Import verified knowledge update; Settings → choose Offline or copy model setup command; Diagnostics → Check selected local model; Operations → optional game monitoring. Save settings after changes.'
         self.run_job(work,self.diagnostics.setPlainText)
     def clear_dashboard(self):
         self.dashboard_generation+=1
@@ -1437,7 +1437,7 @@ class Window(QWidget):
         if self.live_worker is not None:
             self.dashboard_status.setText('Stop telemetry before restoring a database.');return
         from .desktop_tools import restore
-        path,_=QFileDialog.getOpenFileName(self,'Trusted Co-Pilot backup','','SQLite (*.sqlite)')
+        path,_=QFileDialog.getOpenFileName(self,'Trusted Nexus backup','','SQLite (*.sqlite)')
         if not path:return
         digest,ok=QInputDialog.getText(self,'Verify trusted backup','Expected SHA-256 from trusted backup record')
         if not ok:return
@@ -5014,7 +5014,7 @@ class Window(QWidget):
         from .bug_report_qt import open_report
         self.bug_dialog=open_report(self,step);return self.bug_dialog
     def export_diagnostics(self):
-        path,_=QFileDialog.getSaveFileName(self,'Save diagnostic report','SC-CoPilot-diagnostics.json','JSON (*.json)')
+        path,_=QFileDialog.getSaveFileName(self,'Save diagnostic report','Nexus-diagnostics.json','JSON (*.json)')
         if not path:return
         from .release import export_diagnostics
         self.run_job(lambda:export_diagnostics(self.kb,path),self.diagnostics.setPlainText)

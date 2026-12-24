@@ -12,9 +12,11 @@ from typing import Protocol
 from contextlib import contextmanager
 from contextvars import ContextVar
 
+from . import data_home
+
 _READ_ONLY_ADVISOR=ContextVar('read_only_advisor',default=False)
 
-DATA = Path(os.environ.get('SC_COPILOT_DATA', Path(os.environ.get('LOCALAPPDATA', Path.home())) / 'SC-CoPilot'))
+DATA = Path(os.environ.get('SC_COPILOT_DATA') or data_home.locate())
 
 class Provider(Protocol):
     def chat(self, messages: list[dict]) -> str: ...
