@@ -53,6 +53,9 @@ JURISDICTION=re.compile(r'entered (.{2,60}?) jurisdiction\b',re.I)
 INJURY=re.compile(r'\b(minor|moderate|severe) injury detected\b',re.I)
 TIER=re.compile(r'\btier ([123]) treatment required\b',re.I)
 FINE=re.compile(r'fined (\d{1,9}) uec\b',re.I)
+# A successful medical bed treatment: "<MED BED HEAL> ... surgery event Success head: false rightArm: true".
+HEAL='<MED BED HEAL>'
+HEALED=(('head','head'),('torso','torso'),('leftArm','left arm'),('rightArm','right arm'),('leftLeg','left leg'),('rightLeg','right leg'))
 QUEUE=re.compile(r'joined hangar queue\.\s*your place: (\d{1,3})\b',re.I)
 # Boarding and leaving a ship: its voice channel is "<ship> : <owner>". Only the ship is kept; the owner is a player's handle.
 CHANNEL=re.compile(r"you have (joined|left)(?: the)? channel '(.{1,80}) : [^':]*'",re.I)
@@ -90,6 +93,13 @@ def notice(message):
     if m:=FINE.match(text):return Event('fined',amount=int(m[1]))
     if m:=QUEUE.match(text):return Event('hangar-queue',amount=int(m[1]))
     return None
+
+
+def healed(line):
+    """Which body parts a medical bed just treated, or None."""
+    if HEAL not in line or 'surgery event Success' not in line:return None
+    parts=','.join(part for key,part in HEALED if key+': true' in line)
+    return Event('healed',parts) if parts else None
 
 
 def wreck(line,player):
@@ -156,10 +166,10 @@ class Reader:
                 continue
             if 'playerGEID=' in line:self._who(line);continue
             opened=OPEN in line
-            if not opened and '<Vehicle Destroyed>' not in line:continue
+            if not opened and '<Vehicle Destroyed>' not in line and HEAL not in line:continue
             when=stamp_of(line)
             if when is None or not -FRESH<=self.clock()-when<=FRESH:continue
-            if not opened:self._add(out,wreck(line,self.player))
+            if not opened:self._add(out,healed(line) or wreck(line,self.player))
             elif NOTE.search(line):self._add(out,self._note(line))
             else:self.message=[line]
         return out
@@ -177,11 +187,21 @@ class Reader:
         out.append(event)
 
 
+CHANNELS=('LIVE','HOTFIX','PTU','EPTU','TECH-PREVIEW')   # each has its own Game.log beside LIVE
+
+
 def locate(data_dir,drives=None):
-    """Game.log of the installed game: the folder chosen for StarStrings, else the usual install places. None if not found."""
+    """Game.log of the game being played: the most recently written one of the installed game's channels, beside the folder
+    chosen for StarStrings or the usual install places. None if not found."""
     from .starstrings import load_state,resolve_game_dir
     folder,_=resolve_game_dir(load_state(data_dir),drives)
-    return Path(folder)/'Game.log' if folder else None
+    if not folder:return None
+    best=Path(folder)/'Game.log';newest=-1.0
+    for path in (Path(folder).parent/channel/'Game.log' for channel in CHANNELS):
+        try:written=path.stat().st_mtime
+        except OSError:continue
+        if written>newest:best,newest=path,written
+    return best
 
 
 def kill_mark(event):
