@@ -49,7 +49,7 @@ class NoticeTests(unittest.TestCase):
     def test_hints_and_empty_names_say_nothing(self):
         for text in ('Exiting Armistice Zone: You have left the confines of the Armistice Zone','Monitored Space: Local security forces uphold it.',
                      'Medical Bed: The bed has restored your health. Use the Treatment tab to heal injuries',
-                     "You have joined channel 'Ship : Someone'.",'Contract Accepted: : ',''):
+                     'Contract Accepted: : ',''):
             with self.subTest(text):self.assertIsNone(notice(text))
 
     def test_names_are_cleaned_and_short(self):
