@@ -72,6 +72,8 @@ def instruction(text):
     from .ship_state import asks
     if QUESTION.match(phrase) or asks(text):return None
     if phrase in SHORTCUTS:return SHORTCUTS[phrase]
+    from .ship_commands import parse as ship_command
+    if (asked:=ship_command(phrase)) is not None:return 'on',[asked]
     if explicit(phrase) is not None:return 'on',phrase.split()
     # "put all the power into shields", "max shields": a power-distribution request, if the game lists one.
     match=POWER.match(phrase)
@@ -113,12 +115,14 @@ def _fits(name,kind):
 
 
 def match(text,catalog):
-    """('propose', Action) | ('choose', [names]) | ('none', None) | None when text is not an instruction."""
+    """('propose', Action) | ('choose', [names]) | ('say', reply) | ('none', None) | None when text is not an instruction."""
     parsed=instruction(text)
     if parsed is None:return None
     kind,words=parsed
     if not words:return 'none',None
     allowed=allowed_actions(catalog);ident=explicit(text)
+    from .ship_commands import parse as ship_command,pick
+    if (asked:=ship_command(text)) is not None:return pick(asked,allowed)   # flares, chaff and scan mode, by the game's own ids
     if ident is not None:
         named=[a for a in allowed if ident.search(a.name)]
         return ('none',None) if not named else ('propose',named[0]) if len(named)==1 else ('choose',[a.name for a in named][:6])
@@ -142,7 +146,8 @@ def model_messages(text,names):
 def model_pick(provider,text,catalog):
     """Ask the local model to choose one listed action. Returns an Action or None; never raises on bad output."""
     from .core import strict_small_json
-    if instruction(text) is None:return None
+    from .ship_commands import parse as ship_command
+    if instruction(text) is None or ship_command(text) is not None:return None   # never a guess for these
     allowed=[a for a in allowed_actions(catalog) if not destructive(a.name)][:MAX_MODEL_CHOICES]   # never offered what can't be undone
     if not allowed:return None
     by_name={a.name:a for a in allowed}

@@ -8,6 +8,7 @@ import math
 import sqlite3
 import time
 from .glance import DEFAULT_LIMITS,percent_level,number,lit
+from .ship_state import POWER
 
 LIGHT_LIMIT=360
 FULL_LIMIT=900
@@ -55,6 +56,11 @@ def live_parts(values,now_ms=None):
     if type(values.get('actor_uec_balance')) is int and values['actor_uec_balance']>=0:parts.append(f'{values["actor_uec_balance"]:,} aUEC')
     if values.get('actor_locomotion')=='ACTOR_LOCOMOTION_STATE_ON_FOOT':parts.append('on foot')
     elif values.get('actor_locomotion')=='ACTOR_LOCOMOTION_STATE_EVA':parts.append('in EVA')
+    if any(values.get(key) is not None for key in POWER):
+        off=[label for key,label in POWER.items() if values.get(key) is False and key!='power_gravity_generators']
+        parts.append(('powered off: '+', '.join(off)+'; ' if off else '')+'power pips not reported by the game')
+    from .body_ask import readings
+    if body:=readings(values):parts.append(body.rstrip('.').lower())
     lights=[name.replace('_',' ') for name,_ in lit(values)[:4]]
     if lights:parts.append('warning lights: '+', '.join(lights))
     return parts
@@ -114,3 +120,15 @@ def brief(values,fresh,kb=None,*,light=True,limits=None,now_ms=None):
     text=('Heads-up: '+'; '.join(warn)+' | ' if warn else '')+(('Live: ' if fresh and values else 'No live telemetry; ')+'; '.join(parts) if parts else '')
     text=text.rstrip(' |')
     return clip(text,LIGHT_LIMIT if light else FULL_LIMIT) if text else ''
+
+
+ADVICE_FOR=120   # seconds a callout stays something the player may be asking about
+
+
+def with_advice(text,advice,now,*,light=True):
+    """The brief with the newest callouts in front, so the AI and the Command deck say the same thing. advice: (time, words).
+    Telemetry callouts only: the game log never goes in, because this line can reach the player's ChatGPT plan."""
+    recent=[(words,now-at) for at,words in advice if 0<=now-at<=ADVICE_FOR][-2:]
+    if not recent:return text
+    said='You just told them: '+' '.join(f'"{clip(words,90)}" ({age:.0f}s ago)' for words,age in reversed(recent))
+    return clip(said+(' | '+text if text else ''),LIGHT_LIMIT if light else FULL_LIMIT)
