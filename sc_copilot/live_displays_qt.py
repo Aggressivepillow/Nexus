@@ -20,6 +20,7 @@ from .theme import SCREEN as COLORS      # a cockpit screen: dark in the light l
 from .wheel_guard import ClickTabWidget
 
 FRAME_MS=Pacer.STEPS[0][0];STILL_MS=250   # Reduced motion: repaint only as often as telemetry frames arrive.
+IDLE_MS,AWAY_MS=50,33   # Slowest frame while there is nothing live to show, and while another window (the game) has focus.
 TAB_TITLES={'ship':'Ship','quantum':'Quantum','body':'Body','status':'Status','tools':'Tools'}
 FLASH_S=0.7
 
@@ -506,7 +507,9 @@ class LiveDisplaysPanel(QWidget):
             if key=='ship':widget.beam=self.views['tools'].beam();widget.set_view(view,now,self.attitude)
             elif widget.isVisible() or key in ('quantum','status','tools'):widget.set_view(view,now)   # These keep history or caches.
         if not still:
-            pace=self.pacer.frame(self.tabs.currentWidget().cost)
+            # Beside the game: nothing to report needs only a slow sweep, and while you are in another window 30 frames do.
+            floor=IDLE_MS if not view.fresh else 0 if self.window().isActiveWindow() else AWAY_MS
+            pace=max(self.pacer.frame(self.tabs.currentWidget().cost),floor)
             if pace!=self.timer.interval():self.timer.setInterval(pace)
         return view
 

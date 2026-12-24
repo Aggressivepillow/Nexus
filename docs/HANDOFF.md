@@ -5,6 +5,11 @@ conversations. [`CLAUDE.md`](../CLAUDE.md) holds the rules; this file holds the 
 
 ## Where things stand
 
+- **Faster and lighter (owner request 2026-12-23, branch claude/lighter-and-quicker, no version bump).** The live displays draw 20 frames a second while there is nothing live, 30 while another window has focus, 60 as before when Nexus has focus
+  and data. Drawn in software in a Linux container at 3440 wide, the idle window went from 30 % to 11 % of one core. History sent back to the model leaves out the screen footers; with the AI on its own GPU the fixed part of a spoken answer's prompt is read
+  when co-pilot mode starts; voice timings now name "wording worked out" and how long the model read. The owner's 0.9.34 timings (2026-12-23): median 1.1 s to first spoken word, the two answers from the model about 5 s. Where those 5 s go is not yet known:
+  ask for Diagnostics voice timings after this ships. Startup measured 1.7 s to window with the real 4.10.3 records, left as it was. Not tried on Windows or beside the game.
+  Player note for the next version: "I use less of your processor while nothing is happening, and my AI answers have a little less to read before they start."
 - **Loadout page (owner request 2026-12-23, branch claude/loadout-planner).** `loadout_board.py` / `loadout_board_qt.py`: pick a ship, a part per hardpoint, figures update; saved in `DATA/loadouts.json`. Own design on saved records only (no Erkul data or code). Looked at in Linux with 4.10.3 Wiki records; not seen on Windows or with the owner's 5.0 stats file. Power use, and weight and signature for changed parts, are not worked out.
 - **0.9.34** has PRs #153 (the one button fetches only new Wiki knowledge), #156 (lore read again monthly), #157 (FPS gear from the reader), #158 (any ship or item figure from the records), #159 (name lookups after a stats file is loaded) and #160 (Settings > Updates page). Not tried on Windows by hand.
 - **Figures straight from the records (owner request 2026-12-23, branch claude/stat-lookup, in 0.9.34).** `stat_ask.py` answers any saved figure of a named ship or item without the model, and lists every figure on "all stats for ...". Not tried by voice or on the owner's PC. A browsable table was not asked for.
