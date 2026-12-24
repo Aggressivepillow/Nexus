@@ -279,6 +279,12 @@ stop|Stop talking
 stop talking
 be quiet
 shut up
+handy|Say again and your list
+say that again
+speak slower
+add quantum fuel to my list
+what's on my list
+tick off quantum fuel
 music|Music
 next song
 pause the music

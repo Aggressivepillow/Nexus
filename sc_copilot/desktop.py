@@ -284,6 +284,8 @@ class Window(QWidget):
         self.music=Music(self)
         from .verse_tools_qt import Verse
         self.verse=Verse(self,DATA)
+        from .handy_qt import Handy
+        self.handy=Handy(self,DATA)
         from .web_ask_qt import WebAsk
         self.web=WebAsk(self)
         button(row,'Screenshot…',lambda:self.screenshots.choose()).setToolTip('Ask about a screenshot you took. Type a question first, or leave it empty.')
@@ -4499,7 +4501,7 @@ class Window(QWidget):
         from .stop_talking import asked as stop_asked
         control=who is not None and who.control;say=lambda value,**kw:self.crew.say(self.crew.facts(who),value,**kw);label=self.crew.label(self.crew.facts(who))
         if stop_asked(text,self.everyday.phrases):self.stop_talking();return
-        if not self.closing and self.background_authorized(origin) and (self.screenshots.take(text,origin,who,heard) or self.music.take(text,origin,who,heard) or self.verse.take(text,origin,who,heard) or self.web.take(text,origin,who,heard)):return
+        if not self.closing and self.background_authorized(origin) and (self.handy.take(text,origin,who,heard) or self.screenshots.take(text,origin,who,heard) or self.music.take(text,origin,who,heard) or self.verse.take(text,origin,who,heard) or self.web.take(text,origin,who,heard)):return
         before=('','') if control else self.note_question(text,spoken=True);knows=self.understand.isChecked() and not control
         if not self.closing and self.background_authorized(origin):
             handled=self.crew.handle(text,'voice',who)
@@ -4646,7 +4648,7 @@ class Window(QWidget):
         from .immersion import in_universe
         text=in_universe(text)
         self.said=None if interject or radio else dict(text=text,voice=voice,who=who,mood=mood)
-        self.watch_for_stop(text,sequence)
+        self.watch_for_stop(text,sequence,aside=bool(radio))
         self.followup_question=followup_question if followup else None
         try:
             if self.kokoro_enabled.isChecked() and self.kokoro_playback(*((radio,) if radio else ())) is not None:
@@ -4692,8 +4694,9 @@ class Window(QWidget):
     def neural_speech_finished(self,success):
         self.complete_followup_playback('neural',success)
         if success:self.finish_voice_trace()
-    def watch_for_stop(self,text,sequence=False):
+    def watch_for_stop(self,text,sequence=False,aside=False):
         """Nexus starts to speak: from now on the player can say "stop talking"."""
+        self.handy.speaking(aside)
         if not sequence:self.speech_serial+=1;self.spoken_text=''   # lines of one crew dialogue belong together
         self.spoken_text+=' '+text;self.stop_timer.start()
     def transcribe_stop(self,pcm):
@@ -5393,7 +5396,7 @@ class Window(QWidget):
         typed=self.question.text().strip();q,who=self.crew.address(typed);control=who is not None and who.control;named=q!=typed
         from .stop_talking import asked as stop_asked
         if stop_asked(q,self.everyday.phrases):self.question.clear();self.stop_talking();return
-        if self.screenshots.take(q,'typed',who,typed) or self.music.take(q,'typed',who,typed) or self.verse.take(q,'typed',who,typed) or self.web.take(q,'typed',who,typed):return
+        if self.handy.take(q,'typed',who,typed) or self.screenshots.take(q,'typed',who,typed) or self.music.take(q,'typed',who,typed) or self.verse.take(q,'typed',who,typed) or self.web.take(q,'typed',who,typed):return
         q=self.live_trade_command(q)
         if not q: return
         if not control:q=self.continued(q)
