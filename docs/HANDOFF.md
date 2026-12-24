@@ -465,8 +465,11 @@ with `GGML_VK_VISIBLE_DEVICES`. Settings > Hardware has the "AI on its own GPU" 
     misread the lists (the Blade "most durable" with the least hull, "cheaper" without saying in which money), missed that a med bed has to be set
     as your regeneration point, said interdiction stops leaving a system, and the send-money note named an old app (MO.Trader; it is the Wallet app now,
     starcitizen.tools/MobiGlas). Since branch claude/answer-check-4, short ship picks ("best fighter", "good starter ship for cargo") are written from the
-    records by `ship_pick.reply` without the model; longer ones still go to it. So Check answers now asks the model 26 questions. When an answer is wrong in play, add a
-    `Case` first. New sources in `core.answer`: `ship_facts` (named ship), `part_pick` (best part, no model), `field_notes`
+    records by `ship_pick.reply` without the model; longer ones still go to it. When an answer is wrong in play, add a
+    `Case` first. **The owner ran it on 0.9.39** (2026-12-24): all passed, but the model
+    said that a med bed, and a bed logout, set your respawn point. Since branch claude/answer-check-5 plain med bed and bed logout questions are
+    answered from the note without the model (`field_notes.said`), and the landing and money notes are reworded (the model had left out the landing
+    gear; both asked again with qwen2.5:14b on a CPU). New sources in `core.answer`: `ship_facts` (named ship), `part_pick` (best part, no model), `field_notes`
     (how-to notes from guides up to 4.10, recheck after patches), `evidence.trim` (drops unrelated hits). Shops
     ("where can I buy armor?", `shop_ask.py`) and organizations (`org_ask.py`) were added 2026-12-22, also without the model.
     2026-12-23 (branch claude/answer-check-2): 26 more questions, 76 in all, all right on the real 4.10.3 records without a model. New answers from the records:

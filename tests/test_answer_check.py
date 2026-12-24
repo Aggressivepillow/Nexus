@@ -215,10 +215,15 @@ class ReplyTests(Base):
     def test_the_first_note_or_article_is_never_cut_short(self):
         """At the smallest context records are shortened to 440 characters; the end of a how-to note was lost and made up."""
         from sc_copilot.field_notes import NOTES
-        for name,note in (('mine','Mining'),('beds','Medical beds and respawning')):
+        for name,note in (('mine','Mining'),('landing','Taking off and landing')):
             text=next(n[2] for n in NOTES if n[0]==note);prompt=ac.trace(ac.Quiet(self.kb.path,performance='light'),self.case(name).asks[-1],ac.Listener('any','light',False),spoken=True).prompt
             self.assertGreater(len(text),440);self.assertIn(json.dumps(text)[-60:-1],prompt,name)
         self.assertLessEqual(max(len(n[2]) for n in NOTES),900)
+    def test_a_bed_does_not_move_the_respawn_point(self):
+        """Both said by the 14B model on 0.9.39 and marked right."""
+        for name,reply in (('beds','A tier 1 med bed heals all injuries and sets your regeneration point.'),
+                           ('bed-logout','Logging out in a ship bed sets that bed as your respawn point.')):
+            with self.subTest(name=name):self.assertIn('does not move',' '.join(self.grade(name,reply,prompt=reply)['problems']))
     def test_right_answers_with_similar_words_pass(self):
         for name,reply in (('titan-starter','Yes, the Avenger Titan is a good starter ship.'),('quantum','Hold B for NAV mode. Your shields and weapons switch off by themselves.'),
                            ('gladius-speed','The Gladius tops out at 1,193 m/s in NAV mode, and 211 m/s in combat mode.'),('beds','A tier 1 bed heals all injuries. Make it your regeneration point first. The 50 km range is for tier 3.')):
@@ -233,7 +238,7 @@ class ReplyTests(Base):
         for case in (c for c in ac.CASES if c.route=='model'):
             reply=ac.trace(ac.Quiet(self.kb.path,performance='light'),case.asks[-1],Sender('any','light',False),spoken=True).reply
             self.assertTrue(reply.startswith('ok'),(case.id,reply[:120]))
-        self.assertGreater(len(seen),20)
+        self.assertGreaterEqual(len(seen),18)
     def test_records_that_do_not_fit_are_reported(self):
         with patch('sc_copilot.core.pack_sections',side_effect=lambda system,required,sections,ctx,predict:(required+'\n'+sections[0][1],[sections[0][0]])):
             row=ac.check_sources(self.kb.path,cases=[self.case('model-pick')])[0]
