@@ -5,6 +5,8 @@ conversations. [`CLAUDE.md`](../CLAUDE.md) holds the rules; this file holds the 
 
 ## Where things stand
 
+- **Loadout page (owner request 2026-12-23, branch claude/loadout-planner).** `loadout_board.py` / `loadout_board_qt.py`: pick a ship, a part per hardpoint, figures update; saved in `DATA/loadouts.json`. Own design on saved records only (no Erkul data or code). Looked at in Linux with 4.10.3 Wiki records; not seen on Windows or with the owner's 5.0 stats file. Power use, and weight and signature for changed parts, are not worked out.
+  Also PR #159: exact ship and part lookups failed once a stats file was loaded (two records per name); they now take the newer one.
 - **0.9.33** has PRs #152 (knowledge downloaded again only when the game version changes), #153 (one button: Wiki, game file reader, StarStrings) and #154 (answers the owner's answer check got wrong). Not tried on Windows by hand.
 - **Download only what changed (owner request 2026-12-23, branch claude/download-only-changes, PR #152, in 0.9.33).** Saved knowledge is no longer re-downloaded for age alone: game data only on a new Wiki game version
   (launch check and automatic sync; failed categories retry), saved article details are not revisited, lore indexes weekly, market prices as before. Wiki corrections within one version need the manual refresh.
