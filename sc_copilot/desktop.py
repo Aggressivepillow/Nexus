@@ -2666,7 +2666,8 @@ class Window(QWidget):
         tip=self.anticipator.ready(now) if speak else None
         # Never talk over a game action that is waiting for the player's confirmation.
         if tip is not None and self.action_gate.pending is None and self.can_speak_notice(urgent=tip.safety):
-            self.anticipator.spoken(tip,now);self.speak(tip.message,**({'mood':'alert'} if tip.safety else {}))
+            from .voice_clips import altitude
+            self.anticipator.spoken(tip,now);self.speak(altitude(tip.message),**({'mood':'alert'} if tip.safety else {}))
             if tip.plan and (not self.session_memory.expects() or self.session_memory.pending[0]=='power'):self.session_memory.ask('power',tip.plan)
 
     def stop_live_telemetry(self):

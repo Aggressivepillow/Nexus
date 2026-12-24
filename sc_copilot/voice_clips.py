@@ -1,8 +1,8 @@
 """Warnings recorded ahead of time in an acted voice, so they play at once and sound meant.
 
 Only lines that are an emergency or a warning are recorded. Jokes, the lines after a death and good news stay in the
-everyday voice: the owner found them over the top in the acted one (2026-12-22). The "pull up" lines are the exception to
-what follows: scripts/make_pull_up.py makes them from a Kokoro voice with a cockpit treatment.
+everyday voice: the owner found them over the top in the acted one (2026-12-22). The "pull up" and "altitude" lines are the
+exception to what follows: scripts/make_pull_up.py makes them from a stock Kokoro voice.
 
 The recordings in ``voice_clips.zip`` were made by ``scripts/record_voice_clips.py`` with Qwen3-TTS (Apache-2.0) from a
 synthetic voice that was designed from a text description; no real person's voice is in it. Nexus only plays files.
@@ -19,9 +19,10 @@ from pathlib import Path
 PACK=Path(__file__).with_name('voice_clips.zip')
 INDEX='index.json'
 RATE=24000
-# The ground warning sounds like a cockpit's own warning channel, not like the ship computer (owner request 2026-12-23), so it
-# plays whatever voice is chosen. Made by scripts/make_pull_up.py.
-COCKPIT=('Pull up! Pull up!','Pull up!')
+# The ground and altitude warnings have a voice of their own, not the ship computer's (owner's pick 2026-12-23), so they
+# play whatever voice is chosen. Made by scripts/make_pull_up.py.
+ALTITUDE='Altitude! Altitude!'
+COCKPIT=('Pull up! Pull up!','Pull up!',ALTITUDE)
 MAX_CLIP=RATE*2*20                      # bytes: no recording is near 20 seconds
 HULL_HIGHEST,SHIELD_HIGHEST=75,50       # the highest percentages combat_watch calls out
 
@@ -33,7 +34,7 @@ def lines():
     urgent+=[f'Shields {n} percent. Put more power into shields.' for n in range(SHIELD_HIGHEST+1)]
     urgent+=['Shields down! Break off.',*LIGHTS.values(),'Out of flares.','Out of chaff.','Boost is spent. More power to engines brings it back faster.',
              'Missile warning. Countermeasure counts unknown.',
-             'Pull up! Pull up!','Pull up!','Collision warning!','Proximity warning. Something is close.','Check gear.',*Life.DOWNED]
+             'Pull up! Pull up!','Pull up!',ALTITUDE,'Collision warning!','Proximity warning. Something is close.','Check gear.',*Life.DOWNED]
     result={}
     for text in urgent:
         stream=SentenceStream('high')
@@ -41,8 +42,12 @@ def lines():
     return list(result)
 
 def cockpit(sentences):
-    """True when these sentences are only the cockpit's ground warning."""
+    """True when these sentences are only the ground or altitude warning."""
     return bool(sentences) and all(s in COCKPIT for s in sentences)
+
+def altitude(message):
+    """What to say for a warning: a descent warning is called as "Altitude, altitude"; its figures stay on screen."""
+    return ALTITUDE if str(message).startswith(('Sink rate','Coming down fast')) else message
 
 @lru_cache(maxsize=4)
 def _index(path):

@@ -139,6 +139,12 @@ class RecordingTests(unittest.TestCase):
             s.configure(voice='wingman');self.assertIsNone(s.recordings(['x']))
             s.configure(voice='nexus_soft',clips=False);self.assertIsNone(s.recordings(['x']))
 
+    def test_a_descent_warning_is_called_as_altitude(self):
+        for message in ('Sink rate. 20 meters per second.','Sink rate, 20 meters a second at 90 meters.','Coming down fast, 20 meters a second, 90 meters up.'):
+            self.assertEqual(voice_clips.altitude(message),voice_clips.ALTITUDE)
+        self.assertEqual(voice_clips.altitude('Check gear.'),'Check gear.')
+        stream=SentenceStream('high');self.assertEqual(stream.feed(voice_clips.ALTITUDE)+stream.finish(),[voice_clips.ALTITUDE])
+
     @unittest.skipUnless(HAS_NUMPY,VOICE_DEPS)
     def test_the_cockpit_pull_up_plays_with_every_voice(self):
         s=Speaker(Engine,Output)
