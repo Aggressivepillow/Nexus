@@ -1,14 +1,15 @@
-"""Countermeasures and scan mode by the player's words (owner report 2026-12-23: "deploy flare" did nothing).
+"""Countermeasures, scan mode, power and flight ready by the player's words (owner reports 2026-12-23).
 
 The game lists a separate launch action for flares (decoys) and chaff (noise), so naming one launches that one with
 nothing to switch first. The telemetry does not say which is selected, so a bare "deploy countermeasure" uses the game's
 own "launch countermeasure" action when it lists one, and otherwise asks which. Only picks from the game's own action
-list; action_intent.match returns the pick to the ordinary proposal path and its limits. Pure.
+list; action_intent.match returns the pick to the ordinary proposal path and its limits. On and off use the game's "set" actions,
+never a toggle, so saying one twice does no harm. Coolers, life support, radar and gravity have no such action. Pure.
 """
 import re
 from .game_actions import normalized
 
-LEAD=re.compile(r'^(?:(?:hey |ok |okay )?nexus[, ]+)?(?:(?:please|can you|could you|would you|go ahead and) )*')
+LEAD=re.compile(r'^(?:(?:hey |ok |okay )?nexus[, ]+)?(?:(?:please|can you|could you|would you|go ahead and|alright|all right|okay|let\'?s)[, ]+)*')
 VERB=r'(?:deploy|launch|fire|drop|pop|release|use|shoot)'
 ONE=r'(?: (?:a|an|the|my|some|more|another))?(?: (?:a|some))?'
 # "shaft" is what speech recognition made of "chaff" on the owner's PC.
@@ -17,27 +18,65 @@ NAMES={'decoy':r'(?:flares?|decoys?)(?: countermeasures?)?','noise':r'(?:chaff?s
 LAUNCH=tuple((kind,re.compile(r'(?:'+VERB+ONE+' '+words+r'(?: (?:now|please))*[,.]? ?)+')) for kind,words in NAMES.items())
 SCAN=re.compile(r'(?:(?:switch|change|go|swap|set|put (?:me|us|the ship))(?: back)?(?: (?:to|into|in))? (?:the )?(?:radar(?: scan(?:ning)?)?(?: mode)?|scan(?:ning)?(?: mode)?)'
                 r'|(?:(?:enter|enable|activate|turn on) )?(?:the )?(?:radar )?(?:scan|scanning) mode)(?: (?:now|please))*')
+# Whole sentences only. Systems the player can name, by the word used in the game's action ids where there is one.
+THE=r'(?:(?:the|my|our|all(?: the)?) )?(?:ship\'?s? )?'
+SYSTEMS={'shields':r'shields?(?: generators?| power)?','weapons':r'weapons?(?: power)?','thrusters':r'(?:engines?|thrusters?)(?: power)?',
+         'coolers':r'(?:coolers?|cooling)','life support':r'life support','radar':r'(?:radar|sensors?)','gravity':r'(?:artificial )?gravity(?: generators?)?',
+         'all':r'(?:(?:all )?power|everything|(?:all )?(?:the )?systems|power ?plants?|ship)'}
+ON_VERB=r'(?:turn on|switch on|power (?:on|up)|activate|enable|bring up|bring online|raise|start(?: up)?)'
+OFF_VERB=r'(?:turn off|switch off|power (?:off|down)|shut (?:off|down)|deactivate|disable|kill|cut|drop|lower)'
+def _power(words,state):
+    verb,after=(ON_VERB,r'(?:on|online|up)') if state=='on' else (OFF_VERB,r'(?:off|offline|down)')
+    return re.compile(r'(?:'+verb+' '+THE+words+'|(?:(?:turn|switch|power|shut|bring) )?'+THE+words+' (?:back )?'+after+'|(?:turn|switch|power|shut|bring) '+after+' '+THE+words+r')(?: back(?: on| up)?)?(?: (?:now|please))*')
+POWER_RULES=tuple((name+' '+state,_power(words,state)) for name,words in SYSTEMS.items() for state in ('on','off'))
+FLIGHT=re.compile(r'(?:(?:get |make )?(?:(?:me|us|her|the ship) )?(?:flight ready|ready (?:to|for) (?:fly|flight))|(?:fire|start|boot|wake|spin|power) (?:it|her|this thing|the ship|the bird) up'
+                  r'|(?:fire|start|boot|wake|spin) up (?:the )?(?:ship|bird)|wake (?:her|the ship) up|start (?:the )?ship|all systems (?:on|online|go)|(?:bring )?(?:everything|all systems) online)(?: (?:now|please|captain))*')
+STEP=r'(?:(?:put|send|divert|route|give|move|add) )?'
+PIP=r'(?:pips?|blocks?|ticks?|bars?)'          # the owner's words for the power management blocks
+MORE=re.compile(STEP+r'(?:(?:more|extra|all(?: the)?|a|one(?: more)?|another) )?(?:the )?(?:power(?: '+PIP+')?|energy|'+PIP+r') (?:in)?to (?:the )?(?P<a>shields|weapons|engines|thrusters)'
+                r'|(?:(?:more|extra) (?:power|'+PIP+r') (?:in|for|on) |(?:increase|boost) (?:the )?(?:power (?:to|for) )?)(?P<b>shields|weapons|engines|thrusters)(?: power| '+PIP+r')?')
+LESS=re.compile(r'(?:(?:less|reduce|decrease|lower) (?:the )?(?:(?:power|'+PIP+r') (?:to|in|for) )(?:the )?(?P<a>shields|weapons|engines|thrusters)|less (?P<b>shield|weapon|engine|thruster) (?:power|'+PIP+r')'
+                r'|(?:take|remove) (?:power|(?:a|one) '+PIP+r') (?:from|off|out of) (?:the )?(?P<c>shields|weapons|engines|thrusters))')
+RESET=re.compile(r'(?:reset|balance|even out) (?:the |my )?(?:power(?: '+PIP+r')?|'+PIP+r'|capacitors?)(?: (?:distribution|assignment))?')
 ACTIONS={'decoy':('v_weapon_countermeasure_decoy_launch','v_countermeasure_decoy_launch'),
          'noise':('v_weapon_countermeasure_noise_launch','v_countermeasure_noise_launch'),
          'either':('v_weapon_countermeasure_launch','v_weapon_launch_countermeasure'),
-         'scan':('v_set_scan_mode',)}   # "set", never "toggle": asking twice must not leave scan mode
-CALLED={'decoy':'launching flares','noise':'launching chaff','scan':'scan mode'}
+         'scan':('v_set_scan_mode',),   # "set", never "toggle": asking twice must not leave scan mode
+         'flight ready':('v_flightready','v_power_set_on'),'reset pips':('v_engineering_assignment_reset',),
+         'all on':('v_power_set_on',),'all off':('v_power_set_off',),
+         **{f'{name} {state}':(f'v_power_set_{name}_{state}',) for name in ('shields','weapons','thrusters') for state in ('on','off')},
+         **{f'{name} {way}':(f'v_engineering_assignment_{"engine" if name=="thrusters" else name}_{way}',) for name in ('shields','weapons','thrusters') for way in ('increase','decrease')}}
+CALLED={'decoy':'launching flares','noise':'launching chaff','scan':'scan mode','flight ready':'flight ready','reset pips':'resetting your power'}
+NO_SWITCH={'coolers':'the coolers','life support':'life support','radar':'the radar','gravity':'gravity'}
 
 
 def parse(text):
-    """'decoy', 'noise', 'either' or 'scan' when the whole sentence asks for one of these, else None."""
+    """What the whole sentence asks for (a key of ACTIONS, or a system with no switch), else None."""
     phrase=LEAD.sub('',normalized(text),count=1)
     if not phrase or len(phrase)>120:return None
     for kind,pattern in LAUNCH:
         if pattern.fullmatch(phrase):return kind
-    return 'scan' if SCAN.fullmatch(phrase) else None
+    if SCAN.fullmatch(phrase):return 'scan'
+    if FLIGHT.fullmatch(phrase):return 'flight ready'
+    if RESET.fullmatch(phrase):return 'reset pips'
+    for way,pattern in (('increase',MORE),('decrease',LESS)):
+        if found:=pattern.fullmatch(phrase):
+            name=next(v for v in found.groups() if v).rstrip('s')
+            return {'shield':'shields','weapon':'weapons'}.get(name,'thrusters')+' '+way
+    for kind,pattern in POWER_RULES:
+        if pattern.fullmatch(phrase):return kind
+    return None
 
 
 def pick(kind,allowed):
-    """('propose', Action) or ('say', why nothing was sent)."""
+    """('propose', Action), ('say', why nothing was sent), or None to leave an on/off request to the ordinary word matching."""
     by_name={a.name:a for a in allowed}
-    for name in ACTIONS[kind]:
+    for name in ACTIONS.get(kind,()):
         if name in by_name:return 'propose',by_name[name]
     if kind=='either':
         return 'say',('Flare or chaff? The game doesn\'t tell me which one you have selected. Say "deploy flare" or "deploy chaff". Nothing sent.')
-    return 'say',f'The game isn\'t offering me an action for {CALLED[kind]} right now, so nothing was sent.'
+    system,_,way=kind.rpartition(' ')
+    if system in NO_SWITCH:return 'say',f'The game has no on or off switch I can use for {NO_SWITCH[system]}, so nothing was sent.'
+    if way in ('on','off','increase','decrease'):return None
+    called=CALLED.get(kind) or system+' pips'
+    return 'say',f'The game isn\'t offering me an action for {called} right now, so nothing was sent.'

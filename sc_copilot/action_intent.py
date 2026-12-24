@@ -72,8 +72,6 @@ def instruction(text):
     from .ship_state import asks
     if QUESTION.match(phrase) or asks(text):return None
     if phrase in SHORTCUTS:return SHORTCUTS[phrase]
-    from .ship_commands import parse as ship_command
-    if (asked:=ship_command(phrase)) is not None:return 'on',[asked]
     if explicit(phrase) is not None:return 'on',phrase.split()
     # "put all the power into shields", "max shields": a power-distribution request, if the game lists one.
     match=POWER.match(phrase)
@@ -89,6 +87,8 @@ def instruction(text):
             return kind,[w for w in rest if w not in FILLER]
     match=re.match(r'^(?:turn|switch|flip|put)\s+(.+?)\s+(on|off)$',phrase)
     if match:return match[2],[w for w in re.findall(r'[a-z0-9]+',match[1]) if w not in FILLER]
+    from .ship_commands import parse as ship_command
+    if (asked:=ship_command(phrase)) is not None:return 'on',[asked]   # "shields off", "let's fire it up": no verb above
     return None
 
 
@@ -119,10 +119,10 @@ def match(text,catalog):
     parsed=instruction(text)
     if parsed is None:return None
     kind,words=parsed
-    if not words:return 'none',None
     allowed=allowed_actions(catalog);ident=explicit(text)
     from .ship_commands import parse as ship_command,pick
-    if (asked:=ship_command(text)) is not None:return pick(asked,allowed)   # flares, chaff and scan mode, by the game's own ids
+    if (asked:=ship_command(text)) is not None and (found:=pick(asked,allowed)) is not None:return found   # by the game's own ids
+    if not words:return 'none',None
     if ident is not None:
         named=[a for a in allowed if ident.search(a.name)]
         return ('none',None) if not named else ('propose',named[0]) if len(named)==1 else ('choose',[a.name for a in named][:6])

@@ -54,7 +54,7 @@ class ShipCommandsTest(unittest.TestCase):
             self.assertEqual(wake_command(text),'status',text)
 
     def test_power_pips_are_not_invented(self):
-        for text in ('what does my power management look like',"What's my power management look like?",'where are my power pips','how many power pips are on'):
+        for text in ('what does my power management look like',"What's my power management look like?",'where are my power pips','where are my power blocks','how many power pips are on'):
             said=answer(text,FRAME,True)
             self.assertIn("doesn't tell me how many pips",said,text);self.assertIn('Off: weapons',said)
 
@@ -64,6 +64,26 @@ class ShipCommandsTest(unittest.TestCase):
         said=status_answer('what happened to my ship',FRAME,True)
         self.assertIn("doesn't tell me what caused it",said);self.assertIn('Switched off: weapons',said)
         self.assertEqual(wake_command('what happened to my ship'),'status')
+
+    def test_power_and_flight_ready(self):
+        game=catalog('v_flightready','v_power_set_on','v_power_set_off','v_power_set_shields_on','v_power_set_shields_off','v_power_toggle_shields',
+                     'v_power_set_weapons_off','v_power_set_thrusters_on','v_engineering_assignment_shields_increase',
+                     'v_engineering_assignment_weapons_decrease','v_engineering_assignment_engine_increase','v_engineering_assignment_reset')
+        for text,name in (("let's fire it up",'v_flightready'),('Lets fire it up.','v_flightready'),('all systems on','v_flightready'),('start her up','v_flightready'),
+                          ('flight ready','v_flightready'),('get us flight ready','v_flightready'),('all systems off','v_power_set_off'),('power down the ship','v_power_set_off'),
+                          ('shields off','v_power_set_shields_off'),('turn the shields off','v_power_set_shields_off'),('raise shields','v_power_set_shields_on'),
+                          ('turn off the weapons','v_power_set_weapons_off'),('engines on','v_power_set_thrusters_on'),
+                          ('put more power into shields','v_engineering_assignment_shields_increase'),('more power to engines','v_engineering_assignment_engine_increase'),
+                          ('less weapon power','v_engineering_assignment_weapons_decrease'),('reset power','v_engineering_assignment_reset'),('add a pip to shields','v_engineering_assignment_shields_increase'),
+                          ('more pips in engines','v_engineering_assignment_engine_increase'),('remove a pip from weapons','v_engineering_assignment_weapons_decrease')):
+            with self.subTest(text):self.assertEqual(self.sent(text,game),name,text);self.assertEqual(wake_command(text,catalog=game),'instruction',text)
+
+    def test_what_has_no_switch_is_said(self):
+        for text in ('turn off the coolers','life support off','radar on','turn off the gravity'):
+            kind,reply=match(text,GAME);self.assertEqual(kind,'say',text);self.assertIn('nothing was sent',reply)
+        self.assertEqual(match('shields off',catalog('v_power_toggle_shields'))[0],'none')   # a bare phrase never toggles
+        for text in ('are the shields off','how do i turn off my shields','the shields are down again'):
+            self.assertIsNone(parse(text),text)
 
 
 if __name__=='__main__':unittest.main()

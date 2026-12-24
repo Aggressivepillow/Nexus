@@ -18,7 +18,7 @@ def collect(window,*,description='',step=None,include_chat=False,include_situati
     extra={'pending_game_action':'yes' if getattr(getattr(window,'action_gate',None),'pending',None) else 'no',
            'game_actions_listed':str(len(getattr(window,'action_catalog',()) or ())),
            # The game's own ids, so a command that finds no action can be traced.
-           'ship_command_actions':' '.join(sorted(a.name for a in getattr(window,'action_catalog',()) or () if any(w in a.name for w in ('countermeasure','scan','power_throttle','operator'))))[:500],
+           'ship_command_actions':' '.join(sorted(a.name for a in getattr(window,'action_catalog',()) or () if any(w in a.name for w in ('countermeasure','scan_mode','power_set','engineering_assignment','flightready'))))[:500],
            'glance_view':'on' if getattr(window,'glance_view_button',None) is not None and window.glance_view_button.isChecked() else 'off'}
     failure=getattr(window,'telemetry_failure',None)
     if failure:extra['last_telemetry_failure']=failure
