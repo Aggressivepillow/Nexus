@@ -2372,8 +2372,11 @@ class Window(QWidget):
         import sqlite3
         from .core import available_memory_bytes
         from .understand import resolve
+        started=time.monotonic();trace=self.voice_trace
         try:return resolve(provider,self.kb,text,profile,*before,available=available_memory_bytes(),only=only,cloud=cloud)
         except (sqlite3.Error,OSError,ValueError):return None
+        finally:
+            if trace is not None and time.monotonic()-started>=0.3:trace.mark('understood')   # the model was asked what the words mean
 
     def for_somebody_else(self,text,warnings,overheard):
         """Talk in the room that would pass as a question ("what do you want for dinner"). Commands, notes and replies to Nexus are not touched (room_talk.py)."""
@@ -4728,7 +4731,7 @@ class Window(QWidget):
         if not ai_own_gpu(profile) or profile.get('performance')=='offline' or not model:return
         import threading
         from .core import DEDICATED_KEEP_ALIVE
-        words=self.understand.isChecked()
+        words=self.understand.isChecked();kb=self.kb
         def load():
             try:
                 from .model_diagnostics import lifecycle
@@ -4737,6 +4740,8 @@ class Window(QWidget):
                 if words:
                     from .understand import warm
                     warm(Ollama(model,profile.get('performance','light')),profile)
+                from .core import warm_instructions
+                warm_instructions(Ollama(model,profile.get('performance','light')),profile,kb)
             except Exception:pass   # Ollama not running or model missing: the first answer reports it
         threading.Thread(target=load,daemon=True,name='model-warm').start()
     def download_kokoro(self):
