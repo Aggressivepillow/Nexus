@@ -4,7 +4,7 @@ import re
 import time
 from PySide6.QtCore import QRect,QRectF,Qt
 from PySide6.QtGui import QColor,QPainter,QPainterPath,QPen
-from PySide6.QtWidgets import QFrame,QGridLayout,QHBoxLayout,QLabel,QSizePolicy,QVBoxLayout
+from PySide6.QtWidgets import QFrame,QGridLayout,QHBoxLayout,QLabel,QSizePolicy,QStyle,QStyleOption,QVBoxLayout
 from .glance import TILES,WORDS,readout,text_sizes
 from .motion import Glide
 from .motion_qt import Fade,ticker
@@ -67,6 +67,19 @@ class GlanceTile(QFrame):
         p.end()
 
 
+class Headline(QLabel):
+    """The banner's words. With word wrap off they stay on one line, cut short with the whole text on hover."""
+    def setText(self,text):
+        super().setText(text);self.setToolTip('' if self.wordWrap() else text)
+    def paintEvent(self,event):
+        if self.wordWrap():return super().paintEvent(event)
+        p=QPainter(self);self.style().drawPrimitive(QStyle.PrimitiveElement.PE_Widget,self._option(),p,self)
+        p.setPen(self.palette().color(self.foregroundRole()));box=self.contentsRect()
+        p.drawText(box,int(self.alignment()),self.fontMetrics().elidedText(self.text(),Qt.TextElideMode.ElideRight,box.width()))
+    def _option(self):
+        option=QStyleOption();option.initFrom(self);return option
+
+
 class GlanceStrip(QFrame):
     """Banner (level word + headline) over a row of four tiles plus the warning lights; `show_readout` is the only update
     path. The four tiles take the scene's readings; a change of tiles fades unless `still` is set."""
@@ -75,10 +88,11 @@ class GlanceStrip(QFrame):
         outer=QVBoxLayout(self);outer.setContentsMargins(0,4,0,4);outer.setSpacing(6)
         banner=QHBoxLayout();outer.addLayout(banner);self.banner=banner
         self.badge=QLabel('');self.badge.setMinimumWidth(130);self.badge.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.headline=QLabel('');self.headline.setWordWrap(True)
+        self.headline=Headline('');self.headline.setWordWrap(True)
         self.badge.setSizePolicy(QSizePolicy.Policy.Fixed,QSizePolicy.Policy.Preferred)
         self.headline.setSizePolicy(QSizePolicy.Policy.Ignored,QSizePolicy.Policy.Preferred)
-        banner.addWidget(self.badge);banner.addWidget(self.headline,1)
+        self.crime=QLabel('');self.crime.setAlignment(Qt.AlignmentFlag.AlignCenter);self.crime.setSizePolicy(QSizePolicy.Policy.Fixed,QSizePolicy.Policy.Preferred)
+        banner.addWidget(self.badge);banner.addWidget(self.headline,1);banner.addWidget(self.crime)   # the banner stays on every tab
         grid=QGridLayout();grid.setSpacing(8);outer.addLayout(grid);self.grid=grid
         self.slots=tuple(GlanceTile(label) for _,label in TILES);self.tiles=dict(zip((key for key,_ in TILES),self.slots))   # key shown -> tile
         self.lights=GlanceTile('Warning lights')
@@ -98,6 +112,14 @@ class GlanceStrip(QFrame):
     def hold_badge(self):
         """Wide enough for every level word, so the headline beside it stays put when the word changes."""
         self.badge.ensurePolished();font=self.badge.fontMetrics();self.badge.setMinimumWidth(max(130,max(font.horizontalAdvance(w) for w in WORDS.values())+40))
+
+    def show_crime(self,crime,sizes):
+        """CrimeStat on every tab. A dash means the game has not reported it; it is never guessed."""
+        level='off' if crime is None else 'ok' if crime==0 else 'caution' if crime<=2 else 'critical'
+        self.crime.setText('CrimeStat —' if crime is None else f'CrimeStat {crime}')
+        self.crime.setToolTip('The game has not reported your CrimeStat.' if crime is None else 'As the game last reported it.')
+        restyle(self.crime,f"{glance_stylesheet(level)} font-size: {sizes['banner']}px; font-weight: bold; padding: 6px;")
+        self.crime.ensurePolished();self.crime.setMinimumWidth(self.crime.fontMetrics().horizontalAdvance('CrimeStat 10')+30)
 
     def recolour(self):
         """The theme changed: the same reading in the new colours, at once."""
@@ -136,8 +158,11 @@ class GlanceStrip(QFrame):
         self.hold_badge()
         restyle(self.badge,f"{glance_stylesheet(result.level)} font-size: {sizes['banner']}px; font-weight: bold; padding: 6px;")
         self.badge.setMinimumWidth(max(130,self.badge.fontMetrics().horizontalAdvance('NO SIGNAL')+30))
+        # Connection words change while Nexus starts and retries: one line, so nothing below moves. Flight alerts wrap.
+        self.headline.setWordWrap(result.level not in ('off','stale'))
         self.headline.setText(result.headline.replace('_',' '))
         restyle(self.headline,f"font-size: {sizes['banner']}px; font-weight: bold; color: {COLORS[result.level]};")
+        self.show_crime(result.crime,sizes)
         for tile in result.tiles:
             slot=self.tiles[tile.key];slot.label.setText(tile.label)
             # Words such as "Front 32%" need smaller text than a number to fit the same tile.
