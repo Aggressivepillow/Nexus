@@ -5,8 +5,11 @@ conversations. [`CLAUDE.md`](../CLAUDE.md) holds the rules; this file holds the 
 
 ## Where things stand
 
-- **Loadout page (owner request 2026-12-23, branch claude/loadout-planner).** `loadout_board.py` / `loadout_board_qt.py`: pick a ship, a part per hardpoint, figures update; saved in `DATA/loadouts.json`. Own design on saved records only (no Erkul data or code). Looked at in Linux with 4.10.3 Wiki records; not seen on Windows or with the owner's 5.0 stats file. Power use, and weight and signature for changed parts, are not worked out.
-- **0.9.34** has PRs #153 (the one button fetches only new Wiki knowledge), #156 (lore read again monthly), #157 (FPS gear from the reader), #158 (any ship or item figure from the records), #159 (name lookups after a stats file is loaded) and #160 (Settings > Updates page). Not tried on Windows by hand.
+- **0.9.35** has PRs #162 (Loadout page, already in main) and #163 (app icon). Not tried on Windows by hand.
+- **Loadout page (owner request 2026-12-23, branch claude/loadout-planner, PR #162, in 0.9.35).** `loadout_board.py` / `loadout_board_qt.py`: pick a ship, a part per hardpoint, figures update; saved in `DATA/loadouts.json`. Own design on saved records only (no Erkul data or code). Looked at in Linux with 4.10.3 Wiki records; not seen on Windows or with the owner's 5.0 stats file. Power use, and weight and signature for changed parts, are not worked out.
+- **Nexus icon (owner request 2026-12-23, branch claude/app-icon, in 0.9.35).** Exe, installer, window, taskbar and tray show an N of joined points (`scripts/build_icons.py` draws it into `installer/nexus.ico` and `icons_rc.py`). Not seen on Windows.
+  Player note for the next version: "I have my own icon now, on the taskbar, by the clock and on my shortcuts."
+- **0.9.34** (PR #161, published 2026-12-24 01:57 UTC) has PRs #153 (the one button fetches only new Wiki knowledge), #156 (lore read again monthly), #157 (FPS gear from the reader), #158 (any ship or item figure from the records), #159 (name lookups after a stats file is loaded) and #160 (Settings > Updates page). Not tried on Windows by hand.
 - **Figures straight from the records (owner request 2026-12-23, branch claude/stat-lookup, in 0.9.34).** `stat_ask.py` answers any saved figure of a named ship or item without the model, and lists every figure on "all stats for ...". Not tried by voice or on the owner's PC. A browsable table was not asked for.
   Player note for the next version: "Ask for any figure of a ship or item, like the Gladius pitch rate, and I read it straight from my records. Say 'all stats for' to hear the lot."
 - **Monthly lore refresh (owner request 2026-12-23, branch claude/monthly-lore, in 0.9.34).** The launch check re-reads all lore every 30 days (was 7); the automatic sync looks for new entries weekly and reads saved Comm-Link articles again after a month. Not tried on the owner's PC.
@@ -741,3 +744,6 @@ with `GGML_VK_VISIBLE_DEVICES`. Settings > Hardware has the "AI on its own GPU" 
 | 158 | Any ship or item figure read from the records |
 | 159 | /ship and /loadout find names again after a stats file is loaded |
 | 160 | Update checks on their own Settings page |
+| 161 | 0.9.34 release |
+| 162 | Loadout page |
+| 163 | Nexus's own icon |

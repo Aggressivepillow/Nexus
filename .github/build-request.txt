@@ -318,3 +318,4 @@ Version 0.9.0 (PRs 35-64): About / self-test report shows 0.9.0; run the guided 
 0.9.33: With Star Citizen closed, press Knowledge > Update all knowledge: it downloads, reads the game files and reinstalls StarStrings, and reports each step.
 0.9.33: Ask "what is the best fighter?": the answer comes at once. Ask "how do I send money to a friend": she names the Wallet app.
 0.9.34: Open Settings > Updates. Ask "what is the pitch rate of the Gladius?". After loading the game files, /ship Gladius still answers.
+0.9.35: Open the Loadout page, pick a ship and swap a part. The new icon shows on the taskbar, by the clock and on the shortcuts.

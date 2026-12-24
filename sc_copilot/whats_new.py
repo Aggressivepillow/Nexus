@@ -56,6 +56,8 @@ NOTES={
     '0.9.30':('Load ship and part stats for a new game version from a file, on the Knowledge page. Where the file has no hull health, I give the older figure and say so.',),
     '0.9.31':('After you load a stats file, more ships have pilot and turret damage totals. If you loaded one before this update, load it once more.',),
     '0.9.32':('On a wide screen the chat now sits beside the live displays, and there is less small print.',),
+    '0.9.35':('New Loadout page: pick a ship, swap the part on each hardpoint and watch damage, shields and quantum travel change. Your choices are saved.',
+              'I have my own icon now, on the taskbar, by the clock and on my shortcuts.'),
     '0.9.34':('The "Update all knowledge" button now fetches only what is new, so it no longer downloads the whole Wiki every time.',
               'Your game files now also update FPS weapons, attachments, armor and clothing, not only ships and ship parts.',
               'Ask for any figure of a ship or item, like the Gladius pitch rate, and I read it straight from my records. Say "all stats for" to hear the lot.',
