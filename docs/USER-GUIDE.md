@@ -1151,7 +1151,7 @@ traffic controller on green ones; plain lines are notes from the program.
 
 **Settings** has a menu on the left: Character, Voice, Listening, Alerts, Memory, Local AI, Hardware, Display, Commands, Advanced and Updates. Type
 in **Find a setting** to search every page at once; it matches titles, labels, switches and buttons. In a narrow window the menu shows icons only and
-the search box is hidden. While Settings is open the readout tiles are folded away and the banner above them stays. **Save settings** saves all pages.
+the search box is hidden. The readout tiles show on the Command deck and in glance view; on the other pages the banner stays. On a wide window the cards on Settings, Operations, Planner, Dashboards and Voice Training stand in two columns. **Save settings** saves all pages.
 
 Under **Settings > Display > Interface text size**, choose 13 to 22 pixels and press **Save settings**.
 Normal-view telemetry tiles grow with window width. New profiles start at 19 pixels. Existing profiles keep their saved size.

@@ -5,6 +5,8 @@ conversations. [`CLAUDE.md`](../CLAUDE.md) holds the rules; this file holds the 
 
 ## Where things stand
 
+- **Screen polish (owner request 2026-12-23, branch claude/polish-screens, not yet released).** `settings_qt.CardColumn` shows cards in two columns when there is room (Settings, Operations, Planner, Dashboards, Voice Training); the readout tiles show on the Command deck and in glance view only; on narrow Diagnostics and Knowledge the buttons get more height. Looked at with pictures in Linux (Selawik font) at 3440x1390, 1920x1040, 1280x860 and 780x720, dark theme, with no live data; not seen on the owner's screen.
+  Player note for the next version: "Pages use a wide screen better: cards stand in two columns, and the readout tiles stay on the Command deck."
 - **0.9.34** has PRs #153 (the one button fetches only new Wiki knowledge), #156 (lore read again monthly), #157 (FPS gear from the reader), #158 (any ship or item figure from the records), #159 (name lookups after a stats file is loaded) and #160 (Settings > Updates page). Not tried on Windows by hand.
 - **Figures straight from the records (owner request 2026-12-23, branch claude/stat-lookup, in 0.9.34).** `stat_ask.py` answers any saved figure of a named ship or item without the model, and lists every figure on "all stats for ...". Not tried by voice or on the owner's PC. A browsable table was not asked for.
   Player note for the next version: "Ask for any figure of a ship or item, like the Gladius pitch rate, and I read it straight from my records. Say 'all stats for' to hear the lot."
