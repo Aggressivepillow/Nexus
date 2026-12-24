@@ -316,3 +316,4 @@ Version 0.9.0 (PRs 35-64): About / self-test report shows 0.9.0; run the guided 
 0.9.31: Load the stats file again on the Knowledge page, then ask which fighter hits hardest, and press Install / update StarStrings.
 0.9.32: Open Nexus maximized on the 3440 x 1440 monitor: the chat sits beside the displays and nothing is cut off. Narrow the window and it goes back to the old layout.
 0.9.33: With Star Citizen closed, press Knowledge > Update all knowledge: it downloads, reads the game files and reinstalls StarStrings, and reports each step.
+0.9.33: Ask "what is the best fighter?": the answer comes at once. Ask "how do I send money to a friend": she names the Wallet app.

@@ -5,7 +5,7 @@ conversations. [`CLAUDE.md`](../CLAUDE.md) holds the rules; this file holds the 
 
 ## Where things stand
 
-- **0.9.33** has PRs #152 (knowledge downloaded again only when the game version changes) and #153 (one button: Wiki, game file reader, StarStrings). Not tried on Windows by hand.
+- **0.9.33** has PRs #152 (knowledge downloaded again only when the game version changes), #153 (one button: Wiki, game file reader, StarStrings) and #154 (answers the owner's answer check got wrong). Not tried on Windows by hand.
 - **Download only what changed (owner request 2026-12-23, branch claude/download-only-changes, PR #152, in 0.9.33).** Saved knowledge is no longer re-downloaded for age alone: game data only on a new Wiki game version
   (launch check and automatic sync; failed categories retry), saved article details are not revisited, lore indexes weekly, market prices as before. Wiki corrections within one version need the manual refresh.
   api.star-citizen.wiki sends no usable "changed since" answer (checked 2026-12-23). Not tried on the owner's PC.
@@ -726,3 +726,4 @@ with `GGML_VK_VISIBLE_DEVICES`. Settings > Hardware has the "AI on its own GPU" 
 | 151 | 0.9.32 release |
 | 152 | Knowledge downloaded again only when the game version changes |
 | 153 | One button to update all knowledge |
+| 154 | Short ship picks from the records, and corrected money, med bed and interdiction notes |

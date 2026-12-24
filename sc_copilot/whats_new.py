@@ -57,7 +57,9 @@ NOTES={
     '0.9.31':('After you load a stats file, more ships have pilot and turret damage totals. If you loaded one before this update, load it once more.',),
     '0.9.32':('On a wide screen the chat now sits beside the live displays, and there is less small print.',),
     '0.9.33':('Knowledge has one new button that updates everything: the Wiki records, the figures from your own game files (with the Nexus-RDR add-on) and StarStrings.',
-              'I no longer download knowledge I already have. Game data is fetched again only when the game version changes.'),
+              'I no longer download knowledge I already have. Game data is fetched again only when the game version changes.',
+              '"Best fighter", "good starter ship for cargo" and similar short questions are answered straight from the records, at once.',
+              'Sending money: use the Wallet app. You set a med bed as your regeneration point yourself. Interdiction stops quantum travel, not leaving a system.'),
 }
 MAX_VERSIONS=3
 BEFORE='0.9.19'      # the last version without notes
