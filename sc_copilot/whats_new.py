@@ -5,6 +5,8 @@ Every release adds its own entry here (tests/test_everyday.py checks that the cu
 from .release import VERSION,version_tuple
 
 NOTES={
+    '0.9.41':('The performance record is now on by default. After you play, a file is saved to your Desktop; switch it off in Diagnostics if you don\'t want it.',
+              'Diagnostics has a Long voice check: it reads a few hundred questions and commands to itself and lists the ones I get wrong. "Put the gear down" now works.'),
     '0.9.40':('Questions about med beds and logging out in a bed are answered straight from my notes, so I no longer say that a bed moves your respawn point.',),
     '0.9.39':('Ask me what just happened and I\'ll check the black box: what you lost, and whether it looks like a missile, gunfire or a collision. When I can\'t tell, I\'ll say so.',
               'Ask how many can crew a ship, how big it is, what guns or parts it comes with or whether it has a med bed, and I read it from my records.',

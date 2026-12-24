@@ -85,6 +85,8 @@ def instruction(text):
                 if rest[-1:]==['on']:kind='on'
                 elif rest[-1:]==['off']:kind='off'
             return kind,[w for w in rest if w not in FILLER]
+    match=re.fullmatch(r'put (?:the |my )?(?:landing )?gear (down|up)(?: (?:now|please))*',phrase)
+    if match:return ('deploy' if match[1]=='down' else 'retract'),['gear']
     match=re.match(r'^(?:turn|switch|flip|put)\s+(.+?)\s+(on|off)$',phrase)
     if match:return match[2],[w for w in re.findall(r'[a-z0-9]+',match[1]) if w not in FILLER]
     from .ship_commands import parse as ship_command

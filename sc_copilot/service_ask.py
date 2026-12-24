@@ -25,7 +25,8 @@ def ask_patterns(words):
     return (re.compile(r"\bwhere(?:'s| is| are| can| could| should| do| would)?\b(?: (?:i|we|you|to|the|a|an|my|some|get|find|buy|go|nearest|closest|next|place|station|stop|for|of|more))* "+words+END),
             re.compile(r"\b(?:nearest|closest|next|nearby|any|find|show|list) (?:me )?(?:(?:the|a|an|some|nearest|closest|nearby|"+STOP+r"|to|for|with|that has|get|buy) )*"+words+END),
             re.compile(r"\b(?:how (?:far|close)|distances?|range)\b(?: (?:is|are|to|from|the|a|an|any|my|some|nearest|closest|nearby|next|me|here|"+STOP+r"))* "+words+r"(?: "+STOP+r")?"+END),
-            re.compile(r"^"+words+r"(?: "+STOP+r")? (?:near|close to|around|in|at|by)\b"))
+            re.compile(r"^"+words+r"(?: "+STOP+r")? (?:near|close to|around|in|at|by)\b"),
+            re.compile(r"^(?:is|are) there (?:a|an|any) "+words+END))
 
 
 EXAMPLE={'repair':'where can I repair near Hurston','refinery':'nearest refinery to Hurston'}

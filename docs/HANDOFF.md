@@ -5,7 +5,8 @@ conversations. [`CLAUDE.md`](../CLAUDE.md) holds the rules; this file holds the 
 
 ## Where things stand
 
-- **0.9.40** has PR #190 (med bed and bed logout answers) and clearer output from the folder-rename CI check. The 0.9.39 build failed that check once for an unknown reason and passed on a re-run.
+- **0.9.41** has PRs #192 (long voice check) and #193 (performance record on by default, owner request). Neither has run on the owner's PC.
+- **0.9.40** (PR #191, published 2026-12-24 15:02 UTC) has PR #190 (med bed and bed logout answers) and clearer output from the folder-rename CI check. The 0.9.39 build failed that check once for an unknown reason and passed on a re-run.
 - **0.9.39** (PR #189, published 2026-12-24 11:35 UTC) has PRs #186 (everyday ship questions from the records), #187 (tabs fill the window, Text panel button) and #188 (black box for recent ship damage). Not tried on the owner's PC or in a fight.
 - **Tabs fill the window, text panel at the side (owner request 2026-12-23, branch claude/full-width-tabs).** New "Text panel" button (`side_text_qt.py`), off at first: chat and results log show only when wanted; card pages use up to four columns. Seen only offscreen on Linux at 3440 and 1280.
   Player note for the next version: "Each tab now fills the window. Press Text panel to see the chat and results at the side; with it off, the question box stays at the bottom."
@@ -44,8 +45,8 @@ conversations. [`CLAUDE.md`](../CLAUDE.md) holds the rules; this file holds the 
 - **Outfit page (owner request 2026-12-23, branch claude/outfit-page, in 0.9.36).** Their own take on Hangar Works' FashionWorks: a new Outfit tab (`outfit.py`, `outfit_qt.py`) with a picture gallery per place on the body, per-piece figures, shop price, carrying space, weight, where to buy, and saved outfits. Pictures come from the Wiki's `media.starcitizen.tools` links. Looked at in Linux with 4.10.3 records and stand-in pictures: the cloud container cannot reach that host, so real pictures have not been seen, and the page has not been tried on Windows. No 3D: the owner chose "Outfit pictures now, check 3D", which approves only listing which model files in their install are locked. Nothing is converted or extracted.
   Player note for the next version: "There's a new Outfit page: try armor and clothes together by picture, see the price and where to buy it, and save outfits."
 - **Performance record (owner request 2026-12-23, branch claude/performance-record, in 0.9.36).** `perf_record.py` / `perf_record_qt.py`: a switch in Diagnostics takes a reading every 30 s (processor, memory, GPUs through the existing WDDM
-  counters, game FPS from telemetry, loaded models, AI settings, voice timings) and saves JSON to the Desktop for tuning. Tried in a Linux container with stand-ins only: the Windows readings have not run on the owner's PC.
-  Player note for the next version: "Diagnostics has a new switch that records how your PC copes while you play and saves a file to your Desktop."
+  counters, game FPS from telemetry, loaded models, AI settings, voice timings) and saves JSON to the Desktop for tuning. Owner request 2026-12-24 (branch claude/record-performance-by-default, not yet in a release): on by default, starts with Nexus, writes a file only if the game was seen running, and switching it off is remembered. Tried in a Linux container with stand-ins only: the Windows readings have not run on the owner's PC.
+  Player note for the next version: "The performance record is now on by default. After you play, a file is saved to your Desktop; switch it off in Diagnostics if you don't want it."
 - **Warning voice and speech (owner requests 2026-12-23, branch claude/warning-voice-and-speech, in 0.9.36).** "Pull up" is a new cockpit-style
   recording in the Nexus voice (`scripts/make_pull_up.py`; the owner picked the voice from samples and asked for a crisp "Pull ... Up"), played with every
   voice. A warning that cuts off an answer now keeps the rest and says it afterwards (`interrupted.py`, `Window.hold_answer` / `resume_answer`; "stop
@@ -477,6 +478,10 @@ with `GGML_VK_VISIBLE_DEVICES`. Settings > Hardware has the "AI on its own GPU" 
     `place_ask.py`, `ship_ask.py`, `armor_ask.py`, `gun_ask.named_reply`, `part_pick.price_reply`; 11 how-to notes (`field_notes`).
     The mining lists name planets and moons only, and come from 4.10.3: recheck them and the notes once 5.0 records are out (Nyx I opened in 5.0). M80 has a bed only by its record.
     The org texts carry a read date and need a recheck when in-ship org tools arrive (planned for release 1.0).
+    **Long voice check (owner request 2026-12-24, branch claude/long-check).** Diagnostics > Long voice check: `voice_sweep.py`, sentences in
+    `voice_sweep_list.py`, all 236 right as written on the 4.10.3 records. Fixed what it found: "put the gear down/up" was not a command,
+    "what happens to my gear when I die" was answered as a gear reading, "all stats for ..." and "pitch rate of ..." were dropped by always-on
+    listening, and a few ship, shop and hospital wordings went to the model. The voice half needs Windows: no result from the owner's PC yet.
 
 - Check new Operations search, seat event summary and larger text on the upper monitor in 0.9.2.
 
@@ -833,3 +838,6 @@ with `GGML_VK_VISIBLE_DEVICES`. Settings > Hardware has the "AI on its own GPU" 
 | 188 | Black box for recent ship damage |
 | 189 | 0.9.39 release |
 | 190 | Med bed and bed logout answers |
+| 191 | 0.9.40 release |
+| 192 | Long voice check |
+| 193 | Performance record on by default |

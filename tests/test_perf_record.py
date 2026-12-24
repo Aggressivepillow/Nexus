@@ -63,7 +63,8 @@ class SwitchTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp,patch.object(desktop,'DATA',Path(temp)):
             window=desktop.Window();recorder=window.performance_record
             recorder.desktop=temp;recorder.meter_of=FakeMeter;recorder.hardware=lambda:{'logical_cores':8}
-            recorder.switch.setChecked(True);recorder.tick();recorder.thread.join(5)
+            self.assertTrue(recorder.switch.isChecked())          # on by default
+            recorder.switch.setChecked(False);recorder.switch.setChecked(True);recorder.tick();recorder.thread.join(5)
             trace=voice_latency.Trace('open mic');trace.finish()
             recorder.switch.setChecked(False)
             (saved,)=Path(temp).glob('Nexus-performance-*.json')
@@ -75,5 +76,32 @@ class SwitchTests(unittest.TestCase):
             self.assertIn('saved as Nexus-performance-',window.diagnostics.toPlainText())
             voice_latency.HISTORY.clear();window.close();app.processEvents()
 
+
+    def test_left_on_it_starts_at_launch_and_writes_only_after_the_game_ran(self):
+        os.environ.setdefault('QT_QPA_PLATFORM','offscreen')
+        from PySide6.QtWidgets import QApplication
+        from sc_copilot import desktop,perf_record_qt
+        from unittest.mock import patch
+        app=QApplication.instance() or QApplication([])
+        for running,files in ((False,0),(None,0),(True,1)):
+            with tempfile.TemporaryDirectory() as temp,patch.object(desktop,'DATA',Path(temp)),patch.object(perf_record_qt,'game_running',lambda owner:running):
+                window=desktop.Window();recorder=window.performance_record
+                recorder.desktop=temp;recorder.meter_of=FakeMeter;recorder.hardware=lambda:{}
+                recorder.start_saved();recorder.tick();recorder.thread.join(5)
+                window.close();app.processEvents()
+                self.assertEqual(len(list(Path(temp).glob('Nexus-performance-*.json'))),files,running)
+
+    def test_switched_off_stays_off(self):
+        os.environ.setdefault('QT_QPA_PLATFORM','offscreen')
+        from PySide6.QtWidgets import QApplication
+        from sc_copilot import desktop
+        from unittest.mock import patch
+        app=QApplication.instance() or QApplication([])
+        with tempfile.TemporaryDirectory() as temp,patch.object(desktop,'DATA',Path(temp)):
+            window=desktop.Window();window.performance_record.switch.setChecked(False);window.close();app.processEvents()
+            window=desktop.Window();recorder=window.performance_record
+            self.assertFalse(recorder.switch.isChecked())
+            recorder.start_saved();self.assertIsNone(recorder.record)
+            window.close();app.processEvents()
 
 if __name__=='__main__':unittest.main()

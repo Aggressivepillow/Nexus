@@ -258,9 +258,10 @@ Crew identities and group keys are secret material. Exchange individual public k
 
 ## Performance record
 
-**Diagnostics > Record how the PC performs while I play** is for tuning the AI and voice. Switch it on before you play and off
-afterwards; Nexus saves `Nexus-performance-<date>-<time>.json` to your Desktop (and rewrites it about every five minutes, so a
-crash loses little). Every 30 seconds it notes processor use, free memory, Nexus's own share, each graphics card's load and
+**Diagnostics > Record how the PC performs while I play** is for tuning the AI and voice. It is on by default: it starts
+with Nexus and, only if Star Citizen ran, saves `Nexus-performance-<date>-<time>.json` to your Desktop when you close Nexus
+(rewritten about every five minutes, so a crash loses little). Each session with the game makes its own file; delete old ones
+as you like, or switch it off and it stays off. Every 30 seconds it notes processor use, free memory, Nexus's own share, each graphics card's load and
 video memory, the game's frame rate (with telemetry connected and the game's performance figures on), the AI models Ollama
 holds, your AI settings and the timings of voice answers. No chat, speech, names or file paths are in it, and nothing is sent.
 Temperatures and power draw are not read. Each reading of the graphics cards briefly starts Windows PowerShell.
@@ -339,6 +340,20 @@ made after that run have not been checked with a real model yet.
 
 How-to answers come from short notes in `field_notes.py`, summarised from published guides up to Alpha 4.10 and read on
 21 December 2026. They need a review when a patch changes a system.
+
+## Long voice check
+
+**Diagnostics > Long voice check** runs about 240 fixed questions and commands by itself. The Windows voice reads each one
+into a file (nothing is played), Whisper writes down what it heard, and Nexus follows that text to the part that would take
+it. The list covers prices, ship facts, parts, places, services, how-to questions, lore, questions about your ship and body,
+game commands, music, reminders and more. With an AI model selected, the how-to and lore questions are also answered by it.
+
+Game commands are only matched by name against a fixed list of action ids: nothing is sent to the game, so it can run with
+the game closed. It needs a Whisper folder in **Settings > Listening**; without one only the written words are checked.
+Press either check button to stop. The result lists only the sentences that went wrong, and says whether Nexus would not take
+the words even typed or misheard them. The report is saved as `Nexus-voice-check-<date>-<time>.json` in the data folder and
+on your Desktop. The voice is the computer's, not yours, so a sentence that passes can still be misheard in play. The typed
+half was run on real 4.10.3 records; the spoken half has not been run on Windows yet.
 
 ## StarStrings (community text pack)
 
