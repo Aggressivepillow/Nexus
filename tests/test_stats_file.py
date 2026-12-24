@@ -61,6 +61,36 @@ class StatsFile(unittest.TestCase):
         self.assertEqual([r['version'] for r in ships(self.kb)],[NEW])
         self.assertIn('Testbird',names(self.kb)[0])
 
+    def test_answers_after_loading_keep_the_older_hull(self):
+        from sc_copilot.gameplay import named,ship_summary
+        from sc_copilot.ship_catalog import live_line
+        from sc_copilot.ship_pick import figure
+        load(self.kb,self.file([gun(NEW,20)],[NEW_SHIP]))
+        row=named(self.kb,'ships','Testbird')
+        self.assertIn('Hull HP (figure from 4.0.0): 5000',ship_summary(row))
+        self.assertIn('hull about 2,500 of 5,000 HP',live_line(self.kb,{'ship_class':'TEST_Bird','hull_pct':50}))
+        self.assertIn('6,200 hull and shields (hull figure from 4.0.0)',figure(row,'fight'))
+
+    def test_signature_cut_reads_the_way_a_stats_file_states_it(self):
+        from sc_copilot.signature_ask import figures,hull
+        row={'armor':{'signal_infrared':.6,'signal_electromagnetic':.6,'signal_cross_section':.6}}
+        self.assertEqual(hull(figures(row)['cut']),'its stealth hull cuts all three signatures by 40%')
+
+    def test_an_unarmed_ship_has_no_damage_figure(self):
+        from sc_copilot.stat_ask import answer
+        row={'name':'Testbuggy','armor':{'damage_physical':.6},'shield':{'max_damage_rate':100}}
+        self.assertEqual(answer(row,True,'damage',False),'My records give no damage figure for the Testbuggy.')
+
+    def test_who_makes_a_ship_is_answered_from_the_record(self):
+        from sc_copilot.ship_ask import parse,reply
+        self.assertEqual(parse('what company makes the Testbird'),('made','testbird'))
+        self.assertEqual(parse('who is the Testbird made by'),('made','testbird'))
+        self.assertEqual(parse('what does Drake make')[0],'maker')
+        with self.kb.connect() as db:
+            db.execute('UPDATE records SET body=? WHERE category=?',(json.dumps({**OLD_SHIP,'manufacturer':{'name':'Test Works'}}),'ships'))
+        self.assertEqual(reply(self.kb,'who makes the Testbird?'),'Test Works makes the Testbird.')
+        self.assertIsNone(reply(self.kb,'who makes the best shields'))
+
     def test_loading_twice_is_the_same(self):
         path=self.file([gun(NEW,20)],[NEW_SHIP]);load(self.kb,path);before=self.rows('ships');load(self.kb,path)
         self.assertEqual(self.rows('ships'),before)

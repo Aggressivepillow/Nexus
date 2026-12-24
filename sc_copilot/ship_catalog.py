@@ -57,7 +57,8 @@ def live_line(kb,values):
     row=by_class(kb,values.get('ship_class'))
     if row is None:return None
     parts=[row['name']]
-    for key,label,total in (('shield_pct','shields',number(row.get('shield_hp'))),('hull_pct','hull',number(row.get('health')))):
+    from .ship_pick import hull_of      # a loaded stats file has no hull health: the older figure is used
+    for key,label,total in (('shield_pct','shields',number(row.get('shield_hp'))),('hull_pct','hull',hull_of(row)[0])):
         pct=values.get(key)
         if total and type(pct) in (int,float) and math.isfinite(pct) and 0<=pct<=100:
             parts.append(f'{label} about {total*pct/100:,.0f} of {total:,.0f} HP')
