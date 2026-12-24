@@ -5,6 +5,10 @@ conversations. [`CLAUDE.md`](../CLAUDE.md) holds the rules; this file holds the 
 
 ## Where things stand
 
+- **Download tracker and weekly updates (owner request 2026-12-23, branch claude/knowledge-tracker, for the next version).** `knowledge_progress.py`: the Knowledge tab opens with a percent bar (the sets "Update all knowledge" fetches; Comm-Link and commodity article texts are listed apart) and that button, moved there from the bottom.
+  Automatic updates are spaced 7 days apart (launch check `knowledge_checked`, sync cadences, settled article sets); the button checks at once; empty, failed or missing sets still finish at the next launch; market prices keep their half-hour refresh (our reading, the owner was told). A new game patch can therefore wait up to 7 days.
+  "Update all knowledge" and "Load ship and part stats from a file" now run on the knowledge worker, so listening stays on (cause found by the bug hunt for "doesn't listen"). Without a chosen reader the button still checks the Wiki. `starstrings` install and restore share a lock. Not tried on Windows or by voice.
+  Player note for the next version: "The Knowledge tab shows how much is downloaded. Nexus now updates itself from the Wiki once a week, Update all knowledge gets it now, and you can keep talking while it runs."
 - **0.9.35** has PRs #162 (Loadout page, already in main) and #163 (app icon). Not tried on Windows by hand.
 - **Loadout page (owner request 2026-12-23, branch claude/loadout-planner, PR #162, in 0.9.35).** `loadout_board.py` / `loadout_board_qt.py`: pick a ship, a part per hardpoint, figures update; saved in `DATA/loadouts.json`. Own design on saved records only (no Erkul data or code). Looked at in Linux with 4.10.3 Wiki records; not seen on Windows or with the owner's 5.0 stats file. Power use, and weight and signature for changed parts, are not worked out.
 - **Nexus icon (owner request 2026-12-23, branch claude/app-icon, in 0.9.35).** Exe, installer, window, taskbar and tray show an N of joined points (`scripts/build_icons.py` draws it into `installer/nexus.ico` and `icons_rc.py`). Not seen on Windows.

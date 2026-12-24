@@ -84,7 +84,7 @@ class RunTests(unittest.TestCase):
         result = auto.run(self.kb, last_version='v1', archive_last=NOW - DAY, now=NOW,
                           discover=lambda: 'v1', acquire=lambda *a, **k: self.fail('no download'))
         self.assertEqual(result['state'], 'current')
-        self.assertEqual(auto.records(result, NOW), {})
+        self.assertEqual(auto.records(result, NOW), {'knowledge_checked': NOW})   # only the check time, for the 7-day spacing
         self.assertIn('up to date', auto.summary(result))
 
     def test_item_types_added_later_are_fetched_once_without_postponing_the_full_check(self):
@@ -180,7 +180,7 @@ class WindowTests(unittest.TestCase):
             w = desktop.Window()
             self.assertTrue(w.knowledge_launch.isChecked())        # on by default
             calls = []
-            def fake_run(kb, *, failed, have, last_version, archive_last, cancel, progress):
+            def fake_run(kb, *, failed, have, last_version, archive_last, cancel, progress, checked):
                 calls.append((failed, last_version, archive_last, cancel is not None)); progress('Updating knowledge base (missing ships)…'); progress('[2/5] ships: ok (total 40% complete)')
                 return dict(state='updated', version='v9', game=True, archive=True,
                             report='Knowledge update (missing ships):\n' + report(5, 0, 5))

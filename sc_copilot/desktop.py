@@ -786,9 +786,14 @@ class Window(QWidget):
         self.knowledge_splitter=QSplitter(Qt.Orientation.Vertical);self.knowledge_splitter.setChildrenCollapsible(False);self.knowledge_splitter.setHandleWidth(10)
         knowledge_layout.addWidget(self.knowledge_splitter,1)
         kn=QWidget();self.knowledge_actions=QScrollArea();self.knowledge_actions.setWidgetResizable(True);self.knowledge_actions.setWidget(kn)
-        self.knowledge_actions.setMinimumHeight(90);self.knowledge_splitter.addWidget(self.knowledge_actions);kl=card_page(kn)
+        self.knowledge_actions.setMinimumHeight(330);self.knowledge_splitter.addWidget(self.knowledge_actions);kl=card_page(kn)
         self.knowledge_splitter.setStretchFactor(0,3);self.knowledge_splitter.setStretchFactor(1,2)
         tabs.currentChanged.connect(self.place_diagnostics_log)
+        kl.addWidget(heading('Your knowledge'))
+        self.knowledge_tracker=QProgressBar();self.knowledge_tracker.setRange(0,100);self.knowledge_tracker.setFormat('%p% downloaded');kl.addWidget(self.knowledge_tracker)
+        self.knowledge_tracker_note=QLabel();self.knowledge_tracker_note.setWordWrap(True);self.knowledge_tracker_note.setTextFormat(Qt.TextFormat.PlainText);kl.addWidget(self.knowledge_tracker_note)
+        button(kl,'Update all knowledge: Wiki, my game files and StarStrings (internet)',self.read_game_stats)
+        tabs.currentChanged.connect(self.show_knowledge_tracker)
         kl.addWidget(heading('Downloads and sync'))
         button(kl,'Knowledge dashboard',self.open_knowledge_dashboard)
         button(dl,'Guided setup / readiness checklist',self.show_setup)
@@ -866,7 +871,6 @@ class Window(QWidget):
         kl.addWidget(heading('Patch and data quality'))
         button(kl,'Discover Wiki default patch (internet)',self.discover_patch)
         button(kl,'Check Wiki category compatibility (internet)',self.check_wiki_provider)
-        button(kl,'Update all knowledge: Wiki, my game files and StarStrings (internet)',self.read_game_stats)
         button(kl,'Load ship and part stats from a file',self.load_stats_file)
         button(kl,'Review verified local source reconciliation',self.propose_local_source)
         button(kl,'Review verified local lore archive',self.propose_local_archive)
@@ -1179,6 +1183,7 @@ class Window(QWidget):
             self.knowledge_sync_settings.sync()
             self.diagnostics.appendPlainText(f'Automatic sync target {target}:\n'+report[:4000])
             self.hide_knowledge_progress()
+            self.show_knowledge_tracker()
         worker=Worker(work)
         worker.done.connect(lambda text:None if self.closing else finished(text))
         def ended():
@@ -1199,8 +1204,23 @@ class Window(QWidget):
         self.knowledge_progress.setFormat(caption.replace('%','%%')+': total %p% complete');self.knowledge_progress.show()
     def hide_knowledge_progress(self):
         self.knowledge_progress.hide()
+    def show_knowledge_tracker(self,*_):
+        """The percent downloaded at the top of the Knowledge tab; counted only while that tab is open."""
+        if self.closing or self.tabs.currentWidget() is not self.knowledge_page:return
+        from .bootstrap_knowledge import TARGETS
+        from .knowledge_progress import measure,describe
+        value=lambda key:str(self.knowledge_sync_settings.value(key,'') or '')[:2000]
+        succeeded={t for t in TARGETS if self.sync_number('success/'+t)}
+        if value('launch_version'):   # an earlier full download, from before each set was noted
+            succeeded|=set(TARGETS)-set(value('launch_failed').split(','))
+        try:state=measure(self.kb,succeeded)
+        except (OSError,sqlite3.Error):
+            self.knowledge_tracker_note.setText('The knowledge database could not be read just now.');return
+        self.knowledge_tracker.setValue(state['percent'])
+        self.knowledge_tracker_note.setText(describe(state,self.sync_number('knowledge_checked'),automatic=self.knowledge_launch.isChecked()))
     def configure_knowledge_launch(self,enabled):
         self.knowledge_sync_settings.setValue('launch_update','yes' if enabled else 'no');self.knowledge_sync_settings.sync()
+        self.show_knowledge_tracker()
     def auto_knowledge(self):
         """Launch: download the knowledge base if empty, else only the parts that can have changed (knowledge_autoupdate.plan).
         Own worker (like auto_whisper), so buttons and wake listening stay usable; closing stops it between categories."""
@@ -1208,11 +1228,11 @@ class Window(QWidget):
         import threading
         from . import knowledge_autoupdate
         from .refresh_coordination import coordinated
-        seen=self.knowledge_seen()
+        seen=self.knowledge_seen();checked=self.sync_number('knowledge_checked')
         self.knowledge_cancel=cancel=threading.Event();result={}
         def work(report):
             def perform():
-                result.update(knowledge_autoupdate.run(self.kb,cancel=cancel,progress=report,**seen))
+                result.update(knowledge_autoupdate.run(self.kb,cancel=cancel,progress=report,checked=checked,**seen))
                 return result['report']
             return coordinated(self.kb,perform)
         worker=Worker(work,reports_progress=True)
@@ -1233,6 +1253,7 @@ class Window(QWidget):
         saved=records(result,time.time()) if result else {}
         for key,value in saved.items():self.knowledge_sync_settings.setValue(key,value)
         if saved:self.knowledge_sync_settings.sync()
+        self.show_knowledge_tracker()
     def auto_knowledge_progress(self,line):
         if self.closing:return
         line=str(line)[:300]
@@ -1245,7 +1266,7 @@ class Window(QWidget):
         self.hide_knowledge_progress()
         from . import knowledge_autoupdate
         self.remember_knowledge(result)
-        if result['state']!='current':self.diagnostics.setPlainText(str(result['report'])[:20000])
+        if result['state'] not in ('current','recent'):self.diagnostics.setPlainText(str(result['report'])[:20000])
         self.output.appendPlainText(knowledge_autoupdate.summary(result))
     def bootstrap_knowledge(self):
         """Manual Wiki acquisition on its own worker (owner request 2026-12-20), like auto_knowledge: other buttons stay
@@ -1272,6 +1293,10 @@ class Window(QWidget):
             if report.startswith('Operation failed:'):
                 report+=('\nNo knowledge was changed. Check that this PC can open https://api.star-citizen.wiki in a browser '
                          '(firewall, VPN or antivirus HTTPS filtering can block it), then try again.')
+            from .bootstrap_knowledge import TARGETS
+            from .knowledge_autoupdate import succeeded
+            for target in succeeded(report,TARGETS):self.knowledge_sync_settings.setValue('success/'+target,int(time.time()))
+            self.knowledge_sync_settings.sync();self.show_knowledge_tracker()
             self.diagnostics.setPlainText(f'Knowledge acquisition (started {started}) finished.\n'+report)
         worker=Worker(lambda report:coordinated(self.kb,lambda:acquire(self.kb,progress=report,cancel=cancel)),reports_progress=True)
         worker.progress.connect(progress);worker.done.connect(finished)
@@ -3216,22 +3241,33 @@ class Window(QWidget):
     def load_stats_file(self):
         from .stats_file import load
         path,_=QFileDialog.getOpenFileName(self,'Choose the stats file','','Stats file (*.json)')
-        if path:self.run_job(lambda:load(self.kb,path),self.diagnostics.setPlainText)
+        if path:self.knowledge_job(lambda:load(self.kb,path),self.diagnostics.setPlainText,'Loading the stats file. You can keep talking to Nexus.')
     def read_game_stats(self):
         from .game_reader import refresh,remember,saved,wiki
         program=saved(DATA)
         if not program:
             program,_=QFileDialog.getOpenFileName(self,'Where is Nexus-RDR.exe?','','Game file reader (Nexus-RDR*.exe)')
-            if not program:return
-            try:remember(DATA,program)
+            try:
+                if program:remember(DATA,program)
             except (OSError,ValueError) as exc:self.diagnostics.setPlainText(str(exc) if isinstance(exc,ValueError) else f'Not saved ({type(exc).__name__}).');return
         seen,result=self.knowledge_seen(),{}
         def work(report):
             return refresh(self.kb,DATA,program,lambda kb,progress:wiki(kb,progress,seen,result),extras=self.starstrings.extras,progress=report)
         def done(text):
             self.remember_knowledge(result);self.diagnostics.setPlainText(text)
-        if self.run_job(work,done,progress=lambda line:self.diagnostics.appendPlainText(str(line)[:300])):
-            self.diagnostics.setPlainText('Updating all knowledge. This can take several minutes.')
+        self.knowledge_job(work,done,'Updating all knowledge. This can take several minutes; you can keep talking to Nexus.',progress=True)
+    def knowledge_job(self,work,done,message,progress=False):
+        """A long knowledge job on the knowledge worker, not run_job, which closes the open microphone until the job ends."""
+        if self.closing:return False
+        if self.knowledge_worker is not None:
+            self.diagnostics.setPlainText('A knowledge update is still running. Try again when it finishes.');return False
+        worker=Worker(work,reports_progress=progress)
+        if progress:worker.progress.connect(lambda line:None if self.closing else self.diagnostics.appendPlainText(str(line)[:300]))
+        worker.done.connect(lambda text:None if self.closing else done(text))
+        def ended():
+            self.knowledge_worker=None;worker.deleteLater()
+        worker.finished.connect(ended);self.knowledge_worker=worker
+        self.diagnostics.setPlainText(message);worker.start();return True
     def propose_local_source(self):
         from .local_acquisition import propose
         source,_=QFileDialog.getOpenFileName(self,'Trusted category records source','','JSON (*.json)')

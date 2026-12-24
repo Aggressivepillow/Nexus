@@ -154,9 +154,10 @@ for conversation (no paid AI API), and deterministic offline advisors that work 
 - **Flight warnings and incident review:** optional altitude, sink-rate, gear and radiation (Geiger) callouts from the
   official telemetry or the local [SC Telemetry Deck](https://github.com/Sokren/sc-telemetry-deck) web app, and
   manual review of a selected `Game.log` or crash log.
-- **Knowledge updates:** public Star Citizen Wiki data downloads at first launch. Later launches make one version
-  request and fetch only what can have changed (game data after a new Wiki game version or weekly, lore weekly) and
-  write only new or changed entries; off switch in the Knowledge tab. UEX prices and persistent sync stay opt-in.
+- **Knowledge updates:** public Star Citizen Wiki data downloads at first launch. After that, at most once every 7
+  days, Nexus makes one version request and fetches only what can have changed (game data after a new Wiki game version,
+  lore monthly) and writes only new or changed entries; **Update all knowledge** checks at once, and the Knowledge tab
+  shows how much is downloaded; off switch in the Knowledge tab. UEX prices and persistent sync stay opt-in.
   Version checks and rollback apply to both.
 - **Play-test checklist and Report bug:** a 59-step in-game walk through every live feature with pass/fail/skip,
   notes, re-test marks for fixed steps, voice timings on voice steps and a scrubbed Markdown **Export report**
@@ -327,8 +328,8 @@ This is a single-user build. These earlier features are retired from the support
   A third switch, also off by default, lets ChatGPT search the web for open questions, or when you say "search the web for ...". The question and the search words go online
   through OpenAI; the answer shows the words that were used and the pages. Never in private mode. Not tried with a real account either.
 - No background network calls except these launch checks, each with an off switch: the knowledge base downloads from
-  the Star Citizen Wiki if it is empty, and at later launches fetches only what can have changed: game data after a
-  new Wiki game version (or weekly), lore weekly (Knowledge tab), and Whisper `base.en` downloads if no voice model is set (Settings > Listening). Price lookups
+  the Star Citizen Wiki if it is empty, and at most once every 7 days fetches only what can have changed: game data after
+  a new Wiki game version, lore monthly (Knowledge tab), and Whisper `base.en` downloads if no voice model is set (Settings > Listening). Price lookups
   happen only when you ask, or when you enable persistent knowledge sync or the StarStrings start-up check.
 - No game memory reading or input injection. The only game files Nexus changes are the StarStrings `global.ini` and
   the `g_language` line in `user.cfg`, when you install StarStrings (backed up first).
