@@ -139,6 +139,9 @@ def route_question(kb, question, profile, speaker=None):
     from .gun_ask import named_reply as gun_numbers   # "what's the damage of the P4-AR"
     worn=armor_reply(kb,question) or gun_numbers(kb,question)
     if worn is not None:return denied(speaker,'gear') or worn
+    from .ship_about import reply as ship_about   # crew, size, guns, fitted parts, beds and role of a named ship
+    about=ship_about(kb,question)
+    if about is not None:return denied(speaker,'gear') or about
     from .stat_ask import reply as stat_reply   # "pitch rate of the Gladius", "stats on the FR-76 shield": the saved figures
     figure=stat_reply(kb,question)
     if figure is not None:return denied(speaker,'gear') or figure
