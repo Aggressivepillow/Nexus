@@ -5,7 +5,7 @@ conversations. [`CLAUDE.md`](../CLAUDE.md) holds the rules; this file holds the 
 
 ## Where things stand
 
-- **0.9.38** has PRs #180 (installed folders renamed to Nexus; the Windows upgrade from 0.9.36 passed in CI) #181 (banner jumping, CrimeStat; two Windows-only failures fixed in the release: a slow refusal no longer reads as connected, and CrimeStat is drawn smaller) #183 (injuries by body part, read from the game log) and #184 (3D view as a character panel; tried with made-up models only). Not tried on the owner's PC.
+- **0.9.38** has PRs #180 (installed folders renamed to Nexus; the Windows upgrade from 0.9.36 passed in CI) #181 (banner jumping, CrimeStat; two Windows-only failures fixed in the release: a slow refusal no longer reads as connected, and CrimeStat is drawn smaller) #183 (injuries by body part, read from the game log) and #184 (3D view as a character panel; tried with made-up models only), plus #185 (beginner how-to notes and four answer fixes). Not tried on the owner's PC.
 - **0.9.37** (PR #178, published 2026-12-24 05:37 UTC) has PRs #177 (3D view page) and #179 (tier 1 med bed answer). Not tried on Windows or with the converted models.
 - **Beginner how-to answers (owner request 2026-12-24: keep finding things to improve; branch claude/beginner-answers, no version bump).** About 110 beginner questions were run through the answer routing on real 4.10.3 records. Many how-to
   questions reached the model with no note, so it had nothing to answer from. `field_notes` now has 19 more notes (first session, contracts, seats, storing, inventory, death, food, armistice, weapons, targeting, cargo, doors, renting,
@@ -814,3 +814,4 @@ with `GGML_VK_VISIBLE_DEVICES`. Settings > Hardware has the "AI on its own GPU" 
 | 181 | Banner stops jumping; CrimeStat on every tab |
 | 183 | Injuries by body part |
 | 184 | 3D view as a character panel |
+| 185 | Beginner how-to answers |
