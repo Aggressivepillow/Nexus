@@ -365,7 +365,8 @@ the game closed. It needs a Whisper folder in **Settings > Listening**; without 
 Press either check button to stop. The result lists only the sentences that went wrong, and says whether Nexus would not take
 the words even typed or misheard them. The report is saved as `Nexus-voice-check-<date>-<time>.json` in the data folder and
 on your Desktop. The voice is the computer's, not yours, so a sentence that passes can still be misheard in play. The typed
-half was run on real 4.10.3 records; the spoken half has not been run on Windows yet.
+half was run on real 4.10.3 records. The spoken half ran once on the owner's PC (0.9.43, 241 sentences, 25 misheard);
+the corrections made for those 25 have not been run on that PC yet.
 
 ## StarStrings (community text pack)
 
