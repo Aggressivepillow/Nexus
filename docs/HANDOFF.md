@@ -408,6 +408,11 @@ with `GGML_VK_VISIBLE_DEVICES`. Settings > Hardware has the "AI on its own GPU" 
 
 ## Open work
 
+- **Hangar timer, server status and settings backup (owner request 2026-12-24: compare with every other Star Citizen app and build what is missing; branch claude/verse-tools, no version bump).** `verse_tools.py` and `game_backup.py` (`Window.verse`).
+  The hangar start comes from ArkanisCorporation/Exec-Hangar (MIT) or the player's own sighting. Restoring a backup writes `actionmaps.xml` and `attributes.xml`, only from the Operations button after a yes; `sticks.py` still never writes them.
+  Looked at and not built: star maps and surface navigation (needs a position the telemetry does not give), in-game overlays (ruled out), org websites, editing `user.cfg` for performance, a hauling stop planner (left to the trading comparison).
+  **Open:** not tried on Windows, with the real tracker or status page from Nexus, with a real join line or a real game folder.
+  Player note for the next version: "Ask if the executive hangar is open, whether the servers are up or which server you're on, say \"start a keycard timer\", and say \"back up my controls\" to keep a copy of your keybinds, settings and characters."
 - **Security and data safety pass (owner request 2026-12-23: fine tune and update; branch claude/security-data-safety, no version bump).** Saved files another program holds are no longer saved over with less
   (session log, reputation, reminders, tool fits, refinery register, MFD layouts, recorded voices; `safe_store.locked`); the passphrase is written in one step; StarStrings keeps the first backup (the player's own
   files) for good; Whisper downloads are pinned to one revision; the Windows build uses `constraints-windows.txt`. Looked at and left as they are: self-update checks, ChatGPT sign-in, secrets in bug reports and

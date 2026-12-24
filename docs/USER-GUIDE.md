@@ -1475,3 +1475,21 @@ Tested with a stand-in for Ollama.
 - **Database not encrypted:** the self-test shows `"app_database_encrypted": false`. That is expected. Your Nexus data is
   protected by your Windows account; turn on BitLocker or device encryption to protect it if the PC is stolen. Only the
   telemetry passphrase is encrypted by Nexus itself.
+
+## Executive hangar, server status and timers
+
+- **"Is the executive hangar open?"** says open or closed, how long until it changes and how many of the five lights should
+  be green. The start time comes from the community tracker [Exec-Hangar](https://github.com/ArkanisCorporation/Exec-Hangar),
+  asked at most every six hours and only when you ask. If it is wrong on your server, say **"the executive hangar just
+  opened"** (or closed) and Nexus counts from that.
+- **"Start a keycard timer"** (15 minutes), **"start a compboard timer"** or **"start a red keycard timer"** (30 minutes)
+  sets a reminder. The times are the tracker's figures.
+- **"Are the servers up?"** reads RSI's status page.
+- **"What server am I on?"** reads the shard of the last server you joined from the game log.
+
+## Backing up your controls and settings
+
+Say **"back up my controls"**, or press **Operations > Back up game controls, settings and characters**. Nexus copies your
+keybinds (active and exported), game settings, saved characters and `user.cfg` into a dated folder in its own data folder.
+To put one back, close Star Citizen and press **Operations > Restore a settings backup…**. The files there now are backed
+up first. Do this before a big patch or a reinstall. Restoring has not been tried with a real install yet.

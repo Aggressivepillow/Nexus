@@ -89,6 +89,12 @@ for conversation (no paid AI API), and deterministic offline advisors that work 
   saved Wiki ship records and which systems telemetry reports as on; not live signature readings or detection distances.
 - **Station services, claims, contracts and FPS weapons:** "nearest clinic", "nearest repair station", "how long is the claim on my
   Carrack?", "what racing contracts are there?", "best sniper rifle". From saved Wiki records; not live availability.
+- **Executive hangar and server status:** "is the executive hangar open?", "are the servers up?", "what server am I on?" and
+  "start a keycard timer" (also compboard and red keycard). The hangar time comes from the community tracker
+  [Exec-Hangar](https://github.com/ArkanisCorporation/Exec-Hangar) or from you ("the executive hangar just opened"); status
+  from RSI's status page. Both are fetched only when you ask. The server comes from the game log. Not tried in the game.
+- **Settings backup:** "back up my controls" keeps a dated copy of your keybinds, game settings and saved characters.
+  Operations > Restore a settings backup puts one back with the game closed. Tried on made-up files only.
 - **Day and night:** tell Nexus once "the sun is setting at Lorville" and it can answer "is it night at Lorville?" or "when is
   sunrise?" for the places it knows on that planet or moon in Stanton. It never guesses before a sighting. Not tried in the game yet.
 - **Event calendar:** "what events are coming up?", "when is Invictus?", "XenoThreat contracts". Dates are the usual ones from past

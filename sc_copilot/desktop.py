@@ -282,6 +282,8 @@ class Window(QWidget):
         self.screenshots=ScreenshotAsk(self,DATA,settings)
         from .music_qt import Music
         self.music=Music(self)
+        from .verse_tools_qt import Verse
+        self.verse=Verse(self,DATA)
         from .web_ask_qt import WebAsk
         self.web=WebAsk(self)
         button(row,'Screenshot…',lambda:self.screenshots.choose()).setToolTip('Ask about a screenshot you took. Type a question first, or leave it empty.')
@@ -303,6 +305,8 @@ class Window(QWidget):
         button(ol,'Inventory by location',lambda:open_inventory(self))
         button(ol,'Ship controls cheat sheet (your keybinds, second monitor)',self.open_keybind_sheet,False)
         button(ol,'Flight sticks (left/right order, js1/js2 swap fix)',self.open_sticks,False)
+        button(ol,'Back up game controls, settings and characters',lambda:self.show_reply(self.verse.back_up()),False)
+        button(ol,'Restore a settings backup…',self.verse.open_restore,False)
         # Owner request 2026-12-21: say when the sticks look swapped. Local file stat only, every 30 s; nothing sent to the game.
         self.sticks_seen=None;self.sticks_timer=QTimer(self);self.sticks_timer.setInterval(30000);self.sticks_timer.timeout.connect(self.sticks_tick)
         for label,fn in [('Game integration policy',self.integration_policy),('Import knowledge',self.import_kb),('Show hangar',lambda:self.run_command('/hangar')),('Show inventory',lambda:self.run_command('/inventory')),('Show profile',lambda:self.run_command('/profile')),('Clear memory',self.clear)]: button(ol,label,fn)
@@ -4491,7 +4495,7 @@ class Window(QWidget):
         from .stop_talking import asked as stop_asked
         control=who is not None and who.control;say=lambda value,**kw:self.crew.say(self.crew.facts(who),value,**kw);label=self.crew.label(self.crew.facts(who))
         if stop_asked(text,self.everyday.phrases):self.stop_talking();return
-        if not self.closing and self.background_authorized(origin) and (self.screenshots.take(text,origin,who,heard) or self.music.take(text,origin,who,heard) or self.web.take(text,origin,who,heard)):return
+        if not self.closing and self.background_authorized(origin) and (self.screenshots.take(text,origin,who,heard) or self.music.take(text,origin,who,heard) or self.verse.take(text,origin,who,heard) or self.web.take(text,origin,who,heard)):return
         before=('','') if control else self.note_question(text,spoken=True);knows=self.understand.isChecked() and not control
         if not self.closing and self.background_authorized(origin):
             handled=self.crew.handle(text,'voice',who)
@@ -5385,7 +5389,7 @@ class Window(QWidget):
         typed=self.question.text().strip();q,who=self.crew.address(typed);control=who is not None and who.control;named=q!=typed
         from .stop_talking import asked as stop_asked
         if stop_asked(q,self.everyday.phrases):self.question.clear();self.stop_talking();return
-        if self.screenshots.take(q,'typed',who,typed) or self.music.take(q,'typed',who,typed) or self.web.take(q,'typed',who,typed):return
+        if self.screenshots.take(q,'typed',who,typed) or self.music.take(q,'typed',who,typed) or self.verse.take(q,'typed',who,typed) or self.web.take(q,'typed',who,typed):return
         q=self.live_trade_command(q)
         if not q: return
         if not control:q=self.continued(q)
@@ -5821,7 +5825,7 @@ class Window(QWidget):
             self.save_window_placement()
             self.finish_game_session(self.session_tracker.end(),speak=False)   # Save the session in progress on exit.
             self.money.close()
-            self.stop_timer.stop();self.stop_listener.close();self.everyday.close();self.music.close()
+            self.stop_timer.stop();self.stop_listener.close();self.everyday.close();self.music.close();self.verse.close()
             self.performance_record.stop(wait=1.0)   # a record still running is kept
             self.awards.stop();self.event_sounds.stop()
             if getattr(self,'flight_watch',None) is not None:self.flight_watch.close()
