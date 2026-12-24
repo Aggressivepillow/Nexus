@@ -80,6 +80,10 @@ class WindowPersistenceTests(unittest.TestCase):
                 w.resize(width,height)
                 for _ in range(3):app.processEvents()
             size(3440,1400)
+            # Text panel off (the start): the displays have the window and the question box stays below them.
+            self.assertFalse(w.output.isVisibleTo(w));self.assertTrue(w.question.isVisibleTo(w))
+            self.assertEqual(w.deck_splitter.orientation(),Qt.Orientation.Vertical)
+            w.side_text.button.click();size(3440,1400)
             self.assertEqual([s.orientation() for s in splits],[Qt.Orientation.Horizontal]*3)
             self.assertIs(w.controls.parentWidget(),w.glance)   # the buttons share the banner line
             w.set_glance_view(True);self.assertIs(w.controls.parentWidget(),w)

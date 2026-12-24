@@ -240,6 +240,8 @@ class Window(QWidget):
         self.copilot_button=QPushButton('Co-pilot mode');self.copilot_button.setCheckable(True)
         self.copilot_button.setToolTip('Hands-free: always listening (or wake word), spoken replies and spoken alerts together. Game actions you ask for run at once; self-destruct, eject and jettison always need "confirm action".')
         self.copilot_button.toggled.connect(self.set_copilot_mode);glance_row.addWidget(self.copilot_button);glance_row.addStretch(1)
+        from .side_text_qt import SideText
+        self.side_text=SideText(self,glance_row)
         self.build_display_controls(glance_row)
         self.open_floor=None;self.voice_note=('',0.0);self.not_listening='';self.copilot_saved=None;self.listening_hold=0;self.copilot_timer=QTimer(self);self.copilot_timer.setInterval(30000);self.copilot_timer.timeout.connect(self.copilot_tick)
         # Owner request 2026-12-20: the live displays are built into the Command deck; Ctrl+L or "Pop out" opens them
@@ -264,7 +266,7 @@ class Window(QWidget):
         self.generation_progress=QuietLabel();cl.addWidget(self.generation_progress)
         row=QHBoxLayout(); cl.addLayout(row); row.addWidget(self.question,1); self.buttons=[]
         def button(parent,name,fn,busy=True):
-            b=QPushButton(name); b.clicked.connect(fn); parent.addWidget(b)
+            b=QPushButton(name); b.clicked.connect(self.side_text.expect); b.clicked.connect(fn); parent.addWidget(b)
             if busy: self.buttons.append(b)
             return b
         button(row,'Ask',self.ask).setProperty('primary',True)
@@ -287,7 +289,7 @@ class Window(QWidget):
         self.dialogue_timer=QTimer(self); self.dialogue_timer.setInterval(200); self.dialogue_timer.timeout.connect(self.dialogue_tick)
         self.voice_status=QLabel('Microphone off.'); self.voice_status.setWordWrap(True);self.voice_status.setObjectName('quiet');footer=QHBoxLayout();layout.addLayout(footer);footer.addWidget(self.voice_status,3);footer.addWidget(self.status,2)
         self.shortcut=QShortcut(QKeySequence('Ctrl+Return'),self); self.shortcut.activated.connect(self.toggle_recording)
-        self.question.returnPressed.connect(self.ask)
+        self.question.returnPressed.connect(self.side_text.expect);self.question.returnPressed.connect(self.ask)
         from .sections_qt import Operations,heading
         self.operations=Operations()
         tabs.addTab(self.operations,'Operations')
@@ -1058,6 +1060,7 @@ class Window(QWidget):
             self.tray.setContextMenu(menu); self.tray.activated.connect(lambda reason:self.showNormal() if reason==QSystemTrayIcon.ActivationReason.Trigger else None); self.tray.show()
         self.apply_sync_default()
         if self.sync_enabled():self.knowledge_sync_timer.start()
+        self.side_text.watch()
         self.wide=False;self.restore_window_placement();self.arrange()
         self.output.appendPlainText('Type a question below, or use your voice. /help lists commands. Knowledge updates when Nexus opens (switch in the Knowledge tab).')
 
@@ -1205,6 +1208,7 @@ class Window(QWidget):
         target=self.knowledge_splitter if page is self.knowledge_page else self.diagnostics_splitter if page is self.diagnostics_page else None
         if target is None or target.indexOf(self.diagnostics_log)==0:return
         target.insertWidget(0,self.diagnostics_log);self.size_split(target)
+        self.diagnostics_log.setVisible(self.side_text.shown)   # moving it between tabs would show it again
 
     def show_knowledge_progress(self,value,caption='Knowledge download and check'):
         """Diagnostics bar: caption plus total % complete; value None leaves the bar unchanged."""
@@ -2365,7 +2369,8 @@ class Window(QWidget):
         """Actions go straight to the game (owner decision 2026-12-20); destructive and model-picked ones wait for
         "confirm action". Either way one player request sends at most one action, through the same rate limits."""
         from .game_actions import needs_confirmation
-        if needs_confirmation(proposal.action,self.action_confirm.currentData(),proposal.origin):return proposal.describe()
+        if needs_confirmation(proposal.action,self.action_confirm.currentData(),proposal.origin):
+            self.side_text.open();return proposal.describe()   # what waits for a yes is shown, not only said
         return self.send_pending_action(switch=False) or self.voice_lines().action_sent(proposal.action)
 
     def model_action(self,text,provider,profile):
@@ -5665,6 +5670,7 @@ class Window(QWidget):
             for split in (self.deck_splitter,self.diagnostics_splitter,self.knowledge_splitter):
                 split.setOrientation(Qt.Orientation.Horizontal if wide else Qt.Orientation.Vertical);split.setHandleWidth(18 if wide else 10)
                 self.size_split(split)
+            self.side_text.apply()   # hidden, the question box stays below the displays on any shape
         self.place_controls()
 
     def release_minimum(self):
@@ -5714,7 +5720,7 @@ class Window(QWidget):
         """Glance view hides the tabs and enlarges the readout; replies and the question box stay reachable."""
         on=bool(on);self.tabs.setVisible(not on);self.rail.setVisible(not on);self.glance_spacer.setVisible(on);self.glance.set_large(on)
         self.glance_smaller.setVisible(on);self.glance_larger.setVisible(on)
-        self.move_live_panel(on);self.fold_glance();self.move_brand(on)
+        self.side_text.button.setVisible(not on);self.move_live_panel(on);self.fold_glance();self.move_brand(on)
         if self.glance_view_button.isChecked()!=on:self.glance_view_button.setChecked(on)
         if getattr(self,'wide',None) is not None:self.place_controls()
         self.window_settings.setValue('glance_view','1' if on else '0')

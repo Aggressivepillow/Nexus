@@ -5,6 +5,8 @@ conversations. [`CLAUDE.md`](../CLAUDE.md) holds the rules; this file holds the 
 
 ## Where things stand
 
+- **Tabs fill the window, text panel at the side (owner request 2026-12-23, branch claude/full-width-tabs).** New "Text panel" button (`side_text_qt.py`), off at first: chat and results log show only when wanted; card pages use up to four columns. Seen only offscreen on Linux at 3440 and 1280.
+  Player note for the next version: "Each tab now fills the window. Press Text panel to see the chat and results at the side; with it off, the question box stays at the bottom."
 - **0.9.38** has PRs #180 (installed folders renamed to Nexus; the Windows upgrade from 0.9.36 passed in CI) #181 (banner jumping, CrimeStat; two Windows-only failures fixed in the release: a slow refusal no longer reads as connected, and CrimeStat is drawn smaller) #183 (injuries by body part, read from the game log) and #184 (3D view as a character panel; tried with made-up models only), plus #185 (beginner how-to notes and four answer fixes). Not tried on the owner's PC.
 - **0.9.37** (PR #178, published 2026-12-24 05:37 UTC) has PRs #177 (3D view page) and #179 (tier 1 med bed answer). Not tried on Windows or with the converted models.
 - **Beginner how-to answers (owner request 2026-12-24: keep finding things to improve; branch claude/beginner-answers, no version bump).** About 110 beginner questions were run through the answer routing on real 4.10.3 records. Many how-to
