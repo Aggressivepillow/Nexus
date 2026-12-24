@@ -5,6 +5,8 @@ conversations. [`CLAUDE.md`](../CLAUDE.md) holds the rules; this file holds the 
 
 ## Where things stand
 
+- **Tabs fill the window, text panel at the side (owner request 2026-12-23, branch claude/full-width-tabs).** New "Text panel" button (`side_text_qt.py`), off at first: chat and results log show only when wanted; card pages use up to four columns. Seen only offscreen on Linux at 3440 and 1280.
+  Player note for the next version: "Each tab now fills the window. Press Text panel to see the chat and results at the side; with it off, the question box stays at the bottom."
 - **Start-up twitch, telemetry line, CrimeStat (owner requests 2026-12-23, branch claude/steady-headline).** The owner's recording showed the top line wrapping to two lines and back each time the closed game was retried. The status now stays "Telemetry not reachable." until something changes, connection words never wrap, and CrimeStat is on the banner on every tab ("—" until the game reports it). Not tried on Windows or with the game.
   Player note for the next version: "The screen no longer jumps while I wait for the game, and your CrimeStat is at the top of every page."
 - **0.9.37** has PRs #177 (3D view page) and #179 (tier 1 med bed answer). Not tried on Windows or with the converted models.

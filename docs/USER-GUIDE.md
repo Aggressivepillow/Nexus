@@ -25,13 +25,14 @@ Nexus is laid out to sit on a monitor above or beside the game and be read with 
 
 - **Glance strip** under the header: a badge with the overall level (OFF, NO SIGNAL, OK, CAUTION, CRITICAL), a one-line headline of what needs attention, and fixed tiles for shields, hull, H2 fuel, QT fuel and lit warning lights. The four tiles change with your situation (see Live displays); pick **Fixed (never switch)** to keep the same reading in the same spot. Thresholds follow your HUD warning limits; incoming missile, hit and proximity lights are always critical. NO SIGNAL means no frame for 3 seconds.
 - **Glance view** (button or Ctrl+G) hides the tabs, enlarges the numbers and shows the live display under them when there is room; press Ctrl+G again to get the tabs back. The choice is remembered.
-- **Wide screens** (for example 3440 x 1440): the chat stands beside the live displays, the Diagnostics and Knowledge buttons beside their results, and Glance view, Co-pilot mode and the view picker move up to the banner line. It follows the window's shape by itself; drag the line between two sides to change their share.
+- **Text panel** (button, off at first and remembered): every tab fills the window; press it to see the chat on the Command deck and the results on Diagnostics and Knowledge. With it off the question box stays along the bottom. It opens by itself for a typed question, a button that writes a result, or an action waiting for your yes; a dot on the button means there is new text.
+- **Wide screens** (for example 3440 x 1440): with the text panel on, the chat stands beside the live displays and the Diagnostics and Knowledge buttons beside their results, pages of buttons use up to four columns, and Glance view, Co-pilot mode and the view picker move up to the banner line. It follows the window's shape by itself; drag the line between two sides to change their share.
 - **Window placement** is saved when Nexus closes and restored next launch, including maximized state. If that monitor is no longer connected, Nexus opens on a connected screen instead of off-screen. On first launch it prefers a monitor above the primary (game) display.
 - Only the window rectangle, maximized flag and glance-view choice are stored, in `window.ini` in the data folder.
 
 ### Live displays (Ctrl+L)
 
-**Live displays** are built into the **Command deck**, above the chat (drag the bar between them to resize).
+**Live displays** are built into the **Command deck**; with the text panel on, drag the bar between them and the chat to resize.
 **Pop out** (or Ctrl+L) also opens them in a separate window for a second monitor. Five tabs, drawn in Nexus's own style:
 **Ship** (a plan view of your ship inside a compass ring that turns with your real heading, shield arcs per face,
 hull and shield bars, gear, lights, doors, boost and warning chips), **Quantum** (spool and calibration rings, then a
