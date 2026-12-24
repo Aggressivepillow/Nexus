@@ -146,6 +146,7 @@ class ReactionFeed:
         owner.live_state.injuries=tuple((part,severity,tier) for part,severity,tier,_ in latest(self.hurts))   # the body display
         owner.crew.desk.update(values);owner.money.update(values,now)
         for event in found:
+            owner.black_box.event(event,now)
             owner.money.event(event,now)
             owner.crew.desk.event(event,now)
             if event.kind=='kill':self.kill(event,now)

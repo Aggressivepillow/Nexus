@@ -209,6 +209,8 @@ def wake_command(text,warnings=(),*,catalog=(),bindings=None,memory=None):
     phrase=normalized(text)
     from .stop_talking import asked as stop_asked
     if stop_asked(text):return 'quiet'   # before every other reading: "stop" is never a game action
+    from .black_box import asked as about_damage
+    if about_damage(text):return 'status'   # read only: what the black box recorded
     from .screenshot_ask import parse as about_screenshot
     if about_screenshot(text) is not None:return None if warnings else 'look'   # one local model look at a picture they took
     from .music import parse as about_music
