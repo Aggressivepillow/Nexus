@@ -8,7 +8,7 @@ import sqlite3
 import tempfile
 from pathlib import Path
 
-VERSION = '0.9.42'
+VERSION = '0.9.43'
 RELEASE_URL = 'https://api.github.com/repos/Aggressivepillow/Nexus/releases/latest'
 RELEASE_PAGE = 'https://github.com/Aggressivepillow/Nexus/releases'
 

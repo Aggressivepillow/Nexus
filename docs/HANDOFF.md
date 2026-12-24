@@ -5,6 +5,7 @@ conversations. [`CLAUDE.md`](../CLAUDE.md) holds the rules; this file holds the 
 
 ## Where things stand
 
+- **0.9.43** has PRs #196 (hangar timer, server status, settings backup), #197 (fleet summary, shopping list, guns against armor), #198 (mining and money answers, blueprint list) and claude/voice-handy (say that again, voice speed and volume, to-do list). Not tried on the owner's PC, by voice or in the game.
 - **Fleet summary, shopping list and guns against armor (owner request 2026-12-24: what other Star Citizen tools have; branch claude/fleet-and-shopping, no version bump).**
   `fleet_summary.py` answers about the player's whole hangar; the Loadout page lists where to buy the changed parts, with a total and Copy list; `gun_ask.armor_reply` gives a
   hand weapon's damage after light, medium or heavy armor. Checked on real 4.10.3 Wiki records in a Linux container. Not tried on Windows, by voice or in the game.
@@ -16,7 +17,7 @@ conversations. [`CLAUDE.md`](../CLAUDE.md) holds the rules; this file holds the 
   and has not been seen in the owner's log. Not tried by voice or in the game. Not built, needing UEX data Nexus does not fetch
   yet: which refinery gives the best yield.
   Player note for the next version: "Tell me a scan number and I'll name the ore. I can value a load, split a payout, and keep track of your blueprints."
-- **0.9.42** fixes voice input failing after an update (installer `RedirectionGuard=no`; paths saved under the old data folder name are translated). Passed on the Windows runner; not yet on the owner's PC.
+- **0.9.42** (PR #195, published 2026-12-24 16:02 UTC) fixes voice input failing after an update (installer `RedirectionGuard=no`; paths saved under the old data folder name are translated). Passed on the Windows runner; not yet on the owner's PC.
 - **0.9.41** (PR #194, published 2026-12-24 15:33 UTC) has PRs #192 (long voice check) and #193 (performance record on by default, owner request). Neither has run on the owner's PC.
 - **0.9.40** (PR #191, published 2026-12-24 15:02 UTC) has PR #190 (med bed and bed logout answers) and clearer output from the folder-rename CI check. The 0.9.39 build failed that check once for an unknown reason and passed on a re-run.
 - **0.9.39** (PR #189, published 2026-12-24 11:35 UTC) has PRs #186 (everyday ship questions from the records), #187 (tabs fill the window, Text panel button) and #188 (black box for recent ship damage). Not tried on the owner's PC or in a fight.
@@ -861,3 +862,7 @@ with `GGML_VK_VISIBLE_DEVICES`. Settings > Hardware has the "AI on its own GPU" 
 | 194 | 0.9.41 release |
 | 197 | Fleet summary, loadout shopping list, gun damage against armor |
 | 198 | Scan signature, load value, crew split and blueprint list answers |
+| 195 | 0.9.42 release |
+| 196 | Hangar timer, server status, settings backup |
+| 197 | Fleet summary, shopping list, guns against armor |
+| 198 | Mining and money answers, blueprint list |

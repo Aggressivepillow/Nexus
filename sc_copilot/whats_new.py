@@ -5,6 +5,10 @@ Every release adds its own entry here (tests/test_everyday.py checks that the cu
 from .release import VERSION,version_tuple
 
 NOTES={
+    '0.9.43':('Say "say that again" and I repeat what I last said, warnings too. "Speak slower", "speak faster", "speak up" and "lower your voice" change my voice. "Add medical pens to my list" keeps a to-do list; ask what\'s on it or tick things off.',
+              'Ask if the executive hangar is open, whether the servers are up or which server you\'re on, say "start a keycard timer", and say "back up my controls" to keep a copy of your keybinds, settings and characters.',
+              'Ask about your whole fleet or what it is missing, ask what a gun does against heavy armor, and the Loadout page now makes a shopping list.',
+              'Tell me a scan number and I\'ll name the ore. I can value a load, split a payout, and keep track of your blueprints.'),
     '0.9.42':('Voice recognition no longer stops working right after an update.',),
     '0.9.41':('The performance record is now on by default. After you play, a file is saved to your Desktop; switch it off in Diagnostics if you don\'t want it.',
               'Diagnostics has a Long voice check: it reads a few hundred questions and commands to itself and lists the ones I get wrong. "Put the gear down" now works.'),
