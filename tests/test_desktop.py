@@ -41,7 +41,7 @@ class DesktopTests(unittest.TestCase):
         app=QApplication.instance() or QApplication([])
         with tempfile.TemporaryDirectory() as d, patch.object(desktop,'DATA',Path(d)):
             w=desktop.Window()
-            self.assertEqual(w.tabs.count(),9)
+            self.assertEqual(w.tabs.count(),10)
             from sc_copilot.wheel_guard import PageComboBox,PageIntegerSpinBox,ClickTabWidget
             from PySide6.QtWidgets import QComboBox,QSpinBox,QTabWidget
             for base,protected in ((QComboBox,PageComboBox),(QSpinBox,PageIntegerSpinBox),(QTabWidget,ClickTabWidget)):
@@ -399,7 +399,7 @@ class DesktopTests(unittest.TestCase):
 
             self.assertFalse(w.neural_enabled.isChecked())
             self.assertEqual(w.plan_args.text(),'')
-            self.assertEqual([w.tabs.tabText(i) for i in range(w.tabs.count())],['Command deck','Operations','Settings','Diagnostics','Knowledge','Loadout','Planner','Dashboards','Voice Training'])
+            self.assertEqual([w.tabs.tabText(i) for i in range(w.tabs.count())],['Command deck','Operations','Settings','Diagnostics','Knowledge','Loadout','Outfit','Planner','Dashboards','Voice Training'])
             from sc_copilot.configuration_qt import ConfigurationEditor
             ed=ConfigurationEditor(w.kb,w);ed.port.setText('root');ed.add(False);ed.port.setText('child');ed.add(True)
             self.assertEqual(ed.manifest()[0]['children'][0]['port'],'child');ed.remove();self.assertEqual(ed.manifest()[0]['children'],[]);ed.close()

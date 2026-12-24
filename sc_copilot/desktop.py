@@ -1028,6 +1028,8 @@ class Window(QWidget):
         self.training_result=BoundedOutput();self.training_result.setReadOnly(True);tl.addWidget(self.training_result)
         from .loadout_board_qt import LoadoutPage
         self.loadout_page=LoadoutPage(self);tabs.insertTab(5,self.loadout_page,'Loadout')
+        from .outfit_qt import OutfitPage
+        self.outfit_page=OutfitPage(self);tabs.insertTab(6,self.outfit_page,'Outfit')
         self.tabs=tabs;self.wide=None   # None until everything that arrange() moves is there
         tabs.currentChanged.connect(lambda _:self.fold_glance());self.settings_tab=settings_tab
         from .settings_qt import Rail
