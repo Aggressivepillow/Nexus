@@ -26,6 +26,22 @@ def running(exe):
     return subprocess.run(['pwsh','-NoProfile','-Command',script],capture_output=True,text=True,timeout=60).stdout.split()
 
 
+def guarded(pid):
+    """True when Windows stops this process following links that a user without administrator rights made (Setup's RedirectionGuard)."""
+    import ctypes
+    from ctypes import wintypes
+    kernel=ctypes.WinDLL('kernel32',use_last_error=True)
+    kernel.OpenProcess.restype=wintypes.HANDLE;kernel.OpenProcess.argtypes=[wintypes.DWORD,wintypes.BOOL,wintypes.DWORD]
+    kernel.GetProcessMitigationPolicy.argtypes=[wintypes.HANDLE,ctypes.c_int,ctypes.c_void_p,ctypes.c_size_t]
+    kernel.CloseHandle.argtypes=[wintypes.HANDLE]
+    handle=kernel.OpenProcess(0x400,False,pid);need(handle,f'could not open the reopened Nexus ({ctypes.get_last_error()})')
+    try:
+        flags=wintypes.DWORD()
+        need(kernel.GetProcessMitigationPolicy(handle,16,ctypes.byref(flags),ctypes.sizeof(flags)),f'could not read its link protection ({ctypes.get_last_error()})')
+        return bool(flags.value&1)
+    finally:kernel.CloseHandle(handle)
+
+
 def update(data,found,target):
     """Start the update the way Nexus does, and return the installer's process."""
     started=[]
@@ -53,10 +69,14 @@ def main():
         need(nexus.poll() is None,f'the held Nexus ended on its own (exit code {nexus.poll()})');need(setup.poll() is None and old.read_text()=='old version','the installer did not wait for Nexus')
         hold.unlink();del os.environ['SC_COPILOT_SMOKE_HOLD']
         need(nexus.wait(90)==0,'Nexus was not left to end by itself');again=False;deadline=time.time()+300
+        hold.write_text('')      # the reopened Nexus stays until it has been looked at
         while time.time()<deadline and not again:
             again=bool(running(exe))
             if not again and setup.poll() is not None:time.sleep(1);again=bool(running(exe));break
+        ids=running(exe);locked=[guarded(int(i)) for i in ids];hold.unlink()
         code=setup.wait(300);need(code==0,f'installer exit code {code}');need(again,'Nexus was not opened again')
+        need(ids,'the reopened Nexus ended before it could be looked at')
+        need(not any(locked),'the reopened Nexus cannot follow the link at the old data folder name')
         need(old.read_text()!='old version','the program was not replaced')
         need((data/'desktop-settings.json').read_text()=='{"synthetic":1}','the data folder changed')
         need(self_update.outcome(data,version)==(True,version),'the new version would not know about the update')
