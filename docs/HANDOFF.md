@@ -5,6 +5,7 @@ conversations. [`CLAUDE.md`](../CLAUDE.md) holds the rules; this file holds the 
 
 ## Where things stand
 
+- **FPS gear from the reader (owner request 2026-12-23, branch claude/fps-gear-stats, no version bump).** The reader (nexus-RDR) now writes FPS weapons, attachments, armor and clothing in a separate `gear` list, from the same open files (nothing decrypted); `stats_file` loads it. On the owner's 5.0.0 files: 4,798 ships and gear loaded in the test (57 s in a Linux container), weapon rate, magazine and range matched the Wiki's 4.10.3 on all 298 matched guns. Clothing radiation and temperature differ from 4.10.3 more than expected and are not verified in the game. Not tried on Windows.
 - **0.9.33** has PRs #152 (knowledge downloaded again only when the game version changes), #153 (one button: Wiki, game file reader, StarStrings) and #154 (answers the owner's answer check got wrong). Not tried on Windows by hand.
 - **Download only what changed (owner request 2026-12-23, branch claude/download-only-changes, PR #152, in 0.9.33).** Saved knowledge is no longer re-downloaded for age alone: game data only on a new Wiki game version
   (launch check and automatic sync; failed categories retry), saved article details are not revisited, lore indexes weekly, market prices as before. Wiki corrections within one version need the manual refresh.
