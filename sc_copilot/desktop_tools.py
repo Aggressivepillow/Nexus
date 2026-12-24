@@ -83,7 +83,7 @@ def validate_db(db):
     # miss valid alternate formatting such as embedded SQL comments.
     types={name:kind for schema,name,kind,*_ in db.execute('PRAGMA table_list') if schema=='main'}
     if types.get('records')!='virtual' or types.get('history')!='table':
-        raise ValueError('Not a recognized Co-Pilot database')
+        raise ValueError('Not a recognized Nexus database')
     if any(kind=='virtual' and name!='records' for name,kind in types.items()) or db.execute("SELECT 1 FROM sqlite_master WHERE type IN ('trigger','view') LIMIT 1").fetchone():
         raise ValueError('Unexpected executable database schema (trigger, view or virtual table)')
     schema=dict(db.execute("SELECT name,sql FROM sqlite_master WHERE name IN ('records','history')"))
@@ -235,4 +235,4 @@ def performance_report():
     rss=process_memory_bytes();memory=f'{rss/1024**2:.2f} MiB' if rss is not None else 'unknown'
     start=time.monotonic();cpu=time.process_time();time.sleep(.25)
     elapsed=time.monotonic()-start;used=max(0,time.process_time()-cpu)
-    return (f'Co-Pilot process CPU time: {time.process_time():.2f}s; sampled CPU: {used/elapsed*100:.2f}% of one logical core over {elapsed:.2f}s; current process resident memory: {memory}; logical CPUs: {os.cpu_count()}; data drive free: {free/1024**3:.2f} GiB. Platform: {sys.platform}. System-wide available physical RAM: {system_memory}. System CPU: {system_cpu_text}. NVIDIA GPU: {gpu_text}. App CPU/RSS sample covers only this process; device metrics are not attributed to Ollama or the game. Optional resource guard may downgrade the selected AI mode per request.')
+    return (f'Nexus process CPU time: {time.process_time():.2f}s; sampled CPU: {used/elapsed*100:.2f}% of one logical core over {elapsed:.2f}s; current process resident memory: {memory}; logical CPUs: {os.cpu_count()}; data drive free: {free/1024**3:.2f} GiB. Platform: {sys.platform}. System-wide available physical RAM: {system_memory}. System CPU: {system_cpu_text}. NVIDIA GPU: {gpu_text}. App CPU/RSS sample covers only this process; device metrics are not attributed to Ollama or the game. Optional resource guard may downgrade the selected AI mode per request.')

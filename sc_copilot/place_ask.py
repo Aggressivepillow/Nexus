@@ -250,7 +250,8 @@ def reply(kb,question):
     what,a,b=ask
     try:
         with kb.connect() as db:
-            if what=='shop':return shop_reply(db,a)
+            if what=='shop':   # "how do i get to Hurston" means the planet, not a shop with its name in it
+                return None if any(squash(r['name'])==squash(a) for r in places(db)) else shop_reply(db,a)
             rows=places(db)
             if not rows:return None
             if what=='children':return children_reply(rows,a,b)

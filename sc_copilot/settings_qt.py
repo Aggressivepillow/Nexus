@@ -494,6 +494,11 @@ QSlider::groove:horizontal {{ height: 6px; background: {c['border']}; border-rad
 QSlider::sub-page:horizontal {{ background: {c['focus']}; border-radius: 3px; }}
 QSlider::handle:horizontal {{ background: {c['knob']}; width: 18px; height: 18px; margin: -6px 0; border-radius: 9px; border: 1px solid {c['focus']}; }}
 QSlider::handle:horizontal:focus {{ border: 3px solid {c['accent']}; }}
+QPushButton#socket {{ background: {c['inset']}; border: 1px solid {c['edge']}; border-radius: 10px; padding: 8px 10px; text-align: left; }}
+QPushButton#socket[filled="true"] {{ border: 1px solid {c['border']}; border-left: 3px solid {c['accent']}; }}
+QPushButton#socket:hover {{ background: {c['hover']}; }}
+QPushButton#socket:checked {{ background: {c['selected']}; border: 1px solid {c['focus']}; color: {c['title']}; }}
+QPushButton#socket:focus {{ border: 1px solid {c['focus']}; }}
 QWidget#chatTools {{ background: {c['button']}; border: 1px solid {c['border']}; border-radius: 9px; }}
 QWidget#chatTools QPushButton {{ background: transparent; border: none; padding: 4px 9px; }}
 QWidget#chatTools QPushButton:hover {{ background: {c['hover']}; }}

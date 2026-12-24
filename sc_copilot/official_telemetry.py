@@ -163,15 +163,22 @@ def monitor(passphrase,stop,state,*,max_seconds=None,history=None,channel_factor
         def announce(lock=lock,announced=announced):
             with lock:
                 if not announced.is_set():announced.set();state.clear('Connected to game telemetry; waiting for frames.')
+        # Open for a second is not enough: Windows can take longer than that to refuse a closed port.
+        ready=threading.Event()
+        def note(connectivity,ready=ready):
+            if connectivity is grpc.ChannelConnectivity.READY:ready.set()
+        subscribe=getattr(channel,'subscribe',None)
+        if subscribe:subscribe(note)
+        else:ready.set()
         try:
             _,stream=_method(channel,'TelemetryStream')
             call=stream(request_class(),metadata=meta,timeout=max(1,min(STREAM_LIMIT,deadline-clock())))
-            def watch(done=done,call=call,announce=announce):
+            def watch(done=done,call=call,announce=announce,ready=ready):
                 waits=0
                 while not done.is_set():
                     if stop.wait(0.2):call.cancel();return
                     waits+=1
-                    if waits==5 and not done.is_set():announce()      # still open after a second: the game answered
+                    if waits>=5 and ready.is_set() and not done.is_set():announce()      # open for a second: the game answered
             threading.Thread(target=watch,name='telemetry-stop',daemon=True).start()
             for frame in call:
                 if stop.is_set():break
@@ -189,7 +196,9 @@ def monitor(passphrase,stop,state,*,max_seconds=None,history=None,channel_factor
             # One frame Nexus can't read must not end telemetry for the rest of the session: reconnect after the delay.
             status='Telemetry stream interrupted (unreadable frame: '+type(exc).__name__+').';state.clear(status)
         finally:
-            done.set();channel.close()
+            done.set()
+            if subscribe:channel.unsubscribe(note)
+            channel.close()
         if stop.wait(delay):break
         delay=min(delay*2,15.0)
     state.clear('Telemetry stopped.' if stop.is_set() else status)

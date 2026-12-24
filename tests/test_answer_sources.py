@@ -47,7 +47,7 @@ class NoteTests(unittest.TestCase):
         for question in ('nearest refinery','best mining ship','how much does a Prospector cost','who are the Banu','',None):self.assertEqual(field_notes.picks(question),[],question)
 
     def test_every_note_has_a_source_and_fits_light_mode(self):
-        for title,_,text,source in field_notes.NOTES:
+        for title,_,text,source,*_ in field_notes.NOTES:
             self.assertTrue(source.startswith('https://'),title);self.assertLessEqual(len(text),900,title)
 
 

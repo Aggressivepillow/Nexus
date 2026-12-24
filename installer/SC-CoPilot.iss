@@ -1,4 +1,4 @@
-#define AppVersion "0.9.37"
+#define AppVersion "0.9.38"
 [Setup]
 AppId=SC-CoPilot-AI
 AppName=Nexus
@@ -11,8 +11,11 @@ VersionInfoVersion={#AppVersion}
 VersionInfoDescription=Nexus setup
 ; Shown before install (CIG Developer Terms section 4: what it does, limits, data use, support and privacy contact).
 InfoBeforeFile=INSTALL-NOTICE.txt
-DefaultDirName={localappdata}\Programs\SC-CoPilot
-DefaultGroupName=Star Citizen Co-Pilot
+; The folders were called SC-CoPilot / "Star Citizen Co-Pilot" up to 0.9.37. AppId stays, so this is still an upgrade. See InstallDir.
+DefaultDirName={code:InstallDir}
+UsePreviousAppDir=no
+DefaultGroupName=Nexus
+UsePreviousGroup=no
 PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
@@ -26,8 +29,6 @@ SetupIconFile=nexus.ico
 [InstallDelete]
 Type: files; Name: "{app}\SC-CoPilot.exe"
 Type: files; Name: "{app}\Krypt_Stalker.exe"
-Type: files; Name: "{group}\Krypt_Stalker.lnk"
-Type: files; Name: "{group}\Star Citizen Co-Pilot.lnk"
 [Files]
 Source: "..\dist\Nexus\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "INSTALL-NOTICE.txt"; DestDir: "{app}\licenses"; Flags: ignoreversion
@@ -46,6 +47,43 @@ Filename: "{app}\Nexus.exe"; Flags: nowait; Check: FromNexus
 [Code]
 var
   Finished: Boolean;
+  Previous: String;   { where the version being replaced is installed, '' for a first installation }
+
+function OldDir: String;
+begin
+  Result := ExpandConstant('{localappdata}\Programs\SC-CoPilot');
+end;
+
+function InitializeSetup: Boolean;
+begin
+  if not RegQueryStringValue(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Uninstall\SC-CoPilot-AI_is1', 'Inno Setup: App Path', Previous) then
+    Previous := '';
+  Result := True;
+end;
+
+{ A folder the player chose is kept; the old default moves to Programs\Nexus. }
+function InstallDir(Param: String): String;
+begin
+  if (Previous = '') or (CompareText(RemoveBackslashUnlessRoot(Previous), OldDir) = 0) then
+    Result := ExpandConstant('{localappdata}\Programs\Nexus')
+  else
+    Result := Previous;
+end;
+
+function Moving: Boolean;
+begin
+  Result := (CompareText(RemoveBackslashUnlessRoot(Previous), OldDir) = 0) and
+    (CompareText(RemoveBackslashUnlessRoot(ExpandConstant('{app}')), OldDir) <> 0);
+end;
+
+{ The Nexus.exe that is running, if any: in the old folder while it is being moved. }
+function CurrentExe: String;
+begin
+  if Moving and FileExists(OldDir + '\Nexus.exe') then
+    Result := OldDir + '\Nexus.exe'
+  else
+    Result := ExpandConstant('{app}\Nexus.exe');
+end;
 
 function FromNexus: Boolean;
 begin
@@ -73,18 +111,94 @@ var
   I: Integer;
 begin
   Result := '';
-  if not FromNexus then Exit;
+  if not FromNexus then
+  begin
+    { Setup only notices a running Nexus in the folder it writes to, so the old folder is checked here. }
+    if Moving and not IsFree(CurrentExe) then
+      Result := 'Nexus is still running. Close it (also from the icon by the clock), then run setup again.';
+    Exit;
+  end;
   for I := 1 to 120 do
   begin
-    if IsFree(ExpandConstant('{app}\Nexus.exe')) then Exit;
+    if IsFree(CurrentExe) then Exit;
     Sleep(500);
   end;
   Result := 'Nexus is still running, so the update was not installed.';
 end;
 
+{ Shortcuts the player made or pinned still point into the old folder. }
+procedure Repoint(const Folder: String);
+var
+  Found: TFindRec;
+  Shell, Link: Variant;
+  Target: String;
+begin
+  if not FindFirst(Folder + '\*.lnk', Found) then Exit;
+  try
+    repeat
+      try
+        Shell := CreateOleObject('WScript.Shell');
+        Link := Shell.CreateShortcut(Folder + '\' + Found.Name);
+        Target := Link.TargetPath;
+        if (CompareText(Target, OldDir + '\Nexus.exe') = 0) or (CompareText(Target, OldDir + '\SC-CoPilot.exe') = 0) then
+        begin
+          Link.TargetPath := ExpandConstant('{app}\Nexus.exe');
+          Link.WorkingDirectory := ExpandConstant('{app}');
+          Link.IconLocation := ExpandConstant('{app}\Nexus.exe') + ',0';
+          Link.Save;
+        end;
+      except
+        { A shortcut that can't be changed stays as it is. }
+      end;
+    until not FindNext(Found);
+  finally
+    FindClose(Found);
+  end;
+end;
+
+{ Only what Setup itself put there is removed. A folder holding anything else stays. }
+procedure RemoveOldProgram;
+var
+  Pinned: String;
+begin
+  Pinned := ExpandConstant('{userappdata}\Microsoft\Internet Explorer\Quick Launch');
+  Repoint(ExpandConstant('{userdesktop}'));
+  Repoint(ExpandConstant('{userstartup}'));
+  Repoint(Pinned);
+  Repoint(Pinned + '\User Pinned\TaskBar');
+  Repoint(Pinned + '\User Pinned\StartMenu');
+  DelTree(OldDir + '\_internal', True, True, True);
+  DelTree(OldDir + '\licenses', True, True, True);
+  DeleteFile(OldDir + '\Nexus.exe');
+  DeleteFile(OldDir + '\SC-CoPilot.exe');
+  DeleteFile(OldDir + '\Krypt_Stalker.exe');
+  DeleteFile(OldDir + '\unins000.exe');
+  DeleteFile(OldDir + '\unins000.dat');
+  DeleteFile(OldDir + '\unins000.msg');
+  RemoveDir(OldDir);
+end;
+
+procedure RemoveOldGroup;
+var
+  Group: String;
+begin
+  Group := ExpandConstant('{userprograms}\Star Citizen Co-Pilot');
+  DeleteFile(Group + '\Nexus.lnk');
+  DeleteFile(Group + '\Star Citizen Co-Pilot.lnk');
+  DeleteFile(Group + '\Krypt_Stalker.lnk');
+  DeleteFile(Group + '\Licences and notices.lnk');
+  DeleteFile(Group + '\Uninstall.lnk');
+  RemoveDir(Group);
+end;
+
 procedure CurStepChanged(CurStep: TSetupStep);
 begin
-  if CurStep = ssPostInstall then Finished := True;
+  if CurStep = ssPostInstall then
+  begin
+    Finished := True;
+    if Moving then RemoveOldProgram;
+    if Previous <> '' then RemoveOldGroup;
+  end;
 end;
 
 { An update that stopped early opens the version that is there. Nexus then says that the update did not finish. }
@@ -94,8 +208,8 @@ var
 begin
   if FromNexus and not Finished then
     try
-      if IsFree(ExpandConstant('{app}\Nexus.exe')) then
-        Exec(ExpandConstant('{app}\Nexus.exe'), '', ExpandConstant('{app}'), SW_SHOWNORMAL, ewNoWait, Code);
+      if IsFree(CurrentExe) then
+        Exec(CurrentExe, '', ExtractFileDir(CurrentExe), SW_SHOWNORMAL, ewNoWait, Code);
     except
     end;
 end;

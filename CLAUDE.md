@@ -4,7 +4,7 @@ Guidance for Claude Code (and other contributors) working in this repository.
 
 ## What this is
 
-**Nexus** (formerly Krypt_Stalker; repo, package and data folder still use SC Co-Pilot / `sc_copilot` /
+**Nexus** (formerly Krypt_Stalker; package, `AppId` and some build names still use `sc_copilot` /
 `SC-CoPilot`) is an unofficial, single-user, local-first Windows
 desktop companion for Star Citizen. It is a PySide6 (Qt) app backed by local SQLite, a local Ollama model for
 chat, optional faster-whisper / Windows System.Speech voice, and a set of deterministic offline advisors
@@ -22,8 +22,10 @@ Decision (2026-12-20): a request runs at once, with no second confirmation, exce
 
 - User-facing name is **Nexus**: window title, header, assistant persona (`core.py`, `conversation_intent.py`),
   exe `Nexus.exe`, installer `Nexus-Setup-<version>.exe`.
-- Keep `AppId=SC-CoPilot-AI`, the install dir and the `SC-CoPilot` data dir unchanged so upgrades keep user data.
-  The installer deletes the old `SC-CoPilot.exe` / `Krypt_Stalker.exe` and shortcuts.
+- Keep `AppId=SC-CoPilot-AI` unchanged: it is what makes an install an upgrade.
+- Owner request 2026-12-24: folders are named Nexus (`%LOCALAPPDATA%\Programs\Nexus`, Start menu `Nexus`, data `%LOCALAPPDATA%\Nexus`).
+  The data folder is renamed (never copied) by `data_home.move()` at start, with a hidden junction left at `SC-CoPilot`; keep both. The installer
+  moves the program from the old default folder, repoints shortcuts and removes only its own old files.
 
 ## Layout
 
@@ -35,7 +37,7 @@ Decision (2026-12-20): a request runs at once, with no second confirmation, exce
 | `sc_copilot/motion.py`, `motion_qt.py`, `paint_qt.py` | How things move and are drawn: gliding values, frame-rate governor, fades, drawing kit and `Display` base for the live displays. Respect reduced motion (`still`) in anything that moves. |
 | `sc_copilot/loadout_board.py`, `loadout_board_qt.py` | The Loadout page: newest record per ship and part, hardpoints, which parts fit, totals and saved choices. Stats come from saved records only; a missing figure is said, never filled in. |
 | `sc_copilot/outfit.py`, `outfit_qt.py` | The Outfit page: armor and clothing per place on the body, totals, shops, saved outfits (`DATA/outfits.json`), and the Wiki's item pictures cached in `DATA/item_pictures`. Pictures are never committed or shipped, and Nexus still never opens the game's data files. |
-| `sc_copilot/model_view.py`, `model_view_qt.py` | The 3D view page: shows the `.glb` models the owner's separate add-on converted from their own game files into `DATA/models`, with parts on and off. Drawn off screen with OpenGL (no Qt Quick 3D, which is GPL). No game asset, converter or reading of the game's files belongs in this repository. |
+| `sc_copilot/model_view.py`, `model_view_qt.py`, `model_stats.py` | The 3D view page: the `.glb` models the owner's separate add-on converted from their own game files into `DATA/models`, on the left; item sockets (attach points) on the right with the figures of what fits from the saved records, build totals, named builds (`DATA/model_builds.json`) and a hologram look. Drawn off screen with OpenGL (no Qt Quick 3D, which is GPL). No game asset, converter or reading of the game's files belongs in this repository. |
 | `sc_copilot/theme.py` | Colours: dark and light set, accent themes, `COLORS` (window) and `SCREEN` (live displays, always dark). Read them when drawing, never write a colour into a widget or copy one at import. |
 | `sc_copilot/side_text_qt.py` | The "Text panel" button (owner request 2026-12-23, off at first): shows the chat on the Command deck and the results log on Diagnostics and Knowledge; hidden, the question box stays at the bottom. It opens by itself only for text that was asked for. A new text view beside a tab goes through it. |
 | `sc_copilot/chat_qt.py` | `BoundedOutput` (capped read-only text) and `ChatLog`, which paints message cards behind the plain chat text. |

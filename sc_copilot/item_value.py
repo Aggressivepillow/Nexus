@@ -74,6 +74,7 @@ def parse(text):
             # "where can I buy armor" asks for a shop, not about the last item talked about.
             if x and mode in ('buy','rent') and x not in ('it','this','that','them','they') and not re.search(r'\b(?:this|that|these|those|my)\b',m['x']):return None
             return mode,'',strong
+        if x in ('ship','ships','new ship','vehicle','vehicles','gem','gems','ore','ores','minerals'):return None   # a kind of thing, not the Starfarer Gemini or ship armor
         if len(x)>80 or re.search(r'\b(?:i|me|my ship|we|you|fuel|time|left|long|far)\b',x) and not strong:return None
         return mode,x,strong
     return None

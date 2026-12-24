@@ -118,7 +118,7 @@ class GlanceStrip(QFrame):
         level='off' if crime is None else 'ok' if crime==0 else 'caution' if crime<=2 else 'critical'
         self.crime.setText('CrimeStat —' if crime is None else f'CrimeStat {crime}')
         self.crime.setToolTip('The game has not reported your CrimeStat.' if crime is None else 'As the game last reported it.')
-        restyle(self.crime,f"{glance_stylesheet(level)} font-size: {sizes['banner']}px; font-weight: bold; padding: 6px;")
+        restyle(self.crime,f"{glance_stylesheet(level)} font-size: {sizes['word']}px; font-weight: bold; padding: 6px;")   # smaller than the banner, or big text widens the strip
         self.crime.ensurePolished();self.crime.setMinimumWidth(self.crime.fontMetrics().horizontalAdvance('CrimeStat 10')+30)
 
     def recolour(self):
