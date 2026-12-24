@@ -81,5 +81,5 @@ if __name__=='__main__':
             root.mkdir(parents=True,exist_ok=True)
             (root/'startup-error.log').write_text('Startup failure: '+type(exc).__name__+'\n',encoding='utf-8')
         except OSError:pass
-        if not any(os.environ.get(name)=='1' for name in ('SC_COPILOT_SMOKE','SC_COPILOT_UPGRADE_SMOKE')):show_failure(type(exc).__name__)
+        if not any(os.environ.get(name)=='1' for name in ('SC_COPILOT_SMOKE','SC_COPILOT_UPGRADE_SMOKE','SC_COPILOT_MOVE_SMOKE')):show_failure(type(exc).__name__)
         raise SystemExit(1)

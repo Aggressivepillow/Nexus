@@ -151,6 +151,9 @@ def route_question(kb, question, profile, speaker=None):
     from .ship_pick import reply as ship_pick   # "best fighter", "good starter ship for cargo": the records, said as they stand
     picked=ship_pick(kb,question)
     if picked is not None:return denied(speaker,'gear') or picked
+    from .field_notes import said as how_to_said   # med beds and bed logout: the note itself
+    noted=how_to_said(question)
+    if noted is not None:return noted
     if q in ('show my mission board','show mission board','list my missions','my active missions'): cmd='/mission-board'
     elif q in ('show my progress','show mission progress','how am i progressing?'): cmd='/progress'
     elif q in ('audit knowledge','check knowledge quality','show knowledge audit'): cmd='/knowledge-audit'
