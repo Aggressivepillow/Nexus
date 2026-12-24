@@ -12,7 +12,7 @@ conversations. [`CLAUDE.md`](../CLAUDE.md) holds the rules; this file holds the 
   G-force, EVA, routes, selling ore), dated to guides up to 5.0. Fixed: the keys note gave R for flight ready and C for cruise control (now Right Alt+R and Left Alt+C); "how do i buy a ship" asked which ship armor; "where can i sell my gems"
   answered about the Starfarer Gemini; "how do i get to Hurston" answered with a shop. The notes rest on community guides and have not been checked in the game or with the owner's model.
   Player note for the next version: "Ask me how to do the everyday things, like taking a contract, getting out of a seat or what happens when you die, and I have notes to answer from."
-- **Everyday ship questions from the records (same request, 2026-12-24, same branch).** `ship_about.py` answers crew, flying alone, size, guns, fitted parts, beds and role of a named ship without the model. "How many crew does the
+- **Everyday ship questions from the records (same request, 2026-12-24, second pull request from claude/beginner-answers, no version bump).** `ship_about.py` answers crew, flying alone, size, guns, fitted parts, beds and role of a named ship without the model. "How many crew does the
   Constellation Andromeda need" had answered about its armor. Checked on the real 4.10.3 records; not tried by voice.
   Player note for the next version: "Ask how many can crew a ship, how big it is, what guns or parts it comes with or whether it has a med bed, and I read it from my records."
 - **0.9.37** has PRs #177 (3D view page) and #179 (tier 1 med bed answer). Not tried on Windows or with the converted models.
