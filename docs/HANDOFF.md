@@ -5,8 +5,12 @@ conversations. [`CLAUDE.md`](../CLAUDE.md) holds the rules; this file holds the 
 
 ## Where things stand
 
-- **One button for the game file reader (owner request 2026-12-23, branch claude/reader-button, no version bump).** `game_reader.py`: Knowledge > Update all knowledge: Wiki, my game files and StarStrings. It downloads every Wiki category, asks once where Nexus-RDR.exe is, runs it on the LIVE folder StarStrings uses,
+- **One button for the game file reader (owner request 2026-12-23, branch claude/reader-button, no version bump).** `game_reader.py`: Knowledge > Update all knowledge: Wiki, my game files and StarStrings. It first fetches what the Wiki has that is new (same rules as the launch check, so nothing saved is downloaded twice), asks once where Nexus-RDR.exe is, runs it on the LIVE folder StarStrings uses,
   loads the file and reinstalls StarStrings when Nexus installed it before. The reader now leaves the reason for a failure in `nexus-stats.error.txt`. Tested with a stand-in program only: not run from Nexus on Windows.
+- **Download only what changed (owner request 2026-12-23, branch claude/download-only-changes, not released).** Saved knowledge is no longer re-downloaded for age alone: game data only on a new Wiki game version
+  (launch check and automatic sync; failed categories retry), saved article details are not revisited, lore indexes weekly, market prices as before. Wiki corrections within one version need the manual refresh.
+  api.star-citizen.wiki sends no usable "changed since" answer (checked 2026-12-23). Not tried on the owner's PC.
+  Player note for the next version: "Nexus no longer downloads knowledge it already has. It fetches game data again only when the game version changes."
 - **0.9.32** has PR #150 (wide-screen layout, less small print). Not seen on the owner's screen.
 - **Wide-screen layout (owner request 2026-12-23, branch claude/wide-screen-layout, PR #150, in 0.9.32).** The owner keeps Nexus on an upper 3440 x 1440 monitor and found it scrunched and cluttered, and asked for the "unofficial fan project" and "audio is not saved" wording to go.
   On a wide window (`window_placement.is_wide`) `Window.arrange` puts the chat beside the live displays, the Diagnostics and Knowledge buttons beside their results and the window buttons on the banner line; narrower windows look as before. CIG's Fankit and Fandom FAQ asks for its

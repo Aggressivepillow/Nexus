@@ -1137,11 +1137,12 @@ class Window(QWidget):
         observed=['']
         detail_offset=self.sync_number('detail_offset/'+target)
         detail_probe=self.knowledge_sync_settings.value('detail_probe/'+target,'no')=='yes'
+        saved_for=str(self.knowledge_sync_settings.value('success_scope/'+target,'') or '')[:80]
         self.diagnostics.appendPlainText(f'Automatic knowledge sync: acquiring {target} ({cursor+1}/{len(TARGETS)}, sync cycle {round(100*cursor/len(TARGETS))}% complete). Existing data remains available after validation.')
         if self.knowledge_worker is None:self.show_knowledge_progress(100*cursor/len(TARGETS),f'Automatic knowledge sync, checking {target}')
         def work():
             def perform():
-                report,result_cursor[0]=step(self.kb,target,market_cursor,detail_offset=detail_offset,detail_probe=detail_probe,version_observed=lambda version:observed.__setitem__(0,version))
+                report,result_cursor[0]=step(self.kb,target,market_cursor,detail_offset=detail_offset,detail_probe=detail_probe,version_observed=lambda version:observed.__setitem__(0,version),saved_for=saved_for)
                 return report
             return coordinated(self.kb,perform)
         def finished(report):
@@ -1201,11 +1202,11 @@ class Window(QWidget):
         import threading
         from . import knowledge_autoupdate
         from .refresh_coordination import coordinated
-        last=self.sync_number('launch_last');archive_last=self.sync_number('launch_archive_last');last_version=str(self.knowledge_sync_settings.value('launch_version','') or '')[:80]
+        seen=self.knowledge_seen()
         self.knowledge_cancel=cancel=threading.Event();result={}
         def work(report):
             def perform():
-                result.update(knowledge_autoupdate.run(self.kb,last=last,last_version=last_version,archive_last=archive_last,cancel=cancel,progress=report))
+                result.update(knowledge_autoupdate.run(self.kb,cancel=cancel,progress=report,**seen))
                 return result['report']
             return coordinated(self.kb,perform)
         worker=Worker(work,reports_progress=True)
@@ -1215,6 +1216,17 @@ class Window(QWidget):
             self.knowledge_worker=None;self.knowledge_cancel=None;worker.deleteLater()
         worker.finished.connect(finished);self.knowledge_worker=worker
         worker.start();return True
+    def knowledge_seen(self):
+        """What earlier checks saved, so knowledge_autoupdate.run fetches only what is new."""
+        from .knowledge_autoupdate import GAME
+        value=lambda key,limit:str(self.knowledge_sync_settings.value(key,'') or '')[:limit]
+        return dict(failed=tuple(value('launch_failed',2000).split(',')),archive_last=self.sync_number('launch_archive_last'),
+                    last_version=value('launch_version',80),have={t:value('success_scope/'+t,80) for t in GAME})
+    def remember_knowledge(self,result):
+        from .knowledge_autoupdate import records
+        saved=records(result,time.time()) if result else {}
+        for key,value in saved.items():self.knowledge_sync_settings.setValue(key,value)
+        if saved:self.knowledge_sync_settings.sync()
     def auto_knowledge_progress(self,line):
         if self.closing:return
         line=str(line)[:300]
@@ -1226,9 +1238,7 @@ class Window(QWidget):
         if self.closing:return
         self.hide_knowledge_progress()
         from . import knowledge_autoupdate
-        saved=knowledge_autoupdate.records(result,time.time())
-        for key,value in saved.items():self.knowledge_sync_settings.setValue(key,value)
-        if saved:self.knowledge_sync_settings.sync()
+        self.remember_knowledge(result)
         if result['state']!='current':self.diagnostics.setPlainText(str(result['report'])[:20000])
         self.output.appendPlainText(knowledge_autoupdate.summary(result))
     def bootstrap_knowledge(self):
@@ -3202,16 +3212,20 @@ class Window(QWidget):
         path,_=QFileDialog.getOpenFileName(self,'Choose the stats file','','Stats file (*.json)')
         if path:self.run_job(lambda:load(self.kb,path),self.diagnostics.setPlainText)
     def read_game_stats(self):
-        from .game_reader import refresh,remember,saved
+        from .game_reader import refresh,remember,saved,wiki
         program=saved(DATA)
         if not program:
             program,_=QFileDialog.getOpenFileName(self,'Where is Nexus-RDR.exe?','','Game file reader (Nexus-RDR*.exe)')
             if not program:return
             try:remember(DATA,program)
             except (OSError,ValueError) as exc:self.diagnostics.setPlainText(str(exc) if isinstance(exc,ValueError) else f'Not saved ({type(exc).__name__}).');return
-        if self.run_job(lambda report:refresh(self.kb,DATA,program,extras=self.starstrings.extras,progress=report),self.diagnostics.setPlainText,
-                        progress=lambda line:self.diagnostics.appendPlainText(str(line)[:300])):
-            self.diagnostics.setPlainText('Updating all knowledge. This takes several minutes.')
+        seen,result=self.knowledge_seen(),{}
+        def work(report):
+            return refresh(self.kb,DATA,program,lambda kb,progress:wiki(kb,progress,seen,result),extras=self.starstrings.extras,progress=report)
+        def done(text):
+            self.remember_knowledge(result);self.diagnostics.setPlainText(text)
+        if self.run_job(work,done,progress=lambda line:self.diagnostics.appendPlainText(str(line)[:300])):
+            self.diagnostics.setPlainText('Updating all knowledge. This can take several minutes.')
     def propose_local_source(self):
         from .local_acquisition import propose
         source,_=QFileDialog.getOpenFileName(self,'Trusted category records source','','JSON (*.json)')
@@ -3253,6 +3267,14 @@ class Window(QWidget):
             self.diagnostics.setPlainText('Cancel queued knowledge updates before full replacement.');return True
         return False
 
+    def knowledge_replaced(self,report):
+        """A whole other knowledge base was loaded: what was noted as saved no longer describes it."""
+        self.diagnostics.setPlainText(report)
+        if str(report).startswith(('Operation failed:','Snapshot import failed')):return
+        for key in self.knowledge_sync_settings.allKeys():
+            if key=='launch_version' or key.startswith('success_scope/'):self.knowledge_sync_settings.remove(key)
+        self.knowledge_sync_settings.sync()
+
     def download_knowledge(self):
         from .acquisition import download_snapshot
         url,ok=QInputDialog.getText(self,'Snapshot source','Trusted HTTPS .zip or .json URL (no credentials):')
@@ -3261,7 +3283,7 @@ class Window(QWidget):
         if not ok:return
         if QMessageBox.question(self,'Download and replace knowledge?','This makes an internet request, verifies the snapshot and creates a complete private recovery backup before replacing knowledge and rollback history. Continue?',QMessageBox.StandardButton.Yes|QMessageBox.StandardButton.No,QMessageBox.StandardButton.No)!=QMessageBox.StandardButton.Yes:return
         if self.full_import_blocked():return
-        self.run_job(lambda:download_snapshot(self.kb,url.strip(),digest.strip(),recoverable=True),self.diagnostics.setPlainText)
+        self.run_job(lambda:download_snapshot(self.kb,url.strip(),digest.strip(),recoverable=True),self.knowledge_replaced)
     def inference_preferences(self):
         return {**{key:str(field.currentData()) for key,field in self.inference_fields.items()},
                 'temperature_percent':str(self.temperature.value())}
@@ -5121,7 +5143,7 @@ class Window(QWidget):
         def work():
             try:return replace(self.kb,path,digest.strip())
             except (ValueError,OSError) as exc:return 'Snapshot import failed: '+str(exc)[:500]
-        self.run_job(work,self.diagnostics.setPlainText)
+        self.run_job(work,self.knowledge_replaced)
 
     def check_health(self):
         def work():

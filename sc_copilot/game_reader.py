@@ -1,4 +1,4 @@
-"""One button: download all knowledge, run the owner's separate game file reader, load what it made, then put the new
+"""One button: bring the Wiki knowledge up to date, run the owner's separate game file reader, load what it made, then put the new
 figures into StarStrings. The records are saved in the database on disk; memory only ever holds a copy (ready_records).
 
 The reader is its own program in its own repository; Nexus holds none of its code and still never opens the game's data
@@ -10,7 +10,7 @@ import os
 import subprocess
 from pathlib import Path
 
-from . import safe_store, starstrings
+from . import knowledge_autoupdate, safe_store, starstrings
 from .stats_file import load
 
 STATE, OUTPUT = 'game_reader.json', 'nexus-stats.json'
@@ -64,17 +64,24 @@ def read(program, live, data, run=subprocess.run):
     return target
 
 
-def wiki(kb, progress):
-    """Every Wiki category, as Acquire knowledge does it. A failure keeps the records already saved."""
-    from .bootstrap_knowledge import acquire
+def wiki(kb, progress, seen, result):
+    """The launch check, run now: everything new on the Wiki, nothing that is already saved (owner request 2026-12-23).
+
+    seen is what the window remembers from earlier checks; result receives the outcome for the window to remember.
+    """
     from .refresh_coordination import coordinated
+
+    def perform():
+        result.update(knowledge_autoupdate.run(kb, progress=progress, **seen))
+        return result['report']
     try:
-        return coordinated(kb, lambda: acquire(kb, progress=progress))
+        text = coordinated(kb, perform)
     except (OSError, ValueError) as exc:
         return f'Wiki download failed ({type(exc).__name__}). The saved records were kept.'
+    return knowledge_autoupdate.summary(result) if result else text
 
 
-def refresh(kb, data, program, extras=None, run=subprocess.run, live=None, install=starstrings.install_latest, download=wiki,
+def refresh(kb, data, program, download, extras=None, run=subprocess.run, live=None, install=starstrings.install_latest,
             progress=lambda line: None):
     """The whole chain. Returns the report for the player.
 
@@ -84,7 +91,7 @@ def refresh(kb, data, program, extras=None, run=subprocess.run, live=None, insta
     live = live or starstrings.resolve_game_dir(state)[0]
     if not live:
         return 'Star Citizen LIVE folder not found. Choose it with "Choose Star Citizen folder for StarStrings", then try again.'
-    progress('Downloading all knowledge from the Star Citizen Wiki…')
+    progress('Checking the Star Citizen Wiki for new knowledge…')
     report = download(kb, progress)   # first, so the game file figures land on the newest records
     progress('Reading your game files…')
     try:

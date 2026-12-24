@@ -27,20 +27,21 @@ def report(successes, failures, total=len(TARGETS)):
 
 class PlanTests(unittest.TestCase):
     def test_only_what_can_have_changed(self):
-        fresh = dict(last=NOW - DAY, last_version='v1', archive_last=NOW - DAY)
+        fresh = dict(last_version='v1', archive_last=NOW - DAY)
         self.assertEqual(auto.plan(['ships'], 'v1', NOW, **fresh), (TARGETS, 'missing ships'))
         self.assertEqual(auto.plan([], 'v1', NOW, **fresh), ((), ''))                      # nothing to fetch
         targets, reason = auto.plan([], 'v2', NOW, **fresh)                                 # new game version
         self.assertEqual(targets, auto.GAME); self.assertIn('Wiki game version v2, was v1', reason)
         self.assertNotIn('lore', targets)
-        targets, reason = auto.plan([], 'v1', NOW, last=NOW - WEEK, last_version='v1', archive_last=NOW - DAY)
-        self.assertEqual(targets, auto.GAME); self.assertIn('game data over 7 days', reason)
-        targets, reason = auto.plan([], 'v1', NOW, last=NOW - DAY, last_version='v1', archive_last=NOW - WEEK)
+        self.assertEqual(auto.plan([], 'v1', NOW + 100 * WEEK, last_version='v1', archive_last=NOW + 100 * WEEK), ((), ''))   # age alone downloads nothing
+        targets, reason = auto.plan([], 'v1', NOW, failed=('ships', 'lore', ''), **fresh)
+        self.assertEqual(targets, ('ships',)); self.assertIn('failed last time', reason)
+        targets, reason = auto.plan([], 'v1', NOW, last_version='v1', archive_last=NOW - WEEK)
         self.assertEqual(targets, auto.ARCHIVE); self.assertIn('lore', reason)
         targets, _ = auto.plan([], 'v1', NOW)                                               # never recorded
         self.assertEqual(set(targets), set(TARGETS))
-        targets, _ = auto.plan([], 'v1', NOW, last=NOW + DAY, last_version='v1', archive_last=NOW + DAY)  # clock moved back
-        self.assertEqual(set(targets), set(TARGETS))
+        targets, _ = auto.plan([], 'v1', NOW, last_version='v1', archive_last=NOW + DAY)  # clock moved back
+        self.assertEqual(targets, auto.ARCHIVE)
         self.assertEqual(set(auto.GAME) | set(auto.ARCHIVE), set(TARGETS))
         self.assertFalse(set(auto.GAME) & set(auto.ARCHIVE))
 
@@ -69,7 +70,7 @@ class RunTests(unittest.TestCase):
         calls, lines = [], []
         def acquire(kb, *, discover, progress, cancel, targets):
             calls.append((discover(), targets)); progress('[1/1] ships: ok'); return report(len(targets), 0)
-        result = auto.run(self.kb, last=NOW, last_version='v1', archive_last=NOW, now=NOW, progress=lines.append,
+        result = auto.run(self.kb, last_version='v1', archive_last=NOW, now=NOW, progress=lines.append,
                           discover=lambda: 'v1', acquire=acquire)
         self.assertEqual(calls, [('v1', TARGETS)])
         self.assertEqual((result['state'], result['game'], result['archive']), ('updated', True, True))
@@ -78,7 +79,7 @@ class RunTests(unittest.TestCase):
 
     def test_current_knowledge_is_not_downloaded_again(self):
         seed(self.kb)
-        result = auto.run(self.kb, last=NOW - DAY, last_version='v1', archive_last=NOW - DAY, now=NOW,
+        result = auto.run(self.kb, last_version='v1', archive_last=NOW - DAY, now=NOW,
                           discover=lambda: 'v1', acquire=lambda *a, **k: self.fail('no download'))
         self.assertEqual(result['state'], 'current')
         self.assertEqual(auto.records(result, NOW), {})
@@ -90,25 +91,37 @@ class RunTests(unittest.TestCase):
         seen = []
         def acquire(kb, **k):
             seen.append(k['targets']); return report(len(k['targets']), 0, len(k['targets']))
-        result = auto.run(self.kb, last=NOW - DAY, last_version='v1', archive_last=NOW - DAY, now=NOW,
+        result = auto.run(self.kb, last_version='v1', archive_last=NOW - DAY, now=NOW,
                           discover=lambda: 'v1', acquire=acquire)
         self.assertEqual(seen, [auto.UNGROUPED_ITEMS])
         self.assertEqual((result['state'], result['game'], result['items'], result['blueprints']), ('updated', False, True, False))
         self.assertIn('some item types missing', result['report']); self.assertIn('missing ship and item details refreshed', auto.summary(result))
-        self.assertEqual(auto.records(result, NOW), {})
-        self.assertIn('blueprints and some item types missing', auto.plan([], 'v1', NOW, last=NOW - DAY, last_version='v1', archive_last=NOW - DAY, extra=auto.LATER)[1])
+        self.assertNotIn('launch_version', auto.records(result, NOW))
+        self.assertIn('blueprints and some item types missing', auto.plan([], 'v1', NOW, last_version='v1', archive_last=NOW - DAY, extra=auto.LATER)[1])
 
     def test_new_game_version_fetches_game_data_only(self):
         seed(self.kb)
         seen, lines = [], []
         def acquire(kb, **k):
             seen.append((k['discover'](), k['targets'])); return report(len(k['targets']) - 2, 2, len(k['targets']))
-        result = auto.run(self.kb, last=NOW - DAY, last_version='v1', archive_last=NOW - DAY, now=NOW,
+        result = auto.run(self.kb, last_version='v1', archive_last=NOW - DAY, now=NOW,
                           progress=lines.append, discover=lambda: 'v2', acquire=acquire)
         self.assertEqual(seen, [('v2', auto.GAME)])
         self.assertEqual((result['state'], result['game'], result['archive']), ('partial', True, False))
         self.assertIn(f'{len(auto.GAME)} of {len(TARGETS)} categories', lines[1])
         self.assertIn('game data refreshed', auto.summary(result)); self.assertIn('2 of', auto.summary(result))
+
+    def test_what_the_sync_already_saved_for_this_version_is_skipped(self):
+        seed(self.kb)
+        seen = []
+        def acquire(kb, **k):
+            seen.append(k['targets']); return report(len(k['targets']), 0, len(k['targets']))
+        auto.run(self.kb, last_version='v1', archive_last=NOW, now=NOW, discover=lambda: 'v2', acquire=acquire,
+                 have={'ships': 'v2', 'locations': 'v1'})
+        self.assertEqual(seen, [tuple(t for t in auto.GAME if t != 'ships')])
+        result = auto.run(self.kb, last_version='v1', archive_last=NOW, now=NOW, discover=lambda: 'v2',
+                          acquire=lambda *a, **k: self.fail('no download'), have={t: 'v2' for t in auto.GAME})
+        self.assertEqual(result['state'], 'current')
 
     def test_offline_keeps_knowledge_and_retries_next_launch(self):
         seed(self.kb)
@@ -127,7 +140,7 @@ class RunTests(unittest.TestCase):
         def updater(kb, target, version):
             done.append(target); return 'ok'
         acquire = lambda kb, **k: real_acquire(kb, updater=updater, **k)
-        result = auto.run(self.kb, last=NOW - DAY, last_version='v1', archive_last=NOW - WEEK, now=NOW,
+        result = auto.run(self.kb, last_version='v1', archive_last=NOW - WEEK, now=NOW,
                           discover=lambda: 'v1', acquire=acquire)
         self.assertEqual(sorted(done), sorted(auto.ARCHIVE)); self.assertEqual(result['state'], 'updated')   # parallel: any order
         self.assertIn(f'Completed {len(auto.ARCHIVE)}/{len(auto.ARCHIVE)} targets', result['report'])
@@ -142,6 +155,13 @@ class RunTests(unittest.TestCase):
         self.assertIn('next launch', auto.summary(result))
         with self.assertRaises(ValueError):
             real_acquire(self.kb, discover=lambda: 'v1', updater=updater, targets=())
+
+    def test_finished_categories_are_remembered_and_failed_ones_noted(self):
+        text = 'Completed 1/3 targets; 2 failed or deferred; 0 not attempted.\nships: 1 rows committed.\nlocations: failed (ValueError); previous records retained.'
+        result = auto.run(self.kb, now=NOW, discover=lambda: 'v1', acquire=lambda kb, **k: text)
+        saved = auto.records(result, NOW)
+        self.assertEqual(saved['success_scope/ships'], 'v1'); self.assertNotIn('success_scope/locations', saved)
+        self.assertIn('locations', saved['launch_failed'].split(',')); self.assertNotIn('ships', saved['launch_failed'].split(','))
 
     def test_deferred_summary(self):
         self.assertIn('deferred', auto.summary(dict(state='deferred', version='', report='Scheduled refresh deferred: x')))
@@ -158,8 +178,8 @@ class WindowTests(unittest.TestCase):
             w = desktop.Window()
             self.assertTrue(w.knowledge_launch.isChecked())        # on by default
             calls = []
-            def fake_run(kb, *, last, last_version, archive_last, cancel, progress):
-                calls.append((last, last_version, archive_last, cancel is not None)); progress('Updating knowledge base (missing ships)…'); progress('[2/5] ships: ok (total 40% complete)')
+            def fake_run(kb, *, failed, have, last_version, archive_last, cancel, progress):
+                calls.append((failed, last_version, archive_last, cancel is not None)); progress('Updating knowledge base (missing ships)…'); progress('[2/5] ships: ok (total 40% complete)')
                 return dict(state='updated', version='v9', game=True, archive=True,
                             report='Knowledge update (missing ships):\n' + report(5, 0, 5))
             with patch.object(auto, 'run', fake_run):
@@ -167,7 +187,7 @@ class WindowTests(unittest.TestCase):
                 self.assertFalse(w.idle_for_maintenance())
                 self.assertTrue(w.knowledge_worker.wait(5000))
                 for _ in range(20): app.processEvents()
-            self.assertEqual(calls, [(0, '', 0, True)]); self.assertIsNone(w.knowledge_worker)
+            self.assertEqual(calls, [(('',), '', 0, True)]); self.assertIsNone(w.knowledge_worker)
             self.assertEqual(w.knowledge_sync_settings.value('launch_version'), 'v9')
             self.assertGreater(w.sync_number('launch_last'), 0); self.assertGreater(w.sync_number('launch_archive_last'), 0)
             self.assertIn('refreshed for Wiki game version v9', w.output.toPlainText())
@@ -177,6 +197,10 @@ class WindowTests(unittest.TestCase):
             w.show_knowledge_progress(55, 'Automatic knowledge sync, checking ships')
             self.assertFalse(w.knowledge_progress.isHidden()); self.assertIn('total %p% complete', w.knowledge_progress.format())
             w.hide_knowledge_progress()
+            w.knowledge_sync_settings.setValue('success_scope/ships', 'v9')
+            w.knowledge_replaced('Operation failed: ValueError'); self.assertEqual(w.knowledge_sync_settings.value('launch_version'), 'v9')
+            w.knowledge_replaced('Imported'); self.assertFalse(w.knowledge_sync_settings.value('launch_version'))
+            self.assertFalse(w.knowledge_sync_settings.value('success_scope/ships'))
             w.knowledge_launch.setChecked(False)
             self.assertEqual(w.knowledge_sync_settings.value('launch_update'), 'no')
             with patch.object(auto, 'run', side_effect=AssertionError('no update')):

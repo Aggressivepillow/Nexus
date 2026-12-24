@@ -46,6 +46,18 @@ class KnowledgeSyncTests(unittest.TestCase):
                 detail_update(kb,'comm_links_details','')
                 self.assertEqual(export.call_args.args[2],['42','43','44'])
 
+    def test_saved_data_is_not_downloaded_again(self):
+        from unittest.mock import patch
+        from sc_copilot.knowledge_sync import detail_update,step,outcome_kind
+        with tempfile.TemporaryDirectory() as folder:
+            kb=Knowledge(Path(folder)/'kb.sqlite')
+            with patch('sc_copilot.knowledge_sync.detail_coverage',return_value={'indexed':3,'missing':0,'next_ids':[]}),patch('sc_copilot.knowledge_sync.export_details') as export:
+                self.assertIn('already saved',detail_update(kb,'comm_links_details',''));export.assert_not_called()
+            with patch('sc_copilot.knowledge_sync.discover_default_version',return_value='v1'),patch('sc_copilot.knowledge_sync.run',return_value='fresh') as fetch:
+                report,_=step(kb,'ships',saved_for='v1');fetch.assert_not_called()
+                self.assertIn('not downloaded again',report);self.assertEqual(outcome_kind('ships',report),'completed acquisition')
+                step(kb,'ships',saved_for='v0');step(kb,'ships');self.assertEqual(fetch.call_count,2)
+
     def test_independent_deadlines_and_fairness(self):
         from sc_copilot.knowledge_sync import next_target,cadence,outcome_delay
         deadlines={target:1000 for target in TARGETS}
@@ -58,7 +70,7 @@ class KnowledgeSyncTests(unittest.TestCase):
         self.assertEqual(next_target(deadlines,100,market_pos+1)[1],'ships')
         self.assertEqual(cadence('market'),1800)
         self.assertEqual(cadence('comm_links_details'),900)
-        self.assertEqual(cadence('lifeforms'),86400)
+        self.assertEqual(cadence('lifeforms'),7*86400);self.assertEqual(cadence('comm_links_index'),7*86400)
         self.assertEqual(outcome_delay('ships','Scheduled refresh deferred: cooldown'),900)
         self.assertEqual(outcome_delay('ships','Operation failed: error'),1800)
         self.assertEqual(outcome_delay('market','provider rate limited'),900)

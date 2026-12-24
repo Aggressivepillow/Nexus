@@ -27,7 +27,7 @@ class BlueprintTargetTests(unittest.TestCase):
         index.assert_called_once_with('kb', 'blueprints_index', 'v1')
 
     def test_missing_blueprints_download_alone_when_game_data_is_current(self):
-        fresh = dict(last=NOW - DAY, last_version='v1', archive_last=NOW - DAY)
+        fresh = dict(last_version='v1', archive_last=NOW - DAY)
         targets, reason = auto.plan([], 'v1', NOW, extra=BLUEPRINT_TARGETS, **fresh)
         self.assertEqual((targets, reason), (BLUEPRINT_TARGETS, 'blueprints missing'))
         self.assertEqual(auto.plan([], 'v1', NOW, **fresh), ((), ''))
@@ -112,7 +112,7 @@ class TotalPercentTests(unittest.TestCase):
                 db.executemany("INSERT INTO records VALUES (?,?,'{\"inner_ports\": true}','test','v1')",
                                [(c, c) for c in auto.CORE + auto.LATER])
             lines = []
-            result = auto.run(kb, last=NOW, last_version='v1', archive_last=NOW, now=NOW, progress=lines.append,
+            result = auto.run(kb, last_version='v1', archive_last=NOW, now=NOW, progress=lines.append,
                               discover=lambda: 'v1', acquire=lambda *a, **k: self.fail('nothing due'))
             self.assertEqual(result['state'], 'current')
             self.assertEqual([auto.total_percent(l) for l in lines], [0, 100])

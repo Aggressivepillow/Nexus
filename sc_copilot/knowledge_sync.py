@@ -23,8 +23,7 @@ def cadence(target):
     if target not in TARGETS:raise ValueError('Unknown sync target.')
     if target=='market':return 1800
     if target in DETAILS:return 900
-    if target=='comm_links_index':return 3600
-    if target in ('lifeforms','galactapedia_index'):return 86400
+    if target in ARCHIVES:return 7*86400   # lore follows no game version: look for new entries weekly
     if target=='commodities_index':return 21600
     return 21600
 
@@ -95,21 +94,8 @@ def detail_update(kb,target,version,*,offset=0,probe=False):
     ids=coverage['next_ids'][:1 if probe else 8]
     _,key,_,versioned=DETAILS[target]
     def identity(row):return (str(row[key]),row.get('requested_version','') if versioned else '')
-    if not ids:
-        # Revisit the oldest previously retrieved indexed details once missing IDs are filled.
-        index=target.removesuffix('_details')+'_index'
-        with kb.connect() as db:
-            indexed={identity(json.loads(body)) for body, in db.execute('SELECT body FROM records WHERE category=?',(index,))}
-            candidates=[]
-            for body, in db.execute('SELECT body FROM records WHERE category=?',(target,)):
-                row=json.loads(body); ident=identity(row)
-                if ident in indexed and ident[1]==(version if versioned else ''):
-                    candidates.append((row.get('retrieved_at',0),ident[0]))
-        ordered=[ident for _,ident in sorted(candidates)]
-        if ordered:
-            start=offset%len(ordered);ordered=ordered[start:]+ordered[:start]
-        ids=ordered[:1 if probe else 8]
-    if not ids:return 'No indexed details available; index coverage incomplete.'
+    if not ids:      # saved details are not fetched again; a new game version brings a new index to fill
+        return 'All indexed details are already saved; nothing to download.' if coverage.get('indexed') else 'No indexed details available; index coverage incomplete.'
     selected={(i,version if versioned else '') for i in ids}
     def gate(old,rows):
         before={identity(r):r for r in old};after={identity(r):r for r in rows}
@@ -154,15 +140,15 @@ def detail_recovery(offset,probe,failed):
     if not probe:return offset,True
     return offset+1,True
 
-def step(kb,target,market_cursor=0,*,detail_offset=0,detail_probe=False,version_observed=None):
+def step(kb,target,market_cursor=0,*,detail_offset=0,detail_probe=False,version_observed=None,saved_for=''):
     from .wiki_cache import during_sync
     with during_sync(kb) as stats:
-        report,cursor=_step(kb,target,market_cursor,detail_offset=detail_offset,detail_probe=detail_probe,version_observed=version_observed)
+        report,cursor=_step(kb,target,market_cursor,detail_offset=detail_offset,detail_probe=detail_probe,version_observed=version_observed,saved_for=saved_for)
     if stats['downloaded'] or stats['reused']:
         report+=f"\nWiki pages downloaded: {stats['downloaded']}. Reused from disk: {stats['reused']} ({stats['bytes']:,} bytes)."
     return report,cursor
 
-def _step(kb,target,market_cursor=0,*,detail_offset=0,detail_probe=False,version_observed=None):
+def _step(kb,target,market_cursor=0,*,detail_offset=0,detail_probe=False,version_observed=None,saved_for=''):
     if target not in TARGETS:raise ValueError('Unknown sync target.')
     if target=='market':
         names=discover_catalog(kb)
@@ -170,6 +156,8 @@ def _step(kb,target,market_cursor=0,*,detail_offset=0,detail_probe=False,version
         return refresh(kb,selected),next_cursor
     version='' if target in ARCHIVES else discover_default_version()
     if version and version_observed is not None:version_observed(version)
+    if version and saved_for==version and target not in DETAILS:      # details fetch only what is missing
+        return f'{target} [{version}]: already saved for this game version; not downloaded again.',market_cursor
     if target.startswith('group:'):report=group_update(kb,target[6:],version)
     elif target in INDEXES:report=index_update(kb,target,version)
     elif target in DETAILS:report=detail_update(kb,target,version,offset=detail_offset,probe=detail_probe)
