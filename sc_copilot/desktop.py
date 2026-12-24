@@ -1039,6 +1039,8 @@ class Window(QWidget):
         self.loadout_page=LoadoutPage(self);tabs.insertTab(5,self.loadout_page,'Loadout')
         from .outfit_qt import OutfitPage
         self.outfit_page=OutfitPage(self);tabs.insertTab(6,self.outfit_page,'Outfit')
+        from .model_view_qt import ModelPage
+        self.model_page=ModelPage();tabs.insertTab(7,self.model_page,'3D view')
         self.tabs=tabs;self.wide=None   # None until everything that arrange() moves is there
         tabs.currentChanged.connect(lambda _:self.fold_glance());self.settings_tab=settings_tab
         from .settings_qt import Rail
