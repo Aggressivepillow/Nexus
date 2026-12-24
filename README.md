@@ -4,7 +4,7 @@ A personal, local-first desktop companion for Star Citizen on Windows. Formerly 
 that, SC Co-Pilot). Unofficial fan project, not affiliated with or endorsed by Cloud Imperium Games. Nexus's own code is MIT licensed ([`LICENSE`](LICENSE); the Star Citizen SDK parts keep CIG's terms).
 Third-party licences and the open items before a public release: [`docs/THIRD-PARTY-LICENCES.md`](docs/THIRD-PARTY-LICENCES.md).
 
-> **Status: preview 0.9.44, unsigned, not a stable release.** CI builds and tests the app on Windows. No live game,
+> **Status: preview 0.9.45, unsigned, not a stable release.** CI builds and tests the app on Windows. No live game,
 > local AI, audio or GPU hardware acceptance, independent security audit, or signed release is claimed.
 > See [Personal-only release review](docs/PERSONAL-RELEASE-REVIEW.md) and [Release gates](docs/RELEASE-GATES.md).
 
@@ -205,8 +205,9 @@ for conversation (no paid AI API), and deterministic offline advisors that work 
   checks, without the AI model, that typed and spoken wordings reach the right records and that those hold the answer. Then
   your own Ollama model answers about 30 of them and each reply is graded: right answer, answer first, in-universe, no ship
   that was not in its records. A pass covers these questions only. Your chat history is not read or changed.
-- **Long voice check:** Diagnostics > Long voice check has the Windows voice read about 240 questions and commands to
-  Whisper without sound and follows each to the part of Nexus that takes it. It runs by itself and sends nothing to the game.
+- **Long voice check:** Diagnostics > Long voice check has the Windows voice read sentences to Whisper without sound for
+  about an hour and follows each to the part of Nexus that takes it: about 240 fixed questions and commands, then questions
+  about the names in your records. It runs by itself and sends nothing to the game.
 - **StarStrings installer:** Diagnostics > Install / update StarStrings fetches MrKraken's community
   [StarStrings](https://github.com/MrKraken/StarStrings) text pack from GitHub, backs up your `global.ini` and
   `user.cfg`, installs it into the LIVE folder and adds `g_language = english`. Unless you switch it off, Nexus also adds

@@ -63,7 +63,7 @@ def figures(row):
 
 
 def details(row):
-    kind,dps,shot=figures(row);gun=row['personal_weapon'];parts=[]
+    kind,dps,shot=figures(row);gun=row.get('personal_weapon') if isinstance(row.get('personal_weapon'),dict) else {};parts=[]   # a knife has no gun figures
     if shot:parts.append(f'{shot:,g} per shot')
     # A one-round launcher has no meaningful rate; the record's figure divides by the fire rate alone.
     if dps and (number(gun.get('magazine_size')) or 0)>1:parts.append(f'{dps:,.0f} damage per second')

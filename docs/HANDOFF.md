@@ -9,9 +9,9 @@ This repository is public. Never put names, e-mail addresses, local paths, devic
 
 ## Start here
 
-1. `main` is the only branch that matters. The latest release is **0.9.44** (GitHub Releases); installed copies of
+1. `main` is the only branch that matters. The latest release is **0.9.45** (GitHub Releases); installed copies of
    Nexus offer it by themselves.
-2. Nothing is waiting to be built. The next step is the owner using 0.9.44 and reporting back (see "Ask the owner for").
+2. Nothing is waiting to be built. The next step is the owner using 0.9.45 and reporting back (see "Ask the owner for").
 3. Before building something new, read "Owner decisions" and "Ruled out or on hold".
 
 ## Working with the owner
@@ -27,6 +27,9 @@ This repository is public. Never put names, e-mail addresses, local paths, devic
 
 ## Where things stand
 
+- **0.9.45** (2026-12-24, owner request): the Long voice check runs for an hour. The fixed list comes first, then
+  questions about the names in the saved records (`voice_sweep_names.py`, about 4,800 on 4.10.3 records). Fixes a crash
+  on "what is the damage of the <knife>". The typed half was run on real records; the spoken half not at all.
 - **0.9.44** (2026-12-24): best refinery answers (PR #200), fixes for the words Whisper got wrong in the owner's first
   long voice check (PR #201), a fix so an update started inside Nexus moves the program to `Programs\Nexus` (checked on the
   Windows runner, not on the owner's PC), and this handoff.
@@ -81,7 +84,7 @@ This repository is public. Never put names, e-mail addresses, local paths, devic
   place names and Nyx answers. Review `event_calendar.USUAL` yearly and `base_plan.STATUS` when CIG ships base building.
 
 ### Ask the owner for
-- Diagnostics > Long voice check again (to test PR #201), and a `Nexus-performance-<date>.json` after playing
+- Diagnostics > Long voice check again (an hour since 0.9.45; also tests PR #201), and a `Nexus-performance-<date>.json` after playing
   (also for where the 5 s of an AI-model answer go).
 - Whether voice still works right after an update (the 0.9.42 fix), and whether 0.9.44 moved the program to
   `Programs\Nexus`.
