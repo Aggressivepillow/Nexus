@@ -25,8 +25,8 @@ for conversation (no paid AI API), and deterministic offline advisors that work 
   price, carrying space and weight of the whole outfit and where to buy it, and save outfits. Pictures are loaded from the
   Star Citizen Wiki while the page is open and kept on this PC; **Show pictures** turns that off. Real pictures and Windows
   are not yet tried.
-- **3D view:** turn and zoom ships and outfits that a separate add-on converted on your own PC, and switch their parts
-  off. Nexus ships no game models and opens no game files. Not yet tried on Windows.
+- **3D view:** ships and characters that a separate add-on converted on your own PC, with sockets for weapons and gear,
+  their figures, build totals, saved builds and a hologram look. Nexus ships no game models and opens no game files. Not yet tried on Windows.
 - **Planner and dashboards:** a searchable catalog of 100+ local operations, expeditions, crew roles and
   objectives (personal planning records only), after-action review.
 - **Voice (optional):** push-to-talk transcription with faster-whisper, Windows speech output, wake word. Since 0.8.5 voice is on by default: co-pilot mode (wake-phrase listening plus spoken replies and alerts) starts when Nexus opens, including after an upgrade. Turn it off in Settings > Alerts > Start co-pilot mode when Nexus opens. Settings > Listening > **Download Whisper model** fetches an English model (`base.en`, 145 MB, or `small.en`, 484 MB) from Hugging Face after you confirm, checks its SHA-256 and selects it. When no Whisper folder is set, Nexus downloads `base.en` this way when it opens (turn that off in Settings > Listening). Whisper runs on the CPU.

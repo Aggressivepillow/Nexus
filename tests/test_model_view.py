@@ -122,7 +122,7 @@ class ModelPageTests(unittest.TestCase):
 
     def page(self):
         from sc_copilot.model_view_qt import ModelPage
-        page = ModelPage(self.temp.name)
+        page = ModelPage(folder=self.temp.name)
         self.addCleanup(page.deleteLater)
         page.resize(900, 600)
         page.refresh()
@@ -145,16 +145,42 @@ class ModelPageTests(unittest.TestCase):
         page.parts.item(1).setCheckState(__import__('PySide6.QtCore').QtCore.Qt.CheckState.Unchecked)
         self.assertEqual(page.view.hidden_parts, {1})
 
-    def test_picking_for_a_spot_is_remembered(self):
+    def armed(self):
         put(self.temp.name, 'a', points=[{'name': 'Nose', 'type': 'ship_gun', 'matrix': list(model_view.IDENTITY), 'fitted': None}])
         put(self.temp.name, 'gun', 'item', 'Test gun', type='ship_gun', data=glb((('Gun', 0.0),)))
         page = self.page()
-        if page.view.renderer is None:          # no OpenGL here: the lists are only drawn once a model shows
-            return
-        box = page.combos['Nose']
-        self.assertEqual([box.itemText(i) for i in range(box.count())], ['Nothing', 'Test gun'])
+        if page.view.renderer is None:          # no OpenGL here: the sockets are only drawn once a model shows
+            self.skipTest('n/a on this platform: no OpenGL')
+        return page
+
+    def test_a_socket_lists_what_fits_and_the_pick_is_remembered(self):
+        page = self.armed()
+        self.assertEqual([page.choices.item(i).text() for i in range(page.choices.count())], ['Empty', 'Test gun'])
+        self.assertEqual(page.sockets['Nose'].text(), 'Nose\nEmpty')
         page.pick('Nose', 'gun')
+        self.assertEqual(page.sockets['Nose'].text(), 'Nose\nTest gun')
         self.assertEqual(self.page().picks, {'Nose': 'gun'})
+
+    def test_builds_are_saved_loaded_and_deleted(self):
+        page = self.armed()
+        page.pick('Nose', 'gun')
+        page.ask_name = lambda: 'Brawler'
+        page.save_build()
+        page.pick('Nose', '')
+        self.assertEqual(page.build.currentData(), '')
+        page.load_build(page.build.findData('Brawler'))
+        self.assertEqual(page.picks, {'Nose': 'gun'})
+        self.assertEqual(self.page().builds, {'a': {'Brawler': {'Nose': 'gun'}}})
+        page.build.setCurrentIndex(page.build.findData('Brawler'))
+        page.delete_build()
+        self.assertEqual(model_view.read_builds(self.temp.name), {'a': {}})
+
+    def test_the_hologram_can_be_switched_on(self):
+        page = self.armed()
+        page.holo.setChecked(True)
+        page.view.grab()
+        self.assertTrue(page.view.holo)
+        self.assertEqual(page.view.message, '')
 
     def test_a_damaged_model_is_named_not_fatal(self):
         put(self.temp.name, 'a', data=b'not a model')
