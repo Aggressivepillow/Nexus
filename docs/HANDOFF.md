@@ -5,6 +5,11 @@ conversations. [`CLAUDE.md`](../CLAUDE.md) holds the rules; this file holds the 
 
 ## Where things stand
 
+- **Beginner how-to answers (owner request 2026-12-24: keep finding things to improve; branch claude/beginner-answers, no version bump).** About 110 beginner questions were run through the answer routing on real 4.10.3 records. Many how-to
+  questions reached the model with no note, so it had nothing to answer from. `field_notes` now has 19 more notes (first session, contracts, seats, storing, inventory, death, food, armistice, weapons, targeting, cargo, doors, renting,
+  G-force, EVA, routes, selling ore), dated to guides up to 5.0. Fixed: the keys note gave R for flight ready and C for cruise control (now Right Alt+R and Left Alt+C); "how do i buy a ship" asked which ship armor; "where can i sell my gems"
+  answered about the Starfarer Gemini; "how do i get to Hurston" answered with a shop. The notes rest on community guides and have not been checked in the game or with the owner's model.
+  Player note for the next version: "Ask me how to do the everyday things, like taking a contract, getting out of a seat or what happens when you die, and I have notes to answer from."
 - **0.9.37** has PRs #177 (3D view page) and #179 (tier 1 med bed answer). Not tried on Windows or with the converted models.
 - **3D view (owner request 2026-12-23, branch claude/model-viewer).** New tab showing ships and outfits the owner's add-on converted on their PC (`DATA/models/<id>.glb` + `<id>.json`, format `nexus-model-v1`; root nodes are the parts with switches; a note's `points` and notes of kind `item` give pick lists for what goes where, saved in `DATA/model_choices.json`). Looked at in Linux on a virtual screen with made-up test models only; not yet with the converted models or on Windows. The conversion scripts are on branch `3d-models` of the private nexus-RDR repository, run by hand on the owner's PC; a button in Nexus that runs them is not built. CIG's licence bars reading the files; the owner was told and chose to test, then to go on.
   Player note for the next version: "There's a new 3D view page. It shows the ships and outfits your add-on has converted, and you can turn them, switch parts off and pick what goes on each spot."
