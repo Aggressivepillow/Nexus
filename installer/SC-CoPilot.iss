@@ -19,7 +19,6 @@ UsePreviousGroup=no
 PrivilegesRequired=lowest
 ; On by default since Inno Setup 6.7 and passed on to the Nexus that Setup starts, which then could not follow the link at the old data
 ; folder name (Windows error 448). It guards installers that run as administrator; this one never does.
-RedirectionGuard=no
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 OutputDir=..\dist\installer
