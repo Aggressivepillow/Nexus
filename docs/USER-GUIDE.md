@@ -1173,12 +1173,12 @@ do?". Nexus opens the newest PNG or JPEG in the game's own screenshot folder, or
 ## Asking for a starter or cargo ship
 
 Ask **what is a good starter ship for cargo**, **what is the best cargo ship** or **best starter ship for mining**.
-Nexus ranks the ship records saved on this PC and gives the local AI up to four of them as numbered sources, with cargo,
-role, minimum crew, pledge price and the reported in-game price when one is recorded. Only flight-ready ships with a
+Nexus ranks the ship records saved on this PC and lists up to four, with cargo when you asked about it and the reported
+in-game price (or the real-money price when there is none). A short question is answered straight from the records; a
+longer one with more wishes goes to your AI model with those records as numbered sources. Only flight-ready ships with a
 quantum drive count. A starter is a ship the Wiki labels Starter, or one with a pledge price up to $65.
 
-Prices and stats come from community records and can lag the live patch. Tested with real Wiki records and a stand-in
-model, not yet with Ollama or in the game.
+Prices and stats come from community records and can lag the live patch. Tested with real Wiki records, not in the game.
 
 ## Glance view by voice and refuel stops
 
@@ -1238,14 +1238,15 @@ offer, and time spent before you tracked a contract is not counted. Not yet test
 ## Best fighter, fastest ship and other rankings
 
 Ask **what's the best fighter?**, **best solo light fighter**, **fastest ship**, **ship with the most shields** or **longest
-quantum range**. Nexus ranks the ship records saved on this PC and always says which number it ranked by:
+quantum range**. Nexus ranks the ship records saved on this PC and always says which number it ranked by. No AI model is needed:
 
 - Fighters: the pilot's sustained weapon damage times hull plus shield health, with the default loadout. Missiles, turrets,
   handling and price are not in the ranking.
 - Mining: ore capacity. Salvage and hauling: cargo. Exploration: quantum range. Racing: SCM speed. Medical: best bed tier.
   Interception and data running: top speed.
 
-One number never settles "best", so the answer lists several ships with their figures. Tested with the live Wiki records,
+One number never settles "best", so the answer lists several ships with their figures. When the best one needs a crew,
+it also names the best one to fly alone. Tested with the live Wiki records,
 not in the game.
 
 ## Clinics, refineries and other station services

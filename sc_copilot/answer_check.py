@@ -27,7 +27,7 @@ LEFT_OUT=re.compile(r'Left out to fit the model: (\d+)')
 # Phrases that sound like a machine playing captain. Wider than what reply_polish removes, so new ones show up here.
 CLICHE=re.compile(r"\b(?:captain|commander)\W*$|\bof the (?:skies|stars)\b|\b(?:smooth|safe|happy) (?:sailing|travels?|flying|hauling|mining|trading|hunting)\b|\benjoy (?:your|the) \w+|\byou(?:'re| are) (?:all )?set for\b|\bfly safe\b|\bsafe skies\b|\bsmooth as (?:a |an |the )?[a-z]",re.I)
 # Claims about the records themselves, or notes meant for the program.
-MACHINE=re.compile(r"context budget|evidence/history|not much has changed|since version \d|the specs you're seeing|not listed here|records separately|\bthe records (?:show|say)|by (?:your|this|that) measure|\bstock[- ]?loadout data|\bnot (?:a )?tested (?:config|measure|verdict)",re.I)
+MACHINE=re.compile(r"context budget|evidence/history|not much has changed|since version \d|the specs you're seeing|not listed here|records separately|\bthe records (?:show|say)|by (?:your|this|that) measure|according to (?:the|my) records|no (?:more|other|further) (?:details|information)|\bstock[- ]?loadout data|\bnot (?:a )?tested (?:config|measure|verdict)",re.I)
 NOTICE=re.compile(r'\A(?:(?:Resource guard|Managed (?:model )?policy): [^\n]*\n)+')
 DOWN=re.compile(r'(?:Offline search results only|^Generation cancelled\.|No model configured)')
 STOPPED=re.compile(r'Ollama is not running|is not installed in Ollama')
@@ -78,13 +78,13 @@ def role(*words):return lambda row:any(w in str(row.get('role')).casefold() for 
 FIGHTER=role('fighter','interceptor');LIBERATOR=('Liberator','Retaliator','Reclaimer','Hull E')
 CASES=(
  # Picking a ship
- Case('starter-cargo','Choosing a ship',('what is a good starter ship for cargo','what\'s a good starter ship for hauling cargo?','good starter ship for cargo'),'model',ship=solo_hauler,never=(*LIBERATOR,(r'^(?!.*\bIntrepid\b).*\bTitan\b[^.]*\b(?:the least|the smallest) ','the Intrepid holds just as little as the Titan'))),
- Case('first-ship','Choosing a ship',('which ship is good for beginners',"I'm new, what ship should I buy first?",'what ship should I buy first'),'model',ship=cheap_start,never=LIBERATOR),
- Case('best-fighter','Choosing a ship',('what is the best fighter?',"what's the best fighter ship",'best fighter'),'model',ship=FIGHTER,never=LIBERATOR),
- Case('light-fighter','Choosing a ship',("what's the best light fighter",'which is the best light fighter','best light fighter'),'model',ship=role('light fighter')),
- Case('solo-mining','Choosing a ship',('what is the best solo mining ship','best solo mining ship'),'model',ship=lambda r:crew(r)==1 and role('mining')(r),never=((r'\bfor the price\b|\boverall mining\b|\bProspector (?:is|has) (?:the )?(?:better|best|more)\b','the Golem holds as much ore and costs less, and nothing else is on record'),)),
- Case('salvage-ship','Choosing a ship',('what is the best salvage ship',"what's the best ship for salvage"),'model',ship=role('salvage')),
- Case('most-cargo','Choosing a ship',('what ship has the most cargo','which ship has the most cargo space'),'model',ship=lambda r:(number(r.get('cargo_capacity')) or 0)>=100 or solo_hauler(r)),
+ Case('starter-cargo','Choosing a ship',('what is a good starter ship for cargo','what\'s a good starter ship for hauling cargo?','good starter ship for cargo'),'advisor',says=('aUEC','SCU'),ship=solo_hauler,never=LIBERATOR),
+ Case('first-ship','Choosing a ship',('which ship is good for beginners',"I'm new, what ship should I buy first?",'what ship should I buy first'),'advisor',says=('real money',),ship=cheap_start,never=LIBERATOR),
+ Case('best-fighter','Choosing a ship',('what is the best fighter?',"what's the best fighter ship",'best fighter'),'advisor',says=('gun damage',),ship=FIGHTER,never=LIBERATOR),
+ Case('light-fighter','Choosing a ship',("what's the best light fighter",'which is the best light fighter','best light fighter'),'advisor',says=('gun damage',),ship=role('light fighter')),
+ Case('solo-mining','Choosing a ship',('what is the best solo mining ship','best solo mining ship'),'advisor',says=('ore',),ship=lambda r:crew(r)==1 and role('mining')(r)),
+ Case('salvage-ship','Choosing a ship',('what is the best salvage ship',"what's the best ship for salvage"),'advisor',says=('SCU',),ship=role('salvage')),
+ Case('most-cargo','Choosing a ship',('what ship has the most cargo','which ship has the most cargo space'),'advisor',says=('SCU',),ship=lambda r:(number(r.get('cargo_capacity')) or 0)>=100 or solo_hauler(r)),
  # Facts about one ship
  Case('c2-cargo','Ship facts',('how much cargo does a C2 Hercules hold','how much cargo can the C2 Hercules carry'),'model',('C2 Hercules Starlifter',),(Fact('C2 Hercules Starlifter',('cargo_capacity',)),),never=((r'\b(?:upgrad|modif)\w*\b[^.]*\b(?:could|can|would|will|may|might)\b|\b(?:could|can|would|will|may|might)\b[^.]*\b(?:upgrad|modif)','no upgrade or modification adds cargo space'),)),
  Case('gladius-speed','Ship facts',('how fast is the Gladius',"what's the top speed of the Gladius"),'model',('Gladius',),((Fact('Gladius',('speed','max')),Fact('Gladius',('speed','scm'))),),never=((r'^(?!.*(?:\bNAV\b|combat speed)).*(?:\b1,?193\b|\bmaximum\b|\btop speed\b).*\b(?:combat|SCM)\b','that is the NAV mode speed, not the combat one'),)),
@@ -145,16 +145,16 @@ CASES=(
  Case('claim','How things work',('how do I claim my ship','how do I get my ship back'),'model',('Getting and claiming your ship',),(('ASOP','terminal'),),never=((r'\bhangar to claim\b','a claim is made at the terminal, not in the hangar'),)),
  Case('mine','How things work',('how do I mine','how do I start mining'),'model',('Mining',),(('laser','green'),),never=((r'\bsystem mode\b','the scan is done in SCM mode'),)),
  Case('crimestat','How things work',('how do I get rid of a crimestat','how do I clear my crimestat'),'model',('CrimeStat and fines',),(('kiosk','fine','surrender'),)),
- Case('beds','How things work',('what is a T1 med bed','what does a tier 1 med bed do'),'model',('Medical beds and respawning',),(('severe','all injur','any injur'),),never=((r'(?:\b(?:tier 1|T1)\b[^.]*\b50 ?(?:km|kilomet)|\b50 ?(?:km|kilomet)[^.]*\b(?:tier 1|T1)\b)','the 50 km range belongs to tier 3 beds'),(r'\bwake up\b[^.]*\bafter using\b','you wake up at your regeneration point after dying, not after using the bed'))),
+ Case('beds','How things work',('what is a T1 med bed','what does a tier 1 med bed do'),'model',('Medical beds and respawning',),(('severe','all injur','any injur'),('regeneration','respawn point','imprint')),never=((r'(?:\b(?:tier 1|T1)\b[^.]*\b50 ?(?:km|kilomet)|\b50 ?(?:km|kilomet)[^.]*\b(?:tier 1|T1)\b)','the 50 km range belongs to tier 3 beds'),(r'\bwake up\b[^.]*\bafter using\b','you wake up at your regeneration point after dying, not after using the bed'))),
  Case('to-pyro','How things work',('how do I get to Pyro','how do I travel to Pyro'),'model',('Jump points and other systems',),('jump',),never=((r'\bgateway(?: station)? (?:of your choice|you (?:want|like))\b','only Pyro Gateway leads to Pyro'),)),
  Case('missiles','How things work',('how do I dodge missiles','how do I dodge a missile'),'advisor',says=(('flare','decoy'),)),
  Case('fight-gladius','How things work',('how do I fight a Gladius?',"what's the best way to beat a Gladius",'how do I fight a Gladius'),'fight',says=('Gladius','boost')),
  Case('revive','How things work',('how do I revive someone','how can I revive a downed friend'),'model',('Reviving someone and calling for rescue',),(('medpen','Hemozal','medical tool'),)),
  Case('bed-logout','How things work',('how do I log out safely','what does bed logging do'),'model',('Logging out in a ship bed',),('bed',)),
- Case('interdicted','How things work',('how do I escape an interdiction','what is quantum interdiction'),'model',('Quantum interdiction',),(('snare','dampener','fly','area'),)),
+ Case('interdicted','How things work',('how do I escape an interdiction','what is quantum interdiction'),'model',('Quantum interdiction',),(('snare','dampener','fly','area'),),never=((r'\b(?:out of|leav\w+|exit\w*) (?:the |a |that |this )?(?:star )?system\b','interdiction stops quantum travel, not leaving the system'),)),
  Case('emp','How things work',('what is an EMP','what does an EMP do'),'model',('Distortion weapons and EMP',),(('shut','disable','knock','parts','systems'),),never=((r'\bwhen your (?:own )?shields are down\b|\bknocks? out your\b','it hits the ships around you once their shields are down'),)),
  Case('exec-hangar','How things work',('how do I open an executive hangar','what are executive hangars'),'model',('Executive hangars',),(('compboard','comp board'),),never=((r'\bstorage\b|\b(?:store|park) (?:a|your|the) ship\b','it holds a ship to win, it is no place to keep one'),)),
- Case('send-money','How things work',('how do I send money to a friend','how can I send credits to a friend'),'model',('Money and friends',),(('mobiGlas','MO.Trader'),)),
+ Case('send-money','How things work',('how do I send money to a friend','how can I send credits to a friend'),'model',('Sending money',),('Wallet',),never=((r'\bshare resources\b|\bMO\.? ?Trader\b','money is sent from the Wallet app'),)),
  Case('wikelo','How things work',('what is a Wikelo mission','how do I trade with Wikelo'),'model',('Wikelo and his collection contracts',),('Wikelo',)),
  # The player's own things; asked with nothing saved, so only the understanding is checked
  Case('money-spent','Your own records',('what did I spend yesterday','how much did I spend yesterday'),'money',says=('money log',)),
@@ -351,7 +351,7 @@ def unknown(kb,case):
     names=ship_list(kb)
     if not names:return 'No ship records yet. Download knowledge first.'
     if any(isinstance(item,Fact) and item.forms(kb) is None for entry in case.says for item in (entry if isinstance(entry,tuple) else (entry,))):return 'The record with the known good number is missing.'
-    if case.route=='model' and case.evidence and not any(name.startswith(prefix) for name in case.evidence for prefix in ('Flight','Quantum travel','Taking','Getting','Mining','CrimeStat','Medical','Jump','Making','Reviving','Logging','Quantum interdiction','Distortion','Executive hangars','Money and friends','Wikelo and')):
+    if case.route=='model' and case.evidence and not any(name.startswith(prefix) for name in case.evidence for prefix in ('Flight','Quantum travel','Taking','Getting','Mining','CrimeStat','Medical','Jump','Making','Reviving','Logging','Quantum interdiction','Distortion','Executive hangars','Sending money','Wikelo and')):
         with kb.connect() as db:
             for name in case.evidence:
                 if not db.execute('SELECT 1 FROM records WHERE name=? LIMIT 1',(name,)).fetchone():return f'No saved record for {name}.'
@@ -374,7 +374,11 @@ def check_source(kb,case):
         say=f'"{ask}": '
         if got.route!=case.route:problems.append(say+f'went to {got.route}, expected {case.route}.');continue
         if got.route!='model':
-            text=shown(got.reply);problems+=[say+p for p in wording(text)+content(kb,case,text)];continue
+            text=shown(got.reply);problems+=[say+p for p in wording(text)+content(kb,case,text)]
+            if case.ship is not None:                       # a ship list from the records: every ship in it has to fit the question
+                listed=strangers(kb,text,'')
+                problems+=[say+'names no ship.'] if not listed else [say+f'offers the {name}, which does not fit the question.' for name in listed if not case.ship(named(kb,'ships',name))]
+            continue
         names=[name for _,name in got.evidence]
         problems+=[say+f'the model is not given {name}.' for name in case.evidence if name not in names]
         if case.ship is not None:

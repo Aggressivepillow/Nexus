@@ -74,7 +74,7 @@ for conversation (no paid AI API), and deterministic offline advisors that work 
 - **Missions or trade:** ask "should I run missions or trade?" or "what pays best for the next hour?". Nexus compares the pay
   and time of contracts you finished with the best saved trade run from here. Past results only, not available contracts.
 - **Best ship for a job:** "best fighter", "fastest ship", "best solo mining ship". Ranked by one number from the ship records,
-  which the answer names.
+  which the answer names. Short questions are answered straight from the records, without the AI model.
 - **Stealth and signatures:** "how do I stay hidden?", "how stealthy is my ship?", "what is EM signature?". Plain-word advice from
   saved Wiki ship records and which systems telemetry reports as on; not live signature readings or detection distances.
 - **Station services, claims, contracts and FPS weapons:** "nearest clinic", "nearest repair station", "how long is the claim on my

@@ -395,7 +395,11 @@ with `GGML_VK_VISIBLE_DEVICES`. Settings > Hardware has the "AI on its own GPU" 
     mining laser, the first how-to note or article reaches the model whole (it was cut at 440 characters), equal ships are named as equal with the
     cheaper one first, the best ship to fly alone is named beside one that needs a crew, `core.LAST_FACT` stops the closing jokes on answers from
     records (free talk and the "lots" humour setting keep them), clearer notes, stricter checks. Asked again with qwen2.5:14b on a CPU in the build
-    container, on the light profile; not yet on the owner's PC. When an answer is wrong in play, add a
+    container, on the light profile; not yet on the owner's PC. **The owner ran it on 0.9.31** (2026-12-23): all passed, but the model still
+    misread the lists (the Blade "most durable" with the least hull, "cheaper" without saying in which money), missed that a med bed has to be set
+    as your regeneration point, said interdiction stops leaving a system, and the send-money note named an old app (MO.Trader; it is the Wallet app now,
+    starcitizen.tools/MobiGlas). Since branch claude/answer-check-4, short ship picks ("best fighter", "good starter ship for cargo") are written from the
+    records by `ship_pick.reply` without the model; longer ones still go to it. So Check answers now asks the model 26 questions. When an answer is wrong in play, add a
     `Case` first. New sources in `core.answer`: `ship_facts` (named ship), `part_pick` (best part, no model), `field_notes`
     (how-to notes from guides up to 4.10, recheck after patches), `evidence.trim` (drops unrelated hits). Shops
     ("where can I buy armor?", `shop_ask.py`) and organizations (`org_ask.py`) were added 2026-12-22, also without the model.
