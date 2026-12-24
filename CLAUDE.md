@@ -30,9 +30,10 @@ Decision (2026-12-20): a request runs at once, with no second confirmation, exce
 | Path | What |
 |---|---|
 | `launch.py` | Desktop entrypoint, plus the packaged smoke tests (`SC_COPILOT_SMOKE=1`, `SC_COPILOT_UPGRADE_SMOKE=1`). |
-| `sc_copilot/desktop.py` | Main Qt `Window` (~3.3k lines). Builds the 8 tabs: Command deck (live displays above the chat), Operations, Settings, Diagnostics, Knowledge, Planner, Dashboards, Voice Training. |
+| `sc_copilot/desktop.py` | Main Qt `Window` (~3.3k lines). Builds the 9 tabs: Command deck (live displays above the chat), Operations, Settings, Diagnostics, Knowledge, Loadout, Planner, Dashboards, Voice Training. |
 | `sc_copilot/*_qt.py` | Qt panels/dialogs opened from `desktop.py`. Logic lives in the matching non-`_qt` module. |
 | `sc_copilot/motion.py`, `motion_qt.py`, `paint_qt.py` | How things move and are drawn: gliding values, frame-rate governor, fades, drawing kit and `Display` base for the live displays. Respect reduced motion (`still`) in anything that moves. |
+| `sc_copilot/loadout_board.py`, `loadout_board_qt.py` | The Loadout page: newest record per ship and part, hardpoints, which parts fit, totals and saved choices. Stats come from saved records only; a missing figure is said, never filled in. |
 | `sc_copilot/theme.py` | Colours: dark and light set, accent themes, `COLORS` (window) and `SCREEN` (live displays, always dark). Read them when drawing, never write a colour into a widget or copy one at import. |
 | `sc_copilot/chat_qt.py` | `BoundedOutput` (capped read-only text) and `ChatLog`, which paints message cards behind the plain chat text. |
 | `sc_copilot/settings_qt.py` | Main menu (`Rail`), cards for every page (`card_page`) and the Settings tab: side menu, search, one `SettingsPage` per subject, a `Card` per heading, and `Switch` (use it for check boxes there). `Slider`, `Fold` (long explanations) and `Chips` (short lists) are there too. Pages take `addRow` like a `QFormLayout`; a `heading()` row starts a new card. `CardColumn` shows its cards in two columns when there is room (Operations too); after showing or hiding a card, call `arrange()`. The readout tiles show on the Command deck and in glance view only. |

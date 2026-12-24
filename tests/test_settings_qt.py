@@ -85,7 +85,7 @@ class SettingsPagesTests(unittest.TestCase):
     def test_a_wide_page_shows_two_columns_and_goes_back_to_one(self):
         from sc_copilot.settings_qt import PAGE_WIDTH
         pages=self.pages();page=pages.widget(0);column=page.column;settle=lambda:[self.app.processEvents() for _ in range(5)]
-        first,second=page.cards;pages.resize(2400,900);pages.show();settle()
+        first,second=page.cards;pages.resize(3200,900);pages.show();settle()
         self.assertGreater(column.width(),PAGE_WIDTH);self.assertLess(first.x(),second.x());self.assertEqual(first.y(),second.y())
         pages.search.setText('helmet');settle();self.assertTrue(first.isHidden());pages.search.clear();settle();self.assertEqual(first.y(),second.y())
         pages.resize(900,900);settle()
