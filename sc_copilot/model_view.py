@@ -18,6 +18,8 @@ FOLDER = 'models'
 FORMAT = 'nexus-model-v1'
 KINDS = ('ship', 'outfit', 'item')
 CHOICES_FILE = 'model_choices.json'
+BUILDS_FILE = 'model_builds.json'
+MAX_BUILDS = 40        # named builds per ship or outfit
 MAX_NOTE = 64 * 1024
 MAX_POINTS = 100
 MAX_FILE = 200 * 1024 * 1024
@@ -97,27 +99,47 @@ def chosen(entry, saved, items):
     return out
 
 
-def read_choices(folder):
-    """{model id: {point name: item id}}. A missing or damaged file gives an empty one."""
+def _read(folder, name):
     try:
-        with (Path(folder) / CHOICES_FILE).open('rb') as f:
+        with (Path(folder) / name).open('rb') as f:
             raw = f.read(1024 * 1024 + 1)
         data = json.loads(raw.decode('utf-8')) if len(raw) <= 1024 * 1024 else None
     except (OSError, ValueError, RecursionError):
         return {}
-    if not isinstance(data, dict):
-        return {}
-    return {k: {p: i for p, i in v.items() if isinstance(i, str)} for k, v in data.items() if isinstance(v, dict)}
+    return data if isinstance(data, dict) else {}
+
+
+def _picks(value):
+    return {p: i for p, i in value.items() if isinstance(i, str)} if isinstance(value, dict) else {}
+
+
+def read_choices(folder):
+    """{model id: {point name: item id}}. A missing or damaged file gives an empty one."""
+    return {k: _picks(v) for k, v in _read(folder, CHOICES_FILE).items() if isinstance(v, dict)}
+
+
+def read_builds(folder):
+    """{model id: {build name: {point name: item id}}}."""
+    return {k: {n: _picks(b) for n, b in list(v.items())[:MAX_BUILDS] if 0 < len(n) <= 60}
+            for k, v in _read(folder, BUILDS_FILE).items() if isinstance(v, dict)}
 
 
 def write_choices(folder, data):
+    _write(folder, CHOICES_FILE, data)
+
+
+def write_builds(folder, data):
+    _write(folder, BUILDS_FILE, data)
+
+
+def _write(folder, name, data):
     folder = Path(folder)
     folder.mkdir(parents=True, exist_ok=True)
     handle, temp = tempfile.mkstemp(dir=folder, suffix='.part')
     try:
         with os.fdopen(handle, 'w', encoding='utf-8') as f:
             json.dump(data, f, ensure_ascii=False)
-        os.replace(temp, folder / CHOICES_FILE)
+        os.replace(temp, folder / name)
     finally:
         Path(temp).unlink(missing_ok=True)
 

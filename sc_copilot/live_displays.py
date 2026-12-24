@@ -157,9 +157,14 @@ def level(value,minor,serious,critical):
     return 'critical' if value<critical else 'serious' if value<serious else 'minor' if value<minor else 'ok'
 
 
-def conditions(values,life=None):
-    """Body status tags. Thresholds are Nexus's own, not the game's; the game reports no per-limb injuries."""
-    out=[]
+INJURY_LEVEL={'minor':'minor','moderate':'serious','severe':'critical'}
+
+
+def conditions(values,life=None,injuries=()):
+    """Body status tags. Thresholds are Nexus's own, not the game's; telemetry has no per-limb injuries, so
+    injuries (part, severity, tier) are the ones the game log reported."""
+    out=[Condition(part.capitalize() or 'Injury',f'Tier {tier} med bed' if tier else 'Med bed',INJURY_LEVEL.get(severity,'serious'),part or 'body')
+         for part,severity,tier in injuries]
     if life=='dead':out.append(Condition('Dead','Reported by the game','critical','body'))
     elif life=='downed':out.append(Condition('Downed','Incapacitated; needs a medic','critical','body'))
     health=pct(values,'health')
@@ -255,6 +260,7 @@ class View:
     values:dict=field(default_factory=dict)
     life:str|None=None
     scene:str='offline'   # The steady scene from situations.Follower; the activity is this frame's alone.
+    injuries:tuple=()
 
     @property
     def tab(self):return ACTIVITY_TAB.get(self.scene,'ship')
@@ -263,14 +269,14 @@ class View:
     @property
     def ship(self):return self.values.get('ship_class') or self.values.get('vehicle_type','').title() or None
     @property
-    def conditions(self):return conditions(self.values,self.life)
+    def conditions(self):return conditions(self.values,self.life,self.injuries)
     @property
     def crime(self):
         value=self.values.get('crime_stat')
         return value if type(value) is int else None
 
 
-def view(status,values,fresh,life=None,scene=None):
+def view(status,values,fresh,life=None,scene=None,injuries=()):
     from .situations import scene_of
     values=dict(values) if fresh else {}
-    return View(bool(fresh),status,activity(values,life),values,life,scene if fresh and scene else scene_of(values,life))
+    return View(bool(fresh),status,activity(values,life),values,life,scene if fresh and scene else scene_of(values,life),tuple(injuries))

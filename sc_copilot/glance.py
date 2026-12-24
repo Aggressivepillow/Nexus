@@ -37,6 +37,7 @@ class Readout:
     ship:str
     tiles:tuple
     warnings:tuple   # (name, level) for lit annunciators, most severe first
+    crime:object=None   # CrimeStat from the latest frame, or None when the game has not said
 
     @property
     def word(self):return WORDS[self.level]
@@ -99,7 +100,7 @@ def readout(status,values,fresh,limits=None,scene='flight'):
     if not fresh or not values:
         receiving=status=='Receiving frames'
         level='stale' if receiving else 'off'
-        headline='No fresh telemetry for 3 s; check the game is focused and telemetry is on.' if receiving else 'Telemetry: '+status[:120]
+        headline='No fresh telemetry for 3 s; check the game is focused and telemetry is on.' if receiving else status[:120] if status.startswith('Telemetry') else 'Telemetry: '+status[:120]
         return Readout(level,headline,'',tuple(Tile(k,names.get(k) or reading(k,{},None).label,'—',level) for k in scene_tiles(scene)),())
     ship=values.get('ship_class')
     on_foot=not any(isinstance(k,str) and k.startswith(('shield','hull','hydrogen','quantum')) for k in values)
@@ -125,7 +126,8 @@ def readout(status,values,fresh,limits=None,scene='flight'):
     alerts+=[name.replace('_',' ').upper()+(' light (minor)' if lvl=='caution' else ' light') for name,lvl in warnings[:MAX_LIGHTS]]
     if len(warnings)>MAX_LIGHTS:alerts.append(f'+{len(warnings)-MAX_LIGHTS} more')
     headline=ship+'  ·  '+(', '.join(alerts) if alerts else 'all monitored systems nominal')   # the badge carries the level word
-    return Readout(level,headline,ship,tuple(tiles),warnings)
+    crime=values.get('crime_stat')
+    return Readout(level,headline,ship,tuple(tiles),warnings,crime if type(crime) is int else None)
 
 
 # Spoken or typed view changes, so glance view works while the game has focus (play-test P02). Whole phrases only.

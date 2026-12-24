@@ -5,6 +5,11 @@ Every release adds its own entry here (tests/test_everyday.py checks that the cu
 from .release import VERSION,version_tuple
 
 NOTES={
+    '0.9.38':('The folders are now called Nexus. Your settings, records and voices were kept.',
+              'The screen no longer jumps while I wait for the game, and your CrimeStat is at the top of every page.',
+              'Injuries are now named by body part, such as "your right arm has a moderate injury", and shown on the figure in the live displays with the medical bed you need. A medical bed treatment clears them.',
+              'The 3D view now works like a character panel. Pick a socket on the right or on the model, choose or drag in what goes there, right-click to empty it, see its figures and your build\'s totals, save builds by name and try the hologram look.',
+              'Ask me how to do the everyday things, like taking a contract, getting out of a seat or what happens when you die, and I have notes to answer from. I also give the right flight ready and cruise control keys now.'),
     '0.9.37':('There\'s a new 3D view page. It shows the ships and outfits your add-on has converted, and you can turn them, switch parts off and pick what goes on each spot.',
               'Medical beds: a tier 1 bed sets your regeneration point to that one bed or hospital, not a whole system.'),
     '0.9.36':('Board a ship and I\'ll tell you a little about it, from my records. Switch it off under Settings > Star Citizen.',

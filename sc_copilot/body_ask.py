@@ -11,7 +11,7 @@ from .game_actions import normalized
 PART=r'(?:head|torso|chest|(?:left |right )?(?:arm|leg))'
 TAIL=r"(?: (?:right now|now|at the moment|currently|or not|again|level|levels|status|doing|at))*"
 TOPICS=tuple((name,re.compile(r'(?:'+pattern+r')'+TAIL)) for name,pattern in (
-    ('injury',r"am i (?:hurt|injured|wounded|bleeding)|(?:do i have|have i got) (?:any |an )?injur(?:y|ies)|what(?:'s| is| are) my injur(?:y|ies)|where am i (?:hurt|injured)"
+    ('injury',r"(?:give me (?:an? )?)?injury report|which (?:body )?parts? (?:is|are) (?:hurt|injured)|am i (?:hurt|injured|wounded|bleeding)|(?:do i have|have i got) (?:any |an )?injur(?:y|ies)|what(?:'s| is| are) my injur(?:y|ies)|where am i (?:hurt|injured)"
               r"|what(?:'s| is) wrong with (?:me|my "+PART+r")|how(?:'s| is| are) my (?:injur(?:y|ies)|"+PART+r"s?)|is my "+PART+r" (?:hurt|injured|broken|ok|okay)"
               r"|(?:what (?:should|can|do) i do about|how (?:do|can) i (?:fix|heal|treat)) (?:my |this |the )?(?:injur(?:y|ies)|"+PART+r"s?)|how do i (?:fix|heal|treat) (?:myself|this)"),
     ('health',r"(?:what(?:'s| is)|how(?:'s| is)) my health|how much health (?:do i have|have i got)(?: left)?|am i (?:ok|okay|alright|healthy|dying)"),
@@ -47,13 +47,18 @@ def ago(seconds):
     return 'just now' if minutes<1 else 'a minute ago' if minutes==1 else f'{minutes} minutes ago'
 
 
+def latest(hurts):
+    """The newest report for each body part, in the order the parts were first hurt."""
+    return [(part,*rest) for part,rest in {part:(severity,tier,seen) for part,severity,tier,seen in hurts}.items()]
+
+
 def injuries(hurts,now):
     """One sentence per body part, the newest report for it. hurts: (part, severity, tier, time) in the order seen."""
-    latest={part:(severity,tier,seen) for part,severity,tier,seen in hurts}
     out=[]
-    for part,(severity,tier,seen) in latest.items():
+    for part,severity,tier,seen in latest(hurts):
         bed=f' It needs a tier {tier} medical bed'+(' or better.' if tier>1 else '.') if tier else ' It needs a medical bed.'
-        out.append(f'{severity.capitalize()} injury'+(f' to your {part}' if part else '')+f', reported {ago(now-seen)}.'+bed)
+        start=f'Your {part} has a {severity} injury' if part else f'{severity.capitalize()} injury'
+        out.append(f'{start}, reported {ago(now-seen)}.'+bed)
     return out
 
 
