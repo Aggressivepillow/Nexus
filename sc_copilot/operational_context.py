@@ -1,5 +1,6 @@
 """Read-only context assembled from explicit player records, not game telemetry."""
 import json
+from .gameplay import current
 from .intelligence import preferences
 
 
@@ -71,7 +72,9 @@ def preflight(kb):
     if p.get('ship') and not any(c in p['ship'] for c in ('|','\n','\r')):
         ship=p['ship']
         with kb.connect() as db:
-            matches=db.execute("SELECT name,version,body FROM records WHERE category='ships' AND lower(name)=lower(?) LIMIT 2",(ship,)).fetchall()
+            found=db.execute("SELECT name,version,body FROM records WHERE category='ships' AND lower(name)=lower(?) LIMIT 20",(ship,)).fetchall()
+        rows=current(json.loads(body) for _,_,body in found)
+        matches=[m for m in found if json.loads(m[2]) in rows]
         from .operations import exact_patch
         row=json.loads(matches[0][2]) if len(matches)==1 else None
         if row is None:

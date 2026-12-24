@@ -50,6 +50,17 @@ class StatsFile(unittest.TestCase):
         self.assertEqual(new['shield'],{'face_type':'Bubble','hp':1200,'regeneration':130})
         self.assertEqual((new['speed']['zero_to_scm'],new['emission'],new['cargo_capacity']),(2,{'ir':10},4))
 
+    def test_one_record_is_found_by_name_afterwards(self):
+        from sc_copilot.editor import names
+        from sc_copilot.gameplay import named,records
+        from sc_copilot.ship_catalog import ships
+        load(self.kb,self.file([gun(NEW,20)],[NEW_SHIP]))
+        self.assertEqual(named(self.kb,'ships','Testbird')['version'],NEW)
+        self.assertEqual(named(self.kb,'items_WeaponGun','Test Repeater')['version'],NEW)
+        self.assertEqual([r['version'] for r in records(self.kb,'items_WeaponGun')],[NEW])
+        self.assertEqual([r['version'] for r in ships(self.kb)],[NEW])
+        self.assertIn('Testbird',names(self.kb)[0])
+
     def test_loading_twice_is_the_same(self):
         path=self.file([gun(NEW,20)],[NEW_SHIP]);load(self.kb,path);before=self.rows('ships');load(self.kb,path)
         self.assertEqual(self.rows('ships'),before)
