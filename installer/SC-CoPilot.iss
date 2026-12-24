@@ -22,6 +22,7 @@ Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
 UninstallDisplayIcon={app}\Nexus.exe
+SetupIconFile=nexus.ico
 [InstallDelete]
 Type: files; Name: "{app}\SC-CoPilot.exe"
 Type: files; Name: "{app}\Krypt_Stalker.exe"
