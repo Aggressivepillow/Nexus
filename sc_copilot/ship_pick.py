@@ -300,8 +300,8 @@ CALLED={'combat':'fighter','interception':'interceptor','racing':'racer','bombin
 def figure(row,measure):
     """The number a ship was ranked by, with its unit."""
     if measure in ('fight','firepower'):
-        hull,shield=number(row.get('health')),number(row.get('shield_hp'))
-        return f'{firepower(row):,.0f} gun damage a second'+(f', {hull+(shield or 0):,.0f} hull and shields' if measure=='fight' and hull else '')
+        (hull,dated),shield=hull_of(row),number(row.get('shield_hp'))
+        return f'{firepower(row):,.0f} gun damage a second'+(f', {hull+(shield or 0):,.0f} hull and shields'+(f' (hull figure from {dated})' if dated else '') if measure=='fight' and hull else '')
     if measure=='medical':
         beds=nested(row,'seating','medical_beds',row.get('max_medical_tier'));return f'{beds:g} {row.get("max_medical_tier")} medical bed'+('' if beds==1 else 's') if beds else f'{row.get("max_medical_tier")} medical beds'
     text={'missiles':'{:,.0f} missile damage','shield':'{:,.0f} shields','hull':'{:,.0f} hull','top speed':'{:,.0f} m/s','scm':'{:,.0f} m/s in combat mode',

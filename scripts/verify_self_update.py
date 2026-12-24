@@ -46,10 +46,12 @@ def main():
     try:
         need(exe.is_file(),'first installation');old.write_text('old version')
 
+        # A smoke-test Nexus ends by itself after a second or two, so it is held open until the installer is seen waiting for it.
+        hold=work/'hold';hold.write_text('');os.environ['SC_COPILOT_SMOKE_HOLD']=str(hold)
         nexus=subprocess.Popen([str(exe)]);time.sleep(1);need(nexus.poll() is None,'Nexus should still be running')
-        setup=update(data,found,target);time.sleep(1)
-        need(nexus.poll() is None,f'Nexus had already ended (exit code {nexus.poll()}), so the wait could not be checked')
-        need(old.read_text()=='old version','the installer did not wait for Nexus')
+        setup=update(data,found,target);time.sleep(10)
+        need(nexus.poll() is None,f'the held Nexus ended on its own (exit code {nexus.poll()})');need(setup.poll() is None and old.read_text()=='old version','the installer did not wait for Nexus')
+        hold.unlink();del os.environ['SC_COPILOT_SMOKE_HOLD']
         need(nexus.wait(90)==0,'Nexus was not left to end by itself');again=False;deadline=time.time()+300
         while time.time()<deadline and not again:
             again=bool(running(exe))

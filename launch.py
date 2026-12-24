@@ -1,7 +1,14 @@
 """Desktop entrypoint and packaged smoke test. Do not log user data."""
 import os
 import sys
+import time
 from pathlib import Path
+
+
+def hold_smoke(path,limit=60,sleep=time.sleep):
+    """The self-update check (scripts/verify_self_update.py) needs a Nexus that is still running: wait while its file exists, at most `limit` seconds."""
+    end=time.monotonic()+limit
+    while path and os.path.exists(path) and time.monotonic()<end:sleep(.2)
 
 
 def launch():
@@ -40,6 +47,7 @@ def launch():
                 assert sentencepiece.SentencePieceProcessor
             from sc_copilot.voice_clips import plan  # without its recordings the app silently falls back to the live voice
             assert plan(['Shields down!','Break off.']) is not None,'voice_clips.zip is missing from the package'
+            hold_smoke(os.environ.get('SC_COPILOT_SMOKE_HOLD'))
             window.close(); app.processEvents()
         return 0
     from sc_copilot.desktop import main

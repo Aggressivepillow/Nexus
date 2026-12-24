@@ -79,6 +79,7 @@ def figures(row):
     signal=_table(_table(row,'armor'),'signal_multiplier');cut={}
     for key,name in (('ir','infrared'),('em','electromagnetic'),('cs','cross_section')):
         value=number(signal.get(name))
+        if value is None:value=number(_table(row,'armor').get('signal_'+name))      # records loaded from a stats file say it this way
         if value is not None and value<1:cut[key]=round(100*(1-value))
     return {'ir':ir or None,'em':em or None,'cs':max(sides.values()) if sides else None,'loudest':loudest,
             'quantum':number(_table(sig,'em_groups_quantum').get('QuantumDrive')) or None,'sides':sides,'cut':cut}
