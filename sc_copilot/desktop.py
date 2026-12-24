@@ -1202,12 +1202,11 @@ class Window(QWidget):
         import threading
         from . import knowledge_autoupdate
         from .refresh_coordination import coordinated
-        failed=tuple(str(self.knowledge_sync_settings.value('launch_failed','') or '')[:2000].split(','));archive_last=self.sync_number('launch_archive_last');last_version=str(self.knowledge_sync_settings.value('launch_version','') or '')[:80]
-        have={t:str(self.knowledge_sync_settings.value('success_scope/'+t,'') or '')[:80] for t in knowledge_autoupdate.GAME}
+        seen=self.knowledge_seen()
         self.knowledge_cancel=cancel=threading.Event();result={}
         def work(report):
             def perform():
-                result.update(knowledge_autoupdate.run(self.kb,failed=failed,have=have,last_version=last_version,archive_last=archive_last,cancel=cancel,progress=report))
+                result.update(knowledge_autoupdate.run(self.kb,cancel=cancel,progress=report,**seen))
                 return result['report']
             return coordinated(self.kb,perform)
         worker=Worker(work,reports_progress=True)
@@ -1217,6 +1216,17 @@ class Window(QWidget):
             self.knowledge_worker=None;self.knowledge_cancel=None;worker.deleteLater()
         worker.finished.connect(finished);self.knowledge_worker=worker
         worker.start();return True
+    def knowledge_seen(self):
+        """What earlier checks saved, so knowledge_autoupdate.run fetches only what is new."""
+        from .knowledge_autoupdate import GAME
+        value=lambda key,limit:str(self.knowledge_sync_settings.value(key,'') or '')[:limit]
+        return dict(failed=tuple(value('launch_failed',2000).split(',')),archive_last=self.sync_number('launch_archive_last'),
+                    last_version=value('launch_version',80),have={t:value('success_scope/'+t,80) for t in GAME})
+    def remember_knowledge(self,result):
+        from .knowledge_autoupdate import records
+        saved=records(result,time.time()) if result else {}
+        for key,value in saved.items():self.knowledge_sync_settings.setValue(key,value)
+        if saved:self.knowledge_sync_settings.sync()
     def auto_knowledge_progress(self,line):
         if self.closing:return
         line=str(line)[:300]
@@ -1228,9 +1238,7 @@ class Window(QWidget):
         if self.closing:return
         self.hide_knowledge_progress()
         from . import knowledge_autoupdate
-        saved=knowledge_autoupdate.records(result,time.time())
-        for key,value in saved.items():self.knowledge_sync_settings.setValue(key,value)
-        if saved:self.knowledge_sync_settings.sync()
+        self.remember_knowledge(result)
         if result['state']!='current':self.diagnostics.setPlainText(str(result['report'])[:20000])
         self.output.appendPlainText(knowledge_autoupdate.summary(result))
     def bootstrap_knowledge(self):
@@ -3204,16 +3212,20 @@ class Window(QWidget):
         path,_=QFileDialog.getOpenFileName(self,'Choose the stats file','','Stats file (*.json)')
         if path:self.run_job(lambda:load(self.kb,path),self.diagnostics.setPlainText)
     def read_game_stats(self):
-        from .game_reader import refresh,remember,saved
+        from .game_reader import refresh,remember,saved,wiki
         program=saved(DATA)
         if not program:
             program,_=QFileDialog.getOpenFileName(self,'Where is Nexus-RDR.exe?','','Game file reader (Nexus-RDR*.exe)')
             if not program:return
             try:remember(DATA,program)
             except (OSError,ValueError) as exc:self.diagnostics.setPlainText(str(exc) if isinstance(exc,ValueError) else f'Not saved ({type(exc).__name__}).');return
-        if self.run_job(lambda report:refresh(self.kb,DATA,program,extras=self.starstrings.extras,progress=report),self.diagnostics.setPlainText,
-                        progress=lambda line:self.diagnostics.appendPlainText(str(line)[:300])):
-            self.diagnostics.setPlainText('Updating all knowledge. This takes several minutes.')
+        seen,result=self.knowledge_seen(),{}
+        def work(report):
+            return refresh(self.kb,DATA,program,lambda kb,progress:wiki(kb,progress,seen,result),extras=self.starstrings.extras,progress=report)
+        def done(text):
+            self.remember_knowledge(result);self.diagnostics.setPlainText(text)
+        if self.run_job(work,done,progress=lambda line:self.diagnostics.appendPlainText(str(line)[:300])):
+            self.diagnostics.setPlainText('Updating all knowledge. This can take several minutes.')
     def propose_local_source(self):
         from .local_acquisition import propose
         source,_=QFileDialog.getOpenFileName(self,'Trusted category records source','','JSON (*.json)')

@@ -59,10 +59,18 @@ class GameReader(unittest.TestCase):
         self.assertEqual(self.installs, [])
         self.assertFalse((self.data / 'nexus-stats.json').exists())
 
-    def test_a_failed_download_keeps_the_saved_records(self):
-        with mock.patch('sc_copilot.bootstrap_knowledge.acquire', side_effect=OSError), \
+    def test_the_download_follows_what_is_already_saved(self):
+        result, asked = {}, {}
+
+        def check(kb, **options):
+            asked.update(options)
+            return dict(state='current', version='5.0', report='Knowledge base is current.')
+        with mock.patch('sc_copilot.knowledge_autoupdate.run', check), \
                 mock.patch('sc_copilot.refresh_coordination.coordinated', side_effect=lambda kb, job: job()):
-            self.assertIn('were kept', game_reader.wiki(None, print))
+            self.assertIn('up to date', game_reader.wiki(None, print, {'last_version': '5.0'}, result))
+        self.assertEqual((asked['last_version'], result['version']), ('5.0', '5.0'))
+        with mock.patch('sc_copilot.refresh_coordination.coordinated', side_effect=OSError):
+            self.assertIn('were kept', game_reader.wiki(None, print, {}, {}))
 
     def test_only_the_reader_is_remembered(self):
         other = self.data / 'other.exe'
