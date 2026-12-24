@@ -1,4 +1,4 @@
-"""The long voice check: a few hundred sentences, spoken by the Windows voice, heard by Whisper, then followed to where
+"""The long voice check: about an hour of sentences, spoken by the Windows voice, heard by Whisper, then followed to where
 Nexus would take them. It runs by itself and sends nothing to the game.
 
 Each sentence is tried twice over. First as written: does it reach the right part of Nexus at all? Then as heard: the
@@ -8,12 +8,16 @@ list of action ids; nothing is proposed, confirmed or sent. The voice is the com
 that passes can still be misheard in play.
 """
 import json
+import re
 import subprocess
 import tempfile
 import time
 import wave
 from pathlib import Path
+from . import voice_sweep_names
 from .voice_sweep_list import LIST
+
+SECONDS=3600                                                          # the owner's "an hour or so" (2026-12-24)
 
 ACTIONS='''v_lights v_toggle_landing_system v_deploy_landing_system v_retract_landing_system v_open_all_doors v_close_all_doors
 v_lock_all_doors v_unlock_all_doors v_invoke_ping v_flightready v_toggle_qdrive_engagement v_attack1 v_weapon_cycle_fwd v_self_destruct
@@ -38,7 +42,7 @@ def catalog():
 
 def follow(kb,text,actions,provider):
     """(where the window would take this spoken sentence, the reply when it is one that can be shown)."""
-    from . import answer_check,black_box,body_ask,handy,music,screenshot_ask,ship_state,stop_talking,timed_reminders,web_ask
+    from . import answer_check,black_box,body_ask,handy,hauling,music,screenshot_ask,ship_state,stop_talking,timed_reminders,web_ask
     from .action_intent import match
     from .copilot_voice import wake_command
     from .game_actions import DEFAULT_BINDINGS,parse
@@ -48,7 +52,7 @@ def follow(kb,text,actions,provider):
     if ship_state.asks(text) or ship_state.short_reply(text,{},False) is not None and parse(text,actions,DEFAULT_BINDINGS) is None:
         return 'state',''                                              # "gear up" says how it is and asks before changing it
     if stop_talking.asked(text):return 'stop',''
-    for name,module in (('handy',handy),('screenshot',screenshot_ask),('music',music),('web',web_ask)):
+    for name,module in (('handy',handy),('hauling',hauling),('screenshot',screenshot_ask),('music',music),('web',web_ask)):
         if module.parse(text) is not None:return name,''
     if timed_reminders.parse(text) is not None:return 'timer',''
     bound=parse(text,actions,DEFAULT_BINDINGS)                       # the player's own saved phrases act before the word matching
@@ -73,8 +77,13 @@ def speak(text,folder,voice,rate,volume,run=subprocess.run):
     with wave.open(str(path),'rb') as audio:return audio.readframes(audio.getnframes())
 
 
-def check(path,*,hear=None,model='',progress=None,cancel=None,sentences=None):
-    """Run the list. hear(sentence) gives what was heard; None checks the written words only. With a model named, the
+def plain(text):
+    return re.sub(r'[^a-z0-9]','',text.casefold())
+
+
+def check(path,*,hear=None,model='',progress=None,cancel=None,sentences=None,extras=False,seconds=None,seed=0,keep=None,clock=time.monotonic):
+    """Run the list. With extras the questions about every saved name follow it, and seconds ends the run. keep(results)
+    is called now and then, so a long run that is cut off still leaves something. hear(sentence) gives what was heard; None checks the written words only. With a model named, the
     sentences meant for the AI model are also answered by it and graded for wording."""
     from . import answer_check as ac
     from .intelligence import preferences
@@ -82,12 +91,19 @@ def check(path,*,hear=None,model='',progress=None,cancel=None,sentences=None):
     kb=ac.Quiet(path,performance='light',adaptive='off',gpu_guard='off',workload='manual',tools='off',semantic='off',vector='off',persona='balanced',callsign='',home='')
     known=names(kb);actions=catalog();stand_in=ac.Listener('stand-in','light',False)
     asked=sentences or cases();out=[];ask_model=None
+    core=len(asked)
+    if extras:
+        try:asked=(*asked,*voice_sweep_names.extra(kb,seed))
+        except Exception as exc:
+            if progress is not None:progress(f'The questions about saved names could not be made ({type(exc).__name__}).')
+    start=clock()
     if model:
         profile=preferences(ac.Quiet(path))
         ask_model=ac.Listener(model,profile.get('performance') if profile.get('performance') not in (None,'','offline') else 'light',True)
-    for i,(expected,group,sentence) in enumerate(asked,1):
+    for i,(expected,group,sentence,*name) in enumerate(asked,1):
         if cancel is not None and cancel.is_set():break
-        entry={'question':sentence,'group':group,'expected':expected,'heard':'','status':ac.GOOD,'problems':[],'reply':''}
+        if seconds is not None and clock()-start>=seconds:break
+        entry={'extra':i>core,'question':sentence,'group':group,'expected':expected,'heard':'','status':ac.GOOD,'problems':[],'reply':''}
         try:
             where,reply=follow(kb,repaired(sentence,known),actions,stand_in)
             if where!=expected:entry['problems'].append(f'Even typed, it goes to "{where}", expected "{expected}".')
@@ -97,8 +113,10 @@ def check(path,*,hear=None,model='',progress=None,cancel=None,sentences=None):
                 heard_where,heard_reply=follow(kb,repaired(entry['heard'],known),actions,stand_in) if entry['heard'] else ('nothing heard','')
                 if where==expected and heard_where!=expected:
                     entry['problems'].append(f'Misheard as "{entry["heard"]}", which goes to "{heard_where}", expected "{expected}".')
+                elif name and heard_where==expected and plain(name[0]) not in plain(repaired(entry['heard'],known)) and heard_reply!=reply:
+                    entry['problems'].append(f'Heard another name: "{entry["heard"]}", which gets a different answer than "{name[0]}".')
                 reply=heard_reply or reply
-            if expected=='answer' and heard_where=='answer':entry['reply']=reply[:600]
+            if expected=='answer' and heard_where=='answer' and (i<=core or entry['problems']):entry['reply']=reply[:600]   # a thousand good replies would bury the report
             if ask_model is not None and expected=='model' and where=='model':
                 got=ac.trace(kb,sentence,ask_model,spoken=True,cancel=cancel)
                 if got.route=='model' and not ac.DOWN.search(got.reply):
@@ -107,15 +125,25 @@ def check(path,*,hear=None,model='',progress=None,cancel=None,sentences=None):
         except Exception as exc:entry['problems'].append(f'The check itself failed ({type(exc).__name__}).')
         if entry['problems']:entry['status']=ac.BAD
         out.append(entry)
+        if keep is not None and i%100==0:keep(out)
         if progress is not None and (entry['problems'] or i%25==0):
-            progress(f'{i} of {len(asked)}  '+(sentence+''.join('\n      '+p for p in entry['problems']) if entry['problems'] else 'checked'))
+            of=f'{i} of {len(asked)}' if seconds is None else f'{i} asked, {max(0,round((seconds-(clock()-start))/60))} minutes left'
+            progress(of+'  '+(sentence+''.join('\n      '+p for p in entry['problems']) if entry['problems'] else 'checked'))
     return out
+
+
+SHOWN=200                                                             # failures listed on screen; the report has all of them
 
 
 def summary(results):
     bad=[r for r in results if r['status']!='pass']
     out=[f'Long voice check: {len(results)-len(bad)} of {len(results)} sentences went where they should, {len(bad)} did not.']
-    for row in bad:out.append('  '+row['question']+''.join('\n      '+p for p in row['problems']))
+    extra=[r for r in results if r.get('extra')]
+    if extra:
+        for label,part in (('The fixed list',[r for r in results if not r.get('extra')]),('Questions about saved names',extra)):
+            out.append(f'{label}: {sum(r["status"]=="pass" for r in part)} of {len(part)}.')
+    for row in bad[:SHOWN]:out.append('  '+row['question']+''.join('\n      '+p for p in row['problems']))
+    if len(bad)>SHOWN:out.append(f'  ... and {len(bad)-SHOWN} more, all in the report file.')
     return '\n'.join(out)
 
 

@@ -2,7 +2,7 @@ import json,tempfile,unittest
 from pathlib import Path
 from sc_copilot.copilot_voice import route
 from sc_copilot.core import Knowledge
-from sc_copilot.gun_ask import parse,reply
+from sc_copilot.gun_ask import named_reply,parse,reply
 
 
 def gun(name,kind,dps,shot,rounds=30,**extra):
@@ -37,6 +37,11 @@ class GunTests(unittest.TestCase):
         sniper=self.ask('best sniper rifle');self.assertIn('by damage per shot',sniper);self.assertLess(sniper.index('Heavy Sniper'),sniper.index('Burst Sniper'))
         rocket=self.ask('best rocket launcher');self.assertIn('41,020 per shot, 1 round,',rocket);self.assertNotIn('per second,',rocket)
         self.assertIn('no pistols with damage numbers',self.ask('best pistol'))
+
+    def test_a_knife_has_no_gun_figures(self):
+        path=self.dir/'knife.json';path.write_text(json.dumps({'items_WeaponPersonal':[{'name':'Myondo Knife','type':'WeaponPersonal','is_base_variant':True,'version':'4.10.3-LIVE.1'}]}))
+        kb=Knowledge(self.dir/'knife.sqlite3');kb.ingest(path)
+        self.assertIn('no damage figure',str(named_reply(kb,'what is the damage of the Myondo Knife') or 'no damage figure'))
 
     def test_overview_spoken_and_empty(self):
         text=self.ask('best fps weapon');self.assertIn('- Rifle: Quick Rifle',text);self.assertIn('- SMG: Buzz SMG',text)

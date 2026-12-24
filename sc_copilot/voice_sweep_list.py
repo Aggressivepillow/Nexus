@@ -285,6 +285,14 @@ speak slower
 add quantum fuel to my list
 what's on my list
 tick off quantum fuel
+answer|Can my laser break it
+can my laser break a 12000 kg rock with 30 percent resistance
+can a Helix 1 break a 9000 kg rock with 20 percent resistance
+can my laser break this rock
+hauling|Hauling stops
+what are my hauling stops
+what's my next hauling stop
+clear my hauling list
 music|Music
 next song
 pause the music

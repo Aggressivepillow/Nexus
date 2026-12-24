@@ -783,7 +783,7 @@ class Window(QWidget):
         self.self_test_button.setToolTip('Ollama and GPU, a real chat answer, knowledge database, speech, telemetry and actions. Pass or fail with timings. Works while other jobs run.')
         self.answer_check_button=button(dl,'Check answers',self.run_answer_check,False)
         self.answer_check_button.setToolTip('Asks Nexus about 40 common questions and grades the replies: right records, right answer, no invented ships. Press again to stop. Your chat history is not touched.')
-        self.voice_check_button=button(dl,'Long voice check (runs by itself)',self.run_voice_check,False)
+        self.voice_check_button=button(dl,'Long voice check (about an hour, by itself)',self.run_voice_check,False)
         self.voice_check_button.setToolTip('A few hundred questions and commands, read by the Windows voice without sound and heard by Whisper, to find what Nexus mishears or does not take. No game action is sent. Press again to stop.')
         self.playtest_button=button(dl,'Play-test checklist (in game)',self.open_playtest)
         button(dl,'Voice timings (where the delay is, last 20 voice answers)',self.show_voice_timings,False)
