@@ -258,9 +258,10 @@ Crew identities and group keys are secret material. Exchange individual public k
 
 ## Performance record
 
-**Diagnostics > Record how the PC performs while I play** is for tuning the AI and voice. Switch it on before you play and off
-afterwards; Nexus saves `Nexus-performance-<date>-<time>.json` to your Desktop (and rewrites it about every five minutes, so a
-crash loses little). Every 30 seconds it notes processor use, free memory, Nexus's own share, each graphics card's load and
+**Diagnostics > Record how the PC performs while I play** is for tuning the AI and voice. It is on by default: it starts
+with Nexus and, only if Star Citizen ran, saves `Nexus-performance-<date>-<time>.json` to your Desktop when you close Nexus
+(rewritten about every five minutes, so a crash loses little). Each session with the game makes its own file; delete old ones
+as you like, or switch it off and it stays off. Every 30 seconds it notes processor use, free memory, Nexus's own share, each graphics card's load and
 video memory, the game's frame rate (with telemetry connected and the game's performance figures on), the AI models Ollama
 holds, your AI settings and the timings of voice answers. No chat, speech, names or file paths are in it, and nothing is sent.
 Temperatures and power draw are not read. Each reading of the graphics cards briefly starts Windows PowerShell.

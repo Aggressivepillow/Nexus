@@ -11,16 +11,16 @@ from .ready_records_qt import game_running
 from .settings_qt import Switch
 
 LABEL='Record how the PC performs while I play (saves a file to your Desktop)'
-NOTE=('Switch it on before you play and off afterwards. Every 30 seconds it notes processor, memory, both graphics cards, the game\'s frame rate, '
+NOTE=('On by default: it starts with Nexus and saves a file only if Star Citizen ran, finished when you close Nexus. Every 30 seconds it notes processor, memory, both graphics cards, the game\'s frame rate, '
       'the AI model, your AI settings and how long voice answers took. No chat, speech, names or file paths. Nothing is sent anywhere.')
 SAVE_EVERY=10        # samples, so about five minutes
 
 
 class Recorder:
-    def __init__(self,owner,data,*,every=perf_record.EVERY,desktop=None,meter=perf_record.Meter,hardware=perf_record.hardware):
+    def __init__(self,owner,data,*,on=False,every=perf_record.EVERY,desktop=None,meter=perf_record.Meter,hardware=perf_record.hardware):
         self.owner=owner;self.data=Path(data);self.desktop=desktop;self.meter_of=meter;self.hardware=hardware
-        self.record=None;self.meter=None;self.path=None;self.thread=None;self.ready=[];self.seen=set();self.unsaved=0
-        self.switch=Switch(LABEL);self.switch.setToolTip(NOTE);self.switch.toggled.connect(self.toggle)
+        self.record=None;self.meter=None;self.path=None;self.thread=None;self.ready=[];self.seen=set();self.unsaved=0;self.waiting=False
+        self.switch=Switch(LABEL);self.switch.setToolTip(NOTE);self.switch.setChecked(on);self.switch.toggled.connect(self.choose)
         self.timer=QTimer(owner);self.timer.setInterval(every*1000);self.timer.timeout.connect(self.tick)
 
     def settings(self):
@@ -36,16 +36,22 @@ class Recorder:
         desktop=self.desktop if self.desktop is not None else QStandardPaths.writableLocation(QStandardPaths.StandardLocation.DesktopLocation)
         return Path(desktop) if desktop and Path(desktop).is_dir() else self.data/'reports'
 
-    def toggle(self,on):
+    def choose(self,on):
+        self.owner.remember_choice('performance_record',on)
         if on:self.start()
         else:self.stop()
 
-    def start(self):
+    def start_saved(self):
+        """At launch, when the switch was left on. Nobody clicked, so nothing is written until the game has been seen running."""
+        if self.switch.isChecked() and not self.owner.closing:self.start(wait_for_game=True)
+
+    def start(self,wait_for_game=False):
         if self.record is not None:return
+        self.waiting=wait_for_game
         self.record=perf_record.Record(self.settings(),self.hardware());self.meter=self.meter_of();self.ready=[];self.unsaved=0
         self.seen={id(t) for t in voice_latency.HISTORY};self.path=self.folder()/perf_record.file_name()
         self.timer.start()
-        self.say('Recording performance. Switch it off when you are done playing and the file is saved.')
+        if not wait_for_game:self.say('Recording performance. Switch it off when you are done playing and the file is saved.')
 
     def say(self,text):
         if not self.owner.closing:self.owner.diagnostics.appendPlainText(text)
@@ -70,11 +76,13 @@ class Recorder:
     def collect(self):
         while self.ready:
             sample,settings=self.ready.pop(0);self.record.add(sample,settings);self.unsaved+=1
+            if sample.get('game_running'):self.waiting=False
         for trace in list(voice_latency.HISTORY):
             if id(trace) not in self.seen:self.seen.add(id(trace));self.record.answer(trace.summary())
         if self.unsaved>=SAVE_EVERY:self.save()
 
     def save(self):
+        if self.waiting:return False
         try:perf_record.write(self.path,self.record.render())
         except OSError as exc:
             self.say(f'The performance record could not be saved ({type(exc).__name__}).');return False

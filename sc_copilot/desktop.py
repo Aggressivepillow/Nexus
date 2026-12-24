@@ -782,7 +782,7 @@ class Window(QWidget):
         self.playtest_button=button(dl,'Play-test checklist (in game)',self.open_playtest)
         button(dl,'Voice timings (where the delay is, last 20 voice answers)',self.show_voice_timings,False)
         from .perf_record_qt import Recorder as PerfRecorder
-        self.performance_record=PerfRecorder(self,DATA);dl.addWidget(self.performance_record.switch)
+        self.performance_record=PerfRecorder(self,DATA,on=settings['performance_record']);dl.addWidget(self.performance_record.switch)
         self.report_bug_button=button(dl,'Report bug (Ctrl+Shift+B)',lambda:self.open_bug_report(),False)
         self.report_bug_button.setToolTip('Save a scrubbed report with recent telemetry and diagnostics. The passphrase is never included.')
         button(dl,'Open live displays in their own window (Ctrl+L)',self.open_live_displays,False)
@@ -5908,7 +5908,7 @@ def main():
     QTimer.singleShot(4000,window.start_copilot_on_launch);window.watch_ollama()
     QTimer.singleShot(2500,window.auto_whisper)
     QTimer.singleShot(3000,window.auto_knowledge)
-    QTimer.singleShot(5000,window.start_telemetry_on_launch);QTimer.singleShot(5500,window.reactions.start);QTimer.singleShot(5500,window.chatter.start);QTimer.singleShot(7000,window.memory_keeper.start);QTimer.singleShot(500,window.start_keys);QTimer.singleShot(1000,window.everyday.start);QTimer.singleShot(1500,window.sound.start);QTimer.singleShot(1200,window.updater.start)
+    QTimer.singleShot(5000,window.start_telemetry_on_launch);QTimer.singleShot(5500,window.reactions.start);QTimer.singleShot(5500,window.chatter.start);QTimer.singleShot(7000,window.memory_keeper.start);QTimer.singleShot(6000,window.performance_record.start_saved);QTimer.singleShot(500,window.start_keys);QTimer.singleShot(1000,window.everyday.start);QTimer.singleShot(1500,window.sound.start);QTimer.singleShot(1200,window.updater.start)
     QTimer.singleShot(2000,window.show_last_night);QTimer.singleShot(2500,window.show_calendar)
     QTimer.singleShot(6000,window.sticks_tick);window.sticks_timer.start()
     code=app.exec();lock.unlock();window.updater.install();return code
