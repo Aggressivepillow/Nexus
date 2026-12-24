@@ -10,6 +10,11 @@ Two line formats, both seen in the owner's logs of 4.10 and 5.0 (August to Decem
   the visor. TITLES holds their wording from the game's own English text file. Seen live: contract accepted, armistice,
   monitored space, jurisdiction, emergency services. The others follow that file and are not confirmed in a log yet.
 - `<Vehicle Destroyed> Vehicle '..' [id] class '..' (owner player [id], driver [id]) destroyed: reason [Combat] ... killer '..' [id]`.
+- `<FatalCollision> Fatal Collision occured for vehicle X .. PlayerPilot: 1 .. Relative Vel: x: .., y: .., z: ..`, the
+  player's own ship hitting something hard (seen in 5.0).
+- `<Debug Hostility Events> [OnHandleHit] Hit FROM a TO ship. Being sent to child name`, a hit on a ship, by attacker. Seen
+  only in one 5.0 session with computer pilots (August to December 2026 logs); it names no weapon.
+No line seen says missile, torpedo or a damage type.
 A game in another language, or a changed wording, simply gives no events.
 """
 import os
@@ -34,6 +39,11 @@ NOTE=re.compile(r'<SHUDEvent_OnNotification> Added notification "(.*?)" \[\d+\] 
 WRECK=re.compile(r"<Vehicle Destroyed> Vehicle '[^']{1,120}' \[(\d+)\] class '([A-Za-z0-9_]{1,100})' \(owner player \[(\d+)\], driver \[(\d+)\]\) "
                  r"destroyed: reason \[(\w{1,40})\].{0,80}? killer '[^']{0,120}' \[(\d+)\]")
 PLAYER=re.compile(r'\bplayerGEID=(\d{4,20})\b')
+HANDLE=re.compile(r'\bnickname="([^"]{1,60})"')
+CRASH=re.compile(r"<FatalCollision> Fatal Collision occure?d for vehicle ([A-Za-z0-9_]{1,100}) \[[^\n]{0,400}?PlayerPilot: 1\b")
+SPEED=re.compile(r"Relative Vel: x: (-?\d{1,7}(?:\.\d+)?), y: (-?\d{1,7}(?:\.\d+)?), z: (-?\d{1,7}(?:\.\d+)?)")
+HIT=re.compile(r"\[OnHandleHit\] Hit FROM ([A-Za-z0-9_.-]{1,100}) TO ([A-Za-z0-9_]{1,100})\. Being sent to child ([A-Za-z0-9_.-]{1,100})")
+NUMBERED=re.compile(r'_\d{6,}$')
 CLEAN=re.compile(r"[^\w .,'()#/&:+-]+")
 BODY=re.compile(r'\b(head|torso|left arm|right arm|left leg|right leg)\b',re.I)
 # The start of the visor message -> kind. What follows it is the name. None: known and deliberately ignored.
@@ -103,6 +113,25 @@ def wreck(line,player):
     return None
 
 
+def collision(line):
+    """The player's own ship hitting something hard, with the speed of impact in meters per second."""
+    m=CRASH.search(line)
+    if m is None:return None
+    v=SPEED.search(line)
+    speed=round(sum(float(n)**2 for n in v.groups())**.5) if v else 0
+    return Event('collision',NUMBERED.sub('',m[1]),amount=speed if speed<100000 else 0)
+
+
+def hit(line,handle):
+    """A hit on the ship the player is in: who kind of attacker, never their name. None for hits on anyone else."""
+    m=HIT.search(line)
+    if m is None or not handle:return None
+    attacker,ship,child=m.groups()
+    if child!=handle or attacker==handle:return None
+    who=('turret' if 'gunner' in attacker.casefold() else 'computer pilot') if attacker.startswith('PU_') else 'another attacker'
+    return Event('ship-hit',NUMBERED.sub('',ship),extra=who)
+
+
 def stamp_of(line):
     m=STAMP.match(line)
     if not m:return None
@@ -115,7 +144,7 @@ class Reader:
     game can rename it at its next launch. Raises nothing: `status` says what is wrong."""
     def __init__(self,path,*,clock=time.time):
         self.path=Path(path);self.clock=clock;self.status='waiting'
-        self.player=None;self.identity=None;self.offset=0;self.partial=b'';self.message=None;self.seen=[]
+        self.player=None;self.handle=None;self.identity=None;self.offset=0;self.partial=b'';self.message=None;self.seen=[]
         self.joined=False
 
     def _join(self,stream,size):
@@ -126,13 +155,15 @@ class Reader:
         self.offset=size
 
     def _who(self,line):
-        if (m:=PLAYER.search(line)) and m[1].strip('0'):self.player=m[1]
+        if (m:=PLAYER.search(line)) and m[1].strip('0'):
+            self.player=m[1]
+            if n:=HANDLE.search(line):self.handle=n[1]
 
     def poll(self):
         try:
             info=self.path.stat();identity=(info.st_dev,info.st_ino)
             if self.identity is not None and (identity!=self.identity or info.st_size<self.offset):
-                self.offset=0;self.partial=b'';self.message=None;self.player=None   # the game started again
+                self.offset=0;self.partial=b'';self.message=None;self.player=None;self.handle=None   # the game started again
             fresh=self.identity is None;self.identity=identity
             if info.st_size==self.offset and not fresh:self.status='reading';return []
             with self.path.open('rb') as stream:
@@ -156,10 +187,11 @@ class Reader:
                 continue
             if 'playerGEID=' in line:self._who(line);continue
             opened=OPEN in line
-            if not opened and '<Vehicle Destroyed>' not in line:continue
+            if not opened and not any(tag in line for tag in ('<Vehicle Destroyed>','<FatalCollision>','[OnHandleHit]')):continue
             when=stamp_of(line)
             if when is None or not -FRESH<=self.clock()-when<=FRESH:continue
-            if not opened:self._add(out,wreck(line,self.player))
+            if not opened:
+                self._add(out,collision(line) if '<FatalCollision>' in line else hit(line,self.handle) if '[OnHandleHit]' in line else wreck(line,self.player))
             elif NOTE.search(line):self._add(out,self._note(line))
             else:self.message=[line]
         return out

@@ -142,6 +142,7 @@ class ReactionFeed:
         self.hurts+=[(e.name,e.extra,e.amount,now) for e in found if e.kind=='injury'];del self.hurts[:-12]
         owner.crew.desk.update(values);owner.money.update(values,now)
         for event in found:
+            owner.black_box.event(event,now)
             owner.money.event(event,now)
             owner.crew.desk.event(event,now)
             if event.kind=='kill':self.kill(event,now)

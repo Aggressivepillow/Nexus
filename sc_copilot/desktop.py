@@ -121,7 +121,9 @@ class Window(QWidget):
         self.bug_recorder=BugRecorder()   # last ~2 min of sanitized telemetry for Report bug; session memory only
         from .session_log import Tracker as SessionTracker
         self.session_tracker=SessionTracker()   # aUEC, contracts and time played per game session; shared across reconnects
-        self.live_state=LiveState(recorder=self.bug_recorder,session=self.session_tracker);self.live_worker=None;self.live_stop=None
+        from .black_box import BlackBox
+        self.black_box=BlackBox()   # recent damage, in memory only; shared across reconnects
+        self.live_state=LiveState(recorder=self.bug_recorder,session=self.session_tracker,black_box=self.black_box);self.live_worker=None;self.live_stop=None
         # Official CIG telemetry: passphrase in memory only, never saved or logged.
         from .game_actions import Gate,load_bindings
         self.telemetry_passphrase=None;self.action_gate=Gate();self.action_catalog=();self.action_worker=None;self.actions_auto_tried=False
@@ -1868,7 +1870,7 @@ class Window(QWidget):
         self.live_state=LiveState(condition_alerts=self.condition_alerts.isChecked(),fuel_alerts=self.fuel_alerts.isChecked(),
                                   engineering_alerts=self.engineering_alerts.isChecked(),survival_alerts=self.survival_alerts.isChecked(),
                                   gameplay_events=self.gameplay_events.isChecked(),combat_alerts=self.combat_alerts.isChecked(),travel_alerts=self.travel_alerts.isChecked(),
-                                  recorder=self.bug_recorder,session=self.session_tracker)
+                                  recorder=self.bug_recorder,session=self.session_tracker,black_box=self.black_box)
         history=History(self.kb) if self.live_record.isChecked() and not self.private_conversation.isChecked() else None
         stop=threading.Event();state=self.live_state;self.telemetry_failure=None;self.actions_auto_tried=False
         def work():
@@ -1946,6 +1948,10 @@ class Window(QWidget):
         status,values,fresh=self.live_state.snapshot()
         connected=self.live_worker is not None and self.live_stop is not None and not self.live_stop.is_set()
         live=(values if connected else {},fresh and connected,status if connected else 'telemetry not connected')
+        from .black_box import asked
+        if asked(text):
+            feed=self.reactions
+            return self.crew.denied('ship') or self.black_box.report(time.monotonic(),live[0] if live[1] else {},feed.ship,log=feed.reading())
         from .body_ask import parse as about_body,reply as body_reply
         if (topic:=about_body(text)) is not None:
             feed=self.reactions

@@ -92,7 +92,7 @@ def sample(path,*,seconds=5):
 
 class LiveState:
     """Thread-safe session-only latest frame, never combines distinct observations."""
-    def __init__(self,*,condition_alerts=False,fuel_alerts=False,engineering_alerts=False,survival_alerts=False,gameplay_events=False,combat_alerts=False,travel_alerts=False,recorder=None,session=None):
+    def __init__(self,*,condition_alerts=False,fuel_alerts=False,engineering_alerts=False,survival_alerts=False,gameplay_events=False,combat_alerts=False,travel_alerts=False,recorder=None,session=None,black_box=None):
         import threading
         from .condition_events import Detector
         self.lock=threading.Lock()
@@ -123,6 +123,7 @@ class LiveState:
         self.sections_value=None   # Latest official vehicle/actor sections for Flight warnings (session only).
         from .bug_report import Recorder
         self.recorder=recorder if recorder is not None else Recorder()   # Recent samples for Report bug (session only).
+        self.black_box=black_box   # black_box.BlackBox shared by the window across reconnects (what just happened).
         self.session=session   # session_log.Tracker shared by the window across reconnects (earnings, contracts, time played).
 
     def update(self,values,now=None,*,events=()):
@@ -136,6 +137,7 @@ class LiveState:
             self.recorder.status(self.status,self.received);self.recorder.sample(self.values,self.received)
             self.trend_tracker.update(self.values,self.received)
             self.debrief.update(self.values,self.received)
+            if self.black_box is not None:self.black_box.frame(self.values,self.received)
             if self.session is not None:self.session.update(self.values,self.received)
             if self.event_tracker is not None:self.event_tracker.update(events,self.received)
             if self.fuel_tracker is not None:self.fuel_tracker.update(self.values,self.received)
