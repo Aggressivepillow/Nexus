@@ -5,6 +5,8 @@ conversations. [`CLAUDE.md`](../CLAUDE.md) holds the rules; this file holds the 
 
 ## Where things stand
 
+- **One button for the game file reader (owner request 2026-12-23, branch claude/reader-button, no version bump).** `game_reader.py`: Knowledge > Update all knowledge: Wiki, my game files and StarStrings. It downloads every Wiki category, asks once where Nexus-RDR.exe is, runs it on the LIVE folder StarStrings uses,
+  loads the file and reinstalls StarStrings when Nexus installed it before. The reader now leaves the reason for a failure in `nexus-stats.error.txt`. Tested with a stand-in program only: not run from Nexus on Windows.
 - **0.9.32** has PR #150 (wide-screen layout, less small print). Not seen on the owner's screen.
 - **Wide-screen layout (owner request 2026-12-23, branch claude/wide-screen-layout, PR #150, in 0.9.32).** The owner keeps Nexus on an upper 3440 x 1440 monitor and found it scrunched and cluttered, and asked for the "unofficial fan project" and "audio is not saved" wording to go.
   On a wide window (`window_placement.is_wide`) `Window.arrange` puts the chat beside the live displays, the Diagnostics and Knowledge buttons beside their results and the window buttons on the banner line; narrower windows look as before. CIG's Fankit and Fandom FAQ asks for its

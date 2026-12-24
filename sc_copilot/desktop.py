@@ -862,6 +862,7 @@ class Window(QWidget):
         kl.addWidget(heading('Patch and data quality'))
         button(kl,'Discover Wiki default patch (internet)',self.discover_patch)
         button(kl,'Check Wiki category compatibility (internet)',self.check_wiki_provider)
+        button(kl,'Update all knowledge: Wiki, my game files and StarStrings (internet)',self.read_game_stats)
         button(kl,'Load ship and part stats from a file',self.load_stats_file)
         button(kl,'Review verified local source reconciliation',self.propose_local_source)
         button(kl,'Review verified local lore archive',self.propose_local_archive)
@@ -3200,6 +3201,17 @@ class Window(QWidget):
         from .stats_file import load
         path,_=QFileDialog.getOpenFileName(self,'Choose the stats file','','Stats file (*.json)')
         if path:self.run_job(lambda:load(self.kb,path),self.diagnostics.setPlainText)
+    def read_game_stats(self):
+        from .game_reader import refresh,remember,saved
+        program=saved(DATA)
+        if not program:
+            program,_=QFileDialog.getOpenFileName(self,'Where is Nexus-RDR.exe?','','Game file reader (Nexus-RDR*.exe)')
+            if not program:return
+            try:remember(DATA,program)
+            except (OSError,ValueError) as exc:self.diagnostics.setPlainText(str(exc) if isinstance(exc,ValueError) else f'Not saved ({type(exc).__name__}).');return
+        if self.run_job(lambda report:refresh(self.kb,DATA,program,extras=self.starstrings.extras,progress=report),self.diagnostics.setPlainText,
+                        progress=lambda line:self.diagnostics.appendPlainText(str(line)[:300])):
+            self.diagnostics.setPlainText('Updating all knowledge. This takes several minutes.')
     def propose_local_source(self):
         from .local_acquisition import propose
         source,_=QFileDialog.getOpenFileName(self,'Trusted category records source','','JSON (*.json)')
