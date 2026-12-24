@@ -19,6 +19,7 @@ TELL=re.compile(r"^(?:tell (?:me|us) (?:about|the|more|what|which|where|when|why
 # Said without a question word: "best solo mining ship", "compare the Gladius and the Arrow", "I'm new, what should I buy?"
 PICK=re.compile(r"^(?:the )?(?:best|fastest|slowest|smallest|toughest|safest|longest|heaviest|cheapest|biggest|largest|strongest|nearest|closest) (?!of (?:luck|all|both|the)\b|part\b|friend|day\b|bet\b|thing\b|regards|wishes|case\b|way\b|man\b|i\b|we\b|if\b)[\w'-]+(?: [\w'-]+)*$"
                 r"|^(?:a )?good (?:solo |cheap )?(?:starter|starting|beginner|first|cargo|mining|salvage|medical|solo|hauling|exploration) (?:ship|fighter|hauler|miner)\b"
+                r"|^(?:(?:all (?:the )?|full )?(?:stats|specs) (?:for|on|of)|(?:the )?(?:pitch|yaw|roll) rate (?:of|for)) [\w'-]+"
                 r"|^[\w' -]{3,40} (?:vs\.?|versus) [\w' -]{3,40}$|^list (?:all |the |every )?[\w'-]+"
                 r"|^(?:compare|recommend|suggest) (?:me )?(?:(?:the|a|an|some|my) )?[\w'-]+")
 NEWCOMER=re.compile(r"^(?:i'?m|i am|we'?re) (?:new|a beginner|just starting|starting out|a new player)[\w ]*[,.]? (?=(?:what|which|where|how|should|can)\b)")

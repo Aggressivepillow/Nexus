@@ -477,6 +477,10 @@ with `GGML_VK_VISIBLE_DEVICES`. Settings > Hardware has the "AI on its own GPU" 
     `place_ask.py`, `ship_ask.py`, `armor_ask.py`, `gun_ask.named_reply`, `part_pick.price_reply`; 11 how-to notes (`field_notes`).
     The mining lists name planets and moons only, and come from 4.10.3: recheck them and the notes once 5.0 records are out (Nyx I opened in 5.0). M80 has a bed only by its record.
     The org texts carry a read date and need a recheck when in-ship org tools arrive (planned for release 1.0).
+    **Long voice check (owner request 2026-12-24, branch claude/long-check).** Diagnostics > Long voice check: `voice_sweep.py`, sentences in
+    `voice_sweep_list.py`, all 236 right as written on the 4.10.3 records. Fixed what it found: "put the gear down/up" was not a command,
+    "what happens to my gear when I die" was answered as a gear reading, "all stats for ..." and "pitch rate of ..." were dropped by always-on
+    listening, and a few ship, shop and hospital wordings went to the model. The voice half needs Windows: no result from the owner's PC yet.
 
 - Check new Operations search, seat event summary and larger text on the upper monitor in 0.9.2.
 

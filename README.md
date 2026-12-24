@@ -183,6 +183,8 @@ for conversation (no paid AI API), and deterministic offline advisors that work 
   checks, without the AI model, that typed and spoken wordings reach the right records and that those hold the answer. Then
   your own Ollama model answers about 30 of them and each reply is graded: right answer, answer first, in-universe, no ship
   that was not in its records. A pass covers these questions only. Your chat history is not read or changed.
+- **Long voice check:** Diagnostics > Long voice check has the Windows voice read about 240 questions and commands to
+  Whisper without sound and follows each to the part of Nexus that takes it. It runs by itself and sends nothing to the game.
 - **StarStrings installer:** Diagnostics > Install / update StarStrings fetches MrKraken's community
   [StarStrings](https://github.com/MrKraken/StarStrings) text pack from GitHub, backs up your `global.ini` and
   `user.cfg`, installs it into the LIVE folder and adds `g_language = english`. Unless you switch it off, Nexus also adds
