@@ -19,7 +19,7 @@ class HeldTests(unittest.TestCase):
         self.assertEqual(held.due(104.1+QUIET,False),'say');self.assertEqual(held.due(101+STALE,False),'drop')
 
 
-@unittest.skipUnless(importlib.util.find_spec('PySide6') and importlib.util.find_spec('numpy'),'Qt or numpy not installed')
+@unittest.skipUnless(importlib.util.find_spec('PySide6') and importlib.util.find_spec('numpy'),'n/a on this platform: voice dependencies (numpy) are installed and tested on Windows CI')
 class ResumeDesktopTests(unittest.TestCase):
     def setUp(self):
         os.environ.setdefault('QT_QPA_PLATFORM','offscreen')
