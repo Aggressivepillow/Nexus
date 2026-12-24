@@ -1,6 +1,7 @@
 """Load a stats file from the owner's separate add-on into the saved records.
 
-The file ({'format': 'nexus-game-stats-v1', 'version', 'items', 'ships'}) holds figures for one game version, in the shape
+The file ({'format': 'nexus-game-stats-v1', 'version', 'items', 'ships', and from newer readers 'gear' for what a
+player carries or wears}) holds figures for one game version, in the shape
 of the Wiki records. Nexus never opens the game's files itself. Each row becomes a new record for that version beside the
 Wiki's older one, which is kept:
 - names, shops, ports, sizes and texts come from the newest Wiki record with the same UUID; a row without one is skipped;
@@ -26,6 +27,7 @@ from .ship_pick import patch
 
 LIMIT = 32 * 1024 * 1024
 MAX_ROWS = 5000
+MAX_GEAR = 12000   # FPS weapons, attachments, armor and clothing have many colour variants
 VERSION = re.compile(r'\d+\.\d+\.\d+-[A-Z]{2,8}\.\d{1,12}')
 TYPE = re.compile(r'[A-Za-z0-9_]{1,80}')
 # Figures no row of the file can confirm. They are dropped instead of being passed on under the new version.
@@ -192,13 +194,13 @@ def read(path):
     version, rows = data.get('version'), []
     if not isinstance(version, str) or not VERSION.fullmatch(version):
         raise ValueError('The stats file has no usable game version.')
-    for key in ('items', 'ships'):
-        part = data.get(key)
-        if not isinstance(part, list) or len(part) > MAX_ROWS:
+    for key, most in (('items', MAX_ROWS), ('ships', MAX_ROWS), ('gear', MAX_GEAR)):
+        part = data.get(key, [] if key == 'gear' else None)
+        if not isinstance(part, list) or len(part) > most:
             raise ValueError('The stats file is damaged.')
         for row in part:
             if not isinstance(row, dict) or not isinstance(row.get('uuid'), str) or row.get('version') != version \
-                    or (key == 'items' and not TYPE.fullmatch(str(row.get('type')))):
+                    or (key != 'ships' and not TYPE.fullmatch(str(row.get('type')))):
                 raise ValueError('The stats file is damaged.')
             rows.append((key == 'ships', row))
     return version, rows

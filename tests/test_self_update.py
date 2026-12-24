@@ -162,6 +162,10 @@ class WindowTests(unittest.TestCase):
     def find(self,offer=OFFER,asked=False):
         with patch.object(su,'check',lambda:(offer,'result')):self.assertTrue(self.u.check(asked));self.finish()
 
+    def test_the_controls_have_their_own_settings_page(self):
+        pages=self.w.settings_sections;page=pages.widget(pages.titles.index('Updates'))
+        for control in (self.u.auto,self.u.look,self.w.everyday.news):self.assertTrue(page.isAncestorOf(control))
+
     def test_it_is_on_and_can_be_turned_off(self):
         self.assertTrue(self.u.auto.isChecked());self.u.auto.setChecked(False);self.assertEqual(self.w.release_settings.value('enabled'),'no')
         with patch.object(self.u,'check',side_effect=AssertionError('no check')):self.u.tick()

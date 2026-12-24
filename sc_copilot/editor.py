@@ -8,7 +8,7 @@ from .planning import ports
 
 def names(kb):
     with kb.connect() as db:
-        ships = [n for n, in db.execute("SELECT name FROM records WHERE category='ships' GROUP BY name COLLATE NOCASE HAVING count(*)=1 ORDER BY name COLLATE NOCASE")]
+        ships = [n for n, c in db.execute("SELECT name, count(*) - sum(instr(body,'\"stats_file\"')>0) FROM records WHERE category='ships' GROUP BY name COLLATE NOCASE ORDER BY name COLLATE NOCASE") if c<=1]
         tables(db)
         builds = [n for n, in db.execute('SELECT name FROM custom_builds ORDER BY name')]
     return ships, builds

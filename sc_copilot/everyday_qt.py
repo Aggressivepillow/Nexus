@@ -71,7 +71,9 @@ class Everyday:
     def display(self,form,heading):
         form.addRow(heading('Privacy on screen'));self.hide=self.switch('hide_private','Hide my callsign, home, folders and ChatGPT account on screen');self.hide.toggled.connect(self.cover);form.addRow(self.hide)
         note=QLabel('For streaming. It covers the chat, the results box and the settings fields. Nexus can still say your callsign out loud, and the game shows what it shows.');note.setWordWrap(True);form.addRow(note)
-        form.addRow(heading('Updates'));self.news=self.switch('whats_new','Tell me what is new after an update');form.addRow(self.news)
+
+    def updates(self,form,heading):
+        form.addRow(heading("What's new"));self.news=self.switch('whats_new','Tell me what is new after an update');form.addRow(self.news)
         show=QPushButton("Show what's new");show.clicked.connect(lambda:self.tell(whats_new.news('')));form.addRow(show)
 
     # Listening ----------------------------------------------------------------------------------------------------------
