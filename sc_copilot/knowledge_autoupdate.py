@@ -1,10 +1,12 @@
 """Launch-time knowledge download and refresh (owner request 2026-12-20).
 
 When the Diagnostics option is on (the default), Nexus checks its knowledge base each time it opens and fetches only
-the parts that can have changed (owner request 2026-12-20: "update new info only so it's quicker"):
+the parts that can have changed (owner request 2026-12-20: "update new info only so it's quicker"; 2026-12-23: nothing
+saved is downloaded again only because time passed):
 - core categories (ships, locations, missions) empty: the full acquisition (bootstrap_knowledge.acquire);
-- game data (ships, locations, missions, item groups): when the Star Citizen Wiki reports a new game version, or the
-  last game-data update is older than GAME_STALE;
+- game data (ships, locations, missions, item groups): only when the Star Citizen Wiki reports a new game version
+  (corrections the Wiki makes within a version wait for the next one, or for the manual refresh);
+- a game-data category that failed last time: again at the next launch;
 - lore archive (creatures/NPCs, Galactapedia): when the last archive update is older than ARCHIVE_STALE (it does not
   follow game versions);
 - crafting blueprints (game data, owner request 2026-12-20) and the item types outside the Wiki's item groups (salvage
@@ -26,7 +28,6 @@ from .bootstrap_knowledge import TARGETS, ARCHIVE_TARGETS, BLUEPRINT_TARGETS, to
 from .wiki_refresh import UNGROUPED_ITEMS
 
 DAY = 24 * 3600
-GAME_STALE = 7 * DAY
 ARCHIVE_STALE = 7 * DAY
 CORE = ('ships', 'locations', 'missions')
 GAME = tuple(t for t in TARGETS if t not in ARCHIVE_TARGETS)
@@ -63,20 +64,22 @@ def _old(last, now, limit):
     return not 0 < last <= now or now - last >= limit
 
 
-def plan(missing, version, now, *, last=0, last_version='', archive_last=0, extra=()):
+def plan(missing, version, now, *, last_version='', archive_last=0, extra=(), failed=()):
     """(targets, reason): which acquisition targets are due now; ((), '') when the local knowledge is current.
-    extra: targets with no local rows (missing_extra) that run even when the rest of the game data is current."""
+    extra: targets with no local rows (missing_extra) that run even when the rest of the game data is current.
+    failed: game-data targets that failed last time."""
     if missing:
         return TARGETS, 'missing ' + ', '.join(missing)
     parts, reasons = [], []
     if version and version != last_version:
         parts.append(GAME); reasons.append(f'Wiki game version {version}' + (f', was {last_version}' if last_version else ''))
-    elif _old(last, now, GAME_STALE):
-        parts.append(GAME); reasons.append('game data over 7 days old')
     else:
         absent = tuple(t for t in extra if t in GAME)
         if absent:
             parts.append(absent); reasons.append(' and '.join(name for name, group in (('blueprints', BLUEPRINT_TARGETS), ('some item types', UNGROUPED_ITEMS), ('ship turret and tool-arm details', ('ships',))) if set(group) & set(absent)) + ' missing')
+        retry = tuple(t for t in failed if t in GAME and t not in absent)
+        if retry:
+            parts.append(retry); reasons.append(f'{len(retry)} categories that failed last time')
     if _old(archive_last, now, ARCHIVE_STALE):
         parts.append(ARCHIVE); reasons.append('lore over 7 days old')
     chosen = {t for part in parts for t in part}
@@ -97,7 +100,7 @@ def completed(report):
     return tuple(int(n) for n in match.groups()) if match else None
 
 
-def run(kb, *, last=0, last_version='', archive_last=0, now=None, cancel=None, progress=None, discover=None,
+def run(kb, *, last_version='', archive_last=0, failed=(), have=None, now=None, cancel=None, progress=None, discover=None,
         acquire=None):
     """Run the launch check. Returns dict(state, version, report, game, archive).
 
@@ -120,7 +123,9 @@ def run(kb, *, last=0, last_version='', archive_last=0, now=None, cancel=None, p
         return dict(state='failed', version='', game=False, archive=False, blueprints=False, report=(
             f'Knowledge update skipped: could not reach the Star Citizen Wiki ({type(exc).__name__}). '
             'Existing knowledge kept; Nexus tries again next launch.'))
-    targets, reason = plan(missing, version, now, last=last, last_version=last_version, archive_last=archive_last, extra=extra)
+    targets, reason = plan(missing, version, now, last_version=last_version, archive_last=archive_last, extra=extra, failed=failed)
+    if not missing:   # what the automatic sync already saved for this game version isn't fetched again
+        targets = tuple(t for t in targets if (have or {}).get(t) != version or t in extra)
     if not targets:
         report(f'Knowledge base is current (Wiki game version {version}).' + total_note(1, 1))
         return dict(state='current', version=version, game=False, archive=False, blueprints=False,
@@ -136,7 +141,16 @@ def run(kb, *, last=0, last_version='', archive_last=0, now=None, cancel=None, p
         state = 'partial'
     else:
         state = 'updated'
-    return dict(state=state, version=version, report=f'Knowledge update ({reason}):\n' + text, **scope(targets))
+    done = succeeded(text, targets)
+    return dict(state=state, version=version, report=f'Knowledge update ({reason}):\n' + text,
+                done=done, failed=tuple(t for t in targets if t not in done), **scope(targets))
+
+
+def succeeded(report, targets):
+    """The targets an acquisition report names as finished; a failed, deferred or not attempted one isn't."""
+    lines = (report or '').splitlines()
+    return tuple(t for t in targets if any(
+        line.startswith(f'{t}: ') and not line.startswith((f'{t}: failed (', f'{t}: provider rate limit')) for line in lines))
 
 
 def _parts(result):
@@ -176,4 +190,9 @@ def records(result, now):
         saved.update(launch_last=int(now), launch_version=str(result.get('version', ''))[:80])
     if result.get('archive'):
         saved['launch_archive_last'] = int(now)
+    if 'done' in result:
+        saved['launch_failed'] = ','.join(t for t in result['failed'] if t in GAME)
+        for target in result['done']:
+            if target in GAME:   # the automatic sync then leaves it alone for this game version
+                saved.update({'success/' + target: int(now), 'success_scope/' + target: result['version']})
     return saved

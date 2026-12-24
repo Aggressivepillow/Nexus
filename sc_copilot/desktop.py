@@ -1136,11 +1136,12 @@ class Window(QWidget):
         observed=['']
         detail_offset=self.sync_number('detail_offset/'+target)
         detail_probe=self.knowledge_sync_settings.value('detail_probe/'+target,'no')=='yes'
+        saved_for=str(self.knowledge_sync_settings.value('success_scope/'+target,'') or '')[:80]
         self.diagnostics.appendPlainText(f'Automatic knowledge sync: acquiring {target} ({cursor+1}/{len(TARGETS)}, sync cycle {round(100*cursor/len(TARGETS))}% complete). Existing data remains available after validation.')
         if self.knowledge_worker is None:self.show_knowledge_progress(100*cursor/len(TARGETS),f'Automatic knowledge sync, checking {target}')
         def work():
             def perform():
-                report,result_cursor[0]=step(self.kb,target,market_cursor,detail_offset=detail_offset,detail_probe=detail_probe,version_observed=lambda version:observed.__setitem__(0,version))
+                report,result_cursor[0]=step(self.kb,target,market_cursor,detail_offset=detail_offset,detail_probe=detail_probe,version_observed=lambda version:observed.__setitem__(0,version),saved_for=saved_for)
                 return report
             return coordinated(self.kb,perform)
         def finished(report):
@@ -1200,11 +1201,12 @@ class Window(QWidget):
         import threading
         from . import knowledge_autoupdate
         from .refresh_coordination import coordinated
-        last=self.sync_number('launch_last');archive_last=self.sync_number('launch_archive_last');last_version=str(self.knowledge_sync_settings.value('launch_version','') or '')[:80]
+        failed=tuple(str(self.knowledge_sync_settings.value('launch_failed','') or '')[:2000].split(','));archive_last=self.sync_number('launch_archive_last');last_version=str(self.knowledge_sync_settings.value('launch_version','') or '')[:80]
+        have={t:str(self.knowledge_sync_settings.value('success_scope/'+t,'') or '')[:80] for t in knowledge_autoupdate.GAME}
         self.knowledge_cancel=cancel=threading.Event();result={}
         def work(report):
             def perform():
-                result.update(knowledge_autoupdate.run(self.kb,last=last,last_version=last_version,archive_last=archive_last,cancel=cancel,progress=report))
+                result.update(knowledge_autoupdate.run(self.kb,failed=failed,have=have,last_version=last_version,archive_last=archive_last,cancel=cancel,progress=report))
                 return result['report']
             return coordinated(self.kb,perform)
         worker=Worker(work,reports_progress=True)
@@ -3241,6 +3243,14 @@ class Window(QWidget):
             self.diagnostics.setPlainText('Cancel queued knowledge updates before full replacement.');return True
         return False
 
+    def knowledge_replaced(self,report):
+        """A whole other knowledge base was loaded: what was noted as saved no longer describes it."""
+        self.diagnostics.setPlainText(report)
+        if str(report).startswith(('Operation failed:','Snapshot import failed')):return
+        for key in self.knowledge_sync_settings.allKeys():
+            if key=='launch_version' or key.startswith('success_scope/'):self.knowledge_sync_settings.remove(key)
+        self.knowledge_sync_settings.sync()
+
     def download_knowledge(self):
         from .acquisition import download_snapshot
         url,ok=QInputDialog.getText(self,'Snapshot source','Trusted HTTPS .zip or .json URL (no credentials):')
@@ -3249,7 +3259,7 @@ class Window(QWidget):
         if not ok:return
         if QMessageBox.question(self,'Download and replace knowledge?','This makes an internet request, verifies the snapshot and creates a complete private recovery backup before replacing knowledge and rollback history. Continue?',QMessageBox.StandardButton.Yes|QMessageBox.StandardButton.No,QMessageBox.StandardButton.No)!=QMessageBox.StandardButton.Yes:return
         if self.full_import_blocked():return
-        self.run_job(lambda:download_snapshot(self.kb,url.strip(),digest.strip(),recoverable=True),self.diagnostics.setPlainText)
+        self.run_job(lambda:download_snapshot(self.kb,url.strip(),digest.strip(),recoverable=True),self.knowledge_replaced)
     def inference_preferences(self):
         return {**{key:str(field.currentData()) for key,field in self.inference_fields.items()},
                 'temperature_percent':str(self.temperature.value())}
@@ -5109,7 +5119,7 @@ class Window(QWidget):
         def work():
             try:return replace(self.kb,path,digest.strip())
             except (ValueError,OSError) as exc:return 'Snapshot import failed: '+str(exc)[:500]
-        self.run_job(work,self.diagnostics.setPlainText)
+        self.run_job(work,self.knowledge_replaced)
 
     def check_health(self):
         def work():
