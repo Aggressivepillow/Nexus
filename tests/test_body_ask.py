@@ -28,7 +28,7 @@ class BodyAskTest(unittest.TestCase):
 
     def test_injuries_come_from_the_log_only(self):
         said=reply('injury',FOOT,True,[('left arm','minor',3,0.0),('left arm','moderate',2,60.0)],180.0)
-        self.assertIn('Moderate injury to your left arm, reported 2 minutes ago',said);self.assertNotIn('Minor',said)
+        self.assertIn('Your left arm has a moderate injury, reported 2 minutes ago',said);self.assertNotIn('minor',said)
         self.assertIn('tier 2 medical bed or better',said);self.assertIn("won't fix",said)
         self.assertIn("hasn't reported an injury",reply('injury',FOOT,True))
         self.assertIn("isn't being read",reply('injury',FOOT,True,log=False))

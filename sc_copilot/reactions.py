@@ -88,10 +88,10 @@ def number(value,low=-math.inf,high=math.inf):
 
 
 def injury(event):
-    """'Severe injury to your left arm. You need a tier 1 medical bed.'"""
-    where=f' to your {event.name}' if event.name else ''
+    """'Your left arm has a severe injury. You need a tier 1 medical bed.'"""
+    start=f'Your {event.name} has a {event.extra} injury.' if event.name else f'{event.extra.capitalize()} injury.'
     need=f' You need a tier {event.amount} medical bed'+(' or better.' if event.amount>1 else '.') if event.amount else ' Find a medical bed.'
-    return f'{event.extra.capitalize()} injury{where}.{need} A medpen keeps your health up but won\'t fix it.'
+    return f'{start}{need} A medpen keeps your health up but won\'t fix it.'
 
 
 class Reactor:
