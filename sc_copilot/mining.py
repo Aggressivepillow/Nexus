@@ -33,11 +33,13 @@ def empty():
 
 
 def load(file=None):
-    """Read the register; any damaged or oversized file is treated as empty rather than trusted."""
+    """Read the register; any damaged or oversized file is treated as empty rather than trusted. ValueError when another program
+    holds the file: every change saves the whole register, which would then replace it with almost nothing."""
     file=Path(file or path())
     try:
         with file.open('rb') as stream:raw=stream.read(MAX_BYTES+1)
-    except OSError:return empty()
+    except FileNotFoundError:return empty()
+    except OSError:raise ValueError('Your refinery register is in use by another program. Try again in a moment.') from None
     if len(raw)>MAX_BYTES:return empty()
     try:
         from .core import strict_small_json

@@ -36,19 +36,21 @@ class Reputation:
     def __init__(self,path=None,*,today=None):
         self.path=Path(path) if path is not None else None
         self.today=today or (lambda:datetime.date.today().isoformat())
-        self.private=False
+        self.private=False;self.unread=False      # unread: the saved file was locked, so entries are not all there is
         self.entries={}   # key -> {'org': str, 'rank': str, 'since': 'YYYY-MM-DD', 'done': int}
         self.load()
 
     def load(self):
-        self.entries={}
+        self.entries={};self.unread=False
         if self.path is None:return
         try:
             with self.path.open('rb') as stream:raw=stream.read(MAX_BYTES+1)
             if len(raw)>MAX_BYTES:return
             from .core import strict_small_json
             data=strict_small_json(raw.decode('utf-8'))
-        except (OSError,ValueError,RecursionError,UnicodeDecodeError):return
+        except FileNotFoundError:return
+        except OSError:self.unread=True;return
+        except (ValueError,RecursionError):return
         items=data.get('orgs') if isinstance(data,dict) else None
         if not isinstance(items,list):return
         for item in items[:MAX_ORGS]:
@@ -59,6 +61,10 @@ class Reputation:
 
     def save(self):
         if self.path is None or self.private:return False
+        if self.unread:
+            new=self.entries;self.load()
+            unread=self.unread;self.entries={**self.entries,**new}
+            if unread:return False      # kept in memory; the next save tries again
         try:
             from .safe_store import write
             write(self.path,json.dumps({'orgs':list(self.entries.values())},indent=1),limit=MAX_BYTES)
@@ -92,7 +98,7 @@ class Reputation:
         return entry
 
     def forget(self):
-        self.entries={}
+        self.entries={};self.unread=False
         if self.path is not None:
             try:self.path.unlink()
             except FileNotFoundError:pass
