@@ -58,6 +58,7 @@ LINES={
     'spent':(CASUAL,'That was {amount} aUEC.',('Money well spent, I hope.','Your wallet felt that one.')),
     'hungry':(NOTABLE,'You need to eat something soon.',()),
     'thirsty':(NOTABLE,'You need to drink something soon.',()),
+    'hurt':(URGENT,'Your health is at {amount} percent. Use a medpen if you have one.',()),
 }
 REMARKABLE=frozenset(k for k,(_,_,extra) in LINES.items() if extra)
 FIELD={'{name}':'name','{amount}':'amount'}
@@ -90,7 +91,7 @@ def injury(event):
     """'Severe injury to your left arm. You need a tier 1 medical bed.'"""
     where=f' to your {event.name}' if event.name else ''
     need=f' You need a tier {event.amount} medical bed'+(' or better.' if event.amount>1 else '.') if event.amount else ' Find a medical bed.'
-    return f'{event.extra.capitalize()} injury{where}.{need}'
+    return f'{event.extra.capitalize()} injury{where}.{need} A medpen keeps your health up but won\'t fix it.'
 
 
 class Reactor:
@@ -103,7 +104,7 @@ class Reactor:
     def reset(self):
         """A new telemetry connection: the first frame is only a starting point."""
         self.received=None;self.crime=None;self.armistice=None;self.balance=None;self.moved=None;self.base=None
-        self.jumping=None;self.jump_left=None;self.low={'hungry':False,'thirsty':False}
+        self.jumping=None;self.jump_left=None;self.low={'hungry':False,'thirsty':False,'hurt':False}
 
     # What happened ----------------------------------------------------------------------------------------------
     def add(self,kind,now,name='',amount=0,fact=None):
@@ -179,6 +180,11 @@ class Reactor:
             self.jumping=None;self.jump_left=None
 
     def _body(self,values,now):
+        health,top=values.get('actor_health_current'),values.get('actor_health_max')
+        if number(health,0) and number(top,0.001):
+            percent=100*health/top
+            if percent>=75:self.low['hurt']=False
+            elif 0<percent<50 and not self.low['hurt']:self.low['hurt']=True;self.add('hurt',now,amount=round(percent))
         for kind,gauge in (('hungry','hunger'),('thirsty','thirst')):
             level,top=values.get(f'actor_{gauge}_current'),values.get(f'actor_{gauge}_max')
             if not number(level,0) or not number(top,0.001):continue

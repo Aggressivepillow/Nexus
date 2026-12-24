@@ -244,6 +244,8 @@ class Fits:
     def __init__(self,path):self.path=path;self.data=self.load()
 
     def load(self):
+        from .safe_store import locked
+        self.unread=locked(self.path)
         try:
             if os.path.getsize(self.path)>MAX_BYTES:return {}
             with open(self.path,encoding='utf-8') as f:raw=json.load(f)
@@ -254,6 +256,10 @@ class Fits:
 
     def set(self,ship_class,fit):
         if not isinstance(ship_class,str) or not re.fullmatch(r'[A-Za-z0-9_./-]{1,100}',ship_class):raise ValueError('Unknown ship class.')
+        if self.unread:
+            disk=self.load()
+            if self.unread:raise OSError('The saved fits are in use by another program.')
+            self.data={**disk,**self.data}
         data=dict(self.data);fit=clean({ship_class:fit}).get(ship_class)
         if fit:data[ship_class]=fit
         else:data.pop(ship_class,None)

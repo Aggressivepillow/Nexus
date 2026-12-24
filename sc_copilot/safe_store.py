@@ -41,6 +41,16 @@ def read(path,*,limit=LIMIT):
     return data if isinstance(data,dict) else {}
 
 
+def locked(path):
+    """True when the file is there but can't be opened just now (another program holds it). What is in memory is then not what
+    is on disk, so it must not be saved over it."""
+    try:
+        with Path(path).open('rb') as stream:stream.read(1)
+    except FileNotFoundError:return False
+    except OSError:return True
+    return False
+
+
 def set_aside(path):
     """Rename a damaged file next to itself and return the new path."""
     path=Path(path);stamp=time.strftime('%Y%m%d-%H%M%S');target=path.with_name(f'{path.name}.damaged-{stamp}');n=1

@@ -1,7 +1,7 @@
 """Section labels and a pinned navigator for the Operations page."""
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QWidget,QLabel,QLineEdit,QScrollArea,QHBoxLayout,QVBoxLayout,QAbstractButton
-from .settings_qt import Card
+from PySide6.QtWidgets import QWidget,QLabel,QLineEdit,QScrollArea,QHBoxLayout,QAbstractButton
+from .settings_qt import card_page
 from .wheel_guard import PageComboBox
 
 
@@ -32,22 +32,20 @@ class Operations(QScrollArea):
         row.addWidget(self.category)
         row.addWidget(self.search,1)
         page=QWidget()
-        self.content=QVBoxLayout(page)
-        self.content.setSpacing(16);self.content.setContentsMargins(4,8,14,14)
+        self.content=card_page(page)
         self.setWidget(page)
         self.groups=[]
 
     def section(self,title):
         self.category.addItem(title)
-        card=Card(heading(title));self.content.addWidget(card);self.groups.append((title,card))
+        self.content.addRow(heading(title));self.groups.append((title,self.content.cards[-1]))
 
     def addWidget(self,widget):
         self.groups[-1][1].add(widget)
 
     def finish(self):
         self.empty=QLabel('No matching section. Try a shorter search.')
-        self.content.addWidget(self.empty)
-        self.content.addStretch()
+        self.content.column.insertWidget(0,self.empty)
         self.search.textChanged.connect(self.filter_sections)
         self.category.currentIndexChanged.connect(self.filter_sections)
         self.filter_sections()
@@ -67,10 +65,12 @@ class Operations(QScrollArea):
             panel.setVisible(visible)
             found|=visible
         self.empty.setVisible(not found)
-        self.verticalScrollBar().setValue(0)
+        self.content.arrange();self.verticalScrollBar().setValue(0)
 
     def resizeEvent(self,event):
         super().resizeEvent(event)
         height=self.bar.sizeHint().height()
         if self.viewportMargins().top()!=height:self.setViewportMargins(0,height,0,0)
         self.bar.setGeometry(1,1,self.width()-2,height)
+        side=max(10,(self.width()-self.content.maximumWidth())//2)   # the search row lines up with the cards
+        self.bar.layout().setContentsMargins(side,6,side,6)

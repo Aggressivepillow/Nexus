@@ -4,6 +4,7 @@ import time
 from contextlib import contextmanager
 import threading
 import sqlite3
+from collections import deque
 from PySide6.QtCore import QRect,QObject, QThread, Signal, Slot, QTimer, QProcess, Qt, QSettings, QUrl
 from PySide6.QtGui import QShortcut, QKeySequence, QTextCursor, QDesktopServices
 from PySide6.QtWidgets import (QApplication,QWidget,QVBoxLayout,QHBoxLayout,QBoxLayout,QGridLayout,QPlainTextEdit,QLineEdit,QPushButton,QLabel,QFileDialog,QInputDialog,QTabWidget,QComboBox,QSpinBox,QFormLayout,QSystemTrayIcon,QMenu,QMessageBox,QScrollArea,QTableWidget,QTableWidgetItem,QHeaderView,QSplitter,QSizePolicy,QProgressBar,QGroupBox)
@@ -139,6 +140,7 @@ class Window(QWidget):
         from .terrain_watch import TerrainWatch
         from .combat_watch import Speaker
         self.terrain_watch=TerrainWatch();self.combat_speaker=Speaker()
+        self.advice=deque(maxlen=4)      # what the Command deck just warned or advised, so the AI knows it too (with_advice)
         from .combat_coach import Coach
         self.coach=Coach()
         self.terrain_timer=QTimer(self);self.terrain_timer.setInterval(250);self.terrain_timer.timeout.connect(self.terrain_tick);self.terrain_timer.timeout.connect(self.scene_tick)
@@ -1006,10 +1008,9 @@ class Window(QWidget):
         self.voice_learning=Switch('Offer learning from manually edited voice transcripts (never auto-submit)');tl.addWidget(self.voice_learning)
         button(tl,'Review latest training correction candidate',self.review_training_candidate)
         self.voice_profile_status=QLabel('Unsaved session profile. No correction rules.');self.voice_profile_status.setWordWrap(True);tl.addWidget(self.voice_profile_status)
-        profile_row=QHBoxLayout();tl.addLayout(profile_row)
-        button(profile_row,'Save voice profile',self.save_voice_profile)
-        button(profile_row,'Load voice profile',self.load_voice_profile)
-        button(profile_row,'Delete voice profile',self.delete_voice_profile)
+        button(tl,'Save voice profile',self.save_voice_profile)
+        button(tl,'Load voice profile',self.load_voice_profile)
+        button(tl,'Delete voice profile',self.delete_voice_profile)
         tl.addWidget(heading('Microphone and wake phrase'))
         button(tl,'Measure ambient noise (5 seconds)',self.start_noise_calibration)
         button(tl,'Clear ambient baseline',self.clear_noise_calibration)
@@ -1912,6 +1913,10 @@ class Window(QWidget):
         status,values,fresh=self.live_state.snapshot()
         connected=self.live_worker is not None and self.live_stop is not None and not self.live_stop.is_set()
         live=(values if connected else {},fresh and connected,status if connected else 'telemetry not connected')
+        from .body_ask import parse as about_body,reply as body_reply
+        if (topic:=about_body(text)) is not None:
+            feed=self.reactions
+            return self.crew.denied('ship') or body_reply(topic,live[0],live[1],feed.hurts,time.monotonic(),log=feed.reading(),status=live[2])
         marked=text.strip().endswith('?');short=short_reply(text,*live) if origin=='voice' or not marked else None
         if short is not None:
             from .game_actions import parse
@@ -1935,6 +1940,7 @@ class Window(QWidget):
         denied=self.crew.denied('actions')
         if denied:return denied
         kind,detail=result
+        if kind=='say':return detail
         if kind=='choose':return choose_reply(detail)
         return self.propose_chat_action(detail,origin)
 
@@ -1945,7 +1951,9 @@ class Window(QWidget):
         if not (self.live_worker is not None and self.live_stop is not None and not self.live_stop.is_set()):values,fresh={},False
         light=preferences(self.kb).get('performance','light') in ('light','offline')
         limits=self.manual_awareness.limits
-        return {'situation':brief(values,fresh,self.kb,light=light,limits=limits),'heads_up':tuple(heads_up(values,fresh,limits,kb=self.kb))}
+        from .situation_brief import with_advice
+        text=with_advice(brief(values,fresh,self.kb,light=light,limits=limits),self.advice,time.monotonic(),light=light)
+        return {'situation':text,'heads_up':tuple(heads_up(values,fresh,limits,kb=self.kb))}
 
     def copilot_route(self,text,origin='typed'):
         """Live status answers, recap and voice shortcuts. ('reply', text) | ('ask', slash command) | None."""
@@ -2566,7 +2574,7 @@ class Window(QWidget):
               or self.combat_speaker.last is not None and now-self.combat_speaker.last<self.combat_speaker.GAP or self.talking())
         tip=self.coach.update(values if fresh else {},now,quiet=not (spoken and busy),dead=self.live_state.life=='dead',watched=self.combat_alerts.isChecked())
         if tip is None:return
-        self.output.appendPlainText('Combat coach: '+tip)
+        self.output.appendPlainText('Combat coach: '+tip);self.advice.append((now,tip))
         if spoken:self.speak(tip)
 
     def mark_state(self):
@@ -2584,7 +2592,7 @@ class Window(QWidget):
         """Show new combat notices and say the most serious fresh one. True when one was spoken."""
         from .combat_watch import CRITICAL,Life
         now=time.monotonic();notices=self.live_state.drain_combat_notices()
-        for _,message in notices:self.output.appendPlainText('Combat watch: '+message)
+        for _,message in notices:self.output.appendPlainText('Combat watch: '+message);self.advice.append((time.monotonic(),message))
         self.combat_speaker.add(notices,now)
         if self.combat_speaker.waiting:self.chatter.cut()   # made-up talk never holds up a callout
         if self.closing or not self.speak_alerts.isChecked() or self.capturing() or self.voice_worker is not None or self.action_gate.pending is not None:return False
@@ -2600,7 +2608,7 @@ class Window(QWidget):
         message=self.terrain_watch.update(values if fresh else {},time.monotonic())
         if message is None and not self.closing and not self.combat_tick():self.coach_tick()
         if message is None or self.closing:return
-        self.output.appendPlainText('Flight warning: '+message)
+        self.output.appendPlainText('Flight warning: '+message);self.advice.append((time.monotonic(),message))
         window=getattr(self,'flight_watch',None)
         if window is not None and window.official and window.voice.isChecked():return   # that window speaks its own
         if self.speak_alerts.isChecked() and not self.capturing() and self.voice_worker is None:
@@ -2619,7 +2627,7 @@ class Window(QWidget):
         if fresh:self.mfd_boarding(values)
         goal=None if self.private_conversation.isChecked() else self.session_memory.goal
         for tip in self.anticipator.update(values,now,rate=self.live_state.quantum_rate(values.get('ship_class')),goal=goal):
-            self.output.appendPlainText('Co-pilot tip: '+tip.message);self.anticipator.shown(tip,now)
+            self.output.appendPlainText('Co-pilot tip: '+tip.message);self.anticipator.shown(tip,now);self.advice.append((now,tip.message))
             if tip.plan and not self.session_memory.expects():self.session_memory.ask('power',tip.plan)   # "yes" runs it.
         tip=self.anticipator.ready(now) if speak else None
         # Never talk over a game action that is waiting for the player's confirmation.
@@ -2835,7 +2843,7 @@ class Window(QWidget):
         if not assisted:self.stop_screenshot_watch()
         self.mode_note.setText(('Review a PNG or JPEG and confirm HUD readings locally. ' if assisted else
                                 'Local knowledge and manual HUD readings. ') +
-                               'Try “list saved ships”, “select ship Zeus One”, “report shields 40 percent”, “use combat warning preset” or “report ship status”. Live game telemetry is disabled.')
+                               'Try “list saved ships”, “select ship Zeus One”, “report shields 40 percent”, “use combat warning preset” or “report ship status”. What you report here is kept apart from live telemetry.')
 
     def open_ship_status(self):
         from .ship_status import ShipStatus
@@ -3874,7 +3882,7 @@ class Window(QWidget):
         from .voice_endpoint import Endpointer
         self.open_capture=True;self.recorder.endpointer=Endpointer(silence_ms=silence_ms(self.endpoint_value()),no_speech_ms=waiting_ms(self.everyday.longest.value()*1000),floor=self.open_floor,sensitivity=self.everyday.sensitivity.value());self.endpoint_timer.start()
         note,at=self.voice_note
-        self.voice_status.setText('Listening (no wake word needed). '+(note if note and time.monotonic()-at<60 else ''))
+        self.voice_status.setText('Listening. '+(note if note and time.monotonic()-at<60 else ''))
     def open_listening_only(self):
         """Always-listening capture that has not heard anyone speak yet, so it may be paused for speech or another job."""
         endpointer=self.recorder.endpointer
@@ -5544,7 +5552,7 @@ class Window(QWidget):
             if self.wide:side=min(1100,round(self.width()*0.36));split.setSizes([self.width()-side,side])
             else:split.setSizes([480,320])
         elif self.wide:split.setSizes([max(600,self.width()-1150),1150])   # the cards are 1080 wide at most
-        else:split.setSizes([420,240])
+        else:split.setSizes([300,360])   # results above, a few rows of buttons in reach below
 
     def place_controls(self):
         """The buttons go at the end of the banner line on a wide screen; in glance view they keep their own row."""
@@ -5594,8 +5602,8 @@ class Window(QWidget):
         self.brand_box.show()   # Qt hides a widget that changes parent.
 
     def fold_glance(self):
-        """On the Settings tab only the banner stays (it names any warning), so the settings get the room of the tiles."""
-        self.glance.fold(self.tabs.currentWidget() is self.settings_tab and not self.glance_view_button.isChecked())
+        """The tiles stay with the Command deck and glance view. Other tabs keep the banner (it names any warning) and get their room."""
+        self.glance.fold(self.tabs.currentIndex()!=0 and not self.glance_view_button.isChecked())
 
     def move_live_panel(self,glance):
         """The one live display panel fills the space under the glance tiles, and goes back above the chat afterwards."""

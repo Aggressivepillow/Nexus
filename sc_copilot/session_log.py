@@ -366,12 +366,16 @@ def log_path():
     return Path(DATA)/'session_log.json'
 
 
-def read(path=None):
-    """The validated log file as a dict, or None when missing, oversized or malformed (untrusted input)."""
+def read(path=None,*,strict=False):
+    """The validated log file as a dict, or None when missing, oversized or malformed (untrusted input).
+    strict: raise OSError when the file exists but can't be read, so a save never replaces the saved sessions."""
     path=Path(path or log_path())
     try:
         with path.open('rb') as stream:raw=stream.read(MAX_FILE+1)
-    except OSError:return None
+    except FileNotFoundError:return None
+    except OSError:
+        if strict:raise
+        return None
     if len(raw)>MAX_FILE:return None
     try:
         from .core import strict_small_json
@@ -381,9 +385,9 @@ def read(path=None):
     return data
 
 
-def load(path=None):
-    """Saved sessions, oldest first. A missing, oversized or malformed file gives an empty list."""
-    data=read(path)
+def load(path=None,*,strict=False):
+    """Saved sessions, oldest first. A missing, oversized or malformed file gives an empty list (strict: see read)."""
+    data=read(path,strict=strict)
     if data is None:return []
     return [s for s in (Session.from_dict(r) for r in data['sessions'][-MAX_SESSIONS:]) if s is not None]
 
@@ -391,9 +395,9 @@ def load(path=None):
 NIGHT_KEY=re.compile(r'\d{4}-\d{2}-\d{2}')
 
 
-def shown(path=None):
+def shown(path=None,*,strict=False):
     """The last night whose summary was shown ('' when none)."""
-    data=read(path);value=data.get('shown') if data else None
+    data=read(path,strict=strict);value=data.get('shown') if data else None
     return value if isinstance(value,str) and NIGHT_KEY.fullmatch(value) else ''
 
 
@@ -401,14 +405,19 @@ def save(sessions,path=None,night=None):
     """Write the log. night: the last night summarised; None keeps the one already saved."""
     from .safe_store import write
     path=Path(path or log_path())
-    night=shown(path) if night is None else night
-    write(path,json.dumps({'format':FORMAT,'shown':night,'sessions':[s.to_dict() for s in sessions[-MAX_SESSIONS:]]},indent=1),format=FORMAT,limit=MAX_FILE)
+    night=shown(path,strict=True) if night is None else night
+    rows=[s.to_dict() for s in sessions[-MAX_SESSIONS:]]
+    while True:
+        text=json.dumps({'format':FORMAT,'shown':night,'sessions':rows},indent=1)
+        if len(text.encode('utf-8'))<=MAX_FILE or not rows:break
+        del rows[:max(1,len(rows)//10)]      # a larger file would be read as empty: the oldest sessions go instead
+    write(path,text,format=FORMAT,limit=MAX_FILE)
 
 
 def mark_shown(key,*,private=False,path=None):
     """Remember that a night's summary was shown, so launch does not show it again. Not saved in private mode."""
     if private or not NIGHT_KEY.fullmatch(key or ''):return
-    try:save(load(path),path,key)
+    try:save(load(path,strict=True),path,key)
     except OSError:pass
 
 
@@ -416,7 +425,7 @@ def record(ended,*,private=False,path=None):
     """Append ended sessions to the log. Returns a short status note."""
     if not ended:return ''
     if private:return 'Session not saved (private mode).'
-    try:save(load(path)+list(ended),path)
+    try:save(load(path,strict=True)+list(ended),path)
     except OSError as exc:return 'Could not save the session log ('+type(exc).__name__+').'
     return 'Session saved to the session log.'
 

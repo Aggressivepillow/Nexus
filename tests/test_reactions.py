@@ -28,7 +28,7 @@ class ReactorTests(unittest.TestCase):
         self.r.event(Event('contract-accepted','Pirate Swarm'),10)
         self.assertEqual(said(self.r,10),'Contract accepted: Pirate Swarm.')
         self.r.event(Event('injury','left arm',1,'severe'),11)
-        self.assertEqual(said(self.r,11),'Severe injury to your left arm. You need a tier 1 medical bed.')   # urgent: no waiting
+        self.assertEqual(said(self.r,11),'Severe injury to your left arm. You need a tier 1 medical bed. A medpen keeps your health up but won\'t fix it.')   # urgent: no waiting
 
     def test_spacing_and_repeats(self):
         self.r.event(Event('hangar-ready'),10);self.r.event(Event('contract-failed','A'),10)
