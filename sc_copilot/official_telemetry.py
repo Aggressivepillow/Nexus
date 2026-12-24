@@ -80,6 +80,9 @@ def metadata(passphrase):
     return (('authorization','Bearer '+passphrase),)
 
 
+WAITING='Telemetry not reachable.'   # all the banner says while there is no game to connect to (owner request 2026-12-23)
+
+
 def explain(code):
     """User-facing message and whether reconnecting can help. Never includes the passphrase."""
     name=getattr(code,'name',str(code))
@@ -151,23 +154,41 @@ def monitor(passphrase,stop,state,*,max_seconds=None,history=None,channel_factor
     meta=metadata(passphrase);request_class,_=classes()['TelemetryStream']
     deadline=clock()+max(1,float(max_seconds)) if max_seconds is not None else math.inf;delay=1.0;status='Telemetry stopped.'
     forwarder=Forwarder(state,history=history,digest=SHA256,clock=clock)
+    # The status only changes when something did: a retry keeps the last words, or the screen would swap between
+    # "connected" and "not reachable" every time the closed port is tried again.
+    state.clear(WAITING)
     while not stop.is_set() and clock()<deadline:
         channel=channel_factory();done=threading.Event();forwarder.reconnected()
+        lock=threading.Lock();announced=threading.Event()
+        def announce(lock=lock,announced=announced):
+            with lock:
+                if not announced.is_set():announced.set();state.clear('Connected to game telemetry; waiting for frames.')
+        # Open for a second is not enough: Windows can take longer than that to refuse a closed port.
+        ready=threading.Event()
+        def note(connectivity,ready=ready):
+            if connectivity is grpc.ChannelConnectivity.READY:ready.set()
+        subscribe=getattr(channel,'subscribe',None)
+        if subscribe:subscribe(note)
+        else:ready.set()
         try:
             _,stream=_method(channel,'TelemetryStream')
             call=stream(request_class(),metadata=meta,timeout=max(1,min(STREAM_LIMIT,deadline-clock())))
-            def watch():
+            def watch(done=done,call=call,announce=announce,ready=ready):
+                waits=0
                 while not done.is_set():
                     if stop.wait(0.2):call.cancel();return
+                    waits+=1
+                    if waits>=5 and ready.is_set() and not done.is_set():announce()      # open for a second: the game answered
             threading.Thread(target=watch,name='telemetry-stop',daemon=True).start()
-            state.clear('Connected to game telemetry; waiting for frames.')
             for frame in call:
                 if stop.is_set():break
+                announce()
                 if forwarder.handle(frame):delay=1.0
-            status='Telemetry stream ended by the game.'
+            status='Telemetry stream ended by the game.';state.clear(status)
         except grpc.RpcError as exc:
             if stop.is_set():break
             status,retry=explain(exc.code())
+            if getattr(exc.code(),'name','')=='UNAVAILABLE':status=WAITING      # the set-up steps are on the Operations page
             if getattr(exc.code(),'name','')=='CANCELLED':status,retry='Telemetry stream ended by the game.',True   # not by us: the game is closing
             state.clear(status)
             if not retry:return status
@@ -175,7 +196,9 @@ def monitor(passphrase,stop,state,*,max_seconds=None,history=None,channel_factor
             # One frame Nexus can't read must not end telemetry for the rest of the session: reconnect after the delay.
             status='Telemetry stream interrupted (unreadable frame: '+type(exc).__name__+').';state.clear(status)
         finally:
-            done.set();channel.close()
+            done.set()
+            if subscribe:channel.unsubscribe(note)
+            channel.close()
         if stop.wait(delay):break
         delay=min(delay*2,15.0)
     state.clear('Telemetry stopped.' if stop.is_set() else status)

@@ -15,7 +15,7 @@ from .motion import Pacer,clamp,ease_in_out,mix
 from .motion_qt import ticker
 from .paint_qt import (ACCENT,CENTER,LEFT,NO_BRUSH,NO_PEN,RIGHT,SEV_COLOR,Display,Stars,arc,bar,blend,card,color,draw_ship,halo,ship_path,text)
 from .situations import AUTO,PINS,ship_shape,tab as scene_tab
-from .live_displays import ACTIVITY_LABEL,Attitude,TABS,distance_text,eta_text,pct,perf_rows,quantum_phase,shield_faces,worst,SEVERITY
+from .live_displays import ACTIVITY_LABEL,Attitude,TABS,distance_text,eta_text,pct,perf_rows,quantum_phase,shield_faces,worst,SEVERITY,INJURY_LEVEL
 from .theme import SCREEN as COLORS      # a cockpit screen: dark in the light look too
 from .wheel_guard import ClickTabWidget
 
@@ -265,8 +265,9 @@ class QuantumView(Display):
 
 class BodyView(Display):
     """An original suited figure tinted by overall health, a heartbeat trace at the reported rate and condition tags
-    pointing at the matching part of the body. The game reports overall health, not injuries per limb."""
-    AREAS={'head':(0,-0.78),'chest':(0,-0.38),'heart':(0.08,-0.36),'stomach':(0,-0.1),'body':(0,-0.25)}
+    pointing at the matching part of the body. Telemetry has overall health only; injuries per limb come from the game log."""
+    AREAS={'head':(0,-0.78),'chest':(0,-0.38),'heart':(0.08,-0.36),'stomach':(0,-0.1),'body':(0,-0.25),
+           'torso':(0,-0.3),'left arm':(0.32,-0.2),'right arm':(-0.32,-0.2),'left leg':(0.13,0.55),'right leg':(-0.13,0.55)}   # the figure faces you
     LIMBS=(((-.21,-.5),(-.33,-.14),.12),((-.33,-.14),(-.36,.18),.095),((.21,-.5),(.33,-.14),.12),((.33,-.14),(.36,.18),.095),
            ((-.095,.04),(-.13,.47),.16),((-.13,.47),(-.135,.9),.12),((.095,.04),(.13,.47),.16),((.13,.47),(.135,.9),.12))
 
@@ -306,6 +307,8 @@ class BodyView(Display):
         if not self.still and not dead:   # Scan line passing down the figure.
             y=(-1+2*((t*0.28)%1))*s;p.setClipPath(body);g=QLinearGradient(0,y-s*0.22,0,y);g.setColorAt(0,color('#ffffff',0));g.setColorAt(1,color('#ffffff',80));p.fillRect(QRectF(-s,y-s*0.22,s*2,s*0.22),g);p.setClipping(False)
         if beating:k=max(0.0,1-(self.beat%1)*2.4);halo(p,.07*s,-.38*s,.16*s*(0.7+0.3*k),.16*s*(0.7+0.3*k),SEV_COLOR['critical'],60+190*k)
+        for part,severity,_ in v.injuries:   # the hurt part glows
+            if part in self.AREAS:ax,ay=self.AREAS[part];halo(p,ax*s,ay*s,.17*s,.17*s,SEV_COLOR[INJURY_LEVEL.get(severity,'serious')],130+90*pulse)
         p.restore()
         # Condition tags with leader lines to the area they concern.
         tx=w*0.5;wide=w-tx-u*0.8;y=u*0.6;row=u*1.95
@@ -329,7 +332,7 @@ class BodyView(Display):
             if cell.bottom()>h-foot+2:break
             text(p,QRectF(cell.x(),cell.y(),cell.width(),u),label,u*0.8,COLORS['muted'],LEFT);text(p,QRectF(cell.x(),cell.y()+u*0.95,cell.width(),u*1.3),value,u*1.1,COLORS['text'],LEFT,True)
         if beating:self.trace(p,QRectF(u*0.7,h-foot-u*1.9,w*0.44,u*1.7))
-        text(p,QRectF(8,h-foot-2,w-16,foot),'The game reports overall health, not injuries per body part. Tag limits are Nexus\'s own.',11,COLORS['muted'])
+        text(p,QRectF(8,h-foot-2,w-16,foot),'Injuries by body part come from the game log. Tag limits are Nexus\'s own.',11,COLORS['muted'])
 
     def vitals(self,values,heart):
         rows=[(label,f'{pct(values,gauge):.0f}%') for gauge,label in (('oxygen','Oxygen'),('hunger','Food'),('thirst','Water')) if pct(values,gauge) is not None]
