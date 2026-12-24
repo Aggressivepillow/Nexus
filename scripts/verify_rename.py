@@ -76,7 +76,8 @@ def nexus_update(installer,target,log):
     """Run an installer exactly as an installed Nexus does, and wait for the Nexus it reopens (which here only moves the data) to end."""
     run(self_update.command(installer,target,log),300,env={**os.environ,'SC_COPILOT_MOVE_SMOKE':'1'})
     for _ in range(90):
-        if not shell("Get-Process Nexus -ErrorAction SilentlyContinue | ForEach-Object Id"):return
+        # Get-Process with a name that is not running makes pwsh end with 1, so the list is filtered instead.
+        if not shell("Get-Process | Where-Object ProcessName -eq 'Nexus' | ForEach-Object Id"):return
         time.sleep(1)
     need(False,'the reopened Nexus did not end')
 
