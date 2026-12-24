@@ -18,13 +18,14 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
-BASE_URL='https://huggingface.co/{repo}/resolve/main/{name}'
-# sha256 is the Git LFS object id of model.bin, as listed on each repo's model.bin page.
+BASE_URL='https://huggingface.co/{repo}/resolve/{revision}/{name}'
+# Each repo is pinned to one revision, so none of its files can change under a released Nexus.
+# sha256 is the Git LFS object id of model.bin at that revision.
 MODELS={
-    'base.en':dict(repo='Systran/faster-whisper-base.en',size_mb=145,
+    'base.en':dict(repo='Systran/faster-whisper-base.en',size_mb=145,revision='3d3d5dee26484f91867d81cb899cfcf72b96be6c',
                    sha256='2a166925539a16005f14ff328359f9b9adb9dc4fb631bb3b227526862e93e2ef',
                    note='145 MB, fast; recommended for voice commands'),
-    'small.en':dict(repo='Systran/faster-whisper-small.en',size_mb=484,
+    'small.en':dict(repo='Systran/faster-whisper-small.en',size_mb=484,revision='d1d751a5f8271d482d14ca55d9e2deeebbae577f',
                     sha256='62b2a45b05ee59acb4a5341b33ee35e041395d378d418a18acfe4c9e768ee37a',
                     note='484 MB, more accurate, slower on CPU'),
 }
@@ -99,7 +100,7 @@ def download(data_dir,name=DEFAULT,op=None,report=None,cancel=None):
     try:
         for file,limit in FILES:
             if report:report(f'Downloading Whisper {name}: {file}')
-            size,sha=_fetch(op,BASE_URL.format(repo=spec['repo'],name=file),partial/file,limit,report,file,cancel)
+            size,sha=_fetch(op,BASE_URL.format(repo=spec['repo'],revision=spec['revision'],name=file),partial/file,limit,report,file,cancel)
             if size==0:raise ValueError(f'Whisper {file} download was empty.')
             if file=='model.bin' and sha!=spec['sha256']:raise ValueError('Whisper model.bin failed its SHA-256 check.')
             if file in JSON_FILES:

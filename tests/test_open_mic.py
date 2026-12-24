@@ -119,7 +119,7 @@ class OpenMicWindowTests(unittest.TestCase):
         wake.assert_not_called()
         self.assertTrue(w.open_capture);self.assertIsNotNone(w.recorder.stream)
         self.assertIsNotNone(w.recorder.endpointer);self.assertEqual(w.recorder.endpointer.no_speech_frames*FRAME*1000//RATE,open_mic.NO_SPEECH_MS-open_mic.NO_SPEECH_MS%30)
-        self.assertIn('no wake word',w.voice_status.text())
+        self.assertTrue(w.voice_status.text().startswith('Listening.'));self.assertNotIn('wake word',w.voice_status.text())
         # Waiting for speech does not count as a capture: alerts, questions and jobs may still go ahead.
         self.assertTrue(w.open_listening_only());self.assertTrue(w.wake_listening_only());self.assertFalse(w.capturing())
 

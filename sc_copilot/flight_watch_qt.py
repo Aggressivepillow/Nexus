@@ -226,7 +226,8 @@ class FlightWatch(QDialog):
                     self.owner.speech.state()==QProcess.ProcessState.NotRunning and
                     not (self.owner.neural and self.owner.neural.active)):
                 from .voice_mood import mood_for_warning
-                self.owner.speak(calls[0],mood=mood_for_warning(calls[0]))
+                from .voice_clips import altitude
+                said=altitude(calls[0]);self.owner.speak(said,mood=mood_for_warning(said))
 
     def review(self):
         path,_ = QFileDialog.getOpenFileName(self,'Review selected log','','Logs (*.log *.txt)')

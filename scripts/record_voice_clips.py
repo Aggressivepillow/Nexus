@@ -79,7 +79,7 @@ def main():
                     path(s).with_suffix('.json').write_text(json.dumps({'sentence':s,'score':round(best[s][0],3),'heard':best[s][2]}))
             print('try',attempt+1,start+len(batch),'of',len(left),flush=True)
     index={s:path(s).name for s in wanted if path(s).exists()}
-    # The "pull up" lines are made by make_pull_up.py, so they are carried over from the pack as it is.
+    # The "pull up" and "altitude" lines are made by make_pull_up.py, so they are carried over from the pack as it is.
     with zipfile.ZipFile(PACK) as z:
         old=json.loads(z.read(INDEX));kept={old[s]:z.read(old[s]) for s in COCKPIT if s in old}
     index.update({s:old[s] for s in COCKPIT if s in old})

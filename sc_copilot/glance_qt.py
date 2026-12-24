@@ -95,6 +95,10 @@ class GlanceStrip(QFrame):
         """Hide the tiles and keep the banner."""
         for tile in (*self.slots,self.lights):tile.setVisible(not on)
 
+    def hold_badge(self):
+        """Wide enough for every level word, so the headline beside it stays put when the word changes."""
+        self.badge.ensurePolished();font=self.badge.fontMetrics();self.badge.setMinimumWidth(max(130,max(font.horizontalAdvance(w) for w in WORDS.values())+40))
+
     def recolour(self):
         """The theme changed: the same reading in the new colours, at once."""
         if self.current is None:return
@@ -129,6 +133,7 @@ class GlanceStrip(QFrame):
             self.tiles=dict(zip(keys,self.slots))
         self.current=result;self.sizes=sizes=text_sizes(self.width(),self.large,self.scale);size=sizes['value']
         self.badge.setText(result.word)
+        self.hold_badge()
         restyle(self.badge,f"{glance_stylesheet(result.level)} font-size: {sizes['banner']}px; font-weight: bold; padding: 6px;")
         self.badge.setMinimumWidth(max(130,self.badge.fontMetrics().horizontalAdvance('NO SIGNAL')+30))
         self.headline.setText(result.headline.replace('_',' '))

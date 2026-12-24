@@ -124,6 +124,9 @@ PHRASES=tuple((topic,re.compile(r'(?:'+pattern+r')'+TAIL)) for topic,pattern in 
     ('fuel',r"how much (?:hydrogen |h2 )?(?:fuel|gas|hydrogen) (?:(?:do|have) (?:i|we)(?: have| got)?|does (?:my|the) ship have|is|is there)(?: (?:left|in the tank))?|(?:am i|are we) (?:running |getting )?(?:(?P<low>low on)|(?P<empty>out of)) (?:hydrogen |h2 )?(?:fuel|gas|hydrogen)|do i have (?:enough|any) (?:hydrogen |h2 )?(?:fuel|gas|hydrogen)(?: left)?|is my (?:fuel )?tank (?:(?P<full>full)|(?P<empty2>empty))|do i need (?:to (?:refuel|get (?:gas|fuel))|fuel|gas)"),
     ('boost',r"how much (?:boost|afterburner)(?: fuel)? (?:do i have|have i got|is)(?: left)?|(?:am i|are we) (?:(?P<low>low on)|(?P<empty>out of)) boost"),
     ('g_force',r"how many (?:gs|g's|g) (?:am i|are we) (?:pulling|at|taking)"),
+    ('power_pips',r"(?:what(?:'s| does| is)|how(?:'s| is| does)) (?:my|the|our) (?:power (?:management|distribution|allocation|set ?up|split|triangle)|(?:power )?(?:pips|blocks|ticks))(?: (?:look(?:ing)?(?: like)?|at|set(?: to)?|doing))?"
+                  r"|where (?:are|is) (?:my|the|our) (?:power )?(?:pips|blocks|ticks)|(?:what|which) (?:power )?(?:pips|blocks|ticks) are (?:on|where)|how many (?:power )?(?:pips|blocks|ticks)(?: (?:do i have|have i got|are))?(?: (?:on|left|where|in (?:my |the )?(?:shields|weapons|engines|thrusters)))?"
+                  r"|(?:what(?:'s| is)|how(?:'s| is)) (?:my|the) power(?: (?:looking|look like|set to|at))?|where is (?:my|the|our) power(?: going)?"),
     ('ship',r"(?:what|which) (?:ship|vehicle) (?:am i|are we) (?:in|flying|driving|sitting in)|what ship is this|what am i flying"),
     ('countermeasures',r"how many counter ?measures (?:do i have|have i got|are)(?: left)?|do i have (?:any )?counter ?measures(?: left)?|any counter ?measures left"),
     ('decoys',r"how many (?:decoys|flares) (?:do i have|have i got|are)(?: (?:left|there))?|do i have (?:any )?(?:decoys|flares)(?: left)?|any (?:decoys|flares) left|am i out of (?:decoys|flares)"),
@@ -131,6 +134,8 @@ PHRASES=tuple((topic,re.compile(r'(?:'+pattern+r')'+TAIL)) for topic,pattern in 
     ('unknown_missiles',r"how many (?:missiles|torpedo(?:e)?s|bombs|rockets) (?:do i have|have i got|are)(?: (?:left|there))?|do i have (?:any )?(?:missiles|torpedo(?:e)?s|bombs) left"),
     ('unknown_ammo',r"how much (?:ammo|ammunition) (?:do i have|have i got|is)(?: left)?|(?:am i|are we) (?:low on|out of) (?:ammo|ammunition)|do i have (?:any |enough )?(?:ammo|ammunition)(?: left)?")))
 ASK=re.compile(r"^(?:(?:please|can you|could you|would you|will you|do you know|i want to know|i need to know|let me know|tell me|check(?: and tell me| to see| and see)?|see) )+(?P<if>if |whether )?(?=\S)")
+# "I can't tell if my lights are on or not": said as a statement, but it asks.
+UNSURE=re.compile(r"^(?:i (?:can(?:'t|not|t)|can not|couldn't) (?:tell|see|remember|work out|figure out)|i(?:'m| am) not sure|not sure|i (?:don't|dont|do not) know|i wonder|i forgot) (?:if|whether) (?=\S)")
 DID=(('gear',r"(?P<down>lower|deploy|extend|drop|put down)|(?P<up>raise|retract|stow|pull up|put up|put away)"),
      ('doors',r"(?P<locked>lock(?: up)?)|(?P<unlocked>unlock)|(?P<closed>close|shut)|(?P<open>open)"),
      ('switch',r"(?P<on>turn on|switch on|power on|power up|enable)|(?P<off>turn off|switch off|shut off|power off|power down|disable)"))
@@ -179,7 +184,9 @@ def parse(text):
     if not phrase or any(c in phrase for c in '/;|'):return None
     if re.fullmatch(r"(?:tell me|give me|read me) (?:my|our) (?:current )?(?:speed|altitude|heading|fuel level|shield level|hull level)",phrase):phrase='what is '+phrase.split(' ',2)[2]
     marked=text.strip().endswith('?');lead=ASK.match(phrase);forms={'ask'};body=phrase
-    if lead:
+    unsure=UNSURE.match(phrase)
+    if unsure:body=phrase[unsure.end():];forms.add('if');lead=None
+    elif lead:
         body=phrase[lead.end():]
         if lead['if']:forms.add('if')
         elif re.search(r'\b(?:check|see)\b',lead[0]):forms.add('check')
@@ -383,6 +390,10 @@ def read(topic,v,word=None,side=None):
     if topic=='quantum_fuel':return _tank(v,'quantum_fuel_pct','quantum fuel')
     if topic in ('quantum_drive','quantum'):return _quantum(v,word)
     if topic=='power':return _power(v)
+    if topic=='power_pips':
+        on=[label for key,label in POWER.items() if v.get(key) is True];off=[label for key,label in POWER.items() if v.get(key) is False]
+        if not on and not off:return None,"The game doesn't tell me how many pips are where, and this ship isn't reporting which systems are powered"
+        return None,"The game doesn't tell me how many pips are where, only which systems are powered. "+'. '.join(p for p in (on and 'On: '+join(on),off and 'Off: '+join(off)) if p)
     if topic=='weapons':
         known,text=switch(v.get('power_weapons'),'your weapons',True);ready,total=v.get('weapon_ready_reported'),v.get('weapon_entries_reported')
         if type(ready) is int and type(total) is int and known!={'off'}:

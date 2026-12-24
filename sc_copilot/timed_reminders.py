@@ -159,7 +159,7 @@ def describe(seconds):
 class ReminderBook:
     """Bounded set of active reminders. ``path=None`` keeps them in memory only (private mode, tests)."""
     def __init__(self,path=None):
-        self.path=Path(path) if path else None;self.items=[];self.next_id=1;self.missed=[];self.unsaved=False;self.lock=threading.RLock()
+        self.path=Path(path) if path else None;self.items=[];self.next_id=1;self.missed=[];self.unsaved=False;self.unread=False;self.lock=threading.RLock()
 
     def load(self,now=None):
         """Read saved reminders. Overdue ones (closed app) are returned once via ``missed`` if recent."""
@@ -168,11 +168,14 @@ class ReminderBook:
     def _load(self,now):
         now=time.time() if now is None else now
         if self.path is None:return self
+        self.unread=False
         try:
             with self.path.open('rb') as f:raw=f.read(MAX_FILE_BYTES+1)
             if len(raw)>MAX_FILE_BYTES:return self
             data=json.loads(raw.decode('utf-8'))
-        except (OSError,ValueError,UnicodeDecodeError,RecursionError):return self
+        except FileNotFoundError:return self
+        except OSError:self.unread=True;return self
+        except (ValueError,RecursionError):return self
         rows=data.get('reminders') if isinstance(data,dict) else None
         for row in rows if isinstance(rows,list) else []:
             if not isinstance(row,dict):continue
@@ -188,8 +191,22 @@ class ReminderBook:
         if self.missed:self.save()
         return self
 
+    def _merge(self):
+        """The file was locked when it was read: read it now and add what was set since. False while it is still locked."""
+        new=self.items;self.items=[];self.next_id=1;self._load(None)
+        if self.unread:
+            self.items=new;self.next_id=max([r.id for r in new]+[0])+1;return False
+        taken={r.id for r in new}
+        for old in self.items:      # ids already told to the player stay; a saved one with the same id gets another
+            if old.id in taken:old.id=max(taken|{r.id for r in self.items})+1
+            taken.add(old.id)
+        self.items=sorted(self.items+new,key=lambda r:r.due)[:MAX_ACTIVE]
+        self.next_id=max([r.id for r in self.items+self.missed]+[0])+1
+        return True
+
     def save(self):
         if self.path is None:return
+        if self.unread and not self._merge():self.unsaved=True;return
         from .safe_store import write
         # A failed save must not lose the reminder: it stays in memory and is still announced; only a restart forgets it.
         try:write(self.path,json.dumps({'reminders':[asdict(r) for r in self.items]}),limit=MAX_FILE_BYTES);self.unsaved=False

@@ -6,19 +6,24 @@ conversations. [`CLAUDE.md`](../CLAUDE.md) holds the rules; this file holds the 
 ## Where things stand
 
 - **Warning voice and speech (owner requests 2026-12-23, branch claude/warning-voice-and-speech, no version bump).** "Pull up" is a new cockpit-style
-  recording in the Nexus voice (`scripts/make_pull_up.py`; the owner picked the voice from samples and asked for a crisp "Pull ... Up"), played with every
-  voice. A warning that cuts off an answer now keeps the rest and says it afterwards (`interrupted.py`, `Window.hold_answer` / `resume_answer`; "stop
+  recording in Kokoro's Bella voice with no effect (`scripts/make_pull_up.py`; the owner picked it from samples: processed ones sounded "pixelated"),
+  played with every voice. The descent ("sink rate") warnings now say "Altitude, altitude" in the same voice (owner: "make that the sound for altitude
+  as well"); the figures stay on screen. A warning that cuts off an answer now keeps the rest and says it afterwards (`interrupted.py`, `Window.hold_answer` / `resume_answer`; "stop
   talking" or a new reply drops it). Silence is written after the last sentence so a sound device can't hold back the end of a word (cause of the
   "Proximity warning" gap is inferred, not reproduced). The spoken NATO-spelling prompt is gone. Radio chatter is off by default, switched off once on
   existing installs, and rewritten as calls between two other pilots. Nothing was heard on the owner's PC yet.
-  Player note for the next version: "Pull up sounds like a cockpit warning. After a warning I finish what I was telling you. The end of a warning no longer
+  Player note for the next version: "Pull up and the altitude warning have a new, clearer voice. After a warning I finish what I was telling you. The end of a warning no longer
   arrives late, I no longer ask you to spell names, and radio chatter is off unless you turn it on."
 - **Loadout page (owner request 2026-12-23, branch claude/loadout-planner).** `loadout_board.py` / `loadout_board_qt.py`: pick a ship, a part per hardpoint, figures update; saved in `DATA/loadouts.json`. Own design on saved records only (no Erkul data or code). Looked at in Linux with 4.10.3 Wiki records; not seen on Windows or with the owner's 5.0 stats file. Power use, and weight and signature for changed parts, are not worked out.
 - **0.9.34** has PRs #153 (the one button fetches only new Wiki knowledge), #156 (lore read again monthly), #157 (FPS gear from the reader), #158 (any ship or item figure from the records), #159 (name lookups after a stats file is loaded) and #160 (Settings > Updates page). Not tried on Windows by hand.
+- **Start-up nudging (owner report 2026-12-23, branch claude/startup-settle).** The connection words beside the live display tabs had no fixed width, so each change while connecting moved the tabs' corner controls; the level badge also changed width with its word. Both now hold still (`tests/test_startup_settle.py`). "(no wake word needed)" removed from the listening line and the Settings choice. Found by test in Linux; not seen on the owner's screen, so ask whether anything still moves.
+  Player note for the next version: "The screen no longer shifts about while I start up, and I dropped the note about the wake word."
 - **0.9.35** has PRs #162 (Loadout page, already in main) and #163 (app icon). Not tried on Windows by hand.
 - **Loadout page (owner request 2026-12-23, branch claude/loadout-planner, PR #162, in 0.9.35).** `loadout_board.py` / `loadout_board_qt.py`: pick a ship, a part per hardpoint, figures update; saved in `DATA/loadouts.json`. Own design on saved records only (no Erkul data or code). Looked at in Linux with 4.10.3 Wiki records; not seen on Windows or with the owner's 5.0 stats file. Power use, and weight and signature for changed parts, are not worked out.
 - **Nexus icon (owner request 2026-12-23, branch claude/app-icon, in 0.9.35).** Exe, installer, window, taskbar and tray show an N of joined points (`scripts/build_icons.py` draws it into `installer/nexus.ico` and `icons_rc.py`). Not seen on Windows.
   Player note for the next version: "I have my own icon now, on the taskbar, by the clock and on my shortcuts."
+- **Screen polish (owner request 2026-12-23, branch claude/polish-screens, not yet released).** `settings_qt.CardColumn` shows cards in two columns when there is room (Settings, Operations, Planner, Dashboards, Voice Training); the readout tiles show on the Command deck and in glance view only; on narrow Diagnostics and Knowledge the buttons get more height. Looked at with pictures in Linux (Selawik font) at 3440x1390, 1920x1040, 1280x860 and 780x720, dark theme, with no live data; not seen on the owner's screen.
+  Player note for the next version: "Pages use a wide screen better: cards stand in two columns, and the readout tiles stay on the Command deck."
 - **0.9.34** (PR #161, published 2026-12-24 01:57 UTC) has PRs #153 (the one button fetches only new Wiki knowledge), #156 (lore read again monthly), #157 (FPS gear from the reader), #158 (any ship or item figure from the records), #159 (name lookups after a stats file is loaded) and #160 (Settings > Updates page). Not tried on Windows by hand.
 - **Figures straight from the records (owner request 2026-12-23, branch claude/stat-lookup, in 0.9.34).** `stat_ask.py` answers any saved figure of a named ship or item without the model, and lists every figure on "all stats for ...". Not tried by voice or on the owner's PC. A browsable table was not asked for.
   Player note for the next version: "Ask for any figure of a ship or item, like the Gladius pitch rate, and I read it straight from my records. Say 'all stats for' to hear the lot."
@@ -366,6 +371,13 @@ with `GGML_VK_VISIBLE_DEVICES`. Settings > Hardware has the "AI on its own GPU" 
 `qwen2.5:3b`; the owner chose a larger model (`qwen2.5:7b` to `14b`) for the second card.
 
 ## Open work
+
+- **Security and data safety pass (owner request 2026-12-23: fine tune and update; branch claude/security-data-safety, no version bump).** Saved files another program holds are no longer saved over with less
+  (session log, reputation, reminders, tool fits, refinery register, MFD layouts, recorded voices; `safe_store.locked`); the passphrase is written in one step; StarStrings keeps the first backup (the player's own
+  files) for good; Whisper downloads are pinned to one revision; the Windows build uses `constraints-windows.txt`. Looked at and left as they are: self-update checks, ChatGPT sign-in, secrets in bug reports and
+  logs, the reader launch (no shell, only the picked `Nexus-RDR*.exe`, only on a click). **Open:** the pinned versions have not built a Windows installer yet. The upgrade check in `windows.yml` downloads the
+  artifact of run 49207924014, which expires 2027-03-14; release builds fail from then unless it is replaced. Playtest results and the mining tool's last pick can still be lost the old way (nothing else depends on them).
+  Player note for the next version: "Your saved records are safer when a virus scanner or backup program has a file open, and your own game text files are always kept."
 
 - **Nexus updates itself (owner decision 2026-12-23: "Yes, let it update itself", with installers on the public GitHub page; branch claude/self-update, no version bump, meant for 0.9.25).** `self_update.py`,
   `self_update_qt.py`, `FromNexus` in the installer script, and the `publish` job (`scripts/publish-release.sh`, `release_contents.py`, `release_notes.py`). It replaces the opt-in release check in Diagnostics. The first version with

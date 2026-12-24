@@ -8,7 +8,7 @@ actions that can't be undone still ask for "confirm action". Audio is never save
 """
 from .voice_endpoint import FRAME,RATE
 
-MODES={'always':'Always listening (no wake word)','wake':'Wake phrase first'}
+MODES={'always':'Always listening','wake':'Wake phrase first'}
 NO_SPEECH_MS=15000       # one listening cycle; when nobody speaks it ends quietly and the next one starts
 MAX_SPEECH_MS=12000      # longest command once speech starts, unless the player sets another limit (the 30 s audio buffer stays the hard ceiling)
 PRE_ROLL_FRAMES=10       # keep 300 ms before speech started, so the first word is not clipped
