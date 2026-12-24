@@ -771,6 +771,8 @@ class Window(QWidget):
         self.answer_check_button.setToolTip('Asks Nexus about 40 common questions and grades the replies: right records, right answer, no invented ships. Press again to stop. Your chat history is not touched.')
         self.playtest_button=button(dl,'Play-test checklist (in game)',self.open_playtest)
         button(dl,'Voice timings (where the delay is, last 20 voice answers)',self.show_voice_timings,False)
+        from .perf_record_qt import Recorder as PerfRecorder
+        self.performance_record=PerfRecorder(self,DATA);dl.addWidget(self.performance_record.switch)
         self.report_bug_button=button(dl,'Report bug (Ctrl+Shift+B)',lambda:self.open_bug_report(),False)
         self.report_bug_button.setToolTip('Save a scrubbed report with recent telemetry and diagnostics. The passphrase is never included.')
         button(dl,'Open live displays in their own window (Ctrl+L)',self.open_live_displays,False)
@@ -5713,6 +5715,7 @@ class Window(QWidget):
             self.finish_game_session(self.session_tracker.end(),speak=False)   # Save the session in progress on exit.
             self.money.close()
             self.stop_timer.stop();self.stop_listener.close();self.everyday.close();self.music.close()
+            self.performance_record.stop(wait=1.0)   # a record still running is kept
             self.awards.stop();self.event_sounds.stop()
             if getattr(self,'flight_watch',None) is not None:self.flight_watch.close()
             if self.ship_status is not None:self.ship_status.close()
