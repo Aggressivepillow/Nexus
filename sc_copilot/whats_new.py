@@ -26,7 +26,7 @@ NOTES={
               'Recording your own voice pauses my listening by itself, so I no longer answer what you read out.',
               'More microphones and speakers work, also the ones Windows lists as WASAPI.'),
     '0.9.25':('I can search the web when you ask: "search the web for mining guides". It uses your ChatGPT plan, and it is off until you turn it on under Settings > Local AI > ChatGPT plan.',
-              'I tell you when a new version of me is out, and install it when you press Update now. Turn it off under Settings > Display > Updates.'),
+              'I tell you when a new version of me is out, and install it when you press Update now. Turn it off under Settings > Updates.'),
     '0.9.26':('I understand more of the ways you ask things, and follow-ups like "how much is it?" and "and gold?".',
               'When speech recognition breaks up a ship or place name, I put it right and show you what I took it for.',
               'With always-on listening I ignore more of the talk that is meant for somebody else. Say "Nexus" first if I miss a question.',
