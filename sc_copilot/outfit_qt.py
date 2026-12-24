@@ -200,6 +200,7 @@ class OutfitPage(QWidget):
         self.side.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         holder = QWidget()
         holder.setObjectName('cardBody')
+        holder.setMinimumWidth(1)             # always the panel's width, however wide the font makes a button
         side = QVBoxLayout(holder)
         self.piece_title = words('', 'sectionHeading')
         self.photo = QLabel()

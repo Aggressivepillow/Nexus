@@ -153,6 +153,16 @@ class OutfitPageTests(unittest.TestCase):
         self.assertFalse(page.waiting)
         self.assertEqual(self.asked, [])
 
+    def test_details_never_scroll_sideways(self):
+        # Wider fonts (Windows) once made the details wider than their panel.
+        page = self.page()
+        page.side.setFixedWidth(140)
+        page.resize(1000, 600)
+        page.show()
+        for _ in range(5):
+            self.app.processEvents()
+        self.assertEqual(page.side.horizontalScrollBar().maximum(), 0)
+
     def test_wiki_thumbnails_can_be_read(self):
         from PySide6.QtGui import QImageReader
         self.assertIn(b'webp', [bytes(f) for f in QImageReader.supportedImageFormats()])
