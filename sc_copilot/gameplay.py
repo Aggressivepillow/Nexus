@@ -65,7 +65,10 @@ def numeric(value):
 
 
 def ship_summary(row):
-    fields = [('Role', row.get('role')), ('Cargo SCU', row.get('cargo_capacity')), ('Shield HP', row.get('shield_hp')), ('Hull HP', row.get('health')), ('SCM m/s', at(row,'speed','scm')), ('Pilot DPS', at(row,'weaponry','pilot_dps')), ('Pilot sustained DPS', at(row,'weaponry','pilot_sustained_dps'))]
+    from .ship_pick import hull_of
+    hull,older=hull_of(row)
+    if older:hull=f'{hull:g} (from version {older})'
+    fields = [('Role', row.get('role')), ('Cargo SCU', row.get('cargo_capacity')), ('Shield HP', row.get('shield_hp')), ('Hull HP', hull if older else row.get('health')), ('SCM m/s', at(row,'speed','scm')), ('Pilot DPS', at(row,'weaponry','pilot_dps')), ('Pilot sustained DPS', at(row,'weaponry','pilot_sustained_dps'))]
     return f"{row['name']} — " + '; '.join(f'{k}: {v if v is not None else "unknown"}' for k,v in fields) + provenance(row)
 
 
