@@ -7,6 +7,8 @@ conversations. [`CLAUDE.md`](../CLAUDE.md) holds the rules; this file holds the 
 
 - **Figures straight from the records (owner request 2026-12-23, branch claude/stat-lookup, not released).** `stat_ask.py` answers any saved figure of a named ship or item without the model, and lists every figure on "all stats for ...". Not tried by voice or on the owner's PC. A browsable table was not asked for.
   Player note for the next version: "Ask for any figure of a ship or item, like the Gladius pitch rate, and I read it straight from my records. Say 'all stats for' to hear the lot."
+- **Monthly lore refresh (owner request 2026-12-23, branch claude/monthly-lore, not released).** The launch check re-reads all lore every 30 days (was 7); the automatic sync looks for new entries weekly and reads saved Comm-Link articles again after a month. Not tried on the owner's PC.
+  Player note for the next version: "Lore is read again once a month in case it was rewritten; new entries are still looked for every week."
 - **0.9.33** has PRs #152 (knowledge downloaded again only when the game version changes), #153 (one button: Wiki, game file reader, StarStrings) and #154 (answers the owner's answer check got wrong). Not tried on Windows by hand.
 - **Download only what changed (owner request 2026-12-23, branch claude/download-only-changes, PR #152, in 0.9.33).** Saved knowledge is no longer re-downloaded for age alone: game data only on a new Wiki game version
   (launch check and automatic sync; failed categories retry), saved article details are not revisited, lore indexes weekly, market prices as before. Wiki corrections within one version need the manual refresh.

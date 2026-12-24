@@ -58,6 +58,20 @@ class KnowledgeSyncTests(unittest.TestCase):
                 self.assertIn('not downloaded again',report);self.assertEqual(outcome_kind('ships',report),'completed acquisition')
                 step(kb,'ships',saved_for='v0');step(kb,'ships');self.assertEqual(fetch.call_count,2)
 
+    def test_saved_lore_articles_are_read_again_after_a_month(self):
+        import json,time
+        from unittest.mock import patch
+        from sc_copilot.knowledge_sync import detail_update
+        with tempfile.TemporaryDirectory() as folder:
+            kb=Knowledge(Path(folder)/'kb.sqlite');now=int(time.time())
+            with kb.connect() as db:
+                for ident,age in (('1',40),('2',5),('3',60)):
+                    db.executemany("INSERT INTO records(category,name,body,source,version) VALUES (?,?,?,'test','Unknown')",
+                        [('comm_links_index','i'+ident,json.dumps({'id':ident})),('comm_links_details','d'+ident,json.dumps({'id':ident,'retrieved_at':now-age*86400}))])
+            with patch('sc_copilot.knowledge_sync.detail_coverage',return_value={'indexed':3,'covered':3,'missing':0,'next_ids':[]}),patch('sc_copilot.knowledge_sync.export_details') as export,patch('sc_copilot.knowledge_sync.apply_internal',return_value='ok'):
+                detail_update(kb,'comm_links_details','')
+            self.assertEqual(export.call_args.args[2],['3','1'])
+
     def test_independent_deadlines_and_fairness(self):
         from sc_copilot.knowledge_sync import next_target,cadence,outcome_delay
         deadlines={target:1000 for target in TARGETS}
