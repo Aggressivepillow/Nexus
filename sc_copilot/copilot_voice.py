@@ -197,7 +197,8 @@ def _blueprint(text):
 def _sum(text):
     from .scan_ask import parse as scan
     from .split_ask import parse as split
-    return scan(text) is not None or split(text) is not None
+    from .refinery_yields import parse as refinery
+    return scan(text) is not None or split(text) is not None or refinery(text) is not None
 
 
 def wake_command(text,warnings=(),*,catalog=(),bindings=None,memory=None):
