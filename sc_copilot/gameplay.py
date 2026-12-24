@@ -9,11 +9,23 @@ def category_query(category):
     return 'category : "' + category.replace('"', '""') + '"'
 
 
+def patch(value):
+    return [int(p) for p in re.findall(r'\d+',value if isinstance(value,str) else '')[:6]]
+
+
+def current(rows):
+    """Without the older records that a loaded stats file replaced (stats_file.py keeps both, under one UUID)."""
+    rows=list(rows)
+    newer={r['uuid']:patch(r.get('version')) for r in rows if r.get('stats_file') and isinstance(r.get('uuid'),str)}
+    if not newer:return rows
+    return [r for r in rows if not (isinstance(r.get('uuid'),str) and r['uuid'] in newer and patch(r.get('version'))<newer[r['uuid']])]
+
+
 def records(kb, category):
     from . import ready_records
     with kb.connect() as db:
-        if ready_records.loaded(db):return list(ready_records.rows(db,category))
-        return [json.loads(body) for (body,) in db.execute('SELECT body FROM records WHERE records MATCH ? AND category=?', (category_query(category),category))]
+        if ready_records.loaded(db):return current(ready_records.rows(db,category))
+        return current(json.loads(body) for (body,) in db.execute('SELECT body FROM records WHERE records MATCH ? AND category=?', (category_query(category),category)))
 
 
 def named(kb, category, name):
@@ -28,10 +40,13 @@ def named(kb, category, name):
             if canonical is not None:
                 extra,params=exact_filter(category,canonical)
                 rows=db.execute('SELECT body FROM records WHERE category=? AND lower(name)=lower(?)'+extra,(category,canonical,*params)).fetchall()
-    if len(rows)>1 and category=='ships':
-        from .ship_catalog import standard
-        chosen=standard([json.loads(body) for body, in rows])
-        if chosen is not None:return chosen
+    if len(rows)>1:
+        rows=current(json.loads(body) for body, in rows)
+        if len(rows)==1:return rows[0]
+        if category=='ships':
+            from .ship_catalog import standard
+            chosen=standard(rows)
+            if chosen is not None:return chosen
     if len(rows) != 1:
         raise ValueError(f'Expected one exact {category} name for {name!r}; found {len(rows)}. Use knowledge search to find the exact name.')
     return json.loads(rows[0][0])

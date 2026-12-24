@@ -14,7 +14,11 @@ def number(value):
     return value if type(value) in (int,float) and math.isfinite(value) and value>=0 else None
 
 def ships(kb,names=None):
-    """Every ship record, or only those with one of the given exact names."""
+    """Every ship record, or only those with one of the given exact names; not the ones a loaded stats file replaced."""
+    from .gameplay import current
+    yield from current(_ships(kb,names))
+
+def _ships(kb,names):
     names=None if names is None else list(names)[:50]
     from .ready_records import entries,loaded
     with kb.connect() as db:
@@ -32,7 +36,7 @@ def standard(rows):
     of the Cutlass Black, Carrack, Polaris and others under the same name, and their class names extend the ordinary
     one (DRAK_Cutlass_Black, DRAK_Cutlass_Black_BIS2950). None when there is no such record or the versions differ."""
     names=[row.get('class_name') for row in rows]
-    if len({row.get('version') for row in rows})!=1 or not all(isinstance(n,str) and n for n in names):return None
+    if (len({row.get('version') for row in rows})!=1 and not any(row.get('stats_file') for row in rows)) or not all(isinstance(n,str) and n for n in names):return None
     base=min(names,key=len);folded=[n.casefold() for n in names]
     if folded.count(base.casefold())!=1 or not all(n==base.casefold() or n.startswith(base.casefold()+'_') for n in folded):return None
     return rows[names.index(base)]
