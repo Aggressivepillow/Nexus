@@ -5,7 +5,16 @@ Every release adds its own entry here (tests/test_everyday.py checks that the cu
 from .release import VERSION,version_tuple
 
 NOTES={
-    '0.9.36':('"Deploy flare", "deploy chaff" and "switch to scan mode" now work. For a plain "countermeasure" I ask flare or chaff, because the game does not tell me which is selected.',
+    '0.9.36':("Pages use a wide screen better: cards stand in two columns, and the readout tiles stay on the Command deck.",
+              'Your saved records are safer when a virus scanner or backup program has a file open, and your own game text files are always kept.',
+              'With 5.0 stats loaded, hull figures show again and are marked as the older ones.',
+              'I use less of your processor while nothing is happening, and my AI answers have a little less to read before they start.',
+              "There's a new Outfit page: try armor and clothes together by picture, see the price and where to buy it, and save outfits.",
+              'Pull up sounds like a cockpit warning. After a warning I finish what I was telling you. The end of a warning no longer arrives late, I no longer ask you to spell names, and radio chatter is off unless you turn it on.',
+              'The Knowledge tab shows how much is downloaded. I update myself from the Wiki once a week, Update all knowledge gets it now, and you can keep talking while it runs.',
+              'Diagnostics has a new switch that records how your PC copes while you play and saves a file to your Desktop.',
+              'The screen no longer shifts about while I start up, and I dropped the note about the wake word.',
+              '"Deploy flare", "deploy chaff" and "switch to scan mode" now work. For a plain "countermeasure" I ask flare or chaff, because the game does not tell me which is selected.',
               '"I can\'t tell if my lights are on", "current status" and "what happened to my ship" now get an answer. For power I say which systems are on; the game does not tell me pips.',
               'On foot, ask "am I hurt", "what\'s my health", "am I hungry" or "can I take my helmet off". I warn you when your health drops below half. An injury warning now says a medpen will not fix it.',
               'Your AI now knows what I just warned you about, such as low shields, so you can ask about it.',
