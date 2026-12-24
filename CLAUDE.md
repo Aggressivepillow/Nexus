@@ -26,6 +26,7 @@ Decision (2026-12-20): a request runs at once, with no second confirmation, exce
 - Owner request 2026-12-24: folders are named Nexus (`%LOCALAPPDATA%\Programs\Nexus`, Start menu `Nexus`, data `%LOCALAPPDATA%\Nexus`).
   The data folder is renamed (never copied) by `data_home.move()` at start, with a hidden junction left at `SC-CoPilot`; keep both. The installer
   moves the program from the old default folder, repoints shortcuts and removes only its own old files. Keep `RedirectionGuard=no`, and never
+  An in-app update passes `/DIR=` with the folder Nexus runs from; `InitializeWizard` swaps the old default there. Never
   rely on the junction for a saved path (`data_home.current`): a Nexus started by Setup may not be allowed to follow it.
 
 ## Layout
