@@ -4,7 +4,7 @@ Guidance for Claude Code (and other contributors) working in this repository.
 
 ## What this is
 
-**Nexus** (formerly Krypt_Stalker; repo, package and data folder still use SC Co-Pilot / `sc_copilot` /
+**Nexus** (formerly Krypt_Stalker; package, `AppId` and some build names still use `sc_copilot` /
 `SC-CoPilot`) is an unofficial, single-user, local-first Windows
 desktop companion for Star Citizen. It is a PySide6 (Qt) app backed by local SQLite, a local Ollama model for
 chat, optional faster-whisper / Windows System.Speech voice, and a set of deterministic offline advisors
@@ -22,8 +22,10 @@ Decision (2026-12-20): a request runs at once, with no second confirmation, exce
 
 - User-facing name is **Nexus**: window title, header, assistant persona (`core.py`, `conversation_intent.py`),
   exe `Nexus.exe`, installer `Nexus-Setup-<version>.exe`.
-- Keep `AppId=SC-CoPilot-AI`, the install dir and the `SC-CoPilot` data dir unchanged so upgrades keep user data.
-  The installer deletes the old `SC-CoPilot.exe` / `Krypt_Stalker.exe` and shortcuts.
+- Keep `AppId=SC-CoPilot-AI` unchanged: it is what makes an install an upgrade.
+- Owner request 2026-12-24: folders are named Nexus (`%LOCALAPPDATA%\Programs\Nexus`, Start menu `Nexus`, data `%LOCALAPPDATA%\Nexus`).
+  The data folder is renamed (never copied) by `data_home.move()` at start, with a hidden junction left at `SC-CoPilot`; keep both. The installer
+  moves the program from the old default folder, repoints shortcuts and removes only its own old files.
 
 ## Layout
 

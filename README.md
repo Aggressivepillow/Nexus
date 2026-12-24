@@ -344,7 +344,7 @@ This is a single-user build. These earlier features are retired from the support
 - The patch-day helper deletes only the build folders inside `%LOCALAPPDATA%\Star Citizen` (the shader cache),
   after you confirm, and never follows links or touches anything outside that folder.
 - No raw log lines, file paths, handles or tokens are stored. Private mode stops tracking and history.
-- Local data is stored unencrypted in `%LOCALAPPDATA%\SC-CoPilot`. Use Windows disk encryption.
+- Local data is stored unencrypted in `%LOCALAPPDATA%\Nexus`. Use Windows disk encryption.
 
 See the [Threat model](docs/THREAT-MODEL.md).
 
