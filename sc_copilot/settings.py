@@ -1,6 +1,8 @@
 """Validated local settings; never stores credentials or recorded audio."""
 import json
 from pathlib import Path
+
+from . import data_home
 from .theme import LOOKS,THEMES
 DEFAULTS = dict(model='qwen2.5:3b', whisper_path='', voice='', wake_phrase='copilot', rate=0, volume=80, speak_replies=True, speak_alerts=True, alerts=False, piper_executable='', piper_model='', piper_balanced='', piper_military='', piper_technical='', piper_immersive='')
 
@@ -105,6 +107,7 @@ def validate(raw):
         val=raw.get(key)
         if type(val) is type(default):
             if isinstance(val,str) and len(val)>4096: continue
+            if isinstance(val,str):val=data_home.current(val)      # a folder inside the data folder, saved before its rename
             if key=='rate' and not -10<=val<=10: continue
             if key in ('volume','event_sounds_volume') and not 0<=val<=100: continue
             if key=='chatter_volume' and not 10<=val<=100:continue

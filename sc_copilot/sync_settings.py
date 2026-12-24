@@ -5,7 +5,7 @@ from .scheduled_refresh import validate_batch
 from .automatic_refresh import scope
 from .market_schedule import validate_names,selection
 from .core import strict_small_json
-from . import safe_store
+from . import data_home,safe_store
 
 LIMIT=64*1024
 
@@ -18,12 +18,12 @@ def validate(raw):
         if not isinstance(wiki,dict) or set(wiki)!={'targets','version','minutes','automatic','path'}:raise ValueError('Invalid Wiki preset.')
         if type(wiki['automatic']) is not bool or type(wiki['minutes']) is not int or not 60<=wiki['minutes']<=10080:raise ValueError('Invalid Wiki schedule.')
         targets=(scope if wiki['automatic'] else validate_batch)(wiki['targets'],wiki['version'])
-        path=wiki['path']
+        path=data_home.current(wiki['path']) if isinstance(wiki['path'],str) else wiki['path']
         if wiki['automatic']:
             if path is not None:raise ValueError('Automatic schedule must not contain proposal path.')
         elif not isinstance(path,str) or not path or len(path)>4096 or any(ord(c)<32 for c in path) or not Path(path).is_absolute() or Path(path).suffix.lower()!='.json':
             raise ValueError('Reviewed schedule requires an absolute JSON proposal path.')
-        wiki={**wiki,'targets':','.join(n for n,_ in targets),'version':wiki['version'].strip()}
+        wiki={**wiki,'path':path,'targets':','.join(n for n,_ in targets),'version':wiki['version'].strip()}
     if market is not None:
         if not isinstance(market,dict) or set(market)!={'catalog','names','minutes'} or type(market['catalog']) is not bool or type(market['minutes']) is not int or not 15<=market['minutes']<=60:
             raise ValueError('Invalid market preset.')

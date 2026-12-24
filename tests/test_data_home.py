@@ -64,4 +64,30 @@ class MoveTests(unittest.TestCase):
             self.assertFalse(data_home.move(link=link))
 
 
+class SavedPathTests(unittest.TestCase):
+    def setUp(self):
+        temp=tempfile.TemporaryDirectory();self.addCleanup(temp.cleanup)
+        self.base=Path(temp.name);self.new=self.base/'Nexus';self.old=self.base/'SC-CoPilot'
+        self.saved=os.path.join(str(self.old),'whisper','base.en')
+
+    def test_a_saved_path_follows_the_rename_without_the_link(self):
+        self.new.mkdir();(self.new/'setup-seen').write_text('1')
+        self.assertEqual(data_home.current(self.saved,self.base),os.path.join(str(self.new),'whisper','base.en'))
+        self.assertEqual(data_home.current(str(self.old),self.base),str(self.new))
+
+    def test_other_paths_and_words_are_left_alone(self):
+        self.new.mkdir();(self.new/'setup-seen').write_text('1')
+        for value in ('','copilot',str(self.old)+'-backup',os.path.join(str(self.base),'models','x')):
+            self.assertEqual(data_home.current(value,self.base),value)
+
+    def test_nothing_changes_while_the_folder_still_has_its_old_name(self):
+        self.assertEqual(data_home.current(self.saved,self.base),self.saved)
+
+    def test_saved_settings_are_translated_when_they_are_read(self):
+        from sc_copilot import settings
+        self.new.mkdir();(self.new/'setup-seen').write_text('1')
+        with mock.patch.dict(os.environ,{'LOCALAPPDATA':str(self.base),'SC_COPILOT_DATA':''}):
+            self.assertEqual(settings.validate({'whisper_path':self.saved})['whisper_path'],os.path.join(str(self.new),'whisper','base.en'))
+
+
 if __name__=='__main__':unittest.main()

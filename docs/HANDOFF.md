@@ -5,7 +5,8 @@ conversations. [`CLAUDE.md`](../CLAUDE.md) holds the rules; this file holds the 
 
 ## Where things stand
 
-- **0.9.41** has PRs #192 (long voice check) and #193 (performance record on by default, owner request). Neither has run on the owner's PC.
+- **0.9.42** fixes voice input failing after an update (installer `RedirectionGuard=no`; paths saved under the old data folder name are translated). Passed on the Windows runner; not yet on the owner's PC.
+- **0.9.41** (PR #194, published 2026-12-24 15:33 UTC) has PRs #192 (long voice check) and #193 (performance record on by default, owner request). Neither has run on the owner's PC.
 - **0.9.40** (PR #191, published 2026-12-24 15:02 UTC) has PR #190 (med bed and bed logout answers) and clearer output from the folder-rename CI check. The 0.9.39 build failed that check once for an unknown reason and passed on a re-run.
 - **0.9.39** (PR #189, published 2026-12-24 11:35 UTC) has PRs #186 (everyday ship questions from the records), #187 (tabs fill the window, Text panel button) and #188 (black box for recent ship damage). Not tried on the owner's PC or in a fight.
 - **Tabs fill the window, text panel at the side (owner request 2026-12-23, branch claude/full-width-tabs).** New "Text panel" button (`side_text_qt.py`), off at first: chat and results log show only when wanted; card pages use up to four columns. Seen only offscreen on Linux at 3440 and 1280.
@@ -841,3 +842,4 @@ with `GGML_VK_VISIBLE_DEVICES`. Settings > Hardware has the "AI on its own GPU" 
 | 191 | 0.9.40 release |
 | 192 | Long voice check |
 | 193 | Performance record on by default |
+| 194 | 0.9.41 release |
