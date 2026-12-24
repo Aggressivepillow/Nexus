@@ -43,6 +43,7 @@ EXTRA=(('PyInstaller bootloader','GPL-2.0-or-later WITH Bootloader-exception','T
        ('Intel OpenMP runtime (libiomp5md.dll, inside ctranslate2)','Intel Simplified Software License','Redistributable runtime used by CTranslate2 for Whisper speech recognition on the CPU.'),
        ('Kokoro-82M phoneme vocabulary (table in sc_copilot/kokoro_voice.py)','Apache-2.0','From hexgrad/Kokoro-82M config.json; Apache-2.0 text is under the Apache-2.0 packages below. The Kokoro model and voices and the g2p_en pronunciation model are downloaded at run time, not bundled (all Apache-2.0).'),
        ('Planet and place figures (tables in sc_copilot/local_time.py)','MIT',(ROOT/'third_party/licences/star-citizen-navigation-LICENSE.txt').read_text(encoding='utf-8').strip()),
+       ('Executive hangar light cycle (sc_copilot/verse_tools.py), from ArkanisCorporation/Exec-Hangar','MIT',(ROOT/'third_party/licences/exec-hangar-LICENSE.txt').read_text(encoding='utf-8').strip()),
        ('Microsoft Visual C++ runtime DLLs','Microsoft Visual C++ Redistributable terms','Redistributable runtime files copied in by PyInstaller.'))
 LICENCE_FILE=re.compile(r'(^|/)(licen[cs]e|copying|notice|authors)[^/]*$',re.I)
 STRONG=re.compile(r'\bA?GPL\b|GNU (AFFERO )?GENERAL PUBLIC',re.I)

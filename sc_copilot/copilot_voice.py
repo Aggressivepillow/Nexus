@@ -215,6 +215,9 @@ def wake_command(text,warnings=(),*,catalog=(),bindings=None,memory=None):
     if about_screenshot(text) is not None:return None if warnings else 'look'   # one local model look at a picture they took
     from .music import parse as about_music
     if about_music(text) is not None:return None if warnings else 'music'   # Windows' own media controls, never the game
+    from . import verse_tools,game_backup
+    if (verse:=verse_tools.parse(text)) is not None:return None if warnings and verse in verse_tools.SAVES else 'verse'
+    if game_backup.asked(text) is not None:return None if warnings else 'verse'   # copies files, so never uncertain speech
     from .web_ask import parse as web_search
     if web_search(text) is not None:return None if warnings else 'web'   # their words go online, so never uncertain speech
     from .long_memory import saves,kind as memory_kind
