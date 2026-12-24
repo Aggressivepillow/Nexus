@@ -20,7 +20,19 @@ FIXED=((re.compile(r"\b(\d+) (?!scu\b)(?:skews?|s\.? ?c\.? ?u\.?s?|s see you|iss
        (re.compile(r"\bcrime (?:stab|stats?|start|that)\b",re.I),'crimestat'),
        (re.compile(r"\b(in|to|near|around) (?:pie ?row|pie ?ro|pirow|tyro|pyre o)\b",re.I),r'\1 Pyro'),
        (re.compile(r"\b(in|to|near|around) (?:stand ?in|stan ton|standton|staten)\b",re.I),r'\1 Stanton'),
-       (re.compile(r"\b(?!auec\b)(?:a ?you ?easy|a ?u ?e ?c|alpha you see)\b",re.I),'aUEC'))
+       (re.compile(r"\b(?!auec\b)(?:a ?you ?easy|a ?u ?e ?c|alpha you see)\b",re.I),'aUEC'),
+       # Heard on the player's PC in the long voice check of 2026-12-24.
+       (re.compile(r"\bgladiest\b",re.I),'Gladius'),(re.compile(r"\bcutless\b",re.I),'Cutlass'),(re.compile(r"\b(?:carock|karak)\b",re.I),'Carrack'),
+       (re.compile(r"\benvil\b",re.I),'Anvil'),(re.compile(r"\bAC2\b",re.I),'a C2'),(re.compile(r"\bAP4[- ]?AR\b",re.I),'a P4-AR'),
+       (re.compile(r"\bquantinium\b",re.I),'Quantainium'),(re.compile(r"\bhaddonite\b",re.I),'Hadanite'),
+       (re.compile(r"\bwhere can i mind\b",re.I),'where can I mine'),(re.compile(r"\bbest rival\b",re.I),'best rifle'),
+       (re.compile(r"\bsize (?:to|too),? (?=(?:quantum|shield|power|cooler))",re.I),'size 2 '),
+       (re.compile(r"\btear (?:to|two|2) (?=med ?beds?\b)",re.I),'tier 2 '),(re.compile(r"\bmad ?bed\b",re.I),'med bed'),
+       (re.compile(r"\bmy response point\b",re.I),'my respawn point'),(re.compile(r"\bwhen his (?=sun(?:set|rise)\b)",re.I),'when is '),
+       (re.compile(r"\bsell my door\b",re.I),'sell my ore'),(re.compile(r"^mi (?=(?:thirsty|hungry|hurt|bleeding)\b)",re.I),'am I '),
+       # Orders: only the whole sentence.
+       (re.compile(r"^speaks lower(?=[.!]?$)",re.I),'speak slower'),
+       (re.compile(r"^((?:nexus[, ]+)?launch) players(?=[.!]?$)",re.I),r'\1 flares'),(re.compile(r"^((?:nexus[, ]+)?launch) chief(?=[.!]?$)",re.I),r'\1 chaff'))
 ORDINARY=frozenset('''armor armour ammo weapon weapons guns rifle rifles pistol pistols helmet helmets clothes clothing food drinks water medicine medpen medpens supplies ship ships fighter
 fighters shield shields cooler coolers missile missiles paint paints pirate pirates player players cargo stuff things some more another other here there home work night today
 tonight tomorrow town city store shop station money cash credits something anything someone people house party power engine engines radar scanner space planet moon enemy enemies
