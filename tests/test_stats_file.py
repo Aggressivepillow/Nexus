@@ -56,6 +56,8 @@ class StatsFile(unittest.TestCase):
         from sc_copilot.ship_catalog import ships
         load(self.kb,self.file([gun(NEW,20)],[NEW_SHIP]))
         self.assertEqual(named(self.kb,'ships','Testbird')['version'],NEW)
+        from sc_copilot.gameplay import ship_summary
+        self.assertIn('Hull HP: 5000 (from version 4.0.0)',ship_summary(named(self.kb,'ships','Testbird')))
         self.assertEqual(named(self.kb,'items_WeaponGun','Test Repeater')['version'],NEW)
         self.assertEqual([r['version'] for r in records(self.kb,'items_WeaponGun')],[NEW])
         self.assertEqual([r['version'] for r in ships(self.kb)],[NEW])
