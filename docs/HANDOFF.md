@@ -847,3 +847,4 @@ with `GGML_VK_VISIBLE_DEVICES`. Settings > Hardware has the "AI on its own GPU" 
 | 192 | Long voice check |
 | 193 | Performance record on by default |
 | 194 | 0.9.41 release |
+| 197 | Fleet summary, loadout shopping list, gun damage against armor |
