@@ -12,6 +12,7 @@ from sc_copilot.bootstrap_knowledge import acquire as real_acquire, TARGETS
 
 DAY = auto.DAY
 WEEK = 7 * DAY
+MONTH = 30 * DAY
 NOW = 100 * DAY
 
 
@@ -36,7 +37,8 @@ class PlanTests(unittest.TestCase):
         self.assertEqual(auto.plan([], 'v1', NOW + 100 * WEEK, last_version='v1', archive_last=NOW + 100 * WEEK), ((), ''))   # age alone downloads nothing
         targets, reason = auto.plan([], 'v1', NOW, failed=('ships', 'lore', ''), **fresh)
         self.assertEqual(targets, ('ships',)); self.assertIn('failed last time', reason)
-        targets, reason = auto.plan([], 'v1', NOW, last_version='v1', archive_last=NOW - WEEK)
+        self.assertEqual(auto.plan([], 'v1', NOW, last_version='v1', archive_last=NOW - WEEK), ((), ''))   # lore is monthly
+        targets, reason = auto.plan([], 'v1', NOW, last_version='v1', archive_last=NOW - MONTH)
         self.assertEqual(targets, auto.ARCHIVE); self.assertIn('lore', reason)
         targets, _ = auto.plan([], 'v1', NOW)                                               # never recorded
         self.assertEqual(set(targets), set(TARGETS))
@@ -140,7 +142,7 @@ class RunTests(unittest.TestCase):
         def updater(kb, target, version):
             done.append(target); return 'ok'
         acquire = lambda kb, **k: real_acquire(kb, updater=updater, **k)
-        result = auto.run(self.kb, last_version='v1', archive_last=NOW - WEEK, now=NOW,
+        result = auto.run(self.kb, last_version='v1', archive_last=NOW - MONTH, now=NOW,
                           discover=lambda: 'v1', acquire=acquire)
         self.assertEqual(sorted(done), sorted(auto.ARCHIVE)); self.assertEqual(result['state'], 'updated')   # parallel: any order
         self.assertIn(f'Completed {len(auto.ARCHIVE)}/{len(auto.ARCHIVE)} targets', result['report'])

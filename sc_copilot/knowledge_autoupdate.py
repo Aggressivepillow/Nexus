@@ -28,7 +28,7 @@ from .bootstrap_knowledge import TARGETS, ARCHIVE_TARGETS, BLUEPRINT_TARGETS, to
 from .wiki_refresh import UNGROUPED_ITEMS
 
 DAY = 24 * 3600
-ARCHIVE_STALE = 7 * DAY
+ARCHIVE_STALE = 30 * DAY   # owner request 2026-12-23: a full lore refresh monthly, in case articles were rewritten
 CORE = ('ships', 'locations', 'missions')
 GAME = tuple(t for t in TARGETS if t not in ARCHIVE_TARGETS)
 ARCHIVE = ARCHIVE_TARGETS
@@ -81,7 +81,7 @@ def plan(missing, version, now, *, last_version='', archive_last=0, extra=(), fa
         if retry:
             parts.append(retry); reasons.append(f'{len(retry)} categories that failed last time')
     if _old(archive_last, now, ARCHIVE_STALE):
-        parts.append(ARCHIVE); reasons.append('lore over 7 days old')
+        parts.append(ARCHIVE); reasons.append('lore over 30 days old')
     chosen = {t for part in parts for t in part}
     return tuple(t for t in TARGETS if t in chosen), '; '.join(reasons)
 

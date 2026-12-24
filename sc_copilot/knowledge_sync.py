@@ -1,6 +1,7 @@
 """Opt-in rolling refresh using public, bounded, versioned provider acquisition."""
 import hashlib
 import json
+import time
 import re
 import tempfile
 from collections import defaultdict
@@ -19,6 +20,7 @@ ARCHIVES={'lifeforms','galactapedia_index','comm_links_index','galactapedia_deta
 
 # Independent target deadlines; one admitted job at a time, with round-robin
 # fairness among due targets. These are attempt intervals, not freshness guarantees.
+DETAIL_STALE=30*86400   # saved lore articles are read again after a month
 def cadence(target):
     if target not in TARGETS:raise ValueError('Unknown sync target.')
     if target=='market':return 1800
@@ -85,6 +87,17 @@ def index_update(kb,target,version):
         export_index(kb,target,version,path)
         return apply_internal(kb,target,path,gate)
 
+def stale_details(kb,target,identity,now=None):
+    """IDs of saved, still indexed articles retrieved more than DETAIL_STALE ago, oldest first."""
+    before=(time.time() if now is None else now)-DETAIL_STALE
+    with kb.connect() as db:
+        indexed={identity(json.loads(body)) for body, in db.execute('SELECT body FROM records WHERE category=?',(target.removesuffix('_details')+'_index',))}
+        old=[]
+        for body, in db.execute('SELECT body FROM records WHERE category=?',(target,)):
+            row=json.loads(body); ident=identity(row)
+            if ident in indexed and row.get('retrieved_at',0)<before:old.append((row.get('retrieved_at',0),ident[0]))
+    return [ident for _,ident in sorted(old)]
+
 def detail_update(kb,target,version,*,offset=0,probe=False):
     coverage=detail_coverage(kb,target,version,offset=offset)
     if target=='galactapedia_details' and not probe and coverage['missing']>8:
@@ -94,6 +107,9 @@ def detail_update(kb,target,version,*,offset=0,probe=False):
     ids=coverage['next_ids'][:1 if probe else 8]
     _,key,_,versioned=DETAILS[target]
     def identity(row):return (str(row[key]),row.get('requested_version','') if versioned else '')
+    if not ids and target in ARCHIVES:      # lore follows no game version and can be rewritten: again after a month
+        old=stale_details(kb,target,identity);start=offset%len(old) if old else 0
+        ids=(old[start:]+old[:start])[:1 if probe else 8]
     if not ids:      # saved details are not fetched again; a new game version brings a new index to fill
         return 'All indexed details are already saved; nothing to download.' if coverage.get('indexed') else 'No indexed details available; index coverage incomplete.'
     selected={(i,version if versioned else '') for i in ids}
