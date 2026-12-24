@@ -10,7 +10,7 @@ from PySide6.QtGui import (QColor, QImage, QMatrix3x3, QMatrix4x4, QOffscreenSur
                            QVector4D)
 from PySide6.QtOpenGL import (QOpenGLBuffer, QOpenGLFramebufferObject, QOpenGLFramebufferObjectFormat, QOpenGLShader,
                               QOpenGLShaderProgram, QOpenGLTexture)
-from PySide6.QtWidgets import (QCheckBox, QGridLayout, QHBoxLayout, QInputDialog, QLabel, QListWidget, QListWidgetItem,
+from PySide6.QtWidgets import (QCheckBox, QGridLayout, QHBoxLayout, QInputDialog, QLabel, QLineEdit, QListWidget, QListWidgetItem,
                                QPushButton, QScrollArea, QSizePolicy, QSplitter, QVBoxLayout, QWidget)
 from shiboken6 import VoidPtr
 
@@ -428,6 +428,30 @@ def empty(layout):
             old.deleteLater()
 
 
+class Socket(QPushButton):
+    """One socket. Drop something from the list on it, or right-click it to empty it."""
+    dropped = Signal(str)
+    emptied = Signal()
+
+    def __init__(self, source):
+        super().__init__()
+        self.source = source
+        self.setAcceptDrops(True)
+
+    def dragEnterEvent(self, event):
+        if event.source() is self.source:
+            event.acceptProposedAction()
+
+    def dropEvent(self, event):
+        entry = self.source.currentItem()
+        if event.source() is self.source and entry is not None:
+            event.acceptProposedAction()
+            self.dropped.emit(entry.data(Qt.ItemDataRole.UserRole))
+
+    def contextMenuEvent(self, event):
+        self.emptied.emit()
+
+
 class ModelPage(QWidget):
     def __init__(self, owner=None, folder=None):
         super().__init__()
@@ -476,7 +500,13 @@ class ModelPage(QWidget):
         side.addWidget(holder)
         self.choice_title = words('', 'sectionHeading')
         side.addWidget(self.choice_title)
+        self.search = QLineEdit()
+        self.search.setPlaceholderText('Search what fits')
+        self.search.setAccessibleName('Search what fits')
+        self.search.setClearButtonEnabled(True)
+        side.addWidget(self.search)
         self.choices = QListWidget()
+        self.choices.setDragEnabled(True)
         self.choices.setAccessibleName('Things that fit this socket')
         self.choices.setWordWrap(True)
         self.choices.setMinimumHeight(180)
@@ -525,6 +555,7 @@ class ModelPage(QWidget):
         self.choices.itemClicked.connect(self.clicked)
         self.choices.itemActivated.connect(self.clicked)
         self.view.ringed.connect(self.choose)
+        self.search.textChanged.connect(self.filter)
         self.split.splitterMoved.connect(lambda *_: self.arrange())
         self.draw_sockets()
 
@@ -678,7 +709,7 @@ class ModelPage(QWidget):
             size = point['sizes']
             tag = '' if size is None else f' · S{size[0]}' if size[0] == size[1] else f' · S{size[0]}-{size[1]}'
             name = self.name_of(ident)
-            button = QPushButton()
+            button = Socket(self.choices)
             button.setObjectName('socket')
             button.setCheckable(True)
             button.setChecked(point['name'] == self.chosen_point)
@@ -686,11 +717,13 @@ class ModelPage(QWidget):
             button.setMinimumWidth(1)
             button.setText(f"{point['name']}{tag}\n{name if len(name) <= 22 else name[:21] + '…'}")
             button.setAccessibleName(f"{point['name']}{tag}: {name}")
-            button.setToolTip(f"{point['name']}{tag}: {name}")
+            button.setToolTip(f"{point['name']}{tag}: {name}\nRight-click to empty it.")
             button.clicked.connect(lambda _=False, key=point['name']: self.choose(key))
+            button.dropped.connect(lambda ident, key=point['name']: self.drop_on(key, ident))
+            button.emptied.connect(lambda key=point['name']: self.pick(key, ''))
             self.sockets[point['name']] = button
         self.arrange(anew=True)
-        for widget in (self.socket_title, self.choice_title, self.choices, self.detail, self.total_title):
+        for widget in (self.socket_title, self.choice_title, self.search, self.choices, self.detail, self.total_title):
             widget.setVisible(bool(points))
         self.part_title.setVisible(self.shown is not None)
         self.parts.setVisible(self.shown is not None)
@@ -737,11 +770,27 @@ class ModelPage(QWidget):
             self.choices.addItem(entry)
             if ident == now:
                 self.choices.setCurrentItem(entry)
+        self.filter()
         if now:
             figures = model_stats.lines(self.items[now], self.record(now))
             self.detail.setText(self.name_of(now) + '\n' + ' · '.join(figures))
         else:
             self.detail.setText('Nothing fitted here.' if fitting else 'Nothing converted fits here yet.')
+
+    def filter(self):
+        """Hide what the search words don't match."""
+        wanted = self.search.text().casefold().split()
+        for row in range(self.choices.count()):
+            entry = self.choices.item(row)
+            entry.setHidden(bool(entry.data(Qt.ItemDataRole.UserRole)) and not all(w in entry.text().casefold() for w in wanted))
+
+    def drop_on(self, point, ident):
+        """Something dragged onto a socket goes in only if it fits there."""
+        spot = self.point(point)
+        if spot and (not ident or ident in self.items and model_view.fits(spot, self.items[ident])):
+            self.pick(point, ident)
+        elif spot:
+            self.about.setText(f'That does not fit {point}.')
 
     def draw_totals(self):
         empty(self.figures)

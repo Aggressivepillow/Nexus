@@ -161,6 +161,17 @@ class ModelPageTests(unittest.TestCase):
         self.assertEqual(page.sockets['Nose'].text(), 'Nose\nTest gun')
         self.assertEqual(self.page().picks, {'Nose': 'gun'})
 
+    def test_search_and_dropping_on_a_socket(self):
+        page = self.armed()
+        page.search.setText('nothing like it')
+        self.assertEqual([page.choices.item(i).isHidden() for i in range(page.choices.count())], [False, True])
+        page.drop_on('Nose', 'no-such-thing')
+        self.assertEqual(page.picks, {'Nose': ''})
+        page.sockets['Nose'].dropped.emit('gun')
+        self.assertEqual(page.picks, {'Nose': 'gun'})
+        page.sockets['Nose'].emptied.emit()
+        self.assertEqual(page.picks, {'Nose': ''})
+
     def test_builds_are_saved_loaded_and_deleted(self):
         page = self.armed()
         page.pick('Nose', 'gun')
