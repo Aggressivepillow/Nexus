@@ -196,6 +196,8 @@ class Window(QWidget):
         self.stop_timer=QTimer(self);self.stop_timer.setInterval(100);self.stop_timer.timeout.connect(self.stop_tick)
         self.stream_token=0;self.stream_sentences=None;self.stream_speaking=False;self.stream_filler=False;self.stream_who=None;self.live_token=-1  # live (typed draft) tokens are negative, speech tokens are not
         self.speech_feed=SpeechFeed(self);self.speech_feed.text.connect(self.stream_text)
+        self.said=None;self.held=None      # what an answer being spoken is, and one a warning cut off (interrupted.py)
+        self.held_timer=QTimer(self);self.held_timer.setInterval(200);self.held_timer.timeout.connect(self.resume_answer)
         self.endpoint_timer=QTimer(self);self.endpoint_timer.setInterval(30);self.endpoint_timer.timeout.connect(self.check_endpoint)
         self.wake=QProcess(self); self.wake.started.connect(self.send_wake); self.wake.finished.connect(self.wake_finished); self.wake.errorOccurred.connect(self.wake_error); self.wake_payload=b''; self.wake_armed=False
         self.timer = QTimer(self); self.timer.setSingleShot(True); self.timer.timeout.connect(self.finish_recording)
@@ -1908,7 +1910,7 @@ class Window(QWidget):
         if not may_speak(enabled=True,visible=True,busy=False,recording=self.capturing(),
                          transcribing=self.voice_worker is not None,wake=self.wake_armed and not listening_only,
                          conversation=self.followup_pending or self.background_capture,
-                         speech=self.speech.state()!=QProcess.ProcessState.NotRunning or bool(self.neural and self.neural.active or self.kokoro is not None and self.kokoro.active),
+                         speech=self.held is not None or self.speech.state()!=QProcess.ProcessState.NotRunning or bool(self.neural and self.neural.active or self.kokoro is not None and self.kokoro.active),
                          dialogue=bool(self.dialogue_queue)):return
         # Pause a wake listener that is only waiting for the phrase; co-pilot mode re-arms it after speech ends.
         if listening_only and not self.stop_wake():return
@@ -2594,7 +2596,7 @@ class Window(QWidget):
         now=time.monotonic();_,values,fresh=self.live_state.snapshot()
         spoken=self.speak_alerts.isChecked()
         busy=(self.capturing() or self.voice_worker is not None or self.action_gate.pending is not None or bool(self.combat_speaker.waiting)
-              or self.combat_speaker.last is not None and now-self.combat_speaker.last<self.combat_speaker.GAP or self.talking())
+              or self.combat_speaker.last is not None and now-self.combat_speaker.last<self.combat_speaker.GAP or self.talking() or self.held is not None)
         tip=self.coach.update(values if fresh else {},now,quiet=not (spoken and busy),dead=self.live_state.life=='dead',watched=self.combat_alerts.isChecked())
         if tip is None:return
         self.output.appendPlainText('Combat coach: '+tip)
@@ -2622,7 +2624,7 @@ class Window(QWidget):
         message=self.combat_speaker.next(now,talking=self.talking())
         if message is None:return False
         mood='calm' if message in Life.DEAD+Life.BACK else 'urgent' if self.combat_speaker.level>=CRITICAL else 'alert'   # nothing to shout about once it is over
-        self.speak(message,mood=mood);return True
+        self.speak(message,mood=mood,**({'interject':True} if mood=='calm' else {}));return True      # a calm callout interrupts like the rest
 
     def terrain_tick(self):
         """Pull-up and collision callouts, four times a second. They cut into Nexus's own speech and skip the notice cooldown,
@@ -4571,7 +4573,9 @@ class Window(QWidget):
             # Only successful wake-origin playback earns one follow-up.
             followup=origin=='wake' and self.followup_voice.isChecked() and self.background_wake_active()
             if not picked and not (meant and meant[0][1]) and self.end_stream_speech(value,followup):
-                self.followup_question=text if followup and not self.private_conversation.isChecked() else None;return
+                self.followup_question=text if followup and not self.private_conversation.isChecked() else None
+                if self.held is not None:self.held.question=self.followup_question
+                return
             self.crew.say(who,reply_for_speech(value,verbosity),followup=followup,followup_question=text if not self.private_conversation.isChecked() else None)
         if self.run_job(work,reply):self.output.appendPlainText('Background question: '+heard);self.everyday.waiting(cancel)
         else:
@@ -4592,19 +4596,23 @@ class Window(QWidget):
         if not self.transcript_gate.current(token) or not self.isVisible() or not isinstance(text,str) or len(text)>4000:return False
         self.question.setText(text); self.tabs.setCurrentIndex(0); self.question.setFocus(); self.voice_status.setText('Review transcription and press Ask to send.')
         return True
-    def speak(self,text,persona=None,sequence=False,followup=False,followup_question=None,mood=None,voice=None,who='Traffic control',radio=None):
+    def speak(self,text,persona=None,sequence=False,followup=False,followup_question=None,mood=None,voice=None,who='Traffic control',radio=None,interject=None):
         """mood (voice_mood.MOODS): how serious the line is, set by the caller. Left out, it is calm, or light for a joke just made.
         voice: a crew member's Kokoro voice, who: what to call them where there is only one voice; None is the ship computer.
-        radio: (comms effect, percent of the volume) for made-up chatter (chatter_qt.py), so it always sounds like a radio and never as loud."""
+        radio: (comms effect, percent of the volume) for made-up chatter (chatter_qt.py), so it always sounds like a radio and never as loud.
+        interject: a warning or callout. An answer it cuts off goes on afterwards (resume_answer). Left out, the mood decides."""
+        if interject is None:interject=mood in ('alert','urgent')
         if not voice:self.crew.last=None   # the ship computer has the word: "thanks" is no longer for someone else
         if mood is None:mood='light' if text and text==self.light_line else 'calm'
         if self.closing:return
         # Speech and microphone never overlap: pause a listener that is only waiting for the phrase.
         if self.wake_listening_only() and not self.stop_wake():return
         if self.wake_armed or self.wake.state()!=QProcess.ProcessState.NotRunning or self.recorder.stream is not None or (self.voice_worker and self.voice_worker.isRunning()):return
-        if not self.stop_speech(preserve_queue=sequence):return
+        if interject:self.hold_answer()
+        if not self.stop_speech(preserve_queue=sequence,keep_held=interject):return
         from .immersion import in_universe
         text=in_universe(text)
+        self.said=None if interject or radio else dict(text=text,voice=voice,who=who,mood=mood)
         self.watch_for_stop(text,sequence)
         self.followup_question=followup_question if followup else None
         try:
@@ -4677,12 +4685,59 @@ class Window(QWidget):
         self.followup_pending=False;self.followup_expires=0;self.followup_generation+=1
         if self.voice_cancel is not None:self.voice_cancel.set()
         self.stop_speech()
-    def stop_speech(self,preserve_queue=False):
+    def hold_answer(self):
+        """A warning is about to speak: keep what is left of an answer being said or written."""
+        if self.held is not None:return      # a second warning: the answer is already kept
+        from .interrupted import Held
+        kokoro=self.kokoro if self.kokoro is not None and self.kokoro.active else None
+        held=None
+        if self.stream_sentences is not None:      # still being written
+            left=kokoro.speaker.unsaid() if kokoro and self.stream_speaking and not self.stream_filler else []
+            voice=self.crew.voice_for(self.stream_who) if self.stream_who is not None else None
+            held=Held(time.monotonic(),left,voice,self.stream_who,open=True,token=self.stream_token)
+        elif self.said is not None and self.talking():
+            said=self.said;followup=self.followup_playback is not None
+            if kokoro:
+                left=kokoro.speaker.unsaid()
+                if left:held=Held(time.monotonic(),left,kokoro.speaker_voice,said['who'],mood=kokoro.mood,followup=followup,question=self.followup_question)
+            elif said['text']:
+                held=Held(time.monotonic(),[said['text']],said['voice'],said['who'],mood=said['mood'],followup=followup,question=self.followup_question,kokoro=False)
+        if held is not None:self.held=held;self.held_timer.start()
+    def resume_answer(self):
+        """Go on with a held answer once no warning is speaking or waiting."""
+        held=self.held
+        if held is None or self.closing:self.held=None;self.held_timer.stop();return
+        # The stream was given up, or the job ended without finishing it: nothing more is coming.
+        if held.open and (held.token!=self.stream_token or self.worker is None):held.open=False
+        now=time.monotonic()
+        due=held.due(now,bool(self.talking() or self.capturing() or self.voice_worker is not None or self.combat_speaker.waiting or self.terrain_watch.pulling(now)))
+        if due=='wait':return
+        if due=='drop' or not (held.sentences or held.open):self.held=None;return
+        if not held.kokoro:
+            self.held=None
+            self.speak(held.sentences[0],followup=held.followup,followup_question=held.question,mood=held.mood,voice=held.voice,who=held.who,interject=False);return
+        if self.wake_listening_only() and not self.stop_wake():return
+        try:kokoro=self.kokoro_playback()
+        except Exception as exc:self.held=None;self.voice_status.setText(str(exc));return
+        if kokoro is None:self.held=None;return
+        if self.wake_armed or self.recorder.stream is not None:return
+        self.held=None
+        self.watch_for_stop(' '.join(held.sentences))
+        kokoro.begin(held.mood,voice=held.voice)
+        for sentence in held.sentences:kokoro.add(sentence)
+        self.said=dict(text='',voice=held.voice,who=held.who,mood=held.mood)
+        if held.open:self.stream_speaking=True;self.stream_filler=False;return
+        self.followup_question=held.question
+        if held.followup and self.volume.value()>0:self.followup_playback=('kokoro',self.followup_generation)
+        kokoro.end()
+    def stop_speech(self,preserve_queue=False,keep_held=False):
         self.followup_playback=None;self.followup_pending=False;self.followup_expires=0;self.followup_question=None
         if not preserve_queue:self.dialogue_queue.clear();self.dialogue_timer.stop();self.chatter.forget()
         if self.neural: self.neural.stop()
         if self.kokoro is not None:self.kokoro.stop()
-        self.stream_token+=1;self.stream_sentences=None;self.stream_speaking=False
+        if not keep_held:self.held=None
+        if self.held is not None and self.held.open:self.stream_speaking=False      # the answer goes on being written, into held
+        else:self.stream_token+=1;self.stream_sentences=None;self.stream_speaking=False
         if self.speech.state()!=QProcess.ProcessState.NotRunning:
             self.speech_cancelled=True;self.speech.kill(); self.speech.waitForFinished(1500)
         return self.speech.state()==QProcess.ProcessState.NotRunning and (self.neural is None or self.neural.process.state()==QProcess.ProcessState.NotRunning)
@@ -4837,6 +4892,7 @@ class Window(QWidget):
         self.stream_filler=False;self.add_stream_speech(sentences)
     def begin_stream(self):
         """Open the voice for a streamed answer. False when the microphone is in use: the answer then stays in text."""
+        if self.held is not None and self.held.open:return True      # kept until the warning is over
         if not self.stream_speaking:
             # Speech and microphone never overlap: pause a listener that is only waiting for the phrase (as speak() does).
             if self.wake_listening_only():self.stop_wake()
@@ -4845,6 +4901,7 @@ class Window(QWidget):
             if who is None:self.crew.last=None;self.kokoro.begin()
             else:self.crew.took(who,'');self.kokoro.begin(voice=self.crew.voice_for(who))
             self.stream_speaking=True;self.stream_filler=False;self.watch_for_stop('')
+            self.said=dict(text='',voice=None,who=who,mood='calm')
         return True
     def add_stream_speech(self,sentences):
         from .controller import claims
@@ -4852,10 +4909,12 @@ class Window(QWidget):
             if self.stream_who is not None:
                 if claims(sentence):continue      # a clearance the model made up (controller.checked does the same for the screen)
                 self.crew.took(self.stream_who,(self.crew.lines.get(self.stream_who.id,'')+' '+sentence).strip())
+            if self.held is not None and self.held.open:self.held.sentences.append(sentence);continue
             self.kokoro.add(sentence);self.spoken_text+=' '+sentence
     def end_stream_speech(self,value,followup):
         """Reply complete: say what is left of the streamed text plus any heads-up line; True if streaming spoke."""
         stream,self.stream_sentences=self.stream_sentences,None;self.stream_token+=1
+        if self.held is not None and self.held.open:return self.end_held_speech(stream,value,followup)
         if stream is None or not self.stream_speaking or self.kokoro is None or not self.kokoro.active:return False
         rest=stream.finish()
         if self.stream_filler and not rest:self.kokoro.end();return False      # only "one moment" was said: the caller says the answer itself
@@ -4865,6 +4924,24 @@ class Window(QWidget):
         if heads:self.kokoro.add('Heads-up: '+heads[1])
         if followup and self.volume.value()>0:self.followup_playback=('kokoro',self.followup_generation)
         self.kokoro.end();return True
+    def end_held_speech(self,stream,value,followup):
+        """The answer was finished while a warning had the voice: keep the rest of it for afterwards."""
+        held=self.held;held.open=False;held.followup=followup
+        if stream is not None:
+            self.add_stream_speech_held(stream.finish())
+            if not stream.sent:      # not streamed at all (answered without the model)
+                from .speech_stream import SentenceStream
+                from .voice_review import reply_for_speech
+                whole=SentenceStream('high')
+                self.add_stream_speech_held(whole.feed(reply_for_speech(value,self.verbosity_fields['speech_verbosity'].currentText()))+whole.finish())
+            else:
+                import re
+                heads=re.search(r'^Heads-up: (.{1,300})$',value,re.M)
+                if heads:held.sentences.append('Heads-up: '+heads[1])
+        if not held.sentences:self.held=None;return False
+        return True
+    def add_stream_speech_held(self,sentences):
+        self.held.open=True;self.add_stream_speech(sentences);self.held.open=False
     def toggle_overlay(self):
         self.voice_status.setText('Overlay removed from standalone companion.')
 
@@ -5478,7 +5555,7 @@ class Window(QWidget):
                          busy=self.worker is not None,recording=self.capturing(),
                          transcribing=self.voice_worker is not None,wake=self.wake_armed and not self.wake_listening_only(),
                          conversation=self.conversation_busy(),
-                         speech=self.speech.state()!=QProcess.ProcessState.NotRunning or bool(self.neural and self.neural.active or self.kokoro is not None and self.kokoro.active),
+                         speech=self.held is not None or self.speech.state()!=QProcess.ProcessState.NotRunning or bool(self.neural and self.neural.active or self.kokoro is not None and self.kokoro.active),
                          dialogue=bool(self.dialogue_queue),draft=bool(self.question.text().strip()))
     def show_alert(self,message):
         if not self.closing and self.sender() is self.watcher and self.alerts.isChecked():
@@ -5726,7 +5803,7 @@ class Window(QWidget):
             self.setEnabled(False)
             for timer in (self.transition_timer,self.resource_timer,self.integrity_timer,self.delta_timer,
                           self.acquisition_timer,self.knowledge_sync_timer,self.updater.timer,self.market_timer,self.trade_alert_timer,self.price_alert_timer,
-                          self.reminder_timer,self.patch_timer,self.live_timer,self.ollama_timer,self.terrain_timer,self.timed_reminder_timer,self.reactions.timer,self.chatter.timer):
+                          self.reminder_timer,self.patch_timer,self.live_timer,self.ollama_timer,self.terrain_timer,self.timed_reminder_timer,self.held_timer,self.reactions.timer,self.chatter.timer):
                 timer.stop()
             self.pending_delta=None;self.pending_acquisition=None;self.acquisition_repeat=0
             self.market_schedule=None;self.market_cursor=0

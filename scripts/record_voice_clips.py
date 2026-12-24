@@ -18,7 +18,7 @@ from pathlib import Path
 
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT))
-from sc_copilot.voice_clips import INDEX,PACK,RATE,lines
+from sc_copilot.voice_clips import COCKPIT,INDEX,PACK,RATE,lines
 
 REFERENCE=Path(__file__).with_name('voice_clips_reference.wav')
 REFERENCE_TEXT='Hull, six percent! Get out of there!'
@@ -50,7 +50,7 @@ def main():
     ears=WhisperModel(a.whisper,device='cpu',compute_type='int8')
     # The recordings copy the delivery of the reference.
     prompt=model.create_voice_clone_prompt(ref_audio=str(REFERENCE),ref_text=REFERENCE_TEXT)
-    wanted=lines();path=lambda s:work/(hashlib.sha256(s.encode()).hexdigest()[:16]+'.wav')
+    wanted=[s for s in lines() if s not in COCKPIT];path=lambda s:work/(hashlib.sha256(s.encode()).hexdigest()[:16]+'.wav')
     def score(sentence,audio):
         heard=' '.join(s.text for s in ears.transcribe(librosa.resample(audio,orig_sr=RATE,target_sr=16000),language='en',beam_size=5)[0])
         import difflib
@@ -79,9 +79,15 @@ def main():
                     path(s).with_suffix('.json').write_text(json.dumps({'sentence':s,'score':round(best[s][0],3),'heard':best[s][2]}))
             print('try',attempt+1,start+len(batch),'of',len(left),flush=True)
     index={s:path(s).name for s in wanted if path(s).exists()}
+    # The "pull up" lines are made by make_pull_up.py, so they are carried over from the pack as it is.
+    with zipfile.ZipFile(PACK) as z:
+        old=json.loads(z.read(INDEX));kept={old[s]:z.read(old[s]) for s in COCKPIT if s in old}
+    index.update({s:old[s] for s in COCKPIT if s in old})
     with zipfile.ZipFile(PACK,'w',zipfile.ZIP_DEFLATED) as z:
         z.writestr(INDEX,json.dumps(index,sort_keys=True))
-        for name in sorted(index.values()):z.write(work/name,name)
+        for name in sorted(set(index.values())):
+            if name in kept:z.writestr(name,kept[name])
+            else:z.write(work/name,name)
     print('packed',len(index),'of',len(wanted),PACK.stat().st_size,'bytes')
 
 if __name__=='__main__':main()

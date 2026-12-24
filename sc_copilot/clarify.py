@@ -80,7 +80,7 @@ def ask(text,words,uncertain=False):
     found=suggestion(text,words)
     if found:
         heard,word=found
-        return f'{heard.title()} doesn\'t ring a bell. Did you mean {word}? Say yes, or spell it in NATO letters.',replace_word(text,heard,word)
+        return f'{heard.title()} doesn\'t ring a bell. Did you mean {word}? Say yes or no.',replace_word(text,heard,word)
     shown=' '.join(str(text).split())[:80]
     if uncertain:return f'I\'m not sure I heard that right. Did you say "{shown}"? Say yes, or say it again.',' '.join(str(text).split())
-    return 'I didn\'t catch a question or a command there. Say it again, or spell a name in NATO letters, like romeo alpha india lima.',None
+    return 'I didn\'t catch a question or a command there. Please say it again.',None

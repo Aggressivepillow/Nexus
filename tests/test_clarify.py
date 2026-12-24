@@ -36,7 +36,7 @@ class ClarifyTests(unittest.TestCase):
         question,corrected=ask('plot a route to rustvile',WORDS)
         self.assertIn('Did you mean Rustville?',question);self.assertEqual(corrected,'plot a route to Rustville')
         question,corrected=ask('melvet',WORDS)
-        self.assertIn('NATO',question);self.assertIsNone(corrected)
+        self.assertIn('say it again',question);self.assertNotIn('NATO',question);self.assertNotIn('romeo',question);self.assertIsNone(corrected)
         question,corrected=ask('start the  engines',WORDS,uncertain=True)
         self.assertIn('"start the engines"',question);self.assertEqual(corrected,'start the engines')
 

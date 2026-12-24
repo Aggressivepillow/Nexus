@@ -994,7 +994,7 @@ Now and then you hear two to four short lines between other ships, the traffic c
 for atmosphere: nobody is talking to you and none of it is real information. The other ships' names are invented too. Station talk is
 only heard while you are landed or in an armistice zone, and crew talk only when you have made at least two crew members.
 
-- Settings > Character > **Radio chatter** has the switch (on by default), how often, how loud, and **Hear an example**.
+- Settings > Character > **Radio chatter** has the switch (off by default), how often, how loud, and **Hear an example**.
 - Say "radio chatter off", "radio chatter on", "less radio chatter" or "more radio chatter". "Stop talking" ends the exchange you hear.
 - It stays quiet in a fight, during warnings, while your gear is down for landing, and for 45 seconds after you or Nexus spoke. A warning
   cuts it off. Between lines the microphone listens again, and the exchange ends when you start to talk.

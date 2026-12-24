@@ -1,7 +1,8 @@
 """Warnings recorded ahead of time in an acted voice, so they play at once and sound meant.
 
 Only lines that are an emergency or a warning are recorded. Jokes, the lines after a death and good news stay in the
-everyday voice: the owner found them over the top in the acted one (2026-12-22).
+everyday voice: the owner found them over the top in the acted one (2026-12-22). The "pull up" lines are the exception to
+what follows: scripts/make_pull_up.py makes them from a Kokoro voice with a cockpit treatment.
 
 The recordings in ``voice_clips.zip`` were made by ``scripts/record_voice_clips.py`` with Qwen3-TTS (Apache-2.0) from a
 synthetic voice that was designed from a text description; no real person's voice is in it. Nexus only plays files.
@@ -18,6 +19,9 @@ from pathlib import Path
 PACK=Path(__file__).with_name('voice_clips.zip')
 INDEX='index.json'
 RATE=24000
+# The ground warning sounds like a cockpit's own warning channel, not like the ship computer (owner request 2026-12-23), so it
+# plays whatever voice is chosen. Made by scripts/make_pull_up.py.
+COCKPIT=('Pull up! Pull up!','Pull up!')
 MAX_CLIP=RATE*2*20                      # bytes: no recording is near 20 seconds
 HULL_HIGHEST,SHIELD_HIGHEST=75,50       # the highest percentages combat_watch calls out
 
@@ -35,6 +39,10 @@ def lines():
         stream=SentenceStream('high')
         for piece in stream.feed(text)+stream.finish():result[piece]=None
     return list(result)
+
+def cockpit(sentences):
+    """True when these sentences are only the cockpit's ground warning."""
+    return bool(sentences) and all(s in COCKPIT for s in sentences)
 
 @lru_cache(maxsize=4)
 def _index(path):

@@ -227,6 +227,7 @@ class PauseTests(unittest.TestCase):
         self.assertIn(k.HOLD.encode(),out);self.assertEqual(out.count(k._field(2,k.LENGTHS)),1);self.assertIn(k._field(1,k.LENGTHS),out)
         self.assertIsNone(k.pausable(b'not a model'));self.assertIsNone(k.pausable(model*2))
 
+    @patch('sc_copilot.kokoro_voice.TAIL',0)      # the closing silence has its own test (test_voice_mood)
     def test_silence_between_sentences_but_not_before_the_first_or_in_an_alarm(self):
         import threading
         from sc_copilot.kokoro_voice import RATE,Speaker

@@ -40,7 +40,7 @@ for conversation (no paid AI API), and deterministic offline advisors that work 
 - **Reactions:** Nexus comments in character on contracts, zones, injuries, money, arrivals, kills and lost ships, from the
   telemetry and from `Game.log` (contracts, injuries, kills, lost ships), which it reads live and never changes. CIG has not
   approved log reading; it is on by default and has its own switch under Settings > Star Citizen.
-- **Radio chatter:** now and then a short made-up exchange between other ships, the traffic controller or your crew, over a radio sound.
+- **Radio chatter:** off unless you turn it on. Now and then two made-up pilots have a short call over a radio sound.
   Quiet in fights, during warnings, while landing and while you or Nexus talk; "radio chatter off" stops it. Not tried in the game yet.
 - **Your own phrases:** "when I say going dark, turn off the lights". One phrase stands for one thing Nexus already understands, or for a line it says back.
 - **Music:** "pause the music", "next song" and "what song is this?" through Windows' own media controls. No key is pressed and no account is needed. Not tried with a real player yet.

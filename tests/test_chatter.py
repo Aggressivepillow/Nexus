@@ -41,48 +41,44 @@ class LineTests(unittest.TestCase):
         alarm=re.compile(r"\b(?:warning|danger|careful|missiles?|shields?|hull|fuel|fire|firing|attack\w*|hostiles?|pirates?|incoming|mayday|help|emergency|oxygen|crash\w*|collision|clear(?:ed|ance)|permission|hangar|pad|"
                          r"contract|auec|credits|captain|pilot,|nexus|computer|game|player)\b|\d",re.I)
         for line in set(every_line()):
-            with self.subTest(line=line):self.assertFalse(claims(line));self.assertIsNone(alarm.search(line));self.assertLessEqual(len(line),90)
+            with self.subTest(line=line):self.assertFalse(claims(line));self.assertIsNone(alarm.search(line));self.assertLessEqual(len(line),100)
 
-    def test_scripts_are_short_and_use_known_parts(self):
-        known={'control','one','two','any','other',*JOBS}
-        for script in SCRIPTS:self.assertTrue({who for who,_ in script.lines}<=known);self.assertIn(len(script.lines),(2,3,4))
+    def test_every_exchange_is_two_pilots_who_say_who_is_calling(self):
+        for script in SCRIPTS:
+            first,answer,last=script.lines
+            self.assertEqual([who for who,_ in script.lines],['one','two','one'])
+            self.assertTrue(first[1].startswith('{two}, this is {one}. '));self.assertTrue(answer[1].startswith('{one}, {two}. '))
+            self.assertTrue(first[1].endswith(' Over.'));self.assertTrue(answer[1].endswith(' Over.'));self.assertTrue(last[1].endswith(' {one} out.'))
+            self.assertIsNone(re.search(r"\b(?:your side|out here|on board|aboard|today|sunrise|sunset|station)\b",' '.join(t for _,t in script.lines),re.I))
 
 
 class PickTests(unittest.TestCase):
-    def test_everything_that_fits_is_heard_before_anything_comes_back(self):
+    def test_everything_is_heard_before_anything_comes_back(self):
         picker=Exchanges(random.Random(1));seen=[]
-        for _ in SCRIPTS:picker.next(EVERYONE,'nexus_signature',port=True);seen.append(picker.heard[-1])
-        self.assertEqual(sorted(seen),list(range(len(SCRIPTS))));picker.next(EVERYONE,'nexus_signature',port=True);self.assertEqual(len(picker.heard),len(SCRIPTS))
+        for _ in SCRIPTS:picker.next(EVERYONE,'nexus_signature');seen.append(picker.heard[-1])
+        self.assertEqual(sorted(seen),list(range(len(SCRIPTS))));picker.next(EVERYONE,'nexus_signature');self.assertEqual(len(picker.heard),len(SCRIPTS))
 
     def test_voices_are_apart_and_never_the_ship_computers(self):
         from sc_copilot.kokoro_voice import VOICES
         for computer in ('nexus_signature','controller_bright','am_puck'):
             picker=Exchanges(random.Random(2))
             for _ in range(80):
-                lines=picker.next(CREW,computer,port=True);voices={}
+                lines=picker.next(CREW,computer);voices={}
                 for name,voice,text in lines:voices.setdefault(name,voice);self.assertEqual(voices[name],voice);self.assertIn(voice,VOICES);self.assertNotIn('{',text)
-                self.assertNotIn(computer,voices.values());self.assertEqual(len(set(voices.values())),len(voices))
-
-    def test_who_is_on_duty_and_where_the_ship_is(self):
-        picker=Exchanges(random.Random(3))
-        for _ in range(60):
-            names={n for n,_,_ in picker.next([marlow(enabled=False)],'nexus_signature',port=False)};self.assertTrue(names<=set(CALLS),names)
-        self.assertTrue(all(SCRIPTS[i].where!=chatter.PORT for i in picker.heard));self.assertTrue(all(SCRIPTS[i].where==chatter.SPACE for i in picker.heard))
+                self.assertNotIn(computer,voices.values());self.assertEqual(len(set(voices.values())),2)
+                self.assertFalse(set(voices.values())&{m.voice for m in CREW});self.assertFalse(set(voices)&{m.name for m in CREW})
 
     def test_the_players_callsign_is_left_alone(self):
         picker=Exchanges(random.Random(4))
-        for _ in range(200):self.assertNotIn('Marigold',' '.join(n+' '+t for n,_,t in picker.next(CREW,'nexus_signature',port=True,avoid=('marigold',))))
+        for _ in range(200):self.assertNotIn('Marigold',' '.join(n+' '+t for n,_,t in picker.next(CREW,'nexus_signature',avoid=('marigold',))))
 
     def test_a_big_crew_never_breaks_it(self):
-        """With most voices taken, only one stranger is left, or none."""
         from sc_copilot.kokoro_voice import VOICES
         jobs=[job for job in JOBS if job!='other'];computer='nexus_signature'
         crew=[marlow()]+[Member(f'Crew {i}',jobs[i%len(jobs)],voice,id=i+1) for i,voice in enumerate(v for v in VOICES if v!=computer)]
-        for size in range(len(crew)+1):
-            picks=Exchanges(random.Random(size))
-            for _ in range(60):
-                for name,voice,text in picks.next(crew[:size],computer,port=True,avoid=(CALLS[size%len(CALLS)],)):
-                    self.assertNotIn('{',text);self.assertNotEqual(name,CALLS[size%len(CALLS)]);self.assertNotEqual(voice,computer)
+        picker=Exchanges(random.Random(6))
+        for _ in range(60):
+            lines=picker.next(crew,computer);self.assertEqual(len(lines),3);self.assertNotIn(computer,[voice for _,voice,_ in lines])
 
     def test_how_often(self):
         picker=Exchanges(random.Random(5))
@@ -101,6 +97,14 @@ class PhraseTests(unittest.TestCase):
         self.assertFalse(echo('how is my fuel',line));self.assertFalse(echo('gear down',line));self.assertFalse(echo('take',line))
 
 
+class DefaultTests(unittest.TestCase):
+    def test_off_unless_asked_for_and_switched_off_once_on_an_older_install(self):
+        from sc_copilot.settings import validate
+        self.assertFalse(validate({})['chatter'])
+        self.assertFalse(validate({'chatter':True})['chatter'])      # saved while it was on by default
+        self.assertTrue(validate({'chatter':True,'chatter_off_applied':True})['chatter'])      # turned on again
+
+
 @unittest.skipUnless(importlib.util.find_spec('PySide6'),'Qt not installed')
 class DesktopTests(unittest.TestCase):
     def setUp(self):
@@ -110,7 +114,7 @@ class DesktopTests(unittest.TestCase):
         self.app=QApplication.instance() or QApplication([])
         self.tmp=tempfile.TemporaryDirectory();self.addCleanup(self.tmp.cleanup)
         p=patch.object(desktop,'DATA',Path(self.tmp.name));p.start();self.addCleanup(p.stop)
-        self.w=w=desktop.Window();self.addCleanup(w.close);self.feed=w.chatter;self.feed.voices=lambda:True
+        self.w=w=desktop.Window();self.addCleanup(w.close);self.feed=w.chatter;self.feed.voices=lambda:True;self.feed.enabled.setChecked(True)
         self.spoken=[];self.on_air=False;self.now=1000.0
         def speak(text,sequence=False,**kw):
             w.stop_speech(preserve_queue=sequence);self.spoken.append((text,kw));self.on_air=True

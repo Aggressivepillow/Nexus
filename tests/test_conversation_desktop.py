@@ -164,7 +164,7 @@ class ConversationDesktopTests(unittest.TestCase):
             w.transcription_generation = w.transcript_gate.generation
             w.background_capture = True; w.background_origin = 'wake'; w.wake_capture = True
             w.transcript(recognized('melvet'))
-        self.assertIn('NATO', spoken.call_args[0][0])
+        self.assertIn('say it again', spoken.call_args[0][0].lower())
         self.assertEqual(w.session_memory.misheard, 1)
 
     def test_good_night_recap_uses_the_callsign(self):

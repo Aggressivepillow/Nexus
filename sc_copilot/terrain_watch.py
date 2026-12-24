@@ -46,6 +46,10 @@ class TerrainWatch:
             rate=max(rate,min(rising,speed) if _number(speed,0) else rising)   # a cliff edge can't close faster than the ship flies
         return rate
 
+    def pulling(self,now):
+        """The ground warning is still going: it repeats, so nothing else should start in between."""
+        return self.danger>=CONFIRM and self.pulled is not None and 0<=now-self.pulled<PULL_REPEAT+1
+
     def update(self,values,now):
         """The callout to say now, or None. values: the latest fresh telemetry, {} when stale."""
         if not isinstance(values,dict) or not values or values.get('landed') is not False or values.get('vehicle_type') not in (None,'spaceship') or values.get('qt_state')=='traveling' or not _number(now,0,math.inf):

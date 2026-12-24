@@ -120,7 +120,7 @@ class ReactionFeed:
     def quiet(self):
         """Someone is talking or an answer is on its way, so this can wait."""
         owner=self.owner
-        return owner.talking() or owner.capturing() or owner.voice_worker is not None or owner.worker is not None or owner.action_gate.pending is not None
+        return owner.talking() or owner.held is not None or owner.capturing() or owner.voice_worker is not None or owner.worker is not None or owner.action_gate.pending is not None
 
     def ask(self,reaction):
         """Let the local model write the remark, only when it is already loaded. True when it was asked."""
