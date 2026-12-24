@@ -32,6 +32,15 @@ def locate(base=None):
     return new
 
 
+def current(path,base=None):
+    """A path saved before the rename, under its new name. The link at the old name can't be relied on: Windows refuses to follow it
+    in a program that Setup started with RedirectionGuard on, and in whatever that program starts later."""
+    if not path or base is None and os.environ.get('SC_COPILOT_DATA'):return path
+    base=Path(base or root());old=os.path.normcase(str(base/OLD));plain=os.path.normcase(path)
+    if plain!=old and not plain.startswith(old+os.sep):return path
+    return str(base/NAME)+path[len(old):] if ours(base/NAME) else path
+
+
 def is_link(path):return os.path.islink(path) or getattr(os.path,'isjunction',lambda _:False)(path)
 
 
