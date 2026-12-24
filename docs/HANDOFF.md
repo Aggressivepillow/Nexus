@@ -5,6 +5,9 @@ conversations. [`CLAUDE.md`](../CLAUDE.md) holds the rules; this file holds the 
 
 ## Where things stand
 
+- **Performance record (owner request 2026-12-23, branch claude/performance-record, no version bump).** `perf_record.py` / `perf_record_qt.py`: a switch in Diagnostics takes a reading every 30 s (processor, memory, GPUs through the existing WDDM
+  counters, game FPS from telemetry, loaded models, AI settings, voice timings) and saves JSON to the Desktop for tuning. Tried in a Linux container with stand-ins only: the Windows readings have not run on the owner's PC.
+  Player note for the next version: "Diagnostics has a new switch that records how your PC copes while you play and saves a file to your Desktop."
 - **0.9.35** has PRs #162 (Loadout page, already in main) and #163 (app icon). Not tried on Windows by hand.
 - **Loadout page (owner request 2026-12-23, branch claude/loadout-planner, PR #162, in 0.9.35).** `loadout_board.py` / `loadout_board_qt.py`: pick a ship, a part per hardpoint, figures update; saved in `DATA/loadouts.json`. Own design on saved records only (no Erkul data or code). Looked at in Linux with 4.10.3 Wiki records; not seen on Windows or with the owner's 5.0 stats file. Power use, and weight and signature for changed parts, are not worked out.
 - **Nexus icon (owner request 2026-12-23, branch claude/app-icon, in 0.9.35).** Exe, installer, window, taskbar and tray show an N of joined points (`scripts/build_icons.py` draws it into `installer/nexus.ico` and `icons_rc.py`). Not seen on Windows.
