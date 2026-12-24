@@ -10,7 +10,7 @@ import os
 import subprocess
 from pathlib import Path
 
-from . import knowledge_autoupdate, safe_store, starstrings
+from . import data_home, knowledge_autoupdate, safe_store, starstrings
 from .stats_file import load
 
 STATE, OUTPUT = 'game_reader.json', 'nexus-stats.json'
@@ -25,7 +25,7 @@ def is_reader(path):
 def saved(data):
     """The program picked before, or None when none was or it is gone."""
     try:
-        path = safe_store.read(Path(data) / STATE, limit=4096).get('program')
+        path = data_home.current(safe_store.read(Path(data) / STATE, limit=4096).get('program'))
     except OSError:
         return None
     return path if isinstance(path, str) and is_reader(path) else None
