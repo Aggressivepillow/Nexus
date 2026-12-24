@@ -49,7 +49,7 @@ class WhisperSetupTest(unittest.TestCase):
         self.assertFalse((self.data/'whisper'/'base.en.partial').exists())
         self.assertTrue(voice_files(str(path)).startswith('Required nonempty local files present'))
         self.assertEqual(whisper_setup.installed(self.data),['base.en'])
-        self.assertTrue(all(u.startswith('https://huggingface.co/Systran/faster-whisper-base.en/resolve/main/') for u in op.urls if u!=CDN))
+        self.assertTrue(all(u.startswith('https://huggingface.co/Systran/faster-whisper-base.en/resolve/3d3d5dee26484f91867d81cb899cfcf72b96be6c/') for u in op.urls if u!=CDN))
         self.assertIn(CDN,op.urls);self.assertTrue(any('model.bin' in r for r in reports))
 
     def test_hash_mismatch_leaves_nothing(self):

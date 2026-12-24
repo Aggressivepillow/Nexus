@@ -121,9 +121,10 @@ def armament(row, old, changed):
     had = old.get('weaponry') if isinstance(old.get('weaponry'), dict) else {}
     turrets = {k: [t for t in v if isinstance(t, dict)] for k, v in (old.get('turrets') if isinstance(old.get('turrets'), dict) else {}).items()
                if isinstance(v, list)}
-    stock = {}
+    stock, factory = {}, row.get('factory') if isinstance(row.get('factory'), dict) else {}
     for key, kind in (('guns', 'WeaponGun'), ('missiles', 'Missile')):
-        names = sorted(n.casefold() for n in (row.get('factory') or {}).get(key, []) if isinstance(n, str))
+        listed_names = factory.get(key) if isinstance(factory.get(key), list) else []
+        names = sorted(n.casefold() for n in listed_names if isinstance(n, str))
         stock[key] = names if names == fitted(old, kind) else []
     pilot, crew = listed(had.get('fixed_weapons')), []
     for turret in (t for group in turrets.values() for t in group):

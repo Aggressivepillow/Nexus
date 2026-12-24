@@ -83,13 +83,18 @@ def folder(data_dir):
     return Path(data_dir)/SUBDIR
 
 
-def listing(data_dir):
-    """{voice id: name} for the saved voices whose recording is still there."""
+def listing(data_dir,*,strict=False):
+    """{voice id: name} for the saved voices whose recording is still there.
+    strict: raise when the list can't be read, so adding or removing one voice never drops the others."""
     path=folder(data_dir)/INDEX
     try:
         if path.stat().st_size>MAX_INDEX:return {}
         raw=json.loads(path.read_text(encoding='utf-8'))
-    except (OSError,ValueError):return {}
+    except FileNotFoundError:return {}
+    except OSError:
+        if strict:raise ValueError('Your saved voices are in use by another program. Try again in a moment.') from None
+        return {}
+    except ValueError:return {}      # damaged: safe_store.write keeps a copy before the next save
     if not isinstance(raw,dict):return {}
     out={}
     for key,row in list(raw.items())[:MAX_VOICES]:
@@ -99,9 +104,8 @@ def listing(data_dir):
 
 
 def _write_index(data_dir,names):
-    root=folder(data_dir);temp=root/(INDEX+'.partial')
-    temp.write_text(json.dumps({k:{'name':v,'added':date.today().isoformat(),'permission_confirmed':True} for k,v in names.items()}),encoding='utf-8')
-    os.replace(temp,root/INDEX)
+    from .safe_store import write
+    write(folder(data_dir)/INDEX,json.dumps({k:{'name':v,'added':date.today().isoformat(),'permission_confirmed':True} for k,v in names.items()}),limit=MAX_INDEX)
 
 
 def add(data_dir,name,samples,*,confirmed):
@@ -110,7 +114,7 @@ def add(data_dir,name,samples,*,confirmed):
     if confirmed is not True:raise ValueError('Confirm that this is your voice or that you have permission to use it.')
     name=' '.join(str(name).split())[:40]
     if not name:raise ValueError('Give the voice a name.')
-    names=listing(data_dir)
+    names=listing(data_dir,strict=True)
     if len(names)>=MAX_VOICES:raise ValueError(f'Nexus keeps up to {MAX_VOICES} voices. Delete one first.')
     if name.casefold() in {n.casefold() for n in names.values()}:raise ValueError('You already have a voice with that name.')
     audio=prepare(samples);root=folder(data_dir);root.mkdir(parents=True,exist_ok=True)
@@ -123,7 +127,7 @@ def add(data_dir,name,samples,*,confirmed):
 
 def remove(data_dir,key):
     if not ID.match(str(key)):raise ValueError('Unknown voice.')
-    names=listing(data_dir);names.pop(key,None)
+    names=listing(data_dir,strict=True);names.pop(key,None)
     (folder(data_dir)/(key+'.wav')).unlink(missing_ok=True)
     if folder(data_dir).is_dir():_write_index(data_dir,names)
 

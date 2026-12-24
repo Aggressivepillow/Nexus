@@ -30,7 +30,7 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
-      - run: pip install -r requirements-voice.txt
+      - run: pip install -c constraints-windows.txt -r requirements-voice.txt
       - run: pip check
       - name: Require Qt and run shard ${{ matrix.shard }} of 3 of the full regression suite
         timeout-minutes: 8
@@ -51,7 +51,7 @@ jobs:
           python-version: '3.12'
       - name: Compile Python source before installing dependencies
         run: python -m compileall -q sc_copilot tests scripts launch.py
-      - run: pip install -r requirements-voice.txt 'pyinstaller>=6,<7' pip-audit
+      - run: pip install -c constraints-windows.txt -r requirements-voice.txt 'pyinstaller>=6,<7' pip-audit
       - run: pip check
       - name: Require Qt in the packaging environment (the regression suite ran in the tests job)
         run: python -c "import PySide6; from PySide6.QtWidgets import QApplication"

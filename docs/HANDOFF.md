@@ -353,6 +353,13 @@ with `GGML_VK_VISIBLE_DEVICES`. Settings > Hardware has the "AI on its own GPU" 
 
 ## Open work
 
+- **Security and data safety pass (owner request 2026-12-23: fine tune and update; branch claude/security-data-safety, no version bump).** Saved files another program holds are no longer saved over with less
+  (session log, reputation, reminders, tool fits, refinery register, MFD layouts, recorded voices; `safe_store.locked`); the passphrase is written in one step; StarStrings keeps the first backup (the player's own
+  files) for good; Whisper downloads are pinned to one revision; the Windows build uses `constraints-windows.txt`. Looked at and left as they are: self-update checks, ChatGPT sign-in, secrets in bug reports and
+  logs, the reader launch (no shell, only the picked `Nexus-RDR*.exe`, only on a click). **Open:** the pinned versions have not built a Windows installer yet. The upgrade check in `windows.yml` downloads the
+  artifact of run 49207924014, which expires 2027-03-14; release builds fail from then unless it is replaced. Playtest results and the mining tool's last pick can still be lost the old way (nothing else depends on them).
+  Player note for the next version: "Your saved records are safer when a virus scanner or backup program has a file open, and your own game text files are always kept."
+
 - **Nexus updates itself (owner decision 2026-12-23: "Yes, let it update itself", with installers on the public GitHub page; branch claude/self-update, no version bump, meant for 0.9.25).** `self_update.py`,
   `self_update_qt.py`, `FromNexus` in the installer script, and the `publish` job (`scripts/publish-release.sh`, `release_contents.py`, `release_notes.py`). It replaces the opt-in release check in Diagnostics. The first version with
   it has to be installed by hand. `scripts/verify_self_update.py` runs the real installer on the Windows runner: Nexus still closing, and Nexus that never ends. **Open:** the publish job and an update from one published version to the
