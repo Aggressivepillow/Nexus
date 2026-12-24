@@ -27,6 +27,13 @@ This repository is public. Never put names, e-mail addresses, local paths, devic
 
 ## Where things stand
 
+- **Mining and hauling (owner request 2026-12-24: "Add them all"; branch claude/mining-hauling, no version bump).** `rock_break.py`
+  ("can my laser break ...", community rule mass x 0.2 / (1 - resistance), mort13 via IrregularsToolkit, MIT), `/rock` with
+  downloaded prices and a rock given in SCU, and `hauling.py` (stop list and suggested order from the log's objective lines).
+  The objective wording comes from covalex-relay and starglance (MIT) and has not been seen in the owner's log: ask for a
+  `Game.log` from a session with two or three hauling contracts. That the scanner shows a rock's SCU is also unconfirmed.
+  Not tried on Windows, by voice or in the game.
+  Player note for the next version: "Ask if your laser can break a rock, value a rock without setting prices, and ask for your hauling stops."
 - **0.9.44** (2026-12-24): best refinery answers (PR #200), fixes for the words Whisper got wrong in the owner's first
   long voice check (PR #201), a fix so an update started inside Nexus moves the program to `Programs\Nexus` (checked on the
   Windows runner, not on the owner's PC), and this handoff.
@@ -107,8 +114,7 @@ Nothing here is approved as the next job; the owner asked for the comparisons an
 - **Ship, gear and fleet tools:** several saved builds per ship compared side by side; power use and signature that
   follow part changes; a clearer two-ship comparison; weapon attachment and time-to-kill detail (the records have no
   head or limb figures); a cargo grid picture; a paint finder.
-- **Trading and mining tools:** one stop list for all hauling contracts from the log; "can my laser break this rock";
-  a Wikelo material planner; a crafting shopping list across blueprints.
+- **Trading and mining tools:** a Wikelo material planner; a crafting shopping list across blueprints.
 - **Voice and companion apps:** lower the game's volume while Nexus speaks (needs their PC to test); spoken crew payout
   split including the transfer fee; magazines and consumables left, from `Game.log`; one hauling route (as above).
 - **Map and utility tools:** star maps and surface navigation (telemetry gives no position), org websites, editing

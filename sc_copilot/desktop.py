@@ -1964,6 +1964,10 @@ class Window(QWidget):
         if asked(text):
             feed=self.reactions
             return self.crew.denied('ship') or self.black_box.report(time.monotonic(),live[0] if live[1] else {},feed.ship,log=feed.reading())
+        from .rock_break import parse as rock_words,reply as break_reply
+        if rock_words(text) is not None:   # the live seat names the mining ship
+            from .intelligence import preferences
+            return self.crew.denied('trade') or break_reply(self.kb,text,preferences(self.kb),live[0].get('ship_class') if live[1] else None)
         from .body_ask import parse as about_body,reply as body_reply
         if (topic:=about_body(text)) is not None:
             feed=self.reactions
@@ -2014,6 +2018,10 @@ class Window(QWidget):
         if denied:return 'reply',denied
         handled=session_command(text,self.session_tracker,private=self.private_conversation.isChecked(),path=DATA/'session_log.json')
         if handled is not None:return 'reply',(handled[1] or handled[0]) if origin=='voice' else handled[0]
+        from .hauling import parse as haul_words,reply as haul_reply,path as haul_path
+        if (haul:=haul_words(text)) is not None:
+            if haul=='clear' and (self.private_conversation.isChecked() or preferences(self.kb).get('private')=='on'):return 'reply',"Private mode is on, so I'm leaving your hauling list alone."
+            return 'reply',self.crew.denied('trade') or haul_reply(text,self.kb,haul_path(DATA),reading=self.reactions.reading())
         from .blueprints_owned import parse as blueprint_words,reply as blueprint_reply
         if (noted:=blueprint_words(text)) is not None and noted[0] in ('add','drop'):
             if self.private_conversation.isChecked() or preferences(self.kb).get('private')=='on':return 'reply',"Private mode is on, so I'm leaving your blueprint list alone."

@@ -20,7 +20,7 @@ A game in another language, or a changed wording, simply gives no events.
 import os
 import re
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass,field,replace
 from datetime import datetime,timezone
 from pathlib import Path
 
@@ -36,6 +36,8 @@ SEEN=400
 STAMP=re.compile(r'<(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,6})?)Z> ')
 OPEN='<SHUDEvent_OnNotification> Added notification "'
 NOTE=re.compile(r'<SHUDEvent_OnNotification> Added notification "(.*?)" \[\d+\] to queue',re.S)
+IDS=re.compile(r'MissionId: \[([0-9A-Za-z-]{1,64})\](?:, ObjectiveId: \[([0-9A-Za-z_.-]{1,80})\])?')
+ENDED=re.compile(r'<EndMission>.{0,200}?MissionId\[([0-9A-Za-z-]{1,64})\]')
 WRECK=re.compile(r"<Vehicle Destroyed> Vehicle '[^']{1,120}' \[(\d+)\] class '([A-Za-z0-9_]{1,100})' \(owner player \[(\d+)\], driver \[(\d+)\]\) "
                  r"destroyed: reason \[(\w{1,40})\].{0,80}? killer '[^']{0,120}' \[(\d+)\]")
 PLAYER=re.compile(r'\bplayerGEID=(\d{4,20})\b')
@@ -52,6 +54,7 @@ TITLES=(
     ('contract accepted:','contract-accepted'),('contract complete:','contract-complete'),('contract failed:','contract-failed'),
     ('contract withdrawn:','contract-withdrawn'),('contract shared:','contract-shared'),
     ('new objective:','objective-new'),('objective complete:','objective-complete'),('objective failed:','objective-failed'),
+    ('objective withdrawn:','objective-withdrawn'),
     ('entering armistice zone','armistice-enter'),('leaving armistice zone','armistice-leave'),
     ('entered monitored space','monitored-enter'),('exited monitored space','monitored-leave'),
     ('monitored space down','monitored-down'),('monitored space restored','monitored-back'),
@@ -79,6 +82,9 @@ class Event:
     amount:int=0
     extra:str=''
     token:str=''      # identifies a destroyed ship; for counting a kill once, never shown
+    mission:str=field(default='',compare=False)     # the contract and objective an event belongs to (hauling.py)
+    objective:str=field(default='',compare=False)
+    full:str=field(default='',compare=False)         # an objective's words, not cut to the spoken length
 
 
 def cleaned(text,limit=70):
@@ -93,7 +99,8 @@ def notice(message):
         if low.startswith(start):
             if kind not in NAMED:return Event(kind)
             name=cleaned(plain(text[len(start):]))
-            return Event(kind,name) if name else None
+            # A hauling leg with a long place name does not fit the spoken name, so objectives keep the whole line too.
+            return Event(kind,name,full=cleaned(plain(text[len(start):]),200) if kind.startswith('objective') else '') if name else None
     if m:=CHANNEL.match(text):
         name=cleaned(m[2])
         return Event('boarded' if m[1].casefold()=='joined' else 'ship-left',name) if name else None
@@ -104,6 +111,12 @@ def notice(message):
     if m:=FINE.match(text):return Event('fined',amount=int(m[1]))
     if m:=QUEUE.match(text):return Event('hangar-queue',amount=int(m[1]))
     return None
+
+
+def ended(line):
+    """A contract that ended for any reason, by its id."""
+    m=ENDED.search(line)
+    return Event('mission-ended',mission=m[1]) if m else None
 
 
 def healed(line):
@@ -198,11 +211,11 @@ class Reader:
                 continue
             if 'playerGEID=' in line:self._who(line);continue
             opened=OPEN in line
-            if not opened and HEAL not in line and not any(tag in line for tag in ('<Vehicle Destroyed>','<FatalCollision>','[OnHandleHit]')):continue
+            if not opened and HEAL not in line and not any(tag in line for tag in ('<Vehicle Destroyed>','<FatalCollision>','[OnHandleHit]','<EndMission>')):continue
             when=stamp_of(line)
             if when is None or not -FRESH<=self.clock()-when<=FRESH:continue
             if not opened:
-                self._add(out,collision(line) if '<FatalCollision>' in line else hit(line,self.handle) if '[OnHandleHit]' in line else healed(line) or wreck(line,self.player))
+                self._add(out,collision(line) if '<FatalCollision>' in line else hit(line,self.handle) if '[OnHandleHit]' in line else ended(line) if '<EndMission>' in line else healed(line) or wreck(line,self.player))
             elif NOTE.search(line):self._add(out,self._note(line))
             else:self.message=[line]
         return out
@@ -210,7 +223,9 @@ class Reader:
     @staticmethod
     def _note(text):
         m=NOTE.search(text)
-        return notice(m[1]) if m else None
+        event=notice(m[1]) if m else None
+        if event is not None and (ids:=IDS.search(text,m.end())):event=replace(event,mission=ids[1],objective=ids[2] or '')
+        return event
 
     def _add(self,out,event):
         if event is None:return

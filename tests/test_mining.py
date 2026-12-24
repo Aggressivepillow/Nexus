@@ -88,6 +88,15 @@ class MiningTests(unittest.TestCase):
         self.assertNotIn('Inert',out.split('\n',1)[1].split('No saved')[0])
         self.assertIn('Not a refinery quote',out)
 
+    def test_rock_given_in_scu_uses_downloaded_prices(self):
+        prices={'quantainium':(150000,1000.0)}
+        out=mining.rock(mining.empty(),'10 scu','quantainium 20, inert 80',50,prices,now=1000.0)
+        self.assertIn('about 150,000 aUEC from 1.00 refined SCU',out);self.assertIn('Downloaded sell prices, from today',out)
+
+    def test_rock_in_kg_does_not_guess_the_weight_of_an_scu(self):
+        out=mining.rock(mining.empty(),'1000','quantainium 20',100,{'quantainium':(150000,0.0)},now=2*86400.0)
+        self.assertIn('weight per SCU unknown',out);self.assertIn('150,000 aUEC per SCU',out);self.assertIn('about 0 aUEC',out)
+
     def test_composition_parsing_and_errors(self):
         self.assertEqual(mining.composition('18.5 quantainium; agricium: 12%'),[('quantainium',18.5),('agricium',12.0)])
         for bad in ('quantainium','quantainium 60, agricium 50','quant 10, Quant 5','',','.join(f'o{i} 1' for i in range(13))):

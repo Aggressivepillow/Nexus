@@ -218,11 +218,18 @@ Tested: phrase parsing, undo mapping, multi-part sending, clarification, recap a
   more than 24 hours out are listed but not announced. Voice: "is my
   refinery done?" or "show my refinery jobs" lists them with time left. `/refinery-done ID` or `/refinery-done all-ready`
   clears collected jobs and cancels their reminders. Up to 20 jobs; they are saved in `mining.json` in the data folder.
-- **Rock value:** save each ore once with `/ore-set Quantainium | refined aUEC per SCU | kg of raw ore per SCU`. Take the price
-  from a recent sell terminal or `/prices`, and the kg per SCU from your own haul (mined kg divided by the SCU shown in
-  cargo). Nexus ships no ore prices or densities. Then `/rock 12000 | quantainium 18, agricium 12, inert 70 | 80` uses the
-  scanner's mass and composition and your refinery method's yield percent to estimate the refined SCU and aUEC per ore.
-  Inert is skipped, ores without a saved value are listed by kg. It is an estimate, not a refinery quote.
+- **Rock value:** `/rock 12 scu | quantainium 18, agricium 12, inert 70 | 80` takes the rock's SCU and composition from the
+  scanner and your refinery method's yield percent. Prices are the downloaded UEX sell prices, unless you saved your own with
+  `/ore-set Quantainium | refined aUEC per SCU | kg of raw ore per SCU`. To give the rock as mass instead
+  (`/rock 12000 | ...`), save the weight with `/ore-set` once (mined kg divided by the SCU shown in cargo): Nexus has no
+  figure for it that can be trusted. It is an estimate, not a refinery quote.
+- **Can my laser break it:** "can my laser break a 12,000 kg rock with 30% resistance?", or "with a Helix I and a Sabir".
+  Without a named laser it uses your mining ship's fit (the Tools tab's saved fit, else the stock laser). Active modules
+  count only as a suggestion. The break rule is a community estimate (mort13's Breakability Chart), not checked in game.
+- **Hauling stops:** while game log reading is on, each pick-up and drop-off of a contract you accept is noted. "What are
+  my hauling stops?" lists them in a suggested order, "what's my next hauling stop?" gives the first, and "clear my hauling
+  list" empties it. The order is a rough guess from planets and moons, not distances. Contracts accepted while Nexus was
+  closed are not known, part deliveries are not reported, and the log wording has not been checked against your own log.
 - **Best refinery:** "where should I refine Quantainium?", "best refinery for gold in Stanton", "what is the fastest refining
   method?". Station yields and method ratings are UEX community figures, saved by knowledge sync at most once a week or at
   once with `/refinery-yields`; the answer says how old they are.
