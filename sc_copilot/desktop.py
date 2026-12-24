@@ -2012,6 +2012,10 @@ class Window(QWidget):
         if denied:return 'reply',denied
         handled=session_command(text,self.session_tracker,private=self.private_conversation.isChecked(),path=DATA/'session_log.json')
         if handled is not None:return 'reply',(handled[1] or handled[0]) if origin=='voice' else handled[0]
+        from .blueprints_owned import parse as blueprint_words,reply as blueprint_reply
+        if (noted:=blueprint_words(text)) is not None and noted[0] in ('add','drop'):
+            if self.private_conversation.isChecked() or preferences(self.kb).get('private')=='on':return 'reply',"Private mode is on, so I'm leaving your blueprint list alone."
+            return 'reply',self.crew.denied('gear') or blueprint_reply(text)
         status,values,fresh=self.live_state.snapshot()
         connected=self.live_worker is not None and self.live_stop is not None and not self.live_stop.is_set()
         if not connected:fresh,values=False,{}

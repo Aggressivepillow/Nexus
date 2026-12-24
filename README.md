@@ -75,6 +75,12 @@ for conversation (no paid AI API), and deterministic offline advisors that work 
 - **Mining and refinery:** `/refinery-add ARC-L1 | 2h 15m` starts a refinery job timer that Nexus announces when it is
   done; `/rock mass | ore percent, ... | yield` estimates a rock's value from ore prices and kg per SCU you save with
   `/ore-set`. See the user guide.
+- **Scan signatures:** "what is a 9510 signature?" names the ore and how many rocks; "what's the signature of Quantainium?"
+  gives the figures. A fixed table of community figures, not yet checked in the game.
+- **Load value and crew split:** "what is 30 SCU of RMC worth?" uses the best saved UEX sell price; "split 600k four ways
+  after 50k costs" works out each share.
+- **Your blueprints:** blueprints you receive are noted from the game log; ask "what blueprints do I have?" or "do I have the
+  P4-AR blueprint?", and say "I have the P4-AR blueprint" for older ones. The log message is not yet seen in the owner's game.
 - **Trade from here:** `/trade-here 4.5 | 96 | balance | 0 | 120` ranks cached UEX trades that buy at your current
   location first, then on the same planet or moon, then in the same system. With official telemetry connected, the
   location and `balance` come from the game; otherwise type the location as a sixth field.

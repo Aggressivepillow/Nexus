@@ -120,6 +120,15 @@ def route_question(kb, question, profile, speaker=None):
     from .fleet_summary import reply as fleet_reply   # "tell me about my fleet", "what is my fleet missing"
     fleet=fleet_reply(kb,question)
     if fleet is not None:return denied(speaker,'gear') or fleet
+    from .scan_ask import reply as scan_reply   # "what is a 9510 signature"
+    scanned=scan_reply(question)
+    if scanned is not None:return denied(speaker,'trade') or scanned
+    from .split_ask import reply as split_reply   # "split 600k four ways"
+    shared=split_reply(question)
+    if shared is not None:return denied(speaker,'trade') or shared
+    from .blueprints_owned import reply as owned_blueprints   # "do I have the P4-AR blueprint"; adding is copilot_route's
+    owned=owned_blueprints(question,change=False)
+    if owned is not None:return denied(speaker,'gear') or owned
     from .ship_ask import reply as ship_list   # "what does Drake make", "what ship can I buy with 1 million aUEC"
     listed=ship_list(kb,question)
     if listed is not None:return denied(speaker,'gear') or listed

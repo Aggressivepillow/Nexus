@@ -189,6 +189,17 @@ def joke_asked(text):
     said=phrase(text);return len(said.split())>=3 and JOKE.fullmatch(said) is not None
 
 
+def _blueprint(text):
+    from .blueprints_owned import parse
+    return parse(text)
+
+
+def _sum(text):
+    from .scan_ask import parse as scan
+    from .split_ask import parse as split
+    return scan(text) is not None or split(text) is not None
+
+
 def wake_command(text,warnings=(),*,catalog=(),bindings=None,memory=None):
     """Kind of local co-pilot command the words after the wake phrase ask for, or None.
 
@@ -223,6 +234,8 @@ def wake_command(text,warnings=(),*,catalog=(),bindings=None,memory=None):
     from .long_memory import saves,kind as memory_kind
     if memory is not None and saves(text) and memory_kind(memory,text) is not None:kind='remember'   # first, so uncertain speech never changes the memory
     elif (money:=memory.money.hears(text) if memory is not None and memory.money is not None else None) is not None:kind='shortcut' if money=='ask' else 'money'   # likewise
+    elif (noted:=_blueprint(text)) is not None and noted[0] in ('add','drop'):kind='remember'   # changes a saved list, so never uncertain speech
+    elif noted is not None or _sum(text):kind='shortcut'
     elif view_request(text) is not None or mode_request(text) is not None:kind='view'
     elif (mfd:=mfd_kind(text)) is not None:kind='mfd' if mfd in ('save','clear') else 'mfd_help'
     elif topic(text) is not None:kind='status'
