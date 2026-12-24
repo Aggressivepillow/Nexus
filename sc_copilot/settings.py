@@ -28,6 +28,8 @@ DEFAULTS['ship_remarks']=True
 DEFAULTS['game_log']=True
 # Owner request 2026-12-23: the knowledge records stay unpacked in memory while the game runs (ready_records.py).
 DEFAULTS['ready_records']=True
+# Owner request 2026-12-24: the Diagnostics performance record (perf_record.py) starts with Nexus.
+DEFAULTS['performance_record']=True
 # Ask about a screenshot (screenshot_ask.py): the local picture model, and a folder other than the game's own.
 DEFAULTS['vision_model']='qwen3-vl:4b-instruct'
 DEFAULTS['screenshot_folder']=''
