@@ -73,7 +73,7 @@ jobs:
           $num2words = python -c "import num2words, os; print(os.path.dirname(num2words.__file__))"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           # num2words is LGPL-2.1: keep it out of the compiled archive as plain .py files a user can replace.
-          pyinstaller --noconfirm --windowed --name Nexus --exclude-module av --exclude-module num2words --add-data "${num2words}:num2words" --add-data "sc_copilot/voice_clips.zip:sc_copilot" --hidden-import docopt --collect-all faster_whisper --collect-all ctranslate2 --collect-all sounddevice --collect-all _sounddevice_data --collect-data misaki --hidden-import misaki.en --collect-all onnxruntime --collect-all sentencepiece launch.py
+          pyinstaller --noconfirm --windowed --name Nexus --icon installer/nexus.ico --exclude-module av --exclude-module num2words --add-data "${num2words}:num2words" --add-data "sc_copilot/voice_clips.zip:sc_copilot" --hidden-import docopt --collect-all faster_whisper --collect-all ctranslate2 --collect-all sounddevice --collect-all _sounddevice_data --collect-data misaki --hidden-import misaki.en --collect-all onnxruntime --collect-all sentencepiece launch.py
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           # Whisper runs on the CPU only; the NVIDIA cuDNN loader that ships in the ctranslate2 wheel is never used.
           Get-ChildItem dist/Nexus -Recurse -Filter 'cudnn*.dll' | Remove-Item
