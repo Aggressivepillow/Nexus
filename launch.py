@@ -50,6 +50,9 @@ def launch():
             hold_smoke(os.environ.get('SC_COPILOT_SMOKE_HOLD'))
             window.close(); app.processEvents()
         return 0
+    from sc_copilot import data_home
+    data_home.move()      # before anything imports core, which fixes the data folder
+    if os.environ.get('SC_COPILOT_MOVE_SMOKE')=='1':return 0      # CI: the installed program renames the folder and stops
     from sc_copilot.desktop import main
     return main()
 
@@ -58,7 +61,8 @@ def show_failure(kind):
     """The installed app has no console, so without this a failed start looks like nothing happened."""
     advice=('Your saved records file looks damaged. Nexus has not changed it. Keep a copy before you try anything else.' if kind=='DatabaseError' else
             'Restart your PC and try again. Your saved records have not been removed.')
-    text=f'Nexus could not start ({kind}).\n\n{advice}\n\nThe data folder is SC-CoPilot inside %LOCALAPPDATA%.'
+    from sc_copilot import data_home
+    text=f'Nexus could not start ({kind}).\n\n{advice}\n\nThe data folder is {data_home.locate().name} inside %LOCALAPPDATA%.'
     try:
         from PySide6.QtWidgets import QApplication,QMessageBox
         app=QApplication.instance() or QApplication([])
@@ -72,7 +76,8 @@ if __name__=='__main__':
     except Exception as exc:
         # Exception type only: messages and stack traces can include personal paths or data.
         try:
-            root=Path(os.environ.get('SC_COPILOT_DATA',Path(os.environ.get('LOCALAPPDATA',Path.home()))/'SC-CoPilot'))
+            from sc_copilot import data_home
+            root=Path(os.environ.get('SC_COPILOT_DATA') or data_home.locate())
             root.mkdir(parents=True,exist_ok=True)
             (root/'startup-error.log').write_text('Startup failure: '+type(exc).__name__+'\n',encoding='utf-8')
         except OSError:pass

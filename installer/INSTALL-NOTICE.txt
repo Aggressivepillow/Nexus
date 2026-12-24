@@ -26,7 +26,7 @@ Limitations
 
 How Nexus uses your data
 - Everything you type or say, your settings, hangar, missions and the game telemetry stay on this PC
-  (in %LOCALAPPDATA%\SC-CoPilot). Nothing is sent to the developers. There are no ads or
+  (in %LOCALAPPDATA%\Nexus). Nothing is sent to the developers. There are no ads or
   analytics, and no Nexus account.
 - One exception, off until you sign in: with your own ChatGPT plan, open questions and the public records
   that match them go to OpenAI (api.openai.com). Settings shows exactly what was sent last.
@@ -40,7 +40,7 @@ How Nexus uses your data
   and downloads and installs one only when you press the button. These requests carry no personal data.
   Automatic checks and downloads can be turned off in Settings and Knowledge.
 - Uninstalling removes the program. Your data folder is kept so a reinstall keeps your data; delete
-  %LOCALAPPDATA%\SC-CoPilot to remove it.
+  %LOCALAPPDATA%\Nexus to remove it.
 
 Support and privacy questions
 - https://github.com/Aggressivepillow/Nexus/issues
