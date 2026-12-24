@@ -869,3 +869,4 @@ with `GGML_VK_VISIBLE_DEVICES`. Settings > Hardware has the "AI on its own GPU" 
 | 196 | Hangar timer, server status, settings backup |
 | 197 | Fleet summary, shopping list, guns against armor |
 | 198 | Mining and money answers, blueprint list |
+| 200 | Best refinery answers |
