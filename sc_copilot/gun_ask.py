@@ -130,3 +130,74 @@ def named_reply(kb,text):
     if len(found)!=1:return None
     facts=details(found[0])
     return f'{found[0]["name"]}: {facts}.\nBefore armor and range falloff.' if any(figures(found[0])[1:]) else None
+
+
+# "what does the P4-AR do against heavy armor": every armor record states what its weight class takes off (armor_ask.py).
+GEAR=r"(?P<w>light|medium|heavy) armou?r"
+AGAINST=(re.compile(r"(?:what is |which is )?(?:the )?(?:best|strongest) (?P<x>[\w' -]{2,30}?) (?:to use )?(?:against|for|versus|vs|through) "+GEAR),
+         re.compile(r"(?:how much (?:damage|dps) (?:does|do|will)|what (?:does|do|will|can)) (?:the |a |an |my )?(?P<x>[\w' -]{2,40}?) (?:do|deal|hit)(?: to| against| on| through)(?: someone in)? "+GEAR),
+         re.compile(r"(?:how (?:good|strong|effective) is )?(?:the |a |an |my )?(?P<x>[\w' -]{2,40}?) (?:damage )?(?:against|versus|vs|through) "+GEAR))
+NEEDS_CLASS=('light','medium','heavy')
+
+
+def lets_through(kb):
+    """{'light': {damage type: share that gets through}, ...}: what most saved torso armor of the newest patch states."""
+    found={}
+    with kb.connect() as db:
+        rows=list(ready_records.rows(db,'items_Char_Armor_Torso',5000))
+        newest=max((patch(r.get('version'))[:3] for r in rows),default=[])
+        for row in rows:
+            weight=str(row.get('sub_type') or '').casefold()
+            suit=row.get('suit_armor') if isinstance(row.get('suit_armor'),dict) else {}
+            stated=suit.get('damage_resistance') if isinstance(suit.get('damage_resistance'),dict) else {}
+            share=tuple(sorted((k,v['multiplier']) for k,v in stated.items() if isinstance(v,dict) and type(v.get('multiplier')) in (int,float) and 0<v['multiplier']<=1))
+            if weight in NEEDS_CLASS and share and patch(row.get('version'))[:3]==newest:
+                counts=found.setdefault(weight,{});counts[share]=counts.get(share,0)+1
+    return {weight:dict(max(counts.items(),key=lambda c:c[1])[0]) for weight,counts in found.items()}
+
+
+def after_armor(row,shares):
+    """(per shot, damage per second) against one weight class, or None when the record can't say it cleanly."""
+    _,dps,shot=figures(row);gun=row['personal_weapon'];pellets=number(gun.get('pellets_per_shot')) or 1
+    listed=gun.get('damages')
+    if not shot or not isinstance(listed,list):return None
+    parts=[(d.get('name'),number(d.get('damage'))) for d in listed if isinstance(d,dict)]
+    whole=sum(v or 0 for _,v in parts)*pellets
+    # Charged and exploding weapons record damage that does not add up to their shot figure.
+    if not whole or abs(whole-shot)>shot*.02 or any(v and name not in shares for name,v in parts):return None
+    left=sum(v*shares[name] for name,v in parts if v)*pellets
+    return left,dps*left/whole if dps else None
+
+
+def armor_reply(kb,text,*,spoken=False):
+    """One hand weapon, or the best of a type, against an armor weight; None for any other question."""
+    if not isinstance(text,str) or not 3<=len(text.strip())<=160:return None
+    t=re.sub(r"\b(what|how)'s\b",r'\1 is',clean(text))
+    m=next((m for p in AGAINST if (m:=p.fullmatch(t))),None)
+    if m is None or t.startswith('/'):return None
+    rows=weapons(kb);classes=lets_through(kb);weight=m['w']
+    if not rows or weight not in classes:return None
+    squash=lambda v:re.sub(r'[^0-9a-z]','',v.casefold());said=m['x'].strip();want=squash(said)
+    group=next((name for name,pattern in WORDS if pattern.fullmatch(said)),'weapons' if said in ('gun','weapon') else None)
+    lead=''
+    if group:
+        if group=='weapons':
+            cuts=', '.join(f'{w} {(1-classes[w].get("physical",1))*100:.0f}%' for w in NEEDS_CLASS if w in classes)
+            return f'Armor takes the same share off every gun, stun aside ({cuts}), so it does not change which gun is best. Ask for the best rifle, SMG, shotgun or sniper rifle.'
+        best=ranked(rows,group)
+        if not best:return None
+        row=best[0];lead=f'{weight.capitalize()} armor takes the same share off every one of them, so the pick does not change: the {row["name"]}. '
+    else:
+        kind=re.compile(r'\b(?:rifle|smg|lmg|hmg|pistol|shotgun|sniper|launcher)\b',re.I)
+        found=[r for r in rows if len(want)>=3 and want in (squash(r['name']),squash(kind.sub('',r['name'])))] or [r for r in rows if len(want)>=3 and squash(r['name']).startswith(want)]
+        if len(found)!=1:return None
+        row=found[0]
+    hit=after_armor(row,classes[weight])
+    if hit is None:return lead+f'My record for the {row["name"]} does not add up cleanly enough to work out what gets through armor.'
+    _,dps,shot=figures(row);rounds=number(row['personal_weapon'].get('magazine_size')) or 0
+    text=lead+f'Against {weight} armor the {row["name"]} does {hit[0]:,.1f} a shot instead of {shot:,g}'
+    if hit[1] and rounds>1:text+=f', or {hit[1]:,.0f} damage per second instead of {dps:,.0f}'
+    text+='.'
+    others=[(w,after_armor(row,classes[w])) for w in NEEDS_CLASS if w!=weight and w in classes]
+    if others:text+=' A shot does '+' and '.join(f'{a[0]:,.1f} against {w}' for w,a in others if a)+'.'
+    return text+('' if spoken else f'\nWiki item records (game version {row.get("version") or "unknown"}), for a hit on the armor before range falloff. I have no figures for head or limb hits, so I don\'t count shots to kill.')

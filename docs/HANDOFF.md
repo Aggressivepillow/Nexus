@@ -5,6 +5,10 @@ conversations. [`CLAUDE.md`](../CLAUDE.md) holds the rules; this file holds the 
 
 ## Where things stand
 
+- **Fleet summary, shopping list and guns against armor (owner request 2026-12-24: what other Star Citizen tools have; branch claude/fleet-and-shopping, no version bump).**
+  `fleet_summary.py` answers about the player's whole hangar; the Loadout page lists where to buy the changed parts, with a total and Copy list; `gun_ask.armor_reply` gives a
+  hand weapon's damage after light, medium or heavy armor. Checked on real 4.10.3 Wiki records in a Linux container. Not tried on Windows, by voice or in the game.
+  Player note for the next version: "Ask about your whole fleet or what it is missing, ask what a gun does against heavy armor, and the Loadout page now makes a shopping list."
 - **0.9.42** fixes voice input failing after an update (installer `RedirectionGuard=no`; paths saved under the old data folder name are translated). Passed on the Windows runner; not yet on the owner's PC.
 - **0.9.41** (PR #194, published 2026-12-24 15:33 UTC) has PRs #192 (long voice check) and #193 (performance record on by default, owner request). Neither has run on the owner's PC.
 - **0.9.40** (PR #191, published 2026-12-24 15:02 UTC) has PR #190 (med bed and bed logout answers) and clearer output from the folder-rename CI check. The 0.9.39 build failed that check once for an unknown reason and passed on a re-run.

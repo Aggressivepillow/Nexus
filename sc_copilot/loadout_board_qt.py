@@ -1,6 +1,6 @@
 """The Loadout page: pick a ship, pick a part for each hardpoint, watch the figures change (logic in loadout_board.py)."""
 from PySide6.QtCore import Qt, QTimer
-from PySide6.QtWidgets import QCompleter, QHBoxLayout, QLabel, QPushButton, QScrollArea, QSplitter, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QApplication, QCompleter, QHBoxLayout, QLabel, QPushButton, QScrollArea, QSplitter, QVBoxLayout, QWidget
 
 from . import loadout_board as board
 from .core import DATA
@@ -160,7 +160,7 @@ class LoadoutPage(QWidget):
         self.about.setText(board.note(ship, fitted) + ('  Private mode: changes are not saved.' if private_mode(self.owner) else ''))
         self.reset.setEnabled(any(s['changed'] for s in fitted))
         self.draw_slots(ship, fitted)
-        self.draw_sheet(board.sheet(ship, stock, fitted))
+        self.draw_sheet(board.sheet(ship, stock, fitted), board.shopping(fitted))
 
     def page(self, area):
         holder = QWidget()
@@ -237,8 +237,24 @@ class LoadoutPage(QWidget):
             return ''
         return f'Older figures ({board.data_version(part) or "unknown version"})'
 
-    def draw_sheet(self, sheet):
+    def draw_shopping(self, cards, found):
+        """Where to buy what was changed; no card while the loadout is the factory one."""
+        lines = board.shopping_lines(found)
+        if not lines:
+            return
+        cards.addRow(words('Shopping list', 'sectionHeading'))
+        for shop, line in lines:
+            cards.addRow(words(shop or line, 'cardNote' if shop else 'quiet'))
+        if found['source']:
+            cards.addRow(words(found['source'], 'quiet'))
+        text = '\n'.join([f"Shopping list for the {self.ship['name']}"] + [shop or '  ' + line for shop, line in lines])
+        button = QPushButton('Copy list')
+        button.clicked.connect(lambda _=False, text=text: QApplication.clipboard().setText(text))
+        cards.addRow(button)
+
+    def draw_sheet(self, sheet, found):
         holder, cards = self.page(self.right)
+        self.draw_shopping(cards, found)
         for title, lines in sheet:
             cards.addRow(words(title, 'sectionHeading'))
             for line in lines:

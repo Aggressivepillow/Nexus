@@ -11,7 +11,7 @@ import re
 from pathlib import Path
 
 from .gameplay import at, numeric, patch, records
-from .item_value import money, quotes, where
+from .item_value import money, quotes, source_line, where
 from .ship_catalog import ships
 from .ship_pick import hull_of, newest_of
 
@@ -219,6 +219,50 @@ def part_line(part):
 def price_line(part):
     buys, _ = quotes(part, 'price_buy') if part else ([], None)
     return f'From {money(buys[0][0])} at {where(buys[0][1], buys[0][2])}' if buys else ''
+
+
+def shopping(fitted):
+    """What the changed hardpoints mean buying: {'stops': [(shop, [(part, count, price each)])], 'total', 'parts', 'unpriced', 'source'}.
+
+    Each part is listed at the cheapest shop that reports it, so the total is the lowest one reported, not the shortest trip.
+    """
+    wanted = {}
+    for slot in fitted:
+        if slot['changed'] and slot['id']:
+            name = slot['name'] or 'Part with no record'
+            wanted[name] = (slot['part'], wanted.get(name, (None, 0))[1] + 1)
+    stops, unpriced, total, newest = {}, [], 0, None
+    for name, (part, count) in sorted(wanted.items(), key=lambda w: w[0].casefold()):
+        buys, info = quotes(part, 'price_buy') if part else ([], None)
+        if not buys:
+            unpriced.append((name, count))
+            continue
+        price, terminal, system = buys[0]
+        stops.setdefault(where(terminal, system), []).append((name, count, price))
+        total += price * count
+        if info and (newest is None or (patch(info[0]), info[1] or '') > (patch(newest[0]), newest[1] or '')):
+            newest = info
+    return {'stops': sorted(stops.items(), key=lambda s: (-len(s[1]), s[0])), 'total': total,
+            'parts': sum(count for _, count in wanted.values()), 'unpriced': unpriced, 'source': source_line(newest)}
+
+
+def shopping_lines(found):
+    """[(heading or '', line)] for the card and the clipboard: a heading per shop, then its parts, then the total."""
+    if not found['parts']:
+        return []
+    def bought(name, count, price=None):
+        text = f'{count} x {name}' if count > 1 else name
+        return text if price is None else f'{text}, {money(price)}' + (' each' if count > 1 else '')
+    lines = []
+    for shop, items in found['stops']:
+        lines.append((shop, ''))
+        lines += [('', bought(*item)) for item in items]
+    if found['unpriced']:
+        lines.append(('No shop price recorded', ''))
+        lines += [('', bought(*item)) for item in found['unpriced']]
+    if found['stops']:
+        lines.append(('', f"Total {money(found['total'])}" + (' for the parts with a price' if found['unpriced'] else '')))
+    return lines
 
 
 def data_version(row):

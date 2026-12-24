@@ -106,6 +106,20 @@ class Board(unittest.TestCase):
         self.assertIn('older figures',board.note(found,fitted))
         self.assertIn('4.0.0',figures(board.sheet(found,fitted,fitted))['Hull HP']['note'])
 
+    def test_shopping_list_prices_what_was_changed(self):
+        def sold(row,price,shop):
+            return {**row,'uex_prices':{'purchase':[{'price_buy':price,'terminal_name':shop,'starmap_location':{'star_system_name':'Stanton'},
+                                                     'game_version':'4.0.0','date_modified':'2026-12-01T00:00:00'}]}}
+        parts=base(self.folder.name,records(items_WeaponGun=[SMALL,sold(BIG,500,'Gun Shop')]));ships=board.fleet(parts)['Testbird'];parts=board.Parts(parts)
+        picks={'hardpoint_gun_nose/gun':'g2','hardpoint_turret_top/hardpoint_class_2':'g2','hardpoint_quantum_drive':'q2','hardpoint_shield_generator':''}
+        found=board.shopping(board.slots(parts,ships,picks))
+        self.assertEqual((found['total'],found['parts'],found['unpriced']),(1000,3,[('Thirsty Drive',1)]))
+        self.assertEqual([line for line in board.shopping_lines(found)],[
+            ('Gun Shop (Stanton)',''),('','2 x Big Cannon, 500 aUEC each'),('No shop price recorded',''),('','Thirsty Drive'),
+            ('','Total 1,000 aUEC for the parts with a price')])
+        self.assertIn('patch 4.0.0',found['source'])
+        self.assertEqual(board.shopping_lines(board.shopping(board.slots(parts,ships))),[])
+
     def test_saved_loadouts(self):
         data={'last':'Testbird','ships':{'Testbird':{'hardpoint_gun_nose':''}}}
         board.write(self.folder.name,data);self.assertEqual(board.read(self.folder.name),data)
@@ -133,6 +147,17 @@ class Page(unittest.TestCase):
 
     def pick(self,page,path,ident):
         box=page.combos[path];box.setCurrentIndex(box.findData(ident));box.activated.emit(box.currentIndex());self.app.processEvents()
+
+    def test_shopping_list_appears_once_something_changes_and_copies(self):
+        from PySide6.QtWidgets import QApplication,QLabel,QPushButton
+        page=self.page()
+        shown=lambda:[w.text() for w in page.right.widget().findChildren(QLabel)]
+        copy=lambda:[b for b in page.right.widget().findChildren(QPushButton) if b.text()=='Copy list']
+        self.assertNotIn('Shopping list',shown());self.assertEqual(copy(),[])
+        self.pick(page,'hardpoint_gun_nose/gun','g2')
+        self.assertIn('Shopping list',shown())
+        copy()[0].click()
+        self.assertEqual(QApplication.clipboard().text(),'Shopping list for the Testbird\nNo shop price recorded\n  Big Cannon')
 
     def test_a_choice_is_kept_and_can_be_undone(self):
         page=self.page();self.assertFalse(page.reset.isEnabled())
