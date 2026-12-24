@@ -431,6 +431,9 @@ def command(kb, question):
         if verb in ('/mining','/salvage'): return industry(kb,verb[1:],int(tail))
         if verb=='/trade' and len(args)==5: return trade(*args)
         if verb=='/route' and len(args)==2: return route(kb,*args)
+        if verb=='/refinery-yields':
+            from .refinery_yields import update_reply
+            return update_reply(kb)
         if verb=='/prices':
             from .market import prices
             return prices(tail.strip())

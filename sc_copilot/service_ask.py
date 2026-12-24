@@ -38,6 +38,8 @@ ASK={name:ask_patterns(words) for name,(words,_,_) in SERVICES.items()}
 def parse(text):
     """{'service': name, 'place': str|None} for a station service question, else None. Pure."""
     if not isinstance(text,str) or not 3<=len(text.strip())<=160:return None
+    from .refinery_yields import parse as best_refinery   # "where should I refine gold" asks which refinery pays best
+    if best_refinery(text) is not None:return None
     t=re.sub(r'\s+',' ',text.casefold().replace('\u2019',"'").strip())
     t=re.sub(r'^(?:(?:hey |ok |okay )?(?:nexus|copilot|co-pilot)[, ]+)?(?:please |can you |could you |tell me |give me )*','',t,count=1).rstrip('?.! ')
     service=next((name for name,patterns in ASK.items() if any(p.search(t) for p in patterns)),None)

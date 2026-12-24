@@ -170,7 +170,9 @@ def _step(kb,target,market_cursor=0,*,detail_offset=0,detail_probe=False,version
     if target=='market':
         names=discover_catalog(kb)
         selected,next_cursor=rotate(names,market_cursor%len(names))
-        return refresh(kb,selected),next_cursor
+        from .refinery_yields import keep_fresh   # two small UEX lists, at most once a week
+        report=refresh(kb,selected);note=keep_fresh(kb)
+        return (report+'\n'+note if note else report),next_cursor
     version='' if target in ARCHIVES else discover_default_version()
     if version and version_observed is not None:version_observed(version)
     if version and saved_for==version and target not in DETAILS:      # details fetch only what is missing
