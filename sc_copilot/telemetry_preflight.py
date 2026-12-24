@@ -43,7 +43,7 @@ def kind(text):
     phrase=strip(text)
     if not phrase or phrase.startswith('/'):return None
     if CHECK.match(phrase):return 'preflight'
-    if not re.match(QUESTION,phrase) or re.search(r'\b(?:best|which ship|buy|compare|does a|do the|of a|for a)\b',phrase):return None
+    if not re.match(QUESTION,phrase) or re.search(r'\b(?:best|which ship|buy|compare|does a|do the|of a|for a|what happens|when (?:i|you|we) die)\b',phrase):return None
     for name,pattern in ACCESS:
         if pattern.search(phrase):return name
     return None

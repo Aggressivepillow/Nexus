@@ -44,6 +44,7 @@ PATTERNS=tuple((m,s,re.compile(p)) for m,s,p in (
     ('rent',False,r"(?:where|how) (?:can|could|do|should) (?:i|we) rent (?P<x>.+?)"),
     ('buy',False,r"how much (?:does it cost|is it|would it cost)? ?to buy (?P<x>.+?)"),
     ('buy',False,r"(?:where|how) (?:can|could|do|should) (?:i|we) buy (?P<x>.+?)"),
+    ('buy',False,r"where (?:do|can) (?:they|you) sell (?P<x>.+?)"),
     ('value',False,r"how much (?:is|are) (?P<x>.+?)"),
 ))
 ARTICLES=re.compile(r"^(?:(?:a|an|the|my|this|that|these|those|some|any|our|one|of|all)\s+)+")

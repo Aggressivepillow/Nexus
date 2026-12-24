@@ -25,6 +25,8 @@ FORMS=tuple((kind,re.compile(pattern)) for kind,pattern in (
     ('size',r"(?:what (?:is|are) )?(?:the )?(?:size|length|dimensions) of "+_X),
     ('guns',r"what (?:weapons|guns|armament) (?:does|do|is on|are on) "+_X+r"(?: (?:have|carry|come with))?"),
     ('parts',r"what "+_PART+r" (?:does|do) "+_X+r" (?:have|use|come with|run)"),
+    ('parts',r"what is the "+_PART+r" (?:on|in|of) "+_X),
+    ('guns',r"how many (?:guns|weapons) (?:does|do) "+_X+r" (?:have|carry|mount)"),
     ('bed',r"(?:does|do) "+_X+r" have (?:a |any )?(?P<med>med(?:ical)? ?)?beds?"),
     ('bed',r"(?:is there|are there) (?:a |any )?(?P<med>med(?:ical)? ?)?beds? (?:on|in) "+_X),
     ('role',r"what is "+_X+r" (?:used )?for"),

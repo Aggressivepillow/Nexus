@@ -340,6 +340,20 @@ made after that run have not been checked with a real model yet.
 How-to answers come from short notes in `field_notes.py`, summarised from published guides up to Alpha 4.10 and read on
 21 December 2026. They need a review when a patch changes a system.
 
+## Long voice check
+
+**Diagnostics > Long voice check** runs about 240 fixed questions and commands by itself. The Windows voice reads each one
+into a file (nothing is played), Whisper writes down what it heard, and Nexus follows that text to the part that would take
+it. The list covers prices, ship facts, parts, places, services, how-to questions, lore, questions about your ship and body,
+game commands, music, reminders and more. With an AI model selected, the how-to and lore questions are also answered by it.
+
+Game commands are only matched by name against a fixed list of action ids: nothing is sent to the game, so it can run with
+the game closed. It needs a Whisper folder in **Settings > Listening**; without one only the written words are checked.
+Press either check button to stop. The result lists only the sentences that went wrong, and says whether Nexus would not take
+the words even typed or misheard them. The report is saved as `Nexus-voice-check-<date>-<time>.json` in the data folder and
+on your Desktop. The voice is the computer's, not yours, so a sentence that passes can still be misheard in play. The typed
+half was run on real 4.10.3 records; the spoken half has not been run on Windows yet.
+
 ## StarStrings (community text pack)
 
 [StarStrings](https://github.com/MrKraken/StarStrings) by MrKraken is a community English `global.ini` that adds
