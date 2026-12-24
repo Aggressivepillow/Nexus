@@ -25,8 +25,9 @@ class Updater(QObject):
         self.skip=QPushButton('Skip this version');self.skip.clicked.connect(self.skip_version);row.addWidget(self.skip)
         self.banner.hide()
 
-    def rows(self,form):
-        """Under "Updates" in Settings > Display."""
+    def rows(self,form,heading):
+        """The first card of Settings > Updates."""
+        form.addRow(heading('New versions'))
         self.auto=Switch('Tell me when a new version of Nexus is out (internet: GitHub)');self.auto.setToolTip('Looks at the public GitHub page after a start and every six hours. Nothing about you is sent, and nothing is installed until you press Update now.')
         self.auto.setChecked(self.settings.value('enabled','yes')=='yes');self.auto.toggled.connect(self.switched);form.addRow(self.auto)
         self.look=QPushButton('Check for a new version');self.look.clicked.connect(lambda:self.check(True));form.addRow(self.look)

@@ -429,7 +429,7 @@ class Window(QWidget):
         settings_layout.setContentsMargins(0,0,0,0);settings_layout.setSpacing(0)
         from .settings_qt import SettingsPages
         self.settings_sections=SettingsPages();settings_layout.addWidget(self.settings_sections,1)
-        character_form,crew_form,voice_form,listening_form,devices_form,game_form,alerts_form,memory_form,ai_form,hardware_form,display_form,commands_form,advanced_form=(
+        character_form,crew_form,voice_form,listening_form,devices_form,game_form,alerts_form,memory_form,ai_form,hardware_form,display_form,commands_form,advanced_form,updates_form=(
             self.settings_sections.addPage(title,summary) for title,summary in (
                 ('Character','Who Nexus is, and how much Nexus says.'),
                 ('Crew','The people who fly with you: their names, voices, jobs and stories.'),
@@ -443,7 +443,8 @@ class Window(QWidget):
                 ('Hardware','Which graphics card, memory and processor the AI may use.'),
                 ('Display','Colours, text size, motion and what the screen may show.'),
                 ('Commands','Phrases of your own, and a list of keys for practice.'),
-                ('Advanced','Piper voices, search and resource protection. Most people can leave these alone.')))
+                ('Advanced','Piper voices, search and resource protection. Most people can leave these alone.'),
+                ('Updates','Your version of Nexus, getting a newer one, and what changed.')))
         from .everyday_qt import Everyday
         from .reactions_qt import ReactionFeed
         self.mic=PageComboBox();self.mic.addItem('System default',None);self.audio_output=PageComboBox();self.audio_output.addItem('System default',None)
@@ -733,7 +734,8 @@ class Window(QWidget):
         self.ui_font_size=PageIntegerSpinBox();self.ui_font_size.setRange(13,22);self.ui_font_size.setValue(settings['ui_font_size']);form.addRow('Interface text size (px)',self.ui_font_size)
         self.ui_font_size.valueChanged.connect(self.apply_ui_font)
         form.addRow('Motion',self.motion_box);form.addRow(WrappedNote('Motion applies at once. Reduced stops fades and moving effects; try it if your frame rate drops.'))
-        self.everyday.display(form,heading);self.updater.rows(form)
+        self.everyday.display(form,heading)
+        self.updater.rows(updates_form,heading);self.everyday.updates(updates_form,heading)
         self.apply_ui_font(self.ui_font_size.value())
         form=voice_form
         settings_note=WrappedNote('Windows speech uses the default device; optional neural speech supports selected output. Ctrl+Enter toggles recording within this app.');form.addRow(settings_note)

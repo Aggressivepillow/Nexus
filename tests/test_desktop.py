@@ -52,7 +52,7 @@ class DesktopTests(unittest.TestCase):
             for index in (1,6,7,8):
                 self.assertIsInstance(w.tabs.widget(index),QScrollArea)
                 self.assertTrue(w.tabs.widget(index).widgetResizable())
-            self.assertEqual([w.settings_sections.tabText(i) for i in range(w.settings_sections.count())],['Character','Crew','Voice','Listening','Audio devices','Star Citizen','Alerts','Memory','Local AI','Hardware','Display','Commands','Advanced'])
+            self.assertEqual([w.settings_sections.tabText(i) for i in range(w.settings_sections.count())],['Character','Crew','Voice','Listening','Audio devices','Star Citizen','Alerts','Memory','Local AI','Hardware','Display','Commands','Advanced','Updates'])
             for i in range(w.settings_sections.count()):
                 self.assertIsInstance(w.settings_sections.widget(i),QScrollArea)
                 self.assertTrue(w.settings_sections.widget(i).widgetResizable())
