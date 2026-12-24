@@ -117,6 +117,9 @@ def route_question(kb, question, profile, speaker=None):
     from .gameplay import command
     q=question.lower().strip(); cmd=None
     if len(q)>2000 or '|' in q or '\n' in q: return None
+    from .fleet_summary import reply as fleet_reply   # "tell me about my fleet", "what is my fleet missing"
+    fleet=fleet_reply(kb,question)
+    if fleet is not None:return denied(speaker,'gear') or fleet
     from .ship_ask import reply as ship_list   # "what does Drake make", "what ship can I buy with 1 million aUEC"
     listed=ship_list(kb,question)
     if listed is not None:return denied(speaker,'gear') or listed
@@ -137,7 +140,8 @@ def route_question(kb, question, profile, speaker=None):
     if placed is not None:return denied(speaker,'travel') or placed
     from .armor_ask import reply as armor_reply   # "best heavy armor"
     from .gun_ask import named_reply as gun_numbers   # "what's the damage of the P4-AR"
-    worn=armor_reply(kb,question) or gun_numbers(kb,question)
+    from .gun_ask import armor_reply as through_armor   # "what does the P4-AR do against heavy armor"
+    worn=armor_reply(kb,question) or through_armor(kb,question) or gun_numbers(kb,question)
     if worn is not None:return denied(speaker,'gear') or worn
     from .ship_about import reply as ship_about   # crew, size, guns, fitted parts, beds and role of a named ship
     about=ship_about(kb,question)

@@ -20,7 +20,11 @@ for conversation (no paid AI API), and deterministic offline advisors that work 
 - **Fleet, hangar and inventory:** hangar availability, inventory by location and ship compartment, crafting and
   material planning.
 - **Loadout page:** pick a ship, see its stats and hardpoints, choose a part for each one and watch damage, shields,
-  quantum travel and the rest change. Built on Nexus's own saved records; parts with only older figures are marked.
+  quantum travel and the rest change. A shopping list says where to buy what you changed, what it costs, and copies to the clipboard. Built on Nexus's own saved records; parts with only older figures are marked.
+- **Your fleet added up:** "tell me about my fleet", "what is my fleet worth" (standard pledge prices), "how much cargo can my ships
+  carry" and "what is my fleet missing", from your hangar list and the saved ship records.
+- **Guns against armor:** "what does the P4-AR do against heavy armor" gives damage per shot and per second after what that armor
+  weight takes off. It does not count shots to kill, because the records have no head or limb figures.
 - **Outfit page:** pick armor and clothing for each place on the body by picture, see each piece's figures, the shop
   price, carrying space and weight of the whole outfit and where to buy it, and save outfits. Pictures are loaded from the
   Star Citizen Wiki while the page is open and kept on this PC; **Show pictures** turns that off. Real pictures and Windows
