@@ -5,6 +5,8 @@ conversations. [`CLAUDE.md`](../CLAUDE.md) holds the rules; this file holds the 
 
 ## Where things stand
 
+- **Figures straight from the records (owner request 2026-12-23, branch claude/stat-lookup, not released).** `stat_ask.py` answers any saved figure of a named ship or item without the model, and lists every figure on "all stats for ...". Not tried by voice or on the owner's PC. A browsable table was not asked for.
+  Player note for the next version: "Ask for any figure of a ship or item, like the Gladius pitch rate, and I read it straight from my records. Say 'all stats for' to hear the lot."
 - **Monthly lore refresh (owner request 2026-12-23, branch claude/monthly-lore, not released).** The launch check re-reads all lore every 30 days (was 7); the automatic sync looks for new entries weekly and reads saved Comm-Link articles again after a month. Not tried on the owner's PC.
   Player note for the next version: "Lore is read again once a month in case it was rewritten; new entries are still looked for every week."
 - **FPS gear from the reader (owner request 2026-12-23, branch claude/fps-gear-stats, no version bump).** The reader (nexus-RDR) now writes FPS weapons, attachments, armor and clothing in a separate `gear` list, from the same open files (nothing decrypted); `stats_file` loads it. On the owner's 5.0.0 files: 4,798 ships and gear loaded in the test (57 s in a Linux container), weapon rate, magazine and range matched the Wiki's 4.10.3 on all 298 matched guns. Clothing radiation and temperature differ from 4.10.3 more than expected and are not verified in the game. Not tried on Windows.

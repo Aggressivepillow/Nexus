@@ -6,6 +6,7 @@ import os
 import tempfile
 import threading
 import unittest
+from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -89,6 +90,8 @@ class Base(unittest.TestCase):
         source=self.dir/'kb.json';source.write_text(json.dumps(DATA));self.kb=Knowledge(self.dir/'kb.sqlite3');self.kb.ingest(source)
     # A ship question put to the model: none of CASES is one any more (they come from the records), longer ones still are.
     PICK=ac.Case('model-pick','Choosing a ship',('good starter ship for cargo that I can fly on my own on quiet evenings and still sell later when I want something bigger',),'model',ship=ac.solo_hauler,never=ac.LIBERATOR)
+    def model_case(self,ident):      # the same case put to the model: the records now answer it directly
+        return replace(self.case(ident),route='model')
     def case(self,name):return next(c for c in (*ac.CASES,self.PICK) if c.id==name)
     def grade(self,name,reply,evidence=None,prompt=''):
         case=self.case(name);evidence=evidence or tuple(('ships',n) for n in case.evidence)
@@ -115,8 +118,9 @@ class SourceTests(Base):
             row=ac.check_sources(self.kb.path,cases=[self.case('starter-cargo')])[0]
         self.assertIn('names no ship',' '.join(row['problems']))
 
-        with patch('sc_copilot.ship_facts.picks',return_value=([('ships','C2 Hercules Starlifter','Role Heavy Freight.','fixture',PATCH)],'')):
-            row=ac.check_sources(self.kb.path,cases=[self.case('c2-cargo')])[0]
+        with patch('sc_copilot.ship_facts.picks',return_value=([('ships','C2 Hercules Starlifter','Role Heavy Freight.','fixture',PATCH)],'')), \
+             patch('sc_copilot.stat_ask.reply',return_value=None):
+            row=ac.check_sources(self.kb.path,cases=[self.model_case('c2-cargo')])[0]
         self.assertEqual(row['status'],ac.BAD);self.assertIn('696',' '.join(row['problems']))
 
     def test_ignored_speech_is_reported(self):
@@ -281,7 +285,7 @@ class ModelRunTests(Base):
             self.assertIsNone(resolve(Guess('x'),kb,q,{}),q)
     def test_a_common_question_taken_for_another_is_wrong(self):
         with patch('sc_copilot.understand.resolve',return_value=('where can I refuel',True)):
-            row=ac.check_model(self.kb.path,'any',provider=self.Model('x'),cases=[self.case('c2-cargo')])[0]
+            row=ac.check_model(self.kb.path,'any',provider=self.Model('x'),cases=[self.model_case('c2-cargo')])[0]
         self.assertEqual(row['status'],ac.BAD);self.assertIn('Was understood as "where can I refuel"',row['problems'][0])
     def test_report_is_scrubbed(self):
         rows=[ac.result(self.case('c2-cargo'),'model',ac.BAD,['x'],'q','Saved in C:\\Users\\Somebody\\kb for Zephyrine.')]
