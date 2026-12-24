@@ -1006,10 +1006,9 @@ class Window(QWidget):
         self.voice_learning=Switch('Offer learning from manually edited voice transcripts (never auto-submit)');tl.addWidget(self.voice_learning)
         button(tl,'Review latest training correction candidate',self.review_training_candidate)
         self.voice_profile_status=QLabel('Unsaved session profile. No correction rules.');self.voice_profile_status.setWordWrap(True);tl.addWidget(self.voice_profile_status)
-        profile_row=QHBoxLayout();tl.addLayout(profile_row)
-        button(profile_row,'Save voice profile',self.save_voice_profile)
-        button(profile_row,'Load voice profile',self.load_voice_profile)
-        button(profile_row,'Delete voice profile',self.delete_voice_profile)
+        button(tl,'Save voice profile',self.save_voice_profile)
+        button(tl,'Load voice profile',self.load_voice_profile)
+        button(tl,'Delete voice profile',self.delete_voice_profile)
         tl.addWidget(heading('Microphone and wake phrase'))
         button(tl,'Measure ambient noise (5 seconds)',self.start_noise_calibration)
         button(tl,'Clear ambient baseline',self.clear_noise_calibration)
@@ -2835,7 +2834,7 @@ class Window(QWidget):
         if not assisted:self.stop_screenshot_watch()
         self.mode_note.setText(('Review a PNG or JPEG and confirm HUD readings locally. ' if assisted else
                                 'Local knowledge and manual HUD readings. ') +
-                               'Try “list saved ships”, “select ship Zeus One”, “report shields 40 percent”, “use combat warning preset” or “report ship status”. Live game telemetry is disabled.')
+                               'Try “list saved ships”, “select ship Zeus One”, “report shields 40 percent”, “use combat warning preset” or “report ship status”. What you report here is kept apart from live telemetry.')
 
     def open_ship_status(self):
         from .ship_status import ShipStatus
@@ -5544,7 +5543,7 @@ class Window(QWidget):
             if self.wide:side=min(1100,round(self.width()*0.36));split.setSizes([self.width()-side,side])
             else:split.setSizes([480,320])
         elif self.wide:split.setSizes([max(600,self.width()-1150),1150])   # the cards are 1080 wide at most
-        else:split.setSizes([420,240])
+        else:split.setSizes([300,360])   # results above, a few rows of buttons in reach below
 
     def place_controls(self):
         """The buttons go at the end of the banner line on a wide screen; in glance view they keep their own row."""
@@ -5594,8 +5593,8 @@ class Window(QWidget):
         self.brand_box.show()   # Qt hides a widget that changes parent.
 
     def fold_glance(self):
-        """On the Settings tab only the banner stays (it names any warning), so the settings get the room of the tiles."""
-        self.glance.fold(self.tabs.currentWidget() is self.settings_tab and not self.glance_view_button.isChecked())
+        """The tiles stay with the Command deck and glance view. Other tabs keep the banner (it names any warning) and get their room."""
+        self.glance.fold(self.tabs.currentIndex()!=0 and not self.glance_view_button.isChecked())
 
     def move_live_panel(self,glance):
         """The one live display panel fills the space under the glance tiles, and goes back above the chat afterwards."""
