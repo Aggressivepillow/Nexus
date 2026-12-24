@@ -57,7 +57,7 @@ class ResilienceTests(unittest.TestCase):
 
     def test_stream_ended_by_game_reconnects_and_keeps_reading(self):
         seen=[]
-        def state_seen(): return len(seen)>=2
+        def state_seen(): return len(seen)>=3      # a third stream: the client has read the second one's frame to its end
         def stream(context,n):
             seen.append(n); yield self.frame(n,ship=f'SHIP_{n}')  # game sends one frame then ends the stream
         result,statuses,state=self.run_monitor(self.serve(stream),lambda:len(self.calls)>=2 and state_seen())
