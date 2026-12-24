@@ -5,6 +5,8 @@ conversations. [`CLAUDE.md`](../CLAUDE.md) holds the rules; this file holds the 
 
 ## Where things stand
 
+- **Start-up nudging (owner report 2026-12-23, branch claude/startup-settle).** The connection words beside the live display tabs had no fixed width, so each change while connecting moved the tabs' corner controls; the level badge also changed width with its word. Both now hold still (`tests/test_startup_settle.py`). "(no wake word needed)" removed from the listening line and the Settings choice. Found by test in Linux; not seen on the owner's screen, so ask whether anything still moves.
+  Player note for the next version: "The screen no longer shifts about while I start up, and I dropped the note about the wake word."
 - **0.9.35** has PRs #162 (Loadout page, already in main) and #163 (app icon). Not tried on Windows by hand.
 - **Loadout page (owner request 2026-12-23, branch claude/loadout-planner, PR #162, in 0.9.35).** `loadout_board.py` / `loadout_board_qt.py`: pick a ship, a part per hardpoint, figures update; saved in `DATA/loadouts.json`. Own design on saved records only (no Erkul data or code). Looked at in Linux with 4.10.3 Wiki records; not seen on Windows or with the owner's 5.0 stats file. Power use, and weight and signature for changed parts, are not worked out.
 - **Nexus icon (owner request 2026-12-23, branch claude/app-icon, in 0.9.35).** Exe, installer, window, taskbar and tray show an N of joined points (`scripts/build_icons.py` draws it into `installer/nexus.ico` and `icons_rc.py`). Not seen on Windows.
