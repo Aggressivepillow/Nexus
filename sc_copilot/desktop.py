@@ -1024,6 +1024,8 @@ class Window(QWidget):
         button(tl,'Stop and score recording',self.finish_voice_training,False)
         button(tl,'Cancel training recording',self.cancel_voice_training,False)
         self.training_result=BoundedOutput();self.training_result.setReadOnly(True);tl.addWidget(self.training_result)
+        from .loadout_board_qt import LoadoutPage
+        self.loadout_page=LoadoutPage(self);tabs.insertTab(5,self.loadout_page,'Loadout')
         self.tabs=tabs;self.wide=None   # None until everything that arrange() moves is there
         tabs.currentChanged.connect(lambda _:self.fold_glance());self.settings_tab=settings_tab
         from .settings_qt import Rail
