@@ -979,6 +979,17 @@ personality you chose. It stays quiet about small things in a fight and leaves a
 - If the game is not found, choose its LIVE folder at the top of that page. The log must be in English.
 - Trades are noticed as money leaving or entering your wallet, not by what was bought or sold.
 
+### Ship remarks
+
+When you board a ship, Nexus welcomes you aboard and says one thing about it: what it is for, then a figure (speed, cargo, crew or
+shields) or a line quoted from the ship's description, including what it says about its looks. Everything comes from the saved
+ship records, so a ship without a record gets no remark. Each ship is spoken about once until you close Nexus.
+
+- Turn it off with Settings > Star Citizen > **Ship remarks**. It works with Reactions on or off.
+- Boarding is noticed from the game log (the "You have joined channel" message) or, with telemetry, from the pilot seat.
+- It stays quiet in a fight: when telemetry reports incoming fire, after a danger callout, and after a kill, injury or lost
+  ship in the log. With only the log, Nexus can't see that you are being shot at before one of those happens.
+
 ## Radio chatter
 
 Now and then you hear two to four short lines between other ships, the traffic controller or members of your crew. It is all made up,

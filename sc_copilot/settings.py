@@ -22,6 +22,8 @@ DEFAULTS['combat_coach']=True
 DEFAULTS['understand']=True
 # Owner request 2026-12-22: Nexus comments on what happens (reactions.py).
 DEFAULTS['reactions']=True
+# Owner request 2026-12-23: a short remark about the ship just boarded (ship_remarks.py).
+DEFAULTS['ship_remarks']=True
 # Live Game.log reading (game_log.py), kill counting included. On by default by owner decision 2026-12-22, knowing CIG has not approved it.
 DEFAULTS['game_log']=True
 # Owner request 2026-12-23: the knowledge records stay unpacked in memory while the game runs (ready_records.py).

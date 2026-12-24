@@ -54,6 +54,8 @@ INJURY=re.compile(r'\b(minor|moderate|severe) injury detected\b',re.I)
 TIER=re.compile(r'\btier ([123]) treatment required\b',re.I)
 FINE=re.compile(r'fined (\d{1,9}) uec\b',re.I)
 QUEUE=re.compile(r'joined hangar queue\.\s*your place: (\d{1,3})\b',re.I)
+# Boarding and leaving a ship: its voice channel is "<ship> : <owner>". Only the ship is kept; the owner is a player's handle.
+CHANNEL=re.compile(r"you have (joined|left)(?: the)? channel '(.{1,80}) : [^':]*'",re.I)
 
 
 @dataclass(frozen=True)
@@ -78,6 +80,9 @@ def notice(message):
             if kind not in NAMED:return Event(kind)
             name=cleaned(plain(text[len(start):]))
             return Event(kind,name) if name else None
+    if m:=CHANNEL.match(text):
+        name=cleaned(m[2])
+        return Event('boarded' if m[1].casefold()=='joined' else 'ship-left',name) if name else None
     if m:=JURISDICTION.match(text):return Event('jurisdiction',cleaned(m[1]))
     if m:=INJURY.search(text):
         part=BODY.search(text);tier=TIER.search(text)
