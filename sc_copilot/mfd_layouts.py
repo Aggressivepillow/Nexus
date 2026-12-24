@@ -139,11 +139,15 @@ def clean(raw):
     return out
 
 
-def load(path=None):
+def load(path=None,*,strict=False):
+    """strict: raise OSError when the file exists but can't be read, so a change never saves over the other ships."""
     path=Path(path or layouts_path())
     try:
         with path.open('rb') as stream:raw=stream.read(MAX_FILE+1)
-    except OSError:return {}
+    except FileNotFoundError:return {}
+    except OSError:
+        if strict:raise
+        return {}
     if len(raw)>MAX_FILE:return {}
     try:
         from .core import strict_small_json
@@ -197,7 +201,8 @@ def request(text,*,ship='',catalog=(),layouts=None,groups=None,path=None,private
     what=kind(text)
     if what is None:return None
     phrase=phrase_of(text)
-    layouts=dict(layouts if layouts is not None else load(path))
+    try:layouts=dict(layouts if layouts is not None else load(path,strict=True))
+    except OSError:return 'Your saved MFD layouts are in use by another program. Try again in a moment.',None
     if what=='change':
         if game_has_mfd_actions(catalog):return None
         match=next(m for p in CHANGE if (m:=p.match(phrase)))

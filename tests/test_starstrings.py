@@ -201,7 +201,9 @@ class InstallTests(unittest.TestCase):
         live=live_dir(self.root);ss.set_option(self.data,'game_dir',str(live))
         for i in range(ss.KEEP_BACKUPS+2):
             ss.install(live,INI,{'name':f'r{i}'},self.data,now=1_700_000_000+i)
-        self.assertEqual(len(list((self.data/ss.BACKUP_DIR).iterdir())),ss.KEEP_BACKUPS)
+        kept=sorted((self.data/ss.BACKUP_DIR).iterdir())
+        self.assertEqual(len(kept),ss.KEEP_BACKUPS+1)      # the newest ones, and always the first
+        self.assertFalse(json.loads((kept[0]/'manifest.json').read_text())['ini_existed'])
 
     def test_local_status_detects_replaced_file_and_build_drift(self):
         live=live_dir(self.root);ss.set_option(self.data,'game_dir',str(live))

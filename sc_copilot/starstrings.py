@@ -299,7 +299,8 @@ def _sha_file(path):
 def _prune(root,keep=KEEP_BACKUPS):
     try:dirs=sorted((d for d in Path(root).iterdir() if d.is_dir()),key=lambda d:d.name)
     except OSError:return
-    for d in dirs[:-keep] if len(dirs)>keep else []:
+    # The oldest is what the player had before Nexus first touched the game folder, so it always stays.
+    for d in dirs[1:-keep]:
         for f in d.iterdir():
             try:f.unlink()
             except OSError:pass
@@ -321,7 +322,9 @@ def install(live,ini_bytes,release,data_dir,build='',now=None):
     except UnicodeDecodeError:cfg_text=cfg_old.decode('cp1252','replace')
     new_cfg,change=ensure_language(cfg_text)
     stamp=time.strftime('%Y%m%d-%H%M%S',time.localtime(now or time.time()))
-    backup=Path(data_dir)/BACKUP_DIR/stamp;backup.mkdir(parents=True,exist_ok=True)
+    backup=Path(data_dir)/BACKUP_DIR/stamp;n=1
+    while backup.exists():backup=Path(data_dir)/BACKUP_DIR/f'{stamp}-{n:02d}';n+=1      # never over an earlier backup
+    backup.mkdir(parents=True)
     manifest={'ini_existed':ini.exists(),'cfg_existed':cfg.exists(),'cfg_name':cfg.name,'live':str(live)}
     if ini.exists():_atomic_write(backup/'global.ini',ini.read_bytes())
     if cfg.exists():_atomic_write(backup/'user.cfg',cfg_old)

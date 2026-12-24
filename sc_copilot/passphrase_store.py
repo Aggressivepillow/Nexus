@@ -58,7 +58,12 @@ def save(data_dir: Path, passphrase: str) -> None:
     protected = protect(passphrase.encode('utf-8'))
     path = store_path(data_dir)
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_bytes(protected)
+    part = path.with_name(path.name + '.partial')
+    try:
+        part.write_bytes(protected)
+        os.replace(part, path)   # a crash leaves the old passphrase or the new one, never half of it
+    finally:
+        part.unlink(missing_ok=True)
 
 def load(data_dir: Path) -> str | None:
     """Load and decrypt the passphrase, or None if absent or undecryptable."""
