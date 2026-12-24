@@ -19,7 +19,7 @@ def launch():
             app=QApplication([])
             window=Window()
             assert [window.tabs.tabText(i) for i in range(window.tabs.count())] == [
-                "Command deck", "Operations", "Settings", "Diagnostics", "Knowledge", "Planner", "Dashboards", "Voice Training"]
+                "Command deck", "Operations", "Settings", "Diagnostics", "Knowledge", "Loadout", "Planner", "Dashboards", "Voice Training"]
             from sc_copilot.desktop_tools import dashboard
             assert not hasattr(window,'send_peer')
             for section in ("Missions", "Engineering", "Pledges", "Fleet", "Knowledge"):
