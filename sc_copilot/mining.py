@@ -1,19 +1,21 @@
 """Mining helpers: refinery work-order timers and a rock value estimate.
 
 Everything here is typed by the player. Nothing reads the game: refinery times come from the in-game
-work-order screen, and the rock calculator uses the mass and composition from the ship scanner plus the
-ore prices and kg-per-SCU figures the player saved with /ore-set. Results are estimates, not quotes.
+work-order screen, and the rock calculator uses the mass (or SCU) and composition from the ship scanner. Prices are
+the player's own (/ore-set) or else the downloaded UEX sell prices; kg per SCU is only ever the player's own.
+Results are estimates, not quotes.
 """
 import json
 import math
 import re
+import sqlite3
 import time
 import uuid
 from pathlib import Path
 from .operations import label,number
 
 HELP=('/refinery-add location | time left (e.g. 2h 15m) | optional ores or note; /refinery; /refinery-done ID or all-ready; '
-      '/rock mass kg | ore percent, ore percent ... | optional refinery yield percent; '
+      '/rock mass kg (or rock size like 12 scu) | ore percent, ore percent ... | optional refinery yield percent; '
       '/ore-set ore | refined aUEC per SCU | kg of raw ore per SCU; /ore-values; /ore-remove ore')
 FORMAT='nexus-mining-v1'
 MAX_JOBS=20; MAX_ORES=40; MAX_BYTES=65536
@@ -182,20 +184,47 @@ def composition(text):
     return out
 
 
-def rock(data,mass,parts,yield_pct=100):
-    mass=number(mass,1,1e9);yield_pct=number(yield_pct,0,100);parts=composition(parts)
-    rows=[];unknown=[];total=0.0;refined_total=0.0
+def market_prices(kb):
+    """{ore key: (best downloaded sell price per refined SCU, when fetched)} from the saved UEX commodity prices."""
+    from .item_value import commodity_rows
+    out={}
+    try:
+        with kb.connect() as db:rows=commodity_rows(db)
+        for name,(fetched,raw) in rows.items():
+            sells=[r['price_sell'] for r in json.loads(raw) if isinstance(r,dict) and type(r.get('price_sell')) in (int,float) and 0<r['price_sell']<=1e7]
+            if sells:out[ore_key(name)]=(max(sells),fetched)
+    except (sqlite3.Error,ValueError,TypeError,AttributeError):pass   # no saved prices: only the player's own are used
+    return out
+
+
+def rock(data,mass,parts,yield_pct=100,prices=None,*,now=None):
+    """Value of a rock given as its mass in kg, or as the SCU the scan shows ("12 scu"). Your own saved price wins over a
+    downloaded one; turning kg into SCU needs your saved weight, because no downloaded figure for it can be trusted."""
+    scu=re.fullmatch(r'\s*(\d+(?:\.\d+)?)\s*scu\s*',str(mass),re.I)
+    size=number(scu[1],0.001,1e6) if scu else number(mass,1,1e9)
+    yield_pct=number(yield_pct,0,100);parts=composition(parts);prices=prices or {}
+    rows=[];unknown=[];unweighed=[];used=[];total=0.0;refined_total=0.0
     for name,pct in parts:
-        kg=mass*pct/100
+        share=size*pct/100
         if ore_key(name) in (ore_key(i) for i in INERT):continue
-        ore=data['ores'].get(ore_key(name))
-        if ore is None:unknown.append(f'{name} {kg:,.0f} kg');continue
-        raw=kg/ore['kg'];refined=raw*yield_pct/100;value=refined*ore['price'];total+=value;refined_total+=refined
-        rows.append((value,f"{ore['name']}: {kg:,.0f} kg, {raw:,.2f} raw SCU, {refined:,.2f} refined SCU, about {value:,.0f} aUEC"))
-    lines=[f'Rock estimate: {mass:,.0f} kg at {yield_pct:g}% refinery yield: about {total:,.0f} aUEC from {refined_total:,.2f} refined SCU.']
+        saved=data['ores'].get(ore_key(name));market=prices.get(ore_key(name))
+        price=saved['price'] if saved else market[0] if market else None
+        amount=f'{share:,.2f} SCU' if scu else f'{share:,.0f} kg'
+        if price is None:unknown.append(f'{name} {amount}');continue
+        if not scu and saved is None:unweighed.append(f'{name} {amount}, which sells for about {price:,.0f} aUEC per SCU');continue
+        raw=share if scu else share/saved['kg'];refined=raw*yield_pct/100;value=refined*price;total+=value;refined_total+=refined
+        if saved is None:used.append(market[1])
+        label_=saved['name'] if saved else name
+        rows.append((value,f"{label_}: {amount}, "+('' if scu else f'{raw:,.2f} raw SCU, ')+f'{refined:,.2f} refined SCU, about {value:,.0f} aUEC'))
+    head=f'{size:g} SCU rock' if scu else f'{size:,.0f} kg'
+    lines=[f'Rock estimate: {head} at {yield_pct:g}% refinery yield: about {total:,.0f} aUEC from {refined_total:,.2f} refined SCU.']
     lines+=[r for _,r in sorted(rows,reverse=True)]
     if unknown:lines.append('No saved value for: '+'; '.join(unknown)+'. Add them with /ore-set to include them.')
-    lines.append('Estimate from your saved prices and kg per SCU; assumes the whole rock is collected. Not a refinery quote.')
+    if unweighed:lines.append('Not counted, weight per SCU unknown: '+'; '.join(unweighed)+'. Give the rock as SCU ("/rock 12 scu | ...") or save the weight with /ore-set.')
+    if used:
+        days=max(0,int(((time.time() if now is None else now)-min(used))//86400))
+        lines.append('Downloaded sell prices, '+('from today' if not days else f'up to {days} day{"s" if days!=1 else ""} old')+'; the best terminal, which may not take it all.')
+    lines.append('Estimate; assumes the whole rock is collected. Not a refinery quote.')
     return '\n'.join(lines)
 
 
@@ -206,8 +235,8 @@ def command(kb,verb,args,*,file=None,now=None,book=None):
     if verb=='/refinery':return board(data,now=now)
     if verb=='/ore-values':return ore_table(data)
     if verb=='/rock':
-        if len(args) not in (2,3):raise ValueError('Use /rock mass kg | ore percent, ore percent | optional yield percent.')
-        return rock(data,*args)
+        if len(args) not in (2,3):raise ValueError('Use /rock mass kg or rock SCU | ore percent, ore percent | optional yield percent.')
+        return rock(data,*args,prices=market_prices(kb),now=now)
     if verb=='/refinery-add':
         if len(args) not in (2,3):raise ValueError('Use /refinery-add location | time left | optional ores or note.')
         job=add_job(data,*args,now=now)

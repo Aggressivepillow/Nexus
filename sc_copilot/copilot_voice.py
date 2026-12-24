@@ -194,11 +194,17 @@ def _blueprint(text):
     return parse(text)
 
 
+def _haul(text):
+    from .hauling import parse
+    return parse(text)
+
+
 def _sum(text):
     from .scan_ask import parse as scan
     from .split_ask import parse as split
     from .refinery_yields import parse as refinery
-    return scan(text) is not None or split(text) is not None or refinery(text) is not None
+    from .rock_break import parse as rock
+    return scan(text) is not None or split(text) is not None or refinery(text) is not None or rock(text) is not None
 
 
 def wake_command(text,warnings=(),*,catalog=(),bindings=None,memory=None):
@@ -237,6 +243,8 @@ def wake_command(text,warnings=(),*,catalog=(),bindings=None,memory=None):
     from .long_memory import saves,kind as memory_kind
     if memory is not None and saves(text) and memory_kind(memory,text) is not None:kind='remember'   # first, so uncertain speech never changes the memory
     elif (money:=memory.money.hears(text) if memory is not None and memory.money is not None else None) is not None:kind='shortcut' if money=='ask' else 'money'   # likewise
+    elif (haul:=_haul(text))=='clear':kind='remember'   # empties a saved list, so never uncertain speech
+    elif haul is not None:kind='shortcut'
     elif (noted:=_blueprint(text)) is not None and noted[0] in ('add','drop'):kind='remember'   # changes a saved list, so never uncertain speech
     elif noted is not None or _sum(text):kind='shortcut'
     elif view_request(text) is not None or mode_request(text) is not None:kind='view'

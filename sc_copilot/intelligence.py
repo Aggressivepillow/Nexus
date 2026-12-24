@@ -123,6 +123,9 @@ def route_question(kb, question, profile, speaker=None):
     from .refinery_yields import reply as refinery_reply   # "where should I refine Quantainium"
     refined=refinery_reply(kb,question)
     if refined is not None:return denied(speaker,'trade') or refined
+    from .rock_break import reply as break_reply   # "can my laser break a 12000 kg rock with 30% resistance"
+    broken=break_reply(kb,question,profile)
+    if broken is not None:return denied(speaker,'trade') or broken
     from .scan_ask import reply as scan_reply   # "what is a 9510 signature"
     scanned=scan_reply(question)
     if scanned is not None:return denied(speaker,'trade') or scanned
