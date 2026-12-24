@@ -49,6 +49,7 @@ class Events:
 
 class SpeakerTests(unittest.TestCase):
     def setUp(self):FakeOutput.instances.clear()
+    @patch('sc_copilot.kokoro_voice.TAIL',0)      # the closing silence has its own test (test_voice_mood)
     def test_sentences_play_in_order_with_volume(self):
         engine=FakeEngine();events=Events()
         s=Speaker(lambda:engine,FakeOutput,events);s.configure(rate=0,volume=50,device=3,voice='bm_george')

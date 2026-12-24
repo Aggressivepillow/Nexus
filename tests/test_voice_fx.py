@@ -5,6 +5,7 @@ import tempfile
 import threading
 import time
 import unittest
+from unittest.mock import patch
 
 HAS_NUMPY=importlib.util.find_spec('numpy') is not None
 
@@ -81,6 +82,7 @@ PAUSE=7200      # samples: the calm 0.3 s between "One." and "Two." (voice_mood.
 
 
 @unittest.skipUnless(HAS_NUMPY,'n/a on this platform: voice dependencies (misaki, numpy) are installed and tested on Windows CI')
+@patch('sc_copilot.kokoro_voice.TAIL',0)      # the closing silence has its own test (test_voice_mood)
 class SpeakerEffectTests(unittest.TestCase):
     def run_reply(self,effect):
         from sc_copilot.kokoro_voice import Speaker

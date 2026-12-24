@@ -5,6 +5,14 @@ conversations. [`CLAUDE.md`](../CLAUDE.md) holds the rules; this file holds the 
 
 ## Where things stand
 
+- **Warning voice and speech (owner requests 2026-12-23, branch claude/warning-voice-and-speech, no version bump).** "Pull up" is a new cockpit-style
+  recording in the Nexus voice (`scripts/make_pull_up.py`; the owner picked the voice from samples and asked for a crisp "Pull ... Up"), played with every
+  voice. A warning that cuts off an answer now keeps the rest and says it afterwards (`interrupted.py`, `Window.hold_answer` / `resume_answer`; "stop
+  talking" or a new reply drops it). Silence is written after the last sentence so a sound device can't hold back the end of a word (cause of the
+  "Proximity warning" gap is inferred, not reproduced). The spoken NATO-spelling prompt is gone. Radio chatter is off by default, switched off once on
+  existing installs, and rewritten as calls between two other pilots. Nothing was heard on the owner's PC yet.
+  Player note for the next version: "Pull up sounds like a cockpit warning. After a warning I finish what I was telling you. The end of a warning no longer
+  arrives late, I no longer ask you to spell names, and radio chatter is off unless you turn it on."
 - **Loadout page (owner request 2026-12-23, branch claude/loadout-planner).** `loadout_board.py` / `loadout_board_qt.py`: pick a ship, a part per hardpoint, figures update; saved in `DATA/loadouts.json`. Own design on saved records only (no Erkul data or code). Looked at in Linux with 4.10.3 Wiki records; not seen on Windows or with the owner's 5.0 stats file. Power use, and weight and signature for changed parts, are not worked out.
 - **0.9.34** has PRs #153 (the one button fetches only new Wiki knowledge), #156 (lore read again monthly), #157 (FPS gear from the reader), #158 (any ship or item figure from the records), #159 (name lookups after a stats file is loaded) and #160 (Settings > Updates page). Not tried on Windows by hand.
 - **Figures straight from the records (owner request 2026-12-23, branch claude/stat-lookup, in 0.9.34).** `stat_ask.py` answers any saved figure of a named ship or item without the model, and lists every figure on "all stats for ...". Not tried by voice or on the owner's PC. A browsable table was not asked for.
