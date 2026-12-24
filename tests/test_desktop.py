@@ -49,7 +49,7 @@ class DesktopTests(unittest.TestCase):
                 self.assertTrue(fields)
                 self.assertTrue(all(isinstance(field,protected) for field in fields))
             from PySide6.QtWidgets import QScrollArea,QBoxLayout
-            for index in (1,6,7,8):
+            for index in (1,7,8,9):
                 self.assertIsInstance(w.tabs.widget(index),QScrollArea)
                 self.assertTrue(w.tabs.widget(index).widgetResizable())
             self.assertEqual([w.settings_sections.tabText(i) for i in range(w.settings_sections.count())],['Character','Crew','Voice','Listening','Audio devices','Star Citizen','Alerts','Memory','Local AI','Hardware','Display','Commands','Advanced','Updates'])
