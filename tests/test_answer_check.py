@@ -87,7 +87,9 @@ class Base(unittest.TestCase):
     def setUp(self):
         folder=tempfile.TemporaryDirectory();self.addCleanup(folder.cleanup);self.dir=Path(folder.name)
         source=self.dir/'kb.json';source.write_text(json.dumps(DATA));self.kb=Knowledge(self.dir/'kb.sqlite3');self.kb.ingest(source)
-    def case(self,name):return next(c for c in ac.CASES if c.id==name)
+    # A ship question put to the model: none of CASES is one any more (they come from the records), longer ones still are.
+    PICK=ac.Case('model-pick','Choosing a ship',('good starter ship for cargo that I can fly on my own on quiet evenings and still sell later when I want something bigger',),'model',ship=ac.solo_hauler,never=ac.LIBERATOR)
+    def case(self,name):return next(c for c in (*ac.CASES,self.PICK) if c.id==name)
     def grade(self,name,reply,evidence=None,prompt=''):
         case=self.case(name);evidence=evidence or tuple(('ships',n) for n in case.evidence)
         return ac.check_reply(self.kb,case,case.asks[-1],ac.Trace('model',reply,prompt,evidence))
@@ -106,10 +108,13 @@ class SourceTests(Base):
             self.assertTrue(case.says or case.ship or case.evidence or case.route in ('work','events'),case.id)
 
     def test_wrong_records_are_reported(self):
-        wrong=[('ships','Liberator','Cargo 400 SCU.','fixture',PATCH)]
-        with patch('sc_copilot.ship_pick.picks',return_value=(wrong,'')):
+        with patch('sc_copilot.ship_pick.reply',return_value='Ships, most cargo first:\nLiberator: 400 SCU, 1 aUEC.'):
             row=ac.check_sources(self.kb.path,cases=[self.case('starter-cargo')])[0]
         self.assertEqual(row['status'],ac.BAD);self.assertIn('offers the Liberator',' '.join(row['problems']))
+        with patch('sc_copilot.ship_pick.reply',return_value='Get something with 8 SCU for some aUEC.'):
+            row=ac.check_sources(self.kb.path,cases=[self.case('starter-cargo')])[0]
+        self.assertIn('names no ship',' '.join(row['problems']))
+
         with patch('sc_copilot.ship_facts.picks',return_value=([('ships','C2 Hercules Starlifter','Role Heavy Freight.','fixture',PATCH)],'')):
             row=ac.check_sources(self.kb.path,cases=[self.case('c2-cargo')])[0]
         self.assertEqual(row['status'],ac.BAD);self.assertIn('696',' '.join(row['problems']))
@@ -146,10 +151,10 @@ class ReplyTests(Base):
     def test_good_answer_passes(self):
         self.assertEqual(self.grade('c2-cargo','The C2 Hercules holds 696 SCU of cargo.',prompt='696')['status'],ac.GOOD)
     def test_liberator_answer_fails(self):
-        row=self.grade('starter-cargo','The Liberator is a great starter for cargo.',(('ships','Nomad'),),'Nomad')
+        row=self.grade('model-pick','The Liberator is a great starter for cargo.',(('ships','Nomad'),),'Nomad')
         self.assertEqual(row['status'],ac.BAD);text=' '.join(row['problems']);self.assertIn('Wrong answer: names Liberator',text);self.assertIn('none of the ships',text)
     def test_invented_ship_fails(self):
-        row=self.grade('starter-cargo','Take the Nomad, or the Carrack later.',(('ships','Nomad'),),'Nomad')
+        row=self.grade('model-pick','Take the Nomad, or the Carrack later.',(('ships','Nomad'),),'Nomad')
         self.assertEqual(row['problems'],['Names the Carrack, which is not in the records it was given.'])
     def test_wrong_number_fails(self):
         self.assertIn('Missing the known good answer: 696',self.grade('c2-cargo','The C2 Hercules holds 1,696 SCU.')['problems'][0])
@@ -176,10 +181,8 @@ class ReplyTests(Base):
     def test_problems_from_the_owners_second_report(self):
         """Replies of qwen2.5:14b on 0.9.27 (2026-12-23) that passed although they were wrong or ended in a stock phrase."""
         for name,reply,problem in (
-                ('starter-cargo',"The Nomad is your best bet with 24 SCU. The Avenger Titan has the least cargo space at 8 SCU, so it's not ideal.",'just as little'),
                 ('light-fighter','The Gladius is the best light fighter by your measure.','about its records'),
                 ('most-cargo','The Hull C has the most cargo space. This is based on stock-loadout data, not tested measurements.','about its records'),
-                ('solo-mining','The Golem has the same ore capacity but is less expensive. However, the Prospector offers better overall mining capabilities for the price.','costs less'),
                 ('c2-cargo','The C2 Hercules carries 696 SCU. Not bad for medium freight, but upgrades could boost that number.','no upgrade'),
                 ('gladius-speed','The top speed of the Gladius is 1,193 m/s in NAV mode. Smooth as a gliding blade, indeed.','stock phrase'),
                 ('carrack-crew','A Carrack crews 6 to 12 people. The records show it can accommodate up to 12.','about its records'),
@@ -188,10 +191,15 @@ class ReplyTests(Base):
                 ('beds','A tier 1 med bed heals all injuries. You wake up at your chosen regeneration point after using it.','after dying'),
                 ('to-pyro','Quantum travel to the gateway station of your choice, then fly into the jump point.','only Pyro Gateway'),
                 ('emp',"An EMP knocks out your ship's systems. It works best when your shields are down.",'ships around you'),
+                ('beds','A tier 1 med bed heals all injuries and can revive you if you die within its range.','regeneration'),
+                ('interdicted','Interdiction stops other ships from jumping out of the system.','leaving the system'),
+                ('send-money','Open the MO.Trader app. In CommLink you can share resources.','Wallet app'),
+                ('c2-cargo','The C2 Hercules holds 696 SCU. No more details available.','about its records'),
+                ('carrack-crew','A Carrack crews 6 to 12 people according to the records.','about its records'),
                 ('exec-hangar','Executive hangars are special storage units where you can keep a ship permanently. You need seven compboards.','ship to win')):
             with self.subTest(name=name):
                 row=self.grade(name,reply,prompt=reply);self.assertEqual(row['status'],ac.BAD);self.assertIn(problem,' '.join(row['problems']))
-        for name,reply in (('lore-uee','The UEE grew out of the United Planets of Earth and is led by an elected Imperator.'),('send-money','Use the MO.Trader app to send credits to a friend.'),
+        for name,reply in (('lore-uee','The UEE grew out of the United Planets of Earth and is led by an elected Imperator.'),('send-money','Open the Wallet app in your mobiGlas and send the credits.'),
                            ('emp',"An EMP knocks out parts of nearby ships once their shields are down."),('to-pyro','Quantum travel to Pyro Gateway, then fly into the jump point.')):
             with self.subTest(right=name):self.assertEqual(self.grade(name,reply,prompt=reply)['problems'],[])
     def test_the_first_note_or_article_is_never_cut_short(self):
@@ -203,7 +211,7 @@ class ReplyTests(Base):
         self.assertLessEqual(max(len(n[2]) for n in NOTES),900)
     def test_right_answers_with_similar_words_pass(self):
         for name,reply in (('titan-starter','Yes, the Avenger Titan is a good starter ship.'),('quantum','Hold B for NAV mode. Your shields and weapons switch off by themselves.'),
-                           ('gladius-speed','The Gladius tops out at 1,193 m/s in NAV mode, and 211 m/s in combat mode.'),('beds','A tier 1 bed heals all injuries. The 50 km range is for tier 3.')):
+                           ('gladius-speed','The Gladius tops out at 1,193 m/s in NAV mode, and 211 m/s in combat mode.'),('beds','A tier 1 bed heals all injuries. Make it your regeneration point first. The 50 km range is for tier 3.')):
             with self.subTest(name=name):self.assertEqual(self.grade(name,reply,prompt=reply)['problems'],[])
     def test_every_prompt_is_one_the_provider_accepts(self):
         """The stand-in never sends anything, so check the size rule the real request goes through."""
@@ -218,7 +226,7 @@ class ReplyTests(Base):
         self.assertGreater(len(seen),20)
     def test_records_that_do_not_fit_are_reported(self):
         with patch('sc_copilot.core.pack_sections',side_effect=lambda system,required,sections,ctx,predict:(required+'\n'+sections[0][1],[sections[0][0]])):
-            row=ac.check_sources(self.kb.path,cases=[self.case('starter-cargo')])[0]
+            row=ac.check_sources(self.kb.path,cases=[self.case('model-pick')])[0]
         self.assertIn('did not fit in the prompt',' '.join(row['problems']))
     def test_unsupported_number_is_only_flagged(self):
         row=self.grade('gladius-speed','The Gladius tops out at 1,193 m/s and pulls 4,321 m/s in a dive.',prompt='Gladius 1,193 211')
@@ -267,8 +275,10 @@ class ModelRunTests(Base):
             def _chat(self,messages,cancel=None,progress=None,on_text=None):
                 if '"use"' in messages[0]['content']:raise AssertionError('asked')
                 return super()._chat(messages,cancel,progress,on_text)
-        row=ac.check_model(self.kb.path,'any',provider=Guess('The Vulture.'),cases=[self.case('salvage-ship')])[0]
-        self.assertNotIn('understood as',' '.join(row['problems']));self.assertNotIn('failed',' '.join(row['problems']))
+        from sc_copilot.understand import resolve
+        kb=ac.Quiet(self.kb.path)
+        for q in ("what's the best ship for salvage",'which ship is best for someone who wants to salvage wrecks and also haul a bit of cargo now and then'):
+            self.assertIsNone(resolve(Guess('x'),kb,q,{}),q)
     def test_a_common_question_taken_for_another_is_wrong(self):
         with patch('sc_copilot.understand.resolve',return_value=('where can I refuel',True)):
             row=ac.check_model(self.kb.path,'any',provider=self.Model('x'),cases=[self.case('c2-cargo')])[0]

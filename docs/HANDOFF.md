@@ -5,13 +5,14 @@ conversations. [`CLAUDE.md`](../CLAUDE.md) holds the rules; this file holds the 
 
 ## Where things stand
 
-- **One button for the game file reader (owner request 2026-12-23, branch claude/reader-button, no version bump).** `game_reader.py`: Knowledge > Update all knowledge: Wiki, my game files and StarStrings. It first fetches what the Wiki has that is new (same rules as the launch check, so nothing saved is downloaded twice), asks once where Nexus-RDR.exe is, runs it on the LIVE folder StarStrings uses,
-  loads the file and reinstalls StarStrings when Nexus installed it before. The reader now leaves the reason for a failure in `nexus-stats.error.txt`. Tested with a stand-in program only: not run from Nexus on Windows.
-- **Download only what changed (owner request 2026-12-23, branch claude/download-only-changes, not released).** Saved knowledge is no longer re-downloaded for age alone: game data only on a new Wiki game version
+- **0.9.33** has PRs #152 (knowledge downloaded again only when the game version changes), #153 (one button: Wiki, game file reader, StarStrings) and #154 (answers the owner's answer check got wrong). Not tried on Windows by hand.
+- **Download only what changed (owner request 2026-12-23, branch claude/download-only-changes, PR #152, in 0.9.33).** Saved knowledge is no longer re-downloaded for age alone: game data only on a new Wiki game version
   (launch check and automatic sync; failed categories retry), saved article details are not revisited, lore indexes weekly, market prices as before. Wiki corrections within one version need the manual refresh.
   api.star-citizen.wiki sends no usable "changed since" answer (checked 2026-12-23). Not tried on the owner's PC.
   Player note for the next version: "Nexus no longer downloads knowledge it already has. It fetches game data again only when the game version changes."
-- **0.9.32** has PR #150 (wide-screen layout, less small print). Not seen on the owner's screen.
+- **One button for the game file reader (owner request 2026-12-23, branch claude/reader-button, PR #153, in 0.9.33).** `game_reader.py`: Knowledge > Update all knowledge: Wiki, my game files and StarStrings. It fetches only what is new on the Wiki (0.9.33 as published still downloads every category on each press; this fix came after that release), asks once where Nexus-RDR.exe is, runs it on the LIVE folder StarStrings uses,
+  loads the file and reinstalls StarStrings when Nexus installed it before. The reader now leaves the reason for a failure in `nexus-stats.error.txt`. Tested with a stand-in program only: not run from Nexus on Windows.
+- **0.9.32** (PR #151, Windows build 51464613125, published as `v0.9.32` on 2026-12-23) has PR #150 (wide-screen layout, less small print). Not seen on the owner's screen.
 - **Wide-screen layout (owner request 2026-12-23, branch claude/wide-screen-layout, PR #150, in 0.9.32).** The owner keeps Nexus on an upper 3440 x 1440 monitor and found it scrunched and cluttered, and asked for the "unofficial fan project" and "audio is not saved" wording to go.
   On a wide window (`window_placement.is_wide`) `Window.arrange` puts the chat beside the live displays, the Diagnostics and Knowledge buttons beside their results and the window buttons on the banner line; narrower windows look as before. CIG's Fankit and Fandom FAQ asks for its
   notice on fan sites and pages, so it stays in the README (the GitHub page) and the installer notice, not in the app. Looked at with pictures in a Linux container only; not seen on the owner's screen or at Windows display scaling.
@@ -394,7 +395,11 @@ with `GGML_VK_VISIBLE_DEVICES`. Settings > Hardware has the "AI on its own GPU" 
     mining laser, the first how-to note or article reaches the model whole (it was cut at 440 characters), equal ships are named as equal with the
     cheaper one first, the best ship to fly alone is named beside one that needs a crew, `core.LAST_FACT` stops the closing jokes on answers from
     records (free talk and the "lots" humour setting keep them), clearer notes, stricter checks. Asked again with qwen2.5:14b on a CPU in the build
-    container, on the light profile; not yet on the owner's PC. When an answer is wrong in play, add a
+    container, on the light profile; not yet on the owner's PC. **The owner ran it on 0.9.31** (2026-12-23): all passed, but the model still
+    misread the lists (the Blade "most durable" with the least hull, "cheaper" without saying in which money), missed that a med bed has to be set
+    as your regeneration point, said interdiction stops leaving a system, and the send-money note named an old app (MO.Trader; it is the Wallet app now,
+    starcitizen.tools/MobiGlas). Since branch claude/answer-check-4, short ship picks ("best fighter", "good starter ship for cargo") are written from the
+    records by `ship_pick.reply` without the model; longer ones still go to it. So Check answers now asks the model 26 questions. When an answer is wrong in play, add a
     `Case` first. New sources in `core.answer`: `ship_facts` (named ship), `part_pick` (best part, no model), `field_notes`
     (how-to notes from guides up to 4.10, recheck after patches), `evidence.trim` (drops unrelated hits). Shops
     ("where can I buy armor?", `shop_ask.py`) and organizations (`org_ask.py`) were added 2026-12-22, also without the model.
@@ -718,3 +723,7 @@ with `GGML_VK_VISIBLE_DEVICES`. Settings > Hardware has the "AI on its own GPU" 
 | 148 | More ship gun totals from a stats file |
 | 149 | 0.9.31 release |
 | 150 | Wide-screen layout and less small print |
+| 151 | 0.9.32 release |
+| 152 | Knowledge downloaded again only when the game version changes |
+| 153 | One button to update all knowledge |
+| 154 | Short ship picks from the records, and corrected money, med bed and interdiction notes |

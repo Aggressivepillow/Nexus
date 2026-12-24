@@ -6,7 +6,7 @@ sources. "Best fighter", "best mining ship" and "fastest ship" get a ranking (ra
 same records. Other questions return None and keep the normal search. Read-only, snapshot data, never live availability.
 """
 import re
-from .item_value import money,quotes,where
+from .item_value import money,quotes,source_line,where
 from .ship_catalog import number,ships
 
 STARTER_PRICE=65   # USD pledge price up to which a ship counts as a starter without the Wiki's "Starter" role
@@ -212,8 +212,8 @@ def with_solo(pool,limit):
     return top,f' The {top[0]["name"]} needs a crew of at least {crew:g}, so also name the best one to fly alone: {alone["name"]}.'
 
 
-def ranked(kb,question,*,version=None,limit=4):
-    """picks() for "best fighter" and "fastest ship": one stated measure over the matching local ship records."""
+def ranking(kb,question,*,version=None,limit=4):
+    """(measure, job, weight, ships best first, note about flying alone, what was chosen) or None."""
     asked=rank_want(question)
     if asked is None:return None
     measure,job,weight,solo=asked;value,rule=MEASURES[measure]
@@ -231,17 +231,43 @@ def ranked(kb,question,*,version=None,limit=4):
         found=[row for row in best if row is not None]
         if len(found)>1:pool=sorted((r for i,r in enumerate(found) if r not in found[:i]),key=lambda row:-value(row));chosen+=', the top one of each fighter class (light, medium, heavy, stealth)'
     pool,alone=with_solo(pool,limit)
+    return measure,job,weight,pool,alone,chosen
+
+
+def evidence(rows,line):
     from .import_boundary import record_fields
-    rows=[]
-    for row in pool:
-        name,_,source,record_version=record_fields(row);rows.append(('ships',name,rank_facts(row,measure),source,record_version))
-    return rows,f'Evidence selection: local ship records; {chosen}, sorted by {rule}. Recommend only from these ships. The first one leads on {AHEAD[measure]}: say that in everyday words and leave out how the list was made.'+tied(pool,value)+alone+FACTS_ONLY
+    out=[]
+    for row in rows:
+        name,_,source,record_version=record_fields(row);out.append(('ships',name,line(row),source,record_version))
+    return out
+
+
+def ranked(kb,question,*,version=None,limit=4):
+    """picks() for "best fighter" and "fastest ship": one stated measure over the matching local ship records."""
+    found=ranking(kb,question,version=version,limit=limit)
+    if found is None:return None
+    measure,job,weight,pool,alone,chosen=found;value,rule=MEASURES[measure]
+    return evidence(pool,lambda row:rank_facts(row,measure)),f'Evidence selection: local ship records; {chosen}, sorted by {rule}. Recommend only from these ships. The first one leads on {AHEAD[measure]}: say that in everyday words and leave out how the list was made.'+tied(pool,value)+alone+FACTS_ONLY
 
 
 def picks(kb,question,*,version=None,limit=4):
     """(rows shaped like Knowledge.search, how they were chosen) or None when this is not such a question or nothing fits."""
+    if want(question) is None:return ranked(kb,question,version=version,limit=limit)
+    found=beginners(kb,question,version=version,limit=limit)
+    if found is None:return None
+    rows,cargo,job,bed,starter=found
+    chosen='flight-ready ships with a quantum drive'
+    if starter:chosen+=f', labelled Starter or with a pledge price up to ${STARTER_PRICE}'
+    if job:chosen+=f', with a {job[0]} role'
+    if bed:chosen+=', with a bed'
+    chosen+=', ranked by '+('cargo capacity' if cargo else 'pledge price, lowest first')
+    return evidence(rows,facts),f'Evidence selection: local ship records; {chosen}. Recommend only from these ships.'+(tied(rows,lambda row:number(row.get('cargo_capacity'))) if cargo else '')+FACTS_ONLY
+
+
+def beginners(kb,question,*,version=None,limit=4):
+    """(ships in order, cargo asked, job, bed asked, starter asked) for a starter or cargo ship question, else None."""
     asked=want(question)
-    if asked is None:return ranked(kb,question,version=version,limit=limit)
+    if asked is None:return None
     starter,cargo,job=asked;fits=[];bed=bool(re.search(r'\bbeds?\b',question,re.I))
     for row in ships(kb):
         if version is not None and row.get('version')!=version:continue
@@ -260,14 +286,67 @@ def picks(kb,question,*,version=None,limit=4):
         hauler='freight' in str(row.get('role')).casefold()
         by_price=(price is None,price or 0,row['name'])
         return (-(number(row.get('cargo_capacity')) or 0),not hauler,*by_price) if cargo else by_price
-    from .import_boundary import record_fields
-    rows=[]
-    for row in sorted(fits,key=order)[:limit]:
-        name,_,source,record_version=record_fields(row)
-        rows.append(('ships',name,facts(row),source,record_version))
-    chosen='flight-ready ships with a quantum drive'
-    if starter:chosen+=f', labelled Starter or with a pledge price up to ${STARTER_PRICE}'
-    if job:chosen+=f', with a {job[0]} role'
-    if bed:chosen+=', with a bed'
-    chosen+=', ranked by '+('cargo capacity' if cargo else 'pledge price, lowest first')
-    return rows,f'Evidence selection: local ship records; {chosen}. Recommend only from these ships.'+(tied(sorted(fits,key=order)[:limit],lambda row:number(row.get('cargo_capacity'))) if cargo else '')+FACTS_ONLY
+    return sorted(fits,key=order)[:limit],cargo,job,bed,starter
+
+
+# Said as they stand, without the model: it reworded these lists into wrong ones ("most durable" of a ship with the least hull,
+# "cheaper" without saying in which money; answer check 2026-12-23).
+PLAIN_ASK=110        # a longer question carries conditions a fixed answer would pass over, so the model gets the records
+LEADS={'fight':'gun damage and toughness together','firepower':'gun damage','missiles':'missile damage','shield':'shields','hull':'hull strength',
+       'range':'quantum range','top speed':'top speed','scm':'combat speed','ore':'ore space','cargo':'cargo space','size':'length','medical':'bed quality (T1 is the best)'}
+CALLED={'combat':'fighter','interception':'interceptor','racing':'racer','bombing':'bomber','gunship':'gunship','troop transport and boarding':'boarding ship'}
+
+
+def figure(row,measure):
+    """The number a ship was ranked by, with its unit."""
+    if measure in ('fight','firepower'):
+        hull,shield=number(row.get('health')),number(row.get('shield_hp'))
+        return f'{firepower(row):,.0f} gun damage a second'+(f', {hull+(shield or 0):,.0f} hull and shields' if measure=='fight' and hull else '')
+    if measure=='medical':
+        beds=nested(row,'seating','medical_beds',row.get('max_medical_tier'));return f'{beds:g} {row.get("max_medical_tier")} medical bed'+('' if beds==1 else 's') if beds else f'{row.get("max_medical_tier")} medical beds'
+    text={'missiles':'{:,.0f} missile damage','shield':'{:,.0f} shields','hull':'{:,.0f} hull','top speed':'{:,.0f} m/s','scm':'{:,.0f} m/s in combat mode',
+          'ore':'{:,g} SCU of ore','cargo':'{:,g} SCU','size':'{:,.0f} m long'}
+    return f'{value_of(row,measure)/1e9:,.0f} Gm' if measure=='range' else text[measure].format(value_of(row,measure))
+
+
+def cost_text(row):
+    buys,_=quotes(row,'price_buy');pledge=number(row.get('msrp'))
+    if buys:return f'{money(buys[0][0])} at {where(buys[0][1],buys[0][2])}'
+    return f'${pledge:,g} real money, no shop price on record' if pledge else 'no price on record'
+
+
+def shop_note(rows):
+    infos=[info for row in rows for buys,info in (quotes(row,'price_buy'),) if buys]
+    return '\n'+source_line(max(infos,key=lambda i:i[1] or '')) if infos else ''
+
+
+def reply(kb,question):
+    """The answer to "best fighter" or "good starter ship for cargo" from the ship records, else None."""
+    if not isinstance(question,str) or len(question)>PLAIN_ASK or (want(question) is None and rank_want(question) is None):return None
+    from .ship_facts import named,ship_list
+    if named(ship_list(kb),question):return None          # "is the Titan a good starter" is about that ship
+    if want(question) is not None:
+        found=beginners(kb,question)
+        if found is None:return None
+        rows,cargo,job,bed,starter=found
+        kind=' '.join(filter(None,('starter' if starter else '',job[0] if job else '')))
+        head=(f'{"Starter ships" if starter else "Ships"}{" with a "+job[0]+" role" if job else ""}{" with a bed" if bed else ""}, '
+              +('most cargo first:' if cargo else 'cheapest to buy with real money first:'))
+        lines=[f'{row["name"]}: '+(f'{number(row.get("cargo_capacity")):g} SCU, ' if cargo else f'${number(row.get("msrp")):,g} real money, ' if number(row.get('msrp')) and quotes(row,'price_buy')[0] else '')+cost_text(row)+'.' for row in rows]
+        note=f'\nA ship counts as a starter here if its role says so or it costs up to ${STARTER_PRICE} real money.' if starter else ''
+        return head+'\n'+'\n'.join(lines)+note+shop_note(rows)
+    found=ranking(kb,question)
+    if found is None:return None
+    measure,job,weight,rows,alone,_=found
+    role=' '.join(filter(None,(weight,CALLED.get(job[0],job[0]+' ship') if job else 'ship')))
+    top=rows[0];same=[row for row in rows[1:] if value_of(row,measure)==value_of(top,measure)]
+    text=f'Best {role} for {LEADS[measure]}: the {top["name"]}, {figure(top,measure)}, {cost_text(top)}.'
+    if same:text=f'The {" and the ".join([top["name"]]+[r["name"] for r in same])} are equal for {LEADS[measure]}: {figure(top,measure)}. The {top["name"]} is the cheaper one, {cost_text(top)}.'
+    crew=nested(top,'crew','min');solo=next((row for row in rows if nested(row,'crew','min')==1),None)
+    if crew and crew>1:
+        text+=f' It needs a crew of {crew:g}.'
+        if solo is not None:text+=f' Flying alone, take the {solo["name"]}: {figure(solo,measure)}.'
+    rest=[row for row in rows[1:] if row not in same and not (crew and crew>1 and row is solo)]
+    if rest:text+='\nNext: '+'; '.join(f'{row["name"]}, {figure(row,measure)}' for row in rest)+'.'
+    if measure=='fight':text+='\nThis is with stock parts. Handling, turrets, missiles and price are not counted.'
+    return text+shop_note([top,*same])
