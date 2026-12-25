@@ -9,9 +9,9 @@ This repository is public. Never put names, e-mail addresses, local paths, devic
 
 ## Start here
 
-1. `main` is the only branch that matters. The latest release is **0.9.46** (GitHub Releases); installed copies of
+1. `main` is the only branch that matters. The latest release is **0.9.47** (GitHub Releases); installed copies of
    Nexus offer it by themselves.
-2. Nothing is waiting to be built. The next step is the owner using 0.9.46 and reporting back (see "Ask the owner for").
+2. Nothing is waiting to be built. The next step is the owner using 0.9.47 and reporting back (see "Ask the owner for").
 3. Before building something new, read "Owner decisions" and "Ruled out or on hold".
 
 ## Working with the owner
@@ -27,6 +27,11 @@ This repository is public. Never put names, e-mail addresses, local paths, devic
 
 ## Where things stand
 
+- **0.9.47** (2026-12-25, owner's yes): short ship names. A name without its mark resolves ("Constellation Taurus"),
+  and a family or a ship with two marks asks which one, also for prices, which used to show paints or flight blades
+  (`ship_aliases.stem` and `family`). On real 4.10.3 records 101 of about 3,400 typed name questions still go to the AI
+  model, nearly all because the record has no such figure (ground vehicles have no quantum drive, shield or guns). Not
+  tried by voice or on Windows.
 - **0.9.46** (2026-12-24, owner request: "Add them all", then released on their yes): mining and hauling (PR #204). `rock_break.py`
   ("can my laser break ...", community rule mass x 0.2 / (1 - resistance), mort13 via IrregularsToolkit, MIT), `/rock` with
   downloaded prices and a rock given in SCU, and `hauling.py` (stop list and suggested order from the log's objective lines).

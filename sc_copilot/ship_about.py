@@ -7,6 +7,7 @@ question that names no saved ship is left to the other advisors.
 import re
 from collections import Counter
 
+from .ship_aliases import EDITION
 from . import ready_records
 from .ship_catalog import number
 from .stat_ask import clean, patch, ship, squash, tokens, version_note
@@ -30,6 +31,7 @@ FORMS=tuple((kind,re.compile(pattern)) for kind,pattern in (
     ('bed',r"(?:does|do) "+_X+r" have (?:a |any )?(?P<med>med(?:ical)? ?)?beds?"),
     ('bed',r"(?:is there|are there) (?:a |any )?(?P<med>med(?:ical)? ?)?beds? (?:on|in) "+_X),
     ('role',r"what is "+_X+r" (?:used )?for"),
+    ('role',r"what is the role of "+_X),
     ('role',r"what (?:role|kind of ship|type of ship) is "+_X),
 ))
 PART_TYPES={'shield':('Shield',),'quantum drive':('QuantumDrive',),'power plant':('PowerPlant',),'cooler':('Cooler',),'radar':('Radar',)}
@@ -54,7 +56,10 @@ def find(db,said):
         words=set(tokens(said))
         if not words or squash(said) in ('ship','myship','it','this'):return [],[]
         names=sorted({r['name'] for r in rows if isinstance(r.get('name'),str) and words<=set(tokens(r['name']))},key=len)
-        if len(words)==1:names=[n for n in names if tokens(n)[0] in words]   # a family name opens the name; "a jump" is not the 890 Jump
+        if len(words)==1:
+            opens=[n for n in names if tokens(n)[0] in words]   # a family name opens the name; "a jump" is not the 890 Jump
+            if opens and all(EDITION.search(n) for n in opens):opens=[n for n in names if not EDITION.search(n)]   # "Hornet" is not only its paint
+            names=opens
         # an edition or paint only adds words to another name: leave it out of the choice
         names=[n for n in names if not any(set(tokens(o))<set(tokens(n)) for o in names)]
     if len(names)!=1:return [],names
