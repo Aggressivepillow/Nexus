@@ -138,14 +138,16 @@ def reply(kb,question):
     name=str(rows[0].get('name'))[:100]
     key={'crew':'crew','solo':'crew','size':'sizes','guns':'weaponry','parts':'ports','bed':'seating','role':'role'}[kind]
     row=having(rows,key)
+    if kind=='guns':return (row is not None and guns_line(name,row)) or f'My records list no guns on the {name}.'
+    if kind=='parts':      # a ground vehicle has no quantum drive: say so rather than leave it to the model to invent one
+        what=m['part'].rstrip('s') if m['part']!='components' and m['part']!='parts' else 'component'
+        return (row is not None and parts_line(name,row,m['part'])) or f'My records list no {what} on the {name}.'
     if row is None:return None
     if kind in ('crew','solo'):return crew_line(name,row,kind=='solo')
     if kind=='size':
         sizes=row.get('sizes') or {}
         shown=[f'{number(sizes[k]):g} m {label}' for k,label in (('length','long'),('beam','wide'),('height','tall')) if number(sizes.get(k))]
         return f'The {name} is '+', '.join(shown)+version_note(row)+'.' if shown else None
-    if kind=='guns':return guns_line(name,row)
-    if kind=='parts':return parts_line(name,row,m['part'])
     if kind=='bed':return bed_line(name,row,bool(m['med']))
     career=row.get('career')
     return f'The {name} is listed as {row["role"]}'+(f', in the {career} line of work' if isinstance(career,str) else '')+version_note(row)+'.' if isinstance(row.get('role'),str) else None

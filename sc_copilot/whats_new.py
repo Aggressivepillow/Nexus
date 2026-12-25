@@ -5,6 +5,8 @@ Every release adds its own entry here (tests/test_everyday.py checks that the cu
 from .release import VERSION,version_tuple
 
 NOTES={
+    '0.9.49':('I now work out many more ship, outpost, gun and ore names that I used to mishear, from your hour-long voice check.',
+              'Ask about guns, shields or a quantum drive a ship or vehicle doesn\'t have and I\'ll say my records list none.'),
     '0.9.48':('Your PC no longer goes to sleep while the Long voice check runs. The screen can still turn off.',),
     '0.9.47':('Short ship names work: "Aurora", "Constellation Taurus" or "Zeus ES". When a name fits several ships, I ask which one.',),
     '0.9.46':('Ask if your laser can break a rock: tell me its mass and resistance from the scan.',
