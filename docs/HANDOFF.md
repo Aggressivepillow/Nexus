@@ -9,9 +9,9 @@ This repository is public. Never put names, e-mail addresses, local paths, devic
 
 ## Start here
 
-1. `main` is the only branch that matters. The latest release is **0.9.47** (GitHub Releases); installed copies of
+1. `main` is the only branch that matters. The latest release is **0.9.48** (GitHub Releases); installed copies of
    Nexus offer it by themselves.
-2. Nothing is waiting to be built. The next step is the owner using 0.9.47 and reporting back (see "Ask the owner for").
+2. Nothing is waiting to be built. The next step is the owner using 0.9.48 and reporting back (see "Ask the owner for").
 3. Before building something new, read "Owner decisions" and "Ruled out or on hold".
 
 ## Working with the owner
@@ -27,6 +27,8 @@ This repository is public. Never put names, e-mail addresses, local paths, devic
 
 ## Where things stand
 
+- **0.9.48** (2026-12-25, owner request): the Long voice check keeps Windows from sleeping while it runs
+  (`keep_awake.py`, `SetThreadExecutionState`; the screen may turn off). Not tried on a PC.
 - **0.9.47** (2026-12-25, owner's yes): short ship names. A name without its mark resolves ("Constellation Taurus"),
   and a family or a ship with two marks asks which one, also for prices, which used to show paints or flight blades
   (`ship_aliases.stem` and `family`). On real 4.10.3 records 101 of about 3,400 typed name questions still go to the AI
