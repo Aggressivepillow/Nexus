@@ -140,10 +140,11 @@ def plainest(names):
 
 
 def ship(db,said):
-    from .ship_aliases import resolve
+    from .ship_aliases import family,resolve
     try:name=resolve(db,said)
-    except ValueError:return None
+    except ValueError:name=None      # two marks of one ship, or two makers: ask which, below
     rows=list(ready_records.rows(db,'ships'))
+    if name is None and (kin:=family([r.get('name') for r in rows],said)):return kin
     if name is None:      # "C2 Hercules" for the Crusader C2 Hercules Starlifter: the words said, in order, in one name only
         words=tokens(said)
         if len(words)<2:return None

@@ -148,6 +148,14 @@ def ship_names(db,query):
     return out
 
 
+def ship_family(db,query):
+    from .ship_aliases import family,resolve
+    try:
+        if resolve(db,query):return []
+    except ValueError:pass
+    return family([n for n, in db.execute("SELECT DISTINCT name FROM records WHERE category='ships' LIMIT 10001")],query)
+
+
 def commodity_rows(db):
     from .community_cache import tables
     tables(db)
@@ -328,10 +336,13 @@ def lookup(kb,mode,query,*,now=None):
         if ibest and match_score(query,ibest[0])[0]==0:
             record=item_body(db,ibest[0],*items[ibest[0]])
             if record is not None:return item_reply(mode,ibest[0],record),ibest[0]
+        if mode in ('buy','value') and not SHIP_ITEM.search(query) and (kin:=ship_family(db,query)):   # "how much is a Cutlass", not its paints
+            return 'Which one: '+', '.join(kin[:8])+'?',None
         ships=ship_names(db,query);sbest,_=find_name(ships,query)
         if len(ships)==1 and not sbest:sbest=list(ships)
         # The ship's own name means the ship, not its armor plates or paint ("how much does an Avenger Titan cost").
-        whole=bool(sbest) and not SHIP_ITEM.search(query) and (match_score(re.sub(r'^misc ','',sbest[0].casefold()),query) or (1,))[0]==0
+        from .ship_aliases import stem
+        whole=bool(sbest) and not SHIP_ITEM.search(query) and any((match_score(said,query) or (1,))[0]==0 for said in (re.sub(r'^misc ','',sbest[0].casefold()),stem(sbest[0])))
         if mode=='rent' and not sbest:return None,None   # only ships are rented
         if sbest and (len(sbest)==1 or match_score(query,sbest[0])[0]==0) and (whole or not ibest):
             record=body(db,ships[sbest[0]][0])

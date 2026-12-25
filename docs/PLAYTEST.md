@@ -1,6 +1,6 @@
 # In-game play-test checklist
 
-Generated from `sc_copilot/playtest.py` for Nexus 0.9.46; regenerate with `python -m sc_copilot.playtest > docs/PLAYTEST.md`.
+Generated from `sc_copilot/playtest.py` for Nexus 0.9.47; regenerate with `python -m sc_copilot.playtest > docs/PLAYTEST.md`.
 
 One walk through every live feature. In Nexus, press **Play-test** under the glance strip (or Diagnostics >
 **Play-test checklist**) to record pass, fail or skip with a short note per step; results stay in

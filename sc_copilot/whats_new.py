@@ -5,6 +5,7 @@ Every release adds its own entry here (tests/test_everyday.py checks that the cu
 from .release import VERSION,version_tuple
 
 NOTES={
+    '0.9.47':('Short ship names work: "Aurora", "Constellation Taurus" or "Zeus ES". When a name fits several ships, I ask which one.',),
     '0.9.46':('Ask if your laser can break a rock: tell me its mass and resistance from the scan.',
               'Value a rock without typing in ore prices: give its size in SCU and I use the downloaded sell prices.',
               'Ask for your hauling stops and I list every pick-up and drop-off in a sensible order.'),

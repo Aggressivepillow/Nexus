@@ -9,6 +9,7 @@ import re
 
 from .item_value import LEAD,clean,money,quotes,source_line,where
 from .ship_catalog import number,ships
+from . import ready_records
 from .ship_pick import EDITION,JOBS,JOB_MEASURE,fight,flyable,nested,newest_of,value_of
 
 MAKERS=(('Anvil Aerospace','anvil'),('Roberts Space Industries','rsi|roberts space industries'),('Drake Interplanetary','drake'),('Aegis Dynamics','aegis'),
@@ -101,9 +102,14 @@ def reply(kb,question):
     if ask is None:return None
     if ask[0]=='made':
         from .stat_ask import ship
-        with kb.connect() as db:row=ship(db,ask[1])
+        with kb.connect() as db:
+            row=ship(db,ask[1]);name=row['name'] if isinstance(row,dict) else None
+            if isinstance(row,list):          # one maker for the whole family answers without asking which
+                kin=[r for r in ready_records.rows(db,'ships') if r.get('name') in row]
+                made={r['manufacturer'].get('name') for r in kin if isinstance(r.get('manufacturer'),dict)}
+                if len(made)==1:row={'manufacturer':{'name':made.pop()}};name=ask[1].strip().title()
         maker=row.get('manufacturer') if isinstance(row,dict) else None;maker=maker.get('name') if isinstance(maker,dict) else None
-        return f'{maker[:80]} makes the {row["name"][:100]}.' if isinstance(maker,str) and maker.strip() else None
+        return f'{maker[:80]} makes the {name[:100]}.' if isinstance(maker,str) and maker.strip() else None
     if ask[0]=='sell':return "You can't sell a ship for aUEC. One bought with real money can only be melted for store credit on the RSI website. Cargo, parts and loot are what sells: ask me where to sell one of those."
     rows=[r for r in newest_of(list(ships(kb))) if not EDITION.search(r['name'])]
     if not rows:return None

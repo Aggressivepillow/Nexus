@@ -6,6 +6,26 @@ PREFIXES=('MISC','RSI','AEGIS','ANVIL','DRAKE','ARGO','ORIGIN','CRUSADER','AEGIS
           'ANVIL AEROSPACE','DRAKE INTERPLANETARY','CRUSADER INDUSTRIES','ORIGIN JUMPWORKS',
           'CNOU','ESPERIA','BANU','AOPOA','GATAC','TUMBRIL','GREYCAT','MIRAI','KRUGER')
 
+MARK=re.compile(r'\s+Mk\s+[IVX]+\b',re.I)      # "Constellation Taurus" for the Constellation Mk IV Taurus: nobody says the mark
+EDITION=re.compile(r'\b(?:wikelo|pyam|bis|best in show|alliance|executive|exec|color|orange line|special|edition|module)\b',re.I)
+
+
+def stem(name):
+    """The name as it is said: without the maker in front or the mark."""
+    for prefix in sorted(PREFIXES,key=len,reverse=True):
+        if name.casefold().startswith(prefix.casefold()+' '):name=name[len(prefix)+1:];break
+    return MARK.sub('',name).strip().casefold()
+
+
+def family(names,said):
+    """The ships, special editions left out, whose name starts with the words said, when that is more than one:
+    "Cutlass", "Aurora", "F7C Hornet". Pure."""
+    words=' '.join(said.casefold().split())
+    if len(words)<3:return []
+    found=sorted({n for n in names if isinstance(n,str) and not EDITION.search(n) and (stem(n)+' ').startswith(words+' ')},key=str.casefold)
+    return found if len(found)>1 else []
+
+
 def aliases(names):
     full={}
     short={}
@@ -17,8 +37,15 @@ def aliases(names):
                 alias=name[len(prefix)+1:].strip().casefold()
                 if alias:short.setdefault(alias,set()).add(name)
                 break
+    stems={}
+    for name in full.values():
+        for one in name:
+            if MARK.search(one):stems.setdefault(stem(one),set()).add(one)
+    every={stem(one) for name in full.values() for one in name}
+    # A mark-less name that also opens other ships ("Aurora" beside "Aurora CL") names the family, not one of them.
+    unmarked={k:v for k,v in stems.items() if k and not any(other.startswith(k+' ') and not EDITION.search(other) for other in every)}
     # Exact names are authoritative, even if another record strips to that name.
-    return {**short,**full}
+    return {**unmarked,**short,**full}
 
 def catalog(db):
     rows=db.execute('SELECT DISTINCT name FROM records WHERE records MATCH ? AND category=? LIMIT 10001',('category : "ships"','ships')).fetchall()
