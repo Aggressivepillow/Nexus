@@ -32,9 +32,6 @@ DEFAULTS['game_log']=True
 DEFAULTS['ready_records']=True
 # Owner request 2026-12-24: the Diagnostics performance record (perf_record.py) starts with Nexus.
 DEFAULTS['performance_record']=True
-# Ask about a screenshot (screenshot_ask.py): the local picture model, and a folder other than the game's own.
-DEFAULTS['vision_model']='qwen3-vl:4b-instruct'
-DEFAULTS['screenshot_folder']=''
 # Owner request 2026-12-22: "stop talking" is heard while Nexus speaks (stop_talking.py).
 DEFAULTS['voice_stop']=True
 # Owner request 2026-12-22: a crew beside the ship computer, first a traffic controller with their own voice (controller.py).

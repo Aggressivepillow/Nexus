@@ -176,9 +176,6 @@ for conversation (no paid AI API), and deterministic offline advisors that work 
 - **Local AI setup:** Settings > Local AI > **Set up local AI** checks Ollama and the model, offers to download it
   through Ollama, and sends one test message, asking before each step. Reasoning models (qwen3, deepseek-r1) are asked
   not to think so their reply fits the budget.
-- **Ask about a screenshot:** say or type "look at my screenshot", or press **Screenshot…** beside the question box. A picture
-  model on this PC (3.3 GB download, asked first) reads the newest screenshot you took. Nexus never captures the screen. See
-  [the guide](docs/USER-GUIDE.md#asking-about-a-screenshot). Not yet tried on the owner's PC or graphics card.
 - **Pull-up and proximity warnings:** spoken automatically from official telemetry; walls are only known from the ship's own
   proximity light. Not yet tested in flight.
 - **Flight warnings and incident review:** optional altitude, sink-rate, gear and radiation (Geiger) callouts from the

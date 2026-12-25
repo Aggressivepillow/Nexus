@@ -231,8 +231,6 @@ def wake_command(text,warnings=(),*,catalog=(),bindings=None,memory=None):
     if about_damage(text):return 'status'   # read only: what the black box recorded
     from .handy import parse as about_handy
     if (small:=about_handy(text)) is not None:return None if warnings and small[0] not in ('again','show') else 'handy'   # her own voice and the player's list
-    from .screenshot_ask import parse as about_screenshot
-    if about_screenshot(text) is not None:return None if warnings else 'look'   # one local model look at a picture they took
     from .music import parse as about_music
     if about_music(text) is not None:return None if warnings else 'music'   # Windows' own media controls, never the game
     from . import verse_tools,game_backup

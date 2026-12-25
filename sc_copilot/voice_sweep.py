@@ -42,7 +42,7 @@ def catalog():
 
 def follow(kb,text,actions,provider):
     """(where the window would take this spoken sentence, the reply when it is one that can be shown)."""
-    from . import answer_check,black_box,body_ask,handy,hauling,music,screenshot_ask,ship_state,stop_talking,timed_reminders,web_ask
+    from . import answer_check,black_box,body_ask,handy,hauling,music,ship_state,stop_talking,timed_reminders,web_ask
     from .action_intent import match
     from .copilot_voice import wake_command
     from .game_actions import DEFAULT_BINDINGS,parse
@@ -52,7 +52,7 @@ def follow(kb,text,actions,provider):
     if ship_state.asks(text) or ship_state.short_reply(text,{},False) is not None and parse(text,actions,DEFAULT_BINDINGS) is None:
         return 'state',''                                              # "gear up" says how it is and asks before changing it
     if stop_talking.asked(text):return 'stop',''
-    for name,module in (('handy',handy),('hauling',hauling),('screenshot',screenshot_ask),('music',music),('web',web_ask)):
+    for name,module in (('handy',handy),('hauling',hauling),('music',music),('web',web_ask)):
         if module.parse(text) is not None:return name,''
     if timed_reminders.parse(text) is not None:return 'timer',''
     bound=parse(text,actions,DEFAULT_BINDINGS)                       # the player's own saved phrases act before the word matching
