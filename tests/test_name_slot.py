@@ -31,6 +31,11 @@ class NameSlotTests(unittest.TestCase):
             self.assertEqual(self.fix(heard), meant, heard)
         self.assertEqual(repaired('Where can I refuel near-kinder plots?', KNOWN), 'Where can I refuel near kinder plots?')
 
+    def test_pitch_rate_and_trailing_slashes(self):
+        for heard in ('Hitch rate of the Perseus.', 'Hit rate of the Perseus.'):
+            self.assertEqual(repaired(heard, KNOWN), 'pitch rate of the Perseus.')
+        self.assertEqual(repaired('Is my gear up? //', KNOWN), 'Is my gear up?')
+
     def test_what_was_meant_as_said_is_left_alone(self):
         for text in ('how much cargo does a C2 Hercules hold', 'who makes the guardian she', 'how much is a Morozov helmet',
                      'where can I sell my cargo', 'what is your advice worth', 'where can I buy a medpen', 'who makes the best ships',
