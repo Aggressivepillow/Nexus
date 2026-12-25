@@ -34,7 +34,7 @@ class SweepTests(unittest.TestCase):
                 self.assertIn(expected.split()[1], names, sentence)
 
     def test_commands_and_questions_that_need_no_records_go_where_they_should(self):
-        kinds = ('action ', 'state', 'body', 'blackbox', 'stop', 'music', 'timer', 'screenshot', 'web', 'model')
+        kinds = ('action ', 'state', 'body', 'blackbox', 'stop', 'music', 'timer', 'web', 'model')
         asked = [c for c in sweep.cases() if c[0].startswith(kinds) and c[0] != 'model']
         results = sweep.check(self.path, sentences=asked)
         self.assertEqual([(r['question'], r['problems']) for r in results if r['status'] != ac.GOOD], [])

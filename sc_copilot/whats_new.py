@@ -5,6 +5,7 @@ Every release adds its own entry here (tests/test_everyday.py checks that the cu
 from .release import VERSION,version_tuple
 
 NOTES={
+    '0.9.50':('I no longer answer questions about screenshots, and the Screenshot… button is gone. If you downloaded the picture model, "ollama rm qwen3-vl:4b-instruct" frees its 3.3 GB.',),
     '0.9.49':('I now work out many more ship, outpost, gun and ore names that I used to mishear, from your hour-long voice check.',
               'Ask about guns, shields or a quantum drive a ship or vehicle doesn\'t have and I\'ll say my records list none.'),
     '0.9.48':('Your PC no longer goes to sleep while the Long voice check runs. The screen can still turn off.',),
@@ -58,7 +59,6 @@ NOTES={
               'Use a flight stick, throttle or mouse button to talk to me, or to stop me talking.','Ask in your own words, or follow up with "and what about the Taurus?".',
               'Choose what each crew member can do, under Settings > Character > Your crew.','Ask whether it is day or night somewhere in Stanton. Tell me when you see a sunrise or sunset there first.',
               'Radio chatter between other ships and your crew, and your own sounds for events. Both are under Settings > Character.',
-              'Ask "look at my screenshot" and I read the newest one you took, once a picture model is set up under Settings > Local AI.',
               'If you want, sign in with your ChatGPT plan under Settings > Local AI, and it answers open questions. Off until you sign in.'),
     '0.9.23':('I can speak with a voice made from your own recording, under Settings > Voice > Your own voices.',),
     '0.9.24':('Teach me phrases of your own: say "when I say going dark, turn off the lights", or add them under Settings > Commands.',

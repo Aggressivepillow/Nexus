@@ -301,8 +301,6 @@ timer|Reminders
 remind me in 10 minutes to check the refinery
 set a timer for 5 minutes
 what reminders do I have
-screenshot|Screenshot
-look at my screenshot
 web|Web search
 search the web for the latest Star Citizen patch notes
 '''

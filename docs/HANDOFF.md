@@ -1,6 +1,6 @@
 # Handoff notes
 
-State of Nexus as of 2026-12-24, written so another assistant (or person) can carry on with **no access to earlier
+State of Nexus as of 2026-12-25, written so another assistant (or person) can carry on with **no access to earlier
 conversations, notes or files**. [`CLAUDE.md`](../CLAUDE.md) holds the rules and the module map; this file holds the
 state, the owner's decisions and what is still open. The longer, older history of each feature is in this file's Git
 history (`git log -p docs/HANDOFF.md`).
@@ -9,9 +9,9 @@ This repository is public. Never put names, e-mail addresses, local paths, devic
 
 ## Start here
 
-1. `main` is the only branch that matters. The latest release is **0.9.49** (GitHub Releases); installed copies of
+1. `main` is the only branch that matters. The latest release is **0.9.50** (GitHub Releases); installed copies of
    Nexus offer it by themselves.
-2. Nothing is waiting to be built. The next step is the owner using 0.9.49 and reporting back (see "Ask the owner for").
+2. Nothing is waiting to be built. The next step is the owner using 0.9.50 and reporting back (see "Ask the owner for").
 3. Before building something new, read "Owner decisions" and "Ruled out or on hold".
 
 ## Working with the owner
@@ -27,6 +27,9 @@ This repository is public. Never put names, e-mail addresses, local paths, devic
 
 ## Where things stand
 
+- **0.9.50** (2026-12-25, owner request): questions about a screenshot are gone ("look at my screenshot", the
+  Screenshot… button, the picture model and its settings). The older HUD screenshot review and folder watch on
+  Operations are a different feature and stay.
 - **0.9.49** (2026-12-25, from the owner's results on 0.9.47): their self-test passed (10, 3 skipped) and the
   hour-long voice check finished (2,257 sentences: fixed list 246 of 247, name questions 1,366 of 2,010). `name_slot.py`
   tries the whole name against every saved outpost, ship, hand weapon and good in questions of a known shape; replaying
@@ -120,8 +123,7 @@ This repository is public. Never put names, e-mail addresses, local paths, devic
   and which cross-section number is which side), money log, blueprint "Received Blueprint" message.
 - **New pages and tools:** Outfit page with real pictures, 3D view with their converted models (armor swapping), Text
   panel, hangar timer and server status, settings backup and restore, best refinery, fleet summary and shopping list.
-- **Online:** ChatGPT sign-in, understanding and web search (only against a stand-in), screenshot questions with the
-  picture model on their graphics card.
+- **Online:** ChatGPT sign-in, understanding and web search (only against a stand-in).
 - **Older play-test:** failed and not-run steps are in [`PLAYTEST-RESULTS.md`](PLAYTEST-RESULTS.md).
 
 ### Missing features (four comparisons with other Star Citizen tools, 2026-12-24)
