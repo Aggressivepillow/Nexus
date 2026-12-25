@@ -7,6 +7,8 @@ The player sees what it was taken for. Pure and local: no model, nothing saved.
 import difflib
 import re
 
+from .name_slot import repaired as name_slot
+
 # Names worth hearing wrong: the records also hold hundreds of asteroids and outposts, which would match by chance.
 PLACES=frozenset(('Planet','Moon','LandingZone','Star','SolarSystem','Manmade','Manmade_VisibleOnInteraction','JumpPoint'))
 NEAR=re.compile(r"\b(?:near(?:est)?(?: to)?|around|in|at|by|from|to|close to|over)\s+",re.I)
@@ -29,7 +31,7 @@ FIXED=((re.compile(r"\b(\d+) (?!scu\b)(?:skews?|s\.? ?c\.? ?u\.?s?|s see you|iss
        (re.compile(r"\bsize (?:to|too),? (?=(?:quantum|shield|power|cooler))",re.I),'size 2 '),
        (re.compile(r"\btear (?:to|two|2) (?=med ?beds?\b)",re.I),'tier 2 '),(re.compile(r"\bmad ?bed\b",re.I),'med bed'),
        (re.compile(r"\bmy response point\b",re.I),'my respawn point'),(re.compile(r"\bwhen his (?=sun(?:set|rise)\b)",re.I),'when is '),
-       (re.compile(r"\bsell my door\b",re.I),'sell my ore'),(re.compile(r"^mi (?=(?:thirsty|hungry|hurt|bleeding)\b)",re.I),'am I '),
+       (re.compile(r"\bsell my door\b",re.I),'sell my ore'),(re.compile(r'\b(iron|quartz)worth\b',re.I),r'\1 worth'),(re.compile(r"^mi (?=(?:thirsty|hungry|hurt|bleeding)\b)",re.I),'am I '),
        # Orders: only the whole sentence.
        (re.compile(r"^speaks lower(?=[.!]?$)",re.I),'speak slower'),
        (re.compile(r"^((?:nexus[, ]+)?launch) players(?=[.!]?$)",re.I),r'\1 flares'),(re.compile(r"^((?:nexus[, ]+)?launch) chief(?=[.!]?$)",re.I),r'\1 chaff'))
@@ -67,7 +69,27 @@ def names(kb):
         for word in re.findall(r"[A-Za-z][A-Za-z'\-]{3,}",short):
             if word.casefold() not in FILLER:out['ship'].setdefault(letters(word),word)
     for word in NICKNAMES:out['ship'].setdefault(letters(word),word)
+    out.update(every(kb,out))
     return out
+
+
+def every(kb,out):
+    """All names of a kind, for questions whose shape says a name of that kind comes next (name_slot.py)."""
+    from . import ready_records
+    from .name_slot import key
+    from .refuel_ask import locations
+    spots={key(n):n for n in out['place'].values()};guns={};words=set()
+    for row in locations(kb):
+        kind=row.get('type');kind=kind.get('name') if isinstance(kind,dict) else None
+        if kind in PLACES or kind=='Outpost':spots.setdefault(key(row['name']),row['name'])
+    with kb.connect() as db:
+        for row in ready_records.rows(db,'items_WeaponPersonal'):
+            name=row.get('name')
+            if isinstance(name,str) and len(name)<=60 and '"' not in name:guns.setdefault(key(name),name)
+        for name, in db.execute("SELECT DISTINCT name FROM records WHERE category GLOB 'items_*' LIMIT 40000"):
+            if isinstance(name,str):words.update(re.findall(r'[a-z]+',name.casefold()))
+    ships={key(n):n for n in out['ship'].values()}
+    return {'all place':spots,'all ship':ships,'all gun':guns,'all good':{key(n):n for n in out['good'].values()},'words':words}
 
 
 def match(words,known):
@@ -104,6 +126,7 @@ def repaired(text,known):
     """The sentence with misheard names put right, or the text itself."""
     if not isinstance(text,str) or not 4<=len(text)<=240 or text.lstrip().startswith('/'):return text
     for pattern,to in FIXED:text=pattern.sub(to,text)
+    text=name_slot(text,known,sound,ORDINARY)     # a question of a known shape first: it can try every saved name
     for cue,kind in ((NEAR,'place'),(SHIP,'ship'),(GOODS,'good')):
         for found in reversed(list(cue.finditer(text))):
             hit=span(text,found.end(),known[kind])

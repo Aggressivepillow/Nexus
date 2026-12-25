@@ -332,4 +332,5 @@ Version 0.9.0 (PRs 35-64): About / self-test report shows 0.9.0; run the guided 
 0.9.46: Ask "can my laser break a 12000 kg rock with 30% resistance?", accept a hauling contract and ask "what are my hauling stops?".
 0.9.47: Ask "how much is a Constellation Taurus", "how fast is the Zeus ES" and "how much is a Cutlass".
 0.9.48: Run Diagnostics > Long voice check and leave the PC; it should still be awake and finished an hour later.
-0.9.49: "look at my screenshot" no longer does anything special, and there is no Screenshot… button beside the question box.
+0.9.49: Say "where can I refuel near Kant's Peak" and "what shield does the Sabre come with".
+0.9.50: "look at my screenshot" no longer does anything special, and there is no Screenshot… button beside the question box.

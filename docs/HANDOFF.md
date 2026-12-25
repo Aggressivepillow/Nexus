@@ -9,9 +9,9 @@ This repository is public. Never put names, e-mail addresses, local paths, devic
 
 ## Start here
 
-1. `main` is the only branch that matters. The latest version is **0.9.49** (GitHub Releases); installed copies of
+1. `main` is the only branch that matters. The latest release is **0.9.50** (GitHub Releases); installed copies of
    Nexus offer it by themselves.
-2. Nothing is waiting to be built. The next step is the owner using 0.9.49 and reporting back (see "Ask the owner for").
+2. Nothing is waiting to be built. The next step is the owner using 0.9.50 and reporting back (see "Ask the owner for").
 3. Before building something new, read "Owner decisions" and "Ruled out or on hold".
 
 ## Working with the owner
@@ -27,9 +27,15 @@ This repository is public. Never put names, e-mail addresses, local paths, devic
 
 ## Where things stand
 
-- **0.9.49** (2026-12-25, owner request): questions about a screenshot are gone ("look at my screenshot", the
+- **0.9.50** (2026-12-25, owner request): questions about a screenshot are gone ("look at my screenshot", the
   Screenshot… button, the picture model and its settings). The older HUD screenshot review and folder watch on
   Operations are a different feature and stay.
+- **0.9.49** (2026-12-25, from the owner's results on 0.9.47): their self-test passed (10, 3 skipped) and the
+  hour-long voice check finished (2,257 sentences: fixed list 246 of 247, name questions 1,366 of 2,010). `name_slot.py`
+  tries the whole name against every saved outpost, ship, hand weapon and good in questions of a known shape; replaying
+  their 2,257 heard sentences here fixes 387 of the 645 failures and renames none of the 5,083 typed ones. A missing
+  gun or part on a named ship is now said, not left to the model. The other 258 are mostly names the Windows voice and
+  Whisper garble beyond recognition. Not tried on their PC, and their own voice will differ.
 - **0.9.48** (2026-12-25, owner request): the Long voice check keeps Windows from sleeping while it runs
   (`keep_awake.py`, `SetThreadExecutionState`; the screen may turn off). Not tried on a PC.
 - **0.9.47** (2026-12-25, owner's yes): short ship names. A name without its mark resolves ("Constellation Taurus"),
