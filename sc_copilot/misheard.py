@@ -16,7 +16,8 @@ SHIP=re.compile(r"\b(?:fight|beat|kill|escape|outrun|versus|vs|against|claim on|
 GOODS=re.compile(r"\b(?:sell|unload|offload|haul|buying|selling)\s+(?:(?:an?|the|my|some)\s+)*",re.I)
 END=re.compile(r"[?.!,]|\b(?:and|or|vs|versus|with|for|near|around|in|at|cost|costs|hold|holds|carry|please|go|have|now)\b",re.I)
 # Heard this way often enough, and too short or too different to go by sound alone.
-FIXED=((re.compile(r"\b(\d+) (?!scu\b)(?:skews?|s\.? ?c\.? ?u\.?s?|s see you|issue)\b",re.I),r'\1 scu'),
+FIXED=((re.compile(r"\b(near|to)-(?=[a-z])",re.I),r'\1 '),
+       (re.compile(r"\b(\d+) (?!scu\b)(?:skews?|s\.? ?c\.? ?u\.?s?|s see you|issue)\b",re.I),r'\1 scu'),
        (re.compile(r"\b(my|the) whole(?=[?.! ]*$)",re.I),r'\1 hull'),
        (re.compile(r"\bquantum (?:feel|fool|full|few)\b",re.I),'quantum fuel'),
        (re.compile(r"\bcrime (?:stab|stats?|start|that)\b",re.I),'crimestat'),

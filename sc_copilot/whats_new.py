@@ -5,6 +5,7 @@ Every release adds its own entry here (tests/test_everyday.py checks that the cu
 from .release import VERSION,version_tuple
 
 NOTES={
+    '0.9.51':('I now catch names that come through split or joined differently, such as "hover quad", "300 I" or "S38 pistol".',),
     '0.9.50':('I no longer answer questions about screenshots, and the Screenshot… button is gone. If you downloaded the picture model, "ollama rm qwen3-vl:4b-instruct" frees its 3.3 GB.',),
     '0.9.49':('I now work out many more ship, outpost, gun and ore names that I used to mishear, from your hour-long voice check.',
               'Ask about guns, shields or a quantum drive a ship or vehicle doesn\'t have and I\'ll say my records list none.'),

@@ -58,8 +58,14 @@ def repaired(text,known,sound,ordinary=frozenset()):
         if not 3<=len(said)<=60 or PLAIN.search(said):return text
         choices={}
         for kind in kinds:choices.update(known.get('all '+kind,{}))
+        words=re.findall(r'[a-z0-9]+',said.casefold().replace("'",''))
+        # The same letters spaced or hyphenated another way ("hover quad", "S38 pistol", "300 I") are that name.
+        name=choices.get(key(said)) or choices.get(''.join(words))
+        if name is not None:
+            if re.findall(r'[a-z0-9]+',name.casefold().replace("'",''))==words:return text
+            return text[:m.start('x')]+name+text[m.end('x'):]
         # Words the records already use ("Morozov helmet") are meant as they are.
-        if key(said) in choices or all(w in known.get('words',()) or w in ordinary for w in re.findall(r'[a-z0-9]+',said.casefold())):return text
+        if all(w in known.get('words',()) or w in ordinary for w in re.findall(r'[a-z0-9]+',said.casefold())):return text
         words=re.findall(r'[a-z0-9]+',said.casefold())
         if any(' '+' '.join(words)+' ' in ' '+' '.join(re.findall(r'[a-z0-9]+',n.casefold()))+' ' for n in choices.values()):return text   # "C2 Hercules" is short for one
         name=best(said,choices,sound)

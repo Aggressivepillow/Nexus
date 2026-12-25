@@ -4,9 +4,9 @@ from sc_copilot.misheard import repaired, sound
 from sc_copilot.name_slot import best, key, repaired as slot
 
 KNOWN = {'place': {}, 'ship': {}, 'good': {}, 'words': {'morozov', 'helmet', 'medpen'},
-         'all place': {key(n): n for n in ("Kant's Peak", 'Farro Data Center V', 'Farro Data Center VIII', 'Gray Gardens Depot')},
-         'all ship': {key(n): n for n in ('Sabre', 'Talon', 'C2 Hercules Starlifter', 'Hercules', 'Guardian', 'Guardian QI', 'MOTH')},
-         'all gun': {key(n): n for n in ('Gallant Rifle', 'Myondo Knife')},
+         'all place': {key(n): n for n in ("Kant's Peak", 'Farro Data Center V', 'Farro Data Center VIII', 'Gray Gardens Depot', 'Lamina PAF-II')},
+         'all ship': {key(n): n for n in ('Sabre', 'Talon', 'C2 Hercules Starlifter', 'Hercules', 'Guardian', 'Guardian QI', 'MOTH', 'HoverQuad', '300i')},
+         'all gun': {key(n): n for n in ('Gallant Rifle', 'Myondo Knife', 'S-38 Pistol')},
          'all good': {key(n): n for n in ('Laranite', 'Beryl', 'Iron')}}
 
 
@@ -22,6 +22,14 @@ class NameSlotTests(unittest.TestCase):
                              ('What is Laurentite worth?', 'What is Laranite worth?')):
             self.assertEqual(self.fix(heard), meant, heard)
         self.assertEqual(repaired('What is Ironworth?', KNOWN), 'What is Iron worth?')
+
+    def test_the_same_letters_spaced_another_way_are_that_name(self):
+        for heard, meant in (('What is the crew size of the hover quad?', 'What is the crew size of the HoverQuad?'),
+                             ('How many guns does the 300 I have?', 'How many guns does the 300i have?'),
+                             ('Where can I buy a S38 pistol?', 'Where can I buy a S-38 Pistol?'),
+                             ('Where can I refuel near Lamina PAF2?', 'Where can I refuel near Lamina PAF-II?')):
+            self.assertEqual(self.fix(heard), meant, heard)
+        self.assertEqual(repaired('Where can I refuel near-kinder plots?', KNOWN), 'Where can I refuel near kinder plots?')
 
     def test_what_was_meant_as_said_is_left_alone(self):
         for text in ('how much cargo does a C2 Hercules hold', 'who makes the guardian she', 'how much is a Morozov helmet',
