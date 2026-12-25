@@ -9,9 +9,9 @@ This repository is public. Never put names, e-mail addresses, local paths, devic
 
 ## Start here
 
-1. `main` is the only branch that matters. The latest release is **0.9.50** (GitHub Releases); installed copies of
+1. `main` is the only branch that matters. The latest release is **0.9.51** (GitHub Releases); installed copies of
    Nexus offer it by themselves.
-2. Nothing is waiting to be built. The next step is the owner using 0.9.50 and reporting back (see "Ask the owner for").
+2. Nothing is waiting to be built. The next step is the owner using 0.9.51 and reporting back (see "Ask the owner for").
 3. Before building something new, read "Owner decisions" and "Ruled out or on hold".
 
 ## Working with the owner
@@ -27,6 +27,8 @@ This repository is public. Never put names, e-mail addresses, local paths, devic
 
 ## Where things stand
 
+- **0.9.51** (2026-12-25, from the owner's second hour-long check, on 0.9.48): names with the same letters spaced or
+  hyphenated another way ("hover quad", "300 I", "PAF2") are taken as the saved name (`name_slot.py`).
 - **0.9.50** (2026-12-25, owner request): questions about a screenshot are gone ("look at my screenshot", the
   Screenshot… button, the picture model and its settings). The older HUD screenshot review and folder watch on
   Operations are a different feature and stay.
