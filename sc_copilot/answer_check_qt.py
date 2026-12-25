@@ -19,7 +19,7 @@ def work(path,model,data_dir,progress,cancel,desktop=None,callsign=''):
 def work_long(path,model,data_dir,progress,cancel,hearing=None,voice=('',0,80),desktop=None,callsign=''):
     """The long voice check (voice_sweep): hearing is (transcriber, (Whisper folder, threads, words to expect)), or None."""
     import tempfile,time
-    from . import answer_check,bug_report,voice_sweep
+    from . import answer_check,bug_report,keep_awake,voice_sweep
     note='';hear=None
     with tempfile.TemporaryDirectory(prefix='nexus-voice-check-') as folder:
         if hearing is not None:
@@ -37,8 +37,10 @@ def work_long(path,model,data_dir,progress,cancel,hearing=None,voice=('',0,80),d
                 body=answer_check.render(voice_sweep.report(done,model=model,spoken=hear is not None,secrets=secrets),secrets)
                 partial.unlink(missing_ok=True);bug_report.save(body,partial)
             except (OSError,ValueError):pass
-        results=voice_sweep.check(path,hear=hear,model=model,progress=progress,cancel=cancel,extras=True,
-                                  seconds=voice_sweep.SECONDS,seed=int(time.time()),keep=keep)
+        with keep_awake.awake() as held:                      # the owner leaves it to run for an hour
+            if held:progress('Your PC will not go to sleep until the check ends. The screen may still turn off.')
+            results=voice_sweep.check(path,hear=hear,model=model,progress=progress,cancel=cancel,extras=True,
+                                      seconds=voice_sweep.SECONDS,seed=int(time.time()),keep=keep)
     text=('Stopped early.\n' if cancel.is_set() else '')+note+voice_sweep.summary(results)
     value=voice_sweep.report(results,model=model,spoken=hear is not None,secrets=secrets)
     where=saved(value,voice_sweep.default_name(),data_dir,desktop,secrets,'these test sentences, what was heard and the replies')

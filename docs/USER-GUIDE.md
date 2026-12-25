@@ -373,7 +373,8 @@ game commands, music, reminders and more. With an AI model selected, the how-to 
 
 Game commands are only matched by name against a fixed list of action ids: nothing is sent to the game, so it can run with
 the game closed. It needs a Whisper folder in **Settings > Listening**; without one only the written words are checked.
-Press either check button to stop early; the report still covers what was asked. The result lists only the sentences that went wrong, and says whether Nexus would not take
+Windows is asked not to go to sleep until the check ends (the screen may still turn off); your power settings are not
+changed, and this has not been tried on a PC. Press either check button to stop early; the report still covers what was asked. The result lists only the sentences that went wrong, and says whether Nexus would not take
 the words even typed or misheard them. The report is saved as `Nexus-voice-check-<date>-<time>.json` in the data folder and
 on your Desktop. The voice is the computer's, not yours, so a sentence that passes can still be misheard in play. The typed
 half was run on real 4.10.3 records. The spoken half ran once on the owner's PC (0.9.43, 241 sentences, 25 misheard);
