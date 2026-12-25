@@ -11,7 +11,8 @@ This repository is public. Never put names, e-mail addresses, local paths, devic
 
 1. `main` is the only branch that matters. The latest release is **0.9.51** (GitHub Releases); installed copies of
    Nexus offer it by themselves.
-2. Nothing is waiting to be built. The next step is the owner using 0.9.51 and reporting back (see "Ask the owner for").
+2. Merged but not yet released: "hitch rate" is read as "pitch rate" and trailing "//" is dropped; it goes out with the
+   next version (add it to `whats_new.NOTES` then). Otherwise nothing is waiting to be built. The next step is the owner using 0.9.51 and reporting back (see "Ask the owner for").
 3. Before building something new, read "Owner decisions" and "Ruled out or on hold".
 
 ## Working with the owner
