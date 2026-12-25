@@ -1,0 +1,69 @@
+"""The name in a question whose shape is known: "where can I refuel near can't speak" is Kant's Peak.
+
+misheard.py guesses where a name may sit after a single cue word, so it only knows the better known places. Here the whole
+question says where the name is and what kind it is, so every saved outpost, ship, hand weapon and trade good can be
+tried. From the sentences Whisper got wrong in the owner's hour-long voice check of 2026-12-24. Pure.
+"""
+import difflib
+import re
+
+_A=r"(?:(?:an?|the|my|it) )?"
+SHAPES=tuple((tuple(kinds.split()),re.compile(form,re.I)) for kinds,form in (
+    ('place',r"\b(?:refuel|repair my ship|clinic|mine) (?:near|to|on) (?P<x>.+)"),
+    ('place',r"\bis it (?:night|day) (?:at|on) (?P<x>.+)"),
+    ('ship',r"\bwhat shield does "+_A+r"(?P<x>.+?) come with"),
+    ('ship',r"\bhow (?:many guns|much health) does "+_A+r"(?P<x>.+?) (?:have|has)"),
+    ('ship',r"\bhow much cargo (?:does|can) "+_A+r"(?P<x>.+?) (?:hold|carry)"),
+    ('ship',r"\b(?:quantum drive on|role of|crew size of|pitch rate of|stats for|claim on|who makes|how big is|how fast is) "+_A+r"(?P<x>.+)"),
+    ('ship gun',r"\b(?:how much is|where can i buy) "+_A+r"(?P<x>.+)"),
+    ('gun',r"\bdamage of "+_A+r"(?P<x>.+)"),
+    ('good',r"\bwhere can i sell (?P<x>.+)"),
+    ('good',r"\bwhat is (?P<x>.+?) worth")))
+# Not a name: the player is talking about their own things, a kind of thing or a size.
+PLAIN=re.compile(r"\b(?:my|this|that|these|those|here|there|size|ship|ships|cargo|ore|loot|gear|one|it|me)\b",re.I)
+ROMAN={'i':'1','ii':'2','iii':'3','iv':'4','v':'5','vi':'6','vii':'7','viii':'8','ix':'9','x':'10'}
+
+
+def key(text):
+    """Letters only, with a roman number and the same number in digits alike ("Pyro IV", "Pyro 4")."""
+    words=re.findall(r'[a-z0-9]+',str(text).casefold().replace("'",''))
+    return ''.join(ROMAN.get(w,w) if i else w for i,w in enumerate(words)).replace('grey','gray')
+
+
+def best(said,choices,sound):
+    """The one name in choices ({key: name}) these words are closest to, or None when none is clearly closest."""
+    want=key(said)
+    if want in choices:return choices[want]
+    if len(want)<4:return None
+    heard=sound(said);matcher=difflib.SequenceMatcher(None,autojunk=False);matcher.set_seq2(want);found=[]
+    for spelled,name in choices.items():
+        if abs(len(spelled)-len(want))>5:continue
+        matcher.set_seq1(spelled)
+        if matcher.real_quick_ratio()<.5 or matcher.quick_ratio()<.5:continue
+        alike=matcher.ratio();same=len(heard)>=3 and heard==sound(spelled)
+        if re.findall(r'\d+',spelled)!=re.findall(r'\d+',want):alike-=.1      # "Center 5" is not "Center 8"
+        score=alike+(.2 if same else 0)
+        if score>=.76 and alike>=.55:found.append((score,name))
+    found.sort(key=lambda f:(-f[0],f[1]))
+    return found[0][1] if found and (len(found)==1 or found[0][0]-found[1][0]>=.05) else None
+
+
+def repaired(text,known,sound,ordinary=frozenset()):
+    """text with the name of a known shape of question put right, or text itself."""
+    bare=text.rstrip(' ?.!')
+    for kinds,shape in SHAPES:
+        m=shape.search(bare)
+        if not m or m.end()!=len(bare):continue
+        said=m['x'].strip(' ,')
+        if not 3<=len(said)<=60 or PLAIN.search(said):return text
+        choices={}
+        for kind in kinds:choices.update(known.get('all '+kind,{}))
+        # Words the records already use ("Morozov helmet") are meant as they are.
+        if key(said) in choices or all(w in known.get('words',()) or w in ordinary for w in re.findall(r'[a-z0-9]+',said.casefold())):return text
+        words=re.findall(r'[a-z0-9]+',said.casefold())
+        if any(' '+' '.join(words)+' ' in ' '+' '.join(re.findall(r'[a-z0-9]+',n.casefold()))+' ' for n in choices.values()):return text   # "C2 Hercules" is short for one
+        name=best(said,choices,sound)
+        # Never drop what was said after a name: "Guardian she" is some Guardian, not the plain one.
+        if name is None or len(name.split())<len(words) and key(said).startswith(key(name)):return text
+        return text[:m.start('x')]+name+text[m.end('x'):]
+    return text
