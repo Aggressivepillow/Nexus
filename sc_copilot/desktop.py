@@ -396,6 +396,8 @@ class Window(QWidget):
         button(ol,'Flight warnings and incident review',lambda:show_watch(self),False)
         ol.section('Game telemetry')
         ol.addWidget(WrappedNote("Official game telemetry (CIG SDK 5.0.4 API, this computer only). In Star Citizen set Game Telemetry to Yes, keep Local Services Access on Local Only, and copy the Game Telemetry Passphrase. Choose alerts below before connecting. Read-only; the SC Telemetry Deck bridge remains under Flight warnings. Kill tracking is a separate opt-in under Achievements and sounds."))
+        self.telemetry_setup=Switch('Set up telemetry in Star Citizen for me (changes the game\'s user.cfg; asks first)')
+        self.telemetry_setup.setChecked(self.telemetry_is_set_up());self.telemetry_setup.toggled.connect(self.configure_game_telemetry);ol.addWidget(self.telemetry_setup)
         button(ol,'Connect official game telemetry',self.start_live_telemetry,False)
         button(ol,'Stop official game telemetry',self.stop_live_telemetry,False)
         button(ol,'Forget stored passphrase',self.forget_telemetry_passphrase,False)
@@ -1843,6 +1845,38 @@ class Window(QWidget):
         passphrase_store.forget(DATA)
         self.telemetry_passphrase=None
         self.live_status.setText('Stored telemetry passphrase forgotten. You will be asked next time.')
+
+    def game_folder(self):
+        from .starstrings import load_state,resolve_game_dir
+        try:return resolve_game_dir(load_state(DATA))[0]
+        except (OSError,ValueError):return None
+
+    def telemetry_is_set_up(self):
+        from . import telemetry_setup
+        folder=self.game_folder()
+        return bool(folder) and telemetry_setup.is_on(folder)
+
+    def configure_game_telemetry(self,on):
+        """The one switch (owner request 2026-12-26). Writes the game's user.cfg only after a yes."""
+        from . import passphrase_store,telemetry_setup
+        folder=self.game_folder()
+        def back(text):
+            self.telemetry_setup.blockSignals(True);self.telemetry_setup.setChecked(not on);self.telemetry_setup.blockSignals(False);self.live_status.setText(text)
+        if not folder:return back('I did not find your Star Citizen folder. Choose it under Diagnostics > StarStrings, then try again.')
+        question=('Turn on Game Telemetry and Game Telemetry Actions in Star Citizen?\n\nNexus changes user.cfg in '+str(folder)+' and keeps a copy first. '
+                  'The telemetry passphrase is written there as plain text, because that is where the game reads it. With actions on, any program on this PC '
+                  'that has the passphrase can send ship actions.') if on else 'Turn Game Telemetry and Game Telemetry Actions off in user.cfg?'
+        if QMessageBox.question(self,'Game telemetry',question)!=QMessageBox.StandardButton.Yes:return back('Nothing was changed.')
+        try:stored=self.telemetry_passphrase or passphrase_store.load(DATA)
+        except (OSError,ValueError):stored=None
+        try:phrase=telemetry_setup.apply(folder,DATA,on,stored)
+        except (OSError,ValueError) as exc:return back('user.cfg was not changed ('+type(exc).__name__+').')
+        if phrase:
+            self.telemetry_passphrase=phrase
+            try:passphrase_store.save(DATA,phrase)
+            except (OSError,ValueError):pass      # not Windows or DPAPI refused: kept for this session only
+        self.live_status.setText(('Game telemetry is set up.' if on else 'Game telemetry is switched off.')+' Restart Star Citizen for it to take effect.')
+        if on and self.live_worker is None:self.start_live_telemetry()
 
     def configure_telemetry_launch(self,enabled):
         try:update(self.settings_path,telemetry_on_launch=bool(enabled))
