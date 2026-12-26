@@ -18,6 +18,7 @@ FORMS=tuple((kind,re.compile(pattern)) for kind,pattern in (
     ('crew',r"how many (?:people|players|crew(?: members)?|seats) (?:can |does |do )?(?:crew|fit (?:in|on)|go (?:in|on)|fly) "+_X),
     ('crew',r"how many (?:people|players|crew(?: members)?|seats) (?:does|do|can) "+_X+r" (?:have|need|take|hold|carry|seat)"),
     ('crew',r"how big (?:a )?crew (?:does|do) "+_X+r" need"),
+    ('crew',r"how many (?:people|players|crew(?: members)?) does it take to (?:fly|crew|run) "+_X),
     ('crew',r"what is the crew (?:size|count) (?:of|on|for) "+_X),
     ('solo',r"can (?:one person|a single person|i) (?:fly|run|crew|use) "+_X+r"(?: (?:alone|solo|by myself|on my own))?"),
     ('solo',r"is "+_X+r" (?:a )?(?:solo|single[- ]seat(?:er)?)(?: ship| friendly)?"),
@@ -25,12 +26,13 @@ FORMS=tuple((kind,re.compile(pattern)) for kind,pattern in (
     ('size',r"what (?:size|dimensions) is "+_X),
     ('size',r"(?:what (?:is|are) )?(?:the )?(?:size|length|dimensions) of "+_X),
     ('guns',r"what (?:weapons|guns|armament) (?:does|do|is on|are on) "+_X+r"(?: (?:have|carry|come with))?"),
-    ('parts',r"what "+_PART+r" (?:does|do) "+_X+r" (?:have|use|come with|run)"),
+    ('parts',r"(?:what|which) "+_PART+r" (?:is|are) (?:on|in) "+_X),
+    ('parts',r"(?:what|which) "+_PART+r" (?:does|do) "+_X+r" (?:have|use|come with|run)"),
     ('parts',r"what is the "+_PART+r" (?:on|in|of) "+_X),
     ('guns',r"how many (?:guns|weapons) (?:does|do) "+_X+r" (?:have|carry|mount)"),
     ('bed',r"(?:does|do) "+_X+r" have (?:a |any )?(?P<med>med(?:ical)? ?)?beds?"),
     ('bed',r"(?:is there|are there) (?:a |any )?(?P<med>med(?:ical)? ?)?beds? (?:on|in) "+_X),
-    ('role',r"what is "+_X+r" (?:used )?for"),
+    ('role',r"what is "+_X+r" (?:(?:used|good) )?for"),
     ('role',r"what is the role of "+_X),
     ('role',r"what (?:role|kind of ship|type of ship) is "+_X),
 ))
@@ -142,12 +144,12 @@ def reply(kb,question):
     if kind=='parts':      # a ground vehicle has no quantum drive: say so rather than leave it to the model to invent one
         what=m['part'].rstrip('s') if m['part']!='components' and m['part']!='parts' else 'component'
         return (row is not None and parts_line(name,row,m['part'])) or f'My records list no {what} on the {name}.'
-    if row is None:return None
+    if row is None:return f'My records list no size for the {name}.' if kind=='size' else None
     if kind in ('crew','solo'):return crew_line(name,row,kind=='solo')
     if kind=='size':
         sizes=row.get('sizes') or {}
         shown=[f'{number(sizes[k]):g} m {label}' for k,label in (('length','long'),('beam','wide'),('height','tall')) if number(sizes.get(k))]
-        return f'The {name} is '+', '.join(shown)+version_note(row)+'.' if shown else None
+        return f'The {name} is '+', '.join(shown)+version_note(row)+'.' if shown else f'My records list no size for the {name}.'
     if kind=='bed':return bed_line(name,row,bool(m['med']))
     career=row.get('career')
     return f'The {name} is listed as {row["role"]}'+(f', in the {career} line of work' if isinstance(career,str) else '')+version_note(row)+'.' if isinstance(row.get('role'),str) else None

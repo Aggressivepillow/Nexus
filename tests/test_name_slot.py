@@ -39,8 +39,12 @@ class NameSlotTests(unittest.TestCase):
     def test_a_numeral_heard_as_part_of_the_name(self):
         self.assertEqual(self.fix('Is it night at NYXI?'), 'Is it night at Nyx I?')
 
+    def test_a_listed_mishearing_is_used_only_where_that_kind_of_name_goes(self):
+        self.assertEqual(self.fix('How fast is the talent?'), 'How fast is the Talon?')
+        self.assertEqual(self.fix('What is talent worth?'), 'What is talent worth?')
+
     def test_what_was_meant_as_said_is_left_alone(self):
-        for text in ('how much cargo does a C2 Hercules hold', 'who makes the guardian she', 'how much is a Morozov helmet',
+        for text in ('how much cargo does a C2 Hercules hold', 'who makes the guardian blue', 'how much is a Morozov helmet',
                      'where can I sell my cargo', 'what is your advice worth', 'where can I buy a medpen', 'who makes the best ships',
                      'put the gear down', 'is it night at home'):
             self.assertEqual(self.fix(text), text)

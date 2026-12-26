@@ -5,12 +5,16 @@ Every release adds its own entry here (tests/test_everyday.py checks that the cu
 from .release import VERSION,version_tuple
 
 NOTES={
-    '0.9.54':('When you ask for a ship control in your own words, I now run my best match without asking. Say "Nexus" first if you only describe the problem. Eject, jettison, self-destruct and weapon fire still ask, and Settings has a switch.',
+    '0.9.56':('When you ask for a ship control in your own words, I now run my best match without asking. Say "Nexus" first if you only describe the problem. Eject, jettison, self-destruct and weapon fire still ask, and Settings has a switch.',
               'I write down your shop and cargo trades from the game log, and keep your open contracts. Say "what am I working on?", or "later I need to sell my ore" and I note it.',
               'Operations has one switch that sets up game telemetry in Star Citizen for you.',
               'Say "open Spotify", "open my screenshots folder", "find the file called keybinds" or "play Daft Punk on TIDAL".',
               'Settings > Voice has optional online voices on your own keys: ElevenLabs can talk, and OpenAI or Google Gemini can hear you. All are off until you paste a key, and warnings stay on your PC.',
               'Ask "what time is it". I can play a soft thinking sound, learn words you repeat for a control, and draw a crew face with your OpenAI key.'),
+    '0.9.54':('I now work out many more names I misheard in your voice check.',
+              'I understand more ways of asking, such as "how much for a MOLE" or "who sells the Arrow".',
+              '"Pull the gear up", "lock every door" and "start the quantum jump" now work as ship orders.',
+              'The Long voice check asks a new set of questions.'),
     '0.9.53':('StarStrings installs now also label the parts it leaves plain, taking class, size, grade and missile type from the other packs. Run Diagnostics > Install / update StarStrings to get them.',
               'I now read "NYXI" as "Nyx I".'),
     '0.9.52':('In a Gladius or Arrow you converted for the 3D view, the Ship tab shows it as a live hologram with your shields around it.',

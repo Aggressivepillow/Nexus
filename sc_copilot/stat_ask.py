@@ -91,8 +91,9 @@ FORMS=tuple(re.compile(p) for p in (
     _EACH+r"(?:the )?"+_F+r" (?:of|for|on) "+_X,
     r"(?:what is |what are |whats )?(?:the )?"+_X+r"(?:'s)? (?P<f>(?:pitch|yaw|roll|turn|scm|top|boost|quantum|fire|shield|hull|cargo|magazine|power|lock|spool)(?: [a-z]{2,10}){0,2}|armor|shields|cargo|crew|mass|range|dps|damage)(?: rate| value)?",
     r"how much "+_F+r" (?:does|do|can|will) "+_X+r"(?: (?:have|carry|give|hold|do|deal|put out|make|take))?",
+    r"how much (?:can|does) "+_X+r" (?P<f>carry|hold)",
     r"how many (?P<f>scu|missiles|crew) (?:does|do|can) "+_X+r" (?:have|carry|hold|take|need)",
-    r"how fast (?:does|can|is) "+_X+r"(?: (?:go|fly|travel))?(?P<f>)",
+    r"how (?:fast|quick) (?:does|can|is) "+_X+r"(?: (?:go|fly|travel))?(?P<f>)",
     r"how fast (?:does|can) "+_X+r" (?P<f>(?:pitch|yaw|roll|turn)(?:(?:,| and|, and) (?:pitch|yaw|roll|turn))*)",
     r"how long does "+_X+r" take to (?P<f>spool)(?: up)?",
 ))
@@ -119,6 +120,7 @@ def parse(text):
         if not m:continue
         got=m.groupdict();field=got.get('f')
         if field is not None:
+            if field in ('carry','hold'):field='cargo'
             field=re.sub(r'\b(?:rate of the|rating|value)$','',field).strip()
             if field=='' :field='speed'
             elif re.fullmatch(r'(?:pitch|yaw|roll|turn)(?:(?:,| and|, and) (?:pitch|yaw|roll|turn))*',field):field=' and '.join(re.findall(r'pitch|yaw|roll|turn',field))

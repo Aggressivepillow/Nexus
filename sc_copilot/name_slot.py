@@ -7,6 +7,8 @@ tried. From the sentences Whisper got wrong in the owner's hour-long voice check
 import difflib
 import re
 
+from . import heard_names
+
 _A=r"(?:(?:an?|the|my|it) )?"
 SHAPES=tuple((tuple(kinds.split()),re.compile(form,re.I)) for kinds,form in (
     ('place',r"\b(?:refuel|repair my ship|clinic|mine) (?:near|to|on) (?P<x>.+)"),
@@ -18,7 +20,23 @@ SHAPES=tuple((tuple(kinds.split()),re.compile(form,re.I)) for kinds,form in (
     ('ship gun',r"\b(?:how much is|where can i buy) "+_A+r"(?P<x>.+)"),
     ('gun',r"\bdamage of "+_A+r"(?P<x>.+)"),
     ('good',r"\bwhere can i sell (?P<x>.+)"),
-    ('good',r"\bwhat is (?P<x>.+?) worth")))
+    ('good',r"\bwhat is (?P<x>.+?) worth"),
+    # The same questions in other words (the voice check's second set, 2026-12-26).
+    ('place',r"\b(?:closest refuel to|need fuel near|repairs near|hospital near|closest clinic to) (?P<x>.+)"),
+    ('place',r"\b(?:is it day or night at|is it dark at|ores are on|can you mine on) (?P<x>.+)"),
+    ('ship',r"\bhow much can "+_A+r"(?P<x>.+?) carry"),
+    ('ship',r"\bhow many (?:scu does "+_A+r"(?P<x>.+?) hold)"),
+    ('ship',r"\bhow (?:many crew|much hull) does "+_A+r"(?P<x>.+?) (?:need|have)"),
+    ('ship',r"\bwhat (?:guns|weapons|quantum drive) (?:does|are on) "+_A+r"(?P<x>.+?)(?: (?:have|come with))?$"),
+    ('ship',r"\bwhat shields are on "+_A+r"(?P<x>.+)"),
+    ('ship',r"\bwhich shield does "+_A+r"(?P<x>.+?) use"),
+    ('ship',r"\bwhat is "+_A+r"(?P<x>.+?) (?:used|good) for"),
+    ('ship',r"\b(?:cargo capacity of|top speed of|how quick is|who builds|what company makes|take to fly|how long is|dimensions of|which quantum drive is on|hull health of|claim time on|take to claim|pitch of|stats on|all the stats for) "+_A+r"(?P<x>.+)"),
+    ('ship gun',r"\b(?:who sells|where do i get|what is the price of) "+_A+r"(?P<x>.+)"),
+    ('ship gun',r"\bhow much does "+_A+r"(?P<x>.+?) cost"),
+    ('gun',r"\bhow much damage does "+_A+r"(?P<x>.+?) do"),
+    ('good',r"\bwho buys (?P<x>.+)"),
+    ('good',r"\bhow much does (?P<x>.+?) sell for")))
 # Not a name: the player is talking about their own things, a kind of thing or a size.
 PLAIN=re.compile(r"\b(?:my|this|that|these|those|here|there|size|ship|ships|cargo|ore|loot|gear|one|it|me)\b",re.I)
 ROMAN={'i':'1','ii':'2','iii':'3','iv':'4','v':'5','vi':'6','vii':'7','viii':'8','ix':'9','x':'10'}
@@ -28,6 +46,14 @@ def key(text):
     """Letters only, with a roman number and the same number in digits alike ("Pyro IV", "Pyro 4")."""
     words=re.findall(r'[a-z0-9]+',str(text).casefold().replace("'",''))
     return ''.join(ROMAN.get(w,w) if i else w for i,w in enumerate(words)).replace('grey','gray')
+
+
+def _table(names):return {key(said):name for name,all_said in names.items() for said in all_said.split('|')}
+
+
+# Listed mishearings by the kind of name a shape takes; "buy" is "how much is" and "where can I buy".
+HEARD={kind:_table(names) for kind,names in (('place',heard_names.PLACE),('ship',heard_names.SHIP),('buy',heard_names.BUY),
+                                             ('gun',heard_names.GUN),('good',heard_names.GOOD))}
 
 
 def best(said,choices,sound):
@@ -55,9 +81,13 @@ def repaired(text,known,sound,ordinary=frozenset()):
         m=shape.search(bare)
         if not m or m.end()!=len(bare):continue
         said=m['x'].strip(' ,')
-        if not 3<=len(said)<=60 or PLAIN.search(said):return text
+        if not 2<=len(said)<=60:return text
         choices={}
         for kind in kinds:choices.update(known.get('all '+kind,{}))
+        listed=HEARD['buy' if len(kinds)>1 else kinds[0]].get(key(said))
+        if listed is not None and key(listed) in choices and (key(said) not in choices or choices[key(said)].islower()):   # a lower-case entry is only an alias
+            return text[:m.start('x')]+listed+text[m.end('x'):]
+        if len(said)<3 or PLAIN.search(said):return text
         words=re.findall(r'[a-z0-9]+',said.casefold().replace("'",''))
         # The same letters spaced or hyphenated another way ("hover quad", "S38 pistol", "300 I") are that name.
         name=choices.get(key(said)) or choices.get(''.join(words))

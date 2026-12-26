@@ -46,7 +46,7 @@ Download only from the intended GitHub Actions run and compare its commit/run me
 
 No stable release until CI gates pass for the final source, installed runtime and device acceptance are complete, known security defects are resolved, third-party redistribution rights are reviewed and signing/provenance decisions are documented. Prioritize actual vulnerabilities and evidence; no status promotion solely from this document.
 
-## Online voices (0.9.54)
+## Online voices (0.9.56)
 
 Optional, on the player's own keys (`voice_cloud.py`). Sent: the text Nexus speaks (ElevenLabs; can include money, cargo and
 the player's question, never warnings), a recording (OpenAI or Google, only a held Talk or one naming a crew member; the

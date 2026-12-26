@@ -9,14 +9,14 @@ This repository is public. Never put names, e-mail addresses, local paths, devic
 
 ## Start here
 
-1. `main` is the only branch that matters. The latest release is **0.9.52** (GitHub Releases); installed copies of
-   Nexus offer new ones by themselves.
-2. **0.9.53** is in a pull request, waiting for the owner's yes to merge (which publishes it). The next step after that is the
-   owner installing StarStrings from Diagnostics, and still trying the 0.9.52 shield hologram in a Gladius or Arrow and
-   reporting back (see also "Ask the owner for"). Converting more ships in the add-on was offered and not chosen.
+1. `main` is the only branch that matters. The latest release is **0.9.54** once its pull request is merged (GitHub Releases); installed copies of
+   Nexus offer it by themselves.
+2. The next step is the owner running the 0.9.54 Long voice check (new questions) and reporting back, installing
+   StarStrings from Diagnostics, and trying the 0.9.52 shield hologram in a Gladius or Arrow (see also
+   "Ask the owner for"). Converting more ships in the add-on was offered and not chosen.
 3. Before building something new, read "Owner decisions" and "Ruled out or on hold".
 
-## 2026-12-26, later: 0.9.54 (owner request "add ... like Wingman")
+## 2026-12-26, later: 0.9.56 (owner request "add ... like Wingman")
 
 Built on `claude/wingman-features`: trades from the game log (`game_log.trade`, `money_log`), open contracts and spoken plans
 (`missions_log.py`, `handy.py`), one-switch telemetry setup (`telemetry_setup.py`), apps, folders, file and song search (`desktop_apps.py`),
@@ -45,6 +45,12 @@ remote control), StarHead data (no public API terms found yet), plug-ins and MCP
 
 ## Where things stand
 
+- **0.9.54** (2026-12-26, owner request "make sure 100% are accurate", then new questions): names listed as Whisper
+  wrote them (`heard_names.py`, only inside a question of a known shape), other wordings (`reword.py`), and the voice
+  check's second set of sentences; the first set is a fixture in `tests/sweep_first_list.py`. A replay of the 0.9.51
+  run's 187 misses leaves one ("the ship" heard for "the Shiv"). The listed names come from the Windows test voice, so a
+  real voice will differ. The owner said yes to "pull the gear up", "lock every door" and "start the quantum jump"
+  sending their actions; the last one uses the game's quantum drive toggle, as "engage quantum drive" does.
 - **0.9.53** (2026-12-26, owner request "full StarStrings coverage", "also other StarStrings packs"): `text_fill.py` adds the
   labels the BeltaKoda Remix and ExoAE packs have for names StarStrings leaves bare (106 names on the real 5.0 files), in the
   `Mil/1/A` form; only labels are taken, and neither pack states a licence, so nothing of theirs is stored. Same switch as
