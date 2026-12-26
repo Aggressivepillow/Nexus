@@ -187,12 +187,14 @@ extend the landing gear
 action v_retract_landing_system|Landing gear up
 retract the landing gear
 stow the gear
+pull the gear up
 action v_open_all_doors|Doors open
 open up the doors
 action v_close_all_doors|Doors close
 close all doors
 shut the doors
 action v_lock_all_doors|Lock
+lock every door
 action v_unlock_all_doors|Unlock
 unlock all doors
 action v_flightready|Flight ready
@@ -210,6 +212,7 @@ scanner ping
 activate a scanner ping
 action v_toggle_qdrive_engagement|Quantum drive
 spool the quantum drive
+start the quantum jump
 action v_power_set_on|Power on
 turn the power on
 power up the ship

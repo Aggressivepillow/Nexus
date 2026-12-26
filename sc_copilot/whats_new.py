@@ -5,9 +5,12 @@ Every release adds its own entry here (tests/test_everyday.py checks that the cu
 from .release import VERSION,version_tuple
 
 NOTES={
-    '0.9.53':('I now work out many more names I misheard in your voice check, and "Nyx I" no longer turns into the Nyx system.',
+    '0.9.54':('I now work out many more names I misheard in your voice check.',
               'I understand more ways of asking, such as "how much for a MOLE" or "who sells the Arrow".',
+              '"Pull the gear up", "lock every door" and "start the quantum jump" now work as ship orders.',
               'The Long voice check asks a new set of questions.'),
+    '0.9.53':('StarStrings installs now also label the parts it leaves plain, taking class, size, grade and missile type from the other packs. Run Diagnostics > Install / update StarStrings to get them.',
+              'I now read "NYXI" as "Nyx I".'),
     '0.9.52':('In a Gladius or Arrow you converted for the 3D view, the Ship tab shows it as a live hologram with your shields around it.',
               'I now take "hitch rate" as "pitch rate".'),
     '0.9.51':('I now catch names that come through split or joined differently, such as "hover quad", "300 I" or "S38 pistol".',),
