@@ -4,7 +4,7 @@ from sc_copilot.misheard import repaired, sound
 from sc_copilot.name_slot import best, key, repaired as slot
 
 KNOWN = {'place': {}, 'ship': {}, 'good': {}, 'words': {'morozov', 'helmet', 'medpen'},
-         'all place': {key(n): n for n in ("Kant's Peak", 'Farro Data Center V', 'Farro Data Center VIII', 'Gray Gardens Depot', 'Lamina PAF-II')},
+         'all place': {key(n): n for n in ("Kant's Peak", 'Farro Data Center V', 'Farro Data Center VIII', 'Gray Gardens Depot', 'Lamina PAF-II', 'Nyx', 'Nyx I')},
          'all ship': {key(n): n for n in ('Sabre', 'Talon', 'C2 Hercules Starlifter', 'Hercules', 'Guardian', 'Guardian QI', 'MOTH', 'HoverQuad', '300i')},
          'all gun': {key(n): n for n in ('Gallant Rifle', 'Myondo Knife', 'S-38 Pistol')},
          'all good': {key(n): n for n in ('Laranite', 'Beryl', 'Iron')}}
@@ -35,6 +35,9 @@ class NameSlotTests(unittest.TestCase):
         for heard in ('Hitch rate of the Perseus.', 'Hit rate of the Perseus.'):
             self.assertEqual(repaired(heard, KNOWN), 'pitch rate of the Perseus.')
         self.assertEqual(repaired('Is my gear up? //', KNOWN), 'Is my gear up?')
+
+    def test_a_numeral_heard_as_part_of_the_name(self):
+        self.assertEqual(self.fix('Is it night at NYXI?'), 'Is it night at Nyx I?')
 
     def test_what_was_meant_as_said_is_left_alone(self):
         for text in ('how much cargo does a C2 Hercules hold', 'who makes the guardian she', 'how much is a Morozov helmet',

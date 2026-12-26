@@ -61,6 +61,9 @@ def repaired(text,known,sound,ordinary=frozenset()):
         words=re.findall(r'[a-z0-9]+',said.casefold().replace("'",''))
         # The same letters spaced or hyphenated another way ("hover quad", "S38 pistol", "300 I") are that name.
         name=choices.get(key(said)) or choices.get(''.join(words))
+        # "Nyx I" heard as one word, "NYXI": not the whole Nyx system.
+        glued=re.fullmatch(r'([a-z]{3,}?)(iii|ii|iv|i)',''.join(words)) if name is None and len(words)==1 else None
+        if glued and glued[1] in choices:name=choices.get(key(glued[1]+' '+glued[2]))
         if name is not None:
             if re.findall(r'[a-z0-9]+',name.casefold().replace("'",''))==words:return text
             return text[:m.start('x')]+name+text[m.end('x'):]
