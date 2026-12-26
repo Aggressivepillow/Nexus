@@ -335,3 +335,4 @@ Version 0.9.0 (PRs 35-64): About / self-test report shows 0.9.0; run the guided 
 0.9.49: Say "where can I refuel near Kant's Peak" and "what shield does the Sabre come with".
 0.9.50: "look at my screenshot" no longer does anything special, and there is no Screenshot… button beside the question box.
 0.9.51: "what is the crew size of the hover quad" answers about the HoverQuad.
+0.9.52: convert the Gladius or Arrow for the 3D view, sit in it and open Live displays > Pop out; a hologram with a shield ring should show.

@@ -141,9 +141,10 @@ class Renderer:
             self.textures[number] = texture
         self.model = model
 
-    def draw(self, width, height, yaw, pitch, zoom, hidden, background, glow=None, picked=None, holo=False):
+    def draw(self, width, height, yaw, pitch, zoom, hidden, background, glow=None, picked=None, holo=False, tilt=None):
         """The picture as a QImage. yaw and pitch in degrees; zoom 1 fits the whole model. `picked` is a part number to
-        light up in the `glow` colour; holo draws the whole model as a hologram in that colour."""
+        light up in the `glow` colour; holo draws the whole model as a hologram in that colour. tilt=(bank, climb) in degrees
+        turns the model itself: right wing down and nose up, for a ship that faces -z."""
         self.current()
         if self.target is None or (self.target.width(), self.target.height()) != (width, height):
             form = QOpenGLFramebufferObjectFormat()
@@ -168,6 +169,14 @@ class Renderer:
             lens.perspective(FIELD, width / max(1, height), max(radius / 200, away - radius * 3), away + radius * 3)
             lens.lookAt(eye, middle, QVector3D(0, 1, 0))
             light = QVector3D(math.sin(around + .7) * .7, .65, math.cos(around + .7) * .7).normalized()
+            if tilt:
+                turned = QMatrix4x4()
+                turned.translate(middle)
+                turned.rotate(-tilt[0], 0, 0, 1)
+                turned.rotate(tilt[1], 1, 0, 0)
+                turned.translate(-middle)
+                lens = lens * turned
+                eye = turned.inverted()[0].map(eye)          # the rim light is worked out in the model's own space
             program = self.program
             program.bind()
             program.setUniformValue('eye', eye)
