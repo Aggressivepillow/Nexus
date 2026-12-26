@@ -1540,3 +1540,22 @@ Say **"back up my controls"**, or press **Operations > Back up game controls, se
 keybinds (active and exported), game settings, saved characters and `user.cfg` into a dated folder in its own data folder.
 To put one back, close Star Citizen and press **Operations > Restore a settings backup…**. The files there now are backed
 up first. Do this before a big patch or a reinstall. Restoring has not been tried with a real install yet.
+
+## Online voices and other small things (0.9.53)
+
+**Online voices** (Settings > Voice) use your own accounts. Everything is off until you paste a key, and a key is stored
+encrypted for your Windows user.
+
+- **Google Gemini hearing:** create a free key at https://aistudio.google.com/apikey, paste it, then choose Google Gemini
+  under "Turn speech into text with". Google may use free-tier recordings to improve its products.
+- **OpenAI hearing:** needs a paid API key; ChatGPT Plus is billed separately.
+- **ElevenLabs talking:** paste your key, press "Load my ElevenLabs voices", pick one under "Ship computer speaks with"
+  and save. Natural voice (Kokoro) must be on. What Nexus says aloud is sent to ElevenLabs.
+
+Only a recording made while you hold Talk, or a sentence in which your PC already heard "Nexus" or a crew member, is sent.
+Warnings stay on your PC. Private mode sends nothing. If a service fails, Nexus uses your PC. None of the three has been
+tried against the real service yet.
+
+**Also new:** "what time is it", "what's today's date", a soft
+thinking sound (switch), and "Draw a face" for crew members with your OpenAI key (paid per picture). When the AI model
+picks the same control for the same words three times, Nexus remembers them; say "forget the learned commands" to clear it.

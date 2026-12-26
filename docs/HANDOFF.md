@@ -23,9 +23,14 @@ Built on `claude/wingman-features`: trades from the game log (`game_log.trade`, 
 and AI picks that run without asking (switch on by default; the owner's "yes" and "switch on by default"). Not tried on Windows, by voice
 or in the game. The trade log wording is from public tools: ask for a `Game.log` with a purchase and a sale.
 
+Online voices (owner request, "lets build in them all"; `voice_cloud.py`, `voice_cloud_qt.py`): ElevenLabs talking, OpenAI
+or Gemini hearing, drawn crew faces (OpenAI images), all off without the owner's own key. The owner accepts Gemini's free
+tier using their data ("fair trade off ... as long as it works well"). None was tried against the real service: request
+shapes come from public API pages, and Gemini's inline audio for `gemini-3.5-transcribe` is the least certain. Also new:
+`learned.py`, `thinking_sound.py`, clock requests. The screenshot request was dropped on the owner's word. The owner will "decide more" about what else to add.
+
 Asked for and not built yet: Spotify/TIDAL playback control beyond search (Spotify needs their Premium and a developer app; TIDAL has no
-remote control), StarHead data (no public API terms found yet), plug-ins and MCP servers, other AI and voice services (being researched),
-avatar pictures made by an image model. The owner does not want Stream Deck, macOS, Linux or other games.
+remote control), StarHead data (no public API terms found yet), plug-ins and MCP servers, other AI services for the thinking (only the ChatGPT plan). The owner does not want Stream Deck, macOS, Linux or other games.
 
 ## Working with the owner
 

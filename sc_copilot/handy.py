@@ -51,9 +51,18 @@ WORK=_any(r"what(?:'s| is| do i have) on my plate",r"what am i (?:working on|doi
           r"(?:what are|read(?: me)?|show(?: me)?) my (?:missions|contracts|plans)(?: and (?:missions|contracts|plans))?",r"what (?:missions|contracts) do i have(?: open)?")
 
 
+CLOCK=_any(r"what(?:'s| is)? (?:the )?(?:real[- ](?:life|world) )?(?:time|date)(?: is it)?(?: (?:today|right now|in real life))?",
+           r"what (?:time|date|day) is it(?: (?:today|right now|in real life))?",r"what(?:'s| is) today(?:'s date)?",r"what day is (?:it|today)")
+UNLEARN=_any(r"forget (?:the |your |my )?learned (?:commands|phrases|wordings)")
+
+
+def clock(now):
+    return f"It is {now:%I:%M %p}".replace('It is 0','It is ')+f" on {now:%A, %B} {now.day}, {now.year}, on this PC's clock."
+
+
 def parse(text):
     """(kind, item) when the whole sentence is one of these, else None. kind: again, slower, faster, louder, quieter,
-    add, show, tick, clear, plan or work."""
+    add, show, tick, clear, plan, work, clock or unlearn."""
     if not isinstance(text,str) or len(text)>200 or any(ord(c)<32 for c in text):return None
     phrase=' '.join(text.replace('\u2019',"'").split()).rstrip('?.!, ')
     phrase=TAIL.sub('',LEAD.sub('',phrase,count=1))
@@ -61,6 +70,8 @@ def parse(text):
     for kind,pattern in SPEECH:
         if pattern.fullmatch(phrase):return kind,''
     if WORK.fullmatch(phrase):return 'work',''
+    if CLOCK.fullmatch(phrase):return 'clock',''
+    if UNLEARN.fullmatch(phrase):return 'unlearn',''
     if '?' not in text:
         for pattern in PLAN:
             if match:=pattern.fullmatch(phrase):return 'plan',match['item'].strip(' ,;:')
