@@ -124,6 +124,7 @@ class Reactor:
     def event(self,event,now,*,ship='',tracked=False,alive=True):
         """One log event. tracked: telemetry already reports this contract's objectives (anticipation.py speaks them)."""
         kind=event.kind
+        if kind.startswith('trade'):return                        # the money log writes these down; nothing is said
         if kind=='kill':return                                    # combat callouts, see kill_line
         if kind in ('objective-new','objective-complete') and tracked:return
         if kind=='ship-lost':

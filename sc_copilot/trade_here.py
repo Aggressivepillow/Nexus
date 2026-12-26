@@ -80,7 +80,8 @@ def report(kb,patch,capacity,budget,fees,max_age_minutes,location,*,now=None):
     records,skipped=cached(kb,now)
     if records is None:return 'No cached market reports; refresh UEX prices first (/market-cache commodity).'
     found,total,placed=search(records,patch,capacity,budget,fees,max_age_minutes*60,names,now)
-    found=[f[:10] for f in found]
+    illegal=sum(bool(f[-1].get('illegal') or f[-2].get('illegal')) for f in found)
+    found=[f[:10] for f in found if not (f[-1].get('illegal') or f[-2].get('illegal'))]
     lines=[f'Trade from {" > ".join(names)} [{patch}]: cached UEX reports up to {max_age_minutes:g} min old, {capacity:g} SCU, budget {budget:,.0f} aUEC.']
     if skipped:lines.append(f'{skipped} commodity caches older than an hour skipped; refresh them for better results.')
     if total and not placed:lines.append('These caches have no UEX location names (fetched before this version), so only terminal names were matched. Refresh prices for planet and system matching.')
@@ -92,6 +93,7 @@ def report(kb,patch,capacity,budget,fees,max_age_minutes,location,*,now=None):
         for _,_,commodity,buy,sell,units,net,buy_age,sell_age,system in rows:
             lines.append(f'- {commodity}: buy at {buy}, sell at {sell}'+(f' (in {system}: jump needed)' if system else '')+f'; {units} SCU, about {net:,.0f} aUEC net. Report ages: buy {buy_age}, sell {sell_age}.')
     if not found:lines.append('No profitable buys reported at or near this location. Try a longer source age, or refresh prices for more commodities.')
+    if illegal:lines.append(f'Left out {illegal} runs carrying illegal goods.')
     lines.append('Each line is a separate single trip. Check actual prices, stock, legality and travel time in game before buying.')
     return '\n'.join(lines)
 

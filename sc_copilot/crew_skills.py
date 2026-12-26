@@ -35,7 +35,7 @@ VERBS={**{v:'ship' for v in ('/status','/resource-watch')},
 CATEGORIES={'Crew & player records':'memory','Trading & procurement':'trade','Engineering & outfitting':'gear','Knowledge & exploration':'lore','Navigation & fuel':'travel','Missions & professions':'travel',
             'Combat & weapons':'combat'}
 FREE=frozenset(('/help','/planner-help','/remind','/reminders','/remind-cancel','/remind-clear'))
-ROUTES={'market':'trade','deal':'trade','trade':'trade','work':'travel','events':'travel','base':'travel','refuel':'travel','service':'travel','contracts':'travel','sun':'travel','sighting':'travel','claim':'gear','gun':'gear',
+ROUTES={'market':'trade','deal':'trade','trade':'trade','trade_more':'trade','work':'travel','events':'travel','base':'travel','refuel':'travel','service':'travel','contracts':'travel','sun':'travel','sighting':'travel','claim':'gear','gun':'gear',
         'signature':'gear','org':'lore','fight':'combat','recap':'memory','night':'memory'}      # copilot_voice.route
 TALK={'multi':'actions','undo':'actions','power':'actions','cargo':'gear',**{k:'memory' for k in ('recall','remember','forget','note','recap')}}      # conversation.kind
 # understand.USES (what the local model may pick for the player's own words) -> skill.

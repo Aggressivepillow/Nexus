@@ -111,6 +111,8 @@ def trade(kb,values,now,trips=None):
     balance=values.get('actor_uec_balance')
     found,records,fresh,_=runs(kb,[n.strip() for n in live][:8],capacity,float(balance) if type(balance) is int and balance>0 else NO_BUDGET,now)
     if not fresh:return None,('The saved commodity prices are more than a day old' if records else 'I have no saved commodity prices')+', so there is no trade run to compare.'
+    from .trade_ask import judge
+    found=[k[0] for k in judge(kb,found,values,[n.strip() for n in live][:8])[0]]   # no illegal goods or boxes that do not fit
     if not found:return None,'I see no profitable trade run from here in the saved prices.'
     best=found[0];time_known=travel(best,legs(kb,trips))
     return {'commodity':best[2],'buy':best[3],'sell':best[4],'units':best[5],'net':best[6],'system':best[9],'time':time_known,

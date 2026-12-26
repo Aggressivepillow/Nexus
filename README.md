@@ -4,7 +4,7 @@ A personal, local-first desktop companion for Star Citizen on Windows. Formerly 
 that, SC Co-Pilot). Unofficial fan project, not affiliated with or endorsed by Cloud Imperium Games. Nexus's own code is MIT licensed ([`LICENSE`](LICENSE); the Star Citizen SDK parts keep CIG's terms).
 Third-party licences and the open items before a public release: [`docs/THIRD-PARTY-LICENCES.md`](docs/THIRD-PARTY-LICENCES.md).
 
-> **Status: preview 0.9.57, unsigned, not a stable release.** CI builds and tests the app on Windows. No live game,
+> **Status: preview 0.9.58, unsigned, not a stable release.** CI builds and tests the app on Windows. No live game,
 > local AI, audio or GPU hardware acceptance, independent security audit, or signed release is claimed.
 > See [Personal-only release review](docs/PERSONAL-RELEASE-REVIEW.md) and [Release gates](docs/RELEASE-GATES.md).
 
@@ -21,6 +21,12 @@ for conversation (no paid AI API), and deterministic offline advisors that work 
   material planning.
 - **Loadout page:** pick a ship, see its stats and hardpoints, choose a part for each one and watch damage, shields,
   quantum travel and the rest change. A shopping list says where to buy what you changed, what it costs, and copies to the clipboard. Built on Nexus's own saved records; parts with only older figures are marked.
+- **Trading and hauling (0.9.57):** price sync downloads every UEX commodity price at once. Runs leave out illegal
+  goods unless asked, skip boxes your ship or the terminals can't handle, and show estimated minutes and profit an hour.
+  Also: "mixed load from here", "multi stop trade run", "where can I sell 300 SCU of gold", "price history of gold",
+  "loading plan for 96 SCU", "mark Lorville as dangerous". Operations can add a hauling contract from a screenshot
+  (Windows text recognition, on this PC) and send one terminal price to UEX under your own account.
+  Tried against live UEX prices on Linux; not tried on Windows, by voice or in the game.
 - **Your fleet added up:** "tell me about my fleet", "what is my fleet worth" (standard pledge prices), "how much cargo can my ships
   carry" and "what is my fleet missing", from your hangar list and the saved ship records.
 - **Guns against armor:** "what does the P4-AR do against heavy armor" gives damage per shot and per second after what that armor
@@ -142,7 +148,7 @@ for conversation (no paid AI API), and deterministic offline advisors that work 
 - **Confirmed game actions (opt-in):** voice, typed or button requests for actions the game allows (landing gear,
   scanner ping, lights, countermeasures, target cycling and similar), including plain words like "turn on the lights". Since
   0.8.8 each request sends one action at once; self-destruct, eject, emergency exit and jettison always ask for "confirm action". The local AI
-  can suggest which listed action you meant, but you confirm its pick. Combat actions
+  can pick which listed action you meant and run it (switch in Settings; say "Nexus" first to describe a problem). Combat actions
   are allowed too, with the same confirmation; never automated.
 - **AI on a second GPU:** Settings > Hardware > **AI runs on its own GPU** keeps the model loaded and stops RAM/CPU
   protection from shrinking it while you play. See [Running the AI on a second GPU](docs/USER-GUIDE.md#running-the-ai-on-a-second-gpu).
@@ -238,7 +244,7 @@ for conversation (no paid AI API), and deterministic offline advisors that work 
 
 Detailed instructions for each feature are in the [User guide](docs/USER-GUIDE.md).
 
-**Performance tab (0.9.57):** change the game's saved graphics settings from Nexus, or let it try them one launch at a time
+**Performance tab (0.9.58):** change the game's saved graphics settings from Nexus, or let it try them one launch at a time
 and keep what is clearly faster ([how](docs/USER-GUIDE.md#performance-tab-finding-the-best-graphics-settings)). Not yet tried on a real game install.
 
 ## Quick start (Windows)

@@ -124,7 +124,7 @@ class WindowTests(made.WindowBase):
         self.assertIn('Ships and gear aren\'t my department.',w.output.toPlainText())
 
     def test_the_model_cannot_pick_an_action_for_them(self):
-        self.catalog('v_lights')
+        self.catalog('v_lights');self.w.run_ai_picks.setChecked(False)     # so that a pick stays visible as a proposal
         with patch.object(self.w,'model_action',side_effect=AssertionError('asked')):self.answered('Dax, how do I look cool?')
         with patch('sc_copilot.action_intent.model_pick',return_value=self.w.action_catalog[0]):self.answered('Mira, how do I look cool?')
         self.assertIsNotNone(self.w.action_gate.pending);self.assertEqual(self.sent,[])

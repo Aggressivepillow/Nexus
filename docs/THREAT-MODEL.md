@@ -22,7 +22,7 @@ Scope: unsigned, local-first Windows preview, including the native Qt applicatio
 | T04 | Malicious or replayed crew message | Packet bounds, Fernet, pinned Ed25519 signature, timestamps, separate peer state, signed receipts | Real multi-host and firewall testing; group-key impersonation for legacy file sharing |
 | T05 | Retained expired crew personal data | Confirmation-gated expired received board purge; active and local records retained | Copies/backups not erased; time trust and at-rest protection |
 | T06 | Unwanted retention of chat data | Private conversation opt-out, explicit clear, SQLite secure_delete; `memory.json` holds only what the player asked to keep, can be listed, switched off and deleted, and room talk is asked back before saving; `money_log.json` holds wallet changes, place names and what the player said about them, with the same switch, delete and private-mode rules | No guarantee of forensic erasure; other manually saved records unaffected |
-| T07 | Unauthorized game actions | Only CIG's official action API; only actions named in an explicit user request (up to three in a sentence); self-destruct, eject, emergency exit and jettison (in every mode) and AI-picked ids need a separate confirmation (15 s, single use), the rest run at once (owner decision 2026-12-20); only game-listed ids (combat/targeting/destructive ids allowed since 2026-12-19); uncertain speech never sends; 1 s per-action and 10/min limits; never from timers or telemetry; the local model may only pick one allowed id for a player's own instruction to create a proposal (shown as AI-picked), never confirm or send it; no keystroke injection | Live game acceptance of every bound action; CIG may change action ids or terms between releases |
+| T07 | Unauthorized game actions | Only CIG's official action API; only actions named in an explicit user request (up to three in a sentence); self-destruct, eject, emergency exit and jettison (in every mode) need a separate confirmation (15 s, single use), and so do AI-picked weapon fire, AI picks from uncertain speech and every AI pick with the run_ai_picks switch off; the rest, AI picks included, run at once (owner decisions 2026-12-20 and 2026-12-26; a wrong guess can act in the ship); only game-listed ids (combat/targeting/destructive ids allowed since 2026-12-19); uncertain speech never sends; 1 s per-action and 10/min limits; never from timers or telemetry; the local model may only pick one allowed id for a player's own instruction which goes through the same gate and limits; no keystroke injection | Live game acceptance of every bound action; CIG may change action ids or terms between releases |
 | T08 | Tampered release artifact | Full file-size and SHA-256 manifest, build metadata, strict dependency audit, SBOM | Obtain artifact via trusted run, independently verify checksum; code signing and provenance remain open |
 | T09 | Installer loss of data | Per-user install, smoke, uninstall/reinstall marker checks | Actual cross-version migration, rollback and physical Windows acceptance |
 | T10 | Resource exhaustion or blocking | Input and payload limits, bounded model operations, cancellation controls, optional resource guards | Fuzzing, large snapshot stress tests, actual CPU/RAM/GPU and voice profiling |
@@ -45,3 +45,20 @@ Download only from the intended GitHub Actions run and compare its commit/run me
 ## Release decision
 
 No stable release until CI gates pass for the final source, installed runtime and device acceptance are complete, known security defects are resolved, third-party redistribution rights are reviewed and signing/provenance decisions are documented. Prioritize actual vulnerabilities and evidence; no status promotion solely from this document.
+
+## Online voices (0.9.56)
+
+Optional, on the player's own keys (`voice_cloud.py`). Sent: the text Nexus speaks (ElevenLabs; can include money, cargo and
+the player's question, never warnings), a recording (OpenAI or Google, only a held Talk or one naming a crew member; the
+free Gemini tier may be used to improve Google's products), a face description (OpenAI). Fixed HTTPS hosts, no redirects,
+size caps, DPAPI-encrypted keys, nothing in private mode. Returned words keep the local recognizer's doubts, so they never
+gain rights that uncertain speech lacks, but an online transcript can differ from what the PC heard; actions that can't be
+undone still ask. A recording that names Nexus can also hold other people's voices.
+
+## UEX price download and reports (2026-12-26)
+
+The knowledge sync downloads UEX's public price, commodity, terminal, version and orbit distance lists (fixed host, no
+redirects, size caps). One write to UEX exists (`data_submit`): the player fills in one price, sees it and agrees. Their
+app token and secret key are stored only DPAPI-encrypted, are never logged or shown, and are not used in private mode.
+A contract screenshot is read by Windows' text recognition on this PC; only the chosen file's path reaches the static
+script, on standard input, and only the parsed cargo lines are saved after the player agrees.

@@ -36,7 +36,7 @@ def spread_candidates(rows,commodity,patch,capacity,budget,fees,*,now=None,max_a
     for r in eligible:
         groups.setdefault(r['terminal_name'].strip().casefold(),[]).append(r)
     unique=[]; conflicts=0
-    fields=('price_buy','price_sell','scu_buy','scu_sell')
+    fields=('price_buy','price_sell','scu_buy','scu_sell','status_sell')
     def projection(r):
         return tuple(v if numeric(v) and v>=0 else None for v in (r.get(k) for k in fields))
     def timestamp(r):
@@ -64,7 +64,11 @@ def spread_candidates(rows,commodity,patch,capacity,budget,fees,*,now=None,max_a
         if not numeric(buy) or buy<=0 or not numeric(stock) or stock<=0:continue
         for b in unique:
             sell=b.get('price_sell'); demand=b.get('scu_sell')
-            if a is b or not numeric(sell) or sell<=buy or not numeric(demand) or demand<=0:continue
+            if a is b or not numeric(sell) or sell<=buy:continue
+            # UEX often reports no demand figure at all. With a sell status below 7 (full) the terminal still buys.
+            if not numeric(demand) or demand<=0:
+                if b.get('status_sell') not in (1,2,3,4,5,6):continue
+                demand=math.inf
             units=math.floor(min(capacity,stock,demand,(budget-fees)/buy))
             if units<=0:continue
             net=units*(sell-buy)-fees

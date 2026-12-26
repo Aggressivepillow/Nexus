@@ -1,4 +1,6 @@
 """Small things said to a voice companion: "say that again", "speak slower", and a to-do list ("add fuel to my list").
+Plans said with a time ("later I need to sell my ore") go on the list by themselves, and "what am I working on?" reads the list with the
+open contracts (owner request 2026-12-26, as in Wingman AI).
 
 Other Star Citizen companions have these (owner request 2026-12-24 to compare them; ideas only, none of their code). Plain logic:
 handy_qt.py is the window glue. Nothing here touches the game, a model or the network. The list is kept in DATA/checklist.json.
@@ -7,7 +9,7 @@ import json
 import re
 from pathlib import Path
 
-from . import safe_store
+from . import missions_log,safe_store
 
 FILE='checklist.json'
 FORMAT='nexus-checklist-v1'
@@ -41,15 +43,38 @@ TICK=(re.compile(rf"(?:tick|cross|check|scratch) off (?P<item>.+?)(?: (?:from|on
       re.compile(rf"(?:remove|delete|take) (?P<item>.+?) (?:from|off) {LIST}",re.I))
 
 
+_WHEN=r"(?:later(?: on)?|after (?:this|that)|tomorrow|next time|when i(?:'m| am) done(?: here)?|before i (?:log off|quit))"
+_WILL=r"i(?: (?:need|have|want) to| should| will| must|'ll|'ve got to| gotta|(?:'m| am) (?:going to|gonna))"
+PLAN=(re.compile(rf"{_WHEN},? {_WILL} (?P<item>[^?]{{4,90}})",re.I),
+      re.compile(rf"{_WILL} (?P<item>[^?]{{4,90}}?) {_WHEN}",re.I))
+WORK=_any(r"what(?:'s| is| do i have) on my plate",r"what am i (?:working on|doing|supposed to be doing)(?: (?:right now|again))?",
+          r"(?:what are|read(?: me)?|show(?: me)?) my (?:missions|contracts|plans)(?: and (?:missions|contracts|plans))?",r"what (?:missions|contracts) do i have(?: open)?")
+
+
+CLOCK=_any(r"what(?:'s| is)? (?:the )?(?:real[- ](?:life|world) )?(?:time|date)(?: is it)?(?: (?:today|right now|in real life))?",
+           r"what (?:time|date|day) is it(?: (?:today|right now|in real life))?",r"what(?:'s| is) today(?:'s date)?",r"what day is (?:it|today)")
+UNLEARN=_any(r"forget (?:the |your |my )?learned (?:commands|phrases|wordings)")
+
+
+def clock(now):
+    return f"It is {now:%I:%M %p}".replace('It is 0','It is ')+f" on {now:%A, %B} {now.day}, {now.year}, on this PC's clock."
+
+
 def parse(text):
     """(kind, item) when the whole sentence is one of these, else None. kind: again, slower, faster, louder, quieter,
-    add, show, tick or clear."""
+    add, show, tick, clear, plan, work, clock or unlearn."""
     if not isinstance(text,str) or len(text)>200 or any(ord(c)<32 for c in text):return None
     phrase=' '.join(text.replace('\u2019',"'").split()).rstrip('?.!, ')
     phrase=TAIL.sub('',LEAD.sub('',phrase,count=1))
     if AGAIN.fullmatch(phrase):return 'again',''
     for kind,pattern in SPEECH:
         if pattern.fullmatch(phrase):return kind,''
+    if WORK.fullmatch(phrase):return 'work',''
+    if CLOCK.fullmatch(phrase):return 'clock',''
+    if UNLEARN.fullmatch(phrase):return 'unlearn',''
+    if '?' not in text:
+        for pattern in PLAN:
+            if match:=pattern.fullmatch(phrase):return 'plan',match['item'].strip(' ,;:')
     if SHOW.fullmatch(phrase):return 'show',''
     if CLEAR.fullmatch(phrase):return 'clear',''
     for kind,pattern in (('add',ADD),*(('tick',p) for p in TICK)):
@@ -92,12 +117,26 @@ def find(items,said):
     return exact[:1] or [n for n,item in enumerate(items) if re.search(rf'\b{re.escape(wanted)}\b',item.casefold())]
 
 
+def working(data):
+    """Open contracts from the game log, then the list."""
+    names=[r['name'] for r in missions_log.load(missions_log.path(data))]
+    head=f"{len(names)} open contract{'s' if len(names)!=1 else ''}: "+'; '.join(names)+'.' if names else 'I have seen no open contracts.'
+    items=load(data)
+    return head+' '+(listing(items) if items else 'Nothing on your list.')
+
+
 def apply(data,kind,item='',*,private=False):
     """The reply to a list request (add, show, tick, clear), saving what changed."""
     try:
+        if kind=='work':return working(data)
         items=load(data)
         if kind=='show':return listing(items)
         if private:return 'Private mode is on, so I won\'t change your list.'
+        if kind=='plan':
+            if private:return 'Private mode is on, so I won\'t note that.'
+            if any(i.casefold()==item.casefold() for i in items):return f'{item} is already on your list.'
+            if len(items)>=MAX_ITEMS:return f'Your list is full at {MAX_ITEMS}, so I did not note that.'
+            _save(data,items+[item]);return f'Noted on your list: {item}.'
         if kind=='add':
             if any(i.casefold()==item.casefold() for i in items):return f'{item} is already on your list.'
             if len(items)>=MAX_ITEMS:return f'Your list is full at {MAX_ITEMS}. Tick something off first.'
