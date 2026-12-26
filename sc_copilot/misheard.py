@@ -8,6 +8,7 @@ import difflib
 import re
 
 from .name_slot import repaired as name_slot
+from .reword import reworded
 
 # Names worth hearing wrong: the records also hold hundreds of asteroids and outposts, which would match by chance.
 PLACES=frozenset(('Planet','Moon','LandingZone','Star','SolarSystem','Manmade','Manmade_VisibleOnInteraction','JumpPoint'))
@@ -16,7 +17,22 @@ SHIP=re.compile(r"\b(?:fight|beat|kill|escape|outrun|versus|vs|against|claim on|
 GOODS=re.compile(r"\b(?:sell|unload|offload|haul|buying|selling)\s+(?:(?:an?|the|my|some)\s+)*",re.I)
 END=re.compile(r"[?.!,]|\b(?:and|or|vs|versus|with|for|near|around|in|at|cost|costs|hold|holds|carry|please|go|have|now)\b",re.I)
 # Heard this way often enough, and too short or too different to go by sound alone.
-FIXED=((re.compile(r"\s*//+\s*$"),''),                      # Whisper sometimes ends a sentence with slashes
+FIXED=((re.compile(r"\b[Hh]ow much is it (?=[A-Z])"),'how much is a '),
+       (re.compile(r"\bPyro(I{1,3}|IV|VI?)\b"),r'Pyro \1'),
+       (re.compile(r"^canahilux\b",re.I),'can a Helix'),
+       (re.compile(r"\b(have|has) of(?=[?.! ]*$)",re.I),r'\1'),
+       (re.compile(r"\b(\d{3}) a half(?=[?.! ]*$)",re.I),r'\1a have'),
+       (re.compile(r"\b(\d{3})-i-come\b",re.I),r'\1i come'),
+       (re.compile(r"\b([a-z])-have\b",re.I),r'\1 have'),
+       (re.compile(r"\bmishave\b",re.I),'MIS have'),
+       (re.compile(r"\bexhold\b",re.I),'EX hold'),
+       (re.compile(r"\bunhold(?=[?.! ]*$)",re.I),'hold'),
+       (re.compile(r"\bhull behold\b",re.I),'Hull B hold'),
+       (re.compile(r"\bhull become with\b",re.I),'Hull B come with'),
+       (re.compile(r"\bpallet income with\b",re.I),'Paladin come with'),
+       (re.compile(r"\b((?:refuel|repair my ship)) nears (?:ever|effort)\b",re.I),r'\1 near Zephyr'),
+       (re.compile(r"\bclinic toervasos\b",re.I),'clinic to HDRSO-Stott'),
+       (re.compile(r"\s*//+\s*$"),''),                      # Whisper sometimes ends a sentence with slashes
        (re.compile(r"\bhitch rate\b|^hit rate(?= of\b)",re.I),'pitch rate'),
        (re.compile(r"\b(near|to)-(?=[a-z])",re.I),r'\1 '),
        (re.compile(r"\b(\d+) (?!scu\b)(?:skews?|s\.? ?c\.? ?u\.?s?|s see you|issue)\b",re.I),r'\1 scu'),
@@ -34,7 +50,7 @@ FIXED=((re.compile(r"\s*//+\s*$"),''),                      # Whisper sometimes 
        (re.compile(r"\bsize (?:to|too),? (?=(?:quantum|shield|power|cooler))",re.I),'size 2 '),
        (re.compile(r"\btear (?:to|two|2) (?=med ?beds?\b)",re.I),'tier 2 '),(re.compile(r"\bmad ?bed\b",re.I),'med bed'),
        (re.compile(r"\bmy response point\b",re.I),'my respawn point'),(re.compile(r"\bwhen his (?=sun(?:set|rise)\b)",re.I),'when is '),
-       (re.compile(r"\bsell my door\b",re.I),'sell my ore'),(re.compile(r'\b(iron|quartz)worth\b',re.I),r'\1 worth'),(re.compile(r"^mi (?=(?:thirsty|hungry|hurt|bleeding)\b)",re.I),'am I '),
+       (re.compile(r"\bsell my door\b",re.I),'sell my ore'),(re.compile(r'\b(iron|quartz|stims)worth\b',re.I),r'\1 worth'),(re.compile(r"^mi (?=(?:thirsty|hungry|hurt|bleeding)\b)",re.I),'am I '),
        # Orders: only the whole sentence.
        (re.compile(r"^speaks lower(?=[.!]?$)",re.I),'speak slower'),
        (re.compile(r"^((?:nexus[, ]+)?launch) players(?=[.!]?$)",re.I),r'\1 flares'),(re.compile(r"^((?:nexus[, ]+)?launch) chief(?=[.!]?$)",re.I),r'\1 chaff'))
@@ -129,6 +145,7 @@ def repaired(text,known):
     """The sentence with misheard names put right, or the text itself."""
     if not isinstance(text,str) or not 4<=len(text)<=240 or text.lstrip().startswith('/'):return text
     for pattern,to in FIXED:text=pattern.sub(to,text)
+    text=reworded(text)                                  # other words for a question Nexus knows
     text=name_slot(text,known,sound,ORDINARY)     # a question of a known shape first: it can try every saved name
     for cue,kind in ((NEAR,'place'),(SHIP,'ship'),(GOODS,'good')):
         for found in reversed(list(cue.finditer(text))):

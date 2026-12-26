@@ -38,7 +38,7 @@ OPPOSITE={'on':{'off','disable','deactivate','close','retract','unlock'},'off':{
 SAME={'on':{'on','enable','activate','engage'},'off':{'off','disable','deactivate','disengage'},'open':{'open'},
       'close':{'close'},'lock':{'lock'},'unlock':{'unlock'},'deploy':{'deploy','extend','lower'},
       'retract':{'retract','raise'},'reset':{'reset'},'request':{'request'},'toggle':{'toggle'}}
-FILLER={'the','my','a','an','all','our','ship','ships','please','now','for','me','on','off','up','down','to','of'}
+FILLER={'the','my','a','an','all','every','our','ship','ships','please','now','for','me','on','off','up','down','to','of'}
 GENERIC={'v','toggle','invoke','cycle','all','system','mode'}
 MAX_MODEL_CHOICES=250
 # Actions that can't be undone (game_actions.RISKY) are proposed only for these whole phrases, never by word overlap or the
@@ -76,6 +76,10 @@ def instruction(text):
     # "put all the power into shields", "max shields": a power-distribution request, if the game lists one.
     match=POWER.match(phrase)
     if match:return 'on',['power',match['to'] or match['to2']]
+    # "pull the gear up", "start the quantum jump": whole sentences only (owner request 2026-12-26).
+    match=re.fullmatch(r'pull (?:(up|down) (?:the |my )?(?:landing )?gear|(?:the |my )?(?:landing )?gear (up|down))(?: (?:now|please))*',phrase)
+    if match:return ('deploy' if 'down' in match.groups() else 'retract'),['gear']
+    if re.fullmatch(r'(?:start|begin|engage|initiate|activate) (?:the |a |my )?quantum jump(?: (?:now|please))*',phrase):return 'on',['quantum','drive']
     for verb in sorted(VERBS,key=len,reverse=True):
         if phrase==verb or phrase.startswith(verb+' '):
             rest=re.findall(r"[a-z0-9]+",phrase[len(verb):])

@@ -27,6 +27,16 @@ class MatchTests(unittest.TestCase):
         for text,name in cases.items():
             with self.subTest(text=text):self.assertEqual(picked(text),name)
 
+    def test_orders_the_owner_asked_for(self):
+        cases={'pull the gear up':'v_retract_landing_system','Nexus, pull up the gear':'v_retract_landing_system',
+               'pull the gear down':'v_deploy_landing_system','lock every door':'v_lock_all_doors',
+               'start the quantum jump':'v_toggle_qdrive_engagement'}
+        for text,name in cases.items():
+            with self.subTest(text=text):self.assertEqual(picked(text),name)
+        for text in ('should I start the quantum jump','do not start the quantum jump','pull up'):
+            with self.subTest(text=text):self.assertIsNone(match(text,CATALOG))
+        self.assertEqual(picked('stop the quantum jump'),('none',None))
+
     def test_questions_and_chat_are_not_actions(self):
         for text in ('how do I turn on the lights?','what is the best trade route','Gladius','/ship Gladius','is my gear down','should I open the doors'):
             with self.subTest(text=text):self.assertIsNone(match(text,CATALOG))
