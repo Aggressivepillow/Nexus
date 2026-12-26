@@ -28,7 +28,7 @@ class Controls:
         self.auto=Switch('Install StarStrings updates automatically when found at start-up')
         self.auto.setChecked(bool(state.get('auto_install')));self.auto.setEnabled(self.launch.isChecked())
         self.auto.toggled.connect(lambda on:self.save('auto_install',on));layout.addWidget(self.auto)
-        self.stats=Switch('Add stats, crafting recipes and more part labels to the item texts (from your saved knowledge)')
+        self.stats=Switch('Add stats, crafting recipes and more part labels to the item texts (from your saved knowledge and other packs)')
         self.stats.setChecked(state.get('add_stats') is not False);self.stats.toggled.connect(self.set_stats);layout.addWidget(self.stats)
         self.notice=QLabel('StarStrings: not checked this session.');self.notice.setWordWrap(True);layout.addWidget(self.notice)
         if self.launch.isChecked():QTimer.singleShot(LAUNCH_DELAY_MS,self.launch_check)
@@ -57,7 +57,8 @@ class Controls:
         if QMessageBox.question(self.w,'Install StarStrings',
                 'Download the latest StarStrings global.ini from GitHub (MrKraken/StarStrings), back up your current '
                 'global.ini and user.cfg into the Nexus data folder, then install it into your Star Citizen LIVE folder?\n\n'
-                +('Nexus also adds stats and crafting recipes from your saved knowledge to the item texts.\n\n' if self.stats.isChecked() else '')+
+                +('Nexus also adds stats and crafting recipes from your saved knowledge to the item texts, and downloads two other '
+                'packs (BeltaKoda and ExoAE on GitHub) for part labels StarStrings leaves out.\n\n' if self.stats.isChecked() else '')+
                 'StarStrings is a community English text pack, not made or endorsed by CIG. Close Star Citizen first.')!=QMessageBox.StandardButton.Yes:return
         self.w.run_job(lambda:starstrings.install_latest(DATA,force=True,extras=self.extras()),self.show)
 

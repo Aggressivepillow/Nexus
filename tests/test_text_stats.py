@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from contextlib import contextmanager
 from pathlib import Path
-from sc_copilot import starstrings as ss, text_stats as ts
+from sc_copilot import starstrings as ss, text_fill, text_stats as ts
 from test_starstrings import Opener, live_dir, make_zip, routes
 
 NEW,OLD='5.0.0-LIVE.2','4.10.3-LIVE.1'
@@ -91,16 +91,16 @@ class InstallTests(unittest.TestCase):
     def setUp(self):
         tmp=tempfile.TemporaryDirectory();self.addCleanup(tmp.cleanup);base=Path(tmp.name);self.data=base/'data';self.data.mkdir()
         self.live=live_dir(base/'game');ss.save_state(self.data,{'game_dir':str(self.live)});self.kb=full();self.addCleanup(self.kb.db.close)
-        self.ini=('\ufeff'+''.join(f'key_{i:05d}=Value number {i} with some padding text\n' for i in range(8000))+'\n'.join(LINES[:6])).encode();self.op=Opener(routes(make_zip(self.ini)))
+        self.ini=('\ufeff'+''.join(f'key_{i:05d}=Value number {i} with some padding text\n' for i in range(8000))+'\n'.join(LINES[:6])).encode();self.op=Opener({**routes(make_zip(self.ini)),**{url:OSError('offline') for url in text_fill.SOURCES}})
 
     def install(self,extras):return ss.install_latest(self.data,self.op,force=True,extras=extras)
 
     def test_the_installed_file_has_the_facts_and_counts_as_untouched(self):
-        report=self.install(ts.chosen(self.data,self.kb));self.assertIn('Nexus added stats to 4 descriptions',report)
+        report=self.install(ts.chosen(self.data,self.kb,self.op));self.assertIn('Nexus added stats to 4 descriptions',report)
         self.assertIn('Damage per second: 100',ss.target_ini(self.live).read_text('utf-8-sig'));self.assertIn('StarStrings installed:',ss.local_status(self.data)[0])
 
     def test_switched_off_installs_the_pack_unchanged(self):
-        self.assertIsNotNone(ts.chosen(self.data,self.kb));ss.set_option(self.data,'add_stats',False);self.assertIsNone(ts.chosen(self.data,self.kb))
+        self.assertIsNotNone(ts.chosen(self.data,self.kb,self.op));ss.set_option(self.data,'add_stats',False);self.assertIsNone(ts.chosen(self.data,self.kb))
         self.install(None);self.assertEqual(ss.target_ini(self.live).read_bytes(),self.ini)
 
     def test_a_failure_while_adding_still_installs_the_pack(self):

@@ -9,14 +9,14 @@ This repository is public. Never put names, e-mail addresses, local paths, devic
 
 ## Start here
 
-1. `main` is the only branch that matters. The latest release is **0.9.52** once its pull request is merged (GitHub Releases); installed copies of
-   Nexus offer it by themselves.
-2. Merged but not yet released: "NYXI" is read as "Nyx I"; it goes out with the version after 0.9.52 (add it to
-   `whats_new.NOTES` then). The next step is the owner trying the 0.9.52 shield hologram in a Gladius or Arrow and reporting back (see also
-   "Ask the owner for"). Converting more ships in the add-on was offered and not chosen.
+1. `main` is the only branch that matters. The latest release is **0.9.52** (GitHub Releases); installed copies of
+   Nexus offer new ones by themselves.
+2. **0.9.53** is in a pull request, waiting for the owner's yes to merge (which publishes it). The next step after that is the
+   owner installing StarStrings from Diagnostics, and still trying the 0.9.52 shield hologram in a Gladius or Arrow and
+   reporting back (see also "Ask the owner for"). Converting more ships in the add-on was offered and not chosen.
 3. Before building something new, read "Owner decisions" and "Ruled out or on hold".
 
-## 2026-12-26, later: 0.9.53 (owner request "add ... like Wingman")
+## 2026-12-26, later: 0.9.54 (owner request "add ... like Wingman")
 
 Built on `claude/wingman-features`: trades from the game log (`game_log.trade`, `money_log`), open contracts and spoken plans
 (`missions_log.py`, `handy.py`), one-switch telemetry setup (`telemetry_setup.py`), apps, folders, file and song search (`desktop_apps.py`),
@@ -45,6 +45,10 @@ remote control), StarHead data (no public API terms found yet), plug-ins and MCP
 
 ## Where things stand
 
+- **0.9.53** (2026-12-26, owner request "full StarStrings coverage", "also other StarStrings packs"): `text_fill.py` adds the
+  labels the BeltaKoda Remix and ExoAE packs have for names StarStrings leaves bare (106 names on the real 5.0 files), in the
+  `Mil/1/A` form; only labels are taken, and neither pack states a licence, so nothing of theirs is stored. Same switch as
+  the added stats. Also carries the "NYXI" fix. Not tried on Windows or seen in the game.
 - **0.9.52** (2026-12-26, owner request, from seeing AuxHUD's): live shield hologram on the Ship tab
   (`ship_hologram.py`, `ship_hologram_qt.py`) for ships converted by the add-on; the flat outline otherwise. Also reads
   "hitch rate" as "pitch rate". Tried here only with a made-up model: that real converted ships face the right way
