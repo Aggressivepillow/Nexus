@@ -8,15 +8,20 @@ import re
 
 EDITION=re.compile(r'Wikelo|PYAM|Executive|Exec\b|BIS\b|Color|Orange Line|Special|Edition|IKTI|Command Module')
 
-SHIP=('how much is a {}','where can I buy the {}','how much cargo does the {} hold','how fast is the {}','who makes the {}',
-      'what is the crew size of the {}','how big is the {}','how many guns does the {} have','what shield does the {} come with',
-      'what is the quantum drive on the {}','what is the role of the {}','how much health does the {} have',
-      'how long is the claim on a {}','pitch rate of the {}','all stats for the {}')
-PLACE=('where can I refuel near {}','where can I repair my ship near {}','where is the nearest clinic to {}')
-BODY=(*PLACE,'is it night at {}')
-MOON=('what can I mine on {}',)
-GOOD=('where can I sell {}','what is {} worth')
-GUN=('how much is a {}','where can I buy a {}','what is the damage of the {}')
+# The second set of wordings (2026-12-26); the first set is in tests/sweep_first_list.py and the git history.
+SHIP=('how much does the {} cost','what is the price of the {}','who sells the {}','where do I get the {}','how much can the {} carry',
+      'what is the cargo capacity of the {}','how many SCU does the {} hold','what is the top speed of the {}','how quick is the {}',
+      'who builds the {}','what company makes the {}','how many crew does the {} need','how many people does it take to fly the {}',
+      'how long is the {}','what are the dimensions of the {}','what guns does the {} have','what weapons are on the {}',
+      'what shields are on the {}','which shield does the {} use','what quantum drive does the {} come with',
+      'which quantum drive is on the {}','what is the {} used for','what is the {} good for','how much hull does the {} have',
+      'what is the hull health of the {}','what is the claim time on a {}','how long does it take to claim a {}',
+      'what is the pitch of the {}','tell me the stats on the {}','give me all the stats for the {}')
+PLACE=('where is the closest refuel to {}','I need fuel near {}','where can I get repairs near {}','is there a hospital near {}','closest clinic to {}')
+BODY=(*PLACE,'is it day or night at {}','is it dark at {}')
+MOON=('what ores are on {}','what can you mine on {}')
+GOOD=('who buys {}','what is the price of {}','how much does {} sell for')
+GUN=('what does the {} cost','who sells the {}','how much damage does the {} do')
 
 
 def said_ships(names):
