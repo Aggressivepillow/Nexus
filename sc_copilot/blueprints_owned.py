@@ -13,8 +13,8 @@ from .safe_store import read,write
 FORMAT='nexus-blueprints-v1'
 MAX=2000
 LIMIT=512*1024
-# A text pack puts class, size and grade in front of a part's name ("Mil/2/A JS-400").
-PACK=re.compile(r'^(?:civ|cmp|ind|mil|sth)/\d{1,2}/[a-z]\s+',re.I)
+# A text pack puts class, size and grade in front of a part's name ("Mil/2/A JS-400"), or a missile's tracking type ("[EM] ").
+PACK=re.compile(r'^(?:(?:civ|cmp|ind|mil|sth)/\d{1,2}/[a-z]|\[(?:ir|em|cs)\])\s+',re.I)
 
 
 def path(data=None):
