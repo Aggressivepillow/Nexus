@@ -24,6 +24,7 @@ ASK=re.compile(r"\b"+KIND+r" "+TRIP+r"\b"
 OTHER=re.compile(r"\b(?:mission|contract|bounty|mining|mine|salvage|race|racing|pre-?flight|check|diagnostic|test|bunker|delivery)\b")
 SCU=re.compile(r"(\d+(?:\.\d+)?)\s*(k\s*)?scu\b")
 MONEY=re.compile(r"(?:(?:budget|spend|spending|up to|with|have|got)\s+(?:of\s+)?)?(\d+(?:\.\d+)?)\s*(k|thousand|m|mil|million)?\s*(a?uec|credits)?\b")
+ILLEGAL=re.compile(r"\b(?:illegal|contraband|smuggl\w+|black[- ]market)\b")
 PLACE=re.compile(r"\b(?:from|at|starting at|out of)\s+(?P<place>[a-z0-9][a-z0-9 '\-]{1,59}?)(?=\s+(?:with|using|for|and|on|in my)\b|[?.!,]|$)")
 HERE=frozenset(('here','this place','this station','where i am','where we are','my location','my current location'))
 
@@ -36,9 +37,11 @@ def clean(text):
 
 
 def parse(text):
-    """{'scu': float|None, 'budget': float|None, 'place': str|None} for a trade-route question, else None. Pure."""
+    """{'scu': float|None, 'budget': float|None, 'place': str|None} for a trade-route question, else None; 'illegal'
+    is added when illegal goods were asked for. Pure."""
     if not isinstance(text,str) or not 3<=len(text.strip())<=200:return None
     t=clean(text)
+    t,illegal=ILLEGAL.subn(' ',t);t=' '.join(t.split())
     if not ASK.search(t) or OTHER.search(t):return None
     scu=None;budget=None
     match=SCU.search(t)
@@ -59,7 +62,7 @@ def parse(text):
         name=match['place'].strip(" '-")
         name=re.sub(r'^(?:the|my)\s+','',name)
         if name and name not in HERE and not re.fullmatch(r'[\d. ]+',name):place=name
-    return {'scu':scu,'budget':budget,'place':place}
+    return {'scu':scu,'budget':budget,'place':place,**({'illegal':True} if illegal else {})}
 
 
 def ago(seconds):
@@ -98,7 +101,33 @@ def runs(kb,names,capacity,budget,now):
     return sorted(found,key=lambda f:f[:2]),records,fresh,patch
 
 
-def reply(kb,ask,values=None,*,spoken=False,now=None):
+def judge(kb,found,values,names,*,illegal=False):
+    """(runs allowed, each with minutes or None; illegal runs left out; runs whose boxes don't fit; largest box).
+
+    Illegal goods stay out unless asked for. With travel times known, runs from the same place are ranked by profit
+    an hour."""
+    from .market_all import distances
+    from .ship_catalog import by_class
+    from .trade_facts import fitting,minutes,ship_facts
+    from .trade_here import closeness
+    try:record=by_class(kb,(values or {}).get('ship_class'))
+    except (OSError,ValueError):record=None
+    speed,largest=ship_facts(record);far=distances(kb)
+    start=next((f[-2] for f in found if closeness(f[-2],names)==0),None)
+    kept=[];banned=unfit=0
+    for f in found:
+        buy,sell=f[-2],f[-1]
+        if (buy.get('illegal') or sell.get('illegal')) and not illegal:banned+=1;continue
+        sizes=fitting(buy,sell,largest)
+        if sizes is not None and (not sizes or f[5]<min(sizes)):unfit+=1;continue
+        here=None if f[0]==0 else start
+        took=None if f[0] and here is None else minutes(here,buy,sell,far,speed)
+        kept.append((f,took,sizes))
+    kept.sort(key=lambda k:(k[0][0],0,-k[0][6]/k[1]) if k[1] else (k[0][0],1,-k[0][6]))
+    return kept,banned,unfit,largest
+
+
+def reply(kb,ask,values=None,*,spoken=False,now=None,marks=None):
     """Plain-language answer from saved prices. values: latest fresh telemetry ({} when not connected)."""
     values=values or {};now=time.time() if now is None else now
     if ask.get('place'):
@@ -127,11 +156,29 @@ def reply(kb,ask,values=None,*,spoken=False,now=None):
                 'Turn on automatic knowledge sync in Diagnostics, or refresh with /market-cache, then ask again.')
     if patch is None:return 'The saved prices have no game version, so I cannot match them. Refresh prices and ask again.'
     head=f'Best run from {where} with {capacity:g} SCU{cargo_note}{budget_note}'
+    judged,banned,unfit,_=judge(kb,found,values,names,illegal=ask.get('illegal',False))
+    left_out=''
+    if banned:left_out+=f' I left out {banned} run{"s" if banned!=1 else ""} carrying illegal goods; ask for illegal trade runs to see them.'
+    if unfit:left_out+=f' I left out {unfit} whose box sizes do not fit.'
+    if not judged and found:return head+': nothing I can recommend.'+left_out
     if not found:
         return (head+f': nothing profitable in the {len(fresh)} commodities I have prices for (game version {patch}). '
                 'Try another place, a bigger budget, or let price sync run longer.')
-    picks=found[:SPOKEN if spoken else TYPED]
-    def line(f):
+    picks=judged[:SPOKEN if spoken else TYPED]
+    from .trade_facts import dangers,warnings
+    try:marked=dangers(marks)
+    except OSError:marked=[]
+    danger=warnings([row for k in picks for row in k[0][-2:]],marked)
+    def extra(k):
+        f,took,sizes=k;text=''
+        if f[-2].get('illegal') or f[-1].get('illegal'):text+=' Illegal cargo.'
+        if took:text+=f' About {took:.0f} minutes, {f[6]*60/took:,.0f} aUEC an hour.'
+        if sizes:text+=f' Boxes up to {max(sizes)} SCU.'
+        sold=f[-1].get('scu_sell')
+        if not (type(sold) in (int,float) and sold>0):text+=' Demand there is not reported.'
+        return text
+    def line(k):
+        f=k[0]
         tier,_,commodity,buy,sell,units,net,_,_,system,fetched,origin,target=f
         reported=[t for t in (stamp(origin),stamp(target)) if t is not None]
         age=f'prices reported {ago(now-min(reported))}' if reported else 'report age unknown'
@@ -139,16 +186,20 @@ def reply(kb,ask,values=None,*,spoken=False,now=None):
         return commodity,buy,sell,units,net,jump,age,ago(now-fetched),tier
     if spoken:
         commodity,buy,sell,units,net,jump,age,saved,tier=line(picks[0])
-        text=(f'{head}: {commodity}. Buy {units} SCU at {buy}, sell at {sell}{jump}, about {net:,.0f} aUEC profit. '
+        text=(f'{head}: {commodity}. Buy {units} SCU at {buy}, sell at {sell}{jump}, about {net:,.0f} aUEC profit.{extra(picks[0])} '
               f'{age.capitalize()}, saved {saved}.')
+        if danger:text+=' '+danger[0]
         if tier: text+=f' Nothing better starts right at {where}; that buy is {TIERS[tier].lower()}.'
         if len(picks)>1:
             c2,_,s2,_,n2,_,_,_,_=line(picks[1]);text+=f' Next best: {c2} to {s2}, about {n2:,.0f}.'
-        return text+' Check prices in game before you buy.'
+        return text+(' I left out illegal goods.' if banned else '')+' Check prices in game before you buy.'
     lines=[head+f': from {len(fresh)} saved UEX commodity price sets, game version {patch}. Community reports, not live prices.']
-    for n,f in enumerate(picks,1):
-        commodity,buy,sell,units,net,jump,age,saved,tier=line(f)
-        lines.append(f'{n}. {commodity}: buy {units} SCU at {buy} ({TIERS[tier].lower()}), sell at {sell}{jump}. About {net:,.0f} aUEC profit; {age}, saved {saved}.')
+    for n,k in enumerate(picks,1):
+        commodity,buy,sell,units,net,jump,age,saved,tier=line(k)
+        lines.append(f'{n}. {commodity}: buy {units} SCU at {buy} ({TIERS[tier].lower()}), sell at {sell}{jump}. About {net:,.0f} aUEC profit; {age}, saved {saved}.{extra(k)}')
+    lines.extend(danger)
+    if left_out:lines.append(left_out.strip())
+    lines.append('Times are estimates from orbit distances and five minutes at each end.')
     stale=len(records)-len(fresh)
     if stale:lines.append(f'{stale} commodities were skipped because their prices were saved more than a day ago.')
     lines.append('Single trips only. Check prices, stock, legality and travel time in game before buying. For full control use /trade-here or /trade-loop.')

@@ -75,6 +75,12 @@ This repository is public. Never put names, e-mail addresses, local paths, devic
 - **Installed:** 0.9.43 was run on the owner's PC (long voice check: 241 sentences, 25 misheard, none wrong as typed).
   Almost nothing added after 0.9.31 has a result from their PC or from the game.
 
+- **0.9.55** (2026-12-26, owner request "plug all the gaps"): trading and hauling gaps. All UEX prices at once, and a
+  fix: a terminal with no reported demand was never offered as a buyer (most of them). Illegal goods, box sizes, times,
+  mixed and multi-stop runs, selling splits, price history, loading plan, danger marks, contract screenshot, UEX price
+  report. Checked against live UEX data on Linux. Not tried: Windows OCR, sending a report, voice, the game. Left out:
+  a cargo grid picture and live piracy reports (no source). Trade logging from the game log is in PR #214.
+
 ## Owner decisions
 
 | Date | Decision |

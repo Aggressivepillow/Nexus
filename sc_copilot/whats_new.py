@@ -5,6 +5,9 @@ Every release adds its own entry here (tests/test_everyday.py checks that the cu
 from .release import VERSION,version_tuple
 
 NOTES={
+    '0.9.55':('Trade answers now use every UEX price, leave out illegal goods unless you ask, check box sizes and give time and profit per hour.',
+              'Ask for a mixed load, a multi-stop run, where to sell 300 SCU of gold, a price history or a loading plan. "Mark Lorville as dangerous" adds a warning.',
+              'On Operations: add a hauling contract from a screenshot, or report a terminal price to UEX.'),
     '0.9.53':('StarStrings installs now also label the parts it leaves plain, taking class, size, grade and missile type from the other packs. Run Diagnostics > Install / update StarStrings to get them.',
               'I now read "NYXI" as "Nyx I".'),
     '0.9.52':('In a Gladius or Arrow you converted for the 3D view, the Ship tab shows it as a live hologram with your shields around it.',

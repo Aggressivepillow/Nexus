@@ -45,3 +45,11 @@ Download only from the intended GitHub Actions run and compare its commit/run me
 ## Release decision
 
 No stable release until CI gates pass for the final source, installed runtime and device acceptance are complete, known security defects are resolved, third-party redistribution rights are reviewed and signing/provenance decisions are documented. Prioritize actual vulnerabilities and evidence; no status promotion solely from this document.
+
+## UEX price download and reports (2026-12-26)
+
+The knowledge sync downloads UEX's public price, commodity, terminal, version and orbit distance lists (fixed host, no
+redirects, size caps). One write to UEX exists (`data_submit`): the player fills in one price, sees it and agrees. Their
+app token and secret key are stored only DPAPI-encrypted, are never logged or shown, and are not used in private mode.
+A contract screenshot is read by Windows' text recognition on this PC; only the chosen file's path reaches the static
+script, on standard input, and only the parsed cargo lines are saved after the player agrees.

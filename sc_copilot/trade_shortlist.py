@@ -25,6 +25,7 @@ def ranked_candidates(kb,patch,capacity,budget,fees,max_age_minutes,*,now=None):
         if not isinstance(data,list) or len(data)>500:raise ValueError('Invalid cached report set.')
         work+=len(data)**2
         if work>MAX_PAIR_WORK:raise ValueError('Market cache exceeds shortlist computation limit; review individual commodities.')
+        if any(isinstance(r,dict) and r.get('illegal') for r in data):continue      # illegal goods stay out
         eligible.append((commodity,data))
     ranked=[];conflicts=0
     for commodity,data in eligible:

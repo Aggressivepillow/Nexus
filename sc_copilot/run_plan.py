@@ -203,6 +203,8 @@ def trade_jobs(kb,places,start,cargo,reserved,budget,jump_minutes,now):
     if not chain:return [],f'I do not know where {places.names[start]} is, so I left trading out.'
     found,records,fresh,_=runs(kb,chain,cargo,budget,now)
     if not fresh:return [],('The saved commodity prices are more than a day old' if records else 'I have no saved commodity prices')+', so I left trading out.'
+    from .trade_ask import judge
+    found=[k[0] for k in judge(kb,found,{},chain)[0]]      # no illegal goods or boxes that do not fit
     ranked=[]
     for run in found:
         _,_,commodity,buy,sell,units,net,_,_,_,_,origin,target=run
