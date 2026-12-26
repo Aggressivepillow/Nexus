@@ -4350,7 +4350,7 @@ class Window(QWidget):
             self.voice_worker.done.connect(self.show_training_result)
         else:
             held=not (self.background_capture or self.wake_capture)      # the player's own talk button
-            names=('nexus',*(m.name for m in self.crew.people()));online=not self.private_conversation.isChecked() and preferences(self.kb).get('private')!='on'
+            names=('nexus',*(m.name for m in self.crew.crew()));online=not self.private_conversation.isChecked() and preferences(self.kb).get('private')!='on'
             def better(value,audio):
                 return heard_better(DATA,value,audio,held=held,names=names) if online else value
             def work():
