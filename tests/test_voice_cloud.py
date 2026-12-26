@@ -1,3 +1,4 @@
+import importlib.util
 import io
 import json
 import tempfile
@@ -7,6 +8,9 @@ from pathlib import Path
 from unittest.mock import patch
 
 from sc_copilot import handy,learned,passphrase_store,settings,thinking_sound,voice_cloud as cloud
+
+
+NUMPY=unittest.skipUnless(importlib.util.find_spec('numpy'),'n/a on this platform: voice dependencies (numpy) are installed and tested on Windows CI')
 
 
 class Server:
@@ -69,6 +73,7 @@ class HearingTests(Base):
 
 
 class TalkingTests(Base):
+    @NUMPY
     def test_voice_list_and_speech(self):
         listed=Server(json.dumps({'voices':[{'voice_id':'abcdefgh1234','name':'Ava'},{'voice_id':'../x','name':'bad'}]}).encode())
         self.assertEqual(cloud.eleven_voices('k'*12,listed),{'abcdefgh1234':'Ava'})
@@ -120,6 +125,7 @@ class SmallThingTests(Base):
             for _ in range(5):learned.note(self.data,'do the thing',action)
         self.assertEqual(learned.load(self.data),{})
 
+    @NUMPY
     def test_the_thinking_sound_plays_and_never_raises(self):
         played=[]
         thinking_sound.play(None,50,player=lambda samples,rate,device:played.append(len(samples)))
