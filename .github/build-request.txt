@@ -338,4 +338,5 @@ Version 0.9.0 (PRs 35-64): About / self-test report shows 0.9.0; run the guided 
 0.9.52: convert the Gladius or Arrow for the 3D view, sit in it and open Live displays > Pop out; a hologram with a shield ring should show.
 0.9.53: close the game, Diagnostics > Install / update StarStrings; the report should say how many item names got labels from other packs.
 0.9.54: "how much for a MOLE" gives its price; "pull the gear up", "lock every door" and "start the quantum jump" send their actions.
-0.9.55: ask "best run from here with 96 SCU" (time and profit an hour), "mixed load from here", and add a contract from a screenshot on Operations.
+0.9.56: "open Spotify" opens it; Operations > Set up telemetry asks before changing user.cfg; "Nexus, it's dark out here" toggles lights. Settings > Voice > Online voices: paste a Gemini key, choose Google Gemini and hold Talk.
+0.9.57: ask "best run from here with 96 SCU" (time and profit an hour), "mixed load from here", and add a contract from a screenshot on Operations.

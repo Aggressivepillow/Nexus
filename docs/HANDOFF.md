@@ -9,12 +9,28 @@ This repository is public. Never put names, e-mail addresses, local paths, devic
 
 ## Start here
 
-1. `main` is the only branch that matters. The latest release is **0.9.55** once its pull request is merged (GitHub Releases); installed copies of
+1. `main` is the only branch that matters. The latest release is **0.9.57** once its pull request is merged (GitHub Releases); installed copies of
    Nexus offer it by themselves.
 2. The next step is the owner running the 0.9.54 Long voice check (new questions) and reporting back, installing
    StarStrings from Diagnostics, and trying the 0.9.52 shield hologram in a Gladius or Arrow (see also
    "Ask the owner for"). Converting more ships in the add-on was offered and not chosen.
 3. Before building something new, read "Owner decisions" and "Ruled out or on hold".
+
+## 2026-12-26, later: 0.9.56 (owner request "add ... like Wingman")
+
+Built on `claude/wingman-features`: trades from the game log (`game_log.trade`, `money_log`), open contracts and spoken plans
+(`missions_log.py`, `handy.py`), one-switch telemetry setup (`telemetry_setup.py`), apps, folders, file and song search (`desktop_apps.py`),
+and AI picks that run without asking (switch on by default; the owner's "yes" and "switch on by default"). Not tried on Windows, by voice
+or in the game. The trade log wording is from public tools: ask for a `Game.log` with a purchase and a sale.
+
+Online voices (owner request, "lets build in them all"; `voice_cloud.py`, `voice_cloud_qt.py`): ElevenLabs talking, OpenAI
+or Gemini hearing, drawn crew faces (OpenAI images), all off without the owner's own key. The owner accepts Gemini's free
+tier using their data ("fair trade off ... as long as it works well"). None was tried against the real service: request
+shapes come from public API pages, and Gemini's inline audio for `gemini-3.5-transcribe` is the least certain. Also new:
+`learned.py`, `thinking_sound.py`, clock requests. The screenshot request was dropped on the owner's word. The owner will "decide more" about what else to add.
+
+Asked for and not built yet: Spotify/TIDAL playback control beyond search (Spotify needs their Premium and a developer app; TIDAL has no
+remote control), StarHead data (no public API terms found yet), plug-ins and MCP servers, other AI services for the thinking (only the ChatGPT plan). The owner does not want Stream Deck, macOS, Linux or other games.
 
 ## Working with the owner
 
@@ -29,11 +45,11 @@ This repository is public. Never put names, e-mail addresses, local paths, devic
 
 ## Where things stand
 
-- **0.9.55** (2026-12-26, owner request "plug all the gaps"): trading and hauling gaps. All UEX prices at once, and a
+- **0.9.57** (2026-12-26, owner request "plug all the gaps"): trading and hauling gaps. All UEX prices at once, and a
   fix: a terminal with no reported demand was never offered as a buyer (most of them). Illegal goods, box sizes, times,
   mixed and multi-stop runs, selling splits, price history, loading plan, danger marks, contract screenshot, UEX price
   report. Checked against live UEX data on Linux. Not tried: Windows OCR, sending a report, voice, the game. Left out:
-  a cargo grid picture and live piracy reports (no source). Trade logging from the game log is in PR #214.
+  a cargo grid picture and live piracy reports (no source). Trade logging from the game log came in 0.9.56 (PR #214).
 - **0.9.54** (2026-12-26, owner request "make sure 100% are accurate", then new questions): names listed as Whisper
   wrote them (`heard_names.py`, only inside a question of a known shape), other wordings (`reword.py`), and the voice
   check's second set of sentences; the first set is a fixture in `tests/sweep_first_list.py`. A replay of the 0.9.51

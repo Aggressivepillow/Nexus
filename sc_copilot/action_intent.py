@@ -149,11 +149,25 @@ def model_messages(text,names):
             {'role':'user','content':'Allowed action ids:\n'+choices+'\n\nPlayer request: '+json.dumps(text)}]
 
 
-def model_pick(provider,text,catalog):
+# "Nexus, it's pitch black out here": not worded as a command, but said to her (owner request 2026-12-26).
+ADDRESSED=re.compile(r'^\s*(?:(?:hey|ok|okay),? )?nexus\b[,.!: ]+(?P<rest>.{4,110})$',re.I)
+ASKING=re.compile(r'(?:how|what|why|when|where|which|who|should|is|are|am|was|were|does|did|do|has|have|can|could|will|would|tell|show|read|remember|add)\b')
+
+
+def described(text):
+    """The words after "Nexus" when they state something a ship control might fix, rather than ask; else None. Pure."""
+    m=ADDRESSED.match(text) if isinstance(text,str) else None
+    if not m or '?' in text:return None
+    from .ship_state import asks
+    phrase=POLITE.sub('',normalized(m['rest']),count=1)
+    return None if not phrase or ASKING.match(phrase) or asks(phrase) else m['rest'].strip()
+
+
+def model_pick(provider,text,catalog,*,free=False):
     """Ask the local model to choose one listed action. Returns an Action or None; never raises on bad output."""
     from .core import strict_small_json
     from .ship_commands import parse as ship_command
-    if instruction(text) is None or ship_command(text) is not None:return None   # never a guess for these
+    if not free and instruction(text) is None or ship_command(text) is not None:return None   # never a guess for these
     allowed=[a for a in allowed_actions(catalog) if not destructive(a.name)][:MAX_MODEL_CHOICES]   # never offered what can't be undone
     if not allowed:return None
     by_name={a.name:a for a in allowed}
@@ -162,7 +176,10 @@ def model_pick(provider,text,catalog):
     # Same context size as the answer that may follow: a different num_ctx makes Ollama reload the whole model.
     ctx=getattr(provider,'performance',(4096,))[0]
     picker=copy(provider);picker.performance=(ctx if type(ctx) is int and ctx>=4096 else 4096,40,'1m');picker.temperature=0
-    try:raw=picker.chat(model_messages(text,list(by_name)))
+    messages=model_messages(text,list(by_name))
+    if free:messages[0]['content']+=(' The request may only describe a problem, such as darkness, that one control clearly fixes. '
+                                     'Answer null for small talk, stories or anything you are not sure of.')
+    try:raw=picker.chat(messages)
     except (OSError,ValueError,KeyError):return None
     if not isinstance(raw,str) or len(raw)>2000:return None
     found=re.search(r'\{[^{}]*\}',raw)

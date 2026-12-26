@@ -15,6 +15,10 @@ Two line formats, both seen in the owner's logs of 4.10 and 5.0 (August to Decem
 - `<Debug Hostility Events> [OnHandleHit] Hit FROM a TO ship. Being sent to child name`, a hit on a ship, by attacker. Seen
   only in one 5.0 session with computer pilots (August to December 2026 logs); it names no weapon.
 No line seen says missile, torpedo or a damage type.
+Shop and commodity terminals (owner request 2026-12-26) log each request: `<...::SendShopBuyRequest> Sending SShopBuyRequest - playerId[..]
+shopName[..] .. client_price[..] itemName[..] quantity[..]`, and SendShopSellRequest, SendCommodityBuyRequest (price, quantity in cSCU),
+SendCommoditySellRequest (amount). The field names follow what public log tools read; they have not been seen in this player's log. A request is
+not a payment, so money_log.py takes the wallet's word where telemetry gives one.
 A game in another language, or a changed wording, simply gives no events.
 """
 import os
@@ -84,7 +88,8 @@ class Event:
     token:str=''      # identifies a destroyed ship; for counting a kill once, never shown
     mission:str=field(default='',compare=False)     # the contract and objective an event belongs to (hauling.py)
     objective:str=field(default='',compare=False)
-    full:str=field(default='',compare=False)         # an objective's words, not cut to the spoken length
+    full:str=field(default='',compare=False)         # an objective's words, not cut to the spoken length; a trade's shop
+    count:int=field(default=0,compare=False)         # how many of an item, or cSCU of goods, a trade was for
 
 
 def cleaned(text,limit=70):
@@ -156,6 +161,36 @@ def hit(line,handle):
     return Event('ship-hit',NUMBERED.sub('',ship),extra=who)
 
 
+TRADE=re.compile(r'::Send(Shop|StandardItem|Commodity)(Buy|Sell)Request>')
+FIELD=re.compile(r'\b([A-Za-z_]{2,30})\[([^\[\]]{0,120})\]')
+ANSWERED=re.compile(r'(?:ShopFlowResponse|ShopCommodity(?:Buy|Sell)Response)\b[^\n]{0,600}?\bresult\[(\w{1,40})\]')
+
+
+def trade(line,player):
+    """What the player asked a terminal to buy or sell: extra 'bought' or 'sold', amount in aUEC, name the item's class or the
+    goods' resource id, full the shop. Merit shops and other players' requests give nothing."""
+    m=TRADE.search(line)
+    if m is None:return None
+    fields=dict(FIELD.findall(line[m.end():]))
+    if player and fields.get('playerId',player)!=player:return None
+    shop=fields.get('shopName','')
+    if re.search(r'klescher|prison|merit',shop,re.I) or fields.get('currencyType','aUEC').casefold() not in ('auec','uec'):return None
+    goods=m[1]=='Commodity';side='bought' if m[2]=='Buy' else 'sold'
+    price=fields.get('price' if goods and side=='bought' else 'amount' if goods else 'client_price','')
+    count=fields.get('quantity','').split()
+    try:price=float(price);count=float(count[0]) if count else 0
+    except ValueError:return None
+    if not 0.5<=price<10**12 or not 0<=count<10**9:return None
+    name=fields.get('resourceGUID' if goods else 'itemName','')
+    return Event('trade',cleaned(name),round(price),side,full=cleaned(shop.removeprefix('SCShop_').replace('_',' '),60),count=round(count))
+
+
+def refused(line):
+    """The terminal said no to the last request."""
+    m=ANSWERED.search(line)
+    return Event('trade-refused') if m and m[1].casefold()!='success' else None
+
+
 def stamp_of(line):
     m=STAMP.match(line)
     if not m:return None
@@ -211,10 +246,12 @@ class Reader:
                 continue
             if 'playerGEID=' in line:self._who(line);continue
             opened=OPEN in line
-            if not opened and HEAL not in line and not any(tag in line for tag in ('<Vehicle Destroyed>','<FatalCollision>','[OnHandleHit]','<EndMission>')):continue
+            traded=TRADE.search(line) or 'result[' in line and ANSWERED.search(line)
+            if not opened and not traded and HEAL not in line and not any(tag in line for tag in ('<Vehicle Destroyed>','<FatalCollision>','[OnHandleHit]','<EndMission>')):continue
             when=stamp_of(line)
             if when is None or not -FRESH<=self.clock()-when<=FRESH:continue
-            if not opened:
+            if traded and not opened:self._add(out,trade(line,self.player) or refused(line))
+            elif not opened:
                 self._add(out,collision(line) if '<FatalCollision>' in line else hit(line,self.handle) if '[OnHandleHit]' in line else ended(line) if '<EndMission>' in line else healed(line) or wreck(line,self.player))
             elif NOTE.search(line):self._add(out,self._note(line))
             else:self.message=[line]

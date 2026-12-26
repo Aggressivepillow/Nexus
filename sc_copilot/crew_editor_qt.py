@@ -6,9 +6,11 @@ leaves the page. The traffic controller is in the list too: they can get another
 import sqlite3
 from dataclasses import replace
 
+from pathlib import Path
+
 from PySide6.QtCore import QEvent,QObject,QSize,Qt
 from PySide6.QtGui import QIcon
-from PySide6.QtWidgets import QFileDialog,QHBoxLayout,QLabel,QLineEdit,QListWidget,QMessageBox,QPlainTextEdit,QPushButton,QSizePolicy,QWidget
+from PySide6.QtWidgets import QFileDialog,QHBoxLayout,QInputDialog,QLabel,QLineEdit,QListWidget,QMessageBox,QPlainTextEdit,QPushButton,QSizePolicy,QWidget
 
 from . import crew_members as crew,crew_skills
 from .controller_qt import SAMPLE
@@ -61,6 +63,7 @@ class CrewEditor(QObject):
         self.portrait=QLabel();self.portrait.setFixedSize(72,72);self.portrait.setAccessibleName('Their picture');row.addWidget(self.portrait)
         holder=QWidget();holder.setObjectName('cardButtons');flow=Flow(holder);row.addWidget(holder,1)
         self.picture_button=self.button('Choose a picture',self.pick_picture);flow.addWidget(self.picture_button)
+        self.draw_button=self.button('Draw a face (OpenAI, paid)',self.draw_picture);flow.addWidget(self.draw_button)
         self.plain_button=self.button('Remove picture',self.drop_picture);flow.addWidget(self.plain_button);page.addRow(face)
         self.name=QLineEdit();self.name.setMaxLength(LIMITS['name']);self.name.setPlaceholderText('For example Mira');page.addRow('Name',self.name)
         self.job=self.combo((key,value[0]) for key,value in crew.JOBS.items());page.addRow('Job',self.job)
@@ -192,7 +195,7 @@ class CrewEditor(QObject):
     # Their picture ------------------------------------------------------------------------------------------------------
     def show_face(self):
         name=self.people[self.row].name;faces=self.owner.portraits;self.portrait.setPixmap(faces.face(name,72,self.owner.devicePixelRatioF()))
-        self.picture_button.setEnabled(bool(name));self.picture_button.setToolTip('' if name else 'Save them first.');self.plain_button.setVisible(faces.has(name))
+        self.picture_button.setEnabled(bool(name));self.draw_button.setEnabled(bool(name));self.picture_button.setToolTip('' if name else 'Save them first.');self.plain_button.setVisible(faces.has(name))
         if self.list.item(self.row) is not None:self.list.item(self.row).setIcon(QIcon(faces.face(name,FACE,self.owner.devicePixelRatioF())))
         self.owner.output.viewport().update()
 
@@ -206,6 +209,31 @@ class CrewEditor(QObject):
         except ValueError as exc:self.say(str(exc).replace('screenshot','picture'))
         except OSError as exc:self.say('That picture could not be saved ('+type(exc).__name__+').')
         self.show_face()
+
+    def draw_picture(self):
+        from . import voice_cloud
+        from .core import DATA
+        name=self.people[self.row].name;owner=self.owner
+        api_key=voice_cloud.key(DATA,'openai')
+        if not api_key:self.say('Paste your OpenAI key first, in Settings > Voice > Online voices.');return
+        if owner.private_conversation.isChecked():self.say('Private mode is on, so nothing is sent.');return
+        text,ok=QInputDialog.getText(owner,'Draw a face',f'Describe {name}. Only these words are sent to OpenAI, which bills your account for the picture.')
+        if not ok or not text.strip():return
+        def work():
+            import tempfile
+            try:
+                fd,path=tempfile.mkstemp(suffix='.png')
+                with open(fd,'wb') as f:f.write(voice_cloud.draw_face(api_key,text))
+                return path
+            except (OSError,ValueError,KeyError,IndexError,TypeError):return ''
+        def finished(path):
+            if not path or not Path(path).is_file():self.say('OpenAI did not return a picture. Check the key and your account.');return
+            try:owner.portraits.choose(name,path);self.say(f'{name} has a new picture.')
+            except (ValueError,OSError) as exc:self.say('That picture could not be saved ('+type(exc).__name__+').')
+            finally:Path(path).unlink(missing_ok=True)
+            self.show_face()
+        if owner.run_job(work,finished,label='Drawing a face'):self.say('Drawing. This can take a minute.')
+        else:self.say('Another operation is running. Try again when it finishes.')
 
     def drop_picture(self):
         try:self.owner.portraits.remove(self.people[self.row].name)

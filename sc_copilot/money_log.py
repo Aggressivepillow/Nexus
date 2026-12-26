@@ -3,7 +3,9 @@
 Owner request 2026-12-22 (Wingman AI as the example). What can be known, and what can't:
 - official telemetry gives the wallet balance and the one tracked contract. A change of the balance is an entry with its
   exact amount, but nothing says what was bought or sold, where the money went or who paid;
-- the live log (game_log.py, when it is on) names a finished contract and the amount of a fine, never a trade;
+- the live log (game_log.py, when it is on) names a finished contract, the amount of a fine, and what the player asked a shop or commodity
+  terminal to buy or sell (owner request 2026-12-26). A request is not a payment: the wallet confirms it where telemetry is connected;
+  otherwise it is kept after TRADE_WAIT as `seen: false, likely`, outside the wallet totals;
 - so the reason of anything else is the player's word: "I sold 96 SCU of Agricium for 250k", "that was for a P4-AR".
 Nothing is guessed as fact. A payment right after the tracked contract disappeared is marked `likely`. What the player says is matched to
 a wallet change of about that size in the last RECENT seconds; without one it is kept as `seen: false` and never added to the wallet totals.
@@ -16,6 +18,7 @@ import json
 import math
 import re
 import secrets
+import sqlite3
 import time
 from pathlib import Path
 
@@ -32,6 +35,7 @@ SETTLE=3         # seconds a wallet must be still: steps of one payment become o
 GAP=120          # frames missing longer than this: start again from the new balance (as session_log does)
 PAID=60          # a rise this soon after a finished contract is its payment
 LATE=10          # the log may name the contract this long after the payment
+TRADE_WAIT=30    # seconds a terminal request waits for the wallet before it is written down on the log's word
 RETRY=30         # seconds between tries to save a locked file
 SMALL=1000       # spoken amounts under this, without a currency, are room talk
 KINDS={'sold':'Sold','bought':'Bought','paid':'Paid for','reward':'Earned from','contract':'Contract','fine':'Fine','':'Unexplained'}
@@ -145,7 +149,7 @@ def valid(raw):
     if not isinstance(ident,str) or not re.fullmatch(r'[0-9a-f]{8}',ident) or type(at) is not int or not 0<at<10**11:return None
     if type(amount) is not int or not 0<abs(amount)<2**63 or not isinstance(kind,str) or kind not in KINDS:return None
     return {'id':ident,'at':at,'amount':amount,'kind':kind,'what':tidy(raw.get('what'),MAX_WHAT),'place':tidy(raw.get('place'),MAX_WHAT),
-            'seen':raw.get('seen') is True,'likely':raw.get('likely') is True}
+            'seen':raw.get('seen') is True,'likely':raw.get('likely') is True,'auto':raw.get('auto') is True}
 
 
 class MoneyLog:
@@ -188,8 +192,8 @@ class MoneyLog:
         self.unsaved=False
         return True
 
-    def add(self,amount,kind='',what='',*,seen,place='',likely=False,at=None):
-        entry={'id':secrets.token_hex(4),'at':int(self.clock() if at is None else at),'amount':amount,'kind':kind,'what':tidy(what,MAX_WHAT),'place':tidy(place,MAX_WHAT),'seen':seen,'likely':likely}
+    def add(self,amount,kind='',what='',*,seen,place='',likely=False,at=None,auto=False):
+        entry={'id':secrets.token_hex(4),'at':int(self.clock() if at is None else at),'amount':amount,'kind':kind,'what':tidy(what,MAX_WHAT),'place':tidy(place,MAX_WHAT),'seen':seen,'likely':likely,'auto':auto}
         self.entries.append(entry);self.save()
         return entry
 
@@ -225,7 +229,7 @@ class MoneyLog:
 class Keeper:
     """The log plus what feeds it: telemetry frames, live-log events and the player's words. Main thread only."""
     def __init__(self,path=None,*,kb=None,clock=time.time):
-        self.kb=kb;self.log=MoneyLog(path,clock=clock);self.fines=[];self.last=None;self.undoing=None;self.tried=-math.inf
+        self.kb=kb;self.log=MoneyLog(path,clock=clock);self.fines=[];self.trades=[];self.last=None;self.undoing=None;self.tried=-math.inf
         self.reset()
 
     def reset(self):
@@ -235,6 +239,7 @@ class Keeper:
     def update(self,values,now):
         """One look at telemetry ({} while there is none). Cheap when nothing changed."""
         if self.delta and now-self.moved>=SETTLE:self.flush(now)
+        while self.trades and now-self.trades[0]['since']>=TRADE_WAIT:self._unpaid(self.trades.pop(0))
         if (self.log.unsaved or not self.log.loaded) and now-self.tried>=RETRY:
             self.tried=now
             if self.log.unsaved:self.log.save()
@@ -263,6 +268,10 @@ class Keeper:
 
     def event(self,event,now):
         """A live-log event (game_log.Event)."""
+        if event.kind=='trade':self._trade(event,now);return
+        if event.kind=='trade-refused':
+            if self.trades:self.trades.pop()
+            return
         if event.kind=='fined' and event.amount>0:self.fines=(self.fines+[event.amount])[-10:]
         elif event.kind=='contract-complete' and event.name:
             last=self.last
@@ -270,14 +279,45 @@ class Keeper:
                 last[0].update(kind='contract',what=tidy(event.name,MAX_WHAT),likely=False);self.done=None;self.log.save()   # the payment came first
             else:self.done=(event.name,now,True)
 
+    def _trade(self,event,now):
+        if not self.log.active() or event.extra not in ('bought','sold') or event.amount<=0:return
+        sign=-1 if event.extra=='bought' else 1
+        amounts={event.amount}
+        what=goods_name(self.kb,event.name)
+        if UUID.match(event.name):
+            if event.extra=='bought' and event.count>=100:what=f'{event.count/100:g} SCU of {what}'
+        elif event.count>1:
+            what=f'{event.count} x {what}';amounts.add(event.amount*event.count)     # the log's price may be for one or for all
+        found={'since':now,'kind':event.extra,'what':what,'place':event.full,'sign':sign,'amounts':amounts}
+        for e in self.log.recent(sign,self.log.clock()):                             # the wallet moved before the line was read
+            if (not e['kind'] or e['likely']) and e['seen'] and any(near(e['amount'],a) for a in amounts) and self.log.clock()-e['at']<=TRADE_WAIT:
+                e.update(kind=found['kind'],what=tidy(what,MAX_WHAT),place=found['place'] or e['place'],likely=False,auto=True);self.log.save();return
+        self.trades.append(found);del self.trades[:-20]
+
+    def _paid(self,change):
+        """The terminal request this wallet change pays for, taken off the waiting list."""
+        for i,t in enumerate(self.trades):
+            if t['sign']*change>0 and any(near(change,a) for a in t['amounts']):return self.trades.pop(i)
+        return None
+
+    def _unpaid(self,t):
+        """No wallet change came (telemetry off, or the request failed quietly): keep it outside the wallet totals."""
+        if not self.log.active():return
+        amount=t['sign']*min(t['amounts'])
+        if any(not e['seen'] and e['kind']==t['kind'] and any(near(e['amount'],a) for a in t['amounts']) for e in self.log.recent(t['sign'])):return   # the player said it
+        self.log.add(amount,t['kind'],t['what'],seen=False,place=t['place'],likely=True,auto=True)
+
     def flush(self,now):
         """The wallet is still again: write the change down."""
         change,self.delta=self.delta,0
         if not change or not self.log.active():return
         told=next((e for e in self.log.recent(change) if not e['seen'] and near(e['amount'],change)),None)
+        paid=self._paid(change)
         if told is not None:                                           # the player said it before it showed
             told.update(amount=change,seen=True,place=told['place'] or tidy(self.place,MAX_WHAT));self.log.save();entry=told
             if told['kind']=='contract':self.done=None
+        elif paid is not None:
+            entry=self.log.add(change,paid['kind'],paid['what'],seen=True,place=paid['place'] or self.place,auto=True)
         elif change>0 and self.done is not None and self.moved-self.done[1]<=PAID:
             title,_,sure=self.done;self.done=None
             entry=self.log.add(change,'contract',title,seen=True,place=self.place,likely=not sure)
@@ -289,12 +329,13 @@ class Keeper:
     def close(self):
         """Nexus is closing: write down what has not settled, and try a locked file once more."""
         self.flush(self.moved)
+        while self.trades:self._unpaid(self.trades.pop(0))
         if self.log.unsaved:self.log.save()
 
     # What the player says --------------------------------------------------------------------------------------------
     def matching(self,kind,amount):
         """The unexplained wallet change these words belong to, or None. No side effects."""
-        free=[e for e in self.log.recent(-1 if kind in OUT else 1) if e['seen'] and (not e['kind'] or e['likely'] or kind=='contract' and e['kind']=='contract')]
+        free=[e for e in self.log.recent(-1 if kind in OUT else 1) if e['seen'] and (not e['kind'] or e['likely'] or e['auto'] or kind=='contract' and e['kind']=='contract')]
         return next((e for e in free if amount is None and e['kind']!='contract' or amount is not None and near(e['amount'],amount)),None)
 
     def _pending(self,kind,amount):
@@ -308,7 +349,7 @@ class Keeper:
         entry=self.matching(kind,amount)
         if entry is not None:
             self.undoing=(entry,dict(entry))
-            entry.update(kind=kind,what=entry['what'] if kind=='contract' and entry['kind']=='contract' and entry['what'] else tidy(what,MAX_WHAT),likely=False,place=tidy(place,MAX_WHAT) or entry['place'])
+            entry.update(kind=kind,what=entry['what'] if kind=='contract' and entry['kind']=='contract' and entry['what'] else tidy(what,MAX_WHAT),likely=False,auto=False,place=tidy(place,MAX_WHAT) or entry['place'])
             self.log.save();return entry,'matched'
         if amount is None:return None,'unknown'
         signed=-amount if kind in OUT else amount
@@ -339,7 +380,7 @@ class Keeper:
     def _label_target(self,found):
         if self.delta:return True
         sign={'sold':1,'bought':-1}.get(found['as'],0)
-        return next((e for e in self.log.recent(sign) if e['seen'] and (not e['kind'] or e['likely'])),None)
+        return next((e for e in self.log.recent(sign) if e['seen'] and (not e['kind'] or e['likely'] or e['auto'])),None)
 
     def command(self,text,*,spoken=False,ask=None):
         """The reply to a money question or statement, or None when it is something else. ask(kind, value) asks a yes or no question.
@@ -362,7 +403,7 @@ class Keeper:
             entry=self._label_target(found)
             if not entry:return 'I see no fresh wallet change to put that on. Say it with the amount, for example: I paid 5k for repairs.' if found['clear'] else None
             self.undoing=(entry,dict(entry))
-            entry.update(kind=found['as'] or ('reward' if entry['amount']>0 else 'paid'),what=found['what'],likely=False)
+            entry.update(kind=found['as'] or ('reward' if entry['amount']>0 else 'paid'),what=found['what'],likely=False,auto=False)
             return 'Logged: '+line(entry)+'.'+('' if self.log.save() else UNSAVED)
         value=(found['kind'],found['what'],found['amount'],found['place'])
         sure=not spoken or self._pending(*value[::2]) or self.matching(*value[::2]) is not None or _NAMED.search(tidy(text,600)) or known_item(self.kb,plain(found['what']))
@@ -387,6 +428,24 @@ class Keeper:
         entry,how=self.state('bought',found['what'],found['amount'],found['place'])
         if entry is None:return ''
         return (f' Your wallet shows {-entry["amount"]:,}.' if how=='matched' and -entry['amount']!=found['amount'] else '')+(UNSAVED if self.log.unsaved else '')
+
+
+UUID=re.compile(r'[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$')
+
+
+def goods_name(kb,ident):
+    """The saved record's name for a resource id or an item class; else the class in plain words, or 'cargo'."""
+    goods=bool(UUID.match(ident));plain_=ident.replace('_',' ').strip() or 'something'
+    key,category=('uuid','commodities%') if goods else ('class_name','items%')
+    if kb is not None and re.fullmatch(r'[A-Za-z0-9_-]{3,100}',ident):
+        try:
+            with kb.connect() as db:
+                for (body,) in db.execute('SELECT body FROM records WHERE category LIKE ? AND instr(lower(body),?)>0 LIMIT 20',(category,ident.lower())):
+                    try:row=json.loads(body)
+                    except ValueError:continue
+                    if isinstance(row,dict) and str(row.get(key,'')).lower()==ident.lower() and isinstance(row.get('name'),str) and row['name'].strip():return tidy(row['name'],MAX_WHAT-20)
+        except sqlite3.Error:pass
+    return 'cargo' if goods else plain_
 
 
 def near(a,b):
