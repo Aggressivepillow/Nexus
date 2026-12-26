@@ -14,7 +14,8 @@ ASK=(re.compile(r"\bwhere(?:'s| is| are| can| could| should| do| would)?\b(?: (?
      re.compile(r"\b(?:nearest|closest|next|nearby|any|find|show|list|good) (?:me )?(?:(?:the|a|an|my|some|nearest|closest|nearby) )*"+FUEL+r"(?: "+STOP+r"\b)"
                 r"|\b(?:nearest|closest) (?:(?:the|a|an) )*"+FUEL+r"$"),
      re.compile(r"\b(?:nearest|closest|nearby|any|find|good) (?:me )?(?:(?:the|a|an|nearest|closest|nearby) )*"+STOP+r" (?:to|for|that can|where i can) (?:a |get )?"+FUEL+r"\b"),
-     re.compile(r"^(?:refuel(?:ing|ling)?|fuel|gas) (?:stations?|stops?)\b"))
+     re.compile(r"^(?:refuel(?:ing|ling)?|fuel|gas) (?:stations?|stops?)\b"),
+     re.compile(r"^i need (?:some )?(?:fuel|gas) (?:near|around|close to) "))
 PLACE=re.compile(r"\b(?:near(?: to)?|close to|closest to|around|in|from|at|by) (?P<place>[a-z0-9][a-z0-9 '&\-]{1,59}?)(?=[?.!,]|$)")
 NEAREST_TO=re.compile(r"\b(?:nearest|closest)\b.{1,40}? to (?P<place>[a-z0-9][a-z0-9 '&\-]{1,59})$")
 BETWEEN=(re.compile(r"\bbetween (?P<start>[a-z0-9][a-z0-9 '&\-]{1,59}?) and (?P<end>[a-z0-9][a-z0-9 '&\-]{1,59})$"),

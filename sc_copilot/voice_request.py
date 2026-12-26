@@ -14,6 +14,7 @@ QUESTION=re.compile(r"^(?:(?:what|which|where|when|why|how|is|are|does|do|can|co
 TELL=re.compile(r"^(?:tell (?:me|us) (?:about|the|more|what|which|where|when|why|how|who|if|something)\b|explain |describe |talk to me about "
                 r"|(?:i want|i'd like|i would like|i wanna|i need) to know\b|(?:the |any |some )?(?:lore|history|backstory|background|info|information) (?:on|of|about|behind|for) "
                 r"|teach me |(?:give me |any |got any |i need |i want )?(?:some |more )?(?:combat|dog ?fight(?:ing)?|fighting) (?:tips|advice|help|basics|lessons?|coaching)\b"
+                r"|(?:give me|read me) (?:all )?(?:the )?(?:full )?(?:stats|specs) (?:for|on|of)\b"
                 r"|(?:give me|read me|got any) (?:the |some |any )?(?:lore|history|backstory|background|info|information|details)\b)")
 
 # Said without a question word: "best solo mining ship", "compare the Gladius and the Arrow", "I'm new, what should I buy?"

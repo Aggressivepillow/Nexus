@@ -9,10 +9,10 @@ This repository is public. Never put names, e-mail addresses, local paths, devic
 
 ## Start here
 
-1. `main` is the only branch that matters. The latest release is **0.9.52** once its pull request is merged (GitHub Releases); installed copies of
+1. `main` is the only branch that matters. The latest release is **0.9.53** once its pull request is merged (GitHub Releases); installed copies of
    Nexus offer it by themselves.
-2. Merged but not yet released: "NYXI" is read as "Nyx I"; it goes out with the version after 0.9.52 (add it to
-   `whats_new.NOTES` then). The next step is the owner trying the 0.9.52 shield hologram in a Gladius or Arrow and reporting back (see also
+2. The next step is the owner running the 0.9.53 Long voice check (new questions) and reporting back, and trying the
+   0.9.52 shield hologram in a Gladius or Arrow (see also
    "Ask the owner for"). Converting more ships in the add-on was offered and not chosen.
 3. Before building something new, read "Owner decisions" and "Ruled out or on hold".
 
@@ -29,6 +29,12 @@ This repository is public. Never put names, e-mail addresses, local paths, devic
 
 ## Where things stand
 
+- **0.9.53** (2026-12-26, owner request "make sure 100% are accurate", then new questions): names listed as Whisper
+  wrote them (`heard_names.py`, only inside a question of a known shape), other wordings (`reword.py`), and the voice
+  check's second set of sentences; the first set is a fixture in `tests/sweep_first_list.py`. A replay of the 0.9.51
+  run's 187 misses leaves one ("the ship" heard for "the Shiv"). The listed names come from the Windows test voice, so a
+  real voice will differ. Not tried: new game-action wordings (pull the gear up, lock every door, start the quantum
+  jump), left out until the owner says they should send.
 - **0.9.52** (2026-12-26, owner request, from seeing AuxHUD's): live shield hologram on the Ship tab
   (`ship_hologram.py`, `ship_hologram_qt.py`) for ships converted by the add-on; the flat outline otherwise. Also reads
   "hitch rate" as "pitch rate". Tried here only with a made-up model: that real converted ships face the right way
