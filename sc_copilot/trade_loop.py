@@ -57,6 +57,7 @@ def candidates(kb,patch,capacity,budget,fees,max_age_minutes,now):
                 located=any(isinstance(r.get(f),str) for f in LOCAL+BODY)
                 placed+=located
                 if located or name not in places:places[name]=r
+        if any(isinstance(r,dict) and r.get('illegal') for r in rows):continue      # illegal goods stay out of loops
         results,_=spread_candidates(rows,commodity,patch,capacity,budget,fees,now=now,max_age=max_age_minutes*60,limit=200)
         trips.extend((net,commodity,buy,sell,units,buy_age,sell_age) for net,buy,sell,units,buy_age,sell_age in results)
     return trips,places,skipped,total,placed

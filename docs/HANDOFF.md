@@ -9,7 +9,7 @@ This repository is public. Never put names, e-mail addresses, local paths, devic
 
 ## Start here
 
-1. `main` is the only branch that matters. The latest release is **0.9.54** once its pull request is merged (GitHub Releases); installed copies of
+1. `main` is the only branch that matters. The latest release is **0.9.57** once its pull request is merged (GitHub Releases); installed copies of
    Nexus offer it by themselves.
 2. The next step is the owner running the 0.9.54 Long voice check (new questions) and reporting back, installing
    StarStrings from Diagnostics, and trying the 0.9.52 shield hologram in a Gladius or Arrow (see also
@@ -45,6 +45,11 @@ remote control), StarHead data (no public API terms found yet), plug-ins and MCP
 
 ## Where things stand
 
+- **0.9.57** (2026-12-26, owner request "plug all the gaps"): trading and hauling gaps. All UEX prices at once, and a
+  fix: a terminal with no reported demand was never offered as a buyer (most of them). Illegal goods, box sizes, times,
+  mixed and multi-stop runs, selling splits, price history, loading plan, danger marks, contract screenshot, UEX price
+  report. Checked against live UEX data on Linux. Not tried: Windows OCR, sending a report, voice, the game. Left out:
+  a cargo grid picture and live piracy reports (no source). Trade logging from the game log came in 0.9.56 (PR #214).
 - **0.9.54** (2026-12-26, owner request "make sure 100% are accurate", then new questions): names listed as Whisper
   wrote them (`heard_names.py`, only inside a question of a known shape), other wordings (`reword.py`), and the voice
   check's second set of sentences; the first set is a fixture in `tests/sweep_first_list.py`. A replay of the 0.9.51

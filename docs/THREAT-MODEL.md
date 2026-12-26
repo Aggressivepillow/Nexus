@@ -54,3 +54,11 @@ free Gemini tier may be used to improve Google's products), a face description (
 size caps, DPAPI-encrypted keys, nothing in private mode. Returned words keep the local recognizer's doubts, so they never
 gain rights that uncertain speech lacks, but an online transcript can differ from what the PC heard; actions that can't be
 undone still ask. A recording that names Nexus can also hold other people's voices.
+
+## UEX price download and reports (2026-12-26)
+
+The knowledge sync downloads UEX's public price, commodity, terminal, version and orbit distance lists (fixed host, no
+redirects, size caps). One write to UEX exists (`data_submit`): the player fills in one price, sees it and agrees. Their
+app token and secret key are stored only DPAPI-encrypted, are never logged or shown, and are not used in private mode.
+A contract screenshot is read by Windows' text recognition on this PC; only the chosen file's path reaches the static
+script, on standard input, and only the parsed cargo lines are saved after the player agrees.

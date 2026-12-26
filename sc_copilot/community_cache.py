@@ -2,6 +2,7 @@
 import json
 import time
 import math
+import re
 from .gameplay import numeric
 from .mission_tools import spread
 from .operations import label,number
@@ -29,6 +30,13 @@ def save_quotes(kb,commodity,rows,now=None):
         for field in allowed[3:]:
             v=entry[field]
             if not numeric(v) or v<0:entry[field]=None
+        # Extra facts from the full download (market_all.py); absent from single lookups.
+        if r.get('illegal') is True:entry['illegal']=True
+        for field in ('status_sell','id_orbit','id_star_system','id_commodity','id_terminal'):
+            v=r.get(field)
+            if type(v) is int and 0<v<1e9:entry[field]=v
+        boxes=r.get('container_sizes')
+        if isinstance(boxes,str) and len(boxes)<=40 and re.fullmatch(r'\d{1,2}(,\d{1,2})*',boxes):entry['container_sizes']=boxes
         for field in places:
             # Optional UEX location names; kept only when clean so the trade-from-here filter can match them.
             v=r.get(field)

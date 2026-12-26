@@ -11,7 +11,6 @@ from .automatic_refresh import run, integrity_gate
 from .delta import apply_delta, LIMIT, APPLY_LOCK
 from .index_refresh import export_index, merge_index, INDEXES
 from .provider_details import DETAILS, detail_coverage, export_details
-from .market_schedule import discover_catalog, rotate, refresh
 
 TARGETS=('ships','locations','missions','lifeforms')+tuple('group:'+g for g in ITEM_GROUPS)+(
     'commodities_index','galactapedia_index','comm_links_index',
@@ -168,11 +167,10 @@ def step(kb,target,market_cursor=0,*,detail_offset=0,detail_probe=False,version_
 def _step(kb,target,market_cursor=0,*,detail_offset=0,detail_probe=False,version_observed=None,saved_for=''):
     if target not in TARGETS:raise ValueError('Unknown sync target.')
     if target=='market':
-        names=discover_catalog(kb)
-        selected,next_cursor=rotate(names,market_cursor%len(names))
+        from .market_all import refresh as refresh_all
         from .refinery_yields import keep_fresh   # two small UEX lists, at most once a week
-        report=refresh(kb,selected);note=keep_fresh(kb)
-        return (report+'\n'+note if note else report),next_cursor
+        report=refresh_all(kb);note=keep_fresh(kb)
+        return (report+'\n'+note if note else report),market_cursor
     version='' if target in ARCHIVES else discover_default_version()
     if version and version_observed is not None:version_observed(version)
     if version and saved_for==version and target not in DETAILS:      # details fetch only what is missing

@@ -4,7 +4,7 @@ A personal, local-first desktop companion for Star Citizen on Windows. Formerly 
 that, SC Co-Pilot). Unofficial fan project, not affiliated with or endorsed by Cloud Imperium Games. Nexus's own code is MIT licensed ([`LICENSE`](LICENSE); the Star Citizen SDK parts keep CIG's terms).
 Third-party licences and the open items before a public release: [`docs/THIRD-PARTY-LICENCES.md`](docs/THIRD-PARTY-LICENCES.md).
 
-> **Status: preview 0.9.56, unsigned, not a stable release.** CI builds and tests the app on Windows. No live game,
+> **Status: preview 0.9.57, unsigned, not a stable release.** CI builds and tests the app on Windows. No live game,
 > local AI, audio or GPU hardware acceptance, independent security audit, or signed release is claimed.
 > See [Personal-only release review](docs/PERSONAL-RELEASE-REVIEW.md) and [Release gates](docs/RELEASE-GATES.md).
 
@@ -21,6 +21,12 @@ for conversation (no paid AI API), and deterministic offline advisors that work 
   material planning.
 - **Loadout page:** pick a ship, see its stats and hardpoints, choose a part for each one and watch damage, shields,
   quantum travel and the rest change. A shopping list says where to buy what you changed, what it costs, and copies to the clipboard. Built on Nexus's own saved records; parts with only older figures are marked.
+- **Trading and hauling (0.9.57):** price sync downloads every UEX commodity price at once. Runs leave out illegal
+  goods unless asked, skip boxes your ship or the terminals can't handle, and show estimated minutes and profit an hour.
+  Also: "mixed load from here", "multi stop trade run", "where can I sell 300 SCU of gold", "price history of gold",
+  "loading plan for 96 SCU", "mark Lorville as dangerous". Operations can add a hauling contract from a screenshot
+  (Windows text recognition, on this PC) and send one terminal price to UEX under your own account.
+  Tried against live UEX prices on Linux; not tried on Windows, by voice or in the game.
 - **Your fleet added up:** "tell me about my fleet", "what is my fleet worth" (standard pledge prices), "how much cargo can my ships
   carry" and "what is my fleet missing", from your hangar list and the saved ship records.
 - **Guns against armor:** "what does the P4-AR do against heavy armor" gives damage per shot and per second after what that armor

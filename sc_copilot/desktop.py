@@ -367,6 +367,9 @@ class Window(QWidget):
         button(ol,'Review manual observations and priorities',self.review_manual_readings)
         button(ol,'Ship status',self.open_ship_status,False)
         button(ol,'Screenshot history and trends',lambda:show_history(self,self.hud_history),False)
+        ol.section('Trading and hauling')
+        button(ol,'Add hauling contract from screenshot…',self.scan_contract,False)
+        button(ol,'Report a terminal price to UEX…',self.report_price,False)
         button(ol,'Clear current readings and selected history',self.clear_manual_readings)
         self.manual_alerts=Switch('Announce condition and fuel warnings (session only)')
         self.manual_alerts.setToolTip('Three falling reports over at least 10 seconds can warn of a shield or hull threshold crossing within a minute. Keep gaps within 30 seconds.\n'
@@ -2087,6 +2090,11 @@ class Window(QWidget):
             from .trade_ask import reply as trade_reply
             try:return 'reply',trade_reply(self.kb,routed[1],values if fresh else {},spoken=origin=='voice')
             except (sqlite3.Error,OSError,ValueError,TypeError) as exc:return 'reply',f'I could not read the saved prices ({type(exc).__name__}).'
+        if routed is not None and routed[0]=='trade_more':
+            import sqlite3
+            from .trade_more import reply as more_reply
+            try:return 'reply',more_reply(self.kb,routed[1],values if fresh else {},spoken=origin=='voice',private=self.private_conversation.isChecked())
+            except (sqlite3.Error,OSError,ValueError,TypeError) as exc:return 'reply',f'I could not work that trade question out ({type(exc).__name__}).'
         if routed is not None and routed[0]=='work':
             import sqlite3
             from .session_log import load
@@ -3077,6 +3085,18 @@ class Window(QWidget):
                 or QApplication.activeModalWidget() is not None or QApplication.activePopupWidget() is not None):return
         self.background_review=None
         self.open_hud_review(prepared=pending)
+
+    def scan_contract(self):
+        if self.closing:return
+        from .contract_scan_qt import scan
+        scan(self,DATA)
+
+    def report_price(self):
+        if self.closing:return
+        import sqlite3
+        from .price_report_qt import open_report
+        try:open_report(self,self.kb,DATA,private=self.private_conversation.isChecked())
+        except (sqlite3.Error,OSError,ValueError) as exc:QMessageBox.warning(self,'Price report',f'I could not read the saved prices ({type(exc).__name__}).')
 
     def review_hud_image(self):
         if self.operating_mode.currentIndex()!=1 or self.closing:return

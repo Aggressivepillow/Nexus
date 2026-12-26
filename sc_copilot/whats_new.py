@@ -5,6 +5,9 @@ Every release adds its own entry here (tests/test_everyday.py checks that the cu
 from .release import VERSION,version_tuple
 
 NOTES={
+    '0.9.57':('Trade answers now use every UEX price, leave out illegal goods unless you ask, check box sizes and give time and profit per hour.',
+              'Ask for a mixed load, a multi-stop run, where to sell 300 SCU of gold, a price history or a loading plan. "Mark Lorville as dangerous" adds a warning.',
+              'On Operations: add a hauling contract from a screenshot, or report a terminal price to UEX.'),
     '0.9.56':('When you ask for a ship control in your own words, I now run my best match without asking. Say "Nexus" first if you only describe the problem. Eject, jettison, self-destruct and weapon fire still ask, and Settings has a switch.',
               'I write down your shop and cargo trades from the game log, and keep your open contracts. Say "what am I working on?", or "later I need to sell my ore" and I note it.',
               'Operations has one switch that sets up game telemetry in Star Citizen for you.',
