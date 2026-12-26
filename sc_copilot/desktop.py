@@ -280,6 +280,8 @@ class Window(QWidget):
         button(row,'Stop speech',self.stop_speech,False)
         from .music_qt import Music
         self.music=Music(self)
+        from .desktop_apps_qt import Apps
+        self.apps=Apps(self)
         from .verse_tools_qt import Verse
         self.verse=Verse(self,DATA)
         from .handy_qt import Handy
@@ -603,6 +605,8 @@ class Window(QWidget):
         self.action_confirm.setCurrentIndex(max(0,self.action_confirm.findData(settings['action_confirm'])))
         form.addRow(heading('Actions and startup'))
         form.addRow('Game actions from voice or chat',self.action_confirm)
+        self.run_ai_picks=Switch('Run the ship action the AI picks without asking (eject, jettison, self-destruct and weapon fire still ask)')
+        self.run_ai_picks.setChecked(settings['run_ai_picks']);form.addRow(self.run_ai_picks)
         self.copilot_on_launch=Switch('Start co-pilot mode when Nexus opens (listens for voice commands)');self.copilot_on_launch.setChecked(settings['copilot_on_launch']);form.addRow(self.copilot_on_launch)
         self.tray_alerts=Switch('Allow spoken local reminders in tray (session only)');form.addRow(self.tray_alerts)
         form=voice_form
@@ -2415,26 +2419,33 @@ class Window(QWidget):
         reply=self.send_chain(actions,origin)
         return f'{LABELS[plan].capitalize()} power: '+reply+summary(plan,actions,done,missing)
 
-    def propose_chat_action(self,action,origin):
+    def propose_chat_action(self,action,origin,*,unsure=False):
         denied=self.crew.denied('actions')
         if denied:return denied
         try:proposal=self.action_gate.propose(action,origin=origin)
         except (PermissionError,ValueError) as exc:return str(exc)
-        return self.send_or_ask(proposal)
-    def send_or_ask(self,proposal):
-        """Actions go straight to the game (owner decision 2026-12-20); destructive and model-picked ones wait for
-        "confirm action". Either way one player request sends at most one action, through the same rate limits."""
+        return self.send_or_ask(proposal,unsure=unsure)
+    def send_or_ask(self,proposal,*,unsure=False):
+        """Actions go straight to the game (owner decision 2026-12-20); destructive ones wait for "confirm action", and so does a
+        model pick when the player turned that off or the speech was uncertain. One request sends at most one action."""
         from .game_actions import needs_confirmation
-        if needs_confirmation(proposal.action,self.action_confirm.currentData(),proposal.origin):
+        picks=self.run_ai_picks.isChecked() and not unsure
+        if needs_confirmation(proposal.action,self.action_confirm.currentData(),proposal.origin,picks):
             self.side_text.open();return proposal.describe()   # what waits for a yes is shown, not only said
         return self.send_pending_action(switch=False) or self.voice_lines().action_sent(proposal.action)
 
-    def model_action(self,text,provider,profile):
+    def described_request(self,heard,who):
+        """What followed "Nexus" when the AI may pick an action for it (switch on, action list loaded), else None."""
+        from .action_intent import described
+        if not self.run_ai_picks.isChecked() or not self.action_catalog or who is not None or self.crew.denied('actions'):return None
+        return described(heard)
+
+    def model_action(self,text,provider,profile,*,free=False):
         """Worker thread: let the local model pick one listed action for an instruction the matcher missed."""
         catalog=self.action_catalog
         if not catalog or profile.get('performance')=='offline':return None
         from .action_intent import model_pick
-        return model_pick(provider,text,catalog)
+        return model_pick(provider,text,catalog,free=free)
 
     def heard_right(self,text):
         """Misheard ship, place and trade good names put right ("near crew sader" is Crusader), shown when it changed something (misheard.py)."""
@@ -3525,7 +3536,7 @@ class Window(QWidget):
             validate_configuration(self.gpu_adapter.text().strip(),self.gpu_bound.isChecked(),self.resource_fields['vram_total'].value(),self.resource_fields['vram_reserve'].value())
             from .game_input_policy import validate_mappings
             command_keys=validate_mappings({phrase:field.text() for phrase,field in self.voice_command_keys.items()},strict=True)
-            update(self.settings_path,**dict(own_voice=self.own_voice.currentData() or '',own_voice_warnings=self.own_voice_warnings.isChecked(),ai_gpu_default_applied=True,voice_command_keys=command_keys,model=self.model.text().strip(),whisper_path=self.whisper_path.text().strip(),voice=self.voice.text().strip(),wake_phrase=self.wake_phrase.text().strip(),wake_copilot_applied=True,listen_mode=self.listen_mode.currentData() or 'always',telemetry_on_launch=self.telemetry_launch.isChecked(),rate=self.rate.value(),volume=self.volume.value(),speak_replies=self.speak_replies.isChecked(),speak_alerts=self.speak_alerts.isChecked(),combat_callouts=self.combat_alerts.isChecked(),combat_coach=self.combat_coach.isChecked(),understand=self.understand.isChecked(),reactions=self.reactions.enabled.isChecked(),ship_remarks=self.reactions.ships.isChecked(),game_log=self.reactions.log.isChecked(),voice_stop=self.voice_stop.isChecked(),controller=self.crew.enabled.isChecked(),controller_voice=self.crew.voices.currentData(),chatter=self.chatter.enabled.isChecked(),chatter_often=self.chatter.often.currentData(),chatter_volume=self.chatter.level.value(),event_sounds=self.event_sounds.enabled.isChecked(),event_sounds_volume=self.event_sounds.level.value(),proactive_level=self.proactive_level.currentData(),proactive_muted=sorted(self.anticipator.muted),copilot_on_launch=self.copilot_on_launch.isChecked(),action_confirm=self.action_confirm.currentData(),whisper_auto_download=self.whisper_auto.isChecked(),alerts=self.alerts.isChecked(),overlay_opacity=self.legacy_overlay_opacity,ui_font_size=self.ui_font_size.value(),piper_executable=self.piper_executable.text(),piper_model=self.piper_model.text(),kokoro_enabled=self.kokoro_enabled.isChecked(),kokoro_voice=self.kokoro_voice.currentData() or 'nexus_signature',kokoro_emma_applied=True,kokoro_signature_applied=True,voice_expression=self.voice_expression.currentData(),voice_clips=self.voice_clips.isChecked(),comms_effect=self.comms_effect.currentData() or 'off',comms_off_applied=True,endpoint_ms=self.endpoint_value(),talk_key=self.global_voice.combo,talk_key_on=self.talk_wanted,talk_hold=self.global_hold.isChecked(),stop_key=self.global_stop.combo,talk_button=self.stick_buttons.saved('talk'),silence_button=self.stick_buttons.saved('silence'),**{'piper_'+name:field.text() for name,field in self.piper_personas.items()}))
+            update(self.settings_path,**dict(own_voice=self.own_voice.currentData() or '',own_voice_warnings=self.own_voice_warnings.isChecked(),ai_gpu_default_applied=True,voice_command_keys=command_keys,model=self.model.text().strip(),whisper_path=self.whisper_path.text().strip(),voice=self.voice.text().strip(),wake_phrase=self.wake_phrase.text().strip(),wake_copilot_applied=True,listen_mode=self.listen_mode.currentData() or 'always',telemetry_on_launch=self.telemetry_launch.isChecked(),rate=self.rate.value(),volume=self.volume.value(),speak_replies=self.speak_replies.isChecked(),speak_alerts=self.speak_alerts.isChecked(),combat_callouts=self.combat_alerts.isChecked(),combat_coach=self.combat_coach.isChecked(),understand=self.understand.isChecked(),reactions=self.reactions.enabled.isChecked(),ship_remarks=self.reactions.ships.isChecked(),game_log=self.reactions.log.isChecked(),voice_stop=self.voice_stop.isChecked(),controller=self.crew.enabled.isChecked(),controller_voice=self.crew.voices.currentData(),chatter=self.chatter.enabled.isChecked(),chatter_often=self.chatter.often.currentData(),chatter_volume=self.chatter.level.value(),event_sounds=self.event_sounds.enabled.isChecked(),event_sounds_volume=self.event_sounds.level.value(),proactive_level=self.proactive_level.currentData(),proactive_muted=sorted(self.anticipator.muted),copilot_on_launch=self.copilot_on_launch.isChecked(),action_confirm=self.action_confirm.currentData(),run_ai_picks=self.run_ai_picks.isChecked(),whisper_auto_download=self.whisper_auto.isChecked(),alerts=self.alerts.isChecked(),overlay_opacity=self.legacy_overlay_opacity,ui_font_size=self.ui_font_size.value(),piper_executable=self.piper_executable.text(),piper_model=self.piper_model.text(),kokoro_enabled=self.kokoro_enabled.isChecked(),kokoro_voice=self.kokoro_voice.currentData() or 'nexus_signature',kokoro_emma_applied=True,kokoro_signature_applied=True,voice_expression=self.voice_expression.currentData(),voice_clips=self.voice_clips.isChecked(),comms_effect=self.comms_effect.currentData() or 'off',comms_off_applied=True,endpoint_ms=self.endpoint_value(),talk_key=self.global_voice.combo,talk_key_on=self.talk_wanted,talk_hold=self.global_hold.isChecked(),stop_key=self.global_stop.combo,talk_button=self.stick_buttons.saved('talk'),silence_button=self.stick_buttons.saved('silence'),**{'piper_'+name:field.text() for name,field in self.piper_personas.items()}))
             preferences(self.kb,'callsign',self.callsign.text().strip());preferences(self.kb,'pack',self.pack.currentData() or 'custom')
             preferences(self.kb,'home',self.home_location.text().strip());preferences(self.kb,'banter',self.banter.currentData() or 'some')
             preferences(self.kb,'persona',self.persona.currentText()); preferences(self.kb,'performance',self.performance.currentText()); preferences(self.kb,'tools','on' if self.model_tools.isChecked() else 'off'); preferences(self.kb,'memory','on' if self.older_memory.isChecked() else 'off')
@@ -4386,7 +4397,7 @@ class Window(QWidget):
             if open_heard:self.voice_note=('Heard a sound but no words.',time.monotonic())
             self.voice_status.setText('No speech detected.'); return
         text=self.called(text)
-        auto=auto and not warnings
+        auto=auto and not warnings;self.heard_unsure=bool(warnings)
         background=self.background_capture;origin=self.background_origin;self.background_capture=False;self.background_origin=None
         if background:
             text=self.phrases.expand(text)      # the player's own phrase becomes the words it stands for, before every filter
@@ -4410,6 +4421,7 @@ class Window(QWidget):
                 self.voice_note=(f'Last heard "{text.strip()[:80]}": not sent, it sounded meant for somebody else. Say "Nexus" first if it was for her.',time.monotonic());return
             said=self.crew.address(text)[0];judged=self.crew.for_filter(text)   # the filters judge the words, not the name in front of them
             allowed=question_allowed(judged,warnings,assisted=assisted) if origin=='followup' else background_allowed(judged,warnings,assisted=assisted)
+            if origin=='wake' and not warnings and not assisted and self.described_request(*self.crew.address(text)) is not None:allowed=True
             # Co-pilot phrases ("tell me a rumor", "landing gear down", "status report") are not questions, so the strict
             # filter above drops them. They go to the deterministic local handlers instead; actions stay proposals.
             if origin in ('wake','followup') and self.background_authorized(origin):
@@ -4538,7 +4550,7 @@ class Window(QWidget):
         from .stop_talking import asked as stop_asked
         control=who is not None and who.control;say=lambda value,**kw:self.crew.say(self.crew.facts(who),value,**kw);label=self.crew.label(self.crew.facts(who))
         if stop_asked(text,self.everyday.phrases):self.stop_talking();return
-        if not self.closing and self.background_authorized(origin) and (self.handy.take(text,origin,who,heard) or self.music.take(text,origin,who,heard) or self.verse.take(text,origin,who,heard) or self.web.take(text,origin,who,heard)):return
+        if not self.closing and self.background_authorized(origin) and (self.handy.take(text,origin,who,heard) or self.music.take(text,origin,who,heard) or self.apps.take(text,origin,who,heard) or self.verse.take(text,origin,who,heard) or self.web.take(text,origin,who,heard)):return
         before=('','') if control else self.note_question(text,spoken=True);knows=self.understand.isChecked() and not control
         if not self.closing and self.background_authorized(origin):
             handled=self.crew.handle(text,'voice',who)
@@ -4581,7 +4593,9 @@ class Window(QWidget):
                 self.talk.answered(action_reply)
                 self.output.appendPlainText('Voice command: '+text+'\n'+label+in_universe(action_reply));say(action_reply);return
         if self.closing or not self.background_authorized(origin):return
-        if self.worker is not None or self.question.text().strip() or not background_allowed(judged,(),assisted=False):
+        unsure=getattr(self,'heard_unsure',False)
+        free=self.described_request(heard,who) if origin!='followup' and not control and not unsure else None
+        if self.worker is not None or self.question.text().strip() or free is None and not background_allowed(judged,(),assisted=False):
             why=('another answer is still running' if self.worker is not None else 'there is a draft in the question box' if self.question.text().strip()
                  else 'it is not a question or a co-pilot command')
             self.output.appendPlainText(f'Heard "{text.strip()[:120]}" but did not send it: {why}.')
@@ -4611,7 +4625,7 @@ class Window(QWidget):
         def work():
             profile=preferences(self.kb)
             provider=Ollama(model,profile.get('performance','light'))
-            action=self.model_action(text,provider,profile) if origin!='followup' and act else None
+            action=self.model_action(free or text,provider,profile,free=free is not None) if origin!='followup' and act else None
             if action is not None:picked.append(action);return ''
             found=self.understood(text,provider,profile,before,only,reader) if knows else None
             if found is not None:
@@ -4626,8 +4640,9 @@ class Window(QWidget):
             if self.voice_cancel is cancel:self.voice_cancel=None
             self.chatgpt.show()
             if reader is not None and reader.note:self.output.appendPlainText(reader.note)
-            if picked:
-                with self.crew.floor(who):value=self.propose_chat_action(picked[0],'model')
+            if picked and cancel.is_set():value='Stopped. Nothing sent.'
+            elif picked:
+                with self.crew.floor(who):value=self.propose_chat_action(picked[0],'model',unsure=unsure)
             elif meant and meant[0][1]:
                 with self.crew.floor(who):value=self.helper_reply(meant[0][0],'voice')
             elif who is not None:value=self.crew.finish(who,value)
@@ -5430,9 +5445,10 @@ class Window(QWidget):
             message='Voice capture or a voice reply is active; stop it first. Your question is still in the box.'
             self.voice_status.setText(message);self.output.appendPlainText(message);return
         typed=self.question.text().strip();q,who=self.crew.address(typed);control=who is not None and who.control;named=q!=typed
+        free=self.described_request(typed,who)
         from .stop_talking import asked as stop_asked
         if stop_asked(q,self.everyday.phrases):self.question.clear();self.stop_talking();return
-        if self.handy.take(q,'typed',who,typed) or self.music.take(q,'typed',who,typed) or self.verse.take(q,'typed',who,typed) or self.web.take(q,'typed',who,typed):return
+        if self.handy.take(q,'typed',who,typed) or self.music.take(q,'typed',who,typed) or self.apps.take(q,'typed',who,typed) or self.verse.take(q,'typed',who,typed) or self.web.take(q,'typed',who,typed):return
         q=self.live_trade_command(q)
         if not q: return
         if not control:q=self.continued(q)
@@ -5471,7 +5487,7 @@ class Window(QWidget):
         def work():
             profile=preferences(self.kb)
             provider=Ollama(model,profile.get('performance','light'))
-            action=self.model_action(q,provider,profile) if act else None
+            action=self.model_action(free or q,provider,profile,free=free is not None) if act else None
             if action is not None:picked.append(action);return ''
             found=self.understood(q,provider,profile,before,only,reader) if knows else None
             if found is not None:
@@ -5868,7 +5884,7 @@ class Window(QWidget):
             self.save_window_placement()
             self.finish_game_session(self.session_tracker.end(),speak=False)   # Save the session in progress on exit.
             self.money.close()
-            self.stop_timer.stop();self.stop_listener.close();self.everyday.close();self.music.close();self.verse.close()
+            self.stop_timer.stop();self.stop_listener.close();self.everyday.close();self.music.close();self.apps.close();self.verse.close()
             self.performance_record.stop(wait=1.0)   # a record still running is kept
             self.awards.stop();self.event_sounds.stop()
             if getattr(self,'flight_watch',None) is not None:self.flight_watch.close()

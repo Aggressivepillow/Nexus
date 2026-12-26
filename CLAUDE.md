@@ -78,6 +78,8 @@ Decision (2026-12-20): a request runs at once, with no second confirmation, exce
 | `sc_copilot/event_sounds.py`, `event_sounds_qt.py` | The player's own sound files per event, copied to `DATA/sounds`; fed by the `reactions_qt` timer. |
 | `sc_copilot/own_phrases.py`, `own_phrases_qt.py` | The player's own phrases (`DATA/own_phrases.json`): `Window.phrases.expand` swaps a phrase for its saved sentence before every filter, so nothing gets more rights than when said in full. One action per phrase, never one that can't be undone; several stay on hold (owner decision 2026-12-22). |
 | `sc_copilot/music.py`, `music_qt.py` | "Next song": a static PowerShell script asks Windows' media controls. Only when asked; no key presses, nothing to the game, and the song title never goes to a model. |
+| `sc_copilot/desktop_apps.py`, `desktop_apps_qt.py` | Open a Start-menu app or a folder, find a file by name (shown, never run), open a Spotify or TIDAL search. Only when asked; never shells, arguments, writes or key presses. |
+| `sc_copilot/missions_log.py`, `telemetry_setup.py` | Open contracts from the game log (`DATA/missions.json`); the one switch that edits three telemetry lines of `user.cfg` after a yes, keeping a copy. |
 | `sc_copilot/verse_tools.py`, `verse_tools_qt.py` | "Is the executive hangar open?", "are the servers up?", "what server am I on?", "start a keycard timer" (`Window.verse`). The shard is read from the log's join line; never read or show the server address. |
 | `sc_copilot/game_backup.py` | Copies of the player's controls, settings and saved characters (`DATA/game_backups`), the files in `PATTERNS` only. Restore only from the Operations button after a yes, with a safety copy first. |
 | `sc_copilot/scan_ask.py`, `split_ask.py`, `refinery_yields.py` | Mining scan signature to ore, splitting a payout, best refinery per ore from UEX's saved lists (`/refinery-yields`, weekly in the sync's market step). No model. |
@@ -162,11 +164,13 @@ These are enforced by `scripts/source_security.py`, tests, or `docs/THREAT-MODEL
 - **No game input except official actions the player asks for.** The app never sends keystrokes, never reads game memory and
   never injects overlays (`game_input_policy.py` is recognition only). The only path to the game is
   `game_actions.Gate` -> `official_telemetry.trigger`: at most one action per explicit user request (owner decision 2026-12-20: one sentence may name up to 3, `conversation.parts` / `Window.send_chain`, all or nothing, never a destructive id), only actions the game
-  lists (combat/targeting/destructive ids allowed since 2026-12-19), client rate limits. Since 2026-12-20 (owner decision)
+  lists (combat/targeting/destructive ids allowed since 2026-12-19), client rate limits. Since 2026-12-26 (owner decision, switch `run_ai_picks`, on by default) an id the local model picked runs too,
+  except irreversible ids, weapon fire (`game_actions.GUESS_ASKS`), uncertain speech, or with the switch off; a statement reaches the model only
+  after "Nexus" (`action_intent.described`). Since 2026-12-20 (owner decision)
   requests run without a second confirmation except self-destruct, eject, emergency exit and jettison (always, also under "never ask"; only whole explicit phrases match them, `action_intent.EXPLICIT`; `game_actions.RISKY`, `needs_confirmation`, setting
   `action_confirm`); uncertain speech never sends an action. Never call
   it from timers or telemetry handlers. The local model may only pick one id from the allowed list for the player's own
-  instruction (`action_intent.model_pick`, origin `model`); that always creates a proposal the player confirms, never a send.
+  instruction (`action_intent.model_pick`, origin `model`); that goes through the same Gate (see `run_ai_picks` below).
 - Official telemetry schema: regenerate `sc_copilot/official_schema.py` with `scripts/build_official_schema.py`
   (needs `grpcio-tools`) after updating the vendored protos in `third_party/`. Keep the CIG licence alongside them.
 - **Local inference by default.** Sole exception (owner request 2026-12-22): the free-form answer may come from the owner's ChatGPT plan, off until they sign in (`chatgpt.py`), and with a second switch, off by default, ChatGPT may also pick the read-only lookup for a new wording (`understand.py`, same checks as the local model's pick). That second step was proposed to the owner under their request to use their own plan ("maybe if we can integrate chatgpt or claude into it and use my own plan?") and to get Nexus on par with Wingman AI; they did not ask for it by name, so keep it off by default. Keep it that way: only OpenAI's documented sign-in and public API, never an unofficial login; nothing sent in private mode; money, `Game.log` text, raw telemetry, inventory and advisor results never sent; ship and profile only with their switches; the answer says it came from ChatGPT and what was sent; the local model is the fallback; warnings, callouts, reactions, overheard talk (`work_out_voice`), the read-only advisors and picking a game action never use it; an earlier answer made on this PC is never sent; no tools in the request except OpenAI's own `web_search`, with a third switch, off by default (owner's yes to a web search question, 2026-12-23; `web_ask.py`): a search asked for by name carries only the question and earlier ChatGPT exchanges, never uncertain speech, and the search words and pages are shown. Anthropic does not allow a Claude plan login in other apps, so don't build one.
@@ -177,7 +181,8 @@ These are enforced by `scripts/source_security.py`, tests, or `docs/THREAT-MODEL
 - **Privacy:** don't log user data, raw `Game.log` lines, file paths, character handles, tokens or stack
   traces (see `launch.py`, which records only the exception type). Respect private mode. The telemetry
   passphrase may be stored encrypted with Windows DPAPI for the current user (owner decision 2026-12-20;
-  see `passphrase_store.py`), and so may the ChatGPT sign-in (`chatgpt-signin.json`); neither is ever written in plain text, logs or reports. Keep reads bounded
+  see `passphrase_store.py`; the one exception is the game's own `user.cfg`, written by `telemetry_setup.py` after the player's yes,
+  owner request 2026-12-26), and so may the ChatGPT sign-in (`chatgpt-signin.json`); neither is ever written in plain text, logs or reports. Keep reads bounded
   (size and line caps) and inputs validated.
 - Imported knowledge, provider responses, logs and model text are untrusted data. Validate, bound, and use
   transactions for writes.

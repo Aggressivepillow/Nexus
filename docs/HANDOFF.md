@@ -16,6 +16,17 @@ This repository is public. Never put names, e-mail addresses, local paths, devic
    "Ask the owner for"). Converting more ships in the add-on was offered and not chosen.
 3. Before building something new, read "Owner decisions" and "Ruled out or on hold".
 
+## 2026-12-26, later: 0.9.53 (owner request "add ... like Wingman")
+
+Built on `claude/wingman-features`: trades from the game log (`game_log.trade`, `money_log`), open contracts and spoken plans
+(`missions_log.py`, `handy.py`), one-switch telemetry setup (`telemetry_setup.py`), apps, folders, file and song search (`desktop_apps.py`),
+and AI picks that run without asking (switch on by default; the owner's "yes" and "switch on by default"). Not tried on Windows, by voice
+or in the game. The trade log wording is from public tools: ask for a `Game.log` with a purchase and a sale.
+
+Asked for and not built yet: Spotify/TIDAL playback control beyond search (Spotify needs their Premium and a developer app; TIDAL has no
+remote control), StarHead data (no public API terms found yet), plug-ins and MCP servers, other AI and voice services (being researched),
+avatar pictures made by an image model. The owner does not want Stream Deck, macOS, Linux or other games.
+
 ## Working with the owner
 
 - One person uses Nexus, on Windows 11 with PowerShell 7 and GitHub Desktop. Defaults can suit them. They know IT and

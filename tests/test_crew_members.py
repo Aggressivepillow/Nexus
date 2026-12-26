@@ -162,10 +162,15 @@ class WindowTests(WindowBase):
             self.sent.clear();self.w.action_gate.pending=None;said=self.hear(text);self.assertEqual(self.sent,[],text)
             if 'confirm' not in text:self.assertIsNotNone(self.w.action_gate.pending,text);self.assertIn('confirm action',said[0]);self.assertEqual(said[1],'af_heart')
 
-    def test_an_action_the_model_picks_is_only_proposed(self):
-        self.catalog('v_lights')
+    def test_an_action_the_model_picks_is_only_proposed_with_the_switch_off(self):
+        self.catalog('v_lights');self.w.run_ai_picks.setChecked(False)
         with patch.object(self.w,'model_action',return_value=self.w.action_catalog[0]):said,_=self.answered('Mira, can you brighten this place up?')
         self.assertEqual(self.sent,[]);self.assertIsNotNone(self.w.action_gate.pending);self.assertEqual(said[1],'af_heart')
+
+    def test_an_action_the_model_picks_runs_by_default(self):
+        self.catalog('v_lights')
+        with patch.object(self.w,'model_action',return_value=self.w.action_catalog[0]):self.answered('Mira, can you brighten this place up?')
+        self.assertEqual(len(self.sent),1)
 
     def test_landing_calls_stay_with_the_tower(self):
         self.catalog('v_atc_request');self.assertEqual(self.hear('Mira, request landing.')[1],VOICE);self.assertEqual(len(self.sent),1)

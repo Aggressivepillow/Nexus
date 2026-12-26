@@ -5,6 +5,11 @@ Every release adds its own entry here (tests/test_everyday.py checks that the cu
 from .release import VERSION,version_tuple
 
 NOTES={
+    '0.9.53':('When you ask for a ship control in your own words, I now run my best match without asking. Say "Nexus" first if you only describe the problem. Eject, jettison, self-destruct and weapon fire still ask, and Settings has a switch.',
+              'I write down your shop and cargo trades from the game log, and keep your open contracts. Say "what am I working on?", or "later I need to sell my ore" and I note it.',
+              'Operations has one switch that sets up game telemetry in Star Citizen for you.',
+              'Say "open Spotify", "open my screenshots folder", "find the file called keybinds" or "play Daft Punk on TIDAL".',
+              'I now take "NYXI" as "Nyx I".'),
     '0.9.52':('In a Gladius or Arrow you converted for the 3D view, the Ship tab shows it as a live hologram with your shields around it.',
               'I now take "hitch rate" as "pitch rate".'),
     '0.9.51':('I now catch names that come through split or joined differently, such as "hover quad", "300 I" or "S38 pistol".',),

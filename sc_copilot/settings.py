@@ -64,6 +64,7 @@ DEFAULTS['comms_off_applied']=True
 DEFAULTS['endpoint_ms']=700          # stop listening after this pause; 0 keeps the fixed 8 s capture
 # Owner decision 2026-12-20: game actions run without a second "confirm action", except those that can't be undone.
 DEFAULTS['action_confirm']='risky'
+DEFAULTS['run_ai_picks']=True      # owner decision 2026-12-26
 # Owner request 2026-12-20: "AI runs on its own GPU" on by default. False until the one-time reset of an old saved 'off' ran.
 DEFAULTS['ai_gpu_default_applied']=False
 # Owner request 2026-12-20: wake phrase "copilot" by default. A file saved before this (no wake_copilot_applied key)

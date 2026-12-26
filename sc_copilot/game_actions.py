@@ -145,9 +145,15 @@ def destructive(name):
     return not isinstance(name,str) or bool(RISKY.search(name))
 
 
-def needs_confirmation(name,mode='risky',origin='typed'):
-    """Whether a requested action must wait for "confirm action". Destructive ids and an id the local model picked always do, in every mode."""
-    return destructive(name) or origin=='model' or mode=='all' or mode not in CONFIRM_MODES
+# Ids an AI guess never fires by itself: firing on the wrong guess can't be taken back either (a crime, a lost missile).
+GUESS_ASKS=re.compile(r'(?:^|_)(?:attack\d*|fire|missiles?|bombs?|torpedo(?:es)?)(?:_|$)')
+
+
+def needs_confirmation(name,mode='risky',origin='typed',picks=False):
+    """Whether a requested action must wait for "confirm action". Destructive ids always do. An id the local model picked does unless
+    the player lets its picks run (owner decision 2026-12-26), and weapon fire picked by the model still does."""
+    if destructive(name) or mode=='all' or mode not in CONFIRM_MODES:return True
+    return origin=='model' and (not picks or bool(GUESS_ASKS.search(name)))
 
 
 HOLD=re.compile(r'^(?P<name>[a-z][a-z0-9_]{0,79})(?:\s+hold\s+(?P<ms>\d{1,5})\s*ms)?$')

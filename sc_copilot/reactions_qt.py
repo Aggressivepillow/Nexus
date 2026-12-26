@@ -127,6 +127,14 @@ class ReactionFeed:
         try:blueprints_owned.add(event.name,blueprints_owned.path(self.data))
         except (OSError,ValueError):pass      # held by another program: the player can still say it
 
+    def keep_missions(self,events):
+        from . import missions_log
+        from .intelligence import preferences
+        if not any(e.kind in missions_log.KINDS for e in events):return
+        if self.owner.private_conversation.isChecked() or preferences(self.owner.kb).get('private')=='on':return
+        try:missions_log.follow(events,missions_log.path(self.data))
+        except (OSError,ValueError):pass      # held by another program: the next log line tries again
+
     def keep_hauls(self,events):
         from . import hauling
         from .intelligence import preferences
@@ -168,6 +176,7 @@ class ReactionFeed:
             if event.kind=='kill':self.kill(event,now)
             elif reacting:self.reactor.event(event,now,ship=self.ship(event.name) if event.kind=='ship-lost' else '',tracked=bool(values.get('contract_title')),alive=alive)
         self.keep_hauls(found)
+        self.keep_missions(found)
         owner.event_sounds.update(found,values,now,self.ship)
         self.board(found,values,now)
         if not reacting:self.say_ship(values,now);return

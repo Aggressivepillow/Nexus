@@ -230,9 +230,11 @@ def wake_command(text,warnings=(),*,catalog=(),bindings=None,memory=None):
     from .black_box import asked as about_damage
     if about_damage(text):return 'status'   # read only: what the black box recorded
     from .handy import parse as about_handy
-    if (small:=about_handy(text)) is not None:return None if warnings and small[0] not in ('again','show') else 'handy'   # her own voice and the player's list
+    if (small:=about_handy(text)) is not None:return None if warnings and small[0] not in ('again','show','work') else 'handy'   # her own voice and the player's list
     from .music import parse as about_music
     if about_music(text) is not None:return None if warnings else 'music'   # Windows' own media controls, never the game
+    from .desktop_apps import parse as about_apps
+    if about_apps(text) is not None:return None if warnings else 'apps'   # opens something, so never uncertain speech
     from . import verse_tools,game_backup
     if (verse:=verse_tools.parse(text)) is not None:return None if warnings and verse in verse_tools.SAVES else 'verse'
     if game_backup.asked(text) is not None:return None if warnings else 'verse'   # copies files, so never uncertain speech
