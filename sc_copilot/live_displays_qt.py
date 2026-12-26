@@ -13,6 +13,9 @@ from PySide6.QtGui import QColor,QLinearGradient,QPainter,QPainterPath,QPen,QTra
 from PySide6.QtWidgets import QCheckBox,QHBoxLayout,QLabel,QPushButton,QVBoxLayout,QWidget
 from .motion import Pacer,clamp,ease_in_out,mix
 from .motion_qt import ticker
+from .core import DATA
+from .ship_hologram import SPANS,arc_points,ring as shield_ring
+from .ship_hologram_qt import Hologram
 from .paint_qt import (ACCENT,CENTER,LEFT,NO_BRUSH,NO_PEN,RIGHT,SEV_COLOR,Display,Stars,arc,bar,blend,card,color,draw_ship,halo,ship_path,text)
 from .situations import AUTO,PINS,ship_shape,tab as scene_tab
 from .live_displays import ACTIVITY_LABEL,Attitude,TABS,distance_text,eta_text,pct,perf_rows,quantum_phase,shield_faces,worst,SEVERITY,INJURY_LEVEL
@@ -23,6 +26,7 @@ FRAME_MS=Pacer.STEPS[0][0];STILL_MS=250   # Reduced motion: repaint only as ofte
 IDLE_MS,AWAY_MS=50,33   # Slowest frame while there is nothing live to show, and while another window (the game) has focus.
 TAB_TITLES={'ship':'Ship','quantum':'Quantum','body':'Body','status':'Status','tools':'Tools'}
 FLASH_S=0.7
+TILT=0.45   # The hologram leans less than the estimate, so the shield ring stays easy to read.
 
 
 def fall_color(value,ok=60,minor=35,serious=15):
@@ -39,9 +43,10 @@ def signed(value,unit):
 class ShipView(Display):
     """Plan view of your ship. Compass ring turns with the real heading and the stars slide past at your real speed; wings
     foreshorten with the estimated bank and the hull with the estimated climb angle. Shield arcs show each reported face,
-    and a face that just lost strength flashes."""
-    def __init__(self,parent=None):
-        super().__init__(parent);self.attitude=Attitude();self.shown_heading=None;self.shown_bank=0.0;self.shown_climb=0.0
+    and a face that just lost strength flashes. When the add-on has converted the ship you are in, it is shown as a
+    hologram seen from behind, with the shield sides as a ring around it; any other ship keeps the flat outline."""
+    def __init__(self,parent=None,*,hologram=None):
+        super().__init__(parent);self.hologram=hologram or Hologram(DATA);self.attitude=Attitude();self.shown_heading=None;self.shown_bank=0.0;self.shown_climb=0.0
         self.stars=Stars();self.pace=0.0;self.faces=();self.shown_faces=();self.struck={}
         self.beam=None   # Colour of the fitted laser/head from the Tools tab, if known.
 
@@ -69,15 +74,21 @@ class ShipView(Display):
         ring=max(40.0,min((w-2*side)/2-u*1.6,(h-foot)/2-u*1.9));r=ring/1.25;t=self.t;heading=self.shown_heading
         self.stars.draw(p,w,h,cx,cy,heading,self.pace,blend(acc,'#ffffff',0.55))
         self.horizon(p,cx,cy,ring,acc);self.compass(p,cx,cy,ring,u,heading,acc)
-        hit=self.lit(values,'hit');self.shields(p,cx,cy,r,v.scene=='combat',hit)
+        hit=self.lit(values,'hit');solid=self.hologram.ready(values.get('ship_class'))
+        if not solid:self.shields(p,cx,cy,r,v.scene=='combat',hit)
         self.effect(p,v.scene,cx,cy,r,acc)
         speed=values.get('speed_raw',0) or 0;boost=self.follow('boost',1.0 if values.get('boost_engaged') is True else 0.0,settle=0.3)
         hull=values.get('hull_pct');beat=0.5+0.5*math.sin(t*9)
         sx=max(0.25,math.cos(math.radians(self.shown_bank)));sy=max(0.35,math.cos(math.radians(self.shown_climb)))
         thrust=0.0 if values.get('landed') is True else clamp(self.pace/0.24)
-        halo(p,cx,cy+r*0.5*sy,r*0.5,r*0.55,blend(acc,'#ffb35c',boost),40+90*thrust+60*boost)
-        draw_ship(p,self.kind(values),cx,cy,r*0.64,sx,sy,blend(acc,SEV_COLOR['critical'],0.5+0.5*beat) if hit else acc,lean=self.shown_bank/60,thrust=thrust,boost=boost,t=t,
-                  damage=0 if hull is None else clamp((100-hull)/100))
+        rim=blend(acc,SEV_COLOR['critical'],0.5+0.5*beat) if hit else acc
+        if solid:
+            if hull is not None and not hit:rim=blend(rim,SEV_COLOR['critical'],clamp((60-hull)/60))   # A damaged hull turns red.
+            self.solid_ship(p,cx,cy,ring,rim,v.scene=='combat',hit)
+        else:
+            halo(p,cx,cy+r*0.5*sy,r*0.5,r*0.55,blend(acc,'#ffb35c',boost),40+90*thrust+60*boost)
+            draw_ship(p,self.kind(values),cx,cy,r*0.64,sx,sy,rim,lean=self.shown_bank/60,thrust=thrust,boost=boost,t=t,
+                      damage=0 if hull is None else clamp((100-hull)/100))
         self.left(p,QRectF(u*0.7,u*0.7,side,h-foot-u*1.2),u,values,acc);self.right(p,QRectF(w-side-u*0.7,u*0.7,side,h-foot-u*1.2),u,values,v)
         text(p,QRectF(8,h-foot-2,w-16,foot),f'Heading is live. Climb ≈ {signed(self.shown_climb,'°')} and bank ≈ {signed(self.shown_bank,'°')} are estimates (the game sends no pitch or roll).',11,COLORS['muted'])
 
@@ -109,6 +120,21 @@ class ShipView(Display):
             since=self.now-self.struck.get(i,-99)
             if 0<=since<FLASH_S and not self.still:
                 k=since/FLASH_S;arc(p,cx,cy,r*(1.02+0.16*k),start+gap,span-2*gap,color('#ffffff',210*(1-k)**2),width*(1-0.6*k))
+
+    def solid_ship(self,p,cx,cy,ring,colour,combat,hit):
+        side=ring*1.9;project=self.hologram.draw(p,QRectF(cx-side/2,cy-side/2,side,side),self.now,self.shown_bank*TILT,self.shown_climb*TILT,colour)
+        if project is None:return
+        centre,radius=shield_ring(self.hologram.shown);faces=self.shown_faces;p.setBrush(NO_BRUSH)
+        def piece(first,span,col,width,grow=1.0):
+            points=[project(q) for q in arc_points(centre,radius*grow,first,span)]
+            p.setPen(QPen(col,width,Qt.PenStyle.SolidLine,Qt.PenCapStyle.FlatCap,Qt.PenJoinStyle.RoundJoin));p.drawPolyline(points)
+        for i,(value,(first,span)) in enumerate(zip(faces,SPANS.get(len(faces),()))):
+            col=fall_color(value);width=max(4.0,ring*0.05);gap=0 if span==360 else 5;piece(first+gap,span-2*gap,color(col.name(),45),width)
+            low=combat and value<35;col.setAlpha(255 if hit else int(190+50*math.sin(self.t*7)) if low else 225);full=(span-2*gap)*clamp(value/100)
+            if full>0.5:piece(first+span/2-full/2,full,col,width)   # Shrinks towards the middle of its side.
+            since=self.now-self.struck.get(i,-99)
+            if 0<=since<FLASH_S and not self.still:
+                k=since/FLASH_S;piece(first+gap,span-2*gap,color('#ffffff',210*(1-k)**2),width*(1-0.6*k),1+0.12*k)
 
     def left(self,p,box,u,values,acc):
         speed=self.follow('speed',values.get('speed_raw'));low=box.width();rows=[]
