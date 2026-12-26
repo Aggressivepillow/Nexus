@@ -244,15 +244,19 @@ class Speaker:
         and the player's own voice, which keeps the acted warnings unless the player asked for theirs."""
         if not self.clips:return None
         sentences=list(sentences)
-        if voice_clips.cockpit(sentences) and not (self._own() and self.own_warnings):return voice_clips.plan(sentences)
+        if voice_clips.cockpit(sentences) and not (self._own() and self.own_warnings and not self._online()):return voice_clips.plan(sentences)
         if self._own():
-            if self.own_warnings:return None
+            if self.own_warnings and not self._online():return None
         elif not str(self.voice or DEFAULT_VOICE).startswith('nexus_'):return None
         return voice_clips.plan(sentences)
 
     def _own(self):
         """The own voice to speak with, or '' when none is chosen or it just failed."""
         return self.own if self.own!=self.own_bad else ''
+
+    def _online(self):
+        """An online voice (voice_cloud): never used for warnings, which must not wait for the internet."""
+        return self.own.startswith('eleven:')
 
     def say(self,text,mood='calm',recorded=False,voice=None):
         """voice: another crew member's, for this sentence only. The ship computer's voice and its ready-made warnings stay as they are."""
@@ -389,7 +393,7 @@ class Speaker:
                 if text is CLOSE:
                     import numpy as np
                     self.audio.put((gen,self._with_squelch(np.zeros(0,dtype=np.float32),effect,True),effect,0,True));continue
-                if voice is None and not recorded and self._own() and self._say_own(gen,text,mood,effect):continue
+                if voice is None and not recorded and self._own() and not (self._online() and mood in ('alert','urgent')) and self._say_own(gen,text,mood,effect):continue
                 samples=self._render(text,mood,recorded,voice)
                 if effect!='off':
                     from .voice_fx import apply

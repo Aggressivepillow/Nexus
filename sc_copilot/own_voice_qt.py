@@ -1,6 +1,6 @@
 """Settings > Voice > Your own voices: add a voice from a short recording, choose it, delete it."""
 from PySide6.QtWidgets import QFileDialog,QInputDialog,QMessageBox,QPushButton
-from . import pocket_setup,pocket_voice
+from . import pocket_setup,pocket_voice,voice_cloud
 from .core import DATA
 from .wheel_guard import PageComboBox
 
@@ -39,6 +39,7 @@ def build(window,form,chosen,warnings=False):
 def fill(window,chosen):
     combo=window.own_voice;combo.blockSignals(True);combo.clear();combo.addItem('The Kokoro voice chosen above','')
     for key,name in pocket_voice.listing(DATA).items():combo.addItem(name,key)
+    for key,name in voice_cloud.choices(DATA)['voices'].items():combo.addItem('ElevenLabs: '+name,voice_cloud.ELEVEN+key)
     combo.setCurrentIndex(max(0,combo.findData(chosen)));combo.blockSignals(False)
 
 
@@ -121,13 +122,14 @@ def start_recording(window):
 
 def test(window):
     if not window.own_voice.currentData():window.settings_message('Choose one of your own voices first.');return
-    if not ready(window):return
+    if not window.own_voice.currentData().startswith(voice_cloud.ELEVEN) and not ready(window):return
     window.speak('Nexus online. Quantum drive is spooled and the route is plotted.')
 
 
 def delete(window):
     key=window.own_voice.currentData()
     if not key:window.settings_message('Choose the voice to delete first.');return
+    if key.startswith(voice_cloud.ELEVEN):window.settings_message('That voice is on your ElevenLabs account. Delete it there.');return
     name=window.own_voice.currentText()
     if QMessageBox.question(window,'Delete voice',f'Delete the voice "{name}" and its recording from this PC?')!=QMessageBox.StandardButton.Yes:return
     window.stop_speech()

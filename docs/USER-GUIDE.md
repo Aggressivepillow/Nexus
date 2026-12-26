@@ -123,7 +123,7 @@ What you can say or type:
   - A question never sets off an action: "are my doors locked?" only tells you, "lock my doors" locks them. A short phrase such as "gear up" or "doors locked" could be either, so Nexus says how things are and asks ("Your landing gear is down. Do you want it up?"); "yes" does it. Full commands ("raise the landing gear", "lock my doors") and phrases you saved yourself still act at once.
   - Nexus says so when your ship does not report something. It cannot see missile or ammunition counts, who is targeting you, hangar doors or gimbals, and your ship reports all its doors as one state, not one by one. Tested with frames built in the official format, not yet in flight.
 - **Spoken pre-flight check** (needs official telemetry connected, sitting in the ship): "run a pre-flight check", "preflight", "are we ready to take off". Nexus leads with anything to fix (doors open or unlocked, power, engines, coolers, life support or shields switched off, hydrogen or quantum fuel under 25 percent, hull under 90 percent, warning lights, gear up while landed), then reads out what is fine (doors, power, fuel, hull, shields, gear, lights). Quick questions work too: "are my doors locked", "is my gear down", "are the lights on". The game reports doors as one combined open/locked state for the ship, not each hatch, and a field the game doesn't send is said as "not reported". Without telemetry, "run preflight" still gives the older player-reported review. Tested with synthetic frames only, not yet in game.
-- **Game actions in plain words**: "turn on the lights", "open the doors", "lower the gear", "flight ready". Since 0.8.8 Nexus sends the matching action the game listed straight away. Self-destruct, eject, emergency exit and jettison, and anything the local AI had to guess, always wait for "confirm action". Settings > Alerts > **Game actions from voice or chat** changes this. See [Official game telemetry and actions](OFFICIAL-TELEMETRY.md).
+- **Game actions in plain words**: "turn on the lights", "open the doors", "lower the gear", "flight ready". Since 0.8.8 Nexus sends the matching action the game listed straight away. Self-destruct, eject, emergency exit and jettison always wait for "confirm action". An action the local AI picked runs too, unless it fires a weapon, the speech was uncertain, or you turn off **Run the ship action the AI picks without asking**. To have the AI act on a description, say "Nexus" first: "Nexus, it's pitch black out here". Settings > Alerts > **Game actions from voice or chat** changes this. See [Official game telemetry and actions](OFFICIAL-TELEMETRY.md).
 - **What next**: "what should I do next" gives the briefing.
 - **Voice reminders**: "remind me in 20 minutes to check my refinery", "remind me to sell cargo in an hour and a half", "remind me at 9:30 pm to log off". See [Voice reminders](#voice-reminders).
 - **Rumor mode**: "tell me a rumor about Aberdeen" (or "any rumors" to use your current location from telemetry), and "rumor mode on" / "rumor mode off" to switch Explore framing for AI answers. Rumors are leads from imported location records, never invented discoveries.
@@ -896,7 +896,7 @@ Settings > Commands now contains 30 exact phrases in flight/navigation, engineer
 - **Co-pilot mode** (recommended, on at launch): always listening, or "Wake phrase first" in Settings > Listening > **Co-pilot listening**. It renews itself until you turn it off.
 - **Tray wake session**: wake phrase only, for ten minutes at a time. See below.
 
-A game action you ask for by voice or text runs at once. Self-destruct, eject, emergency exit and jettison, and any action the local AI picked for you, always wait for "confirm action", even when Settings says never ask. Only plain requests such as "eject" or "jettison the volatile cargo" reach those four; "stop eject" or "open the cargo" never do (fixed in 0.9.8). Settings can require it for every action. One sentence can name up to three actions.
+A game action you ask for by voice or text runs at once. Self-destruct, eject, emergency exit and jettison always wait for "confirm action" (so does an AI pick that fires a weapon, follows uncertain speech, or with the AI-picks switch off), even when Settings says never ask. Only plain requests such as "eject" or "jettison the volatile cargo" reach those four; "stop eject" or "open the cargo" never do (fixed in 0.9.8). Settings can require it for every action. One sentence can name up to three actions.
 
 ### Background wake-word session
 This is separate from co-pilot mode; you don't need it when co-pilot mode is on. Enable the separate tray wake consent in Settings > Listening. Use the tray action Arm background wake conversation (10 min). This works without the global hotkey. The microphone is rearmed between responses only during the bounded session, and disarming cancels pending transcripts. This is repeated wake-word interaction, not an open-microphone continuous conversation. Physical microphone and speech validation remains required.
@@ -1096,6 +1096,14 @@ Say or type any of these. Nothing here goes to the game, a model or the network.
 
 Unclear speech can ask for a repeat or read the list, never change anything. Not tried with a real microphone or speaker.
 
+## Plans, apps, files and song searches
+
+- "Later I need to sell my ore" or "after this I'm going to refuel" goes on your to-do list. "What am I working on?" reads the contracts
+  Nexus saw you accept in the game log (not yet checked against your log) and the list.
+- "Open Spotify", "open Discord", "launch the Elite app": apps from the Windows Start menu. "Open my downloads folder". "Find the file
+  called keybinds" looks under Desktop, Documents and Downloads and opens its folder; nothing is run, changed or deleted.
+- "Play Daft Punk on Spotify" (or TIDAL) opens that app's search; you press play. Pause and skip work as before.
+
 ## Your own sounds
 
 Settings > Voice > **Your own sounds**: pick something that happens, then **Choose a sound** (WAV, MP3, OGG, FLAC or M4A, up to 20 MB). Nexus keeps
@@ -1208,6 +1216,9 @@ While official game telemetry is connected, Nexus keeps a log of each play sessi
 Tested with unit tests and synthetic telemetry only, not yet in the live game.
 
 ## Money log
+
+Shop and cargo terminal trades are read from the game log when it is on. With telemetry connected the wallet confirms them; without it they
+are kept as "likely" and left out of the wallet totals. The log wording comes from public tools and has not been seen in your log yet.
 
 The session log keeps totals. The money log keeps every single wallet change, and what it was for when that is known.
 
@@ -1534,3 +1545,22 @@ Say **"back up my controls"**, or press **Operations > Back up game controls, se
 keybinds (active and exported), game settings, saved characters and `user.cfg` into a dated folder in its own data folder.
 To put one back, close Star Citizen and press **Operations > Restore a settings backup…**. The files there now are backed
 up first. Do this before a big patch or a reinstall. Restoring has not been tried with a real install yet.
+
+## Online voices and other small things (0.9.56)
+
+**Online voices** (Settings > Voice) use your own accounts. Everything is off until you paste a key, and a key is stored
+encrypted for your Windows user.
+
+- **Google Gemini hearing:** create a free key at https://aistudio.google.com/apikey, paste it, then choose Google Gemini
+  under "Turn speech into text with". Google may use free-tier recordings to improve its products.
+- **OpenAI hearing:** needs a paid API key; ChatGPT Plus is billed separately.
+- **ElevenLabs talking:** paste your key, press "Load my ElevenLabs voices", pick one under "Ship computer speaks with"
+  and save. Natural voice (Kokoro) must be on. What Nexus says aloud is sent to ElevenLabs.
+
+Only a recording made while you hold Talk, or a sentence in which your PC already heard "Nexus" or a crew member, is sent.
+Warnings stay on your PC. Private mode sends nothing. If a service fails, Nexus uses your PC. None of the three has been
+tried against the real service yet.
+
+**Also new:** "what time is it", "what's today's date", a soft
+thinking sound (switch), and "Draw a face" for crew members with your OpenAI key (paid per picture). When the AI model
+picks the same control for the same words three times, Nexus remembers them; say "forget the learned commands" to clear it.

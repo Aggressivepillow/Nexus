@@ -25,6 +25,10 @@ for the SDK 5.0.4 schema. Nexus is an unofficial fan project, and CIG/RSI have n
 
 ## Setup in the game
 
+**Operations > Set up telemetry in Star Citizen for me** does steps 1 to 3 after a yes: it writes the three settings and a passphrase into
+the game's `user.cfg` (plain text, where the game reads it), keeps a copy of the file, and connects. Restart the game afterwards. Not yet
+tried against a real game. Or do it by hand:
+
 1. Options: set **Game Telemetry** to Yes and keep **Local Services Access** on **Local Only**.
 2. Click **Game Telemetry Passphrase** to copy it.
 3. For actions, also set **Game Telemetry Actions** to Yes. These settings are off by default. You can also set them in
@@ -52,11 +56,12 @@ time and reconnects on its own after that. The alert choices are locked while yo
     as `/action` commands instead of guessing. Questions ("how do I turn on the lights?") are never treated as
     requests.
   - If no words match and a local model is configured, the model may pick **one** id from the same allowed list.
-    The proposal then says the local AI picked it, so check it before you confirm. Its answer is checked against
-    the list, and it can't confirm or send anything.
+    Its answer is checked against the list. Since 2026-12-26 (owner decision) that pick runs without asking, unless it
+    is irreversible or fires a weapon, the speech was uncertain, or the switch is off; then you confirm it. A
+    description ("it's pitch black") reaches the model only when you say "Nexus" first.
 - **Since 0.8.8 (owner decision 2026-12-20) a request runs at once**: one request sends one action, and the output
   says what it is doing (for example "Lowering the landing gear"). Two exceptions wait for "confirm action" (or **Confirm pending game action**) within 15 seconds:
-  self-destruct, eject, emergency exit, jettison, and any id the local AI picked. "cancel action" drops a pending one; a new request replaces it.
+  self-destruct, eject, emergency exit, jettison, and an AI pick as described above. "cancel action" drops a pending one; a new request replaces it.
   Settings > Alerts > **Game actions from voice or chat** can switch back to always asking, or to never asking.
   Speech Whisper marks as uncertain is never sent as an action.
 - Limits: one request (or confirmation) sends one action. The same action can't be sent again within 1 s, and no more than 10
@@ -65,7 +70,7 @@ time and reconnects on its own after that. The alert choices are locked while yo
   missile, countermeasure, targeting, turret, gimbal, ejection and self-destruct ids. They follow the same rule as
   every other action (except that self-destruct, eject, emergency exit and jettison always ask first) and count against the same limits. Only malformed ids are refused.
 - **Never:** loops, timers, macros, sequences, or actions triggered by telemetry, alerts or a model on its own. The
-  model's only role is the proposal step above, for a request you made, and you confirm what it picked. This follows
+  model's only role is to pick one id for a request you made, as described above. This follows
   CIG's Developer Terms section 4: "Send only documented commands that the player deliberately initiates… A display
   may update automatically in response to telemetry. That update must never trigger a gameplay action."
 
