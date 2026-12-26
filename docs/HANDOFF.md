@@ -81,6 +81,12 @@ This repository is public. Never put names, e-mail addresses, local paths, devic
 - **Installed:** 0.9.43 was run on the owner's PC (long voice check: 241 sentences, 25 misheard, none wrong as typed).
   Almost nothing added after 0.9.31 has a result from their PC or from the game.
 
+- **Performance tab (0.9.57, branch `claude/fps-tuner`, owner request 2026-12-26):** `fps_tuner.py` tries the game's saved
+  graphics values one launch at a time. Unverified on the owner's PC: that telemetry reports the frame rate, that the game
+  keeps values written to `attributes.xml`, and what the level numbers mean (names were checked against the owner's file, where
+  nearly every level is already 1, so upscaling is the main thing left to test). Versions 0.9.55 (PR 217) and
+  0.9.56 (PR 214) are open, so merge order decides the final number.
+
 ## Owner decisions
 
 | Date | Decision |

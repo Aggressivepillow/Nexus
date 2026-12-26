@@ -4,7 +4,7 @@ A personal, local-first desktop companion for Star Citizen on Windows. Formerly 
 that, SC Co-Pilot). Unofficial fan project, not affiliated with or endorsed by Cloud Imperium Games. Nexus's own code is MIT licensed ([`LICENSE`](LICENSE); the Star Citizen SDK parts keep CIG's terms).
 Third-party licences and the open items before a public release: [`docs/THIRD-PARTY-LICENCES.md`](docs/THIRD-PARTY-LICENCES.md).
 
-> **Status: preview 0.9.54, unsigned, not a stable release.** CI builds and tests the app on Windows. No live game,
+> **Status: preview 0.9.57, unsigned, not a stable release.** CI builds and tests the app on Windows. No live game,
 > local AI, audio or GPU hardware acceptance, independent security audit, or signed release is claimed.
 > See [Personal-only release review](docs/PERSONAL-RELEASE-REVIEW.md) and [Release gates](docs/RELEASE-GATES.md).
 
@@ -237,6 +237,9 @@ for conversation (no paid AI API), and deterministic offline advisors that work 
   [User guide](docs/USER-GUIDE.md#flight-sticks).
 
 Detailed instructions for each feature are in the [User guide](docs/USER-GUIDE.md).
+
+**Performance tab (0.9.57):** change the game's saved graphics settings from Nexus, or let it try them one launch at a time
+and keep what is clearly faster ([how](docs/USER-GUIDE.md#performance-tab-finding-the-best-graphics-settings)). Not yet tried on a real game install.
 
 ## Quick start (Windows)
 

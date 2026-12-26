@@ -5,6 +5,7 @@ Every release adds its own entry here (tests/test_everyday.py checks that the cu
 from .release import VERSION,version_tuple
 
 NOTES={
+    '0.9.57':('New Performance tab: change your game\'s graphics settings from Nexus, or press Find my best settings and it tries them one launch at a time and keeps what is faster.',),
     '0.9.54':('I now work out many more names I misheard in your voice check.',
               'I understand more ways of asking, such as "how much for a MOLE" or "who sells the Arrow".',
               '"Pull the gear up", "lock every door" and "start the quantum jump" now work as ship orders.',

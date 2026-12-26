@@ -285,6 +285,20 @@ video memory, the game's frame rate (with telemetry connected and the game's per
 holds, your AI settings and the timings of voice answers. No chat, speech, names or file paths are in it, and nothing is sent.
 Temperatures and power draw are not read. Each reading of the graphics cards briefly starts Windows PowerShell.
 
+## Performance tab: finding the best graphics settings
+
+The tab lists the graphics values saved in the game's own `attributes.xml`. Pick a value and press **Apply my choices**
+(game closed), or press **Find my best settings**:
+
+1. Nexus keeps a copy of your settings, then asks you to start the game. The first test is your settings as they are.
+2. Go to the same busy place each time. Nexus skips the first 2 minutes of frame rate, measures 3, then says it has the number.
+3. Close the game. Nexus writes the next combination and says so. Repeat until it says it is done.
+
+One setting is tried at a time and stays changed only when it is at least 3% faster. The frame rate comes from the game's
+telemetry; if none arrives, type the number you saw. **Stop** keeps the best so far, and **Put back** restores what you had.
+To add a setting that is not listed (upscaling, for instance), change it once in the game's menu, close the game and press
+Reload. Not yet tried on a real game install.
+
 ## Self-test
 
 **Diagnostics > Run self-test** runs these checks on your own PC and lists each as PASS, WARN, FAIL or SKIP with the

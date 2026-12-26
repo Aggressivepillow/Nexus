@@ -338,3 +338,4 @@ Version 0.9.0 (PRs 35-64): About / self-test report shows 0.9.0; run the guided 
 0.9.52: convert the Gladius or Arrow for the 3D view, sit in it and open Live displays > Pop out; a hologram with a shield ring should show.
 0.9.53: close the game, Diagnostics > Install / update StarStrings; the report should say how many item names got labels from other packs.
 0.9.54: "how much for a MOLE" gives its price; "pull the gear up", "lock every door" and "start the quantum jump" send their actions.
+0.9.57: with the game closed open Performance > Find my best settings; each launch should be measured and the next setting written after you close the game.
