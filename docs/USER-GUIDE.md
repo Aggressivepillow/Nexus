@@ -397,7 +397,12 @@ and has to be updated after every game patch, or contracts show blank or missing
   their main figures; ships shield, hull, speed, cargo and crew. Craftable items list their materials, materials say how many
   blueprints use them, and ship parts StarStrings leaves plain get a label such as `Mil/1/A`. Every block names the game version its
   figures are from, for example `Stats (4.10.3)`: they can be older than the game. The text is fixed at install time, so after a
-  knowledge update install again to get newer figures. Needs downloaded knowledge; without it you get StarStrings as it is.
+  knowledge update install again to get newer figures. Needs downloaded knowledge; without it the figures are left out.
+- **Labels from other packs** (same switch): names that are still plain get the class, size and grade, missile tracking type or
+  bomb size that [BeltaKoda's Remix](https://github.com/BeltaKoda/ScCompLangPackRemix) or
+  [ExoAE's pack](https://github.com/ExoAE/ScCompLangPack) gives them, written in StarStrings' own form (`Mil/1/A`). Only the
+  label is taken, and only for exactly the same name, so none of their other text is installed. Both are downloaded from GitHub
+  during the install; if one can't be had, the rest is installed and the report says so.
 - CIG has allowed custom `global.ini` files for translations and leaves third-party packs to your own discretion. It has not said
   whether packs with added information, from StarStrings or from Nexus, are fine.
 - Before changing anything it copies the current `global.ini` and `user.cfg` to `starstrings-backups\<date-time>` in

@@ -11,6 +11,7 @@ import math
 import re
 from collections import Counter
 
+from . import text_fill
 from .starstrings import load_state
 
 CATEGORIES=('ships','items_WeaponGun','items_WeaponPersonal','items_Missile','items_Shield','items_PowerPlant','items_Cooler','items_QuantumDrive','items_Radar','items_FPS_Consumable')
@@ -187,6 +188,12 @@ def add(data,kb):
         f'and labels to {done["labels"]} more ship parts. The figures are from game version {latest if latest==oldest else oldest+" to "+latest}.')
 
 
-def chosen(data_dir,kb):
-    """What install_latest runs on the downloaded pack, or None when the player turned the extra facts off (on by default)."""
-    return (lambda data:add(data,kb)) if kb is not None and load_state(data_dir).get('add_stats',True) else None
+def chosen(data_dir,kb,op=None):
+    """What install_latest runs on the downloaded pack, or None when the player turned the extra facts off (on by default).
+    Nexus's own facts first, from the saved records; then the labels the other packs have for names that are still bare."""
+    if kb is None or not load_state(data_dir).get('add_stats',True):return None
+    def extras(data):
+        data,note=add(data,kb)
+        data,more=text_fill.add(data,op)
+        return data,note+'\n'+more
+    return extras

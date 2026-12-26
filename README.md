@@ -211,8 +211,8 @@ for conversation (no paid AI API), and deterministic offline advisors that work 
 - **StarStrings installer:** Diagnostics > Install / update StarStrings fetches MrKraken's community
   [StarStrings](https://github.com/MrKraken/StarStrings) text pack from GitHub, backs up your `global.ini` and
   `user.cfg`, installs it into the LIVE folder and adds `g_language = english`. Unless you switch it off, Nexus also adds
-  weapon, ship part, missile and ship stats, crafting recipes and more part labels from your saved knowledge to the item
-  texts. Optional update check (and auto-install) at start-up, and one-click restore. See the [User guide](docs/USER-GUIDE.md#starstrings-community-text-pack).
+  weapon, ship part, missile and ship stats and crafting recipes from your saved knowledge to the item texts, and labels the
+  parts StarStrings leaves plain, from those records and from the BeltaKoda and ExoAE packs. Optional update check (and auto-install) at start-up, and one-click restore. See the [User guide](docs/USER-GUIDE.md#starstrings-community-text-pack).
 - **Updates itself when you agree:** Nexus tells you about a new version on the public Releases page, downloads and checks it, and installs it after
   your click. The installers are not signed. See the [User guide](docs/USER-GUIDE.md#updating-nexus).
 - **Patch-day helper:** Diagnostics > Patch-day helper, after a game update, clears the Star Citizen shader cache
