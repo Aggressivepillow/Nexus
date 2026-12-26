@@ -11,7 +11,8 @@ This repository is public. Never put names, e-mail addresses, local paths, devic
 
 1. `main` is the only branch that matters. The latest release is **0.9.52** once its pull request is merged (GitHub Releases); installed copies of
    Nexus offer it by themselves.
-2. The next step is the owner trying the 0.9.52 shield hologram in a Gladius or Arrow and reporting back (see also
+2. Merged but not yet released: "NYXI" is read as "Nyx I"; it goes out with the version after 0.9.52 (add it to
+   `whats_new.NOTES` then). The next step is the owner trying the 0.9.52 shield hologram in a Gladius or Arrow and reporting back (see also
    "Ask the owner for"). Converting more ships in the add-on was offered and not chosen.
 3. Before building something new, read "Owner decisions" and "Ruled out or on hold".
 
