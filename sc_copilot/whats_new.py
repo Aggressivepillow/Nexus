@@ -5,6 +5,7 @@ Every release adds its own entry here (tests/test_everyday.py checks that the cu
 from .release import VERSION,version_tuple
 
 NOTES={
+    '0.9.64':('Ask what the secret ingredient is.',),
     '0.9.63':('Google Gemini and OpenAI hearing are now given the same game names as your PC, plus your own words, so ship and place names come through better.',
               'Gemini hearing now uses Google\'s newer transcription model, and with a key saved, Run self-test shows what Whisper and Gemini each hear.'),
     '0.9.62':('I fixed most of what your overnight voice check caught, such as "SCU", "hull health" and many ship, outpost and knife names.',

@@ -976,6 +976,7 @@ distances plus five minutes at each end.
   answers with the best run that carries illegal goods (from your location and ship, from telemetry) and the illegal
   contracts in the saved records. The whole sentence has to be the phrase. Without telemetry it says what it is missing;
   name the place and SCU with "best illegal trade run from Area18 with 96 SCU".
+- "What is the secret ingredient?" gets the only honest answer (unless banter is off).
 - "mixed load from here with 96 SCU", "multi stop trade run from here", "where can I sell 300 SCU of gold".
 - "price history of gold" (asks UEX then), "loading plan for 96 SCU" or "loading plan" for your hauling stops.
 - "mark Lorville as dangerous: pirates", "show my dangerous places", "unmark Lorville". These are your own notes, not
