@@ -2,12 +2,12 @@
 
 Checks: other operations and the scheduled-sync lock, the knowledge database, offline commands, Ollama, the selected
 model and how much of it sits in GPU memory (/api/ps), a real chat round trip through core.answer, Windows speech
-rendered to a WAV file (and transcribed back when a Whisper model is set; with a Gemini key saved, three sentences heard by
-both Whisper and Gemini), the game telemetry port, the live stream,
+rendered to a WAV file (and transcribed back when a Whisper model is set; with a Gemini key saved, up to COMPARE_SENTENCES
+sentences heard by both Whisper and Gemini), the game telemetry port, the live stream,
 the game's action list, and the code-only safety rules (every action, combat included, waits for confirmation; bug-report redaction).
 
 Nothing here downloads a model or sends a game action. The only use of the network beyond loopback is the Gemini comparison
-(owner request 2026-12-27): computer-made speech of fixed sentences, on the player's own key, never in private mode. The report is scrubbed with
+(owner request 2026-12-27): computer-made speech of set sentences and saved game names, on the player's own key, never in private mode. The report is scrubbed with
 the Report bug rules and refused if the passphrase or the OS user name is still in it. Play-test steps that the code
 can fully check are filled in, but never over a result the player recorded by hand.
 """
@@ -28,10 +28,14 @@ STATUSES=('pass','warn','fail','skip')
 AUTO_PREFIX='Self-test: '
 CHAT_QUESTION='Nexus self-test: in one sentence, what does a quantum drive do?'
 SPOKEN_PHRASE='Landing gear down. Quantum drive ready.'
-# Whisper beside Gemini: few and short, because free Gemini keys have small daily limits.
-COMPARE_PHRASES=('Set a course for Lorville, then Orison.',
-                 'Where can I sell Quantainium near MicroTech?',
-                 'Compare the Gladius with the Carrack in Pyro.')
+# Whisper beside Gemini. Owner request 2026-12-27: while Nexus is being tested, use a major part of the free daily allowance.
+# Google's free limits for gemini-transcribe-1 (rate limits page, 2026-12): 30 requests a minute, 300 a day, shared with the
+# player's own talking. To turn it back down, lower COMPARE_SENTENCES (3 asks only the three below).
+COMPARE_SENTENCES=200
+COMPARE_PER_MINUTE=24
+COMPARE_PHRASES=(('Set a course for Lorville, then Orison.',('Lorville','Orison')),
+                 ('Where can I sell Quantainium near MicroTech?',('Quantainium','MicroTech')),
+                 ('Compare the Gladius with the Carrack in Pyro.',('Gladius','Carrack','Pyro')))
 CATEGORY_LIMIT=80
 
 DETAIL_LIMIT=500
@@ -103,10 +107,10 @@ class Warn(Exception):
 
 class Runner:
     def __init__(self,inputs,*,progress=None,cancel=None,open_url=None,provider_factory=None,platform=None,
-                 run_process=subprocess.run,probe=None,list_actions=None,transcriber=None,opener=None):
+                 run_process=subprocess.run,probe=None,list_actions=None,transcriber=None,opener=None,clock=time.monotonic):
         self.inputs=inputs;self.progress=progress;self.cancel=cancel;self.open_url=open_url
         self.provider_factory=provider_factory;self.platform=platform or sys.platform;self.run_process=run_process
-        self.probe=probe;self.list_actions=list_actions;self.transcriber=transcriber;self.opener=opener
+        self.probe=probe;self.list_actions=list_actions;self.transcriber=transcriber;self.opener=opener;self.clock=clock
         self.results=[];self.facts={};self.catalog=None;self.stream_wait=4.0
 
     def check(self,id,title,fn):
@@ -131,16 +135,12 @@ class Runner:
         self.check('chat_round_trip','Chat round trip through the co-pilot',self.chat_round_trip)
         self.check('speech_render','Windows speech renders',self.speech_render)
         self.check('speech_roundtrip','Speech understood by Whisper',self.speech_roundtrip)
-        for number,phrase in enumerate(COMPARE_PHRASES,1):
-            self.check(f'speech_compare_{number}',f'Whisper beside Gemini ({number} of {len(COMPARE_PHRASES)})',
-                       lambda data,phrase=phrase:self.speech_compare(data,phrase))
-        folder=self.facts.pop('compare_dir',None)
-        if folder is not None:folder.cleanup()
         self.check('telemetry_port','Game telemetry port',self.telemetry_port)
         self.check('telemetry_stream','Telemetry frames arriving',self.telemetry_stream)
         self.check('game_actions','Game action list (/actions)',self.game_actions)
         self.check('action_confirmation','Actions wait for confirmation',self.action_confirmation)
         self.check('report_redaction','Reports leave out the passphrase',self.report_redaction)
+        self.check('speech_compare','Whisper beside Gemini',self.speech_compare)      # last: it takes minutes
         return self.results
 
     # Nexus itself.
@@ -324,46 +324,86 @@ class Runner:
             if (audio.getframerate(),audio.getnchannels(),audio.getsampwidth())!=(16000,1,2):raise AssertionError('Unexpected audio from Windows speech.')
             return audio.readframes(audio.getnframes())
 
-    def speech_compare(self,data,phrase):
-        """The same computer-made sentence heard by Whisper on this PC and by Gemini online, with the same expected words."""
+    def compare_list(self):
+        """((sentence, the names in it), ...): the three fixed ones, then questions about saved names, the same every run."""
+        out=list(COMPARE_PHRASES)
+        try:
+            from .voice_sweep_names import extra
+            out+=[(sentence,(name,)) for _,_,sentence,name in extra(self.inputs.kb)]
+        except Exception:pass                       # an unreadable database is its own check; the fixed three still run
+        return out[:COMPARE_SENTENCES]
+
+    def speech_compare(self,data):
+        """The same computer-made sentences heard by Whisper on this PC and by Gemini online, with the same expected words.
+
+        Paced under Google's per-minute limit. Any refusal from Google ends it; what was heard until then is still reported.
+        """
         if self.inputs.private:raise Skip('Private mode is on: nothing is sent to Gemini.')
         if not self.inputs.gemini_key:raise Skip('No Google Gemini key saved in Settings > Voice.')
         if self.platform!='win32':raise Skip('Windows speech only runs on Windows.')
-        if 'gemini_failed' in self.facts:raise Skip('Gemini did not answer the sentence before, so no more were sent.')
         from .voice import Transcriber
         from .voice_cloud import google_text
+        from .voice_sweep import plain
         from .voice_vocabulary import hint_list
-        folder=self.facts.get('compare_dir') or self.facts.setdefault('compare_dir',tempfile.TemporaryDirectory(prefix='nexus-self-test-'))
-        pcm=self.render(phrase,Path(folder.name)/f'compare-{len(self.results)}.wav')
-        expected=_words(phrase);data['sentence']=phrase
-        def score(text):return sum(w in _words(text) for w in expected)
-        whisper=None;local='Whisper: no model folder.'
-        if self.inputs.whisper_path:
-            started=perf_counter()
-            self.transcriber=self.transcriber or Transcriber()
-            text=self.transcriber.transcribe(pcm,self.inputs.whisper_path,cpu_threads=2,vocabulary=self.inputs.hints)
-            took=perf_counter()-started;whisper=score(text)
-            data.update(whisper_text=text[:200],whisper_seconds=round(took,2),whisper_words=whisper)
-            local=f'Whisper {whisper}/{len(expected)} in {took:.1f} s: "{text[:100]}".'
-        hints=[] if self.facts.get('names_refused') else hint_list(self.inputs.hints)
-        started=perf_counter()
-        try:
-            try:text=google_text(self.inputs.gemini_key,pcm,self.opener,hints)
-            except urllib.error.HTTPError as error:
-                if error.code!=400 or not hints:raise
-                text=google_text(self.inputs.gemini_key,pcm,self.opener);self.facts['names_refused']=True
-        except (OSError,ValueError,KeyError,IndexError,TypeError,AttributeError) as exc:
-            self.facts['gemini_failed']=True
-            why=f'error {exc.code}' if isinstance(exc,urllib.error.HTTPError) else type(exc).__name__
-            if getattr(exc,'code',None)==429:raise Warn(f'{local} Gemini: daily or per-minute limit reached (error 429).')
-            raise AssertionError(f'{local} Gemini gave no answer ({why}).')
-        took=perf_counter()-started;gemini=score(text)
-        data.update(gemini_text=text[:200],gemini_seconds=round(took,2),gemini_words=gemini,sentence_words=len(expected),
-                    names_sent=0 if self.facts.get('names_refused') else len(hints))
-        line=f'{local} Gemini {gemini}/{len(expected)} in {took:.1f} s: "{text[:100]}".'
-        if self.facts.get('names_refused'):raise Warn(line+' Gemini refused the name list, so it was asked without.')
-        if gemini<(whisper if whisper is not None else len(expected)*.8):raise Warn(line+' Gemini caught fewer words.')
+        sentences=self.compare_list();hints=hint_list(self.inputs.hints);whisper_on=bool(self.inputs.whisper_path)
+        if whisper_on:self.transcriber=self.transcriber or Transcriber()
+        tally={who:{'words':0,'names':0,'seconds':0.0} for who in ('whisper','gemini')}
+        heard=[];asked=words=names=failures=0;stopped='';refused=False;last=None
+        def note(who,text,sentence,wanted,took):
+            said=_words(text);right=sum(w in said for w in _words(sentence));found=sum(plain(n) in plain(text) for n in wanted)
+            tally[who]['words']+=right;tally[who]['names']+=found;tally[who]['seconds']+=took
+            return right
+        with tempfile.TemporaryDirectory(prefix='nexus-self-test-') as folder:
+            for number,(sentence,wanted) in enumerate(sentences):
+                if self.cancel is not None and self.cancel.is_set():stopped='Self-test stopped.';break
+                if number%20==0 and self.progress:self.progress(f'Self-test: Whisper beside Gemini, {number} of {len(sentences)}…')
+                path=Path(folder)/'compare.wav';path.unlink(missing_ok=True);pcm=self.render(sentence,path)
+                local=None
+                if whisper_on:
+                    started=perf_counter()
+                    local=(self.transcriber.transcribe(pcm,self.inputs.whisper_path,cpu_threads=2,vocabulary=self.inputs.hints),perf_counter()-started)
+                if last is not None:self.wait(max(0.0,60/COMPARE_PER_MINUTE-(self.clock()-last)))
+                last=self.clock();started=perf_counter()
+                try:
+                    asked+=1
+                    try:text=google_text(self.inputs.gemini_key,pcm,self.opener,[] if refused else hints)
+                    except urllib.error.HTTPError as error:
+                        if error.code!=400 or refused or not hints:raise
+                        self.wait(60/COMPARE_PER_MINUTE);asked+=1;last=self.clock()
+                        text=google_text(self.inputs.gemini_key,pcm,self.opener);refused=True
+                except urllib.error.HTTPError as error:
+                    stopped=('Google\'s daily or per-minute limit was reached (error 429).' if error.code==429
+                             else f'Google refused (error {error.code}).');break
+                except (OSError,ValueError,KeyError,IndexError,TypeError,AttributeError) as exc:
+                    failures+=1
+                    if failures<3:continue                                  # one slow or odd answer is not a refusal
+                    stopped=f'Gemini gave no answer three times running ({type(exc).__name__}).';break
+                failures=0;took=perf_counter()-started
+                expected=len(_words(sentence));words+=expected;names+=len(wanted)
+                row={'sentence':sentence,'gemini':text[:200]}
+                gemini_right=note('gemini',text,sentence,wanted,took)
+                if local is not None:row.update(whisper=local[0][:200]);row['whisper_right']=note('whisper',local[0],sentence,wanted,local[1])
+                row['gemini_right']=gemini_right
+                if gemini_right<expected or row.get('whisper_right',expected)<expected:heard.append(row)
+                else:heard.append(None)
+        done=len(heard)
+        data.update(sentences=done,planned=len(sentences),requests=asked,names_refused=refused,names_in_sentences=names,words_in_sentences=words,
+                    missed=[row for row in heard if row][:200])
+        if not done:raise AssertionError(f'Nothing was compared. {stopped}')
+        parts=[]
+        for who,label in (('whisper','Whisper'),('gemini','Gemini')):
+            if who=='whisper' and not whisper_on:parts.append('Whisper: no model folder.');continue
+            got=tally[who];data[who]={'names_right':got['names'],'words_right':got['words'],'average_seconds':round(got['seconds']/done,2)}
+            parts.append(f'{label}: {got["names"]} of {names} names, {got["words"]*100//max(words,1)}% of words, {got["seconds"]/done:.1f} s each.')
+        line=f'{done} of {len(sentences)} sentences ({asked} Gemini requests). '+' '.join(parts)+' Missed ones are in the report.'
+        if stopped:raise Warn(f'{line} Stopped early: {stopped}')
+        if refused:raise Warn(line+' Gemini refused the name list, so it was asked without.')
+        if whisper_on and tally['gemini']['names']<tally['whisper']['names']:raise Warn(line+' Gemini caught fewer names.')
         return line
+
+    def wait(self,seconds):
+        if self.cancel is not None:self.cancel.wait(seconds)
+        else:time.sleep(seconds)
 
     # Game telemetry.
     def telemetry_port(self,data):

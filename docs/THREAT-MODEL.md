@@ -51,8 +51,8 @@ No stable release until CI gates pass for the final source, installed runtime an
 Optional, on the player's own keys (`voice_cloud.py`). Sent: the text Nexus speaks (ElevenLabs; can include money, cargo and
 the player's question, never warnings), a recording (OpenAI or Google, only a held Talk or one naming a crew member; the
 free Gemini tier may be used to improve Google's products) with the words the local recognizer is told to expect (game names, the
-player's own words and voice word list, a custom character's name; at most 24), the self-test's three fixed sentences in the
-Windows voice (Google, only when the player runs it with a key saved), a face description (OpenAI). Fixed HTTPS hosts, no redirects,
+player's own words and voice word list, a custom character's name; at most 24), the self-test's questions about game names (up to
+200) in the Windows voice (Google, only when the player runs it with a key saved), a face description (OpenAI). Fixed HTTPS hosts, no redirects,
 size caps, DPAPI-encrypted keys, nothing in private mode. Returned words keep the local recognizer's doubts, so they never
 gain rights that uncertain speech lacks, but an online transcript can differ from what the PC heard; actions that can't be
 undone still ask. A recording that names Nexus can also hold other people's voices.

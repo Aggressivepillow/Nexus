@@ -96,8 +96,8 @@ def start(window):
         window.diagnostics.appendPlainText('A self-test is already running.');return False
     values=inputs(window)
     window.tabs.setCurrentIndex(window.tabs.indexOf(window.diagnostics_page)) if hasattr(window,'diagnostics_page') else None
-    window.diagnostics.setPlainText('Self-test started. It sends no game actions. It checks this PC; with a Gemini key saved it also sends three computer-made '
-                                    'sentences to Gemini. Most checks take a second; loading the model can take a minute.')
+    window.diagnostics.setPlainText('Self-test started. It sends no game actions. It checks this PC; with a Gemini key saved it ends by comparing Whisper and '
+                                    'Gemini on up to 200 computer-made sentences, which uses most of a free key\'s day and can take 15 minutes.')
     import threading
     window.self_test_cancel=cancel=threading.Event()  # set on close: remaining checks are skipped
     from PySide6.QtCore import QStandardPaths

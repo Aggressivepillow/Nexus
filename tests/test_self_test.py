@@ -84,7 +84,7 @@ class LocalChecksTests(Base):
         r=self.runner()
         with patch.object(self_test.Runner,'knowledge',side_effect=RuntimeError('C:\\secret\\path')):results=r.run()
         self.assertEqual(results[1].status,'fail');self.assertTrue(results[1].detail.startswith('RuntimeError (in '),results[1].detail);self.assertNotIn('secret',results[1].detail)
-        self.assertEqual(len(results),16)
+        self.assertEqual(len(results),14)
 
     def test_cancel_skips_remaining_checks(self):
         cancel=threading.Event();cancel.set();values=self_test.Inputs(kb=self.kb)
@@ -94,7 +94,7 @@ class LocalChecksTests(Base):
     def test_progress_names_each_check(self):
         seen=[];values=self_test.Inputs(kb=self.kb)
         self_test.run(values,progress=seen.append,probe=lambda:False,platform='linux')
-        self.assertEqual(len(seen),16);self.assertTrue(seen[0].startswith('Self-test: '))
+        self.assertEqual(len(seen),14);self.assertTrue(seen[0].startswith('Self-test: '))
 
 
 class TelemetryChecksTests(Base):
@@ -149,42 +149,66 @@ def fake_speech(seconds=1.5,code=0):
 
 
 class CompareTests(Base):
-    def compare(self,server,**values):
+    def compare(self,server,sentences=3,**values):
         r=self.runner(whisper_path='C:/models/whisper',hints=('Lorville','Orison'),**values);r.platform='win32';r.run_process=fake_speech()
         r.opener=server;r.transcriber=Mock(transcribe=Mock(return_value='Set a course for Lorville, then horizon.'))
-        with patch.object(sys,'platform','win32'):
-            for n in (1,2):r.check(f'c{n}','Compare',lambda data:r.speech_compare(data,self_test.COMPARE_PHRASES[0]))
-        return r.results
+        r.waits=[];r.wait=r.waits.append;r.clock=lambda:0.0
+        with patch.object(sys,'platform','win32'),patch.object(self_test,'COMPARE_SENTENCES',sentences):
+            r.check('c','Compare',r.speech_compare)
+        return r.results[0],r
 
     def reply(self,text):
         return lambda request,timeout:io.BytesIO(json.dumps({'candidates':[{'content':{'parts':[{'text':text}]}}]}).encode())
 
-    def test_both_transcripts_are_shown(self):
-        first,_=self.compare(self.reply('Set a course for Lorville, then Orison.'),gemini_key='key-0123456789')
-        self.assertEqual(first.status,'pass',first.detail);self.assertIn('horizon',first.detail);self.assertIn('Orison',first.detail)
-        self.assertEqual((first.data['whisper_words'],first.data['gemini_words'],first.data['names_sent']),(6,7,2))
+    def test_both_are_counted_and_requests_are_spaced(self):
+        result,r=self.compare(self.reply('Set a course for Lorville, then Orison.'),gemini_key='key-0123456789')
+        self.assertEqual(result.status,'pass',result.detail);self.assertEqual((result.data['sentences'],result.data['requests']),(3,3))
+        self.assertEqual((result.data['whisper']['names_right'],result.data['gemini']['names_right']),(1,2))
+        self.assertEqual(r.waits,[60/self_test.COMPARE_PER_MINUTE]*2);self.assertLess(self_test.COMPARE_PER_MINUTE,30)
+        self.assertIn('horizon',result.data['missed'][0]['whisper'])
+
+    def test_saved_names_fill_the_rest(self):
+        result,_=self.compare(self.reply('gladius'),sentences=8,gemini_key='key-0123456789')
+        self.assertEqual(result.data['planned'],8)
+        self.assertEqual(self_test.COMPARE_SENTENCES,200)
 
     def test_a_refused_name_list_is_said_and_not_sent_again(self):
         asked=[]
         def server(request,timeout):
             asked.append(b'customVocabulary' in request.data)
             if asked[-1]:raise urllib.error.HTTPError(request.full_url,400,'no',{},None)
-            return self.reply('Set a course for Lorville, then Orison.')(request,timeout)
-        first,second=self.compare(server,gemini_key='key-0123456789')
-        self.assertEqual((first.status,second.status),('warn','warn'));self.assertIn('refused the name list',first.detail)
-        self.assertEqual(asked,[True,False,False])
+            return self.reply('Orison')(request,timeout)
+        result,_=self.compare(server,gemini_key='key-0123456789')
+        self.assertEqual(result.status,'warn');self.assertIn('refused the name list',result.detail)
+        self.assertEqual(asked,[True,False,False,False])
 
-    def test_an_error_stops_the_requests(self):
+    def test_the_limit_stops_cleanly_and_keeps_what_was_heard(self):
+        asked=[]
+        def server(request,timeout):
+            asked.append(1)
+            if len(asked)>1:raise urllib.error.HTTPError(request.full_url,429,'no',{},None)
+            return self.reply('Orison')(request,timeout)
+        result,_=self.compare(server,gemini_key='key-0123456789')
+        self.assertEqual(result.status,'warn');self.assertIn('error 429',result.detail)
+        self.assertEqual((result.data['sentences'],len(asked)),(1,2))
+
+    def test_a_bad_key_is_asked_once(self):
         asked=[]
         def server(request,timeout):
             asked.append(1);raise urllib.error.HTTPError(request.full_url,403,'no',{},None)
-        first,second=self.compare(server,gemini_key='key-0123456789')
-        self.assertEqual((first.status,second.status),('fail','skip'));self.assertIn('error 403',first.detail);self.assertEqual(len(asked),1)
+        result,_=self.compare(server,gemini_key='key-0123456789')
+        self.assertEqual(result.status,'fail');self.assertIn('error 403',result.detail);self.assertEqual(len(asked),1)
+
+    def test_a_dead_line_gives_up_after_three(self):
+        asked=[]
+        def server(request,timeout):asked.append(1);raise OSError('down')
+        result,_=self.compare(server,sentences=10,gemini_key='key-0123456789')
+        self.assertEqual((result.status,len(asked)),('fail',3))
 
     def test_nothing_is_sent_without_a_key_or_in_private_mode(self):
         def server(request,timeout):raise AssertionError('sent')
         for values in ({},{'gemini_key':'key-0123456789','private':True}):
-            self.assertEqual([r.status for r in self.compare(server,**values)],['skip','skip'])
+            self.assertEqual(self.compare(server,**values)[0].status,'skip')
 
 
 class SpeechChecksTests(Base):
