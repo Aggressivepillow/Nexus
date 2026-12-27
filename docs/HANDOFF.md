@@ -16,6 +16,12 @@ This repository is public. Never put names, e-mail addresses, local paths, devic
    "Ask the owner for"). Converting more ships in the add-on was offered and not chosen.
 3. Before building something new, read "Owner decisions" and "Ruled out or on hold".
 
+## 2026-12-27: 0.9.66 (owner request, "utilize a major portion of the daily allowance" while testing)
+
+`self_test.speech_compare` is one check, run last: `COMPARE_SENTENCES` (200) sentences at `COMPARE_PER_MINUTE` (24). Lower the
+first once testing is over. Google's free limits for `gemini-transcribe-1`: 30 a minute, 300 a day. Not run on Windows or
+against Google.
+
 ## 2026-12-27: 0.9.63 (owner question "can't we give it the same knowledge base?")
 
 Gemini and OpenAI hearing now get the word list Whisper gets (`hint_list`; not the database): Gemini as

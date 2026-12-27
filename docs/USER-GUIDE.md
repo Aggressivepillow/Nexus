@@ -320,11 +320,11 @@ and it tells you when one is.
 | Chat round trip | One real question through the same path as the Command deck, with total and model time, time to the first words, how long the model spent loading, reading the prompt and writing, and tokens per second. A load of 2 s or more is flagged. The question and answer are kept in conversation history like any other. |
 | Windows speech | Renders a short phrase to a temporary WAV file with your voice, speed and volume. Speakers are not checked (P04). |
 | Speech understood by Whisper | If a Whisper folder is set, transcribes that WAV and compares the words. |
-| Whisper beside Gemini (3 checks) | With a Google Gemini key saved and private mode off: three sentences with game names, spoken by the Windows voice, are heard by Whisper and by Gemini, showing what each wrote, how many words matched and how long it took. Uses your Gemini key (3 requests, one more if Gemini refuses the name list). WARN when Gemini caught fewer words or refused the name list. Computer speech is easier than yours, so also try it by voice. |
 | Game telemetry port | Whether the game is listening on 127.0.0.1:2942. Sends no passphrase. SKIP when the game is not running. |
 | Telemetry frames | When connected: fresh frames within 4 seconds, and the ship. |
 | Game action list | When connected: the `/actions` list of every action the game offers, all allowed with confirmation. Sends no action. |
 | Actions wait for confirmation, report redaction | Code checks that combat and normal ids only become proposals, that an expired or reused confirmation sends nothing, and that a report drops the passphrase. |
+| Whisper beside Gemini (runs last) | With a Google Gemini key saved and private mode off: up to 200 computer-spoken questions with game names are heard by Whisper and by Gemini (at most 24 a minute, so ten minutes or more). Shows names and words right and the average time for each; the report lists the misses. Uses up to 200 of the free key's 300 daily requests (one more if Gemini refuses the name list) and stops as soon as Google refuses. This size is for the testing period. Computer speech is easier than yours. |
 
 It fills in play-test steps P03, P08, P14, P17, P31 and P32 when a check settles them (pass or fail), with a note
 starting "Self-test:". A result you recorded yourself is never changed. The report is saved as
