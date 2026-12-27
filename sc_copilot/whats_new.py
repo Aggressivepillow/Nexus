@@ -5,6 +5,7 @@ Every release adds its own entry here (tests/test_everyday.py checks that the cu
 from .release import VERSION,version_tuple
 
 NOTES={
+    '0.9.64':('Ask what the secret ingredient is.',),
     '0.9.62':('I fixed most of what your overnight voice check caught, such as "SCU", "hull health" and many ship, outpost and knife names.',
               '"Max shields" now moves power to the shields instead of switching them on (held down once to fill them, if your game allows that; otherwise one step).',
               '"Set a 3 minute timer" and the stats of the Hull ships now work.',

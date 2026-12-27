@@ -9,7 +9,7 @@ This repository is public. Never put names, e-mail addresses, local paths, devic
 
 ## Start here
 
-1. `main` is the only branch that matters. The latest release is **0.9.62** once its pull request is merged (GitHub Releases); installed copies of
+1. `main` is the only branch that matters. The latest release is **0.9.64** once its pull request is merged (GitHub Releases); installed copies of
    Nexus offer it by themselves.
 2. The next step is the owner running the 0.9.62 Long voice check (new questions, about five hours) and reporting back, installing
    StarStrings from Diagnostics, and trying the 0.9.52 shield hologram in a Gladius or Arrow (see also

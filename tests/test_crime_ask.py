@@ -55,5 +55,13 @@ class ReplyTests(unittest.TestCase):
         self.assertEqual(([k[0][2] for k in kept], banned), (['WiDoW'], 0))
 
 
+class SecretIngredientTests(unittest.TestCase):
+    def test_the_secret_ingredient_is_crime(self):
+        from sc_copilot.banter import egg
+        for said in ("What is the secret ingredient?", "what's the secret ingredient", 'Nexus, what is your secret ingredient?'):
+            self.assertEqual(egg(said, sarcasm=2), 'Crime.', said)
+        self.assertIsNone(egg('what is the secret ingredient of a med pen'))
+
+
 if __name__ == '__main__':
     unittest.main()

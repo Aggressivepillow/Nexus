@@ -70,6 +70,7 @@ EGGS=(
     ('roast',r"roast me", "I couldn't. You're doing fine.", "Your landings have more bounce than a cargo crate in zero g."),
     ('birthday',r"it(?:'s| is) my birthday", "Happy birthday! Have a cake on me. Well, on the station.", None),
     ('sleep',r"do you (?:ever )?sleep", "Only when you close the app. It's very restful.", None),
+    ('ingredient',r"what(?:'s|s| is) (?:the|your) secret ingredient", "Crime.", None),
     ('coin',r"(?:flip|toss) a coin|heads or tails", "", None),
     ('dice',r"roll (?:a|the) (?:die|dice)", "", None),
 )
