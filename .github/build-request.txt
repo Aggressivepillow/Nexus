@@ -348,4 +348,5 @@ Version 0.9.0 (PRs 35-64): About / self-test report shows 0.9.0; run the guided 
 0.9.63: with Gemini hearing on and your key, hold Talk and say a ship and a place name; check they come through spelled right; Run self-test and check the three Whisper beside Gemini lines.
 0.9.64: ask "what is the secret ingredient", typed and by voice; expect "Crime."
 0.9.65: Settings > Voice > Death screen, press both Preview buttons with the game open in Borderless; clicks and keys should still reach the game.
+0.9.66: save a Gemini key, Diagnostics > Run self-test, wait about 15 minutes, send the report; check the Whisper beside Gemini line.
 0.9.67: press Ctrl+H; on foot and in a ship the HUD should follow you; type /showlocation in the game chat, then Mark this spot on the Map page.

@@ -26,6 +26,12 @@ from `/showlocation` on the clipboard, read only on a button press. Not tried on
 (Discord webhook recommended, a party server, or not at all) and chose "No social part": markers stay on the PC.
 Telemetry gives no missile direction or distance, no weapons on your back and no position.
 
+## 2026-12-27: 0.9.66 (owner request, "utilize a major portion of the daily allowance" while testing)
+
+`self_test.speech_compare` is one check, run last: `COMPARE_SENTENCES` (200) sentences at `COMPARE_PER_MINUTE` (24). Lower the
+first once testing is over. Google's free limits for `gemini-transcribe-1`: 30 a minute, 300 a day. Not run on Windows or
+against Google.
+
 ## 2026-12-27: 0.9.65 (owner request "a different sound each time", GTA and Elden Ring style death screens)
 
 `death_screen.py`, `death_screen_qt.py`: on `death` (telemetry) or `ship-lost` (game log) a click-through, no-focus,
