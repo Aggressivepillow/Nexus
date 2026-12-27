@@ -127,6 +127,7 @@ remote control), StarHead data (no public API terms found yet), plug-ins and MCP
 | 2026-12-23 | Keep the warning voice as chosen (clean Bella for "Pull... Up" and altitude) and the pauses between sentences. Radio chatter off by default. No "unofficial fan project" or "audio is not saved" small print in the window. |
 | 2026-12-24 | Folders named Nexus. Performance record on by default. |
 | (preference) | Dark grey with lilac accents. Keep AI, speech and voices off the card that runs the game. |
+| 2026-12-27 | Diagnostics > Track final AI request timings is on by default (owner request "turn on track final ai timings default"); memory only, off in private mode, turning it off is remembered. Not tried on Windows. |
 
 ## Ruled out or on hold
 

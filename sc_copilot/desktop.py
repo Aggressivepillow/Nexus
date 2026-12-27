@@ -844,6 +844,8 @@ class Window(QWidget):
         self.inference_tracking=Switch('Track final AI request timings (session only, no prompt or reply text)')
         self.inference_tracking.setEnabled(not self.private_conversation.isChecked())
         self.inference_tracking.toggled.connect(self.inference_session.configure)
+        self.inference_tracking.setChecked(settings['inference_timings'] and not self.private_conversation.isChecked())
+        self.inference_tracking.clicked.connect(lambda on: self.remember_choice('inference_timings',on))   # clicks only: private mode's own off is not a choice
         self.private_conversation.toggled.connect(self.update_inference_privacy);self.private_conversation.toggled.connect(self.chatgpt.private_changed)
         self.private_conversation.toggled.connect(lambda enabled: self.session_memory.forget() if enabled else None)
         self.reputation.private=self.session_memory.lasting.private=self.money.log.private=self.private_conversation.isChecked()
@@ -1633,6 +1635,7 @@ class Window(QWidget):
             self.inference_tracking.setChecked(False)
             self.inference_session.configure(False)
         self.inference_tracking.setEnabled(not private)
+        if not private:self.inference_tracking.setChecked(load(self.settings_path)['inference_timings'])
 
     def show_inference_timings(self):
         self.tabs.setCurrentIndex(3)
