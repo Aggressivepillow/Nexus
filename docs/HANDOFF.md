@@ -54,7 +54,8 @@ remote control), StarHead data (no public API terms found yet), plug-ins and MCP
   were a few words the Windows voice gets wrong ("SEU", "whole health"), the rest listed names; what is left is too garbled
   to guess ("the ship" for "the Shiv", "H" for an HDRSO outpost). Also: the Hull ships' stats were taken for the player's
   own hull, and "set a 3 minute timer" was not a timer. Third set of check sentences; the first two are fixtures in
-  `tests/`. "max shields" still switches shields on rather than moving power to them (not changed: action wording).
+  `tests/`. The owner said yes to "max shields" moving power (it
+  switched shields on): it now sends one `_increase` step, as the game has no "max" action.
 - **0.9.59** (2026-12-27, owner request "a 5 hour question thing"): the Long voice check runs five hours. After the fixed
   list and the name questions (about 9,200 on 4.10.3 records) it reads the same again faster, then slower
   (`voice_sweep.PACES`). Not tried on Windows.

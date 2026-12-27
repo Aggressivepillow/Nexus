@@ -6,6 +6,7 @@ from .release import VERSION,version_tuple
 
 NOTES={
     '0.9.62':('I fixed most of what your overnight voice check caught, such as "SCU", "hull health" and many ship, outpost and knife names.',
+              '"Max shields" now moves power to the shields instead of switching them on (one step each time you say it).',
               '"Set a 3 minute timer" and the stats of the Hull ships now work.',
               'The Long voice check asks a new set of questions.'),
     '0.9.60':('Say or type "I would like to perform crime" or "how about we turn evil" for trade runs with illegal goods and the illegal contracts.',),

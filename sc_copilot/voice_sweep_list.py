@@ -230,6 +230,7 @@ engines off
 action v_engineering_assignment_shields_increase|Power to shields
 more power to shields
 add power to shields
+max shields
 action v_engineering_assignment_weapons_increase|Power to weapons
 more power to weapons
 action v_engineering_assignment_engine_increase|Power to engines

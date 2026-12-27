@@ -34,7 +34,8 @@ FLIGHT=re.compile(r'(?:(?:get |make )?(?:(?:me|us|her|the ship) )?(?:flight read
 STEP=r'(?:(?:put|send|divert|route|give|move|add) )?'
 PIP=r'(?:pips?|blocks?|ticks?|bars?)'          # the owner's words for the power management blocks
 MORE=re.compile(STEP+r'(?:(?:more|extra|all(?: the)?|a|one(?: more)?|another) )?(?:the )?(?:power(?: '+PIP+')?|energy|'+PIP+r') (?:in)?to (?:the )?(?P<a>shields|weapons|engines|thrusters)'
-                r'|(?:(?:more|extra) (?:power|'+PIP+r') (?:in|for|on) |(?:increase|boost) (?:the )?(?:power (?:to|for) )?)(?P<b>shields|weapons|engines|thrusters)(?: power| '+PIP+r')?')
+                r'|(?:(?:more|extra) (?:power|'+PIP+r') (?:in|for|on) |(?:increase|boost) (?:the )?(?:power (?:to|for) )?)(?P<b>shields|weapons|engines|thrusters)(?: power| '+PIP+r')?'
+                r'|max(?:imum|imi[sz]e)? (?:(?:power )?(?:to )?)?(?:the )?(?P<c>shields|weapons|engines|thrusters)(?: power)?')
 LESS=re.compile(r'(?:(?:less|reduce|decrease|lower) (?:the )?(?:(?:power|'+PIP+r') (?:to|in|for) )(?:the )?(?P<a>shields|weapons|engines|thrusters)|less (?P<b>shield|weapon|engine|thruster) (?:power|'+PIP+r')'
                 r'|(?:take|remove) (?:power|(?:a|one) '+PIP+r') (?:from|off|out of) (?:the )?(?P<c>shields|weapons|engines|thrusters))')
 RESET=re.compile(r'(?:reset|balance|even out) (?:the |my )?(?:power(?: '+PIP+r')?|'+PIP+r'|capacitors?)(?: (?:distribution|assignment))?')
