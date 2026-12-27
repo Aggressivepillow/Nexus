@@ -72,10 +72,12 @@ class Verse:
         owner=self.owner;live,store=self.folders();found=game_backup.listing(store)
         if not live:owner.show_reply('I could not find Star Citizen. Choose its folder under Settings first.');return
         if not found:owner.show_reply('There is no settings backup yet.');return
-        name,ok=QInputDialog.getItem(owner,'Restore a settings backup','Backup from:',[f.name for f in found],0,False)
+        titles=[game_backup.title(f.name) for f in found]
+        picked,ok=QInputDialog.getItem(owner,'Restore a settings backup','Backup from:',titles,0,False)
         if not ok:return
+        name=found[titles.index(picked)].name
         if QMessageBox.question(owner,'Restore a settings backup',
-                f'Put back your controls, settings and characters from {name}?\n\nStar Citizen must be closed. '
+                f'Put back your controls, settings and characters from {picked}?\n\nStar Citizen must be closed. '
                 'The files there now are backed up first.')!=QMessageBox.StandardButton.Yes:return
         try:count,_=game_backup.restore(store/name,live,store)
         except ValueError as exc:owner.show_reply(str(exc));return

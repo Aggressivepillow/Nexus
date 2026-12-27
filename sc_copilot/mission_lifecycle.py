@@ -7,6 +7,7 @@ import json
 import sqlite3
 from uuid import uuid4
 
+from . import eastern
 from . import ship_preflight as pre, ship_postflight as post
 from .manual_awareness import LABELS
 
@@ -114,7 +115,7 @@ class MissionLedger:
             return str(exc)
         if not records:
             return 'No mission records for this ship.'
-        return '\n'.join(f"{r['kind']} · {r['outcome']} · {r['closed']} · departure checks {len(r['departure_checks'])}/{r['preflight_total']} · postflight reviews {len(r['postflight_checks'])}/{r['postflight_total']}" for r in records[:5])
+        return '\n'.join(f"{r['kind']} · {r['outcome']} · {eastern.shown(r['closed'],True)} · departure checks {len(r['departure_checks'])}/{r['preflight_total']} · postflight reviews {len(r['postflight_checks'])}/{r['postflight_total']}" for r in records[:5])
 
     def status(self):
         m = self.active

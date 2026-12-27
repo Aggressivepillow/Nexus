@@ -18,7 +18,7 @@ ENTRIES = (
     Entry('Remove a player deal', '/deal-remove', '1', 'Trading & procurement', 'Changes local records'),
     Entry('What players ask for an item (internet)', '/player-price', 'P4-AR Rifle', 'Trading & procurement', 'Internet + local cache'),
     Entry('Plan an aUEC transfer', '/transfer-plan', '3.5m', 'Trading & procurement', 'Local advisor'),
-    Entry('Plan an org operation', '/op-add', 'Cargo night | 2027-01-15 20:00 | pilot 2, gunner 3', 'Crew & player records', 'Changes local records'),
+    Entry('Plan an org operation', '/op-add', 'Cargo night | 2027-01-15 8:00 PM | pilot 2, gunner 3', 'Crew & player records', 'Changes local records'),
     Entry('List org operations', '/ops', '', 'Crew & player records', 'Local advisor'),
     Entry('Org operation sheet', '/op', '1', 'Crew & player records', 'Local advisor'),
     Entry('Sign a player up for an operation', '/op-join', '1 | Player | pilot', 'Crew & player records', 'Changes local records'),

@@ -2,6 +2,7 @@
 from collections import Counter, defaultdict
 from datetime import datetime, timezone, timedelta
 from decimal import Decimal
+from . import eastern
 from .gameplay import named, records, provenance, at, numeric
 from .operations import KINDS, number
 from .joint_loadout import ReadView, _plan, saved
@@ -77,7 +78,7 @@ def equipment(kb,kind,name,days):
     item=named(kb,'items_'+kind,name)
     quotes=quote_rows(item,days)
     lines=[f'{item["name"]} — imported UEX purchase quotes{provenance(item)}']
-    lines += [f'{q[1]} (terminal {q[0]}): {q[2]:,.2f} aUEC each; {q[3].isoformat()}' for q in quotes[:20]] or ['No positive unambiguous purchase quotes within exact patch and age limits.']
+    lines += [f'{q[1]} (terminal {q[0]}): {q[2]:,.2f} aUEC each; {eastern.shown(q[3].isoformat())}' for q in quotes[:20]] or ['No positive unambiguous purchase quotes within exact patch and age limits.']
     lines.append('Snapshot reports only, not current stock, live prices or availability. Verify in game before travel.')
     return '\n'.join(lines)
 
@@ -98,7 +99,7 @@ def procurement(kb,name,days):
             if not quotes:
                 missing.append(item_name);lines.append(f'{qty} × {item_name}: unknown price');continue
             ident,terminal,price,stamp=quotes[0];cost=price*qty;total+=cost
-            lines.append(f'{qty} × {item_name}: {price:,.2f} each at {terminal} (terminal {ident}; {stamp.isoformat()}); subtotal {cost:,.2f} aUEC')
+            lines.append(f'{qty} × {item_name}: {price:,.2f} each at {terminal} (terminal {ident}; {eastern.shown(stamp.isoformat())}); subtotal {cost:,.2f} aUEC')
             available.append((qty,{q[0]:q for q in quotes}))
         lines.append(f'{"Partial quoted subtotal" if missing else "Cheapest independent quoted total"}: {total:,.2f} aUEC.')
         if missing:lines.append('Complete cost and single-terminal basket unknown: missing quotes.')

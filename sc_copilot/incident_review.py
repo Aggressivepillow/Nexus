@@ -2,6 +2,7 @@
 from collections import deque
 from pathlib import Path
 import re
+from . import eastern
 
 DEATH = re.compile(r"<Actor Death>\s*(?:CActor::Kill:\s*)?'([^']{1,100})'", re.I)
 STAMP = re.compile(r'^<([0-9T:.+Z -]{10,36})>')
@@ -18,7 +19,7 @@ def review(lines, handle):
         if '<Register Service>' in line and 'sc.game.telemetry.v1.GameTelemetryService' in line:
             registered = True
         stamp = STAMP.match(line)
-        when = stamp[1] if stamp else 'Time unknown'
+        when = eastern.shown(stamp[1], True) if stamp else 'Time unknown'
         death = DEATH.search(line)
         if death and handle and death[1].casefold() == handle:
             damage = re.search(r"\b(?:damage\s*type|DamageType)\s*[:=]?\s*['\"]?([\w.-]{1,60})", line, re.I)

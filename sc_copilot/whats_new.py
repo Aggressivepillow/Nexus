@@ -5,6 +5,7 @@ Every release adds its own entry here (tests/test_everyday.py checks that the cu
 from .release import VERSION,version_tuple
 
 NOTES={
+    '0.9.69':('Times are now shown and spoken on a 12-hour clock in US Eastern time, and times you give for reminders and org operations are read as Eastern.',),
     '0.9.68':('Run self-test\'s speech comparison can now include OpenAI, once you save an OpenAI key with billing set up in Settings > Voice. A full run costs about 5 cents. Without a key it is left out.',),
     '0.9.67':('A new HUD window for your second screen (the HUD button above the live displays, or Ctrl+H): On foot, Flight and Map pages, with a large warning when your missile light comes on.',
               'On the Map page, type /showlocation in the game chat and press Mark this spot to save your own markers. Stanton only; markers on the ground can be off after a game patch.'),

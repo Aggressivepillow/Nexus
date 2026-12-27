@@ -1,5 +1,6 @@
 """Manual game planning. All estimates are conditional, not live game state."""
 from datetime import datetime, timezone
+from . import eastern
 from .gameplay import at, named, numeric, provenance
 from .operations import label, number, check_fit, fit_assessment, KINDS
 from .planning import ports
@@ -132,6 +133,6 @@ def command(kb,verb,args):
         with kb.connect() as db:
             tables(db)
             if verb=='/journal-clear':db.execute('DELETE FROM session_journal');return 'Session journal cleared.'
-            return '\n'.join(f'{s} [{k}] {n}' for s,k,n in db.execute('SELECT stamp,kind,note FROM session_journal ORDER BY id DESC LIMIT 50')) or 'Journal empty.'
+            return '\n'.join(f'{eastern.shown(s,True)} [{k}] {n}' for s,k,n in db.execute('SELECT stamp,kind,note FROM session_journal ORDER BY id DESC LIMIT 50')) or 'Journal empty.'
     if verb in ('/combat-model','/profit','/crew-guide','/rumor','/journal-add','/journal','/journal-clear'):raise ValueError('Incorrect arguments; see /help.')
     return None

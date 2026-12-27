@@ -3,6 +3,7 @@ from collections import Counter
 import re
 import sqlite3
 
+from . import eastern
 from .editor import editable_leaf
 from .gameplay import category_query, named, records
 from .operations import assess_records
@@ -122,7 +123,7 @@ def review(kb, ship, supported, row, gaps):
         return []
     if not row:
         return ['No installed loadout recorded. Verify equipment before departure.']
-    lines = ['Loadout reported ' + row[0] + '. Check current equipment in game.']
+    lines = ['Loadout reported ' + eastern.shown(row[0]) + '. Check current equipment in game.']
     installed = entries(row)
     hints = analyze(kb, supported, row, gaps)
     cache = {}

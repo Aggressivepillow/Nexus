@@ -3,6 +3,7 @@ import math
 import time
 import statistics
 from datetime import datetime,timezone
+from . import eastern
 
 MAX_ROWS=100000
 RETENTION=90*86400
@@ -54,7 +55,7 @@ def trend(kb,commodity,version,terminal,side,days,*,now=None):
     if not usable:return '\n'.join(lines+['No usable observations in the requested window.'])
     first,last=usable[0],usable[-1]
     prices=[p for _,p in usable]
-    def stamp(t):return datetime.fromtimestamp(t,timezone.utc).isoformat(timespec='minutes')
+    def stamp(t):return eastern.stamp(t)+' ET'
     lines += [f'First {first[1]:,.2f} aUEC/SCU at {stamp(first[0])}; latest {last[1]:,.2f} at {stamp(last[0])}.',
               f'Min {min(prices):,.2f}; median {statistics.median(prices):,.2f}; max {max(prices):,.2f} aUEC/SCU.']
     if len(usable)>1:lines.append(f'Observed endpoint change: {(last[1]/first[1]-1)*100:+.2f}%.')

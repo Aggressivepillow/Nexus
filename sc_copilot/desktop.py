@@ -8,6 +8,7 @@ from collections import deque
 from PySide6.QtCore import QRect,QObject, QThread, Signal, Slot, QTimer, QProcess, Qt, QSettings, QUrl
 from PySide6.QtGui import QShortcut, QKeySequence, QTextCursor, QDesktopServices
 from PySide6.QtWidgets import (QApplication,QWidget,QVBoxLayout,QHBoxLayout,QBoxLayout,QGridLayout,QPlainTextEdit,QLineEdit,QPushButton,QLabel,QFileDialog,QInputDialog,QTabWidget,QComboBox,QSpinBox,QFormLayout,QSystemTrayIcon,QMenu,QMessageBox,QScrollArea,QTableWidget,QTableWidgetItem,QHeaderView,QSplitter,QSizePolicy,QProgressBar,QGroupBox)
+from . import eastern
 from .wheel_guard import PageComboBox, PageIntegerSpinBox, ClickTabWidget
 from .core import DATA, Knowledge, Ollama, answer, NoRedirect
 from .intelligence import preferences, clear_preferences, PERSONAS, ai_own_gpu
@@ -1136,7 +1137,7 @@ class Window(QWidget):
             success=self.sync_number('success/'+target)
             scope=self.knowledge_sync_settings.value('success_scope/'+target,'')
             evidence=freshness_label(target,now,success,scope,provider_version)
-            history.append(f'{target}: {state}'+(f' at {time.strftime("%Y-%m-%d %H:%M UTC",time.gmtime(stamp))}' if 0<stamp<=now else '')+f'; interval {cadence(target)//60} min; '+('due' if due<=now else f'next attempt in {(due-now+59)//60} min')+f'; {evidence}; last successful scope: {scope or "not recorded"}'+(f' ({(now-success)//60} min ago)' if 0<success<=now else ''))
+            history.append(f'{target}: {state}'+(f' at {eastern.stamp(stamp)} ET' if 0<stamp<=now else '')+f'; interval {cadence(target)//60} min; '+('due' if due<=now else f'next attempt in {(due-now+59)//60} min')+f'; {evidence}; last successful scope: {scope or "not recorded"}'+(f' ({(now-success)//60} min ago)' if 0<success<=now else ''))
         self.run_job(lambda:f'Automatic sync: {"enabled" if enabled else "disabled"}; next eligible target: {next_label}.\nLast observed Wiki default: {provider_version or "unknown"}'+(f' ({(now-provider_stamp)//60} min ago)' if 0<provider_stamp<=now else '')+'; not verified player build.\n'+status(self.kb)+'\n\nRecent target outcomes:\n'+'\n'.join(history),self.diagnostics.setPlainText)
     def sync_number(self,key):
         try:return max(0,int(self.knowledge_sync_settings.value(key,0)))
@@ -1316,7 +1317,7 @@ class Window(QWidget):
                 'Contact the public Star Citizen Wiki to collect ships, locations, missions, every item category, creature/NPC indexes and the full Galactapedia lore. Validated categories are applied individually with rollback history. Existing records are retained. No model or game access. This can take time; run again to retry failed categories.',
                 QMessageBox.StandardButton.Yes|QMessageBox.StandardButton.No,QMessageBox.StandardButton.No)!=QMessageBox.StandardButton.Yes:return False
         if self.closing or self.knowledge_worker is not None:return False
-        started=time.strftime('%H:%M')
+        started=eastern.clock(time.time())
         self.knowledge_cancel=cancel=threading.Event()
         def progress(line):
             if self.closing:return
@@ -1524,8 +1525,8 @@ class Window(QWidget):
             self.hardware_sample=None;self.hardware_sample_time=''
             self.hardware_sample_note.setText('Hardware readings unavailable. Refresh to try again; draft adapter unchanged.')
         else:
-            self.hardware_sample=parsed;self.hardware_sample_time=time.strftime('%H:%M:%S')
-            self.hardware_sample_note.setText('Last observed at '+self.hardware_sample_time+' (local time). Snapshot, not continuous GPU telemetry.')
+            self.hardware_sample=parsed;self.hardware_sample_time=eastern.clock(time.time(),True)
+            self.hardware_sample_note.setText('Last observed at '+self.hardware_sample_time+' (Eastern time). Snapshot, not continuous GPU telemetry.')
         self.hardware_sample_note.fit_height()
         self.gpu_picker.clear();self.gpu_picker.addItem('Choose intended AI adapter',None)
         for row in (self.hardware_sample or {}).get('adapters',[]):
@@ -3608,7 +3609,7 @@ class Window(QWidget):
                 if self.resource_monitor_enabled.isChecked():
                     self.set_resource_monitor_status('Saved policy changed; waiting for a fresh sample.')
                     self.sample_resources()
-            self.settings_message('Settings saved locally at '+time.strftime('%H:%M:%S')+'.')
+            self.settings_message('Settings saved locally at '+eastern.clock(time.time(),True)+'.')
             self.crew_editor.save_with_settings()
         except ValueError as exc:self.settings_message('Settings not saved: '+str(exc)[:240])
         except Exception as exc: self.settings_message('Settings not saved: '+type(exc).__name__)

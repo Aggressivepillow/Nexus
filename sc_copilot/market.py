@@ -3,6 +3,7 @@ import json
 import urllib.request
 from urllib.parse import urlencode
 from datetime import datetime, timezone
+from . import eastern
 from .gameplay import numeric
 
 URL = 'https://api.uexcorp.uk/2.0/commodities_prices'
@@ -18,7 +19,7 @@ def format_prices(rows, commodity):
         lines.append(label+':')
         for r in sorted(valid,key=lambda r:r[field],reverse=reverse)[:5]:
             stamp=r.get('date_modified')
-            try: date=datetime.fromtimestamp(stamp,timezone.utc).isoformat() if numeric(stamp) and stamp>0 else 'unknown'
+            try: date=eastern.stamp(stamp)+' ET' if numeric(stamp) and stamp>0 else 'unknown'
             except (ValueError,OverflowError,OSError): date='unknown'
             lines.append(f"{r['terminal_name']}: {r[field]} aUEC | patch {r.get('game_version') or 'unknown'} | updated {date}")
         if not valid: lines.append('No positive reported price.')

@@ -9,10 +9,11 @@ import re
 import time
 from datetime import datetime
 
+from . import eastern
 from .player_market import DAILY,SAFE_TRANSFER,typed_amount
 from .player_tools import label
 
-HELP=('/op-add title | 2026-12-27 20:00 | pilot 2, gunner 3, medic 1; /ops; /op number; /op-join number | player | role; /op-leave number | player; '
+HELP=('/op-add title | 2026-12-27 8:00 PM | pilot 2, gunner 3, medic 1; /ops; /op number; /op-join number | player | role; /op-leave number | player; '
       '/op-came number | player, player; /op-share number | player | shares; /op-split number | income | costs; /op-remove number')
 MAX_OPS=200;MAX_PLAYERS=100;MAX_ROLES=12;LEAD=1800;NEAR=86400
 NEXT=re.compile(r"\b(?:when(?:'s| is)?|what(?:'s| is)?)\b.{0,15}\b(?:our |my |the )?next (?:org(?:ani[sz]ation)? )?(?:op|ops|operation|org (?:night|event|meet(?:ing|up)?))\b|\bnext org (?:op|operation|night|event)\b",re.I)
@@ -36,8 +37,8 @@ def start(text):
     for form in ('%Y-%m-%d %H:%M','%Y-%m-%d %I:%M %p','%Y-%m-%d %I%p','%Y-%m-%d %I %p'):
         try:value=datetime.strptime(text,form)
         except ValueError:continue
-        if 2020<=value.year<=2100:return value.timestamp()
-    raise ValueError('Write the start as date and time, for example 2026-12-27 20:00.')
+        if 2020<=value.year<=2100:return eastern.epoch(value)
+    raise ValueError('Write the start as date and time, for example 2026-12-27 8:00 PM.')
 
 
 def roles(text):
@@ -68,7 +69,7 @@ def players(db,ident):return db.execute('SELECT player,role,came,shares FROM org
 
 
 def when(at):
-    moment=datetime.fromtimestamp(at);return f'{moment:%A}, {moment:%B} {moment.day}, {moment:%Y} at {moment:%H:%M}'
+    moment=eastern.wall(at);return f'{moment:%A}, {moment:%B} {moment.day}, {moment:%Y} at {eastern.clock(moment)}'
 
 
 def open_roles(wanted,signed):
@@ -92,7 +93,7 @@ def coming(db,now):return db.execute('SELECT id FROM org_ops WHERE at>=? ORDER B
 
 def listing(db,now):
     rows=db.execute('SELECT id,title,at,roles FROM org_ops ORDER BY at DESC,id DESC LIMIT ?',(MAX_OPS,)).fetchall()
-    if not rows:return 'No operations yet. Add one: /op-add title | 2026-12-27 20:00 | pilot 2, gunner 3, medic 1'
+    if not rows:return 'No operations yet. Add one: /op-add title | 2026-12-27 8:00 PM | pilot 2, gunner 3, medic 1'
     def line(i,title,at,wanted):
         signed=players(db,i);return f"  {i}. {title}, {when(at)}, {len(signed)} of {sum(c for _,c in roles(wanted))} signed up"
     ahead=[line(*r) for r in reversed(rows) if r[2]>=now-3600];past=[line(*r) for r in rows if r[2]<now-3600][:10]
@@ -142,7 +143,7 @@ def reply(kb,ask,values=None,*,spoken=False,now=None):
     now=time.time() if now is None else now
     with kb.connect() as db:
         tables(db);found=coming(db,now)
-        if found is None:return 'You have no org operation planned.'+('' if spoken else ' Add one: /op-add title | 2026-12-27 20:00 | pilot 2, gunner 3, medic 1')
+        if found is None:return 'You have no org operation planned.'+('' if spoken else ' Add one: /op-add title | 2026-12-27 8:00 PM | pilot 2, gunner 3, medic 1')
         if not spoken:return sheet(db,found[0])
         ident,title,at,wanted,_=get(db,found[0]);signed=players(db,ident);free=open_roles(roles(wanted),signed)
         need=' Still needed: '+', '.join(f'{c} {n}' for n,c in free)+'.' if free else ' Every role is filled.'

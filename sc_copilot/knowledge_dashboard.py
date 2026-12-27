@@ -5,6 +5,7 @@ from PySide6.QtCore import Qt, QTimer
 from PySide6.QtWidgets import (QDialog, QVBoxLayout, QHBoxLayout, QLabel, QPushButton,
                                QTableWidget, QTableWidgetItem, QProgressBar, QHeaderView,
                                QAbstractItemView, QPlainTextEdit)
+from . import eastern
 from .knowledge_sync import audit_snapshot, TARGETS, next_target, outcome_kind
 from .wheel_guard import ClickTabWidget
 
@@ -94,7 +95,7 @@ class Dashboard(QDialog):
         rows=[]
         for t in TARGETS:
             success=owner.sync_number('success/'+t)
-            last=time.strftime('%b %d %H:%M',time.localtime(success)) if 0<success<=now else 'No record'
+            last=f'{eastern.wall(success):%b %d} {eastern.clock(success)}' if 0<success<=now else 'No record'
             delay=max(deadlines[t],owner.sync_number('due'))-now
             state=str(settings.value('result/'+t,''))
             rows.append((t,last,('Due' if delay<=0 else f'In {(delay+59)//60} min') if enabled else 'Paused',
@@ -122,7 +123,7 @@ class Dashboard(QDialog):
         counts=data['counts']
         self.summary.setText(f"{sum(counts.values()):,} records  ·  {len(counts)} populated categories  ·  {len(data['empty'])} empty tracked categories")
         self.storage.setText(f"Database file {size(data['database'])}  ·  Write-ahead log {size(data['wal'])}  ·  Wiki cache {size(data['cache'])}")
-        self.note.setText(time.strftime('Snapshot at %H:%M:%S. ')+'Percentages cover locally indexed IDs only. '+'. '.join(data['warnings']))
+        self.note.setText(f'Snapshot at {eastern.clock(time.time(),True)}. '+'Percentages cover locally indexed IDs only. '+'. '.join(data['warnings']))
         fill(self.categories,[(k,f'{counts.get(k,0):,}') for k in sorted(set(counts)|set(data['empty']))])
         rows=[]
         for d in data['details']:

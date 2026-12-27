@@ -9,12 +9,19 @@ This repository is public. Never put names, e-mail addresses, local paths, devic
 
 ## Start here
 
-1. `main` is the only branch that matters. The latest release is **0.9.68** once its pull request is merged (GitHub Releases); installed copies of
+1. `main` is the only branch that matters. The latest release is **0.9.69** once its pull request is merged (GitHub Releases); installed copies of
    Nexus offer it by themselves.
 2. The next step is the owner running the 0.9.62 Long voice check (new questions, about five hours) and reporting back, installing
    StarStrings from Diagnostics, and trying the 0.9.52 shield hologram in a Gladius or Arrow (see also
    "Ask the owner for"). Converting more ships in the add-on was offered and not chosen.
 3. Before building something new, read "Owner decisions" and "Ruled out or on hold".
+
+## 2026-12-27: 0.9.69 (owner: "change the time in nexus to 12 hour eastern")
+
+`eastern.py` is the one place for clock times: everything shown or spoken is 12-hour US Eastern, and reminder and org
+operation times the player gives are read as Eastern. The daylight saving rule is computed (Windows has no zone data for
+Python; no `tzdata` dependency). Saved records, JSON reports, CSV-like exports and file names keep their formats. In-game
+planet time (`local_time`) is 12-hour but not Eastern. New code that shows a time must use `eastern`. Not tried on Windows.
 
 ## 2026-12-27: 0.9.68 (owner: "lets add the functionality but ill set it up later", OpenAI in the speech comparison)
 

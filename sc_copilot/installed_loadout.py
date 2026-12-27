@@ -3,6 +3,7 @@ from contextlib import closing
 from datetime import datetime, timezone
 import sqlite3
 
+from . import eastern
 from .mission_lifecycle import ledger_for, private_mode
 from .mission_recommendations import profile_key
 from .mission_gear import PARTS
@@ -95,7 +96,7 @@ def open_loadout(parent, owner, expected_ship=None):
                   'Automatic checks are advisory. Only reported gaps exclude professions.')
     note.setWordWrap(True)
     layout.addWidget(note)
-    layout.addWidget(QLabel('Last reported ' + row[0] if row else 'No loadout recorded.'))
+    layout.addWidget(QLabel('Last reported ' + eastern.shown(row[0]) if row else 'No loadout recorded.'))
     if ledger.path is None:
         layout.addWidget(QLabel('Session only'))
     fields = []

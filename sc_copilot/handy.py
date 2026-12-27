@@ -9,6 +9,7 @@ import json
 import re
 from pathlib import Path
 
+from . import eastern
 from . import missions_log,safe_store
 
 FILE='checklist.json'
@@ -57,7 +58,7 @@ UNLEARN=_any(r"forget (?:the |your |my )?learned (?:commands|phrases|wordings)")
 
 
 def clock(now):
-    return f"It is {now:%I:%M %p}".replace('It is 0','It is ')+f" on {now:%A, %B} {now.day}, {now.year}, on this PC's clock."
+    return f"It is {eastern.clock(now)} Eastern on {now:%A, %B} {now.day}, {now.year}, by this PC's clock."
 
 
 def parse(text):

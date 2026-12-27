@@ -7,8 +7,10 @@ import json
 import os
 import re
 import time
+from datetime import datetime
 from pathlib import Path
 
+from . import eastern
 from .keybinds import _walk
 
 PATTERNS=((('user','client','0','Profiles','default'),('actionmaps.xml','attributes.xml','profile.xml')),
@@ -65,12 +67,18 @@ def backup(live,store,now=None):
         with path.open('rb') as stream:data=stream.read(MAX_FILE+1)
         if len(data)<=MAX_FILE:found.append((parts,data))
     if not found:raise ValueError('I found no controls, settings or characters to copy.')
-    stamp=time.strftime('%Y-%m-%d %H.%M.%S',time.localtime(now));store=Path(store);folder=store/stamp;n=2
+    stamp=eastern.wall(now).strftime('%Y-%m-%d %H.%M.%S');store=Path(store);folder=store/stamp;n=2
     while folder.exists():folder=store/f'{stamp} ({n})';n+=1
     for parts,data in found:
         target=folder.joinpath('files',*parts);target.parent.mkdir(parents=True,exist_ok=True);target.write_bytes(data)
     (folder/'manifest.json').write_text(json.dumps({'files':[list(p) for p,_ in found]}),encoding='utf-8')   # last: marks it complete
     return folder,len(found)
+
+
+def title(name):
+    """A backup folder's name (Eastern time, kept 24-hour so folders sort) as it is shown: '2026-12-27 3:05:09 PM'."""
+    try:return eastern.stamp(datetime.strptime(name[:19],'%Y-%m-%d %H.%M.%S'),True)+name[19:]
+    except ValueError:return name
 
 
 def listing(store):

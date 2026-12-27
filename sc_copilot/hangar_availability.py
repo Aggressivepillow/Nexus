@@ -1,6 +1,7 @@
 """Manual availability by local hangar row; never infer live account state."""
 import re,time
 from datetime import datetime,timezone
+from . import eastern
 
 STATES=('available','unavailable','unknown')
 MAX_AGE=86400
@@ -45,7 +46,7 @@ def board(kb):
     lines=['Manual hangar availability — unknown when missing or expired.']
     for i,n,l in rows[:1000]:
         status=states.get(i)
-        detail=status[0]+' until '+datetime.fromtimestamp(status[2],timezone.utc).strftime('%Y-%m-%d %H:%M UTC') if status else 'unknown'
+        detail=status[0]+' until '+eastern.stamp(status[2])+' ET' if status else 'unknown'
         lines.append(f'#{i} {n} @ {l}: {detail}')
     if len(rows)>1000:lines.append('Additional entries omitted.')
     return '\n'.join(lines)

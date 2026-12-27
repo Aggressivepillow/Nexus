@@ -2,6 +2,7 @@
 import json
 import time
 from datetime import datetime,timezone
+from . import eastern
 from .activity_history import patch, label, rows
 
 KINDS=('reputation','standing','org','pledge','threat','condition')
@@ -32,7 +33,7 @@ def history(kb,kind,subject):
         entries=db.execute('SELECT id,subject,stamp,action,detail FROM player_change_history WHERE kind=? AND subject=? ORDER BY id DESC LIMIT 100',(kind,subject)).fetchall()
     lines=[f'{kind.title()} change history for {subject} — latest 100, player-entered; patch/scale unverified.']
     for ident,name,stamp,action,detail in entries:
-        date=datetime.fromtimestamp(stamp,timezone.utc).isoformat(timespec='seconds')
+        date=eastern.stamp(stamp,True)+' ET'
         lines.append(f'#{ident} {date} | {action} | {detail}')
     return '\n'.join(lines if entries else lines+['No changes recorded since history tracking was enabled.'])
 
