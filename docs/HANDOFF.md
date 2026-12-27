@@ -9,12 +9,17 @@ This repository is public. Never put names, e-mail addresses, local paths, devic
 
 ## Start here
 
-1. `main` is the only branch that matters. The latest release is **0.9.59** once its pull request is merged (GitHub Releases); installed copies of
+1. `main` is the only branch that matters. The latest release is **0.9.60** once its pull request is merged (GitHub Releases); installed copies of
    Nexus offer it by themselves.
 2. The next step is the owner running the 0.9.59 Long voice check (about five hours, overnight) and reporting back, installing
    StarStrings from Diagnostics, and trying the 0.9.52 shield hologram in a Gladius or Arrow (see also
    "Ask the owner for"). Converting more ships in the add-on was offered and not chosen.
 3. Before building something new, read "Owner decisions" and "Ruled out or on hold".
+
+## 2026-12-27: 0.9.60 (owner request "add a phrase that triggers illegal things")
+
+`crime_ask.py`: whole-sentence playful phrases answer with the runs carrying illegal goods (`judge(illegal='only')`) and
+illegal contracts. Not tried on Windows, by voice or in the game. Not added to the Long voice check's list.
 
 ## 2026-12-26, later: 0.9.56 (owner request "add ... like Wingman")
 
@@ -110,7 +115,7 @@ remote control), StarHead data (no public API terms found yet), plug-ins and MCP
   keeps values written to `attributes.xml`, and what the level numbers mean (names were checked against the owner's file, where
   nearly every level is already 1, so upscaling is the main thing left to test).
 
-- **Performance live test (0.9.60, branch `claude/fps-live`, owner request 2026-12-27):** one launch; the player changes
+- **Performance live test (0.9.61, branch `claude/fps-live`, owner request 2026-12-27):** one launch; the player changes
   settings in the game's menu and Nexus only measures. Unverified: which options apply without a restart, and telemetry FPS.
 
 ## Owner decisions

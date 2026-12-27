@@ -59,12 +59,13 @@ def patch(value):
 
 
 def matching(kb,ask):
-    record=re.compile(ACTIVITIES[ask['activity']][1],re.I);rows=[]
+    # No activity: every contract of the asked kind (crime_ask).
+    record=re.compile(ACTIVITIES[ask['activity']][1],re.I) if ask['activity'] else None;rows=[]
     for row in missions(kb):
         if row.get('released') is not True or row.get('not_for_release') is True or row.get('work_in_progress') is True:continue
         if 'servicebeacon' in str(row.get('debug_name')).casefold():continue   # player-made beacons, not contracts with a giver
         if (row.get('illegal') is True)!=ask['illegal']:continue
-        if not any(isinstance(row.get(k),str) and record.search(row[k]) for k in ('title','debug_name','reward_scope')):continue
+        if record and not any(isinstance(row.get(k),str) and record.search(row[k]) for k in ('title','debug_name','reward_scope')):continue
         systems=[s for s in row.get('star_systems') or () if isinstance(s,str)] if isinstance(row.get('star_systems'),list) else []
         if ask['system'] and systems and ask['system'] not in systems:continue
         rows.append((row,systems))
@@ -73,7 +74,7 @@ def matching(kb,ask):
 
 
 def reply(kb,ask,values=None,*,spoken=False):
-    found=matching(kb,ask);kind=('illegal ' if ask['illegal'] else '')+ask['activity'];place=f" in {ask['system']}" if ask['system'] else ''
+    found=matching(kb,ask);kind=' '.join(filter(None,('illegal' if ask['illegal'] else '',ask['activity'])));place=f" in {ask['system']}" if ask['system'] else ''
     if not found:
         return f'I have no released {kind} contracts{place} in my records.'+(' Refresh missions in the Knowledge tab if they are empty.' if next(missions(kb),None) is None else '')
     groups={}

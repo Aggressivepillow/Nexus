@@ -4,7 +4,7 @@ A personal, local-first desktop companion for Star Citizen on Windows. Formerly 
 that, SC Co-Pilot). Unofficial fan project, not affiliated with or endorsed by Cloud Imperium Games. Nexus's own code is MIT licensed ([`LICENSE`](LICENSE); the Star Citizen SDK parts keep CIG's terms).
 Third-party licences and the open items before a public release: [`docs/THIRD-PARTY-LICENCES.md`](docs/THIRD-PARTY-LICENCES.md).
 
-> **Status: preview 0.9.60, unsigned, not a stable release.** CI builds and tests the app on Windows. No live game,
+> **Status: preview 0.9.61, unsigned, not a stable release.** CI builds and tests the app on Windows. No live game,
 > local AI, audio or GPU hardware acceptance, independent security audit, or signed release is claimed.
 > See [Personal-only release review](docs/PERSONAL-RELEASE-REVIEW.md) and [Release gates](docs/RELEASE-GATES.md).
 
@@ -26,6 +26,8 @@ for conversation (no paid AI API), and deterministic offline advisors that work 
   Also: "mixed load from here", "multi stop trade run", "where can I sell 300 SCU of gold", "price history of gold",
   "loading plan for 96 SCU", "mark Lorville as dangerous". Operations can add a hauling contract from a screenshot
   (Windows text recognition, on this PC) and send one terminal price to UEX under your own account.
+- **Crime mode (0.9.60):** say or type "I would like to perform crime" or "how about we turn evil" for the best saved
+  run with illegal goods and the illegal contracts.
   Tried against live UEX prices on Linux; not tried on Windows, by voice or in the game.
 - **Your fleet added up:** "tell me about my fleet", "what is my fleet worth" (standard pledge prices), "how much cargo can my ships
   carry" and "what is my fleet missing", from your hangar list and the saved ship records.

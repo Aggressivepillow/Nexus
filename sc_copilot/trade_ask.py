@@ -104,7 +104,7 @@ def runs(kb,names,capacity,budget,now):
 def judge(kb,found,values,names,*,illegal=False):
     """(runs allowed, each with minutes or None; illegal runs left out; runs whose boxes don't fit; largest box).
 
-    Illegal goods stay out unless asked for. With travel times known, runs from the same place are ranked by profit
+    Illegal goods stay out unless asked for; illegal='only' keeps nothing but runs carrying them. With travel times known, runs from the same place are ranked by profit
     an hour."""
     from .market_all import distances
     from .ship_catalog import by_class
@@ -117,7 +117,9 @@ def judge(kb,found,values,names,*,illegal=False):
     kept=[];banned=unfit=0
     for f in found:
         buy,sell=f[-2],f[-1]
-        if (buy.get('illegal') or sell.get('illegal')) and not illegal:banned+=1;continue
+        shady=bool(buy.get('illegal') or sell.get('illegal'))
+        if shady and not illegal:banned+=1;continue
+        if illegal=='only' and not shady:continue
         sizes=fitting(buy,sell,largest)
         if sizes is not None and (not sizes or f[5]<min(sizes)):unfit+=1;continue
         here=None if f[0]==0 else start
@@ -137,7 +139,8 @@ def reply(kb,ask,values=None,*,spoken=False,now=None,marks=None):
     else:
         live=values.get('location_names')
         if not (isinstance(live,tuple) and live and all(isinstance(n,str) and n.strip() for n in live)):
-            return ('I do not know where you are yet. Connect game telemetry, or name the place: best run from Area18 with 96 SCU.')
+            return ('I do not know where you are yet. Connect game telemetry, or name the place: best '
+                    +('illegal trade ' if ask.get('illegal') else '')+'run from Area18 with 96 SCU.')
         names=[n.strip() for n in live][:8];where=names[-1]
     capacity=ask.get('scu');cargo_note=''
     if capacity is None:
@@ -155,11 +158,13 @@ def reply(kb,ask,values=None,*,spoken=False,now=None,marks=None):
         return (f'My saved prices are old: the newest was saved {ago(now-max(r[1] for r in records))}. '
                 'Turn on automatic knowledge sync in Diagnostics, or refresh with /market-cache, then ask again.')
     if patch is None:return 'The saved prices have no game version, so I cannot match them. Refresh prices and ask again.'
-    head=f'Best run from {where} with {capacity:g} SCU{cargo_note}{budget_note}'
+    only=ask.get('illegal')=='only'
+    head=f'Best {"illegal " if only else ""}run from {where} with {capacity:g} SCU{cargo_note}{budget_note}'
     judged,banned,unfit,_=judge(kb,found,values,names,illegal=ask.get('illegal',False))
     left_out=''
     if banned:left_out+=f' I left out {banned} run{"s" if banned!=1 else ""} carrying illegal goods; ask for illegal trade runs to see them.'
     if unfit:left_out+=f' I left out {unfit} whose box sizes do not fit.'
+    if only and found and not judged:return head+': no profitable run with illegal goods in my saved prices from here.'+left_out
     if not judged and found:return head+': nothing I can recommend.'+left_out
     if not found:
         return (head+f': nothing profitable in the {len(fresh)} commodities I have prices for (game version {patch}). '
