@@ -41,7 +41,7 @@ def matching_records(kb,version,item):
     from .exact_index import exact_filter
     extra,params=exact_filter('blueprints_index',item)
     with kb.connect() as db:
-        for title,body,source,stored in db.execute("SELECT name,body,source,version FROM records WHERE category='blueprints_index' AND lower(name)=lower(?)"+extra+" ORDER BY rowid LIMIT 101",(item,*params)):
+        for title,body,source,stored in db.execute("SELECT name,body,source,version FROM records WHERE category='blueprints_index' AND lower(name)=lower(?) AND (version=? OR version IN ('','Unknown') OR version IS NULL)"+extra+" ORDER BY rowid LIMIT 101",(item,version,*params)):
             total+=len(body.encode('utf-8'))
             if total>16*1024*1024:raise ValueError('Blueprint lookup exceeds review limit.')
             r=json.loads(body)
@@ -52,11 +52,12 @@ def matching_records(kb,version,item):
     return rows
 
 def newest_version(kb,item):
-    """The most recently stored game version that has a blueprint named item, or None."""
+    """Choose by patch and build, regardless of the order snapshots arrived."""
+    from .gameplay import patch as version_numbers
     item=label(item)
     with kb.connect() as db:
-        row=db.execute("SELECT version FROM records WHERE category='blueprints_index' AND lower(name)=lower(?) AND version NOT IN ('','Unknown') ORDER BY rowid DESC LIMIT 1",(item,)).fetchone()
-    return row[0] if row else None
+        versions=db.execute("SELECT DISTINCT version FROM records WHERE category='blueprints_index' AND lower(name)=lower(?) AND version NOT IN ('','Unknown')",(item,))
+        return max((v for v, in versions if isinstance(v,str) and len(v)<=160),key=lambda v:(version_numbers(v),v),default=None)
 
 def unlock_lines(kb,version,r):
     """'Unlocked by:' lines: each mission with its reward type, faction, standing, systems and drop chance."""

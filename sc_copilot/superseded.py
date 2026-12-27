@@ -6,13 +6,13 @@ Lookups of the present game add CURRENT to their query; anything that compares p
 records reads them all. No record is ever changed or deleted here.
 
 Which copy wins, for one UUID in one category: the newest patch; within a patch the Wiki's record over a stats file's (the
-Wiki's is fuller); then the newest build. A record without a UUID, or with no newer copy, is never superseded.
+Wiki's is fuller); then the newest build. Equal ranks stay visible for ambiguity checks. A record without a UUID, or with no newer copy, is never superseded.
 """
 import json
 import zlib
 
 CURRENT = 'records.rowid NOT IN (SELECT id FROM superseded)'
-RULE = '1'   # change when the rule above changes, so that every database is worked out again
+RULE = '2'   # change when the rule above changes, so that every database is worked out again
 
 
 def _stamp(db):
@@ -22,8 +22,6 @@ def _stamp(db):
 
 
 def _replaced(db, category):
-    if db.execute('SELECT min(version)=max(version) FROM records WHERE category=?', (category,)).fetchone()[0] != 0:
-        return []
     from .gameplay import patch
     ranked = []
     for rowid, body in db.execute('SELECT rowid,body FROM records WHERE category=?', (category,)):

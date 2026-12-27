@@ -54,6 +54,18 @@ class EasternTests(unittest.TestCase):
         seconds = timed_reminders.clock_seconds('1', '30', 'am', now)
         self.assertEqual(seconds, 1200)
 
+    def test_next_repeated_time_can_read_earlier_on_the_clock(self):
+        now = at(2027, 11, 7, 5, 45)
+        self.assertEqual(timed_reminders.clock_seconds('1','30','am',now),2700)
+        self.assertEqual(timed_reminders.clock_seconds('1','30','am',at(2027,11,7,6,45)),85500)
+
+    def test_missing_hour_cannot_silently_shift_a_reminder_or_operation(self):
+        with self.assertRaisesRegex(ValueError,'does not exist'):
+            org_play.start('2027-03-14 2:30 AM')
+        for now in (at(2027,3,14,4,0),at(2027,3,14,6,15)):
+            self.assertEqual(timed_reminders.parse('remind me at 2:30 am to land',now)[0],'error')
+        self.assertEqual(timed_reminders.clock_seconds('3','30','am',at(2027,3,14,6,30)),3600)
+
     def test_backup_folder_names_are_shown_twelve_hour(self):
         self.assertEqual(game_backup.title('2026-12-27 15.05.09 (2)'), '2026-12-27 3:05:09 PM (2)')
         self.assertEqual(game_backup.title('mine'), 'mine')

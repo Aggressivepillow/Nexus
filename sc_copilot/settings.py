@@ -59,7 +59,7 @@ DEFAULTS['kokoro_voice']='nexus_signature'
 DEFAULTS['own_voice']=''
 # Off: warnings stay in the acted recordings the owner chose, also with an own voice (owner decision 2026-12-22).
 DEFAULTS['own_voice_warnings']=False
-DEFAULTS['thinking_sound']=False
+DEFAULTS['thinking_sound']=True
 # Comms effect on the Kokoro voice (voice_fx.EFFECTS). Owner request 2026-12-21: off by default. A file saved before this
 # (no comms_off_applied) is switched off once, because the old default or a personality pack may have set it; later choices are kept.
 DEFAULTS['comms_effect']='off'

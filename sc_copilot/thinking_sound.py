@@ -1,4 +1,4 @@
-"""A soft two-note sound while Nexus works out an answer (Settings > Voice, off at first)."""
+"""A soft two-note sound while Nexus works out an answer (Settings > Voice, on by default)."""
 RATE=24000
 
 

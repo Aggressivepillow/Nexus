@@ -8,8 +8,9 @@ from .core import DATA
 from .wheel_guard import PageComboBox
 
 ABOUT=('Optional, on your own accounts and bills. Keys are stored encrypted for your Windows user. ElevenLabs is sent what Nexus says '
-       'aloud, which can include your money, cargo and what you asked; warnings stay with the voice on this PC. Online hearing is sent '
-       'the recording of what you said while holding Talk, or a sentence in which this PC heard Nexus; Google may use free-tier '
+       'aloud, which can include your money, cargo and what you asked; warnings stay with the voice on this PC. Online hearing sends '
+       'recordings to the selected provider when you hold Talk or this PC hears Nexus or a crew name. With hints on, it can also send '
+       'game names, custom vocabulary and your character name before typed review. Google may use free-tier '
        'recordings to improve its products. Nothing is sent in private mode. To speak with an ElevenLabs voice, load your voices, '
        'then pick one under "Ship computer speaks with" and save. Natural voice (Kokoro) must be on.')
 

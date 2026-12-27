@@ -23,11 +23,18 @@ def wall(at):
     return utc - timedelta(hours=4 if summer else 5)
 
 
-def epoch(moment):
-    """Seconds since 1970 for an Eastern clock time. The hour that happens twice means the first one."""
+def instants(moment):
+    """All real instants for an Eastern clock reading, in chronological order."""
     since = (moment - EPOCH).total_seconds()
-    early = since + 4 * 3600
-    return early if wall(early) == moment else since + 5 * 3600
+    return tuple(t for t in (since + 4 * 3600, since + 5 * 3600) if wall(t) == moment)
+
+
+def epoch(moment):
+    """Use the first occurrence of a repeated hour for an explicitly dated event."""
+    choices = instants(moment)
+    if not choices:
+        raise ValueError('That Eastern time does not exist when clocks spring forward. Choose another time.')
+    return choices[0]
 
 
 def now():

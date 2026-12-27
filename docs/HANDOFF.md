@@ -9,15 +9,13 @@ This repository is public. Never put names, e-mail addresses, local paths, devic
 
 ## Start here
 
-1. `main` is the only branch that matters. Work up to pull request #232 (0.9.71) is merged; the last commit that changed
-   the program is `dbefe2f`. Installed copies of Nexus offer each new release by themselves.
-2. Latest release: **0.9.71** (check GitHub Releases; the Windows build on `main` publishes it).
-3. **Next step:** no new feature is approved. Get the owner's results for what is untried (see "Ask the owner for"),
-   and fix what they report.
+1. Work from the latest main. The 0.9.71 handoff was merged in #233.
+2. Target release **0.9.72**. Check GitHub Releases for publication by the Windows workflow.
+3. **Next step** Verify the thinking sound on Windows and collect the remaining live results below.
 4. Before building something new, read "Owner decisions" and "Ruled out or on hold".
 
 Unmerged on purpose: `claude/scan-installer` (a one-off Defender scan of 0.9.6 and 0.9.13 previews, finished, never
-meant to ship). No other unmerged work and no open pull request remain apart from the one that wrote this note.
+meant to ship).
 
 **Offered to the owner and not approved** (do not build without a yes):
 - A tablet or network view of the HUD. It would change the 2026-12-22 "no phone or second PC" decision and need a
@@ -135,6 +133,13 @@ remote control), StarHead data (no public API terms found yet), plug-ins and MCP
 
 ## Where things stand
 
+- **0.9.72** The thinking sound defaults on with spoken replies and preserves saved choices. Multi-step commands
+  reserve the full quota up front, stop unless each step returns OK and remember only confirmed steps. Earlier successes
+  cannot be rolled back. Power plans with unavailable steps are held. Online hearing now explains the crew-name trigger
+  and optional vocabulary. Default blueprint lookups rank game versions. Same-build ship copies prefer Wiki records
+  and the superseded table is rebuilt once. Reminders use the next repeated hour and skipped spring times are invalid.
+  Regression checks use synthetic data and mocked actions. Live game and audio checks remain open.
+
 - **0.9.62** (2026-12-27, the overnight 0.9.59 check, 8,869 of 9,918): about 970 of the 1,049 misses replay as fixed. Most
   were a few words the Windows voice gets wrong ("SEU", "whole health"), the rest listed names; what is left is too garbled
   to guess ("the ship" for "the Shiv", "H" for an HDRSO outpost). Also: the Hull ships' stats were taken for the player's
@@ -230,6 +235,7 @@ remote control), StarHead data (no public API terms found yet), plug-ins and MCP
 | (preference) | Dark grey with lilac accents. Keep AI, speech and voices off the card that runs the game. |
 | 2026-12-27 | Diagnostics > Track final AI request timings is on by default (owner request "turn on track final ai timings default"); memory only, off in private mode, turning it off is remembered. Not tried on Windows. |
 | 2026-12-27 | Change to "no overlay" (2026-12-22): the owner asked for a death screen over the game. Only an ordinary click-through window with an off switch; injection, game memory and screen reading stay ruled out. |
+| 2026-12-27 | Enable the thinking sound by default. |
 
 ## Ruled out or on hold
 
@@ -245,8 +251,6 @@ remote control), StarHead data (no public API terms found yet), plug-ins and MCP
 ## Open work
 
 ### Known faults
-- Flaky test: the keywords check in `tests/test_voice_cloud.py` asserts `b'bad'` is not in the request body, and the
-  random multipart boundary can contain it. Re-run if it fails alone.
 - The folder-rename step of the Windows build has hung twice (35-minute limit). Cause unknown; a re-run passed.
 - The local model calls Lorville "the capital of Hurston", which the records do not say. It also repeats some mistakes
   whatever the prompt says; answer those from the records without the model, as for med beds.
@@ -254,16 +258,17 @@ remote control), StarHead data (no public API terms found yet), plug-ins and MCP
 ### Dates to remember
 - The upgrade check in `windows.yml` downloads the artifact of Actions run 49207924014, which expires **2027-03-14**.
   Release builds fail after that unless it is replaced.
-- Once 5.0 records reach the Wiki (it still had 4.10.3 on 2026-12-24), recheck the mining lists, how-to notes,
+- Now that the Wiki has 5.0.0 records, recheck the mining lists, how-to notes,
   place names and Nyx answers. Review `event_calendar.USUAL` yearly and `base_plan.STATUS` when CIG ships base building.
 
 ### Ask the owner for
+- Listen for the cue on typed and spoken questions, then turn it off, save settings and restart to check the opt-out.
 - Whether 0.9.69's self-test now passes `/ship X1` with two game versions stored
 - A try of the HUD window (with a real `/showlocation`), the death screen, Eastern times and crime phrases
 - Performance tab and live test results in the game
 - Installing StarStrings from Diagnostics, and the shield hologram in a Gladius or Arrow
 - A `Game.log` from a session with two or three hauling contracts (checks the stop list)
-- Diagnostics > Long voice check again (an hour since 0.9.45; also tests PR #201), and a `Nexus-performance-<date>.json` after playing
+- Diagnostics > Long voice check again (about five hours since 0.9.59), and a `Nexus-performance-<date>.json` after playing
   (also for where the 5 s of an AI-model answer go).
 - Whether voice still works right after an update (the 0.9.42 fix), and whether 0.9.44 moved the program to
   `Programs\Nexus`.
@@ -360,6 +365,11 @@ Good to know:
   `knowledge_worker`, never `run_job` (it closes the microphone).
 
 ## Pull request history
+
+| Change | Status |
+| --- | --- |
+| #233 handoff for 0.9.71 | Merged |
+| 0.9.72 thinking sound and five audit fixes | Release change |
 
 Every pull request up to #232 is merged or was closed because its commits arrived another way. `git log --merges` and
 the GitHub Releases page say which version has what.
