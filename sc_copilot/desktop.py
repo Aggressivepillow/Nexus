@@ -4592,7 +4592,7 @@ class Window(QWidget):
         from .stop_talking import asked as stop_asked
         control=who is not None and who.control;say=lambda value,**kw:self.crew.say(self.crew.facts(who),value,**kw);label=self.crew.label(self.crew.facts(who))
         if stop_asked(text,self.everyday.phrases):self.stop_talking();return
-        if not self.closing and self.background_authorized(origin) and (self.handy.take(text,origin,who,heard) or self.music.take(text,origin,who,heard) or self.apps.take(text,origin,who,heard) or self.verse.take(text,origin,who,heard) or self.web.take(text,origin,who,heard)):return
+        if not self.closing and self.background_authorized(origin) and (self.performance_page.take(text,origin,who,heard) or self.handy.take(text,origin,who,heard) or self.music.take(text,origin,who,heard) or self.apps.take(text,origin,who,heard) or self.verse.take(text,origin,who,heard) or self.web.take(text,origin,who,heard)):return
         before=('','') if control else self.note_question(text,spoken=True);knows=self.understand.isChecked() and not control
         if not self.closing and self.background_authorized(origin):
             handled=self.crew.handle(text,'voice',who)
@@ -5494,7 +5494,7 @@ class Window(QWidget):
         free=self.described_request(typed,who)
         from .stop_talking import asked as stop_asked
         if stop_asked(q,self.everyday.phrases):self.question.clear();self.stop_talking();return
-        if self.handy.take(q,'typed',who,typed) or self.music.take(q,'typed',who,typed) or self.apps.take(q,'typed',who,typed) or self.verse.take(q,'typed',who,typed) or self.web.take(q,'typed',who,typed):return
+        if self.performance_page.take(q,'typed',who,typed) or self.handy.take(q,'typed',who,typed) or self.music.take(q,'typed',who,typed) or self.apps.take(q,'typed',who,typed) or self.verse.take(q,'typed',who,typed) or self.web.take(q,'typed',who,typed):return
         q=self.live_trade_command(q)
         if not q: return
         if not control:q=self.continued(q)

@@ -299,6 +299,11 @@ telemetry; if none arrives, type the number you saw. **Stop** keeps the best so 
 To add a setting that is not listed (upscaling, for instance), change it once in the game's menu, close the game and press
 Reload. Not yet tried on a real game install.
 
+**Test while playing (one launch).** With the game running, press it and stay in one spot while Nexus measures. Change one
+thing in the game's Options menu, return to the spot, and press **Measure now** or say "measure now" ("skip this one" and
+"finish the test" also work). Nexus says whether to keep the change or put it back. It writes nothing and presses nothing.
+Which options apply without a restart is not yet known.
+
 ## Self-test
 
 **Diagnostics > Run self-test** runs these checks on your own PC and lists each as PASS, WARN, FAIL or SKIP with the
