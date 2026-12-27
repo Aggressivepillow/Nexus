@@ -2087,6 +2087,11 @@ class Window(QWidget):
                 parts=[spoken(current) if current is not None else '',self.live_state.spoken_debrief()]
                 return 'reply',' '.join(p for p in parts if p) or 'No session, combat or travel to report yet.'
             return 'reply',(report(current,True)+'\n' if current is not None else '')+self.live_state.session_debrief()
+        if routed is not None and routed[0]=='crime':
+            import sqlite3
+            from .crime_ask import reply as crime_reply
+            try:return 'reply',crime_reply(self.kb,values if fresh else {},spoken=origin=='voice')
+            except (sqlite3.Error,OSError,ValueError,TypeError) as exc:return 'reply',f'I could not read the saved records ({type(exc).__name__}).'
         if routed is not None and routed[0]=='trade':
             import sqlite3
             from .trade_ask import reply as trade_reply

@@ -87,6 +87,7 @@ Decision (2026-12-20): a request runs at once, with no second confirmation, exce
 | `sc_copilot/scan_ask.py`, `split_ask.py`, `refinery_yields.py` | Mining scan signature to ore, splitting a payout, best refinery per ore from UEX's saved lists (`/refinery-yields`, weekly in the sync's market step). No model. |
 | `sc_copilot/rock_break.py`, `hauling.py` | "Can my laser break this rock?" (community estimate, always called one) and the hauling stop list from the game log's objective lines (`DATA/hauling.json`; order is a guess from planets and moons). No model. |
 | `sc_copilot/market_all.py`, `trade_facts.py`, `trade_more.py` | Every UEX commodity price at once (the knowledge sync's market step); illegal goods, box sizes, flight times and the player's danger marks; mixed loads, multi-stop runs, selling splits, price history, loading plan. No model. |
+| `sc_copilot/crime_ask.py` | Playful crime phrases ("how about we turn evil"), whole sentences only: the runs carrying illegal goods and the illegal contracts, read only (`copilot_voice.route`). |
 | `sc_copilot/contract_scan.py`, `price_report.py` | Hauling stops from a picked screenshot (Windows OCR, static script); one price report to UEX with the player's own keys, only after they press Send and agree. |
 | `sc_copilot/blueprints_owned.py`, `handy.py` | Blueprints the player has (game log or told, `DATA/blueprints_owned.json`); "say that again", voice speed and volume, to-do list. |
 | `sc_copilot/portraits.py` | Crew faces (`DATA/portraits`, by name) in the editor and on chat cards (`ChatLog.face`). |
