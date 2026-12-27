@@ -5,6 +5,9 @@ Every release adds its own entry here (tests/test_everyday.py checks that the cu
 from .release import VERSION,version_tuple
 
 NOTES={
+    '0.9.62':('I fixed most of what your overnight voice check caught, such as "SCU", "hull health" and many ship, outpost and knife names.',
+              '"Set a 3 minute timer" and the stats of the Hull ships now work.',
+              'The Long voice check asks a new set of questions.'),
     '0.9.60':('Say or type "I would like to perform crime" or "how about we turn evil" for trade runs with illegal goods and the illegal contracts.',),
     '0.9.59':('The Long voice check now runs about five hours, so you can leave it overnight. When it has asked everything, it reads it all again faster and slower. Keep your PC plugged in.',),
     '0.9.58':('New Performance tab: change your game\'s graphics settings from Nexus, or press Find my best settings and it tries them one launch at a time and keeps what is faster.',),

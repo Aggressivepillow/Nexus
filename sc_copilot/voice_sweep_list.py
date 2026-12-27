@@ -6,271 +6,269 @@ that takes the sentence. Add a line when something said in play was not understo
 """
 LIST='''
 answer|Ship prices
-what does a Cutter cost
-how much is an Arrow going to run me
-where can I purchase a Nomad
-who sells the Aurora
-how much for a MOLE
-what would a Hull C set me back
-where do I get a Cutlass Red
-what is the price of a Carrack
-how much does a Raft cost
-which ships can I get for 2 million aUEC
-what can I afford with 800 thousand
-what is the priciest ship
-which ship costs the least
+how much is a Titan
+what does an Avenger Titan go for
+where can I buy a Vulture
+who has the Prospector for sale
+what would a Freelancer set me back
+how expensive is the Constellation Andromeda
+what is the cost of a Cutter
+where do they sell the Pisces
+how much money is a Zeus CL
+what ships can I afford with 1 million aUEC
+what can I buy with 500 thousand
+which ship is the priciest one
+what is the lowest priced ship
 answer|Choosing a ship
-what is a good first ship
-which ship should a new player get
-what is a good beginner ship for mining
-what is the strongest fighter
-which light fighter is best
-what is the best ship for solo salvage
-what is the best cargo ship
-which ship carries the most
-what does RSI make
-what ships are made by Origin
-which medical ship is best
-what is the quickest ship
-which ship is best for bounties
+what is the best starter ship
+what should I buy as my first ship
+what is a good starter for hauling
+what is the toughest fighter
+what is the best heavy fighter
+which ship is good for salvaging
+which ship has the most cargo
+what is the biggest cargo ship
+which ships does Drake make
+what does Anvil build
+which ship is best for medical work
+which ship flies the fastest
+what is a good ship for bounty hunting
 answer|One ship
-how much can a Hull A carry
-what is the top speed of the Sabre
-who builds the Vulture
-how many crew does the Hammerhead need
-how long is the Cutlass Black
-what guns does the Arrow have
-does the Apollo Medivac have a med bed
-what shields are on the Gladius
-which quantum drive is on the Freelancer
-what is the Prospector good for
-what is the pitch of the Arrow
-tell me the stats on the Vulture
-how much hull does the Carrack have
-how many SCU does the C1 Spirit hold
+what is the cargo of the Cutlass Black
+how quick is the Gladius
+what company makes the Mantis
+how many people crew the Reclaimer
+what are the dimensions of the Corsair
+what weapons are on the Hornet
+does the Cutlass Red have a medical bed
+which shield does the Prospector use
+what quantum drive does the Avenger Titan come with
+what is the Vulture used for
+what is the hull health of the Gladius
+what is the claim time on a Cutlass
+give me all the stats for the Arrow
+how much can the MOLE carry
 answer|Parts and gear
-which size 1 shield is best
-which size 3 quantum drive is best
-what is the best shotgun
-what is the best light armor
-where can I buy a helmet
-who sells mining lasers
-where do I get a tractor beam
-where can I purchase flight suits
-how much is a size 2 shield
+what is the best size 2 shield
+what is the best size 1 quantum drive
+which sniper rifle is best
+which heavy armor is best
+where can I get a sniper rifle
+where do they sell mining gadgets
+who sells a tractor attachment
+where can I find an undersuit
+what does a size 1 cooler cost
 answer|Selling
-who buys Quantainium
-how much does Titanium sell for
-where do I sell Gold
-what is the price of Agricium
-where can I unload Laranite
+where do I sell Beryl
+who buys Titanium
+what is Gold selling for
+how much do they pay for Agricium
+best place to sell Laranite
 answer|Trading and money
-what is a good trade route with 32 SCU
-what cargo should I run with 96 SCU
-best trade from Lorville with 46 SCU
-are there any bounty missions
-is it better to trade or run missions
+what is the best trade run with 66 SCU
+what can I haul with 120 SCU
+what is a good route from Area18 with 16 SCU
+are there any hauling missions
 answer|Places
-which planets are in Pyro
-what moons orbit ArcCorp
-how many moons does Hurston have
-where do I mine Bexalite
-where does Hadanite spawn
-what ores are on Aberdeen
-what can you mine on Wala
-where is Dumper's Depot
-what is the distance from Crusader to ArcCorp
+which planets are in Nyx
+how many moons does Crusader have
+how many moons does ArcCorp have
+where can I mine Agricium
+where can I find Aphorite
+what can I mine on Lyria
+what is on Daymar to mine
+where is Tammany and Sons
+how far is Hurston from microTech
 answer|Services
-where is the closest refuel to ArcCorp
-I need fuel near microTech
-where can I get repairs near Hurston
-closest clinic to Crusader
-where can I get fuel
-is there a hospital near Area18
-what is the claim time on a Vulture
-how long does it take to claim a Carrack
+where is the closest refuel to Area18
+closest fuel to Crusader
+where can I repair near ArcCorp
+where is the nearest hospital to Lorville
+where can I repair my ship
+is there a clinic near New Babbage
+how long to claim a Gladius
+what is the expedite fee for a Cutlass Black
 answer|Time of day
-is it day or night at Area18
-is it dark at Lorville
-what time is it at Orison
-when is sunrise at New Babbage
+is it night at New Babbage
+is it light out at Area18
+what time is it at Lorville
+when is sunset at Lorville
 answer|Organizations
-how does someone join an org
-what does it cost to make an org
-how many orgs can one player be in
-which gangs run Pyro
-where are the guild halls
+how can I start an org
+how much is it to create an org
+how many orgs can I join
+what gangs are in Stanton
+where is the nearest guild hall
 answer|Fighting and staying hidden
-how do I shake a missile
-any dogfighting tips
-how do I beat an Arrow
-how do I sneak past people
-what does EM signature mean
-what does IR signature mean
+how do I avoid a missile
+how do I get better at dogfighting
+how do I beat a Hornet
+how do I stay hidden on foot
+what is an EM signature
+what is a cross section signature
 answer|About Nexus
-what is your name
-what are you able to do
+what should I call you
+what can you help with
 answer|Med beds and logging out
-what does a tier 1 med bed do
-what can a tier 3 bed treat
-what are med beds for
-how do I change my respawn point
-what is the safe way to log out
-what happens when I bed log
+what can a tier 2 med bed treat
+what does a tier 1 bed do
+what is a med bed for
+how do I set my spawn point
+what is the safest way to log out
+what does logging out in bed do
 model|How things work
-how does quantum travel work
-how do I park my ship
-how do I leave the hangar
-how do I file an insurance claim
-how does mining work
-how does refining work
-how does salvaging work
-how do I clear my crimestat
-what do I do about a fine
-how do I travel to Pyro
-how do I pick someone up who is down
-how do I get away from a quantum trap
-what does a distortion weapon do
-how do I transfer aUEC
-how do Wikelo trades work
-where do missions come from
-how does ship storage work
-how do I open a looted crate
-how does armor protect me
-how does hunger work
-what is a good money loop
-how does the mobiGlas work
-how do elevators work at a station
-how do I retrieve a ship
-how does renting work
-how do groups and parties work
-how does cargo loading work
+how does quantum fuel work
+how do I put my ship away
+how do I take off from a hangar
+how do insurance claims work
+how do I start mining
+how does a refinery work
+how do I salvage a wreck
+how do I get rid of a crime stat
+how do I pay off a fine
+how do I jump to Nyx
+how do I revive a friend
+what is a quantum interdiction
+what are energy weapons good at
+how do I give a friend some money
+how do Wikelo contracts work
+how do I find missions
+where do stored ships go
+how do I loot a box
+how does thirst work
+what is a quick way to earn money
+how do I open my mobiGlas
+how do I call an elevator in a hangar
+how do I get my ship out
+where do rented ships show up
+how do I invite someone to my party
+how do I load cargo boxes
 model|Lore
-what is the history of Stanton
-tell me about the Vanduul
-what does the UEE do
-tell me about Nyx
-who founded ArcCorp
-what is the story of Messer
-who are the Banu
-what happened to Terra
+what is the history of Pyro
+who are the Xi'an
+what is the Vanduul war
+tell me about Terra
+what was the Messer era
+what is microTech the company
+what happened in the Nyx system
+who runs Crusader
 state|Questions about the ship right now
-is the landing gear down
-is the gear up
-are the doors unlocked
-are the doors shut
-are the lights off
-are the shields on
-are the engines running
-how much fuel is left
-what is my quantum fuel at
-how fast am I going
-has the quantum drive spooled
+is my gear down
+are my doors closed
+are the doors locked
+are the lights on
+are my shields on
+are my engines off
+how much fuel do I have
+how is my quantum fuel
+how fast is my ship going
+is the quantum drive ready
 status|Questions about me right now
-do I have a crimestat
-how much money do I have
-where are we
+am I wanted
+how many credits do I have
+what is my location
 body|My body
-am I injured
-am I losing blood
-how healthy am I
-am I hungry
-do I need water
-how much air do I have
+am I badly hurt
+am I still bleeding
+what is my health
+how thirsty am I
+how hungry am I
+how much oxygen is left
 blackbox|What just happened
-what damaged us
+what damaged my ship
+what just hit us
 action v_lights|Lights
-toggle the lights
-switch the lights on
+turn on the lights
+turn the lights on
 action v_deploy_landing_system|Landing gear down
-extend the landing gear
+lower the landing gear
+deploy the gear
 action v_retract_landing_system|Landing gear up
-retract the landing gear
-stow the gear
+raise the landing gear
+retract gear
 pull the gear up
 action v_open_all_doors|Doors open
-open up the doors
+open all the doors
 action v_close_all_doors|Doors close
-close all doors
-shut the doors
+close the doors
 action v_lock_all_doors|Lock
-lock every door
+lock all the doors
 action v_unlock_all_doors|Unlock
-unlock all doors
+unlock the doors
 action v_flightready|Flight ready
-make us flight ready
-start her up
+flight ready
+get us flight ready
 action v_weapon_countermeasure_decoy_launch|Flares
-deploy flares
+launch flares
+drop a flare
 action v_weapon_countermeasure_noise_launch|Chaff
-deploy chaff
-launch noise
+drop chaff
+release chaff
 action v_set_scan_mode|Scan mode
-go to scan mode
+switch to scan mode
 action v_invoke_ping|Ping
-scanner ping
-activate a scanner ping
+ping
+activate a ping
 action v_toggle_qdrive_engagement|Quantum drive
-spool the quantum drive
-start the quantum jump
+engage the quantum drive
 action v_power_set_on|Power on
-turn the power on
-power up the ship
+power on
+turn on all power
 action v_power_set_off|Power off
-cut all power
-power everything down
+power off
+shut everything down
 action v_power_set_shields_on|Shields on
-raise shields
-bring the shields up
+shields on
+turn the shields on
 action v_power_set_shields_off|Shields off
-lower shields
-drop the shields
+shields off
+turn off shields
 action v_power_set_weapons_off|Weapons off
-turn off the weapons
+power down the weapons
 action v_power_set_thrusters_off|Engines off
-shut off the engines
+engines off
 action v_engineering_assignment_shields_increase|Power to shields
-boost the shields
-put power into shields
+more power to shields
+add power to shields
 action v_engineering_assignment_weapons_increase|Power to weapons
-divert power to weapons
+more power to weapons
 action v_engineering_assignment_engine_increase|Power to engines
-divert power to engines
+more power to engines
 action v_engineering_assignment_reset|Reset power
-reset my pips
-even out the power
+reset the power
+balance my power
 action v_ifcs_toggle_cruise_control|Cruise control
-turn on cruise control
+toggle cruise control
 action v_self_destruct|Never sent without your yes
-start self destruct
+self destruct
 action v_eject|Never sent without your yes
-eject now
+eject
 stop|Stop talking
-stop
-quiet please
-that's enough
+stop talking
+be quiet
+shut up
 handy|Say again and your list
-repeat that
-talk faster
-add a new cooler to my list
-read my list
-tick off new cooler
+say that again
+talk slower
+add fuel to my list
+what is on my list
+cross fuel off my list
 answer|Can my laser break it
-can my laser crack a 8000 kg rock with 20 percent resistance
-can an Arbor break a 5000 kg rock with 10 percent resistance
-will my laser break this one
+can my laser break a 3000 kg rock with 10 percent resistance
+can a MOLE break a 9000 kg rock with 30 percent resistance
+can my laser crack this rock
 hauling|Hauling stops
-what hauling stops do I have
-where is my next hauling stop
-forget my hauling stops
+where are my hauling stops
+what is my next drop off
+clear my hauling stops
 music|Music
-skip this song
-pause my music
-go back a song
+next song
+pause the music
+previous song
 timer|Reminders
-remind me in 20 minutes to sell my ore
-set a 3 minute timer
-list my reminders
+remind me in 10 minutes to check the refinery
+set a 5 minute timer
+what reminders do I have
 web|Web search
-search the web for Star Citizen server status
+look up the latest Star Citizen patch notes on the web
 '''

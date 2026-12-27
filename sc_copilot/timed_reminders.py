@@ -124,6 +124,8 @@ def parse(text,now=None):
         if m:return _checked(clock_seconds(m.group('hh'),m.group('mm'),m.group('ap'),now),m.group(m.lastindex))
         return ('error','Usage: /remind 20m check refinery, /remind 1h30m ..., or /remind at 21:30 ...')
     if t in ('/remind','/remind '):return ('error','Usage: /remind 20m check refinery')
+    m=re.fullmatch(rf'(?:set|start) (?:a |an )?({_DURATION}) timer',t.replace('-',' '))          # "set a 3 minute timer"
+    if m and duration_seconds(m.group(1)) is not None:return _checked(duration_seconds(m.group(1)),'')
     if not re.match(r'(?:remind me|set (?:a|an) (?:reminder|timer)|reminder)\b',t):return None
     body=re.sub(r'^(?:remind me|set (?:a|an) (?:reminder|timer)|reminder)\s*','',raw[len(raw)-len(raw.lstrip()):],flags=re.I)
     body=re.sub(r'^(?:hey\s+)?(?:nexus|co-?pilot)[,\s]+','',body,flags=re.I);body=re.sub(r'^(?:please|can you|could you)\s+','',body,flags=re.I)

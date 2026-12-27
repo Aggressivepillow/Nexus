@@ -23,7 +23,7 @@ TOPICS=(
 HAPPENED=re.compile(r'\bwhat(?: just)? happened to (?:my|the|our) ship\b|\bwhat(?:\'s| is) (?:wrong|damaged) (?:with|on) (?:my|the|our) ship\b')
 # Only short questions about the player's own ship or situation; not "what fuel does a Cutlass use".
 OWN=re.compile(r'\b(?:my|our|we|i|me|the ship|status|sitrep|eta|where am i|where are we)\b')
-GENERAL=re.compile(r'^(?:how (?:do|can|should|would) (?:i|we|you) (?!do(?:ing)?\b|look\b|stand\b)|how to |why |what happens )|\b(?:best|which|compare|buy|recommend|price|cost|does a|do the|of a|for a)\b|(?<!my )(?<!our )\b(?:strongest|toughest|fastest) (?:size \w+ )?(?:shields?|hull|quantum|ship)\b')
+GENERAL=re.compile(r'^(?:how (?:do|can|should|would) (?:i|we|you) (?!do(?:ing)?\b|look\b|stand\b)|how to |why |what happens )|\b(?:best|which|what ships?|afford with|compare|buy|recommend|price|cost|does a|do the|of a|for a)\b|(?<!my )(?<!our )\b(?:strongest|toughest|fastest) (?:size \w+ )?(?:shields?|hull|quantum|ship)\b')
 
 # "I'm almost out of gas, anywhere to top up?" asks for a place or for help, not for the gauge (understand.py works it out).
 SEEKS=re.compile(r"\b(?:anywhere|somewhere|any place|nearest|closest|who(?:'s| is| has| can| could| will| would| fixes| sells| does)(?: got)?|anything (?:close|near)|(?:what|which) [\w'-]+(?: [\w'-]+)? should (?:i|we)|where (?:can|could|do|should|would|might) (?:i|we)|how did my)\b")
@@ -39,7 +39,7 @@ def known_topic(text):
     from .telemetry_preflight import kind
     checked=kind(text)   # pre-flight check and door/gear/lights questions (telemetry_preflight)
     if checked is not None:return checked
-    phrase=normalized(text)
+    phrase=re.sub(r'\bhull [b-e]\b|\b(?:the|a) hull a\b','',normalized(text))   # the Hull ships are not the player's own hull
     if not phrase or len(phrase)>120 or phrase.startswith('/') or GENERAL.search(phrase) or SEEKS.search(phrase) or not OWN.search(phrase):return None
     if HAPPENED.search(phrase):return 'damage'
     for name,pattern in TOPICS:
