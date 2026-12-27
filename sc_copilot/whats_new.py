@@ -5,6 +5,8 @@ Every release adds its own entry here (tests/test_everyday.py checks that the cu
 from .release import VERSION,version_tuple
 
 NOTES={
+    '0.9.67':('A new HUD window for your second screen (the HUD button above the live displays, or Ctrl+H): On foot, Flight and Map pages, with a large warning when your missile light comes on.',
+              'On the Map page, type /showlocation in the game chat and press Mark this spot to save your own markers. Stanton only; markers on the ground can be off after a game patch.'),
     '0.9.65':('When you die or lose your ship, a death screen now comes up with a sound, a different one each time. Try it with the Preview buttons in Settings > Voice, where you can also switch it off, type your own words and add your own sounds.',
               'Set the game to Borderless, or the screen will not show over it. CIG has not approved it.'),
     '0.9.64':('Ask what the secret ingredient is.',),

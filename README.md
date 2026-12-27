@@ -39,6 +39,10 @@ for conversation (no paid AI API), and deterministic offline advisors that work 
   are not yet tried.
 - **3D view:** ships and characters that a separate add-on converted on your own PC, with sockets for weapons and gear,
   their figures, build totals, saved builds and a hologram look. Nexus ships no game models and opens no game files. Not yet tried on Windows.
+- **HUD window** (Ctrl+H, or the HUD button above the live displays): On foot, Flight and Map pages for a second screen, with a
+  large warning when the game's missile light comes on (it gives no direction or distance). On the Map page, type `/showlocation`
+  in the game chat and press **Mark this spot** to keep your own markers. Stanton only; ground markers can be off after a patch.
+  Not tried on Windows or in the game. Markers are not sent to anyone.
 - **Live shield hologram:** on the Ship tab of the live displays (and its pop-out window), the ship you are in is shown as a
   hologram with each shield side as a ring around it, when the add-on has converted that ship (Gladius and Arrow so far);
   other ships keep the flat outline. Lean and climb are estimates. Not yet tried on Windows or in the game.

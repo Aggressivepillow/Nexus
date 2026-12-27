@@ -9,12 +9,22 @@ This repository is public. Never put names, e-mail addresses, local paths, devic
 
 ## Start here
 
-1. `main` is the only branch that matters. The latest release is **0.9.65** once its pull request is merged (GitHub Releases); installed copies of
+1. `main` is the only branch that matters. The latest release is **0.9.67** once its pull request is merged (GitHub Releases); installed copies of
    Nexus offer it by themselves.
 2. The next step is the owner running the 0.9.62 Long voice check (new questions, about five hours) and reporting back, installing
    StarStrings from Diagnostics, and trying the 0.9.52 shield hologram in a Gladius or Arrow (see also
    "Ask the owner for"). Converting more ships in the add-on was offered and not chosen.
 3. Before building something new, read "Owner decisions" and "Ruled out or on hold".
+
+## 2026-12-27: 0.9.67 (owner request "copy the HUDs as closely as you can", then map, markers, beacons, social)
+
+`hud.py`, `hud_qt.py`: a second-screen HUD window with On foot, Flight and Map pages and a missile warning. The owner linked
+Spooner Systems (and an Android port of it). Its licence is all rights reserved and bars presenting its design as your own, so
+everything here is Nexus's own; the owner was told. Body positions are from the MIT database already credited. Markers come
+from `/showlocation` on the clipboard, read only on a button press. Not tried on Windows, in the game, or with a real
+`/showlocation` line or missile light. Social system and sending beacons to other players: not built; the owner was asked how
+(Discord webhook recommended, a party server, or not at all) and chose "No social part": markers stay on the PC.
+Telemetry gives no missile direction or distance, no weapons on your back and no position.
 
 ## 2026-12-27: 0.9.65 (owner request "a different sound each time", GTA and Elden Ring style death screens)
 
