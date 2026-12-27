@@ -1,6 +1,6 @@
 # Handoff notes
 
-State of Nexus as of 2026-12-25, written so another assistant (or person) can carry on with **no access to earlier
+State of Nexus as of 2026-12-27, written so another assistant (or person) can carry on with **no access to earlier
 conversations, notes or files**. [`CLAUDE.md`](../CLAUDE.md) holds the rules and the module map; this file holds the
 state, the owner's decisions and what is still open. The longer, older history of each feature is in this file's Git
 history (`git log -p docs/HANDOFF.md`).
@@ -9,7 +9,7 @@ This repository is public. Never put names, e-mail addresses, local paths, devic
 
 ## Start here
 
-1. `main` is the only branch that matters. The latest release is **0.9.64** once its pull request is merged (GitHub Releases); installed copies of
+1. `main` is the only branch that matters. The latest release is **0.9.65** once its pull request is merged (GitHub Releases); installed copies of
    Nexus offer it by themselves.
 2. The next step is the owner running the 0.9.62 Long voice check (new questions, about five hours) and reporting back, installing
    StarStrings from Diagnostics, and trying the 0.9.52 shield hologram in a Gladius or Arrow (see also
@@ -21,6 +21,15 @@ This repository is public. Never put names, e-mail addresses, local paths, devic
 `self_test.speech_compare` is one check, run last: `COMPARE_SENTENCES` (200) sentences at `COMPARE_PER_MINUTE` (24). Lower the
 first once testing is over. Google's free limits for `gemini-transcribe-1`: 30 a minute, 300 a day. Not run on Windows or
 against Google.
+
+## 2026-12-27: 0.9.65 (owner request "a different sound each time", GTA and Elden Ring style death screens)
+
+`death_screen.py`, `death_screen_qt.py`: on `death` (telemetry) or `ship-lost` (game log) a click-through, no-focus,
+always-on-top window shows for 6 s in one of two looks with one of six computed sounds or the owner's own files (shuffle,
+no repeat in a row). The other games' audio, fonts, art and wording are not shipped; the owner can type their own words.
+On by default, switch and Preview in Settings > Voice. RSI's support page on overlays discusses crashes and conflicts only;
+no CIG statement allowing or banning such a window was found. Not tried on Windows, over the game, or with real death
+events. Exclusive Fullscreen hides it.
 
 ## 2026-12-27: 0.9.63 (owner question "can't we give it the same knowledge base?")
 
@@ -158,10 +167,11 @@ remote control), StarHead data (no public API terms found yet), plug-ins and MCP
 | 2026-12-24 | Folders named Nexus. Performance record on by default. |
 | (preference) | Dark grey with lilac accents. Keep AI, speech and voices off the card that runs the game. |
 | 2026-12-27 | Diagnostics > Track final AI request timings is on by default (owner request "turn on track final ai timings default"); memory only, off in private mode, turning it off is remembered. Not tried on Windows. |
+| 2026-12-27 | Change to "no overlay" (2026-12-22): the owner asked for a death screen over the game. Only an ordinary click-through window with an off switch; injection, game memory and screen reading stay ruled out. |
 
 ## Ruled out or on hold
 
-- **Ruled out:** simulated key presses, overlays, reading game memory, screen reading, phone or second-PC apps,
+- **Ruled out:** simulated key presses, overlays inside the game (the death screen window is the one exception, 2026-12-27), reading game memory, screen reading, phone or second-PC apps,
   decrypting game files, copying Erkul or SPViewer data (no permission; Erkul's terms forbid it), GPL code, using an
   unofficial sign-in, anything that acts in the game without the owner asking.
 - **On hold until CIG says it is allowed:** saved phrases that run several game actions (macros), and timed pauses. CIG's

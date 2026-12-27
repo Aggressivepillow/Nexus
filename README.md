@@ -353,6 +353,17 @@ Wiki's raw modifier numbers differ from the in-game description for some gadgets
 in the data, -30% in the text); Nexus shows the data values.
 Rendered offscreen in tests only; not yet checked in a live game.
 
+## Death screen
+
+When you die (telemetry) or lose your ship (live game log), Nexus shows a short full-screen message with a sound, a different
+one each time (owner request 2026-12-27). Two looks, six sounds computed by Nexus itself, your own words and sound files,
+a choice of monitor and Preview buttons, all under Settings > Voice > Death screen, where it can be switched off.
+
+It is an ordinary always-on-top window that clicks and keys pass through. Nothing is injected, no game memory or screen is
+read, and no other game's art, fonts or audio are included. It does not show over a game in exclusive Fullscreen; use
+Borderless. CIG has not approved it; no statement allowing or banning such a window was found. Not yet tried on Windows or
+over the game.
+
 ## Current scope and retired features
 
 This is a single-user build. These earlier features are retired from the supported app:
@@ -360,7 +371,7 @@ This is a single-user build. These earlier features are retired from the support
 - Peer sharing, LAN crew exchange, network listeners and remote reporting.
 - Unofficial game telemetry adapters and game endpoint probes (only CIG's official API is used, see above).
 - The old automatic `Game.log` watcher (replaced by the live reader under Reactions, which you can switch off).
-- Overlays, keystroke injection and macros. Game actions go only through the official action API, one
+- Overlays inside the game (the one window over it is the optional death screen below), keystroke injection and macros. Game actions go only through the official action API, one
   confirmed action at a time.
 
 ## Privacy and security

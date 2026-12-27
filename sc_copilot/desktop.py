@@ -753,7 +753,7 @@ class Window(QWidget):
         form.addRow('Look',self.look_box);form.addRow('Colour theme',self.theme_box)
         form.addRow(WrappedNote('The change shows at once. Warnings keep their colours, and the live displays stay dark like a cockpit screen.'))
         form.addRow(heading('Display and text size'))
-        form.addRow(WrappedNote('Standalone companion: no in-game overlay or injected game inputs.'))
+        form.addRow(WrappedNote('Standalone companion: nothing is put inside the game and no inputs are injected. The only window over it is the death screen (Settings > Voice).'))
         self.ui_font_size=PageIntegerSpinBox();self.ui_font_size.setRange(13,22);self.ui_font_size.setValue(settings['ui_font_size']);form.addRow('Interface text size (px)',self.ui_font_size)
         self.ui_font_size.valueChanged.connect(self.apply_ui_font)
         form.addRow('Motion',self.motion_box);form.addRow(WrappedNote('Motion applies at once. Reduced stops fades and moving effects; try it if your frame rate drops.'))
@@ -5947,7 +5947,7 @@ class Window(QWidget):
             self.money.close()
             self.stop_timer.stop();self.stop_listener.close();self.everyday.close();self.music.close();self.apps.close();self.verse.close()
             self.performance_record.stop(wait=1.0)   # a record still running is kept
-            self.awards.stop();self.event_sounds.stop()
+            self.awards.stop();self.event_sounds.stop();self.event_sounds.screen.stop()
             if getattr(self,'flight_watch',None) is not None:self.flight_watch.close()
             if self.ship_status is not None:self.ship_status.close()
             self.stop_screenshot_watch()
