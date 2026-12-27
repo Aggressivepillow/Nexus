@@ -8,13 +8,16 @@ MAX_CHARS=360
 def valid_term(term):
     return isinstance(term,str) and 2<=len(term)<=64 and bool(re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9 .'-]*",term)) and any(c.isalpha() for c in term)
 
-def hint_text(terms):
+def hint_list(terms):
+    """The words a recognizer is told to expect: valid, no repeats, capped. Used on this PC and by the online services."""
     result=[];seen=set()
     for term in terms:
         if not valid_term(term) or term.casefold() in seen:continue
         if len(result)>=MAX_TERMS or len(', '.join(result+[term]))>MAX_CHARS:break
         result.append(term);seen.add(term.casefold())
-    return ', '.join(result)
+    return result
+
+def hint_text(terms):return ', '.join(hint_list(terms))
 
 def candidates(kb,query):
     query=query.strip()

@@ -4382,7 +4382,7 @@ class Window(QWidget):
             held=not (self.background_capture or self.wake_capture)      # the player's own talk button
             names=('nexus',*(m.name for m in self.crew.crew()));online=not self.private_conversation.isChecked() and preferences(self.kb).get('private')!='on'
             def better(value,audio):
-                return heard_better(DATA,value,audio,held=held,names=names) if online else value
+                return heard_better(DATA,value,audio,held=held,names=names,hints=terms) if online else value
             def work():
                 done=certain(early.result()) if early is not None else None      # mostly finished during the pause
                 if done is not None:return better(done,pcm)

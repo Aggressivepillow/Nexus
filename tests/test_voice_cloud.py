@@ -3,6 +3,7 @@ import io
 import json
 import tempfile
 import unittest
+import urllib.error
 from datetime import datetime
 from pathlib import Path
 from unittest.mock import patch
@@ -43,9 +44,9 @@ class KeyTests(Base):
 class HearingTests(Base):
     PCM=b'\x00\x01'*16000
 
-    def ask(self,value,*,held,server,service='openai'):
+    def ask(self,value,*,held,server,service='openai',hints=()):
         cloud.save_key(self.data,service,'key-0123456789');cloud.choose(self.data,hearing=service)
-        return json.loads(cloud.heard_better(self.data,value,self.PCM,held=held,names=('nexus','Mira'),opener=server))
+        return json.loads(cloud.heard_better(self.data,value,self.PCM,held=held,names=('nexus','Mira'),hints=hints,opener=server))
 
     def test_nothing_is_sent_while_hearing_stays_on_the_pc(self):
         server=Server(b'{}')
@@ -66,6 +67,35 @@ class HearingTests(Base):
     def test_google_is_read(self):
         server=Server(json.dumps({'candidates':[{'content':{'parts':[{'text':'gear down'}]}}]}).encode())
         self.assertEqual(self.ask(heard('here down'),held=True,server=server,service='google')['text'],'gear down')
+
+    def test_the_services_are_told_the_same_names_as_the_pc(self):
+        words=('Orison','Lorville','Orison','bad\r\nvalue')
+        reply=json.dumps({'candidates':[{'content':{'parts':[{'text':'go to Orison'}]}}]}).encode()
+        server=Server(reply)
+        self.ask(heard('go to horizon'),held=True,server=server,service='google',hints=words)
+        sent=json.loads(server.asked[0].data)['generationConfig']['audioTranscriptionConfig']
+        self.assertEqual(sent,{'customVocabulary':['Orison','Lorville']})
+        server=Server(b'{"text":"go to Orison"}')
+        self.ask(heard('go to horizon'),held=True,server=server,hints=words)
+        body=server.asked[0].data
+        self.assertEqual(body.count(b'name="keywords[]"'),2)
+        self.assertIn(b'name="keywords[]"\r\n\r\nLorville\r\n--',body);self.assertNotIn(b'bad',body)
+
+    def test_refused_names_are_left_off_once(self):
+        asked=[]
+        def server(request,timeout):
+            asked.append(json.loads(request.data))
+            if 'generationConfig' in asked[-1]:raise urllib.error.HTTPError(request.full_url,400,'no',{},None)
+            return io.BytesIO(json.dumps({'candidates':[{'content':{'parts':[{'text':'gear down'}]}}]}).encode())
+        self.assertEqual(self.ask(heard('here down'),held=True,server=server,service='google',hints=('Orison',))['text'],'gear down')
+        self.assertEqual(len(asked),2)
+
+    def test_a_bad_key_is_not_asked_twice(self):
+        asked=[]
+        def server(request,timeout):
+            asked.append(request);raise urllib.error.HTTPError(request.full_url,403,'no',{},None)
+        self.assertEqual(self.ask(heard('gear down'),held=True,server=server,service='google',hints=('Orison',))['text'],'gear down')
+        self.assertEqual(len(asked),1)
 
     def test_a_failure_leaves_the_pcs_words(self):
         for body in (b'nonsense',b'{}',b'[]'):

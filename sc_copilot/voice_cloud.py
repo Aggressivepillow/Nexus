@@ -10,12 +10,14 @@ import io
 import json
 import os
 import re
+import urllib.error
 import urllib.request
 import uuid
 import wave
 from pathlib import Path
 
 from . import passphrase_store,safe_store
+from .voice_vocabulary import hint_list
 
 SERVICES={'elevenlabs':'ElevenLabs','openai':'OpenAI','google':'Google Gemini'}
 HEARING=('pc','openai','google')
@@ -32,7 +34,7 @@ ELEVEN_HOST='https://api.elevenlabs.io'
 OPENAI_HOST='https://api.openai.com'
 GOOGLE_HOST='https://generativelanguage.googleapis.com'
 OPENAI_HEARING='gpt-transcribe'
-GOOGLE_HEARING='gemini-3.5-transcribe'
+GOOGLE_HEARING='gemini-transcribe-1'
 PICTURE_MODEL='gpt-image-2.5-flare'
 
 
@@ -152,9 +154,10 @@ def _wav(pcm):
     return out.getvalue()
 
 
-def openai_text(api_key,pcm,opener=None):
+def openai_text(api_key,pcm,opener=None,hints=()):
     mark=uuid.uuid4().hex
     body=(f'--{mark}\r\nContent-Disposition: form-data; name="model"\r\n\r\n{OPENAI_HEARING}\r\n'
+          +''.join(f'--{mark}\r\nContent-Disposition: form-data; name="keywords[]"\r\n\r\n{word}\r\n' for word in hints)+
           f'--{mark}\r\nContent-Disposition: form-data; name="file"; filename="speech.wav"\r\nContent-Type: audio/wav\r\n\r\n').encode()
     body+=_wav(pcm)+f'\r\n--{mark}--\r\n'.encode()
     request=urllib.request.Request(OPENAI_HOST+'/v1/audio/transcriptions',data=body,
@@ -162,8 +165,9 @@ def openai_text(api_key,pcm,opener=None):
     return _json(_read(request,timeout=10,limit=256*1024,opener=opener)).get('text')
 
 
-def google_text(api_key,pcm,opener=None):
+def google_text(api_key,pcm,opener=None,hints=()):
     body={'contents':[{'parts':[{'inline_data':{'mime_type':'audio/wav','data':base64.b64encode(_wav(pcm)).decode('ascii')}}]}]}
+    if hints:body['generationConfig']={'audioTranscriptionConfig':{'customVocabulary':list(hints)}}
     request=urllib.request.Request(f'{GOOGLE_HOST}/v1beta/models/{GOOGLE_HEARING}:generateContent',data=json.dumps(body).encode(),
         headers={'x-goog-api-key':api_key,'Content-Type':'application/json'})
     answer=_json(_read(request,timeout=10,limit=256*1024,opener=opener))
@@ -171,12 +175,13 @@ def google_text(api_key,pcm,opener=None):
     return ' '.join(p['text'] for p in parts if isinstance(p,dict) and isinstance(p.get('text'),str))
 
 
-def heard_better(data,value,pcm,*,held,names,opener=None):
+def heard_better(data,value,pcm,*,held,names,hints=(),opener=None):
     """value: the PC's own recognition ({"text", "warnings"} as JSON). The same with the chosen service's words, or value itself.
 
     Sent only when the player held the talk button, or the PC already heard Nexus or a crew member's name, so an open microphone
     does not put the room's talk online. The PC's doubts are kept: an online result never makes uncertain speech certain.
-    Any failure leaves the PC's words.
+    hints: the same words this PC's recognizer is told to expect (game names and the player's own), sent with the recording.
+    A service that refuses them is asked once more without. Any other failure leaves the PC's words.
     """
     service=choices(data)['hearing']
     if service=='pc' or not pcm or len(pcm)<RATE:return value
@@ -186,7 +191,11 @@ def heard_better(data,value,pcm,*,held,names,opener=None):
         if not held and not any(re.search(rf'\b{re.escape(n)}\b',words,re.I) for n in names if n):return value
         api_key=key(data,service)
         if not api_key:return value
-        better=(openai_text if service=='openai' else google_text)(api_key,pcm,opener)
+        ask=openai_text if service=='openai' else google_text;hints=hint_list(hints)
+        try:better=ask(api_key,pcm,opener,hints)
+        except urllib.error.HTTPError as error:
+            if error.code!=400 or not hints:raise
+            better=ask(api_key,pcm,opener)
         if not isinstance(better,str):return value
         better=' '.join(better.split())[:4000]
         if not better:return value
