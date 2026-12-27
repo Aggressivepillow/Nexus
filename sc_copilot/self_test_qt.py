@@ -23,16 +23,16 @@ def inputs(window):
     try:settings=load(window.settings_path)
     except Exception:settings={}
     worker=getattr(window,'live_worker',None)
-    private,gemini_key,hints=hearing(window)
-    return Inputs(private=private,gemini_key=gemini_key,hints=hints,kb=window.kb,model=window.model.text().strip(),voice=window.voice.text().strip(),rate=window.rate.value(),
+    private,gemini_key,openai_key,hints=hearing(window)
+    return Inputs(private=private,gemini_key=gemini_key,openai_key=openai_key,hints=hints,kb=window.kb,model=window.model.text().strip(),voice=window.voice.text().strip(),rate=window.rate.value(),
                   volume=window.volume.value(),whisper_path=window.whisper_path.text().strip(),busy=busy_operations(window),
                   telemetry_connected=worker is not None and worker.isRunning(),live_state=getattr(window,'live_state',None),
                   passphrase=getattr(window,'telemetry_passphrase',None),settings=settings,session=session(window))
 
 
 def hearing(window):
-    """(private mode, saved Gemini key, expected words). Private unless it can be shown to be off: then nothing is sent."""
-    private,key,hints=True,'',()
+    """(private mode, saved Gemini key, saved OpenAI key, expected words). Private unless it can be shown to be off: then nothing is sent."""
+    private,gemini,openai,hints=True,'','',()
     try:
         from .intelligence import preferences
         private=window.private_conversation.isChecked() or preferences(window.kb).get('private')=='on'
@@ -42,9 +42,11 @@ def hearing(window):
     if not private:
         from .core import DATA
         from .voice_cloud import key as saved_key
-        try:key=saved_key(DATA,'google')
+        try:gemini=saved_key(DATA,'google')
         except Exception:pass
-    return private,key,hints
+        try:openai=saved_key(DATA,'openai')
+        except Exception:pass
+    return private,gemini,openai,hints
 
 
 def session(window):
@@ -96,8 +98,9 @@ def start(window):
         window.diagnostics.appendPlainText('A self-test is already running.');return False
     values=inputs(window)
     window.tabs.setCurrentIndex(window.tabs.indexOf(window.diagnostics_page)) if hasattr(window,'diagnostics_page') else None
-    window.diagnostics.setPlainText('Self-test started. It sends no game actions. It checks this PC; with a Gemini key saved it ends by comparing Whisper and '
-                                    'Gemini on up to 200 computer-made sentences, which uses most of a free key\'s day and can take 15 minutes.')
+    window.diagnostics.setPlainText('Self-test started. It sends no game actions. It checks this PC; with a Gemini or OpenAI key saved it ends by comparing Whisper with '
+                                    'them on up to 200 computer-made sentences. That uses most of a free Gemini day, costs a few cents on OpenAI and '
+                                    'can take 15 minutes.')
     import threading
     window.self_test_cancel=cancel=threading.Event()  # set on close: remaining checks are skipped
     from PySide6.QtCore import QStandardPaths
