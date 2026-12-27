@@ -47,6 +47,8 @@ DEFAULTS['chatter_volume']=55         # percent of the voice volume
 DEFAULTS['chatter_off_applied']=True
 DEFAULTS['event_sounds']=True         # silent until the player picks a file
 DEFAULTS['event_sounds_volume']=70
+# Owner request 2026-12-27: a death screen with a sound (death_screen.py), on until switched off.
+DEFAULTS.update(death_screen=True,death_screen_look='shuffle',death_screen_monitor='',death_screen_builtin=True,death_screen_words='',death_screen_ship_words='')
 # Tip kinds the player muted with "stop suggesting that" (anticipation.KINDS); "resume tips" clears them.
 DEFAULTS['proactive_muted']=[]
 # Natural local voice and hands-free end of speech (2026-12-20). Kokoro needs its files (Settings > Voice download);
@@ -112,6 +114,8 @@ def validate(raw):
             if key=='rate' and not -10<=val<=10: continue
             if key in ('volume','event_sounds_volume') and not 0<=val<=100: continue
             if key=='chatter_volume' and not 10<=val<=100:continue
+            if key=='death_screen_look' and val not in ('shuffle','street','ember'):continue
+            if key.startswith('death_screen_') and isinstance(val,str) and len(val)>200:continue
             if key=='chatter_often' and val not in ('rare','some','often'):continue
             if key=='overlay_opacity' and not 30<=val<=100:continue
             if key=='ui_font_size' and not 13<=val<=22:continue
