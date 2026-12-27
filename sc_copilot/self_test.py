@@ -11,6 +11,7 @@ Nothing here downloads a model or sends a game action. The only use of the netwo
 the Report bug rules and refused if the passphrase or the OS user name is still in it. Play-test steps that the code
 can fully check are filled in, but never over a result the player recorded by hand.
 """
+import http.client
 import json
 import math
 import sqlite3
@@ -388,7 +389,7 @@ class Runner:
                     except urllib.error.HTTPError as error:
                         service['stopped']=(f'{service["maker"]} limit reached or no billing (error 429)' if error.code==429
                                             else f'{service["maker"]} refused (error {error.code})');continue
-                    except (OSError,ValueError,KeyError,IndexError,TypeError,AttributeError) as exc:
+                    except (OSError,http.client.HTTPException,ValueError,KeyError,IndexError,TypeError,AttributeError) as exc:
                         service['failures']+=1                      # one slow or odd answer is not a refusal
                         if service['failures']>=3:service['stopped']=f'no answer three times running ({type(exc).__name__})'
                         continue

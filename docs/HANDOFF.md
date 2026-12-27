@@ -9,12 +9,18 @@ This repository is public. Never put names, e-mail addresses, local paths, devic
 
 ## Start here
 
-1. `main` is the only branch that matters. The latest release is **0.9.70** once its pull request is merged (GitHub Releases); installed copies of
+1. `main` is the only branch that matters. The latest release is **0.9.71** once its pull request is merged (GitHub Releases); installed copies of
    Nexus offer it by themselves.
 2. The next step is the owner running the 0.9.62 Long voice check (new questions, about five hours) and reporting back, installing
    StarStrings from Diagnostics, and trying the 0.9.52 shield hologram in a Gladius or Arrow (see also
    "Ask the owner for"). Converting more ships in the add-on was offered and not chosen.
 3. Before building something new, read "Owner decisions" and "Ruled out or on hold".
+
+## 2026-12-27: 0.9.71 (owner: "geminini will be default withr whisper as backup")
+
+No new default in code: Settings > Voice > "Turn speech into text with" > Google Gemini does it and is remembered. Whisper
+always hears first and its words stay when the online service fails; a dropped line (`http.client.HTTPException`) escaped
+that before. Only held Talk or a sentence in which Whisper heard Nexus or a crew name goes online (privacy rule, unchanged).
 
 ## 2026-12-27: 0.9.70 (owner: "change the time in nexus to 12 hour eastern")
 

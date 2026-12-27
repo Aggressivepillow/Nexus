@@ -5,6 +5,7 @@ Every release adds its own entry here (tests/test_everyday.py checks that the cu
 from .release import VERSION,version_tuple
 
 NOTES={
+    '0.9.71':('If the connection to Gemini or OpenAI drops halfway through an answer, I now keep what this PC heard instead of losing the sentence.',),
     '0.9.70':('Times are now shown and spoken on a 12-hour clock in US Eastern time, and times you give for reminders and org operations are read as Eastern.',),
     '0.9.69':('Ship, part and mission answers now use only the newest saved game version, so /ship no longer finds the same ship twice after a game update. Nothing saved was deleted. The first start after this update can take half a minute, once.',),
     '0.9.68':('Run self-test\'s speech comparison can now include OpenAI, once you save an OpenAI key with billing set up in Settings > Voice. A full run costs about 5 cents. Without a key it is left out.',),

@@ -1,3 +1,4 @@
+import http.client
 import importlib.util
 import io
 import json
@@ -96,6 +97,11 @@ class HearingTests(Base):
             asked.append(request);raise urllib.error.HTTPError(request.full_url,403,'no',{},None)
         self.assertEqual(self.ask(heard('gear down'),held=True,server=server,service='google',hints=('Orison',))['text'],'gear down')
         self.assertEqual(len(asked),1)
+
+    def test_a_line_that_drops_leaves_the_pcs_words(self):
+        for error in (http.client.IncompleteRead(b'{'),http.client.BadStatusLine('x'),TimeoutError(),urllib.error.URLError('no network')):
+            def server(request,timeout,error=error):raise error
+            self.assertEqual(self.ask(heard('gear down'),held=True,server=server,service='google')['text'],'gear down')
 
     def test_a_failure_leaves_the_pcs_words(self):
         for body in (b'nonsense',b'{}',b'[]'):
