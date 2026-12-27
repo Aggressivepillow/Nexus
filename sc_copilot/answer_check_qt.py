@@ -24,8 +24,9 @@ def work_long(path,model,data_dir,progress,cancel,hearing=None,voice=('',0,80),d
     with tempfile.TemporaryDirectory(prefix='nexus-voice-check-') as folder:
         if hearing is not None:
             transcriber,(whisper,threads,terms)=hearing
-            def hear(sentence):
-                return transcriber.transcribe(voice_sweep.speak(sentence,folder,*voice),whisper,cpu_threads=threads,vocabulary=terms)
+            def hear(sentence,pace=0):
+                name,rate,volume=voice
+                return transcriber.transcribe(voice_sweep.speak(sentence,folder,name,max(-10,min(10,rate+pace)),volume),whisper,cpu_threads=threads,vocabulary=terms)
             try:hear(voice_sweep.cases()[0][2])
             except Exception as exc:hear=None;note=f'The voice part did not start ({type(exc).__name__}), so only the written words were checked. Run the self-test to see why.\n'
         else:note='Checked the written words only: the voice part needs Windows and a Whisper folder in Settings > Listening.\n'
@@ -37,10 +38,10 @@ def work_long(path,model,data_dir,progress,cancel,hearing=None,voice=('',0,80),d
                 body=answer_check.render(voice_sweep.report(done,model=model,spoken=hear is not None,secrets=secrets),secrets)
                 partial.unlink(missing_ok=True);bug_report.save(body,partial)
             except (OSError,ValueError):pass
-        with keep_awake.awake() as held:                      # the owner leaves it to run for an hour
+        with keep_awake.awake() as held:                      # the owner leaves it to run overnight
             if held:progress('Your PC will not go to sleep until the check ends. The screen may still turn off.')
             results=voice_sweep.check(path,hear=hear,model=model,progress=progress,cancel=cancel,extras=True,
-                                      seconds=voice_sweep.SECONDS,seed=int(time.time()),keep=keep)
+                                      seconds=voice_sweep.SECONDS,seed=int(time.time()),keep=keep,paces=voice_sweep.PACES)
     text=('Stopped early.\n' if cancel.is_set() else '')+note+voice_sweep.summary(results)
     value=voice_sweep.report(results,model=model,spoken=hear is not None,secrets=secrets)
     where=saved(value,voice_sweep.default_name(),data_dir,desktop,secrets,'these test sentences, what was heard and the replies')
@@ -80,7 +81,7 @@ def start(window,long=False):
         else:window.diagnostics.appendPlainText('A self-test is running. Try again when it is done.')
         return False
     if hasattr(window,'diagnostics_page'):window.tabs.setCurrentIndex(window.tabs.indexOf(window.diagnostics_page))
-    window.diagnostics.setPlainText(('Long voice check: runs for about an hour. The Windows voice reads sentences, without sound, and Whisper hears them: first the fixed list, then questions about the names in your records. You can walk away; only problems are listed. ' if long
+    window.diagnostics.setPlainText(('Long voice check: runs for about five hours. The Windows voice reads sentences, without sound, and Whisper hears them: first the fixed list, then questions about the names in your records, and once those are done, the same again read faster and slower. You can walk away; only problems are listed. ' if long
                                      else 'Checking answers. The records take under a minute, then your AI model answers about 25 questions. ')+
                                     'Nothing is saved to your chat history and no game action is sent. Press either check button again to stop.')
     window.self_test_cancel=cancel=threading.Event();window.answer_check_running=True

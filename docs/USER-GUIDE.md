@@ -376,10 +376,12 @@ How-to answers come from short notes in `field_notes.py`, summarised from publis
 
 ## Long voice check
 
-**Diagnostics > Long voice check** runs by itself for about an hour. It asks about 240 fixed questions and commands first,
+**Diagnostics > Long voice check** runs by itself for about five hours, long enough to leave overnight. It asks about 240 fixed questions and commands first,
 then questions about the ships, places, goods and hand weapons in your saved records (several thousand to draw from, in a
 new order each run, so one run does not reach them all). A sentence about a name also fails when Whisper hears another name
-and the answer changes. The result counts the fixed list and the name questions separately. While it runs, what it has so
+and the answer changes. If everything has been asked before the
+five hours are up, the voice reads it all again faster, and then slower. The result counts the fixed list and the name
+questions separately, and the faster and slower readings. While it runs, what it has so
 far is kept in `reports\Nexus-voice-check-unfinished.json`. The Windows voice reads each one
 into a file (nothing is played), Whisper writes down what it heard, and Nexus follows that text to the part that would take
 it. The list covers prices, ship facts, parts, places, services, how-to questions, lore, questions about your ship and body,

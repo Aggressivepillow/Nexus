@@ -74,6 +74,22 @@ class SweepTests(unittest.TestCase):
         self.assertLess(len(results), len(extra) + 1)
         self.assertIn('Questions about saved names', sweep.summary(results))
 
+    def test_time_left_over_has_the_list_read_faster_then_slower(self):
+        heard = []
+
+        def hear(sentence, pace=0):
+            heard.append(pace)
+            return sentence
+        items = [('stop', 'S', 'be quiet'), ('stop', 'S', 'stop talking')]
+        results = sweep.check(self.path, hear=hear, sentences=items, paces=sweep.PACES)
+        self.assertEqual(heard, [0, 0, 3, 3, -3, -3])
+        self.assertEqual([r['pace'] for r in results], heard)
+        self.assertFalse(any(r['extra'] for r in results))
+        text = sweep.summary(results)
+        self.assertIn('Read faster: 2 of 2', text)
+        self.assertIn('Read slower: 2 of 2', text)
+        self.assertEqual(len(sweep.check(self.path, sentences=items, paces=sweep.PACES)), 2)   # written words only: once
+
     def test_another_name_heard_with_another_answer_is_a_fault(self):
         item = ('answer', 'Ship names', 'how much is a Gladius', 'Gladius')
         with patch.object(sweep, 'follow', lambda kb, text, actions, provider: ('answer', text)):

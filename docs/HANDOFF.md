@@ -9,9 +9,9 @@ This repository is public. Never put names, e-mail addresses, local paths, devic
 
 ## Start here
 
-1. `main` is the only branch that matters. The latest release is **0.9.57** once its pull request is merged (GitHub Releases); installed copies of
+1. `main` is the only branch that matters. The latest release is **0.9.59** once its pull request is merged (GitHub Releases); installed copies of
    Nexus offer it by themselves.
-2. The next step is the owner running the 0.9.54 Long voice check (new questions) and reporting back, installing
+2. The next step is the owner running the 0.9.59 Long voice check (about five hours, overnight) and reporting back, installing
    StarStrings from Diagnostics, and trying the 0.9.52 shield hologram in a Gladius or Arrow (see also
    "Ask the owner for"). Converting more ships in the add-on was offered and not chosen.
 3. Before building something new, read "Owner decisions" and "Ruled out or on hold".
@@ -45,6 +45,9 @@ remote control), StarHead data (no public API terms found yet), plug-ins and MCP
 
 ## Where things stand
 
+- **0.9.59** (2026-12-27, owner request "a 5 hour question thing"): the Long voice check runs five hours. After the fixed
+  list and the name questions (about 9,200 on 4.10.3 records) it reads the same again faster, then slower
+  (`voice_sweep.PACES`). Not tried on Windows.
 - **0.9.57** (2026-12-26, owner request "plug all the gaps"): trading and hauling gaps. All UEX prices at once, and a
   fix: a terminal with no reported demand was never offered as a buyer (most of them). Illegal goods, box sizes, times,
   mixed and multi-stop runs, selling splits, price history, loading plan, danger marks, contract screenshot, UEX price

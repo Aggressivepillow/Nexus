@@ -1,4 +1,4 @@
-"""The long voice check: about an hour of sentences, spoken by the Windows voice, heard by Whisper, then followed to where
+"""The long voice check: about five hours of sentences, spoken by the Windows voice, heard by Whisper, then followed to where
 Nexus would take them. It runs by itself and sends nothing to the game.
 
 Each sentence is tried twice over. First as written: does it reach the right part of Nexus at all? Then as heard: the
@@ -17,7 +17,8 @@ from pathlib import Path
 from . import voice_sweep_names
 from .voice_sweep_list import LIST
 
-SECONDS=3600                                                          # the owner's "an hour or so" (2026-12-24)
+SECONDS=5*3600                                                        # the owner's "a 5 hour question thing", overnight (2026-12-27)
+PACES=(0,3,-3)                                                        # steps on the Windows speech rate: as set, faster, slower
 
 ACTIONS='''v_lights v_toggle_landing_system v_deploy_landing_system v_retract_landing_system v_open_all_doors v_close_all_doors
 v_lock_all_doors v_unlock_all_doors v_invoke_ping v_flightready v_toggle_qdrive_engagement v_attack1 v_weapon_cycle_fwd v_self_destruct
@@ -81,9 +82,10 @@ def plain(text):
     return re.sub(r'[^a-z0-9]','',text.casefold())
 
 
-def check(path,*,hear=None,model='',progress=None,cancel=None,sentences=None,extras=False,seconds=None,seed=0,keep=None,clock=time.monotonic):
-    """Run the list. With extras the questions about every saved name follow it, and seconds ends the run. keep(results)
-    is called now and then, so a long run that is cut off still leaves something. hear(sentence) gives what was heard; None checks the written words only. With a model named, the
+def check(path,*,hear=None,model='',progress=None,cancel=None,sentences=None,extras=False,seconds=None,seed=0,keep=None,clock=time.monotonic,paces=(0,)):
+    """Run the list. With extras the questions about every saved name follow it, and seconds ends the run. When everything has been
+    asked before then, the next of paces has the voice read it all again that much faster or slower. keep(results)
+    is called now and then, so a long run that is cut off still leaves something. hear(sentence), or hear(sentence, pace) on a later reading, gives what was heard; None checks the written words only. With a model named, the
     sentences meant for the AI model are also answered by it and graded for wording."""
     from . import answer_check as ac
     from .intelligence import preferences
@@ -96,28 +98,30 @@ def check(path,*,hear=None,model='',progress=None,cancel=None,sentences=None,ext
         try:asked=(*asked,*voice_sweep_names.extra(kb,seed))
         except Exception as exc:
             if progress is not None:progress(f'The questions about saved names could not be made ({type(exc).__name__}).')
+    if hear is None:paces=(0,)                                        # the written words come out the same every time
     start=clock()
     if model:
         profile=preferences(ac.Quiet(path))
         ask_model=ac.Listener(model,profile.get('performance') if profile.get('performance') not in (None,'','offline') else 'light',True)
-    for i,(expected,group,sentence,*name) in enumerate(asked,1):
+    rounds=((pace,n,item) for pace in paces for n,item in enumerate(asked,1))
+    for i,(pace,n,(expected,group,sentence,*name)) in enumerate(rounds,1):
         if cancel is not None and cancel.is_set():break
         if seconds is not None and clock()-start>=seconds:break
-        entry={'extra':i>core,'question':sentence,'group':group,'expected':expected,'heard':'','status':ac.GOOD,'problems':[],'reply':''}
+        entry={'extra':n>core,'pace':pace,'question':sentence,'group':group,'expected':expected,'heard':'','status':ac.GOOD,'problems':[],'reply':''}
         try:
             where,reply=follow(kb,repaired(sentence,known),actions,stand_in)
             if where!=expected:entry['problems'].append(f'Even typed, it goes to "{where}", expected "{expected}".')
             heard_where=where
             if hear is not None:
-                entry['heard']=hear(sentence).strip()
+                entry['heard']=(hear(sentence,pace) if pace else hear(sentence)).strip()
                 heard_where,heard_reply=follow(kb,repaired(entry['heard'],known),actions,stand_in) if entry['heard'] else ('nothing heard','')
                 if where==expected and heard_where!=expected:
                     entry['problems'].append(f'Misheard as "{entry["heard"]}", which goes to "{heard_where}", expected "{expected}".')
                 elif name and heard_where==expected and plain(name[0]) not in plain(repaired(entry['heard'],known)) and heard_reply!=reply:
                     entry['problems'].append(f'Heard another name: "{entry["heard"]}", which gets a different answer than "{name[0]}".')
                 reply=heard_reply or reply
-            if expected=='answer' and heard_where=='answer' and (i<=core or entry['problems']):entry['reply']=reply[:600]   # a thousand good replies would bury the report
-            if ask_model is not None and expected=='model' and where=='model':
+            if expected=='answer' and heard_where=='answer' and (n<=core and not pace or entry['problems']):entry['reply']=reply[:600]   # a thousand good replies would bury the report
+            if ask_model is not None and not pace and expected=='model' and where=='model':
                 got=ac.trace(kb,sentence,ask_model,spoken=True,cancel=cancel)
                 if got.route=='model' and not ac.DOWN.search(got.reply):
                     entry['reply']=ac.shown(got.reply)[:1200];entry['problems']+=ac.wording(entry['reply'])
@@ -127,7 +131,7 @@ def check(path,*,hear=None,model='',progress=None,cancel=None,sentences=None,ext
         out.append(entry)
         if keep is not None and i%100==0:keep(out)
         if progress is not None and (entry['problems'] or i%25==0):
-            of=f'{i} of {len(asked)}' if seconds is None else f'{i} asked, {max(0,round((seconds-(clock()-start))/60))} minutes left'
+            of=f'{i} of {len(asked)*len(paces)}' if seconds is None else f'{i} asked, {max(0,round((seconds-(clock()-start))/60))} minutes left'
             progress(of+'  '+(sentence+''.join('\n      '+p for p in entry['problems']) if entry['problems'] else 'checked'))
     return out
 
@@ -142,6 +146,8 @@ def summary(results):
     if extra:
         for label,part in (('The fixed list',[r for r in results if not r.get('extra')]),('Questions about saved names',extra)):
             out.append(f'{label}: {sum(r["status"]=="pass" for r in part)} of {len(part)}.')
+    for label,part in (('Read faster',[r for r in results if r.get('pace',0)>0]),('Read slower',[r for r in results if r.get('pace',0)<0])):
+        if part:out.append(f'{label}: {sum(r["status"]=="pass" for r in part)} of {len(part)}.')
     for row in bad[:SHOWN]:out.append('  '+row['question']+''.join('\n      '+p for p in row['problems']))
     if len(bad)>SHOWN:out.append(f'  ... and {len(bad)-SHOWN} more, all in the report file.')
     return '\n'.join(out)
