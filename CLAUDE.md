@@ -34,7 +34,7 @@ Decision (2026-12-20): a request runs at once, with no second confirmation, exce
 | Path | What |
 |---|---|
 | `launch.py` | Desktop entrypoint, plus the packaged smoke tests (`SC_COPILOT_SMOKE=1`, `SC_COPILOT_UPGRADE_SMOKE=1`). |
-| `sc_copilot/desktop.py` | Main Qt `Window` (~3.3k lines). Builds the 11 tabs: Command deck (live displays above the chat), Operations, Settings, Diagnostics, Knowledge, Loadout, Outfit, 3D view, Planner, Dashboards, Voice Training. |
+| `sc_copilot/desktop.py` | Main Qt `Window` (~3.3k lines). Builds the 12 tabs: Command deck (live displays above the chat), Operations, Settings, Diagnostics, Knowledge, Loadout, Outfit, 3D view, Planner, Dashboards, Voice Training, Performance. |
 | `sc_copilot/*_qt.py` | Qt panels/dialogs opened from `desktop.py`. Logic lives in the matching non-`_qt` module. |
 | `sc_copilot/motion.py`, `motion_qt.py`, `paint_qt.py` | How things move and are drawn: gliding values, frame-rate governor, fades, drawing kit and `Display` base for the live displays. Respect reduced motion (`still`) in anything that moves. |
 | `sc_copilot/loadout_board.py`, `loadout_board_qt.py` | The Loadout page: newest record per ship and part, hardpoints, which parts fit, totals and saved choices. Stats come from saved records only; a missing figure is said, never filled in. |
@@ -52,6 +52,7 @@ Decision (2026-12-20): a request runs at once, with no second confirmation, exce
 | `sc_copilot/planner_catalog.py` | Discovery catalog for the Planner tab (title, verb, example, category, effect). |
 | `sc_copilot/self_test.py` | Diagnostics > Run self-test: checks with pass/warn/fail/skip and timings, play-test auto-fill (`PLAYTEST` map), scrubbed report. Qt glue in `self_test_qt.py` (own worker, not `run_job`). |
 | `sc_copilot/perf_record.py`, `perf_record_qt.py` | The Diagnostics switch that records processor, memory, graphics cards, game frame rate, AI settings and voice timings to a Desktop file for tuning. Figures only: no chat, names or paths; nothing sent. |
+| `sc_copilot/fps_tuner.py`, `fps_tuner_qt.py` | The Performance tab (owner request 2026-12-26): graphics values in the game's `attributes.xml`, by hand or tried one per launch and measured by telemetry frame rate. Written only while the game is closed, after a `game_backup` copy; never adds a setting, never sends input. |
 | `sc_copilot/body_ask.py` | Questions about the player's own health, injuries, food, water and air (`Window.ship_question`). Injuries come only from the game log (`ReactionFeed.hurts`). |
 | `sc_copilot/ship_commands.py` | Countermeasures, scan mode, power on/off, pips and flight ready wordings to the game's own action ids, called by `action_intent.match`. |
 | `sc_copilot/black_box.py` | "What just happened?": a 10 minute record of damage from telemetry frames and `game_log` events, in memory only (`Window.black_box`, answered first in `Window.ship_question`). Neither source names a weapon or tells a missile from a torpedo: keep likely causes labelled and unknown ones unknown. |

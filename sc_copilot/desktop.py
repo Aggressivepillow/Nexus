@@ -1060,6 +1060,8 @@ class Window(QWidget):
         self.outfit_page=OutfitPage(self);tabs.insertTab(6,self.outfit_page,'Outfit')
         from .model_view_qt import ModelPage
         self.model_page=ModelPage(self);tabs.insertTab(7,self.model_page,'3D view')
+        from .fps_tuner_qt import PerformancePage
+        self.performance_page=PerformancePage(self,DATA,heading);performance_scroll=QScrollArea();performance_scroll.setWidgetResizable(True);performance_scroll.setWidget(self.performance_page);tabs.addTab(performance_scroll,'Performance')
         self.tabs=tabs;self.wide=None   # None until everything that arrange() moves is there
         tabs.currentChanged.connect(lambda _:self.fold_glance());self.settings_tab=settings_tab
         from .settings_qt import Rail
