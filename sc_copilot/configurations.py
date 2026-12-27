@@ -1,4 +1,5 @@
 """Version-pinned, explicit recursive candidate configurations and manual shared capacitor scenarios."""
+from .superseded import CURRENT
 import hashlib
 import heapq
 import json
@@ -40,7 +41,7 @@ def name_text(v):
 
 
 def query(db, category, name=None):
-    sql = 'SELECT body FROM records WHERE records MATCH ? AND category=?'
+    sql = 'SELECT body FROM records WHERE records MATCH ? AND category=? AND '+CURRENT
     args = [category_query(category), category]
     if name is not None:
         sql += ' AND lower(name)=lower(?)'; args.append(name)

@@ -4,6 +4,7 @@ Players can't build bases as of Alpha 5.0 (December 2026), and CIG has published
 recipes: STATUS says what CIG has described, and the planner tracks materials the player enters, or the ingredients of a
 real crafting blueprint, against what they have, with trips for their cargo space and prices from saved UEX reports.
 """
+from .superseded import CURRENT
 import json
 import math
 import re
@@ -93,7 +94,7 @@ def ingredients(kb,item):
     from .item_value import find_name,like_terms
     where,params=like_terms(item)
     if not where:raise ValueError('Name the crafted item.')
-    with kb.connect() as db:rows=db.execute(f"SELECT name,body FROM records WHERE category='blueprints_index' AND {where} ORDER BY rowid DESC LIMIT 500",params).fetchall()
+    with kb.connect() as db:rows=db.execute(f"SELECT name,body FROM records WHERE category='blueprints_index' AND {where} AND {CURRENT} ORDER BY rowid DESC LIMIT 500",params).fetchall()
     newest={}
     for name,body in rows:newest.setdefault(name,body)
     best,_=find_name(newest,item)

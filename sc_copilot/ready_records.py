@@ -10,6 +10,7 @@ category is read again at its next use, and only the records whose text changed 
 
 Rows are shared between questions: never change one you got from here (tests/test_ready_records.py checks the advisors).
 """
+from .superseded import CURRENT
 import gc
 import json
 import sqlite3
@@ -51,7 +52,7 @@ def _read(shelf,db,category,now,pause=False):
     old=shelf.kept.get(category);known=old[2] if old else {}
     room=MAX_TEXT-shelf.text()+(old[3] if old else 0);start=room
     entries=[];rows={}
-    for n,(rowid,name,body) in enumerate(db.execute('SELECT rowid,name,body FROM records WHERE category=? ORDER BY rowid',(category,)),1):
+    for n,(rowid,name,body) in enumerate(db.execute('SELECT rowid,name,body FROM records WHERE category=? AND '+CURRENT+' ORDER BY rowid',(category,)),1):
         if shelf.closed or not isinstance(body,str):return None
         room-=len(body)
         if room<0:shelf.kept.pop(category,None);return None
@@ -86,7 +87,7 @@ def entries(db,category,limit=20000):
 
 
 def _fresh(db,category,limit):
-    for rowid,name,body in db.execute('SELECT rowid,name,body FROM records WHERE category=? ORDER BY rowid LIMIT ?',(category,limit)):
+    for rowid,name,body in db.execute('SELECT rowid,name,body FROM records WHERE category=? AND '+CURRENT+' ORDER BY rowid LIMIT ?',(category,limit)):
         row=_unpack(body)
         if row is not None:yield rowid,name,len(body),row
 

@@ -197,6 +197,8 @@ def restore(kb,path,expected):
             recovery=kb.path.with_name('pre-restore-'+str(time.time_ns())+'.sqlite')
             report=backup(kb,recovery)
             with kb.connect() as dest:source.backup(dest)
+            from .superseded import ensure
+            with kb.connect() as db:ensure(db)
         return f'Database restored from verified backup. Previous database saved as {recovery.name}. {report} Restart application to reload preferences.'
 
 

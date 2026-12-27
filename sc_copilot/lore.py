@@ -9,6 +9,7 @@ sync and full-text search keep working unchanged.
 Galactapedia text is Cloud Imperium content mirrored by a community API. It is
 cached locally for personal reference only and is never bundled or shared.
 """
+from .superseded import CURRENT
 import hashlib
 import json
 import re
@@ -243,7 +244,7 @@ def place(db, question):
     if not PLACE.search(question):
         return None
     asked = question.casefold().replace('\u2019', "'"); best = None
-    for name, body in db.execute("SELECT name,body FROM records WHERE category='locations' AND length(name)>2 AND instr(?,lower(name))>0 ORDER BY length(name) DESC, rowid DESC LIMIT 20", (asked,)):
+    for name, body in db.execute("SELECT name,body FROM records WHERE category='locations' AND length(name)>2 AND instr(?,lower(name))>0 AND "+CURRENT+" ORDER BY length(name) DESC, rowid DESC LIMIT 20", (asked,)):
         if re.search(r'(?<!\w)' + re.escape(name.casefold()) + r'(?!\w)', asked):
             best = json.loads(body); break
     if not isinstance(best, dict):

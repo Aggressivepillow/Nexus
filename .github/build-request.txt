@@ -351,3 +351,4 @@ Version 0.9.0 (PRs 35-64): About / self-test report shows 0.9.0; run the guided 
 0.9.66: save a Gemini key, Diagnostics > Run self-test, wait about 15 minutes, send the report; check the Whisper beside Gemini line.
 0.9.67: press Ctrl+H; on foot and in a ship the HUD should follow you; type /showlocation in the game chat, then Mark this spot on the Map page.
 0.9.68: Run self-test without an OpenAI key: the speech comparison runs Gemini only. With one saved later, OpenAI appears beside it.
+0.9.69: first start may pause once; then Diagnostics > Run self-test, offline commands should pass.
