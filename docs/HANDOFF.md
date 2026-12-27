@@ -115,6 +115,9 @@ remote control), StarHead data (no public API terms found yet), plug-ins and MCP
   keeps values written to `attributes.xml`, and what the level numbers mean (names were checked against the owner's file, where
   nearly every level is already 1, so upscaling is the main thing left to test).
 
+- **Performance live test (0.9.61, branch `claude/fps-live`, owner request 2026-12-27):** one launch; the player changes
+  settings in the game's menu and Nexus only measures. Unverified: which options apply without a restart, and telemetry FPS.
+
 ## Owner decisions
 
 | Date | Decision |

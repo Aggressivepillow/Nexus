@@ -16,6 +16,7 @@ MAX_FILE=8*1024*1024
 WARMUP=120          # seconds of frame rate ignored while the place loads
 MEASURE=180         # seconds then measured
 MIN_SAMPLES=30
+LIVE_TIMES=(15,60,15)   # live test: seconds ignored after "measure now", seconds measured, fewest readings
 GAIN=0.03           # a change stays only when it is at least this much faster; smaller differences are play-to-play noise
 LEVELS={'1':'Low','2':'Medium','3':'High','4':'Very high'}
 SWITCH={'0':'Off','1':'On'}
@@ -156,6 +157,41 @@ def record(run,fps,reverted=False):
     run['results'].append({'name':trial[0] if trial else None,'value':trial[1] if trial else None,'fps':round(fps,1),'kept':kept,'reverted':bool(reverted)})
     if not run['queue']:return False
     run['trial']=run['queue'].pop(0);return True
+
+
+# ---- live test: one launch, the player changes the settings in the game's menu, Nexus only measures -----------
+
+SPOKEN={'measure':('measure','measure now','ready to measure','ready'),'skip':('skip','skip this one','skip that one'),
+        'finish':('finish the test','stop the test','end the test')}
+
+
+def spoken(text):
+    """'measure', 'skip' or 'finish' when the whole sentence asks for it, else None. Only listened for during a live test."""
+    if not isinstance(text,str) or len(text)>40:return None
+    phrase=' '.join(text.casefold().replace(',',' ').split()).rstrip('.!?')
+    return next((what for what,said in SPOKEN.items() if phrase in said),None)
+
+
+def live_plan(values,seen,picked):
+    """What to suggest changing, most useful first. Upscaling comes first: its choices have no known numbers."""
+    try:queue=plan(values,seen,[n for n in picked if n not in NAMED])['queue']
+    except ValueError:queue=[]
+    return {'suggest':[f'{title}: a different choice' for title in NAMED.values()]+[label(*step) for step in queue],
+            'best_fps':None,'results':[]}
+
+
+def live_record(test,what,fps):
+    """Note one measurement. True when the change should stay."""
+    first=test['best_fps'] is None
+    kept=not first and fps>=test['best_fps']*(1+GAIN)
+    if first or kept:test['best_fps']=fps
+    test['results'].append({'what':None if first else what,'fps':round(fps,1),'kept':kept})
+    return kept
+
+
+def live_line(result):
+    if result['what'] is None:return f'Your settings as they were: {result["fps"]:g} FPS'
+    return f'{result["what"]}: {result["fps"]:g} FPS ({"keep it" if result["kept"] else "put it back"})'
 
 
 class Sampler:

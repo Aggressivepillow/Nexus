@@ -68,6 +68,23 @@ class RunTests(unittest.TestCase):
         self.assertTrue(sampler.done());self.assertEqual(sampler.score(),50)
 
 
+class LiveTests(unittest.TestCase):
+    def test_spoken_commands_are_whole_sentences_only(self):
+        self.assertEqual(fps_tuner.spoken('Measure now.'),'measure')
+        self.assertEqual(fps_tuner.spoken('skip this one'),'skip')
+        self.assertIsNone(fps_tuner.spoken('flight ready'))
+        self.assertIsNone(fps_tuner.spoken('are we ready to jump'))
+
+    def test_upscaling_is_suggested_first_and_only_clear_gains_stay(self):
+        test=fps_tuner.live_plan({'VSync':'1'},{},['VSync'])
+        self.assertEqual(test['suggest'],['Upscaling: a different choice','Upscaling method: a different choice','VSync: Off'])
+        self.assertFalse(fps_tuner.live_record(test,None,50))
+        self.assertFalse(fps_tuner.live_record(test,'A',51))
+        self.assertTrue(fps_tuner.live_record(test,'B',60))
+        self.assertEqual(test['best_fps'],60)
+        self.assertIn('put it back',fps_tuner.live_line(test['results'][1]))
+
+
 @unittest.skipUnless(find_spec('PySide6'),'PySide6 not installed')
 class PageTests(unittest.TestCase):
     def test_a_whole_run_from_start_to_best(self):
@@ -107,6 +124,20 @@ class PageTests(unittest.TestCase):
             self.assertEqual(fps_tuner.read(path)['VSync'],'0')
             self.assertIn('Best: 70 FPS',page.status.text())
             page.undo();self.assertEqual(path.read_bytes(),XML)
+
+            # live test: the game stays open and nothing is written
+            self.assertFalse(page.take('measure now','wake'))
+            def measure(fps):
+                owner.live_state.fps=fps
+                for _ in range(60):
+                    now[0]+=2;page.tick()
+                    if page.measuring is None:break
+            page.start_live();measure(50)
+            self.assertTrue(page.take('measure now','wake'));measure(65)
+            self.assertIn('keep that change',page.status.text())
+            self.assertTrue(page.take('finish the test','wake'))
+            self.assertIn('Kept: Upscaling: a different choice',page.status.text())
+            self.assertEqual(path.read_bytes(),XML)
             page.deleteLater();app.processEvents()
 
 
