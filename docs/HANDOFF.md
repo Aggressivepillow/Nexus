@@ -9,12 +9,18 @@ This repository is public. Never put names, e-mail addresses, local paths, devic
 
 ## Start here
 
-1. `main` is the only branch that matters. The latest release is **0.9.67** once its pull request is merged (GitHub Releases); installed copies of
+1. `main` is the only branch that matters. The latest release is **0.9.68** once its pull request is merged (GitHub Releases); installed copies of
    Nexus offer it by themselves.
 2. The next step is the owner running the 0.9.62 Long voice check (new questions, about five hours) and reporting back, installing
    StarStrings from Diagnostics, and trying the 0.9.52 shield hologram in a Gladius or Arrow (see also
    "Ask the owner for"). Converting more ships in the add-on was offered and not chosen.
 3. Before building something new, read "Owner decisions" and "Ruled out or on hold".
+
+## 2026-12-27: 0.9.68 (owner: "lets add the functionality but ill set it up later", OpenAI in the speech comparison)
+
+`self_test.speech_compare` asks each online service that has a saved key (Gemini, OpenAI) and stops each on its own. No
+OpenAI key exists yet, so that half has never run for real. First Gemini run (0.9.66): 94 of 123 names to Whisper's 83,
+0.6 s to 0.3 s, stopped by a 429 after 119 sentences.
 
 ## 2026-12-27: 0.9.67 (owner request "copy the HUDs as closely as you can", then map, markers, beacons, social)
 

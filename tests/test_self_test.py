@@ -162,7 +162,7 @@ class CompareTests(Base):
 
     def test_both_are_counted_and_requests_are_spaced(self):
         result,r=self.compare(self.reply('Set a course for Lorville, then Orison.'),gemini_key='key-0123456789')
-        self.assertEqual(result.status,'pass',result.detail);self.assertEqual((result.data['sentences'],result.data['requests']),(3,3))
+        self.assertEqual(result.status,'pass',result.detail);self.assertEqual((result.data['sentences'],result.data['gemini']['requests']),(3,3))
         self.assertEqual((result.data['whisper']['names_right'],result.data['gemini']['names_right']),(1,2))
         self.assertEqual(r.waits,[60/self_test.COMPARE_PER_MINUTE]*2);self.assertLess(self_test.COMPARE_PER_MINUTE,30)
         self.assertIn('horizon',result.data['missed'][0]['whisper'])
@@ -205,9 +205,26 @@ class CompareTests(Base):
         result,_=self.compare(server,sentences=10,gemini_key='key-0123456789')
         self.assertEqual((result.status,len(asked)),('fail',3))
 
+    def two(self,gemini,openai,**values):
+        def server(request,timeout):
+            if 'openai' in request.full_url:return openai(request)
+            return gemini(request)
+        return self.compare(server,**values)
+
+    def test_openai_alone_is_compared_without_waiting(self):
+        result,r=self.compare(lambda request,timeout:io.BytesIO(b'{"text":"Set a course for Lorville, then Orison."}'),openai_key='sk-0123456789')
+        self.assertEqual(result.status,'pass',result.detail);self.assertEqual(r.waits,[])
+        self.assertEqual(result.data['openai']['names_right'],2);self.assertNotIn('gemini',result.data)
+
+    def test_one_service_stopping_leaves_the_other_running(self):
+        def limit(request):raise urllib.error.HTTPError(request.full_url,429,'no',{},None)
+        result,_=self.two(limit,lambda request:io.BytesIO(b'{"text":"Orison"}'),gemini_key='key-0123456789',openai_key='sk-0123456789')
+        self.assertEqual(result.status,'warn');self.assertIn('Gemini stopped early',result.detail)
+        self.assertEqual((result.data['gemini']['requests'],result.data['openai']['sentences']),(1,3))
+
     def test_nothing_is_sent_without_a_key_or_in_private_mode(self):
         def server(request,timeout):raise AssertionError('sent')
-        for values in ({},{'gemini_key':'key-0123456789','private':True}):
+        for values in ({},{'gemini_key':'key-0123456789','openai_key':'sk-0123456789','private':True}):
             self.assertEqual(self.compare(server,**values)[0].status,'skip')
 
 
