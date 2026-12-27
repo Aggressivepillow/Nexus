@@ -344,3 +344,4 @@ Version 0.9.0 (PRs 35-64): About / self-test report shows 0.9.0; run the guided 
 0.9.59: Diagnostics > Long voice check runs about 5 hours; leave it overnight and check the report was saved.
 0.9.60: type and say "I would like to perform crime" with telemetry on; expect illegal runs and contracts.
 0.9.61: in game, Performance > Test while playing; change upscaling in Options, say "measure now"; Nexus should say keep it or put it back.
+0.9.62: say "set a 3 minute timer" and "tell me the stats on the Hull A"; both should work. The Long voice check asks new questions.

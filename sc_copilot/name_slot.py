@@ -31,9 +31,9 @@ SHAPES=tuple((tuple(kinds.split()),re.compile(form,re.I)) for kinds,form in (
     ('ship',r"\bwhat shields are on "+_A+r"(?P<x>.+)"),
     ('ship',r"\bwhich shield does "+_A+r"(?P<x>.+?) use"),
     ('ship',r"\bwhat is "+_A+r"(?P<x>.+?) (?:used|good) for"),
-    ('ship',r"\b(?:cargo capacity of|top speed of|how quick is|who builds|what company makes|take to fly|how long is|dimensions of|which quantum drive is on|hull health of|claim time on|take to claim|pitch of|stats on|all the stats for) "+_A+r"(?P<x>.+)"),
-    ('ship gun',r"\b(?:who sells|where do i get|what is the price of) "+_A+r"(?P<x>.+)"),
-    ('ship gun',r"\bhow much does "+_A+r"(?P<x>.+?) cost"),
+    ('ship',r"\b(?:cargo capacity of|top speed of|how quick is|who buil(?:ds|t)|what company makes|take to fly|how long is|dimensions of|which quantum drive is on|hull health of|claim time on|take to claim|pitch of|stats on|all the stats for) "+_A+r"(?P<x>.+)"),
+    ('ship gun good',r"\b(?:who sells|where do i get|what is the price of) "+_A+r"(?P<x>.+)"),
+    ('ship gun',r"\b(?:how much|what) does "+_A+r"(?P<x>.+?) cost"),
     ('gun',r"\bhow much damage does "+_A+r"(?P<x>.+?) do"),
     ('good',r"\bwho buys (?P<x>.+)"),
     ('good',r"\bhow much does (?P<x>.+?) sell for")))
@@ -84,7 +84,8 @@ def repaired(text,known,sound,ordinary=frozenset()):
         if not 2<=len(said)<=60:return text
         choices={}
         for kind in kinds:choices.update(known.get('all '+kind,{}))
-        listed=HEARD['buy' if len(kinds)>1 else kinds[0]].get(key(said))
+        tables=('buy',*kinds) if len(kinds)>1 else kinds                 # a price question may name anything that is sold
+        listed=next((HEARD[t][key(said)] for t in tables if key(said) in HEARD[t]),None)
         if listed is not None and key(listed) in choices and (key(said) not in choices or choices[key(said)].islower()):   # a lower-case entry is only an alias
             return text[:m.start('x')]+listed+text[m.end('x'):]
         if len(said)<3 or PLAIN.search(said):return text
