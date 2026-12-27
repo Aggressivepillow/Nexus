@@ -320,6 +320,7 @@ and it tells you when one is.
 | Chat round trip | One real question through the same path as the Command deck, with total and model time, time to the first words, how long the model spent loading, reading the prompt and writing, and tokens per second. A load of 2 s or more is flagged. The question and answer are kept in conversation history like any other. |
 | Windows speech | Renders a short phrase to a temporary WAV file with your voice, speed and volume. Speakers are not checked (P04). |
 | Speech understood by Whisper | If a Whisper folder is set, transcribes that WAV and compares the words. |
+| Whisper beside Gemini (3 checks) | With a Google Gemini key saved and private mode off: three sentences with game names, spoken by the Windows voice, are heard by Whisper and by Gemini, showing what each wrote, how many words matched and how long it took. Uses your Gemini key (3 requests, one more if Gemini refuses the name list). WARN when Gemini caught fewer words or refused the name list. Computer speech is easier than yours, so also try it by voice. |
 | Game telemetry port | Whether the game is listening on 127.0.0.1:2942. Sends no passphrase. SKIP when the game is not running. |
 | Telemetry frames | When connected: fresh frames within 4 seconds, and the ship. |
 | Game action list | When connected: the `/actions` list of every action the game offers, all allowed with confirmation. Sends no action. |
@@ -1597,7 +1598,8 @@ encrypted for your Windows user.
   and save. Natural voice (Kokoro) must be on. What Nexus says aloud is sent to ElevenLabs.
 
 Only a recording made while you hold Talk, or a sentence in which your PC already heard "Nexus" or a crew member, is sent.
-Warnings stay on your PC. Private mode sends nothing. If a service fails, Nexus uses your PC. None of the three has been
+With the recording goes the short list of words your PC is told to expect (game names and your own words), so names come
+through better. Warnings stay on your PC. Private mode sends nothing. If a service fails, Nexus uses your PC. None of the three has been
 tried against the real service yet.
 
 **Also new:** "what time is it", "what's today's date", a soft

@@ -16,6 +16,14 @@ This repository is public. Never put names, e-mail addresses, local paths, devic
    "Ask the owner for"). Converting more ships in the add-on was offered and not chosen.
 3. Before building something new, read "Owner decisions" and "Ruled out or on hold".
 
+## 2026-12-27: 0.9.63 (owner question "can't we give it the same knowledge base?")
+
+Gemini and OpenAI hearing now get the word list Whisper gets (`hint_list`; not the database): Gemini as
+`audioTranscriptionConfig.customVocabulary`, OpenAI as `keywords[]`. A 400 answer is asked once more without it. Shapes are from
+the public API docs; never tried against either service (no key here).
+The owner also asked for a side-by-side test: `self_test.speech_compare`, three computer-spoken sentences. The Gemini model is
+now `gemini-transcribe-1` (Google's model page calls it a drop-in upgrade for `gemini-3.5-transcribe`).
+
 ## 2026-12-27: 0.9.60 (owner request "add a phrase that triggers illegal things")
 
 `crime_ask.py`: whole-sentence playful phrases answer with the runs carrying illegal goods (`judge(illegal='only')`) and
@@ -31,7 +39,7 @@ or in the game. The trade log wording is from public tools: ask for a `Game.log`
 Online voices (owner request, "lets build in them all"; `voice_cloud.py`, `voice_cloud_qt.py`): ElevenLabs talking, OpenAI
 or Gemini hearing, drawn crew faces (OpenAI images), all off without the owner's own key. The owner accepts Gemini's free
 tier using their data ("fair trade off ... as long as it works well"). None was tried against the real service: request
-shapes come from public API pages, and Gemini's inline audio for `gemini-3.5-transcribe` is the least certain. Also new:
+shapes come from public API pages, and Gemini's inline audio for the transcription model is the least certain. Also new:
 `learned.py`, `thinking_sound.py`, clock requests. The screenshot request was dropped on the owner's word. The owner will "decide more" about what else to add.
 
 Asked for and not built yet: Spotify/TIDAL playback control beyond search (Spotify needs their Premium and a developer app; TIDAL has no

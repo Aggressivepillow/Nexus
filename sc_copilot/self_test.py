@@ -2,10 +2,12 @@
 
 Checks: other operations and the scheduled-sync lock, the knowledge database, offline commands, Ollama, the selected
 model and how much of it sits in GPU memory (/api/ps), a real chat round trip through core.answer, Windows speech
-rendered to a WAV file (and transcribed back when a Whisper model is set), the game telemetry port, the live stream,
+rendered to a WAV file (and transcribed back when a Whisper model is set; with a Gemini key saved, three sentences heard by
+both Whisper and Gemini), the game telemetry port, the live stream,
 the game's action list, and the code-only safety rules (every action, combat included, waits for confirmation; bug-report redaction).
 
-Nothing here downloads a model, sends a game action or uses the network beyond loopback. The report is scrubbed with
+Nothing here downloads a model or sends a game action. The only use of the network beyond loopback is the Gemini comparison
+(owner request 2026-12-27): computer-made speech of fixed sentences, on the player's own key, never in private mode. The report is scrubbed with
 the Report bug rules and refused if the passphrase or the OS user name is still in it. Play-test steps that the code
 can fully check are filled in, but never over a result the player recorded by hand.
 """
@@ -16,6 +18,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import urllib.error
 import wave
 from dataclasses import dataclass,field
 from pathlib import Path
@@ -25,6 +28,10 @@ STATUSES=('pass','warn','fail','skip')
 AUTO_PREFIX='Self-test: '
 CHAT_QUESTION='Nexus self-test: in one sentence, what does a quantum drive do?'
 SPOKEN_PHRASE='Landing gear down. Quantum drive ready.'
+# Whisper beside Gemini: few and short, because free Gemini keys have small daily limits.
+COMPARE_PHRASES=('Set a course for Lorville, then Orison.',
+                 'Where can I sell Quantainium near MicroTech?',
+                 'Compare the Gladius with the Carrack in Pyro.')
 CATEGORY_LIMIT=80
 
 DETAIL_LIMIT=500
@@ -32,6 +39,9 @@ REPORT_LIMIT=512*1024
 # Play-test steps a check settles completely. Others need eyes or ears in the game and stay manual.
 PLAYTEST={'offline_commands':'P03','telemetry_stream':'P08','game_actions':'P14','action_confirmation':'P17',
           'report_redaction':'P31','chat_round_trip':'P32'}
+
+
+def _words(text):return [w for w in (part.strip('.,!?"\'').lower() for part in str(text).split()) if w]
 
 
 def unexpected(exc):
@@ -65,6 +75,9 @@ class Inputs:
     passphrase:str|None=None       # memory only: used for the action list and to redact the report
     settings:dict=field(default_factory=dict)
     session:dict=field(default_factory=dict)   # live UI state (booleans and the saved profile), not saved settings
+    gemini_key:str=field(default='',repr=False)   # memory only; '' when no key is saved or in private mode
+    private:bool=False
+    hints:tuple=()                # the words the recognizers are told to expect, as when the player talks
 
 
 @dataclass
@@ -90,10 +103,10 @@ class Warn(Exception):
 
 class Runner:
     def __init__(self,inputs,*,progress=None,cancel=None,open_url=None,provider_factory=None,platform=None,
-                 run_process=subprocess.run,probe=None,list_actions=None,transcriber=None):
+                 run_process=subprocess.run,probe=None,list_actions=None,transcriber=None,opener=None):
         self.inputs=inputs;self.progress=progress;self.cancel=cancel;self.open_url=open_url
         self.provider_factory=provider_factory;self.platform=platform or sys.platform;self.run_process=run_process
-        self.probe=probe;self.list_actions=list_actions;self.transcriber=transcriber
+        self.probe=probe;self.list_actions=list_actions;self.transcriber=transcriber;self.opener=opener
         self.results=[];self.facts={};self.catalog=None;self.stream_wait=4.0
 
     def check(self,id,title,fn):
@@ -118,6 +131,11 @@ class Runner:
         self.check('chat_round_trip','Chat round trip through the co-pilot',self.chat_round_trip)
         self.check('speech_render','Windows speech renders',self.speech_render)
         self.check('speech_roundtrip','Speech understood by Whisper',self.speech_roundtrip)
+        for number,phrase in enumerate(COMPARE_PHRASES,1):
+            self.check(f'speech_compare_{number}',f'Whisper beside Gemini ({number} of {len(COMPARE_PHRASES)})',
+                       lambda data,phrase=phrase:self.speech_compare(data,phrase))
+        folder=self.facts.pop('compare_dir',None)
+        if folder is not None:folder.cleanup()
         self.check('telemetry_port','Game telemetry port',self.telemetry_port)
         self.check('telemetry_stream','Telemetry frames arriving',self.telemetry_stream)
         self.check('game_actions','Game action list (/actions)',self.game_actions)
@@ -295,6 +313,57 @@ class Runner:
         finally:
             folder=self.facts.pop('speech_dir',None)
             if folder is not None:folder.cleanup()
+
+    def render(self,text,path):
+        from .voice import render_command,render_request
+        exe,args=render_command()
+        done=self.run_process([exe,*args],input=render_request(text,path,self.inputs.voice,self.inputs.rate,self.inputs.volume),
+                              capture_output=True,timeout=60)
+        if done.returncode:raise AssertionError('Windows speech failed.')
+        with wave.open(str(path),'rb') as audio:
+            if (audio.getframerate(),audio.getnchannels(),audio.getsampwidth())!=(16000,1,2):raise AssertionError('Unexpected audio from Windows speech.')
+            return audio.readframes(audio.getnframes())
+
+    def speech_compare(self,data,phrase):
+        """The same computer-made sentence heard by Whisper on this PC and by Gemini online, with the same expected words."""
+        if self.inputs.private:raise Skip('Private mode is on: nothing is sent to Gemini.')
+        if not self.inputs.gemini_key:raise Skip('No Google Gemini key saved in Settings > Voice.')
+        if self.platform!='win32':raise Skip('Windows speech only runs on Windows.')
+        if 'gemini_failed' in self.facts:raise Skip('Gemini did not answer the sentence before, so no more were sent.')
+        from .voice import Transcriber
+        from .voice_cloud import google_text
+        from .voice_vocabulary import hint_list
+        folder=self.facts.get('compare_dir') or self.facts.setdefault('compare_dir',tempfile.TemporaryDirectory(prefix='nexus-self-test-'))
+        pcm=self.render(phrase,Path(folder.name)/f'compare-{len(self.results)}.wav')
+        expected=_words(phrase);data['sentence']=phrase
+        def score(text):return sum(w in _words(text) for w in expected)
+        whisper=None;local='Whisper: no model folder.'
+        if self.inputs.whisper_path:
+            started=perf_counter()
+            self.transcriber=self.transcriber or Transcriber()
+            text=self.transcriber.transcribe(pcm,self.inputs.whisper_path,cpu_threads=2,vocabulary=self.inputs.hints)
+            took=perf_counter()-started;whisper=score(text)
+            data.update(whisper_text=text[:200],whisper_seconds=round(took,2),whisper_words=whisper)
+            local=f'Whisper {whisper}/{len(expected)} in {took:.1f} s: "{text[:100]}".'
+        hints=[] if self.facts.get('names_refused') else hint_list(self.inputs.hints)
+        started=perf_counter()
+        try:
+            try:text=google_text(self.inputs.gemini_key,pcm,self.opener,hints)
+            except urllib.error.HTTPError as error:
+                if error.code!=400 or not hints:raise
+                text=google_text(self.inputs.gemini_key,pcm,self.opener);self.facts['names_refused']=True
+        except (OSError,ValueError,KeyError,IndexError,TypeError,AttributeError) as exc:
+            self.facts['gemini_failed']=True
+            why=f'error {exc.code}' if isinstance(exc,urllib.error.HTTPError) else type(exc).__name__
+            if getattr(exc,'code',None)==429:raise Warn(f'{local} Gemini: daily or per-minute limit reached (error 429).')
+            raise AssertionError(f'{local} Gemini gave no answer ({why}).')
+        took=perf_counter()-started;gemini=score(text)
+        data.update(gemini_text=text[:200],gemini_seconds=round(took,2),gemini_words=gemini,sentence_words=len(expected),
+                    names_sent=0 if self.facts.get('names_refused') else len(hints))
+        line=f'{local} Gemini {gemini}/{len(expected)} in {took:.1f} s: "{text[:100]}".'
+        if self.facts.get('names_refused'):raise Warn(line+' Gemini refused the name list, so it was asked without.')
+        if gemini<(whisper if whisper is not None else len(expected)*.8):raise Warn(line+' Gemini caught fewer words.')
+        return line
 
     # Game telemetry.
     def telemetry_port(self,data):

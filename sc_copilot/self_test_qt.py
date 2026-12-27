@@ -23,10 +23,28 @@ def inputs(window):
     try:settings=load(window.settings_path)
     except Exception:settings={}
     worker=getattr(window,'live_worker',None)
-    return Inputs(kb=window.kb,model=window.model.text().strip(),voice=window.voice.text().strip(),rate=window.rate.value(),
+    private,gemini_key,hints=hearing(window)
+    return Inputs(private=private,gemini_key=gemini_key,hints=hints,kb=window.kb,model=window.model.text().strip(),voice=window.voice.text().strip(),rate=window.rate.value(),
                   volume=window.volume.value(),whisper_path=window.whisper_path.text().strip(),busy=busy_operations(window),
                   telemetry_connected=worker is not None and worker.isRunning(),live_state=getattr(window,'live_state',None),
                   passphrase=getattr(window,'telemetry_passphrase',None),settings=settings,session=session(window))
+
+
+def hearing(window):
+    """(private mode, saved Gemini key, expected words). Private unless it can be shown to be off: then nothing is sent."""
+    private,key,hints=True,'',()
+    try:
+        from .intelligence import preferences
+        private=window.private_conversation.isChecked() or preferences(window.kb).get('private')=='on'
+    except Exception:pass
+    try:hints=window.listening_settings()[0][2]
+    except Exception:pass
+    if not private:
+        from .core import DATA
+        from .voice_cloud import key as saved_key
+        try:key=saved_key(DATA,'google')
+        except Exception:pass
+    return private,key,hints
 
 
 def session(window):
@@ -78,8 +96,8 @@ def start(window):
         window.diagnostics.appendPlainText('A self-test is already running.');return False
     values=inputs(window)
     window.tabs.setCurrentIndex(window.tabs.indexOf(window.diagnostics_page)) if hasattr(window,'diagnostics_page') else None
-    window.diagnostics.setPlainText('Self-test started. It checks this PC only and sends no game actions. Most checks take a second; '
-                                    'loading the model can take a minute.')
+    window.diagnostics.setPlainText('Self-test started. It sends no game actions. It checks this PC; with a Gemini key saved it also sends three computer-made '
+                                    'sentences to Gemini. Most checks take a second; loading the model can take a minute.')
     import threading
     window.self_test_cancel=cancel=threading.Event()  # set on close: remaining checks are skipped
     from PySide6.QtCore import QStandardPaths
