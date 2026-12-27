@@ -35,6 +35,8 @@ class EventSounds:
         self.enabled.toggled.connect(self.choose);self.level.valueChanged.connect(lambda v:owner.remember_choice('event_sounds_volume',v))
         self.events.currentIndexChanged.connect(lambda _:self.show_choice());self.pick.clicked.connect(self.browse);self.hear.clicked.connect(self.example);self.drop.clicked.connect(self.remove)
         self.timer=QTimer(owner);self.timer.setInterval(100);self.timer.timeout.connect(self.tick);self.refresh()
+        from .death_screen_qt import DeathScreen
+        self.screen=DeathScreen(owner,self,form,data_dir,settings)
 
     # The card -----------------------------------------------------------------------------------------------------
     def current(self):return self.events.currentData()
@@ -77,26 +79,29 @@ class EventSounds:
     def update(self,events,values,now,ship):
         """Called by the reactions timer with what it just read."""
         found=self.watcher.update(events,values,self.owner.live_state.life,now,ship)
+        lost=next((e.name for e in events if e.kind=='ship-lost'),'')
+        taken=self.screen.happened(found,now,ship(lost) if lost else '')
         if self.enabled.isChecked() and self.level.value():
-            key=next((k for k in found if self.library.file(k)),None)
+            key=next((k for k in found if k not in taken and self.library.file(k)),None)
             if key is not None:self.want(key,now)
 
     def uses(self,key):
         """The player has a sound of their own for this, so a built-in one stays silent."""
         return self.enabled.isChecked() and self.level.value()>0 and self.library.file(key) is not None
 
-    def want(self,key,now):
+    def want(self,key,now,path=None):
+        """path: play this file for the event, not the one chosen on the card."""
         for other in (self.key,self.waiting and self.waiting[0]):
             if other is not None and RANK[other]<=RANK[key]:return
-        self.waiting=(key,now);self.timer.start();self.tick()
+        self.waiting=(key,now,path);self.timer.start();self.tick()
 
     def tick(self):
         owner=self.owner;now=time.monotonic()
         if owner.closing:self.stop();return
         if self.waiting is not None:
-            key,at=self.waiting
+            key,at,path=self.waiting
             if now-at>WAIT:self.waiting=None
-            elif not (owner.capturing() or owner.voice_worker is not None):self.waiting=None;self.play(key)
+            elif not (owner.capturing() or owner.voice_worker is not None):self.waiting=None;self.play(key,path)
         if self.key is not None:
             self.loudness()
             if now-self.started>=SECONDS:self.finish()
@@ -119,8 +124,8 @@ class EventSounds:
         wanted=self.owner.audio_output.currentData()
         self.audio.setDevice(next((d for d in QMediaDevices.audioOutputs() if bytes(d.id()).hex()==wanted),QMediaDevices.defaultAudioOutput()))
 
-    def play(self,key):
-        path=self.library.file(key);owner=self.owner
+    def play(self,key,path=None):
+        path=path or self.library.file(key);owner=self.owner
         if path is None:return
         if owner.wake_listening_only() and not owner.stop_wake():return
         self.finish()

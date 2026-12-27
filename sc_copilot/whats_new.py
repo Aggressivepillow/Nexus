@@ -5,6 +5,8 @@ Every release adds its own entry here (tests/test_everyday.py checks that the cu
 from .release import VERSION,version_tuple
 
 NOTES={
+    '0.9.65':('When you die or lose your ship, a death screen now comes up with a sound, a different one each time. Try it with the Preview buttons in Settings > Voice, where you can also switch it off, type your own words and add your own sounds.',
+              'Set the game to Borderless, or the screen will not show over it. CIG has not approved it.'),
     '0.9.64':('Ask what the secret ingredient is.',),
     '0.9.63':('Google Gemini and OpenAI hearing are now given the same game names as your PC, plus your own words, so ship and place names come through better.',
               'Gemini hearing now uses Google\'s newer transcription model, and with a key saved, Run self-test shows what Whisper and Gemini each hear.'),
