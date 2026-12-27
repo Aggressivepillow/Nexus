@@ -477,7 +477,7 @@ class LiveDisplaysPanel(QWidget):
     Auto-switch moves to the tab that fits what you start doing; you can still pick any tab yourself, and it only
     moves again when your situation changes (situations.Follower keeps that steady). `mode` returns the window's display mode
     and whether motion is reduced. Repaints only while visible."""
-    def __init__(self,state,parent=None,*,clock=time.monotonic,kb=None,fits=None,pop_out=None,mode=None):
+    def __init__(self,state,parent=None,*,clock=time.monotonic,kb=None,fits=None,pop_out=None,mode=None,hud=None):
         super().__init__(parent);self.mode=mode or (lambda:(AUTO,False));self.shown_mode=AUTO;self.still=False;self.source=state if callable(state) else (lambda:state);self.clock=clock;self.attitude=Attitude();self.attitude_at=None
         self.last=None   # (scene, ship class) last shown from a fresh frame
         layout=QVBoxLayout(self);layout.setContentsMargins(0,0,0,0);layout.setSpacing(4);self.top=QWidget();top=QHBoxLayout(self.top);top.setContentsMargins(0,3,0,3);layout.addWidget(self.top);self.docked=False
@@ -489,6 +489,9 @@ class LiveDisplaysPanel(QWidget):
         if pop_out is not None:
             self.pop_out_button=QPushButton('Pop out');self.pop_out_button.setToolTip('Open the live displays in their own window, for a second monitor (Ctrl+L).')
             self.pop_out_button.clicked.connect(pop_out);top.addWidget(self.pop_out_button)
+        if hud is not None:
+            self.hud_button=QPushButton('HUD');self.hud_button.setToolTip('On foot, flight and map screens with a missile warning, in their own window (Ctrl+H).')
+            self.hud_button.clicked.connect(hud);top.addWidget(self.hud_button)
         self.tabs=ClickTabWidget();layout.addWidget(self.tabs,1)   # Mouse wheel scrolls the page, not the tabs.
         from .tool_fit_qt import ToolsView
         self.views={'ship':ShipView(),'quantum':QuantumView(),'body':BodyView(),'status':StatusView(),'tools':ToolsView(kb,fits)}
@@ -585,7 +588,7 @@ def window_mode(window):
 def embedded_panel(window):
     """The panel built into the main window's Command deck; reads the window's LiveState every frame
     (the LiveState is replaced on each connect)."""
-    return LiveDisplaysPanel(lambda:window.live_state,kb=getattr(window,'kb',None),fits=window_fits(window),mode=window_mode(window),pop_out=lambda:open_live_displays(window))
+    return LiveDisplaysPanel(lambda:window.live_state,kb=getattr(window,'kb',None),fits=window_fits(window),mode=window_mode(window),pop_out=lambda:open_live_displays(window),hud=getattr(window,'open_hud',None))
 
 
 def open_live_displays(window):

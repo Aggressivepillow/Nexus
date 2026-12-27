@@ -249,6 +249,7 @@ class Window(QWidget):
         # Owner request 2026-12-20: the live displays are built into the Command deck; Ctrl+L or "Pop out" opens them
         # in their own window. Play-test and Report bug moved to the Diagnostics tab (Ctrl+Shift+B still works).
         self.live_displays_shortcut=QShortcut(QKeySequence('Ctrl+L'),self);self.live_displays_shortcut.activated.connect(self.open_live_displays)
+        self.hud_shortcut=QShortcut(QKeySequence('Ctrl+H'),self);self.hud_shortcut.activated.connect(self.open_hud)
         self.report_bug_shortcut=QShortcut(QKeySequence('Ctrl+Shift+B'),self);self.report_bug_shortcut.activated.connect(lambda:self.open_bug_report())
         self.glance_shortcut=QShortcut(QKeySequence('Ctrl+G'),self);self.glance_shortcut.activated.connect(self.glance_view_button.toggle)
         self.glance_larger_shortcut=QShortcut(QKeySequence('Ctrl+='),self);self.glance_larger_shortcut.activated.connect(lambda:self.step_glance_size(1))
@@ -799,6 +800,7 @@ class Window(QWidget):
         self.report_bug_button=button(dl,'Report bug (Ctrl+Shift+B)',lambda:self.open_bug_report(),False)
         self.report_bug_button.setToolTip('Save a scrubbed report with recent telemetry and diagnostics. The passphrase is never included.')
         button(dl,'Open live displays in their own window (Ctrl+L)',self.open_live_displays,False)
+        button(dl,'Open the HUD: on foot, flight and map (Ctrl+H)',self.open_hud,False)
         dl.addWidget(heading('Game files and updates'))
         from .starstrings_qt import Controls as StarStringsControls
         self.starstrings=StarStringsControls(self,dl,button)
@@ -5141,6 +5143,9 @@ class Window(QWidget):
     def open_live_displays(self):
         from .live_displays_qt import open_live_displays
         return open_live_displays(self)
+    def open_hud(self):
+        from .hud_qt import open_hud
+        return open_hud(self)
     def open_playtest(self):
         from .playtest_qt import open_playtest
         self.playtest_dialog=open_playtest(self);return self.playtest_dialog
