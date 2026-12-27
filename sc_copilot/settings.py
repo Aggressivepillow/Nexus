@@ -32,6 +32,8 @@ DEFAULTS['game_log']=True
 DEFAULTS['ready_records']=True
 # Owner request 2026-12-24: the Diagnostics performance record (perf_record.py) starts with Nexus.
 DEFAULTS['performance_record']=True
+# Owner request 2026-12-27: Diagnostics > Track final AI request timings (kept in memory only) is on unless turned off.
+DEFAULTS['inference_timings']=True
 # Owner request 2026-12-22: "stop talking" is heard while Nexus speaks (stop_talking.py).
 DEFAULTS['voice_stop']=True
 # Owner request 2026-12-22: a crew beside the ship computer, first a traffic controller with their own voice (controller.py).
