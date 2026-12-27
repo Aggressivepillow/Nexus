@@ -78,6 +78,8 @@ def apply_delta(kb, path, checksum, *, precommit=None, preflight=None):
                 db.execute('INSERT INTO records VALUES (?,?,?,?,?)',(category,name,body,source,version))
         if not db.execute('SELECT 1 FROM records LIMIT 1').fetchone(): raise ValueError('Delta would empty knowledge database.')
         finish(db,batch,prepared)
+        from .superseded import refresh
+        refresh(db,prepared)
         if precommit is not None:precommit(db,prepared)
     return sum(len(rows) for _,rows in prepared.values())
 

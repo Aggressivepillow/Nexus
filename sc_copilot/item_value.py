@@ -4,6 +4,7 @@ Read-only and offline: item and ship prices come from the UEX quotes stored insi
 (uex_prices), commodity prices from the local market cache that knowledge sync fills. Nothing is fetched here.
 parse() recognises the question; reply() writes a short, speakable answer. Prices are community reports.
 """
+from .superseded import CURRENT
 import json
 import math
 import re
@@ -124,7 +125,7 @@ def item_names(db,query):
     where,params=like_terms(query)
     if not where:return {}
     out={}
-    for rowid,name,category in db.execute(f"SELECT rowid,name,category FROM records WHERE category GLOB 'items_*' AND {where} ORDER BY rowid DESC LIMIT 2000",params):
+    for rowid,name,category in db.execute(f"SELECT rowid,name,category FROM records WHERE category GLOB 'items_*' AND {where} AND {CURRENT} ORDER BY rowid DESC LIMIT 2000",params):
         if isinstance(name,str):out.setdefault(name,(rowid,category))   # newest stored record per name
     return out
 
@@ -133,13 +134,13 @@ def ship_names(db,query):
     where,params=like_terms(query)
     if not where:return {}
     out={}
-    for rowid,name,category in db.execute(f"SELECT rowid,name,category FROM records WHERE category IN ('ships','vehicles') AND {where} ORDER BY rowid DESC LIMIT 500",params):
+    for rowid,name,category in db.execute(f"SELECT rowid,name,category FROM records WHERE category IN ('ships','vehicles') AND {where} AND {CURRENT} ORDER BY rowid DESC LIMIT 500",params):
         if isinstance(name,str):out.setdefault(name,(rowid,category))
     try:
         from .ship_aliases import resolve
         canonical=resolve(db,query)
         if canonical:
-            rows=db.execute("SELECT rowid,category FROM records WHERE category IN ('ships','vehicles') AND name=? ORDER BY rowid DESC LIMIT 20",(canonical,)).fetchall()
+            rows=db.execute("SELECT rowid,category FROM records WHERE category IN ('ships','vehicles') AND name=? AND "+CURRENT+" ORDER BY rowid DESC LIMIT 20",(canonical,)).fetchall()
             if len(rows)>1:
                 from .ship_catalog import standard
                 found=[(r,b) for r in rows if (b:=body(db,r[0])) is not None];chosen=standard([b for _,b in found])
@@ -179,7 +180,7 @@ def item_body(db,name,rowid,category):
     """The stored record for an item name. Some names are stored twice, once without any price: the priced one answers."""
     first=body(db,rowid)
     if first is None or first.get('uex_prices') and any(quotes(first,k)[0] for k in ('price_buy','price_sell')):return first
-    for other, in db.execute('SELECT rowid FROM records WHERE category=? AND name=? AND rowid<>? ORDER BY rowid DESC LIMIT 8',(category,name,rowid)):
+    for other, in db.execute('SELECT rowid FROM records WHERE category=? AND name=? AND rowid<>? AND '+CURRENT+' ORDER BY rowid DESC LIMIT 8',(category,name,rowid)):
         record=body(db,other)
         if record is not None and any(quotes(record,k)[0] for k in ('price_buy','price_sell')):return record
     return first

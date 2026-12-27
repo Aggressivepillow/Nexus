@@ -5,6 +5,7 @@ The saved location records name each planet's moons, stations and cities, and th
 or picked up there. Before this, these questions got lore articles and mission posters as evidence (answer check 2026-12-23).
 Read-only local records, no model. The lists cover planets and moons only, never asteroid fields, and hold no distances.
 """
+from .superseded import CURRENT
 import json
 import re
 import sqlite3
@@ -198,7 +199,7 @@ def shop_reply(db,words):
     if len(want)<5 or kind(words):return None   # "armor" is a kind of gear: shop_ask's question
     from .item_value import source_line,text
     found={};latest=''
-    sql="SELECT body FROM records WHERE category GLOB 'items_*' AND instr(lower(body),?)>0 LIMIT 20000"
+    sql="SELECT body FROM records WHERE category GLOB 'items_*' AND instr(lower(body),?)>0 AND "+CURRENT+" LIMIT 20000"
     first=max(re.findall(r"[a-z0-9]+",words.casefold()),key=len)
     def saved():
         ready=ready_records.group(db,'items_')

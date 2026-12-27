@@ -5,6 +5,7 @@ The thing named is the row, the figure asked about is the column. The answer is 
 model, no network. A sentence that doesn't name exactly one saved thing, or a column its record has, is left to the
 other advisors and the ordinary answer.
 """
+from .superseded import CURRENT
 import re
 
 from . import ready_records
@@ -168,7 +169,7 @@ def item(db,said):
     where="category GLOB 'items_*'" if not kinds else 'category IN (%s)'%','.join('?'*len(kinds))
     longest=max(words,key=len)
     names={}
-    for name,category in db.execute(f'SELECT name,category FROM records WHERE {where} AND lower(name) LIKE ? LIMIT 4000',(*kinds,'%'+longest+'%')):
+    for name,category in db.execute(f'SELECT name,category FROM records WHERE {where} AND lower(name) LIKE ? AND {CURRENT} LIMIT 4000',(*kinds,'%'+longest+'%')):
         if isinstance(name,str):names.setdefault(name,category)
     whole=squash(said)
     fit=[n for n in names if squash(n) in (want,whole)]

@@ -4,6 +4,7 @@ There is no shop list to download, but every item record carries the UEX communi
 the shops are counted from those (read-only, offline). A shop that nobody reported is missing here, and the replies say where
 the numbers come from. One named item ("where can I buy a P4-AR") stays with item_value.
 """
+from .superseded import CURRENT
 import json
 import re
 import sqlite3
@@ -120,7 +121,7 @@ def shop_name(names,location):
 def reports(db,categories,test=None,weight=None,name_like=None):
     """Shop key -> {'names','location','system','items':{item: price}} from the newest patch's purchase reports."""
     marks=','.join('?'*len(categories));params=['items_'+c for c in categories]
-    sql=f'SELECT name,body FROM records WHERE category IN ({marks})'
+    sql=f'SELECT name,body FROM records WHERE category IN ({marks}) AND {CURRENT}'
     if name_like:sql+=' AND instr(lower(body),?)>0';params.append(name_like)
     shops={};names={};latest=None
     def saved():
