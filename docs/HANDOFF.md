@@ -9,18 +9,42 @@ This repository is public. Never put names, e-mail addresses, local paths, devic
 
 ## Start here
 
-1. `main` is the only branch that matters. The latest release is **0.9.71** once its pull request is merged (GitHub Releases); installed copies of
-   Nexus offer it by themselves.
-2. The next step is the owner running the 0.9.62 Long voice check (new questions, about five hours) and reporting back, installing
-   StarStrings from Diagnostics, and trying the 0.9.52 shield hologram in a Gladius or Arrow (see also
-   "Ask the owner for"). Converting more ships in the add-on was offered and not chosen.
-3. Before building something new, read "Owner decisions" and "Ruled out or on hold".
+1. `main` is the only branch that matters. Work up to pull request #232 (0.9.71) is merged; the last commit that changed
+   the program is `dbefe2f`. Installed copies of Nexus offer each new release by themselves.
+2. Latest release: **0.9.71** (check GitHub Releases; the Windows build on `main` publishes it).
+3. **Next step:** no new feature is approved. Get the owner's results for what is untried (see "Ask the owner for"),
+   and fix what they report.
+4. Before building something new, read "Owner decisions" and "Ruled out or on hold".
 
-## 2026-12-27: 0.9.71 (owner: "geminini will be default withr whisper as backup")
+Unmerged on purpose: `claude/scan-installer` (a one-off Defender scan of 0.9.6 and 0.9.13 previews, finished, never
+meant to ship). No other unmerged work and no open pull request remain apart from the one that wrote this note.
 
-No new default in code: Settings > Voice > "Turn speech into text with" > Google Gemini does it and is remembered. Whisper
-always hears first and its words stay when the online service fails; a dropped line (`http.client.HTTPException`) escaped
-that before. Only held Talk or a sentence in which Whisper heard Nexus or a crew name goes online (privacy rule, unchanged).
+**Offered to the owner and not approved** (do not build without a yes):
+- A tablet or network view of the HUD. It would change the 2026-12-22 "no phone or second PC" decision and need a
+  network listener, which the security rules forbid today.
+- A "glance" layout for the HUD.
+- A "got him" phrase for a kill sound.
+
+**Releases since 0.9.57:** 0.9.57 trading and hauling gaps; 0.9.58 Performance tab; 0.9.59 five-hour voice check;
+0.9.60 crime phrases; 0.9.61 live performance test; 0.9.62 voice fixes and "max" power holds once; 0.9.63 game names
+for online hearing; 0.9.64 "secret ingredient" joke; 0.9.65 death screen; 0.9.66 200-sentence hearing comparison;
+0.9.67 HUD window; 0.9.68 OpenAI in the comparison; 0.9.69 one game version answers; 0.9.70 12-hour Eastern time;
+0.9.71 dropped-connection fix.
+
+## 2026-12-27: online hearing results (self-test on the owner's PC)
+
+| Service | Game names heard | Whisper on the same sentences | Time per sentence |
+|---|---|---|---|
+| OpenAI (0.9.70, full 200 run) | 162 of 204 | 134 of 204 | 0.6 s (Whisper 0.3 s) |
+| Gemini | about 127 of 170 | not recorded | cut short by the free limit |
+
+Computer-spoken sentences, so the owner's voice will differ. OpenAI was recommended as the hearing choice; which one
+they use is not recorded. Choosing either is an existing setting.
+
+## 2026-12-27: 0.9.71, dropped connection (PR #232)
+
+A connection that drops mid-answer from Gemini or OpenAI now keeps Whisper's words. Not run on Windows or with a real
+dropped connection.
 
 ## 2026-12-27: 0.9.70 (owner: "change the time in nexus to 12 hour eastern")
 
@@ -40,8 +64,8 @@ two different ships each and still ask which.
 
 ## 2026-12-27: 0.9.68 (owner: "lets add the functionality but ill set it up later", OpenAI in the speech comparison)
 
-`self_test.speech_compare` asks each online service that has a saved key (Gemini, OpenAI) and stops each on its own. No
-OpenAI key exists yet, so that half has never run for real. First Gemini run (0.9.66): 94 of 123 names to Whisper's 83,
+`self_test.speech_compare` asks each online service that has a saved key (Gemini, OpenAI) and stops each on its own. The
+owner has since saved an OpenAI key (results above). First Gemini run (0.9.66): 94 of 123 names to Whisper's 83,
 0.6 s to 0.3 s, stopped by a 429 after 119 sentences.
 
 ## 2026-12-27: 0.9.67 (owner request "copy the HUDs as closely as you can", then map, markers, beacons, social)
@@ -176,8 +200,8 @@ remote control), StarHead data (no public API terms found yet), plug-ins and MCP
 - **0.9.38 to 0.9.42:** folders renamed to Nexus, injuries by body part, character-panel 3D view, beginner how-to
   answers, black box, ship fact answers, full-window tabs with a Text panel button, long voice check, performance record
   on by default, and the fix for voice input breaking after an update (0.9.42).
-- **Installed:** 0.9.43 was run on the owner's PC (long voice check: 241 sentences, 25 misheard, none wrong as typed).
-  Almost nothing added after 0.9.31 has a result from their PC or from the game.
+- **Installed:** the owner has run Nexus up to 0.9.70 on their PC (long voice check on 0.9.59, speech comparison on
+  0.9.66 and 0.9.70). Those cover voice and answers only; very little else has a result from their PC or from the game.
 
 - **Performance tab (0.9.58, branch `claude/fps-tuner`, owner request 2026-12-26):** `fps_tuner.py` tries the game's saved
   graphics values one launch at a time. Unverified on the owner's PC: that telemetry reports the frame rate, that the game
@@ -221,6 +245,8 @@ remote control), StarHead data (no public API terms found yet), plug-ins and MCP
 ## Open work
 
 ### Known faults
+- Flaky test: the keywords check in `tests/test_voice_cloud.py` asserts `b'bad'` is not in the request body, and the
+  random multipart boundary can contain it. Re-run if it fails alone.
 - The folder-rename step of the Windows build has hung twice (35-minute limit). Cause unknown; a re-run passed.
 - The local model calls Lorville "the capital of Hurston", which the records do not say. It also repeats some mistakes
   whatever the prompt says; answer those from the records without the model, as for med beds.
@@ -232,6 +258,10 @@ remote control), StarHead data (no public API terms found yet), plug-ins and MCP
   place names and Nyx answers. Review `event_calendar.USUAL` yearly and `base_plan.STATUS` when CIG ships base building.
 
 ### Ask the owner for
+- Whether 0.9.69's self-test now passes `/ship X1` with two game versions stored
+- A try of the HUD window (with a real `/showlocation`), the death screen, Eastern times and crime phrases
+- Performance tab and live test results in the game
+- Installing StarStrings from Diagnostics, and the shield hologram in a Gladius or Arrow
 - A `Game.log` from a session with two or three hauling contracts (checks the stop list)
 - Diagnostics > Long voice check again (an hour since 0.9.45; also tests PR #201), and a `Nexus-performance-<date>.json` after playing
   (also for where the 5 s of an AI-model answer go).
@@ -240,6 +270,11 @@ remote control), StarHead data (no public API terms found yet), plug-ins and MCP
 - Diagnostics > Check answers on their model (med bed, bed logout, landing and money notes were fixed after their last run).
 
 ### Not yet tried on the owner's PC or in the game
+- **0.9.52 to 0.9.57:** shield hologram, extra StarStrings labels, trade log wording, AI picks, apps and files,
+  ElevenLabs voice and drawn faces, Windows OCR of a contract screenshot, sending a UEX price report.
+- **0.9.58 to 0.9.71:** Performance tab and live test, "max" power hold, crime phrases, death screen (over the game and
+  on real death events), HUD window and missile warning, newest-version lookups, Eastern times, the dropped-connection
+  fix.
 - **Voice and sound:** misheard-word fixes, "say that again", speed and volume by voice, to-do list, warning voice and
   resumed answers, the "proximity warning" tail-gap fix (inferred cause), own-voice recording, stick and mouse talk
   buttons while the game has focus, a headset plugged in while Nexus runs, music control.
@@ -326,5 +361,5 @@ Good to know:
 
 ## Pull request history
 
-Every pull request up to #204 is merged or was closed because its commits arrived another way. `git log --merges` and
+Every pull request up to #232 is merged or was closed because its commits arrived another way. `git log --merges` and
 the GitHub Releases page say which version has what.
