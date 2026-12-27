@@ -117,6 +117,20 @@ class Gate:
         self.pending=Proposal(secrets.token_hex(8),action.name,action.category,hold_ms,origin,self.clock())
         return self.pending
 
+    def reserve_chain(self,actions,origin):
+        # Trial reservations include earlier steps, so duplicates and quota overruns reject the entire request.
+        if not 2<=len(actions)<=3:raise ValueError('Expected two or three actions. Nothing sent.')
+        trial=Gate(self.clock)
+        trial.last=self.last.copy()
+        trial.sent=self.sent.copy()
+        proposals=[]
+        for action in actions:
+            trial.propose(action,origin=origin)
+            proposals.append(trial.confirm())
+        self.pending=None
+        self.last,self.sent=trial.last,trial.sent
+        return proposals
+
     def cancel(self):
         had=self.pending is not None;self.pending=None;return had
 

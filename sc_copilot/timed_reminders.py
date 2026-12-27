@@ -84,9 +84,11 @@ def clock_seconds(hh,mm,ap,now):
     if not (0<=h<=23 and 0<=m<=59):return None
     base=eastern.wall(now)
     target=base.replace(hour=h,minute=m,second=0,microsecond=0)
-    if target<=base:target+=timedelta(days=1)
-    seconds=int(eastern.epoch(target)-now)
-    return seconds if seconds>0 else seconds+3600      # the hour that happens twice when the clocks go back
+    for instant in eastern.instants(target):
+        if instant>now:return max(1,int(instant-now))
+    if target>base:return None  # skipped spring hour
+    tomorrow=eastern.instants(target+timedelta(days=1))
+    return int(tomorrow[0]-now) if tomorrow else None
 
 
 def clean_text(text):
@@ -147,7 +149,7 @@ def parse(text,now=None):
 
 
 def _checked(seconds,text):
-    if seconds is None:return ('error','That time is not valid.')
+    if seconds is None:return ('error','That time is not valid. Choose another time, outside any skipped Eastern hour.')
     if not MIN_SECONDS<=seconds<=MAX_SECONDS:return ('error',f'Reminders can be set from {MIN_SECONDS} seconds to 24 hours ahead.')
     return ('add',seconds,clean_text(text) or 'Reminder')
 

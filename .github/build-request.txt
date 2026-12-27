@@ -354,3 +354,4 @@ Version 0.9.0 (PRs 35-64): About / self-test report shows 0.9.0; run the guided 
 0.9.69: first start may pause once; then Diagnostics > Run self-test, offline commands should pass.
 0.9.70: say "what time is it" and "remind me in 5 minutes"; both should give a 12-hour Eastern time matching your clock.
 0.9.71: with Gemini hearing on, pull the network cable and hold Talk; Nexus should still hear you.
+0.9.72: With spoken replies on, ask a question, then disable the thinking sound in Settings > Voice, click Save settings and try again after restarting.

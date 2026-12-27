@@ -1029,7 +1029,7 @@ class Window(QWidget):
         tl.addWidget(heading('Vocabulary'))
         training_help=QLabel('Local voice practice. Select your microphone and complete local Whisper model in Settings. Compare results in quiet conditions and with normal game audio. Training recordings are never submitted as questions.');training_help.setWordWrap(True);tl.addWidget(training_help)
         self.training_phrase=PageComboBox();self.training_phrase.addItems(PHRASES);tl.addWidget(self.training_phrase)
-        self.voice_hints=Switch('Use reviewed game vocabulary hints (session only; review voice questions before sending)');tl.addWidget(self.voice_hints)
+        self.voice_hints=Switch('Use reviewed game vocabulary hints this session (online hearing sends these before typed review)');tl.addWidget(self.voice_hints)
         button(tl,'Add vocabulary from local knowledge',self.add_voice_vocabulary)
         button(tl,'Clear selected vocabulary',self.clear_voice_vocabulary)
         self.vocabulary_status=QLabel('Optional built-in game terms; no additional selected terms.');self.vocabulary_status.setWordWrap(True);tl.addWidget(self.vocabulary_status)
@@ -2416,24 +2416,28 @@ class Window(QWidget):
         if self.action_worker is not None:return 'A game action request is still in progress. Nothing new sent.'
         passphrase=self.telemetry_passphrase
         if not passphrase:return 'Connect game telemetry first. Nothing sent.'
-        proposals=[]
-        for action in actions:
-            try:self.action_gate.propose(action,origin=origin);proposals.append(self.action_gate.confirm())
-            except (LookupError,TimeoutError,PermissionError,ValueError) as exc:
-                self.action_gate.cancel()
-                if not proposals:return str(exc)
-                break
-        for proposal in proposals:self.session_memory.record_action(proposal.action,proposal.origin)
+        try:proposals=self.action_gate.reserve_chain(actions,origin)
+        except (LookupError,TimeoutError,PermissionError,ValueError) as exc:
+            self.action_gate.cancel()
+            return str(exc)
         from .official_telemetry import trigger
+        completed=[]
         def work():
             lines=[]
-            for proposal in proposals:
-                status,message=trigger(passphrase,proposal.action,proposal.hold_ms)
-                lines.append(('ERROR: ' if status=='ERROR' else '')+f'Game action {proposal.action}: {message}')
-            return ('ERROR\n' if any(l.startswith('ERROR: ') for l in lines) else '')+'\n'.join(lines)
-        self.start_action_worker(work,switch=False)
-        skipped=len(actions)-len(proposals)
-        return self.voice_lines().chain_sent([p.action for p in proposals])+(f' {skipped} more held back by the rate limit.' if skipped else '')
+            for index,proposal in enumerate(proposals):
+                try:status,message=trigger(passphrase,proposal.action,proposal.hold_ms)
+                except Exception:
+                    status,message='ERROR','No confirmation from the game. Check the result before trying again.'
+                if status!='OK':
+                    lines.append(f'ERROR: Game action {proposal.action}: {message}')
+                    remaining=[p.action for p in proposals[index+1:]]
+                    if remaining:lines.append('Not sent: '+', '.join(remaining)+'.')
+                    return 'ERROR\n'+'\n'.join(lines)
+                completed.append(proposal)
+                lines.append(f'Game action {proposal.action}: {message}')
+            return '\n'.join(lines)
+        self.start_action_worker(work,switch=False,completed=completed)
+        return self.voice_lines().chain_sent([p.action for p in proposals])
 
     def run_power_plan(self,plan,origin):
         """A power plan the player named or said yes to (power_plans.py): only the steps not already in place, from the
@@ -2444,7 +2448,7 @@ class Window(QWidget):
         _,values,fresh=self.live_state.snapshot()
         if not self.action_catalog:return 'Nexus has no game action list yet. Connect telemetry with Game Telemetry Actions on. Nothing sent.'
         actions,done,missing=resolve(plan,values if fresh else {},self.action_catalog)
-        if not actions:return summary(plan,actions,done,missing)
+        if not actions or missing:return summary(plan,[],done,missing)
         reply=self.send_chain(actions,origin)
         return f'{LABELS[plan].capitalize()} power: '+reply+summary(plan,actions,done,missing)
 
@@ -2470,7 +2474,7 @@ class Window(QWidget):
         return described(heard)
 
     def think_aloud(self):
-        """The soft sound that says an answer is being worked out (switch off at first)."""
+        """The soft sound that says an answer is being worked out (on by default with spoken replies)."""
         if self.thinking_sound.isChecked() and self.speak_replies.isChecked():
             from .thinking_sound import play
             play(self.audio_output.currentText() if self.audio_output.currentData() else None,self.volume.value())
@@ -2597,9 +2601,11 @@ class Window(QWidget):
             if not catalog:return 'The game listed no actions. Set Game Telemetry Actions to Yes in the game options, then type /actions.'
             return f'Game actions ready: {len(allowed_actions(catalog))} listed by the game. Say one, for example "landing gear down".'
         self.start_action_worker(work,switch=False)
-    def start_action_worker(self,work,switch=True):
+    def start_action_worker(self,work,switch=True,completed=None):
         self.action_worker=Worker(work)
         def finished(text):
+            for step in completed or ():
+                self.session_memory.record_action(step.action,step.origin)
             if switch:self.tabs.setCurrentIndex(0)
             if text.startswith('ERROR\n'):
                 text=text[6:]

@@ -54,6 +54,24 @@ class SupersededTests(unittest.TestCase):
         self.save([row('a', 'X1', '5.1.0-LIVE.1', stats_file=True)])
         self.assertEqual(named(self.kb, 'ships', 'X1')['version'], '5.1.0-LIVE.1')
 
+    def test_same_build_prefers_wiki_in_either_order_without_deleting_rows(self):
+        self.save([row('a','X1',NEW,stats_file=True),row('a','X1',NEW),
+                   row('b','X2',NEW),row('b','X2',NEW,stats_file=True)])
+        for name in ('X1','X2'):
+            self.assertNotIn('stats_file',named(self.kb,'ships',name))
+        self.assertEqual(self.count(),4)
+
+    def test_equal_rank_is_not_resolved_by_import_order(self):
+        self.save([row('a','First',NEW),row('a','Second',NEW)],'items_Shield')
+        self.assertEqual(self.count(' WHERE '+CURRENT),2)
+
+    def test_blueprint_defaults_to_highest_patch_then_build_in_both_orders(self):
+        from sc_copilot.blueprint_knowledge import report
+        for name, versions in [('A',[NEW,FILE,OLD]),('B',[OLD,FILE,NEW])]:
+            self.save([row(name,name,v,requested_version=v) for v in versions],'blueprints_index')
+            self.assertIn('requested patch '+NEW,report(self.kb,name))
+            self.assertIn('1 matching local blueprint',report(self.kb,OLD,name))
+
     def test_only_copy_and_records_without_an_id_are_kept(self):
         self.save([row('a', 'Gone', OLD), row('b', 'X1', NEW), {'name': 'Lore', 'version': OLD}, {'name': 'Lore', 'version': NEW}])
         self.assertEqual(self.count(' WHERE ' + CURRENT), 4)

@@ -114,6 +114,38 @@ class ConversationDesktopTests(unittest.TestCase):
         self.assertTrue(spoken.call_args[0][0].startswith('Switching between SCM and NAV mode and toggling shield power'))
         self.assertEqual([name for _, name, _ in w.session_memory.actions], ['v_toggle_scm_mode', 'v_power_toggle_shields'])
 
+    def test_chain_rejection_reserves_nothing(self):
+        w = self.w
+        a, b = w.action_catalog[:2]
+        w.action_gate.clock = lambda: 100
+        self.assertIn('Nothing sent', w.send_chain([a, a], 'voice'))
+        self.assertFalse(w.action_gate.sent)
+        w.action_gate.sent.extend([95] * 9)
+        self.assertIn('Nothing sent', w.send_chain([a, b], 'voice'))
+        self.assertEqual(len(w.action_gate.sent), 9)
+        self.assertFalse(w.action_gate.last)
+        self.assertIsNone(w.action_worker)
+        self.assertEqual(self.sent, [])
+
+    def test_chain_stops_at_first_refusal_and_remembers_only_confirmed_steps(self):
+        w = self.w
+        a, b, c = w.action_catalog[:3]
+        with patch('sc_copilot.official_telemetry.trigger', side_effect=[('OK','Sent.'),('MAP_INACTIVE','Unavailable.')]) as send:
+            w.send_chain([a,b,c], 'voice')
+            self.wait_for_actions()
+        self.assertEqual(send.call_count, 2)
+        self.assertIn('Not sent: '+c.name, w.output.toPlainText())
+        self.assertEqual([name for _, name, _ in w.session_memory.actions], [a.name])
+
+    def test_chain_stops_on_lost_response(self):
+        w = self.w
+        with patch('sc_copilot.official_telemetry.trigger', side_effect=TimeoutError) as send:
+            w.send_chain(w.action_catalog[:2], 'typed')
+            self.wait_for_actions()
+        send.assert_called_once()
+        self.assertIn('No confirmation', w.output.toPlainText())
+        self.assertFalse(w.session_memory.actions)
+
     def test_power_plan_by_voice_and_yes_to_a_power_tip(self):
         from sc_copilot.official_telemetry import Action
         w = self.w

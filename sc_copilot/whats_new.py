@@ -5,6 +5,10 @@ Every release adds its own entry here (tests/test_everyday.py checks that the cu
 from .release import VERSION,version_tuple
 
 NOTES={
+    '0.9.72':('With spoken replies on, I play a soft sound while I think by default. You can change it in Settings > Voice. I keep your saved choice.',
+              'I check the whole command against the rate limit first and stop if the game fails to confirm a step.',
+              'Voice settings explain crew names and vocabulary sent for online hearing. Blueprint searches use the newest build, and duplicate ship records prefer the Wiki.',
+              'Reminders account for the repeated Eastern hour. Times skipped in spring are rejected.'),
     '0.9.71':('If the connection to Gemini or OpenAI drops halfway through an answer, I now keep what this PC heard instead of losing the sentence.',),
     '0.9.70':('Times are now shown and spoken on a 12-hour clock in US Eastern time, and times you give for reminders and org operations are read as Eastern.',),
     '0.9.69':('Ship, part and mission answers now use only the newest saved game version, so /ship no longer finds the same ship twice after a game update. Nothing saved was deleted. The first start after this update can take half a minute, once.',),

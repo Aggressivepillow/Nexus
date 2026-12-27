@@ -65,6 +65,12 @@ class HearingTests(Base):
         self.assertEqual(answer,{'text':'Nexus, gear down.','warnings':['low confidence']})
         self.assertEqual(server.asked[0].full_url,'https://api.openai.com/v1/audio/transcriptions')
 
+    def test_crew_name_can_trigger_online_hearing_without_vocabulary(self):
+        server=Server(b'{"text":"Mira, status"}')
+        self.ask(heard('Mira status'),held=False,server=server)
+        self.assertEqual(len(server.asked),1)
+        self.assertNotIn(b'name="keywords[]"',server.asked[0].data)
+
     def test_google_is_read(self):
         server=Server(json.dumps({'candidates':[{'content':{'parts':[{'text':'gear down'}]}}]}).encode())
         self.assertEqual(self.ask(heard('here down'),held=True,server=server,service='google')['text'],'gear down')
@@ -80,7 +86,8 @@ class HearingTests(Base):
         self.ask(heard('go to horizon'),held=True,server=server,hints=words)
         body=server.asked[0].data
         self.assertEqual(body.count(b'name="keywords[]"'),2)
-        self.assertIn(b'name="keywords[]"\r\n\r\nLorville\r\n--',body);self.assertNotIn(b'bad',body)
+        self.assertIn(b'name="keywords[]"\r\n\r\nLorville\r\n--',body)
+        self.assertIn(b'name="keywords[]"\r\n\r\nOrison\r\n--',body)
 
     def test_refused_names_are_left_off_once(self):
         asked=[]
@@ -118,6 +125,15 @@ class TalkingTests(Base):
         pieces=list(cloud.Voices(self.data,None,server).stream('eleven:abcdefgh1234','Hello'))
         self.assertEqual([len(p) for p in pieces],[2]);self.assertAlmostEqual(float(pieces[0][0]),0.5)
         self.assertIn('/v1/text-to-speech/abcdefgh1234?',server.asked[0].full_url)
+
+    def test_thinking_sound_defaults_on_and_respects_a_saved_opt_out(self):
+        path=self.data/'settings.json'
+        self.assertIs(settings.load(path)['thinking_sound'],True)
+        path.write_text('{}',encoding='utf-8')
+        self.assertIs(settings.load(path)['thinking_sound'],True)
+        settings.update(path,thinking_sound=False)
+        settings.update(path,volume=45)
+        self.assertIs(settings.load(path)['thinking_sound'],False)
 
     def test_the_chosen_online_voice_survives_a_save(self):
         path=self.data/'settings.json';settings.update(path,own_voice='eleven:abcdefgh1234',thinking_sound=True)
