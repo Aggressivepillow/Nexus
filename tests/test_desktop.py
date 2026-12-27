@@ -89,15 +89,20 @@ class DesktopTests(unittest.TestCase):
             self.assertIs(w.voice_status.parentWidget(),w)
             self.assertTrue(w.voice_status.wordWrap())
             self.assertEqual(w.inference_preferences(),{'context_cap':'0','generation_cap':'0','temperature_percent':'20'})
-            self.assertFalse(w.inference_tracking.isChecked())
-            w.inference_tracking.setChecked(True)
+            self.assertTrue(w.inference_tracking.isChecked())
             self.assertIsNotNone(w.inference_session.ticket())
             w.private_conversation.setChecked(True)
             self.assertFalse(w.inference_tracking.isEnabled())
             self.assertIsNone(w.inference_session.ticket())
             w.private_conversation.setChecked(False)
             self.assertTrue(w.inference_tracking.isEnabled())
+            self.assertIsNotNone(w.inference_session.ticket())      # private mode's own off is not remembered
+            w.inference_tracking.click()                            # the player's off is, also past private mode
+            w.private_conversation.setChecked(True);w.private_conversation.setChecked(False)
             self.assertFalse(w.inference_tracking.isChecked())
+            self.assertIsNone(w.inference_session.ticket())
+            from sc_copilot.settings import load
+            self.assertFalse(load(w.settings_path)['inference_timings'])
             w.render_installed_models('["qwen2.5:7b","test:cloud"]')
             self.assertEqual(w.installed_model.count(),2)
             self.assertEqual(w.model.text(),'qwen2.5:3b')
