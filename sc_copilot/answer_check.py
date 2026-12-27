@@ -287,6 +287,9 @@ def trace(kb,text,provider,*,spoken=False,cancel=None):
 def helper(kb,routed,spoken):
     """The co-pilot helpers Window.copilot_route calls, for the kinds the questions use."""
     kind,asked=routed
+    if kind=='crime':
+        from .crime_ask import reply
+        return reply(kb,{},spoken=spoken)
     if kind=='work':
         from .work_ask import reply
         return reply(kb,asked,{},[],spoken=spoken)
