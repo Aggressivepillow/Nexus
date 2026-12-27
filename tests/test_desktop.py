@@ -270,6 +270,12 @@ class DesktopTests(unittest.TestCase):
             # Plain-language requests become proposals too; questions and unknown verbs do not.
             w.action_catalog+=(Action('v_lights','lights',False),)
             self.assertIn('Pending game action: v_lights',w.chat_action('turn on the lights','voice'))
+            # "max shields" holds the one power step; a game that can't hold it gets one step, and no other action.
+            w.action_catalog+=(Action('v_engineering_assignment_shields_increase','power',True),Action('v_engineering_assignment_weapons_increase','power',False),
+                               Action('v_power_set_engines_on','power',False))
+            self.assertIn('held for 2 s',w.chat_action('max shields','voice'))
+            self.assertIn('one step',w.chat_action('max weapons','voice'))
+            self.assertIn('nothing was sent',w.chat_action('max engines','voice'))
             self.assertIsNone(w.chat_action('how do the lights work?','typed'))
             self.assertIsNone(w.chat_action('fire weapons','typed'))
             self.assertIn('local AI picked',w.propose_chat_action(w.action_catalog[2],'model'))

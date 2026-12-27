@@ -9,9 +9,9 @@ This repository is public. Never put names, e-mail addresses, local paths, devic
 
 ## Start here
 
-1. `main` is the only branch that matters. The latest release is **0.9.60** once its pull request is merged (GitHub Releases); installed copies of
+1. `main` is the only branch that matters. The latest release is **0.9.63** once its pull request is merged (GitHub Releases); installed copies of
    Nexus offer it by themselves.
-2. The next step is the owner running the 0.9.59 Long voice check (about five hours, overnight) and reporting back, installing
+2. The next step is the owner running the 0.9.62 Long voice check (new questions, about five hours) and reporting back, installing
    StarStrings from Diagnostics, and trying the 0.9.52 shield hologram in a Gladius or Arrow (see also
    "Ask the owner for"). Converting more ships in the add-on was offered and not chosen.
 3. Before building something new, read "Owner decisions" and "Ruled out or on hold".
@@ -20,7 +20,7 @@ This repository is public. Never put names, e-mail addresses, local paths, devic
 
 Gemini and OpenAI hearing now get the word list Whisper gets (`hint_list`; not the database): Gemini as
 `audioTranscriptionConfig.customVocabulary`, OpenAI as `keywords[]`. A 400 answer is asked once more without it. Shapes are from
-the public API docs; never tried against either service (no key here). 0.9.62 is another open pull request; merge that first.
+the public API docs; never tried against either service (no key here).
 The owner also asked for a side-by-side test: `self_test.speech_compare`, three computer-spoken sentences. The Gemini model is
 now `gemini-transcribe-1` (Google's model page calls it a drop-in upgrade for `gemini-3.5-transcribe`).
 
@@ -58,6 +58,14 @@ remote control), StarHead data (no public API terms found yet), plug-ins and MCP
 
 ## Where things stand
 
+- **0.9.62** (2026-12-27, the overnight 0.9.59 check, 8,869 of 9,918): about 970 of the 1,049 misses replay as fixed. Most
+  were a few words the Windows voice gets wrong ("SEU", "whole health"), the rest listed names; what is left is too garbled
+  to guess ("the ship" for "the Shiv", "H" for an HDRSO outpost). Also: the Hull ships' stats were taken for the player's
+  own hull, and "set a 3 minute timer" was not a timer. Third set of check sentences; the first two are fixtures in
+  `tests/`. The owner said yes to "max shields" moving power (it
+  switched shields on): it now sends one `_increase` action held for 2 s when the game lists
+  it as holdable (their pick over repeated presses, which CIG's terms would call a macro), else one step. That a
+  hold fills the system has not been tried in the game.
 - **0.9.59** (2026-12-27, owner request "a 5 hour question thing"): the Long voice check runs five hours. After the fixed
   list and the name questions (about 9,200 on 4.10.3 records) it reads the same again faster, then slower
   (`voice_sweep.PACES`). Not tried on Windows.

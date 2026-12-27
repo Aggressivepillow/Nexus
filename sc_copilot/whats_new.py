@@ -7,6 +7,10 @@ from .release import VERSION,version_tuple
 NOTES={
     '0.9.63':('Google Gemini and OpenAI hearing are now given the same game names as your PC, plus your own words, so ship and place names come through better.',
               'Gemini hearing now uses Google\'s newer transcription model, and with a key saved, Run self-test shows what Whisper and Gemini each hear.'),
+    '0.9.62':('I fixed most of what your overnight voice check caught, such as "SCU", "hull health" and many ship, outpost and knife names.',
+              '"Max shields" now moves power to the shields instead of switching them on (held down once to fill them, if your game allows that; otherwise one step).',
+              '"Set a 3 minute timer" and the stats of the Hull ships now work.',
+              'The Long voice check asks a new set of questions.'),
     '0.9.61':('Performance tab: "Test while playing" measures in one launch. Change a setting in the game, then press Measure now or say "measure now".',),
     '0.9.60':('Say or type "I would like to perform crime" or "how about we turn evil" for trade runs with illegal goods and the illegal contracts.',),
     '0.9.59':('The Long voice check now runs about five hours, so you can leave it overnight. When it has asked everything, it reads it all again faster and slower. Keep your PC plugged in.',),

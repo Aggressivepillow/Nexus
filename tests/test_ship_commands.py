@@ -23,6 +23,20 @@ class ShipCommandsTest(unittest.TestCase):
         kind,detail=match(text,game)
         self.assertEqual(kind,'propose',text);return detail.name
 
+    def test_max_moves_power_and_does_not_switch_anything_on(self):
+        game=catalog('v_power_set_shields_on','v_engineering_assignment_shields_increase','v_engineering_assignment_weapons_increase',
+                     'v_engineering_assignment_engine_increase')
+        for text,name in (('max shields','shields'),('Nexus, max power to shields','shields'),('maximize the weapons','weapons'),('max engines','engine')):
+            self.assertEqual(self.sent(text,game),f'v_engineering_assignment_{name}_increase',text)
+        self.assertEqual(self.sent('shields on',game),'v_power_set_shields_on')
+
+    def test_only_max_wordings_are_held(self):
+        from sc_copilot.ship_commands import maxed
+        for text,system in (('max shields','shields'),('Nexus, max power to weapons','weapons'),('maximize the engines','engines')):
+            self.assertEqual(maxed(text),system,text)
+        for text in ('more power to shields','shields on','should i max shields','max shields and gear up'):
+            self.assertIsNone(maxed(text),text)
+
     def test_flare_and_chaff(self):
         for text in ('deploy flare','Deploy flares.','launch a decoy','deploy flare deploy flare','Nexus, pop flares'):
             self.assertEqual(self.sent(text),DECOY,text)

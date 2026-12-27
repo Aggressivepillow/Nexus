@@ -2041,7 +2041,13 @@ class Window(QWidget):
         kind,detail=result
         if kind=='say':return detail
         if kind=='choose':return choose_reply(detail)
-        return self.propose_chat_action(detail,origin)
+        from .ship_commands import HOLD_MS,maxed
+        if not (system:=maxed(text)):return self.propose_chat_action(detail,origin)
+        # Only the power step is ever held for "max"; a game without that step gets nothing, not the switch-on action.
+        if not detail.name.endswith('_increase'):return f'The game isn\'t offering me a power step for {system} right now, so nothing was sent.'
+        if detail.holdable:return self.propose_chat_action(detail,origin,hold_ms=HOLD_MS)
+        reply=self.propose_chat_action(detail,origin)
+        return reply+' The game doesn\'t let me hold that button, so that was one step.'
 
     def situation_args(self):
         """What the AI knows without being told: live telemetry, saved hangar and urgent heads-ups (glance limits)."""
@@ -2439,10 +2445,10 @@ class Window(QWidget):
         reply=self.send_chain(actions,origin)
         return f'{LABELS[plan].capitalize()} power: '+reply+summary(plan,actions,done,missing)
 
-    def propose_chat_action(self,action,origin,*,unsure=False):
+    def propose_chat_action(self,action,origin,*,unsure=False,hold_ms=0):
         denied=self.crew.denied('actions')
         if denied:return denied
-        try:proposal=self.action_gate.propose(action,origin=origin)
+        try:proposal=self.action_gate.propose(action,origin=origin,hold_ms=hold_ms)
         except (PermissionError,ValueError) as exc:return str(exc)
         return self.send_or_ask(proposal,unsure=unsure)
     def send_or_ask(self,proposal,*,unsure=False):
