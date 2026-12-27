@@ -12,6 +12,7 @@ import sqlite3
 import time
 import uuid
 from pathlib import Path
+from . import eastern
 from .operations import label,number
 
 HELP=('/refinery-add location | time left (e.g. 2h 15m) | optional ores or note; /refinery; /refinery-done ID or all-ready; '
@@ -125,7 +126,7 @@ def board(data,*,now=None):
     for j in jobs:
         left=j['ready']-now
         state='READY to collect' if left<=0 else clock(left)+' left'
-        lines.append(f"{j['id']}  {j['location']}: {state}"+(f" ({j['note']})" if j['note'] else '')+f" — ready {time.strftime('%H:%M',time.localtime(j['ready']))}")
+        lines.append(f"{j['id']}  {j['location']}: {state}"+(f" ({j['note']})" if j['note'] else '')+f" — ready {eastern.clock(j['ready'])}")
     return '\n'.join(lines)
 
 

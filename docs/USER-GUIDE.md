@@ -839,9 +839,10 @@ The Planner button Open graphical planner form now also supports ccu-chain, carg
 
 ### Voice reminders
 
-Say or type a reminder and Nexus tells you when it is due:
+Say or type a reminder and Nexus tells you when it is due. Every clock time in Nexus, shown, spoken or given by you, is
+12-hour US Eastern (daylight saving included); exported files and file names keep their own formats.
 
-- Set: "remind me in 20 minutes to check my refinery", "remind me to check my refinery in 20 minutes", "remind me in 1 hour 30 minutes", "remind me in half an hour to eat", "remind me at 21:30 to log off", "set a timer for 15 minutes", or `/remind 20m check refinery` (also `/remind 1h30m ...`, `/remind at 9:30 pm ...`).
+- Set: "remind me in 20 minutes to check my refinery", "remind me to check my refinery in 20 minutes", "remind me in 1 hour 30 minutes", "remind me in half an hour to eat", "remind me at 9:30 pm to log off", "set a timer for 15 minutes", or `/remind 20m check refinery` (also `/remind 1h30m ...`, `/remind at 9:30 pm ...`).
 - List: "what reminders do I have", "reminders" or `/reminders` (also Operations > Show voice reminders).
 - Cancel: "cancel reminder 2" or `/remind-cancel 2`; "cancel all reminders" or `/remind-clear`.
 
@@ -1499,7 +1500,7 @@ sample answers built from UEX's documentation, not with the live service.
 
 ## Org operations
 
-    /op-add Mining night | 2026-12-27 20:00 | pilot 2, gunner 3, medic 1
+    /op-add Mining night | 2026-12-27 8:00 PM | pilot 2, gunner 3, medic 1
     /op-join 1 | Bob | gunner
     /op-join 1 | Ana | medic
     /op-came 1 | Bob, Ana

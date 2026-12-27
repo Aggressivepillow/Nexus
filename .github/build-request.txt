@@ -352,3 +352,4 @@ Version 0.9.0 (PRs 35-64): About / self-test report shows 0.9.0; run the guided 
 0.9.67: press Ctrl+H; on foot and in a ship the HUD should follow you; type /showlocation in the game chat, then Mark this spot on the Map page.
 0.9.68: Run self-test without an OpenAI key: the speech comparison runs Gemini only. With one saved later, OpenAI appears beside it.
 0.9.69: first start may pause once; then Diagnostics > Run self-test, offline commands should pass.
+0.9.70: say "what time is it" and "remind me in 5 minutes"; both should give a 12-hour Eastern time matching your clock.

@@ -1,4 +1,5 @@
 """Window.handy: handy.py's requests, answered at once, and the last thing Nexus said, for "say that again"."""
+from . import eastern
 from . import handy,learned
 from .intelligence import preferences
 from .settings import update
@@ -30,7 +31,7 @@ class Handy:
         elif kind in ('slower','faster','louder','quieter'):reply=self.adjust(kind)
         elif kind=='clock':
             from datetime import datetime
-            reply=handy.clock(datetime.now())
+            reply=handy.clock(eastern.now())
         elif kind=='unlearn':
             try:learned.forget(self.data);reply='Forgotten. I will ask the AI model again.'
             except OSError:reply='I could not delete them just now.'

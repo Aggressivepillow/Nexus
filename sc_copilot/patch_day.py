@@ -20,6 +20,7 @@ import stat
 import time
 from pathlib import Path
 
+from . import eastern
 from . import safe_store,starstrings,text_stats
 
 STATE_NAME='patch_day.json'
@@ -179,7 +180,7 @@ def plan(data_dir,drives=None,env=None):
     build,live=game_build(data_dir,drives);state=load_state(data_dir)
     lines=[f'Game build: {build}.' if build else 'Game build: unknown (LIVE folder or build_manifest.id not found).']
     if build and state.get('build') and build!=state['build']:lines.append(f'New since the last patch-day run (was {state["build"]}).')
-    if state.get('last_run'):lines.append('Last patch-day run: '+time.strftime('%Y-%m-%d %H:%M',time.localtime(state['last_run']))+'.')
+    if state.get('last_run'):lines.append('Last patch-day run: '+eastern.stamp(state['last_run'])+'.')
     root=shader_root(env);found=scan_shaders(root)
     lines.append(shader_summary(found) if root else 'Shader cache: %LOCALAPPDATA%\\Star Citizen not found.')
     installed=bool(starstrings.load_state(data_dir).get('installed'))

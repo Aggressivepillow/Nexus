@@ -1,5 +1,6 @@
 """Atomic, bounded rollback of verified category deltas (not full database imports)."""
 import json,time,hashlib
+from . import eastern
 from .delta import fingerprint
 
 MAX_BYTES=128*1024*1024
@@ -53,4 +54,4 @@ def rollback_latest(kb):
 def history(kb):
     with kb.connect() as db:
         tables(db); rows=db.execute('SELECT id,stamp,checksum,state FROM knowledge_updates ORDER BY id DESC').fetchall()
-    return '\n'.join(f'Update {i}: {time.strftime("%Y-%m-%d %H:%M UTC",time.gmtime(t))} | {s} | SHA-256 {h}' for i,t,h,s in rows) or 'No retained category update history.'
+    return '\n'.join(f'Update {i}: {eastern.stamp(t)} ET | {s} | SHA-256 {h}' for i,t,h,s in rows) or 'No retained category update history.'

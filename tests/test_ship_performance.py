@@ -41,8 +41,8 @@ class PerformanceTests(unittest.TestCase):
     def test_gap(self):
         t=datetime(2026,1,1)
         h=HudHistory()
-        with patch('sc_copilot.hud_history.datetime') as clock:
-            clock.now.side_effect=[t,t+timedelta(minutes=31),t+timedelta(minutes=32)]
+        with patch('sc_copilot.hud_history.eastern.now') as now:
+            now.side_effect=[t,t+timedelta(minutes=31),t+timedelta(minutes=32)]
             for v in (99,30,29):h.record({'hull_pct':v})
         self.assertIn('Across 2 sessions — Hull 1 pp',h.performance())
 

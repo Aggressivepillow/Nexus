@@ -5,6 +5,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (QAbstractItemView, QDialog, QFormLayout, QHBoxLayout,
                                QHeaderView, QLabel, QLineEdit, QMessageBox, QPushButton,
                                QTableWidget, QTableWidgetItem, QVBoxLayout, QTreeWidget, QTreeWidgetItem, QDialogButtonBox)
+from . import eastern
 from .location_inventory import UNASSIGNED, rows, save, path_parts, matches_place, storage_path
 from .wheel_guard import PageComboBox, PageIntegerSpinBox
 
@@ -170,7 +171,7 @@ class InventoryDialog(QDialog):
         self.grid.clearContents()
         self.grid.setRowCount(len(self.visible))
         for i,(loc,n,q,stamp) in enumerate(self.visible):
-            for j,val in enumerate((loc,n,str(q),stamp or 'Unknown')):
+            for j,val in enumerate((loc,n,str(q),eastern.shown(stamp) or 'Unknown')):
                 self.grid.setItem(i,j,QTableWidgetItem(val))
         self.summary.setText(f'{len(self.visible)} entries · {len({r[0] for r in self.visible})} locations · '
                              f'{sum(r[2] for r in self.visible):,} units shown')

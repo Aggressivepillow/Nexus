@@ -4,6 +4,7 @@ from uuid import uuid4
 from contextlib import closing, contextmanager
 from collections import deque
 from datetime import datetime
+from . import eastern
 from .manual_awareness import LABELS
 
 FIELDS = ('shield_pct', 'hull_pct', 'hydrogen_fuel_pct', 'quantum_fuel_pct')
@@ -87,7 +88,7 @@ class HudHistory:
             return
         if any(v is not None and (type(v) is not int or not 0 <= v <= 100) for v in readings):
             raise ValueError('Invalid HUD percentage.')
-        stamp = datetime.now()
+        stamp = eastern.now()
         if self.entries and not 0 <= (stamp-self.entries[-1][0]).total_seconds() <= 1800:
             self.start_session()
         if self.store:
@@ -99,7 +100,7 @@ class HudHistory:
         previous = [None] * len(FIELDS)
         result = []
         for stamp, readings in self.entries:
-            row = [stamp.strftime('%Y-%m-%d %H:%M:%S')]
+            row = [eastern.stamp(stamp, True)]
             for i, value in enumerate(readings):
                 if value is None:
                     row.append('—')

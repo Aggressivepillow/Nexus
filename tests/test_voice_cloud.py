@@ -140,7 +140,7 @@ class SmallThingTests(Base):
         for text,kind in (('what time is it','clock'),("Nexus, what's today's date?",'clock'),('forget the learned commands','unlearn')):
             self.assertEqual(handy.parse(text),(kind,''),text)
         self.assertIsNone(handy.parse('what time is it at Lorville'))
-        self.assertEqual(handy.clock(datetime(2026,12,26,9,5)),"It is 9:05 AM on Saturday, December 26, 2026, on this PC's clock.")
+        self.assertEqual(handy.clock(datetime(2026,12,26,9,5)),"It is 9:05 AM Eastern on Saturday, December 26, 2026, by this PC's clock.")
 
     def test_words_are_learned_on_the_third_pick_only(self):
         for turn in range(3):

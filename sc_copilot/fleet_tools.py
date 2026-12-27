@@ -4,6 +4,7 @@ import math
 import re
 from datetime import datetime, timezone
 from decimal import Decimal, InvalidOperation
+from . import eastern
 from .gameplay import at, named, numeric, provenance, records
 from .player_tools import label, amount, player_records, render
 
@@ -57,7 +58,7 @@ def money(value):
 def now_stamp():return datetime.now(timezone.utc).timestamp()
 
 
-def stamp(t):return datetime.fromtimestamp(t,timezone.utc).isoformat(timespec='seconds')
+def stamp(t):return eastern.stamp(t,True)+' ET'
 
 
 def callout(event,persona):

@@ -4,10 +4,11 @@ import unittest
 from datetime import datetime
 from pathlib import Path
 
+from sc_copilot import eastern
 from sc_copilot import timed_reminders as tr
 from sc_copilot.timed_reminders import ReminderBook, announcement, duration_seconds, handle, parse, spoken
 
-NOW=datetime(2026,12,19,20,0,0).timestamp()
+NOW=eastern.epoch(datetime(2026,12,19,20,0,0))
 
 
 class ParseTests(unittest.TestCase):
@@ -74,11 +75,11 @@ class BookTests(unittest.TestCase):
 
     def test_add_due_cancel_and_persist(self):
         book=ReminderBook(self.path)
-        self.assertIn('Reminder 1 set for 20 minutes from now (20:20): check your refinery.',handle(book,'remind me in 20 minutes to check my refinery',NOW))
+        self.assertIn('Reminder 1 set for 20 minutes from now (8:20 PM): check your refinery.',handle(book,'remind me in 20 minutes to check my refinery',NOW))
         handle(book,'/remind 5m sell cargo',NOW)
         self.assertEqual([r.text for r in book.items],['sell cargo','check my refinery'])
         listing=handle(book,'/reminders',NOW)
-        self.assertIn('2. sell cargo (in 5 minutes, at 20:05)',listing);self.assertIn('1. check my refinery',listing)
+        self.assertIn('2. sell cargo (in 5 minutes, at 8:05 PM)',listing);self.assertIn('1. check my refinery',listing)
         again=ReminderBook(self.path).load(NOW)
         self.assertEqual([(r.id,r.text) for r in again.items],[(2,'sell cargo'),(1,'check my refinery')])
         self.assertEqual(again.next_id,3)

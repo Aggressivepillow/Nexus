@@ -265,7 +265,7 @@ def reply(kb,ask,values=None,*,spoken=False,now=None,path=None):
     if rise is None:
         text=f"By my figures it's always {'day' if horizon(body,place)==180.0 else 'night'} at {place}."
     else:
-        up=abs(angle)<horizon(body,place);clock=int((12+angle/15)%24*60);local=f'{clock//60:02d}:{clock%60:02d}'
+        up=abs(angle)<horizon(body,place);clock=int((12+angle/15)%24*60);local=f'{clock//60%12 or 12}:{clock%60:02d} {"PM" if clock>=720 else "AM"}'
         if what=='rise':text=f"Sunrise at {place} is in {_duration(rise)}. It's {'day' if up else 'night'} there now."
         elif what=='set':text=f"Sunset at {place} is in {_duration(sets)}. It's {'day' if up else 'night'} there now."
         else:text=f"It's {'day' if up else 'night'} at {place}, around {local} local time. Sun{'set' if up else 'rise'} is in {_duration(sets if up else rise)}."

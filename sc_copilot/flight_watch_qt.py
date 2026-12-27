@@ -8,6 +8,7 @@ from PySide6.QtCore import Qt, QTemporaryDir, QTimer, QUrl, QProcess
 from PySide6.QtWidgets import (QDialog, QVBoxLayout, QCheckBox, QLabel, QLineEdit,
                                QPlainTextEdit, QPushButton, QFileDialog)
 
+from . import eastern
 from .flight_watch import Watch, click_wav, poll
 from .incident_review import read_log
 
@@ -221,7 +222,7 @@ class FlightWatch(QDialog):
         if calls:
             self.banner.setText(' '.join(calls))
             self.hide_banner.start(1800)
-            self.output.appendPlainText(time.strftime('%H:%M:%S')+' · '+' '.join(calls))
+            self.output.appendPlainText(eastern.clock(time.time(),True)+' · '+' '.join(calls))
             if (self.voice.isChecked() and not self.owner.dialogue_queue and
                     self.owner.speech.state()==QProcess.ProcessState.NotRunning and
                     not (self.owner.neural and self.owner.neural.active)):

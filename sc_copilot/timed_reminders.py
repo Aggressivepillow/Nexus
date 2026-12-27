@@ -11,6 +11,7 @@ import time
 from dataclasses import dataclass, asdict
 from datetime import datetime, timedelta
 from pathlib import Path
+from . import eastern
 
 MIN_SECONDS=10
 MAX_SECONDS=24*3600
@@ -74,17 +75,18 @@ def duration_seconds(text):
 
 
 def clock_seconds(hh,mm,ap,now):
-    """Seconds until the next local wall-clock time; None if invalid."""
+    """Seconds until the next time the Eastern clock shows this; None if invalid."""
     h=int(hh);m=int(mm or 0)
     if ap:
         ap=ap.replace('.','')
         if not 1<=h<=12:return None
         h=h%12+(12 if ap.startswith('p') else 0)
     if not (0<=h<=23 and 0<=m<=59):return None
-    base=datetime.fromtimestamp(now)
+    base=eastern.wall(now)
     target=base.replace(hour=h,minute=m,second=0,microsecond=0)
     if target<=base:target+=timedelta(days=1)
-    return int((target-base).total_seconds())
+    seconds=int(eastern.epoch(target)-now)
+    return seconds if seconds>0 else seconds+3600      # the hour that happens twice when the clocks go back
 
 
 def clean_text(text):
@@ -122,7 +124,7 @@ def parse(text,now=None):
         if m and duration_seconds(m.group(1)) is not None:return _checked(duration_seconds(m.group(1)),m.group(2))
         m=re.match(rf'\s*at\s+{_CLOCK}\b\s*(.*)$',body,re.I)
         if m:return _checked(clock_seconds(m.group('hh'),m.group('mm'),m.group('ap'),now),m.group(m.lastindex))
-        return ('error','Usage: /remind 20m check refinery, /remind 1h30m ..., or /remind at 21:30 ...')
+        return ('error','Usage: /remind 20m check refinery, /remind 1h30m ..., or /remind at 9:30 pm ...')
     if t in ('/remind','/remind '):return ('error','Usage: /remind 20m check refinery')
     m=re.fullmatch(rf'(?:set|start) (?:a |an )?({_DURATION}) timer',t.replace('-',' '))          # "set a 3 minute timer"
     if m and duration_seconds(m.group(1)) is not None:return _checked(duration_seconds(m.group(1)),'')
@@ -256,7 +258,7 @@ class ReminderBook:
         if not items:return 'No reminders set. Try "remind me in 20 minutes to check my refinery".'
         lines=[f'{len(items)} reminder'+('s' if len(items)!=1 else '')+':']
         for r in items:
-            at=datetime.fromtimestamp(r.due).strftime('%H:%M')
+            at=eastern.clock(r.due)
             lines.append(f'  {r.id}. {r.text} (in {describe(r.due-now)}, at {at})'+(f' [{r.kind}]' if r.kind!='reminder' else ''))
         lines.append('Cancel with /remind-cancel <number> or say "cancel reminder <number>".')
         return '\n'.join(lines)
@@ -295,7 +297,7 @@ def handle(book,text,now=None):
     if kind=='cancel':return f'Reminder {req[1]} cancelled.' if book.cancel(req[1]) else f'No reminder number {req[1]}. See /reminders.'
     try:r=book.add(req[1],req[2],now=now)
     except ValueError as exc:return str(exc)
-    at=datetime.fromtimestamp(r.due).strftime('%H:%M')
+    at=eastern.clock(r.due)
     return f'Reminder {r.id} set for {describe(req[1])} from now ({at}): {spoken(r.text)}.'+(' I could not save it to disk, so it is lost if Nexus closes.' if book.unsaved else '')
 
 

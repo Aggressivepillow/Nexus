@@ -23,6 +23,7 @@ import sqlite3
 import time
 from pathlib import Path
 
+from . import eastern
 from .long_memory import _NAMED,known_item,phrase_of,tidy,words
 from .session_log import MAX_FILE,night_of
 
@@ -510,7 +511,7 @@ def answer(log,kind,period,topic='',*,spoken=False):
         groups=[(n,v) for n,v in grouped(entries) if n] if kind!='log' else []
         if len(groups)>1:lines.append('By reason: '+', '.join(f'{n} {v:,}' for n,v in groups[:8])+'.')
         for e in sorted(entries,key=lambda e:-e['at'])[:20]:
-            lines.append(f'  {time.strftime("%Y-%m-%d %H:%M",time.localtime(e["at"]))}  {e["amount"]:>+13,}  {row(e)}'+(f'  ({e["place"]})' if e['place'] else ''))
+            lines.append(f'  {eastern.stamp(e["at"])}  {e["amount"]:>+13,}  {row(e)}'+(f'  ({e["place"]})' if e['place'] else ''))
         if len(entries)>20:lines.append(f'  and {len(entries)-20} more, all in Settings > Memory > Money log.')
         if kind=='log' and period=='all' and log.older['count']:lines.append(f'Older entries, totals only: {log.older["count"]:,}, wallet {log.older["in"]:,} in and {log.older["out"]:,} out.')
         return '\n'.join(lines)

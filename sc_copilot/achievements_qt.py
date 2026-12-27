@@ -7,6 +7,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QCheckBox, QDialog, QFileDialo
     QHBoxLayout, QHeaderView, QLabel, QLineEdit, QPushButton, QSlider,
     QTableWidget, QTableWidgetItem, QVBoxLayout)
 
+from . import eastern
 from .achievements import GOALS, KillReader, Progress, mission_event, tone
 from .theme import COLORS
 
@@ -113,7 +114,7 @@ class Awards(QDialog):
         self.summary.setText(f'{len(earned)} of {len(GOALS)} unlocked  ·  {totals.get("kills",0)} kills')
         for i,(title,key,goal,description) in enumerate(GOALS):
             progress = f'{min(goal,totals.get(key,0)):,} / {goal:,}'
-            for j,text in enumerate((title,description,progress,earned.get(title,'Locked'))):
+            for j,text in enumerate((title,description,progress,eastern.shown(earned.get(title,'Locked')))):
                 cell = QTableWidgetItem(text)
                 if title in earned:
                     from PySide6.QtGui import QColor

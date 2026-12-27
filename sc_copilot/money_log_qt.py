@@ -4,6 +4,7 @@ import time
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QAbstractItemView,QComboBox,QDialog,QHBoxLayout,QHeaderView,QLabel,QMessageBox,QPushButton,QTableWidget,QTableWidgetItem,QVBoxLayout
 
+from . import eastern
 from .money_log import KINDS,summary,within
 from .settings_qt import QuietLabel,Switch
 
@@ -48,7 +49,7 @@ class MoneyDialog(QDialog):
         for n,entry in enumerate(entries):
             source='Wallet' if entry['seen'] else 'Your word'
             if entry['likely']:source+=', likely'
-            when=time.strftime('%Y-%m-%d %H:%M',time.localtime(entry['at']))+(' · '+entry['place'] if entry['place'] else '')
+            when=eastern.stamp(entry['at'])+(' · '+entry['place'] if entry['place'] else '')
             for column,value in enumerate((when,f'{entry["amount"]:+,}',KINDS[entry['kind']],entry['what'],source)):
                 cell=QTableWidgetItem(value)
                 if column==1:cell.setTextAlignment(Qt.AlignmentFlag.AlignRight|Qt.AlignmentFlag.AlignVCenter)

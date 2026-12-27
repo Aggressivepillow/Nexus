@@ -11,6 +11,7 @@ import re
 import time
 from dataclasses import dataclass
 from pathlib import Path
+from . import eastern
 
 STATUSES=('pass','fail','skip','not_run')
 NOTE_LIMIT=500
@@ -166,7 +167,7 @@ def record(path,step_id,status,note='',timing=''):
     if status=='not_run':results.pop(step_id,None)
     else:
         from .release import VERSION
-        results[step_id]={'status':status,'note':clean_note(note),'at':time.strftime('%Y-%m-%d %H:%M',time.localtime()),'build':VERSION}
+        results[step_id]={'status':status,'note':clean_note(note),'at':eastern.stamp(time.time()),'build':VERSION}
         if timing:results[step_id]['timing']=clean_note(timing,TIMING_LIMIT)
     save(path,results);return results
 
@@ -216,7 +217,7 @@ def report(results,voice_report='',secrets=(),now=None):
     from .release import VERSION
     def cell(text,limit):return scrub(text,secrets,limit).replace('|','/').replace('\n',' ').strip() or '—'
     tally=counts(results);again=retests(results)
-    lines=['# Nexus play-test report','',f'Nexus {VERSION} · exported {time.strftime("%Y-%m-%d %H:%M",time.localtime(now))}','',
+    lines=['# Nexus play-test report','',f'Nexus {VERSION} · exported {eastern.stamp(time.time() if now is None else now)}','',
            f"**{tally['pass']} pass, {tally['fail']} fail, {tally['skip']} skipped, {tally['not_run']} not run** of {len(STEPS)} steps."]
     if again:lines.append(f'Still to re-test after fixes: {", ".join(again)}.')
     fails=[step for step in STEPS if results.get(step.id,{}).get('status')=='fail' and not needs_retest(step.id,results[step.id])]

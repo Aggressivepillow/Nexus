@@ -1,4 +1,5 @@
 """Exact local companion commands. No controls are sent to the game."""
+from . import eastern
 from .game_input_policy import normalized
 from .manual_awareness import LABELS
 from .hud_history import FIELDS, HudHistory, ShipStore
@@ -167,7 +168,7 @@ def respond(command, store, ship, settings, history_path, now):
             return 'No saved screenshot report for that ship. The selected ship is unchanged.'
         stamp, values = rows[-1]
         readings = [f'{LABELS[key]} {value:g}%' for key,value in zip(FIELDS,values) if value is not None]
-        return (f'{match}. Historical screenshot confirmed {stamp:%Y-%m-%d at %H:%M}. '
+        return (f'{match}. Historical screenshot confirmed {stamp:%Y-%m-%d} at {eastern.clock(stamp)}. '
                 + ', '.join(readings)+'. Current conditions unknown.')
     if action == 'preset':
         limits = ', '.join(f'{LABELS[key]} {store.limits[key]}%' for key in FIELDS)

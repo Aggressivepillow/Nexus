@@ -3,6 +3,7 @@ import json
 import math
 import time
 from datetime import datetime,timezone
+from . import eastern
 from .community_cache import TTL,CACHE_LIMIT
 
 def exists(db,name):
@@ -15,7 +16,7 @@ def age(value,now):
     return f'{(now-value)/60:.1f} min' if timestamp(value,now) else 'Unknown / invalid'
 
 def knowledge(db):
-    headers=('Category','Stored rows','Version tags','Unknown version','Latest retained update (UTC)','Scope')
+    headers=('Category','Stored rows','Version tags','Unknown version','Latest retained update (Eastern)','Scope')
     counts=db.execute("""SELECT category,count(*),count(DISTINCT CASE WHEN lower(trim(version)) NOT IN ('','unknown') THEN version END),
         sum(CASE WHEN version IS NULL OR lower(trim(version)) IN ('','unknown') THEN 1 ELSE 0 END)
         FROM records GROUP BY category ORDER BY category LIMIT 1000""").fetchall()
@@ -27,7 +28,7 @@ def knowledge(db):
     now=time.time(); rows=[]
     for category,total,versions,unknown in counts:
         stamp=updated.get(category)
-        try:when=datetime.fromtimestamp(stamp,timezone.utc).isoformat(timespec='minutes') if timestamp(stamp,now) else 'Not recorded'
+        try:when=eastern.stamp(stamp) if timestamp(stamp,now) else 'Not recorded'
         except (ValueError,OverflowError,OSError):when='Not recorded'
         scope='Unversioned archive' if unknown==total else 'Mixed / historical tags' if unknown or versions>1 else 'Single recorded version'
         rows.append((category,total,versions,unknown,when,scope))

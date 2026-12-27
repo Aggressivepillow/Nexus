@@ -5,14 +5,16 @@ import time
 import unittest
 from pathlib import Path
 
+from datetime import datetime
+from sc_copilot import eastern
 from sc_copilot import session_log as sl
 from sc_copilot.copilot_voice import route
 from sc_copilot.session_memory import SessionMemory
 
 
 def at(day,hour,minute=0):
-    """Local wall-clock seconds for 2026-12-<day> hour:minute."""
-    return time.mktime((2026,12,day,hour,minute,0,0,0,-1))
+    """Eastern wall-clock seconds for 2026-12-<day> hour:minute."""
+    return eastern.epoch(datetime(2026,12,day,hour,minute))
 
 
 def session(day,hour,played=3600,earned=0,spent=0,contracts=(),reported=(),balance=True):

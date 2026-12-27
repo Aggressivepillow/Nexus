@@ -15,7 +15,7 @@ Saved locally to DATA/session_log.json (bounded, no handle, no location). Nothin
 Contracts the player says they finished ("I finished the bounty contract for 25k") are kept apart from these
 observations as `reported`: the player's word, never added to earned or spent, and labelled as such.
 
-Nights: a night runs from NIGHT_START (06:00) to 06:00 the next day in local time, so play after midnight counts
+Nights: a night runs from NIGHT_START (06:00) to 6 AM the next day, Eastern time, so play after midnight counts
 to the evening it started. night_report/night_spoken combine every saved session of one night with the one in
 progress; last_night gives the summary of the most recent finished night once (shown at launch).
 """
@@ -26,6 +26,7 @@ import threading
 import time
 from dataclasses import dataclass,field
 from pathlib import Path
+from . import eastern
 
 GAP=30.0            # Frame gaps longer than this (loading, reconnect) do not count as time played.
 LOGOFF_AFTER=120.0  # No frames for this long ends the session: the game closed or the player left.
@@ -226,7 +227,7 @@ class Tracker:
 
 def report(s,in_progress=False):
     """Typed multi-line summary of one session."""
-    when=time.strftime('%Y-%m-%d %H:%M',time.localtime(s.started))
+    when=eastern.stamp(s.started)
     lines=[('Session in progress since ' if in_progress else 'Session ')+when+': '+duration(s.played)+' played.']
     if s.start_balance is None:lines.append('Wallet: balance not reported by the game yet.')
     else:
@@ -265,7 +266,7 @@ def reported_lines(reported):
 # Nights ----------------------------------------------------------------------------------------------------------
 def night_of(stamp):
     """'YYYY-MM-DD' of the night a wall-clock time belongs to (before NIGHT_START counts to the day before)."""
-    return time.strftime('%Y-%m-%d',time.localtime(stamp-NIGHT_START*3600))
+    return eastern.wall(stamp-NIGHT_START*3600).strftime('%Y-%m-%d')
 
 
 def of_night(sessions,key,current=None):
@@ -436,7 +437,7 @@ def history(sessions,count=10):
     recent=sessions[-count:][::-1]
     lines=[f'Last {len(recent)} of {len(sessions)} saved sessions (newest first):']
     for s in recent:
-        when=time.strftime('%Y-%m-%d %H:%M',time.localtime(s.started))
+        when=eastern.stamp(s.started)
         net='balance not reported' if s.start_balance is None else ('net +' if s.net>=0 else 'net -')+money(abs(s.net))
         lines.append(f'  {when}  {duration(s.played):>12}  {net}  ·  {len(s.contracts)} contract'+('s' if len(s.contracts)!=1 else ''))
     played=sum(s.played for s in sessions);net=sum(s.net for s in sessions if s.start_balance is not None)

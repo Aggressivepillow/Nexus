@@ -3,12 +3,13 @@ import tempfile,unittest
 from datetime import datetime
 from pathlib import Path
 from unittest.mock import patch
+from sc_copilot import eastern
 from sc_copilot import org_play as org
 from sc_copilot.copilot_voice import route
 from sc_copilot.core import Knowledge
 from sc_copilot.timed_reminders import ReminderBook
 
-NOW=datetime(2026,12,27,12,0).timestamp()
+NOW=eastern.epoch(datetime(2026,12,27,12,0))
 
 
 class OrgTests(unittest.TestCase):
@@ -39,8 +40,8 @@ class OrgTests(unittest.TestCase):
     def test_questions_notice_and_later_reminder(self):
         self.assertIn('no org operation',org.reply(self.kb,'next',now=NOW));self.assertEqual(org.notice(self.kb,NOW),'')
         self.assertNotIn('reminder is set',self.do('/op-add Raid | 2026-12-30 20:00 | pilot 2'))
-        self.assertIn('Raid is on Wednesday, December 30, 2026 at 20:00. Still needed: 2 pilot',org.reply(self.kb,'next',spoken=True,now=NOW));self.assertIn('0 signed up',org.reply(self.kb,'who',spoken=True,now=NOW))
-        later=datetime(2026,12,30,9,0).timestamp();self.assertIn('Raid',org.notice(self.kb,later));self.assertEqual(org.remind(self.kb,self.book,later),1);self.assertEqual(org.remind(self.kb,self.book,later),0)
+        self.assertIn('Raid is on Wednesday, December 30, 2026 at 8:00 PM. Still needed: 2 pilot',org.reply(self.kb,'next',spoken=True,now=NOW));self.assertIn('0 signed up',org.reply(self.kb,'who',spoken=True,now=NOW))
+        later=eastern.epoch(datetime(2026,12,30,9,0));self.assertIn('Raid',org.notice(self.kb,later));self.assertEqual(org.remind(self.kb,self.book,later),1);self.assertEqual(org.remind(self.kb,self.book,later),0)
 
     def test_bad_input(self):
         for line in ('/op-add X | tomorrow | pilot 1','/op-add X | 2026-12-01 20:00 | pilot 1','/op-add X | 2026-12-30 20:00 |','/op-add X | 2026-12-30 20:00 | pilot 1, Pilot 2','/op-add X | 2026-12-30 20:00','/op 9','/op x','/op-split 1'):
