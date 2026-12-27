@@ -9,6 +9,7 @@ NOTES={
               '"Max shields" now moves power to the shields instead of switching them on (one step each time you say it).',
               '"Set a 3 minute timer" and the stats of the Hull ships now work.',
               'The Long voice check asks a new set of questions.'),
+    '0.9.61':('Performance tab: "Test while playing" measures in one launch. Change a setting in the game, then press Measure now or say "measure now".',),
     '0.9.60':('Say or type "I would like to perform crime" or "how about we turn evil" for trade runs with illegal goods and the illegal contracts.',),
     '0.9.59':('The Long voice check now runs about five hours, so you can leave it overnight. When it has asked everything, it reads it all again faster and slower. Keep your PC plugged in.',),
     '0.9.58':('New Performance tab: change your game\'s graphics settings from Nexus, or press Find my best settings and it tries them one launch at a time and keeps what is faster.',),
