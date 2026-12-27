@@ -100,8 +100,8 @@ class ConversationDesktopTests(unittest.TestCase):
         first = self.desktop.only_instance(); self.assertIsNotNone(first)
         self.assertIsNone(self.desktop.only_instance()); first.unlock()
         again = self.desktop.only_instance(); self.assertIsNotNone(again); again.unlock()
-        import socket   # a lock left behind by a crash (its process is gone) is taken over
-        (Path(self.tmp.name)/'nexus.lock').write_text(f'999999999\nnexus\n{socket.gethostname()}\n')
+        from PySide6.QtCore import QSysInfo   # a lock left behind by a crash (its process is gone) is taken over
+        (Path(self.tmp.name)/'nexus.lock').write_text(f'999999999\nnexus\n{QSysInfo.machineHostName()}\n')
         after = self.desktop.only_instance(); self.assertIsNotNone(after); after.unlock()
 
     def test_multi_part_voice_command_sends_each_action_once(self):
