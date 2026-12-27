@@ -11,6 +11,7 @@ Mining gadgets (BoreMax, OptiMax, ...) are placed by hand on the rock, not fitte
 in the Tools tab; its modifiers are added to each mining laser's estimate. Only one gadget per rock: the game warns that more
 can make the deposit explode.
 """
+from .superseded import CURRENT
 import json
 import math
 import os
@@ -185,7 +186,7 @@ class Catalog:
             if self.kb is not None:
                 try:
                     with self.kb.connect() as db:
-                        for (body,) in db.execute('SELECT body FROM records WHERE category=?',('items_'+kind,)):
+                        for (body,) in db.execute('SELECT body FROM records WHERE category=? AND '+CURRENT,('items_'+kind,)):
                             try:row=json.loads(body)
                             except ValueError:continue
                             if isinstance(row,dict) and name_ok(row.get('name')):rows.append(row)

@@ -1,4 +1,5 @@
 """Snapshot-based graphical build editor backend; no game modifications."""
+from .superseded import CURRENT
 from collections import Counter
 from .advanced import tables, fit_record, build_command
 from .gameplay import named, records
@@ -8,7 +9,7 @@ from .planning import ports
 
 def names(kb):
     with kb.connect() as db:
-        ships = [n for n, c in db.execute("SELECT name, count(*) - sum(instr(body,'\"stats_file\"')>0) FROM records WHERE category='ships' GROUP BY name COLLATE NOCASE ORDER BY name COLLATE NOCASE") if c<=1]
+        ships = [n for n, c in db.execute("SELECT name, count(*) - sum(instr(body,'\"stats_file\"')>0) FROM records WHERE category='ships' AND "+CURRENT+" GROUP BY name COLLATE NOCASE ORDER BY name COLLATE NOCASE") if c<=1]
         tables(db)
         builds = [n for n, in db.execute('SELECT name FROM custom_builds ORDER BY name')]
     return ships, builds

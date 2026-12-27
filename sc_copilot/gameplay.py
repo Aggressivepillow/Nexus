@@ -1,4 +1,5 @@
 """Offline, snapshot-backed gameplay advisors; no game actions or live claims."""
+from .superseded import CURRENT
 import json
 import math
 import re
@@ -25,7 +26,7 @@ def records(kb, category):
     from . import ready_records
     with kb.connect() as db:
         if ready_records.loaded(db):return current(ready_records.rows(db,category))
-        return current(json.loads(body) for (body,) in db.execute('SELECT body FROM records WHERE records MATCH ? AND category=?', (category_query(category),category)))
+        return current(json.loads(body) for (body,) in db.execute('SELECT body FROM records WHERE records MATCH ? AND category=? AND '+CURRENT, (category_query(category),category)))
 
 
 def named(kb, category, name):
@@ -33,15 +34,18 @@ def named(kb, category, name):
     name=name.strip()
     extra,params=exact_filter(category,name)
     with kb.connect() as db:
-        rows = db.execute('SELECT body FROM records WHERE category=? AND lower(name)=lower(?)'+extra,(category,name,*params)).fetchall()
+        rows = db.execute('SELECT body FROM records WHERE category=? AND lower(name)=lower(?) AND '+CURRENT+extra,(category,name,*params)).fetchall()
         if not rows and category=='ships':
             from .ship_aliases import resolve
             canonical=resolve(db,name)
             if canonical is not None:
                 extra,params=exact_filter(category,canonical)
-                rows=db.execute('SELECT body FROM records WHERE category=? AND lower(name)=lower(?)'+extra,(category,canonical,*params)).fetchall()
+                rows=db.execute('SELECT body FROM records WHERE category=? AND lower(name)=lower(?) AND '+CURRENT+extra,(category,canonical,*params)).fetchall()
     if len(rows)>1:
         rows=current(json.loads(body) for body, in rows)
+        if all(row.get('uuid') for row in rows):     # a variant the Wiki no longer lists is older than the rest
+            newest=max(patch(row.get('version'))[:3] for row in rows)
+            rows=[row for row in rows if patch(row.get('version'))[:3]==newest]
         if len(rows)==1:return rows[0]
         if category=='ships':
             from .ship_catalog import standard

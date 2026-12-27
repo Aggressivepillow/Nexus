@@ -45,6 +45,8 @@ def rollback_latest(kb):
             db.execute('DELETE FROM records WHERE category=?',(category,))
             db.executemany('INSERT INTO records VALUES (?,?,?,?,?)',((category,*r) for r in json.loads(previous)))
         if not db.execute('SELECT 1 FROM records LIMIT 1').fetchone():raise ValueError('Rollback would empty knowledge database.')
+        from .superseded import refresh
+        refresh(db,[c for c,_,_ in rows])
         db.execute("UPDATE knowledge_updates SET state='rolled back' WHERE id=?",(batch,));db.execute('DELETE FROM knowledge_undo WHERE batch=?',(batch,))
     return f'Rolled back category update {batch}; player records retained.'
 

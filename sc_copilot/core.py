@@ -305,6 +305,9 @@ class Knowledge:
             db.execute('CREATE VIRTUAL TABLE IF NOT EXISTS records USING fts5(category, name, body, source UNINDEXED, version UNINDEXED)')
             db.execute('CREATE TABLE IF NOT EXISTS history (id INTEGER PRIMARY KEY, question TEXT, answer TEXT)')
             db.execute('CREATE TABLE IF NOT EXISTS conversation_scope (id INTEGER PRIMARY KEY CHECK(id=1), floor INTEGER NOT NULL CHECK(floor>=0))')
+            if not _READ_ONLY_ADVISOR.get():
+                from .superseded import ensure
+                ensure(db)
     @contextmanager
     def read_only_advisor(self):
         token=_READ_ONLY_ADVISOR.set(True)
@@ -337,6 +340,8 @@ class Knowledge:
                     count += 1
             if not count:
                 raise ValueError('Empty knowledge snapshot')
+            from .superseded import refresh
+            refresh(db)
         return count
     def search(self, query, limit=6, *, category=None, version=None, anchor=None):
         """Bounded lexical ranking: exact/phrase name, then weighted FTS5 relevance."""
@@ -365,7 +370,11 @@ class Knowledge:
         with self.connect() as db:
             # Oversample within a fixed bound so identical projected evidence does not
             # consume the entire shortlist. Keep distinct snippets and patch/source tags.
-            rows=db.execute(sql,(*params,query.strip().lower(),phrase,phrase,min(80,limit*4))).fetchall()
+            values=(*params,query.strip().lower(),phrase,phrase,min(80,limit*4));rows=[]
+            if version is None:     # one copy of each thing; an older copy answers only when nothing else does
+                from .superseded import CURRENT
+                rows=db.execute(sql.replace(' ORDER BY',' AND '+CURRENT+' ORDER BY',1),values).fetchall()
+            rows=rows or db.execute(sql,values).fetchall()
             return list(dict.fromkeys(rows))[:limit]
     @staticmethod
     def scope_floor(db):

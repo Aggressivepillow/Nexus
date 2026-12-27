@@ -3,6 +3,7 @@
 Ship records come from the Star Citizen Wiki API (/api/vehicles), which carries class_name (the same internal name
 the official telemetry reports, e.g. AEGS_Gladius), msrp and warbond_price in USD, shield_hp and health.
 """
+from .superseded import CURRENT
 import json
 import math
 import re
@@ -26,7 +27,7 @@ def _ships(kb,names):
             for _,name,_,row in entries(db,'ships'):
                 if (names is None or name in names) and isinstance(row.get('name'),str):yield row
             return
-        for (body,) in db.execute("SELECT body FROM records WHERE category='ships' AND name IN ("+','.join('?'*len(names))+')',names):
+        for (body,) in db.execute("SELECT body FROM records WHERE category='ships' AND name IN ("+','.join('?'*len(names))+') AND '+CURRENT,names):
             try:row=json.loads(body)
             except ValueError:continue
             if isinstance(row,dict) and isinstance(row.get('name'),str):yield row

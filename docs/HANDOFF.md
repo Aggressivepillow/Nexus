@@ -16,6 +16,15 @@ This repository is public. Never put names, e-mail addresses, local paths, devic
    "Ask the owner for"). Converting more ships in the add-on was offered and not chosen.
 3. Before building something new, read "Owner decisions" and "Ruled out or on hold".
 
+## 2026-12-27: two game versions answered as one (branch `claude/duplicate-versions`, no version bump yet)
+
+Self-test 0.9.66 failed with "found 2" for `/ship X1`: the Wiki published 5.0.0 and the database keeps 4.10.3 beside it
+(by design), and only stats-file copies were hidden. `superseded.py` now lists the older copy of each UUID in its own table
+and present-game lookups skip it; no record is changed or deleted. A new lookup over `records` must add `CURRENT` unless it
+compares patches or asks for one version. The first start after the update works the list out once (about 25 s measured
+read-only through a VM on the owner's database; faster natively is a guess). Not run on Windows. Five "PYAM Exec" names are
+two different ships each and still ask which. Next: release it with a version bump and `whats_new` note.
+
 ## 2026-12-27: 0.9.67 (owner request "copy the HUDs as closely as you can", then map, markers, beacons, social)
 
 `hud.py`, `hud_qt.py`: a second-screen HUD window with On foot, Flight and Map pages and a missile warning. The owner linked

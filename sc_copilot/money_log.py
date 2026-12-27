@@ -14,6 +14,7 @@ Changes while telemetry is off, or over a gap of more than GAP seconds, are not 
 One bounded JSON file (DATA/money_log.json) through safe_store, on this PC only. When it is full the oldest entries are
 folded into `older` totals. Private mode saves and reads nothing. Never sends or starts anything in the game.
 """
+from .superseded import CURRENT
 import json
 import math
 import re
@@ -440,7 +441,7 @@ def goods_name(kb,ident):
     if kb is not None and re.fullmatch(r'[A-Za-z0-9_-]{3,100}',ident):
         try:
             with kb.connect() as db:
-                for (body,) in db.execute('SELECT body FROM records WHERE category LIKE ? AND instr(lower(body),?)>0 LIMIT 20',(category,ident.lower())):
+                for (body,) in db.execute('SELECT body FROM records WHERE category LIKE ? AND instr(lower(body),?)>0 AND '+CURRENT+' LIMIT 20',(category,ident.lower())):
                     try:row=json.loads(body)
                     except ValueError:continue
                     if isinstance(row,dict) and str(row.get(key,'')).lower()==ident.lower() and isinstance(row.get('name'),str) and row['name'].strip():return tidy(row['name'],MAX_WHAT-20)
