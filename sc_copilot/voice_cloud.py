@@ -6,6 +6,7 @@ only to their own service: fixed addresses, no redirects, size caps, nothing log
 check). The Windows side of these has not been tried against the real services. No Qt here.
 """
 import base64
+import http.client
 import io
 import json
 import os
@@ -200,7 +201,7 @@ def heard_better(data,value,pcm,*,held,names,hints=(),opener=None):
         better=' '.join(better.split())[:4000]
         if not better:return value
         return json.dumps({'text':better,'warnings':heard['warnings']},ensure_ascii=True)
-    except (OSError,ValueError,KeyError,IndexError,TypeError,AttributeError):return value
+    except (OSError,http.client.HTTPException,ValueError,KeyError,IndexError,TypeError,AttributeError):return value   # a dropped line too
 
 
 # Pictures -----------------------------------------------------------------------------------------------------------
