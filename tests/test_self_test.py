@@ -1,5 +1,5 @@
 """Self-test checks against a fake Ollama on the real loopback port, a fake game, fake speech and a temp database."""
-import io, importlib.util, json, os, sqlite3, sys, tempfile, threading, unittest, wave
+import io, importlib.util, json, os, sqlite3, sys, tempfile, threading, unittest, urllib.error, wave
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
@@ -84,7 +84,7 @@ class LocalChecksTests(Base):
         r=self.runner()
         with patch.object(self_test.Runner,'knowledge',side_effect=RuntimeError('C:\\secret\\path')):results=r.run()
         self.assertEqual(results[1].status,'fail');self.assertTrue(results[1].detail.startswith('RuntimeError (in '),results[1].detail);self.assertNotIn('secret',results[1].detail)
-        self.assertEqual(len(results),13)
+        self.assertEqual(len(results),16)
 
     def test_cancel_skips_remaining_checks(self):
         cancel=threading.Event();cancel.set();values=self_test.Inputs(kb=self.kb)
@@ -94,7 +94,7 @@ class LocalChecksTests(Base):
     def test_progress_names_each_check(self):
         seen=[];values=self_test.Inputs(kb=self.kb)
         self_test.run(values,progress=seen.append,probe=lambda:False,platform='linux')
-        self.assertEqual(len(seen),13);self.assertTrue(seen[0].startswith('Self-test: '))
+        self.assertEqual(len(seen),16);self.assertTrue(seen[0].startswith('Self-test: '))
 
 
 class TelemetryChecksTests(Base):
@@ -146,6 +146,45 @@ def fake_speech(seconds=1.5,code=0):
             with wave.open(target,'wb') as w:w.setnchannels(1);w.setsampwidth(2);w.setframerate(16000);w.writeframes(b'\1\0'*int(16000*seconds))
         return SimpleNamespace(returncode=code,stdout=b'',stderr=b'')
     return run
+
+
+class CompareTests(Base):
+    def compare(self,server,**values):
+        r=self.runner(whisper_path='C:/models/whisper',hints=('Lorville','Orison'),**values);r.platform='win32';r.run_process=fake_speech()
+        r.opener=server;r.transcriber=Mock(transcribe=Mock(return_value='Set a course for Lorville, then horizon.'))
+        with patch.object(sys,'platform','win32'):
+            for n in (1,2):r.check(f'c{n}','Compare',lambda data:r.speech_compare(data,self_test.COMPARE_PHRASES[0]))
+        return r.results
+
+    def reply(self,text):
+        return lambda request,timeout:io.BytesIO(json.dumps({'candidates':[{'content':{'parts':[{'text':text}]}}]}).encode())
+
+    def test_both_transcripts_are_shown(self):
+        first,_=self.compare(self.reply('Set a course for Lorville, then Orison.'),gemini_key='key-0123456789')
+        self.assertEqual(first.status,'pass',first.detail);self.assertIn('horizon',first.detail);self.assertIn('Orison',first.detail)
+        self.assertEqual((first.data['whisper_words'],first.data['gemini_words'],first.data['names_sent']),(6,7,2))
+
+    def test_a_refused_name_list_is_said_and_not_sent_again(self):
+        asked=[]
+        def server(request,timeout):
+            asked.append(b'customVocabulary' in request.data)
+            if asked[-1]:raise urllib.error.HTTPError(request.full_url,400,'no',{},None)
+            return self.reply('Set a course for Lorville, then Orison.')(request,timeout)
+        first,second=self.compare(server,gemini_key='key-0123456789')
+        self.assertEqual((first.status,second.status),('warn','warn'));self.assertIn('refused the name list',first.detail)
+        self.assertEqual(asked,[True,False,False])
+
+    def test_an_error_stops_the_requests(self):
+        asked=[]
+        def server(request,timeout):
+            asked.append(1);raise urllib.error.HTTPError(request.full_url,403,'no',{},None)
+        first,second=self.compare(server,gemini_key='key-0123456789')
+        self.assertEqual((first.status,second.status),('fail','skip'));self.assertIn('error 403',first.detail);self.assertEqual(len(asked),1)
+
+    def test_nothing_is_sent_without_a_key_or_in_private_mode(self):
+        def server(request,timeout):raise AssertionError('sent')
+        for values in ({},{'gemini_key':'key-0123456789','private':True}):
+            self.assertEqual([r.status for r in self.compare(server,**values)],['skip','skip'])
 
 
 class SpeechChecksTests(Base):

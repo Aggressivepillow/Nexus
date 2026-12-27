@@ -5,6 +5,8 @@ Every release adds its own entry here (tests/test_everyday.py checks that the cu
 from .release import VERSION,version_tuple
 
 NOTES={
+    '0.9.63':('Google Gemini and OpenAI hearing are now given the same game names as your PC, plus your own words, so ship and place names come through better.',
+              'Gemini hearing now uses Google\'s newer transcription model, and with a key saved, Run self-test shows what Whisper and Gemini each hear.'),
     '0.9.62':('I fixed most of what your overnight voice check caught, such as "SCU", "hull health" and many ship, outpost and knife names.',
               '"Max shields" now moves power to the shields instead of switching them on (held down once to fill them, if your game allows that; otherwise one step).',
               '"Set a 3 minute timer" and the stats of the Hull ships now work.',
