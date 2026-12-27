@@ -6,7 +6,7 @@ from .release import VERSION,version_tuple
 
 NOTES={
     '0.9.62':('I fixed most of what your overnight voice check caught, such as "SCU", "hull health" and many ship, outpost and knife names.',
-              '"Max shields" now moves power to the shields instead of switching them on (one step each time you say it).',
+              '"Max shields" now moves power to the shields instead of switching them on (held down once to fill them, if your game allows that; otherwise one step).',
               '"Set a 3 minute timer" and the stats of the Hull ships now work.',
               'The Long voice check asks a new set of questions.'),
     '0.9.61':('Performance tab: "Test while playing" measures in one launch. Change a setting in the game, then press Measure now or say "measure now".',),

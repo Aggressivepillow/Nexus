@@ -33,9 +33,12 @@ FLIGHT=re.compile(r'(?:(?:get |make )?(?:(?:me|us|her|the ship) )?(?:flight read
                   r'|(?:fire|start|boot|wake|spin) up (?:the )?(?:ship|bird)|wake (?:her|the ship) up|start (?:the )?ship|all systems (?:on|online|go)|(?:bring )?(?:everything|all systems) online)(?: (?:now|please|captain))*')
 STEP=r'(?:(?:put|send|divert|route|give|move|add) )?'
 PIP=r'(?:pips?|blocks?|ticks?|bars?)'          # the owner's words for the power management blocks
+# "max shields": one step of that system held, never repeated presses (owner decision 2026-12-27).
+MAXED=r'max(?:imum|imi[sz]e)? (?:(?:power )?(?:to )?)?(?:the )?(?P<c>shields|weapons|engines|thrusters)(?: power)?'
+HOLD_MS=2000
 MORE=re.compile(STEP+r'(?:(?:more|extra|all(?: the)?|a|one(?: more)?|another) )?(?:the )?(?:power(?: '+PIP+')?|energy|'+PIP+r') (?:in)?to (?:the )?(?P<a>shields|weapons|engines|thrusters)'
                 r'|(?:(?:more|extra) (?:power|'+PIP+r') (?:in|for|on) |(?:increase|boost) (?:the )?(?:power (?:to|for) )?)(?P<b>shields|weapons|engines|thrusters)(?: power| '+PIP+r')?'
-                r'|max(?:imum|imi[sz]e)? (?:(?:power )?(?:to )?)?(?:the )?(?P<c>shields|weapons|engines|thrusters)(?: power)?')
+                r'|'+MAXED)
 LESS=re.compile(r'(?:(?:less|reduce|decrease|lower) (?:the )?(?:(?:power|'+PIP+r') (?:to|in|for) )(?:the )?(?P<a>shields|weapons|engines|thrusters)|less (?P<b>shield|weapon|engine|thruster) (?:power|'+PIP+r')'
                 r'|(?:take|remove) (?:power|(?:a|one) '+PIP+r') (?:from|off|out of) (?:the )?(?P<c>shields|weapons|engines|thrusters))')
 RESET=re.compile(r'(?:reset|balance|even out) (?:the |my )?(?:power(?: '+PIP+r')?|'+PIP+r'|capacitors?)(?: (?:distribution|assignment))?')
@@ -67,6 +70,12 @@ def parse(text):
     for kind,pattern in POWER_RULES:
         if pattern.fullmatch(phrase):return kind
     return None
+
+
+def maxed(text):
+    """The system a "max ..." sentence names, else None."""
+    found=re.fullmatch(MAXED,LEAD.sub('',normalized(text),count=1))
+    return found['c'] if found else None
 
 
 def pick(kind,allowed):

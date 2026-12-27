@@ -55,7 +55,9 @@ remote control), StarHead data (no public API terms found yet), plug-ins and MCP
   to guess ("the ship" for "the Shiv", "H" for an HDRSO outpost). Also: the Hull ships' stats were taken for the player's
   own hull, and "set a 3 minute timer" was not a timer. Third set of check sentences; the first two are fixtures in
   `tests/`. The owner said yes to "max shields" moving power (it
-  switched shields on): it now sends one `_increase` step, as the game has no "max" action.
+  switched shields on): it now sends one `_increase` action held for 2 s when the game lists
+  it as holdable (their pick over repeated presses, which CIG's terms would call a macro), else one step. That a
+  hold fills the system has not been tried in the game.
 - **0.9.59** (2026-12-27, owner request "a 5 hour question thing"): the Long voice check runs five hours. After the fixed
   list and the name questions (about 9,200 on 4.10.3 records) it reads the same again faster, then slower
   (`voice_sweep.PACES`). Not tried on Windows.
