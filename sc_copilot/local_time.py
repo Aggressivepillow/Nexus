@@ -74,7 +74,7 @@ SHIFTED=15               # minutes between a sighting and the forecast that coun
 SHORTER=re.compile(r' (?:Aid Shelter|Emergency Shelter|Research Outpost|Mining Outpost|HydroFarm|Family Farms|Hydroponics)$')
 ALIASES={'New Babbage':('Babbage',),'Klescher Rehabilitation Facility':('Klescher',),'ArcCorp':('Arc Corp',),'microTech':('micro tech',)}
 # Places whose day length has no source Nexus may use, or that are not on the ground.
-NO_DATA=re.compile(r"\b(?:pyro(?: ?(?:[iv]+|[1-6]))?|monox|bloom|terminus|ignis|vatra|adir|fairo|fuego|vuur|nyx(?: ?(?:i+|1))?|delamar|levski|checkmate|orbituary|ruin station)\b",re.I)
+NO_DATA=re.compile(r"\b(?:pyro(?: ?(?:[iv]+|[1-6]))?|monox|bloom|terminus|ignis|vatra|adir|fairo|fuego|vuur|nyx(?: ?(?:i+|1))?|delamar|levski|checkmate|orbituary|ruin station|contested zone|ghost arena|green)\b",re.I)
 STATION=re.compile(r"\b(?:everus harbou?r|baijini point|port tressler|seraphim(?: station)?|grim ?hex|(?:hur|cru|arc|mic) ?l ?[1-5]|(?:the )?space station)\b",re.I)
 
 

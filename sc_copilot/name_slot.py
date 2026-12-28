@@ -11,6 +11,11 @@ from . import heard_names
 
 _A=r"(?:(?:an?|the|my|it) )?"
 SHAPES=tuple((tuple(kinds.split()),re.compile(form,re.I)) for kinds,form in (
+    ('place',r"\bhow many moons does (?P<x>.+?) have"),
+    ('place',r"\b(?:repair near|nearest hospital to|time is it at|minerals are on) (?P<x>.+)"),
+    ('ship',r"\b(?:shield generator is on|cargo space on|cargo of|max speed of|scm speed of|health of|insurance time on|(?:(?:yaw|roll) )?rate of|specs on|how long to claim|who manufactures|what size is) "+_A+r"(?P<x>.+)"),
+    ('ship',r"\b(?:how many seats|how much cargo|what shield) does "+_A+r"(?P<x>.+?) have"),
+    ('ship gun good',r"\bwhat is the cost of "+_A+r"(?P<x>.+)"),
     ('place',r"\b(?:refuel|repair my ship|clinic|mine) (?:near|to|on) (?P<x>.+)"),
     ('place',r"\bis it (?:night|day) (?:at|on) (?P<x>.+)"),
     ('ship',r"\bwhat shield does "+_A+r"(?P<x>.+?) come with"),

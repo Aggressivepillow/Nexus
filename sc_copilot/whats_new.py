@@ -5,6 +5,8 @@ Every release adds its own entry here (tests/test_everyday.py checks that the cu
 from .release import VERSION,version_tuple
 
 NOTES={
+    '0.9.74':('Nexus recognizes more ship and place names in questions about cargo, equipment, flight rates and nearby services.',
+              'Ask about the MPUV Tractor by its old name. Ambiguous ship prices prompt a choice of variants.'),
     '0.9.73':('Background downloads now save Comm-Link articles in small batches even after the archive grows past 64 MiB.',
               'Diagnostics shows what is running, how many articles are saved and when more work is due. Each source has its own schedule.'),
     '0.9.72':('With spoken replies on, I play a soft sound while I think by default. You can change it in Settings > Voice. I keep your saved choice.',

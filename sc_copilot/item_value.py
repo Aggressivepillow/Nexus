@@ -36,7 +36,7 @@ PATTERNS=tuple((m,s,re.compile(p)) for m,s,p in (
     ('value',True,r"how much (?:does|do|will|would|can|could) (?P<x>.+?) (?:sell|go|fetch) for"),
     ('value',True,r"how much (?:can|could|will|would|do) (?:i|we) get for (?P<x>.+?)"),
     ('value',True,r"what (?:does|do|will|would|can) (?P<x>.+?) (?:sell|go) for"),
-    ('value',True,r"what is (?:the )?(?:value|price|worth) of (?P<x>.+?)"),
+    ('value',True,r"what is (?:the )?(?:value|price|worth|cost) of (?P<x>.+?)"),
     ('value',True,r"(?:value|price) (?:of|for|check on) (?P<x>.+?)"),
     ('value',True,r"(?:value|price) check (?P<x>.+?)"),
     ('buy',True,r"how much (?:does|do|would|will) (?P<x>.+?) cost"),
