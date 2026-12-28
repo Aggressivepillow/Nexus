@@ -10,7 +10,7 @@ This repository is public. Never put names, e-mail addresses, local paths, devic
 ## Start here
 
 1. Work from the latest main. The 0.9.71 handoff was merged in #233.
-2. Target release **0.9.72**. Check GitHub Releases for publication by the Windows workflow.
+2. Target release **0.9.73**. Check GitHub Releases for publication by the Windows workflow.
 3. **Next step** Verify the thinking sound on Windows and collect the remaining live results below.
 4. Before building something new, read "Owner decisions" and "Ruled out or on hold".
 
@@ -132,6 +132,12 @@ remote control), StarHead data (no public API terms found yet), plug-ins and MCP
 - A check mark in CI is not a result from their PC. Say which was which.
 
 ## Where things stand
+
+- **0.9.73** Comm-Link background sync saves just the selected articles, with a transactional undo record for those IDs.
+  The archive outgrew the whole-category transfer limit. Manual category deltas retain the 64 MiB limit. The local
+  Comm-Link coverage scan is bounded separately at 512 MiB. A rotating schedule has no total percent complete.
+  The 0.9.72 self-test passed X1 with multiple versions and finished all 200 sentences. Gemini stopped on HTTP 429.
+  The background sync runs separately from the self-test.
 
 - **0.9.72** The thinking sound defaults on with spoken replies and preserves saved choices. Multi-step commands
   reserve the full quota up front, stop unless each step returns OK and remember only confirmed steps. Earlier successes
@@ -263,7 +269,7 @@ remote control), StarHead data (no public API terms found yet), plug-ins and MCP
 
 ### Ask the owner for
 - Listen for the cue on typed and spoken questions, then turn it off, save settings and restart to check the opt-out.
-- Whether 0.9.69's self-test now passes `/ship X1` with two game versions stored
+- Verify that Comm-Link coverage advances in the installed 0.9.73 build, including after restarting.
 - A try of the HUD window (with a real `/showlocation`), the death screen, Eastern times and crime phrases
 - Performance tab and live test results in the game
 - Installing StarStrings from Diagnostics, and the shield hologram in a Gladius or Arrow
@@ -369,7 +375,8 @@ Good to know:
 | Change | Status |
 | --- | --- |
 | #233 handoff for 0.9.71 | Merged |
-| 0.9.72 thinking sound and five audit fixes | Release change |
+| #234 thinking sound and five audit fixes | Merged |
+| 0.9.73 incremental Comm-Link sync | Release change |
 
 Every pull request up to #232 is merged or was closed because its commits arrived another way. `git log --merges` and
 the GitHub Releases page say which version has what.
