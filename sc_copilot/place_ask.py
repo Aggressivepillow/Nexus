@@ -219,7 +219,11 @@ def shop_reply(db,words):
             version=str(q.get('game_version') or '')
             if _patch(version)>_patch(latest):latest=version;found={}
             if version==latest and text(place.get('name')):found.setdefault((place['name'],text(place.get('star_system_name')) or ''),(name.split(' - ')[0].strip(),str(q.get('date_updated') or '')[:10]))
-    if not found:return None
+    if not found:
+        # Saved price feeds can omit this Lorville shop. Its address says nothing about current stock.
+        if want in ('tammanyandsons','tammanysons'):
+            return "Tammany and Sons is in Lorville on Hurston. I have no current terminal listings to confirm its stock."
+        return None
     shop=min((n for n,_ in found.values()),key=len)
     groups=[]
     for system in dict.fromkeys((*SYSTEMS,*(s for _,s in found))):
@@ -256,7 +260,11 @@ def reply(kb,question):
             rows=places(db)
             if not rows:return None
             if what=='children':return children_reply(rows,a,b)
-            if what=='at':return at_reply(rows,a)
+            if what=='at':
+                answer=at_reply(rows,a)
+                if answer is None and squash(a)=='green' and any(r['name']=='microTech' and r['order']=='Stanton IV' for r in rows):
+                    return "Green shares the Stanton IV designation with microTech in older data. I can't verify a separate mining list for Green. Did you mean microTech?"
+                return answer
             if what=='far':
                 known=[next((r['name'] for r in rows if squash(r['name'])==squash(x)),None) for x in (a,b)]
                 return f"I have no distance between {known[0]} and {known[1]} in my records. Set one as your destination in the starmap to see it." if all(known) else None

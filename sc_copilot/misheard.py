@@ -30,7 +30,7 @@ FIXED=((re.compile(r"\b[Hh]ow much is it (?=[A-Z])"),'how much is a '),
        (re.compile(r"\bhull behold\b",re.I),'Hull B hold'),
        (re.compile(r"\bhull become with\b",re.I),'Hull B come with'),
        (re.compile(r"\bpallet income with\b",re.I),'Paladin come with'),
-       (re.compile(r"\b((?:refuel|repair my ship|repairs|hospital|fuel)) nears (?:ever|effort)\b",re.I),r'\1 near Zephyr'),
+       (re.compile(r"\b((?:refuel|repair my ship|repair|repairs|hospital|clinic|fuel)) nears (?:ever|effort)\b",re.I),r'\1 near Zephyr'),
        (re.compile(r"\bclinic toervasos\b",re.I),'clinic to HDRSO-Stott'),
        (re.compile(r"(?:\s*//+)+\s*$"),''),                      # Whisper sometimes ends a sentence with slashes
        (re.compile(r"\bhitch rate\b|^hit rate(?= of\b)",re.I),'pitch rate'),
@@ -82,6 +82,12 @@ FIXED=((re.compile(r"\b[Hh]ow much is it (?=[A-Z])"),'how much is a '),
        (re.compile(r"(\bwhich shield does .{1,40}?) (SM|DS)U'?s(?=[?.! ]*$)",re.I),r'\1 \2 use'),
        (re.compile(r"(\bwhich shield does .{1,40}?) muse(?=[?.! ]*$)",re.I),r'\1 use'),
        (re.compile(r"\bwhere do i get them off\b",re.I),'where do I get the MOTH'),(re.compile(r"\bwho sells them all\b",re.I),'who sells the MOLE'),
+       (re.compile(r"^(where can i repair) (?:nier|near) *(?=hix research|deacon's research|viva opa|star lite clinic|point wayne|stags rot)",re.I),r'\1 near '),
+       (re.compile(r"^(where can i repair) nira tritus (?=paf|olp)",re.I),r'\1 near Attritus '),
+       (re.compile(r"^(how long to claim) of alkiri(?=[?.! ]*$)",re.I),r'\1 a Valkyrie'),
+       # Flight axes are easily confused with years and ship roles.
+       (re.compile(r"^(what is the )(?:year 8|u[- ]8|your rate|u-rate)(?= of the )",re.I),r'\1yaw rate'),
+       (re.compile(r"^(what is the )role rate(?= of the )",re.I),r'\1roll rate'),
        # Orders: only the whole sentence.
        (re.compile(r"^speaks lower(?=[.!]?$)",re.I),'speak slower'),
        (re.compile(r"^((?:nexus[, ]+)?)deploy chef(?=[.!]?$)",re.I),r'\1deploy chaff'),
@@ -113,19 +119,30 @@ def names(kb):
     from .fight_ask import NICKNAMES
     from .item_value import COMMODITIES
     from .refuel_ask import locations,system_name
-    from .ship_facts import FILLER,ship_list
+    from .ship_facts import FILLER
+    from .ready_records import entries
     out={'place':{},'ship':{},'good':{letters(n):n.title() for n in COMMODITIES}}
     for row in locations(kb):
         kind=row.get('type');kind=kind.get('name') if isinstance(kind,dict) else None
         if kind in PLACES and len(letters(row['name']))>=4:out['place'].setdefault(letters(row['name']),row['name'])
         if system_name(row):out['place'].setdefault(letters(system_name(row)),system_name(row))
-    for name in ship_list(kb):
+    # Use the same current records at startup and after the in-memory shelf has loaded.
+    ships=set();tractors=set()
+    with kb.connect() as db:
+        for _,name,_,row in entries(db,'ships'):
+            if not isinstance(name,str) or not 0<len(name)<=200:continue
+            ships.add(name)
+            if row.get('class_name')=='ARGO_MPUV_1T':tractors.add(name)
+    for name in sorted(ships):
         short=re.sub(r'^(?:MISC|Argo) ','',name);out['ship'].setdefault(letters(short),short)
         plain=re.sub(r'\s+Mk [IVX]+\b','',short);out['ship'].setdefault(letters(plain),plain)      # nobody says the mark
         for word in re.findall(r"[A-Za-z][A-Za-z'\-]{3,}",short):
             if word.casefold() not in FILLER:out['ship'].setdefault(letters(word),word)
     for word in NICKNAMES:out['ship'].setdefault(letters(word),word)
+    # The ARGO_MPUV_1T lost "Tractor" in the Wiki. Only use the short form for that same hull.
     out.update(every(kb,out))
+    if tractors=={'MPUV'} and 'mpuvtractor' not in out['all ship']:
+        out['ship']['mpuvtractor']=out['all ship']['mpuvtractor']='MPUV'
     return out
 
 

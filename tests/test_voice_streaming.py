@@ -78,6 +78,8 @@ class DesktopStreamingTests(unittest.TestCase):
         self.tmp=tempfile.TemporaryDirectory()
         self.data=patch.object(desktop,'DATA',Path(self.tmp.name));self.data.start()
         self.w=desktop.Window()
+        # Streaming fixtures provide their own answer. Never wait for a real local model to classify it.
+        self.w.understand.setChecked(False)
         self.w.copilot_saved=[False]*4
         self.w.copilot_enabling=True
         self.w.tray_wake.setChecked(True);self.w.followup_voice.setChecked(True)

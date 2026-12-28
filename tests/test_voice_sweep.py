@@ -40,7 +40,7 @@ class SweepTests(unittest.TestCase):
         self.assertEqual([(r['question'], r['problems']) for r in results if r['status'] != ac.GOOD], [])
 
     def test_a_misheard_sentence_is_told_apart_from_one_nexus_does_not_take(self):
-        results = sweep.check(self.path, hear=lambda s: 'turn on the nights', sentences=[('action v_lights', 'Lights', 'turn on the lights'),
+        results = sweep.check(self.path, hear=lambda s: 'turn on the nights', sentences=[('action v_lights_on', 'Lights', 'turn on the lights'),
                                                                                        ('stop', 'Stop', 'purple monkey')])
         self.assertIn('Misheard as "turn on the nights"', results[0]['problems'][0])
         self.assertIn('Even typed', results[1]['problems'][0])

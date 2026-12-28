@@ -1,6 +1,6 @@
 # Handoff notes
 
-State of Nexus as of 2026-12-27, written so another assistant (or person) can carry on with **no access to earlier
+State of Nexus as of 2026-12-28, written so another assistant (or person) can carry on with **no access to earlier
 conversations, notes or files**. [`CLAUDE.md`](../CLAUDE.md) holds the rules and the module map; this file holds the
 state, the owner's decisions and what is still open. The longer, older history of each feature is in this file's Git
 history (`git log -p docs/HANDOFF.md`).
@@ -9,8 +9,8 @@ This repository is public. Never put names, e-mail addresses, local paths, devic
 
 ## Start here
 
-1. Work from the latest main. The 0.9.71 handoff was merged in #233.
-2. Target release **0.9.73**. Check GitHub Releases for publication by the Windows workflow.
+1. Work from the latest main. Comm-Link sync was merged in #235.
+2. Target release **0.9.74**. Check GitHub Releases for publication by the Windows workflow.
 3. **Next step** Verify the thinking sound on Windows and collect the remaining live results below.
 4. Before building something new, read "Owner decisions" and "Ruled out or on hold".
 
@@ -133,6 +133,18 @@ remote control), StarHead data (no public API terms found yet), plug-ins and MCP
 
 ## Where things stand
 
+- **0.9.74** The owner requested varied boarding greetings with natural specialty wording, flight systems ready
+  and exterior door commands. The current game lists v_flightready and v_close_all_doors, both press only.
+  The owner wants direct exterior lights without the short-phrase offer, and LAMP and night vision as synonyms.
+  The game listed separate on/off IDs for both. Questions remain read-only. Test on a LAMP-equipped vehicle.
+  Keep lock and unlock acknowledgments literal. Check lock and open readings independently.
+  No countermeasure launches appeared among 190 live actions. Give exact saved control hints where available.
+  Generic countermeasure wording asks for the selected launch only where offered. Chaff means noise, flare means decoy.
+  The owner explicitly chose close-all for close ramp and close rear ramp. No ramp-only ID appeared. Feedback checks the same ship after five seconds without retrying any game action.
+  Questions about ship specs and nearby services now use the saved names for more wordings.
+  The Wiki's ARGO_MPUV_1T is now called MPUV. Recognize its old Tractor name when the current record confirms the rename.
+  Ship family costs ask for a variant. Green has a conflicting designation and some locations lack a reliable clock.
+  All 41 previously missed typed cases reached local answers in an isolated replay. No new audio or game session.
 - **0.9.73** Comm-Link background sync saves just the selected articles, with a transactional undo record for those IDs.
   The archive outgrew the whole-category transfer limit. Manual category deltas retain the 64 MiB limit. The local
   Comm-Link coverage scan is bounded separately at 512 MiB. A rotating schedule has no total percent complete.
@@ -245,7 +257,9 @@ remote control), StarHead data (no public API terms found yet), plug-ins and MCP
 
 ## Ruled out or on hold
 
-- **Ruled out:** simulated key presses, overlays inside the game (the death screen window is the one exception, 2026-12-27), reading game memory, screen reading, phone or second-PC apps,
+- The owner approved session opt-in countermeasure keys only. One mapped tap per direct clear spoken request.
+  Switch changes Nexus selection only. No automatic repeats, counts, timed holds or sequences. Verify focus and bindings manually.
+- **Ruled out:** other simulated key presses, overlays inside the game (the death screen window is the one exception, 2026-12-27), reading game memory, screen reading, phone or second-PC apps,
   decrypting game files, copying Erkul or SPViewer data (no permission; Erkul's terms forbid it), GPL code, using an
   unofficial sign-in, anything that acts in the game without the owner asking.
 - **On hold until CIG says it is allowed:** saved phrases that run several game actions (macros), and timed pauses. CIG's
@@ -268,6 +282,9 @@ remote control), StarHead data (no public API terms found yet), plug-ins and MCP
   place names and Nyx answers. Review `event_calendar.USUAL` yearly and `base_plan.STATUS` when CIG ships base building.
 
 ### Ask the owner for
+- Verify Flight Ready and exterior door response from the pilot seat, including the ramp. The live catalog was checked
+  read-only. Voice dispatch was simulated. Check the varied boarding welcome with speech on.
+- Check spoken ship variants, yaw versus roll and outpost names with a real microphone on 0.9.74.
 - Listen for the cue on typed and spoken questions, then turn it off, save settings and restart to check the opt-out.
 - Verify that Comm-Link coverage advances in the installed 0.9.73 build, including after restarting.
 - A try of the HUD window (with a real `/showlocation`), the death screen, Eastern times and crime phrases
@@ -376,7 +393,8 @@ Good to know:
 | --- | --- |
 | #233 handoff for 0.9.71 | Merged |
 | #234 thinking sound and five audit fixes | Merged |
-| 0.9.73 incremental Comm-Link sync | Release change |
+| #235 incremental Comm-Link sync | Merged |
+| #236 ship and place recognition, cockpit commands and boarding greetings | Release change |
 
 Every pull request up to #232 is merged or was closed because its commits arrived another way. `git log --merges` and
 the GitHub Releases page say which version has what.

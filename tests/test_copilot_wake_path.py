@@ -58,6 +58,58 @@ class CopilotWakePathTests(unittest.TestCase):
         self.assertIn('do not have the game action list yet', spoken.call_args[0][0])
         self.assertIn('Nothing was sent', w.output.toPlainText())
 
+    def test_flight_and_doors_through_open_mic(self):
+        from sc_copilot.official_telemetry import Action
+        w=self.w
+        w.action_catalog=tuple(Action(n,'vehicle',False) for n in ('v_flightready','v_power_set_on','v_close_all_doors','v_toggle_all_doors',
+                        'v_lights','v_lights_on','v_lights_off','v_light_amplification_on','v_light_amplification_off'))
+        w.telemetry_passphrase='test'
+        for text,name in [('Flight ready.','v_flightready'),('Flight-ready!','v_flightready'),('Flight, ready.','v_flightready'),('Flightready','v_flightready'),
+                          ('Flight systems ready','v_flightready'),('FLT systems ready','v_flightready'),
+                          ('Lights on.','v_lights_on'),('Turn on the lights.','v_lights_on'),('Lights off','v_lights_off'),
+                          ('Turn LAMP on','v_light_amplification_on'),('Enable night vision','v_light_amplification_on'),
+                          ('Night vision on','v_light_amplification_on'),('Night vision off','v_light_amplification_off'),
+                          ('Close rear ramp','v_close_all_doors'),('Close ramp','v_close_all_doors'),('Close the ramp','v_close_all_doors'),
+                          ('Close exterior doors.','v_close_all_doors'),('close terior doors','v_close_all_doors')]:
+            with self.subTest(text=text),patch.object(w,'speak'),patch.object(w,'propose_chat_action',return_value='test') as proposal:
+                w.open_heard=True
+                w.background_pending=None
+                self.hear(text)
+                self.assertIsNotNone(w.background_pending)
+                heard,origin=w.background_pending
+                w.submit_background_voice(heard,origin=origin)
+                proposal.assert_called_once()
+                self.assertEqual(proposal.call_args.args[0].name,name)
+
+    def test_action_feedback_observes_only_the_same_live_ship(self):
+        w=self.w
+        state=w.live_state
+        frame={'ship_class':'Example','power_engines':False}
+        with patch.object(w,'live_stop',MagicMock()) as stop,patch.object(state,'snapshot') as snapshot,patch.object(w,'action_notice') as notice:
+            stop.is_set.return_value=False
+            snapshot.return_value=('Receiving frames',frame,False)
+            w.check_action_state('v_flightready',state,'Example')
+            snapshot.return_value=('Receiving frames',frame,True)
+            w.check_action_state('v_flightready',state,'Different')
+            notice.assert_not_called()
+            w.check_action_state('v_flightready',state,'Example')
+            notice.assert_called_once()
+            self.assertIn('engines',notice.call_args.args[0])
+
+    def test_direct_countermeasure_is_consumed_only_once(self):
+        w=self.w
+        self.assertFalse(w.counter_keys.keys)
+        w.counter_keys.keys={'noise':'J'}
+        w.action_confirm.setCurrentIndex(w.action_confirm.findData('risky'))
+        with patch.object(w,'live_stop',MagicMock()) as stop,patch.object(w.live_state,'snapshot',return_value=('Receiving frames',{'ship_class':'Example'},True)),patch('sc_copilot.countermeasure_keys.send',return_value='') as tap:
+            stop.is_set.return_value=False
+            self.hear('release chaff',['uncertain'])
+            self.hear('switch to noise')
+            tap.assert_not_called()
+            self.hear('deploy countermeasure')
+            tap.assert_called_once_with('J')
+            self.assertIsNone(w.background_pending)
+
     def test_dropped_speech_says_why_in_the_output(self):
         w = self.w
         self.hear('I like pizza')

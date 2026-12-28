@@ -177,9 +177,18 @@ how much oxygen is left
 blackbox|What just happened
 what damaged my ship
 what just hit us
-action v_lights|Lights
+action v_lights_on|Lights
 turn on the lights
 turn the lights on
+lights on
+action v_lights_off|Lights off
+lights off
+action v_light_amplification_on|Night vision
+turn LAMP on
+enable night vision
+night vision on
+action v_light_amplification_off|Night vision off
+night vision off
 action v_deploy_landing_system|Landing gear down
 lower the landing gear
 deploy the gear
@@ -191,6 +200,9 @@ action v_open_all_doors|Doors open
 open all the doors
 action v_close_all_doors|Doors close
 close the doors
+close exterior doors
+close rear ramp
+close ramp
 action v_lock_all_doors|Lock
 lock all the doors
 action v_unlock_all_doors|Unlock
@@ -198,6 +210,7 @@ unlock the doors
 action v_flightready|Flight ready
 flight ready
 get us flight ready
+flight systems ready
 action v_weapon_countermeasure_decoy_launch|Flares
 launch flares
 drop a flare

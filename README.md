@@ -4,7 +4,7 @@ A personal, local-first desktop companion for Star Citizen on Windows. Formerly 
 that, SC Co-Pilot). Unofficial fan project, not affiliated with or endorsed by Cloud Imperium Games. Nexus's own code is MIT licensed ([`LICENSE`](LICENSE); the Star Citizen SDK parts keep CIG's terms).
 Third-party licences and the open items before a public release: [`docs/THIRD-PARTY-LICENCES.md`](docs/THIRD-PARTY-LICENCES.md).
 
-> **Status: preview 0.9.73, unsigned, not a stable release.** CI builds and tests the app on Windows. No live game,
+> **Status: preview 0.9.74, unsigned, not a stable release.** CI builds and tests the app on Windows. No live game,
 > local AI, audio or GPU hardware acceptance, independent security audit, or signed release is claimed.
 > See [Personal-only release review](docs/PERSONAL-RELEASE-REVIEW.md) and [Release gates](docs/RELEASE-GATES.md).
 
@@ -375,8 +375,10 @@ This is a single-user build. These earlier features are retired from the support
 - Peer sharing, LAN crew exchange, network listeners and remote reporting.
 - Unofficial game telemetry adapters and game endpoint probes (only CIG's official API is used, see above).
 - The old automatic `Game.log` watcher (replaced by the live reader under Reactions, which you can switch off).
-- Overlays inside the game (the one window over it is the optional death screen below), keystroke injection and macros. Game actions go only through the official action API, one
-  confirmed action at a time.
+- Overlays inside the game (the one window over it is the optional death screen below), key sequences and macros.
+
+Game actions use the official API with one optional exception. [Countermeasure keys](docs/USER-GUIDE.md#optional-countermeasure-keys)
+can send one Windows key press per clear voice request. Off at startup. No timed holds or automatic repeats.
 
 ## Privacy and security
 

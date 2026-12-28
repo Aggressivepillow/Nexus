@@ -138,6 +138,8 @@ class Window(QWidget):
         from .money_log import Keeper
         self.money=self.session_memory.money=Keeper(DATA/'money_log.json',kb=self.kb)   # wallet changes and what the player says about them; fed by reactions_qt
         self.self_test_worker=None;self.whisper_worker=None;self.whisper_cancel=None;self.knowledge_worker=None;self.knowledge_cancel=None
+        from .countermeasure_keys import Controls
+        self.counter_keys=Controls()
         self.action_bindings=load_bindings()
         self.live_timer=QTimer(self);self.live_timer.setInterval(1000);self.live_timer.timeout.connect(self.refresh_live_status)
         from .terrain_watch import TerrainWatch
@@ -441,6 +443,7 @@ class Window(QWidget):
         ol.addWidget(WrappedNote('Game actions (optional): also set Game Telemetry Actions to Yes in the game. Nexus sends one action per request (self-destruct, eject, emergency exit and jettison always ask you to confirm), and never on its own.'))
         button(ol,'List game actions the game allows',self.list_game_actions,False)
         button(ol,'Bind a voice phrase to a game action',self.bind_game_action,False)
+        button(ol,'Countermeasure keys (optional)',lambda:self.counter_keys.configure(self,DATA),False)
         button(ol,'Confirm pending game action',self.confirm_game_action,False)
         button(ol,'Cancel pending game action',self.cancel_game_action,False)
         ol.section('Briefings and demos')
@@ -2046,14 +2049,26 @@ class Window(QWidget):
 
     def chat_action(self,text,origin):
         """Plain-language action request ("turn on the lights") matched against the game's list. Proposal only."""
-        if not self.action_catalog:return None
+        if not self.action_catalog:
+            from .ship_commands import parse as ship_command
+            if ship_command(text) in ('flight ready','close exterior','lamp on','lamp off','lights on','lights off') and self.telemetry_passphrase and not self.action_worker:
+                # Retry a failed catalog read on an explicit request. Never replay the command.
+                self.actions_auto_tried=False
+                self.auto_list_actions()
+                if self.action_worker:return 'Refreshing the game action list. Nothing sent. Please repeat the command when ready.'
+            return None
         from .action_intent import match,choose_reply
         result=match(text,self.action_catalog)
         if result is None or result[0]=='none':return None
         denied=self.crew.denied('actions')
         if denied:return denied
         kind,detail=result
-        if kind=='say':return detail
+        if kind=='say':
+            from .ship_commands import parse as ship_command
+            if (command:=ship_command(text)) in ('decoy','noise','either') and detail.startswith('The game does not expose'):
+                from .keybinds import launch_hint
+                return detail+' '+launch_hint(DATA,command)
+            return detail
         if kind=='choose':return choose_reply(detail)
         from .ship_commands import HOLD_MS,maxed
         if not (system:=maxed(text)):return self.propose_chat_action(detail,origin)
@@ -2622,9 +2637,33 @@ class Window(QWidget):
                 text=text[6:]
                 if 'rejected the passphrase' in text:self.drop_rejected_passphrase()
             self.output.appendPlainText(text);self.crew.result(text)
+            for action,label in (('v_flightready','Flight ready'),('v_close_all_doors','Close all doors'),
+                                 ('v_lock_all_doors','Lock doors'),('v_unlock_all_doors','Unlock doors'),
+                                 ('v_lights_on','Lights on'),('v_lights_off','Lights off'),
+                                 ('v_light_amplification_on','Night vision on'),('v_light_amplification_off','Night vision off')):
+                head=f'Game action {action}: '
+                if text.startswith(head) and not self.closing:
+                    reason=text[len(head):]
+                    if reason!='Sent to the game.':self.action_notice(f'{label} failed. {reason}')
+                    else:
+                        state=self.live_state
+                        ship=state.snapshot()[1].get('ship_class')
+                        QTimer.singleShot(5000,self,lambda a=action:self.check_action_state(a,state,ship))
         self.action_worker.done.connect(finished)
         self.action_worker.finished.connect(self.action_worker_done)
         self.action_worker.start()
+
+    def action_notice(self,line):
+        self.output.appendPlainText(line)
+        self.voice_note=(line,time.monotonic())
+        self.voice_status.setText(line)
+        if self.can_speak_notice():self.speak(line)
+
+    def check_action_state(self,action,state,ship):
+        from .ship_commands import unconfirmed
+        if self.closing or state is not self.live_state or not ship or self.live_stop is None or self.live_stop.is_set():return
+        _,values,fresh=state.snapshot()
+        if fresh and values.get('ship_class')==ship and (line:=unconfirmed(action,values)):self.action_notice(line)
 
     def action_worker_done(self):
         worker,self.action_worker=self.action_worker,None
@@ -4476,9 +4515,16 @@ class Window(QWidget):
         auto=auto and not warnings;self.heard_unsure=bool(warnings)
         background=self.background_capture;origin=self.background_origin;self.background_capture=False;self.background_origin=None
         if background:
-            text=self.phrases.expand(text)      # the player's own phrase becomes the words it stands for, before every filter
             from .game_input_policy import background_allowed
             assisted=self.transcription_hints or self.transcription_rules or self.transcription_learning or self.transcription_adaptive
+            # Direct transcript only. No typed request, model pick, custom expansion or replay can press a key.
+            if self.counter_keys.keys:
+                reply=self.counter_keys.handle(self,text,origin,bool(warnings or assisted))
+                if reply is not None:
+                    self.followup_capture_question=None;self.background_pending=None
+                    self.voice_note=(reply,time.monotonic());self.voice_status.setText(reply);self.output.appendPlainText(reply)
+                    return
+            text=self.phrases.expand(text)
             from .voice_followup import question_allowed
             if origin=='followup' and self.copilot_saved is not None and self.listen_mode.currentData()=='always':
                 # Always listening: words after an answer are treated like any others, so a command isn't refused for not being a follow-up question.

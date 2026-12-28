@@ -118,7 +118,7 @@ What you can say or type:
 
 - **Ship status from live telemetry** (needs official telemetry connected): "status report", "how's my fuel", "how are my shields", "hull status", "where am I", "am I wanted", "how long until we arrive", "what's my objective", "what's my balance". These answers are read from the latest frame without the AI, so they are quick and never invented. Without telemetry Nexus says so.
 - **Questions about yourself**, on foot or seated: "am I hurt?", "what's my health?", "how hungry am I?", "how's my oxygen?", "can I take my helmet off?", "how do I fix my arm?". Health, oxygen, food and water come from live telemetry. Injuries per body part are not in the telemetry: they come from the game log (Settings > Reactions). They are spoken, shown on the figure in the live displays, and answered by body part and severity. Nexus only knows the ones reported since it started; a successful medical bed treatment in the log clears the treated parts, and dying clears them all. It cannot see what you carry. The AI is also told the last two ship warnings and tips shown on the Command deck (for two minutes), so you can ask about them. A spoken warning comes when health drops below half (Nexus's own limit). Not yet tried in the game.
-- **Questions about your ship right now**, typed or spoken: "is my landing gear up?", "are my doors locked?", "did I leave my lights on?", "are my shields up?", "is my power on?", "are my weapons ready?", "am I low on fuel?", "how fast am I going?", "how high am I?", "am I climbing?", "what mode am I in?", "am I decoupled?", "is cruise control on?", "is my quantum drive ready?", "how many flares do I have left?", "is there a missile?", "any warning lights on?", "what ship am I flying?". Said as a statement works too ("I can't tell if my lights are on or not"). "Current status" reads hull, shields and warning lights. "What happened to my ship?" is answered by the black box below. For "what does my power look like?" the game reports only which systems are on or off, never pips, and Nexus says so. "Deploy flare" and "deploy chaff" use the game's separate launch actions; a bare "deploy countermeasure" asks which, unless the game lists one plain countermeasure action, since the selected type is not reported. "Switch to scan mode" (or "switch to radar") uses the game's set-scan-mode action. "Shields off", "weapons on", "turn off the engines", "all systems off" use the game's set-power actions; "flight ready", "let's fire it up", "start her up" and "all systems on" use flight ready; "more power to shields", "less weapon power" and "reset power" (or "add a pip to shields") move the pips one step. Coolers, life support, radar and gravity have no switch Nexus can use. Not yet tried in the game. The answer starts with yes or no, needs no AI model, and also works while a longer answer is still being written.
+- **Questions about your ship right now**, typed or spoken: "is my landing gear up?", "are my doors locked?", "did I leave my lights on?", "are my shields up?", "is my power on?", "are my weapons ready?", "am I low on fuel?", "how fast am I going?", "how high am I?", "am I climbing?", "what mode am I in?", "am I decoupled?", "is cruise control on?", "is my quantum drive ready?", "how many flares do I have left?", "is there a missile?", "any warning lights on?", "what ship am I flying?". Said as a statement works too ("I can't tell if my lights are on or not"). "Current status" reads hull, shields and warning lights. "What happened to my ship?" is answered by the black box below. For "what does my power look like?" the game reports only which systems are on or off, never pips, and Nexus says so. "Deploy flare" and "deploy chaff" use the game's separate launch actions; a bare "deploy countermeasure" asks which if both launch actions are available and no generic launch is listed. If the game offers no launch action, Nexus points to your saved control or the in-game Keybindings page. Keyboard output requires separate opt-in below. "Switch to scan mode" (or "switch to radar") uses the game's set-scan-mode action. "Shields off", "weapons on", "turn off the engines", "all systems off" use the game's set-power actions; "flight ready", "let's fire it up", "start her up" and "all systems on" use flight ready; "more power to shields", "less weapon power" and "reset power" (or "add a pip to shields") move the pips one step. Coolers, life support, radar and gravity have no switch Nexus can use. Not yet tried in the game. The answer starts with yes or no, needs no AI model, and also works while a longer answer is still being written.
 - **Black box:** say "what just happened", "what happened to my ship", "what hit me", "was that a missile or a torpedo" or "check the black box". Nexus says "Checking your black box data now" and then what it recorded: how long ago, shields and hull lost, warning lights, systems that switched off and injuries. It keeps the last 10 minutes in memory only, from live telemetry and, when its switch is on, the live game log. A collision or a destroyed ship is stated as fact only when the log records it. With just the warning lights it says "most likely" (missile warning: missile or torpedo; hit warning alone: gunfire; a dead stop with neither: collision), and otherwise the cause is unknown. Neither source names a weapon or damage type, and neither can tell a missile from a torpedo. The log has named attackers' hits only in one session against computer pilots. Checked against saved logs and made-up telemetry, not yet in a live fight.
   - A question never sets off an action: "are my doors locked?" only tells you, "lock my doors" locks them. A short phrase such as "gear up" or "doors locked" could be either, so Nexus says how things are and asks ("Your landing gear is down. Do you want it up?"); "yes" does it. Full commands ("raise the landing gear", "lock my doors") and phrases you saved yourself still act at once.
   - Nexus says so when your ship does not report something. It cannot see missile or ammunition counts, who is targeting you, hangar doors or gimbals, and your ship reports all its doors as one state, not one by one. Tested with frames built in the official format, not yet in flight.
@@ -493,7 +493,7 @@ export, so action names come straight from your file and some may read as intern
 ## MFD layouts per ship
 
 Star Citizen's multi-function displays (MFDs) cannot be switched by Nexus. CIG's official action list for 5.0 has no
-MFD, screen or display actions (a published 5.0 PTU list has 191 actions, none for MFDs), and Nexus never presses keys
+MFD, screen or display actions (a published 5.0 PTU list has 191 actions, none for MFDs), and Nexus never presses MFD keys
 for you. The game's own MFD keybinds only cycle pages and move the cursor anyway. What Nexus does instead:
 
 - **Save a layout:** "save MFD layout left shields, right power and centre radar" saves it for the ship you are sitting
@@ -1092,6 +1092,37 @@ personality you chose. It stays quiet about small things in a fight and leaves a
 When you board a ship, Nexus welcomes you aboard and says one thing about it: what it is for, then a figure (speed, cargo, crew or
 shields) or a line quoted from the ship's description, including what it says about its looks. Everything comes from the saved
 ship records, so a ship without a record gets no remark. Each ship is spoken about once until you close Nexus.
+The greeting and specialty vary. Nexus uses short descriptions or recorded figures when available.
+
+**Countermeasure fire**, **fire countermeasure** and **deploy countermeasure** request the generic launch if the game offers it.
+Chaff and noise refer to the same defense. Flares and decoys refer to the other. Named requests require that exact launch.
+Choose decoy burst size in the game. A request for a specific count cannot set that control through Nexus.
+The 5.0 game checked here exposed no launch or selection action. The official interface cannot select or launch them on that build.
+
+### Optional countermeasure keys
+
+In **Operations → Game actions → Countermeasure keys (optional)** choose individual letters, digits or function keys matching your
+game bindings and check **Enable for this session**. Save remembers the key choices locally. Output starts off at every launch.
+To turn it off, clear the checkbox and save. Use only keys dedicated to these controls. Nexus cannot verify what a key does.
+Keep chat and menus closed. Read [RSI's terms](https://robertsspaceindustries.com/en/tos) before enabling. No publisher approval is implied.
+
+- In hands-free mode say **switch to chaff** or **select decoys**. This changes only Nexus's selection.
+  **Switch to countermeasures** returns to the current-selection key. No selection command sends input.
+- **Fire countermeasure**, **countermeasure fire** or **deploy countermeasure** uses the selected key.
+  **Release noise** and **deploy chaff** use the chaff key. **Deploy a decoy** and **fire flares** use the flare key.
+- One literal command sends one key press, with no automatic repeats or timed holds. An in-game binding might itself fire a burst.
+  Set the count in the game. No key is sent for **deploy 3 decoys**.
+- The foreground game and fresh vehicle telemetry are required. Confirmation set to Always, uncertain or assisted speech,
+  held modifiers and a pending game action block the keyboard path. Acknowledgment means Windows accepted input, not that a charge fired.
+
+**Lights on** and **lights off** directly request exterior lighting under the default confirmation setting.
+**Turn LAMP on**, **enable night vision** and **night vision on** request light amplification on supported vehicles.
+Use **night vision off** to disable it. **Are my lights on?** still asks for status. Uncertain speech cannot send an action.
+
+Say **flight ready** or **flight systems ready** to request Flight Ready. **Close exterior doors**, **close ramp** and **close rear ramp** all use the game's
+close-all command. The ship controls which doors and ramps respond. Other doors may also close.
+Nexus shows rejected requests and checks fresh readings five seconds after acceptance for engines or power still off
+or doors still open. It does not automatically repeat an action. A sent request cannot prove that a ramp moved.
 
 - Turn it off with Settings > Star Citizen > **Ship remarks**. It works with Reactions on or off.
 - Boarding is noticed from the game log (the "You have joined channel" message) or, with telemetry, from the pilot seat.

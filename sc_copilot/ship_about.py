@@ -33,6 +33,7 @@ FORMS=tuple((kind,re.compile(pattern)) for kind,pattern in (
     ('bed',r"(?:does|do) "+_X+r" have (?:a |any )?(?P<med>med(?:ical)? ?)?beds?"),
     ('bed',r"(?:is there|are there) (?:a |any )?(?P<med>med(?:ical)? ?)?beds? (?:on|in) "+_X),
     ('role',r"what is "+_X+r" (?:(?:used|good) )?for"),
+    ('rate',r"what is the rate of "+_X),
     ('role',r"what is the role of "+_X),
     ('role',r"what (?:role|kind of ship|type of ship) is "+_X),
 ))
@@ -138,6 +139,7 @@ def reply(kb,question):
     if choices:return 'Which one: '+', '.join(choices[:8])+'?'
     if not rows:return None
     name=str(rows[0].get('name'))[:100]
+    if kind=='rate':return f"Which rate for the {name} do you mean? Pitch, yaw or roll?"
     key={'crew':'crew','solo':'crew','size':'sizes','guns':'weaponry','parts':'ports','bed':'seating','role':'role'}[kind]
     row=having(rows,key)
     if kind=='guns':return (row is not None and guns_line(name,row)) or f'My records list no guns on the {name}.'

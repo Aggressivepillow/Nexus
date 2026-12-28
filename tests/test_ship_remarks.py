@@ -30,16 +30,26 @@ class RemarkTests(unittest.TestCase):
         self.assertIn('She does 202 metres a second in combat flight and 1,100 flat out.',found)
         self.assertIn('She has room for 72 SCU of cargo.',found)
         self.assertIn('She takes a crew of up to 4.',found)
-        self.assertIn('On her looks, the description says: Its long wings give the Corsair a lopsided silhouette.',found)
-        self.assertIn('The description says: Built for explorers who like to find trouble first.',found)
+        self.assertIn('Its long wings give the Corsair a lopsided silhouette.',found)
+        self.assertIn('Built for explorers who like to find trouble first.',found)
         self.assertNotIn('Nein',' '.join(found))
 
     def test_a_missing_fact_is_left_out(self):
         self.assertEqual(facts({'name':'X','cargo_capacity':0,'description':'Short.'}),[])
         self.assertEqual(remark({'name':'X'}),'')
         self.assertFalse(any('looks' in f for f in facts({'description':'A dependable hauler for long and lonely routes.'})))
-        self.assertEqual(remark({'name':'X','role':'Light Freight'},First()),'Welcome aboard the X. She has missed you. Her line of work: light freight.')
-        self.assertEqual(remark({'name':'X','role':'Racing'},warm=False),'Welcome aboard the X. Her line of work: racing.')
+        self.assertEqual(remark({'name':'X','role':'Light Freight'},First()),'Welcome aboard the X. She has missed you. Her area of expertise is light cargo runs.')
+        self.assertEqual(remark({'name':'X','role':'Racing'},warm=False),'Welcome aboard the X. Her area of expertise is racing.')
+
+    def test_specialties_and_variety(self):
+        row={'name':'Apollo Medivac','game_name':'RSI Apollo Medivac','role':'Medical','description':'A rescue ship for difficult conditions.'}
+        first=remark(row,First())
+        self.assertEqual(first,'Welcome aboard the RSI Apollo Medivac. She has missed you. Her area of expertise is medical rescue. A rescue ship for difficult conditions.')
+        second=remark(row,First(),previous=first)
+        self.assertNotIn('She has missed you.',second)
+        self.assertIn('She specializes in medical rescue.',second)
+        self.assertIn('light cargo runs and medium fighter combat',remark(dict(row,role='Light Freight / Medium Fighter')))
+        self.assertGreater(len({remark(row,random.Random(seed)) for seed in range(100)}),25)
 
     def test_markup_and_header_lines_are_not_read_out(self):
         row={'game_description':{'en_EN':'Manufacturer: Aegis\nFocus: Interceptor\n\nA sturdy patrol craft with a long and storied career.'}}
@@ -59,7 +69,7 @@ class BoardingTests(unittest.TestCase):
     def setUp(self):self.b=Boarding(random.Random(1))
     def test_said_once_after_a_moment(self):
         self.b.board(CORSAIR,100);self.assertEqual(self.b.due(100),'')
-        self.assertTrue(self.b.due(100+SETTLE).startswith('Welcome aboard the Drake Corsair. '));self.assertIn('Her line of work: expedition.',self.b.waiting[1])
+        self.assertTrue(self.b.due(100+SETTLE).startswith('Welcome aboard the Drake Corsair. '));self.assertIn('long-range exploration.',self.b.waiting[1])
         self.b.done();self.b.board(CORSAIR,500);self.assertEqual(self.b.due(500+SETTLE),'');self.assertTrue(self.b.covered)
     def test_a_fight_drops_it_and_a_later_boarding_says_it(self):
         self.b.board(CORSAIR,100);self.assertEqual(self.b.due(105,fighting=True),'')

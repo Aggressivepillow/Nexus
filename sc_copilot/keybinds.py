@@ -348,7 +348,7 @@ def game_dir(data_dir):
     return live
 
 
-def build(data_dir,ship='',record=None,live=None,manual=()):
+def build(data_dir,ship='',record=None,live=None,manual=(),*,only=()):
     """Read the chosen or newest keybind file (plus optional defaults) into a Sheet. Bad files become notes, never errors."""
     state=load_state(data_dir);live=live if live is not None else game_dir(data_dir)
     path=Path(state['file']) if state.get('file') and Path(state['file']).is_file() else next(iter(find_sources(live)),None)
@@ -363,6 +363,9 @@ def build(data_dir,ship='',record=None,live=None,manual=()):
     if state.get('defaults'):
         try:defaults,label_keys=_parsed(state['defaults'],parse_defaults)
         except (OSError,ValueError,ET.ParseError) as exc:notes.append(f'Defaults file not read: {exc if isinstance(exc,ValueError) else type(exc).__name__}.')
+    if only:
+        bindings={k:v for k,v in merge(defaults,rebinds).items() if k[1] in only}
+        return sheet(bindings,names=names)
     labels={}
     if label_keys and live:
         from .starstrings import target_ini
@@ -375,6 +378,18 @@ def build(data_dir,ship='',record=None,live=None,manual=()):
             if ckey:_CACHE[ckey]=resolved
         labels={k:resolved[v.casefold()] for k,v in label_keys.items() if v.casefold() in resolved}
     return sheet(merge(defaults,rebinds),ship,ship_roles(ship,record),labels,source,bool(defaults),manual,notes,names)
+
+
+def launch_hint(data_dir,kind):
+    """Read the local control profile for an exact launch binding. Never substitute a burst, toggle or panic action."""
+    from .ship_commands import ACTIONS
+    try:controls=build(data_dir,only=ACTIONS[kind])
+    except (OSError,ValueError):controls=None
+    if controls:
+        for _,items in controls.groups:
+            for _,inputs in items:
+                if inputs:return 'Your saved binding is '+inputs[0][:100]+'.'
+    return 'Check Countermeasures under Keybindings in the game.'
 
 
 def declared_ship(kb):

@@ -21,6 +21,15 @@ class PersonaLinesTests(unittest.TestCase):
         self.assertEqual(voice.wrap('Shields at 90 percent.'),'Shields at 90 percent.')
         self.assertEqual(voice.action_sent('v_power_toggle_shields'),'Toggling shield power.')
 
+    def test_locks_are_not_opening_or_closing_doors(self):
+        from sc_copilot.personality_packs import PACKS
+        for pack in PACKS:
+            voice=Voice('casual','',pack)
+            self.assertEqual(voice.action_sent('v_lock_all_doors'),'Locking all doors.')
+            self.assertEqual(voice.action_sent('v_unlock_all_doors'),'Unlocking all doors.')
+            self.assertEqual(voice.action_sent('v_close_all_doors'),'Closing all doors.')
+            self.assertEqual(voice.action_sent('v_lights_off'),'Turning off exterior lights.')
+
     def test_action_lines_never_claim_success(self):
         voice=Voice('casual','')
         line=voice.action_sent('v_power_toggle_shields')
