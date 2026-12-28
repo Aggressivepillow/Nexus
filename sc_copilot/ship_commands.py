@@ -13,9 +13,12 @@ LEAD=re.compile(r'^(?:(?:hey |ok |okay )?nexus[, ]+)?(?:(?:please|can you|could 
 VERB=r'(?:deploy|launch|fire|drop|pop|release|use|shoot)'
 ONE=r'(?: (?:a|an|the|my|some|more|another))?(?: (?:a|some))?'
 # "shaft" is what speech recognition made of "chaff" on the owner's PC.
-NAMES={'decoy':r'(?:flares?|decoys?)(?: countermeasures?)?','noise':r'(?:chaff?s?|chafe|shaff?|shaft|noise)(?: countermeasures?)?',
-       'either':r'counter ?measures?'}
+NAMES={'decoy':r'(?:flares?|decoys?)(?: countermeasures?)?','noise':r'(?:chaff?s?|chafe|shaff?|shaft|noises?)(?: countermeasures?)?',
+       'either':r'counter ?(?:measures?|measutre)'}
 LAUNCH=tuple((kind,re.compile(r'(?:'+VERB+ONE+' '+words+r'(?: (?:now|please))*[,.]? ?)+')) for kind,words in NAMES.items())
+# A request for a specific count must never fall through to a guessed launch or weapon trigger.
+COUNTED=re.compile(VERB+r' (?:\d{1,3}|one|two|three|four|five|six|seven|eight|nine|ten|a burst of(?: \d{1,3})?) '
+                   r'(?:decoys?|flares?|chaff|noises?|counter ?measures?)(?: now| please)?')
 SCAN=re.compile(r'(?:(?:switch|change|go|swap|set|put (?:me|us|the ship))(?: back)?(?: (?:to|into|in))? (?:the )?(?:radar(?: scan(?:ning)?)?(?: mode)?|scan(?:ning)?(?: mode)?)'
                 r'|(?:(?:enter|enable|activate|turn on) )?(?:the )?(?:radar )?(?:scan|scanning) mode)(?: (?:now|please))*')
 # Whole sentences only. Systems the player can name, by the word used in the game's action ids where there is one.
@@ -29,8 +32,18 @@ def _power(words,state):
     verb,after=(ON_VERB,r'(?:on|online|up)') if state=='on' else (OFF_VERB,r'(?:off|offline|down)')
     return re.compile(r'(?:'+verb+' '+THE+words+'|(?:(?:turn|switch|power|shut|bring) )?'+THE+words+' (?:back )?'+after+'|(?:turn|switch|power|shut|bring) '+after+' '+THE+words+r')(?: back(?: on| up)?)?(?: (?:now|please))*')
 POWER_RULES=tuple((name+' '+state,_power(words,state)) for name,words in SYSTEMS.items() for state in ('on','off'))
-FLIGHT=re.compile(r'(?:(?:get |make )?(?:(?:me|us|her|the ship) )?(?:flight ready|ready (?:to|for) (?:fly|flight))|(?:fire|start|boot|wake|spin|power) (?:it|her|this thing|the ship|the bird) up'
+FLIGHT=re.compile(r'(?:(?:get |make )?(?:(?:me|us|her|the ship) )?(?:flight(?:, |[- ]?)ready(?: mode)?|(?:flight|flt\.?) systems?,? ready|ready (?:to|for) (?:fly|flight))|(?:fire|start|boot|wake|spin|power) (?:it|her|this thing|the ship|the bird) up'
                   r'|(?:fire|start|boot|wake|spin) up (?:the )?(?:ship|bird)|wake (?:her|the ship) up|start (?:the )?ship|all systems (?:on|online|go)|(?:bring )?(?:everything|all systems) online)(?: (?:now|please|captain))*')
+# These ships expose one close-all action. Never use the toggle or a lock as a substitute.
+CLOSE=re.compile(r'(?:close|shut) (?:all )?(?:(?:the|my|our) )?(?:exterior|external|outside|terior) doors(?: (?:now|please))*')
+RAMP=re.compile(r'(?:close|shut) (?:(?:the|my|our) )?(?:(?:cargo|rear|back) )?ramp(?: (?:now|please))*')
+# Exterior lights and cockpit light amplification (LAMP) are different controls.
+LIGHTING=tuple((name+' '+state,re.compile(
+    r'(?:(?:turn|switch) '+state+' '+THE+words+'|'+verb+' '+THE+words+
+    r'|(?:(?:turn|switch) )?'+THE+words+' '+state+r')(?: (?:now|please))*'))
+    for name,words in (('lights',r'(?:(?:ship|exterior|external|outside) )?(?:lights|headlights)'),
+                       ('lamp',r'(?:lamp|l\.? ?a\.? ?m\.? ?p\.?|night[- ]?vision|light amplification)(?: mode)?'))
+    for state,verb in (('on',r'(?:enable|activate)'),('off',r'(?:disable|deactivate)')))
 STEP=r'(?:(?:put|send|divert|route|give|move|add) )?'
 PIP=r'(?:pips?|blocks?|ticks?|bars?)'          # the owner's words for the power management blocks
 # "max shields": one step of that system held, never repeated presses (owner decision 2026-12-27).
@@ -45,8 +58,10 @@ RESET=re.compile(r'(?:reset|balance|even out) (?:the |my )?(?:power(?: '+PIP+r')
 ACTIONS={'decoy':('v_weapon_countermeasure_decoy_launch','v_countermeasure_decoy_launch'),
          'noise':('v_weapon_countermeasure_noise_launch','v_countermeasure_noise_launch'),
          'either':('v_weapon_countermeasure_launch','v_weapon_launch_countermeasure'),
+         'lights on':('v_lights_on',),'lights off':('v_lights_off',),
+         'lamp on':('v_light_amplification_on',),'lamp off':('v_light_amplification_off',),
          'scan':('v_set_scan_mode',),   # "set", never "toggle": asking twice must not leave scan mode
-         'flight ready':('v_flightready','v_power_set_on'),'reset pips':('v_engineering_assignment_reset',),
+         'flight ready':('v_flightready',),'close exterior':('v_close_all_doors',),'reset pips':('v_engineering_assignment_reset',),
          'all on':('v_power_set_on',),'all off':('v_power_set_off',),
          **{f'{name} {state}':(f'v_power_set_{name}_{state}',) for name in ('shields','weapons','thrusters') for state in ('on','off')},
          **{f'{name} {way}':(f'v_engineering_assignment_{"engine" if name=="thrusters" else name}_{way}',) for name in ('shields','weapons','thrusters') for way in ('increase','decrease')}}
@@ -58,10 +73,16 @@ def parse(text):
     """What the whole sentence asks for (a key of ACTIONS, or a system with no switch), else None."""
     phrase=LEAD.sub('',normalized(text),count=1)
     if not phrase or len(phrase)>120:return None
+    if re.fullmatch(r'counter ?measures? fire(?: (?:now|please))*',phrase):return 'either'
+    if COUNTED.fullmatch(re.sub(r'(?<=\d)(?=[a-z])',' ',phrase)):return 'burst'
+    if re.fullmatch(r'(?:switch to|select) (?:decoys?|flares?|chaff|noise|counter ?measures?)',phrase):return 'select defense'
     for kind,pattern in LAUNCH:
         if pattern.fullmatch(phrase):return kind
     if SCAN.fullmatch(phrase):return 'scan'
     if FLIGHT.fullmatch(phrase):return 'flight ready'
+    if CLOSE.fullmatch(phrase) or RAMP.fullmatch(phrase):return 'close exterior'
+    for kind,pattern in LIGHTING:
+        if pattern.fullmatch(phrase):return kind
     if RESET.fullmatch(phrase):return 'reset pips'
     for way,pattern in (('increase',MORE),('decrease',LESS)):
         if found:=pattern.fullmatch(phrase):
@@ -70,6 +91,26 @@ def parse(text):
     for kind,pattern in POWER_RULES:
         if pattern.fullmatch(phrase):return kind
     return None
+
+
+def unconfirmed(action,values):
+    """A delayed observation only. The door field covers the ship as a whole, never one ramp."""
+    if action.startswith(('v_lights_','v_light_amplification_')):
+        from .ship_state import full
+        key,label=('night_vision','Night vision') if 'amplification' in action else ('vehicle_lights_enabled','Exterior lights')
+        value=full(values).get(key)
+        if type(value) is bool and value!=action.endswith('_on'):
+            return f"{label} still {'on' if value else 'off'} after the request."
+    if action in ('v_lock_all_doors','v_unlock_all_doors'):
+        lock=values.get('door_lock_state')
+        if action=='v_lock_all_doors' and lock=='DOOR_LOCK_STATE_UNLOCKED':return 'The ship still reports unlocked doors.'
+        if action=='v_unlock_all_doors' and lock=='DOOR_LOCK_STATE_LOCKED':return 'The ship still reports locked doors.'
+    if action=='v_flightready':
+        if values.get('power_powerplants') is False:return 'Flight ready was sent, but the power plant still reads off.'
+        if values.get('power_engines') is False:return 'Flight ready was sent, but the engines still read off.'
+    if action=='v_close_all_doors' and values.get('door_open_state')=='DOOR_OPEN_STATE_OPENED':
+        return 'Close all doors was sent, but the ship still reports open doors.'
+    return ''
 
 
 def maxed(text):
@@ -83,6 +124,16 @@ def pick(kind,allowed):
     by_name={a.name:a for a in allowed}
     for name in ACTIONS.get(kind,()):
         if name in by_name:return 'propose',by_name[name]
+    if kind=='select defense':return 'say','The game offers no selector here. Optional countermeasure keys have their own selection in Operations.'
+    if kind=='burst':return 'say',"I can't set a launch count. Use the game's decoy burst controls for flares. Nothing sent."
+    if kind in ('lamp on','lamp off'):
+        return 'say',"Night vision isn't available from this seat. Nothing sent."
+    if kind=='close exterior':return 'say',"The game isn't offering close all doors right now. Nothing sent."
+    if kind in ('decoy','noise','either'):
+        available=[c for c in ('decoy','noise') if any(n in by_name for n in ACTIONS[c])]
+        if kind!='either' or len(available)<2:
+            label={'decoy':'flares','noise':'chaff','either':'countermeasures'}[kind]
+            return 'say',f"The game does not expose a direct launch for {label}. Nothing sent."
     if kind=='either':
         return 'say',('Flare or chaff? The game doesn\'t tell me which one you have selected. Say "deploy flare" or "deploy chaff". Nothing sent.')
     system,_,way=kind.rpartition(' ')

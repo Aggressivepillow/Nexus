@@ -170,8 +170,9 @@ These are enforced by `scripts/source_security.py`, tests, or `docs/THREAT-MODEL
 - **No** `eval`/`exec`, `os.system`/`os.popen`, `pickle`/`marshal` loads, `yaml.unsafe_load`, raw
   `socket` APIs, or `grpc` channels/servers. Sole exception: `grpc.insecure_channel(TARGET)` in
   `sc_copilot/official_telemetry.py` with module constant `TARGET='127.0.0.1:2942'` (checked by `source_security.py`). No listeners, except the sign-in answer on `127.0.0.1` in `chatgpt_signin.py`, open only during a sign-in (also checked). No `subprocess(..., shell=True)`. No `verify=False`.
-- **No game input except official actions the player asks for.** The app never sends keystrokes, never reads game memory and
-  never injects overlays (`game_input_policy.py` is recognition only; the death screen is a separate window, not injection). The only path to the game is
+- **Player requests only.** Owner exception 2026-12-28 in countermeasure_keys.py only. Session opt-in, one explicitly
+  mapped key per direct clear voice command, foreground Star Citizen and fresh vehicle telemetry required. Never a sequence,
+  timed hold, automatic repeat or model choice. Never read game memory or inject overlays. The normal path is
   `game_actions.Gate` -> `official_telemetry.trigger`: at most one action per explicit user request (owner decision 2026-12-20: one sentence may name up to 3, `conversation.parts` / `Window.send_chain`, all or nothing, never a destructive id), only actions the game
   lists (combat/targeting/destructive ids allowed since 2026-12-19), client rate limits. Since 2026-12-26 (owner decision, switch `run_ai_picks`, on by default) an id the local model picked runs too,
   except irreversible ids, weapon fire (`game_actions.GUESS_ASKS`), uncertain speech, or with the switch off; a statement reaches the model only

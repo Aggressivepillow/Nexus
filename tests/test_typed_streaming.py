@@ -52,7 +52,7 @@ class PromptAndContextTests(unittest.TestCase):
         for performance,ctx in (('balanced',8192),('light',4096),('quality',12288)):
             provider=Recording(performance,'{"action": "v_lights"}')
             with self.subTest(performance=performance):
-                self.assertEqual(model_pick(provider,'turn on the lights',catalog).name,'v_lights')
+                self.assertEqual(model_pick(provider,'turn on the glow',catalog).name,'v_lights')
                 self.assertEqual(provider.seen[-1][1][:2],(ctx,40))
 
     def test_advisor_plan_is_short_but_same_context(self):

@@ -127,6 +127,17 @@ class Files(unittest.TestCase):
         self.maps=self.live/'USER'/'Client'/'0'/'Controls'/'Mappings';self.maps.mkdir(parents=True)
         kb._CACHE.clear()
 
+    def test_countermeasure_hint_never_guesses_another_control(self):
+        path=self.maps/'layout_defense.xml'
+        path.write_text('<ActionMaps><actionmap name="spaceship_defensive">'
+                        '<action name="v_weapon_countermeasure_noise_launch"><rebind input="kb1_x"/></action>'
+                        '<action name="v_weapon_countermeasure_decoy_launch_panic"><rebind input="kb1_y"/></action>'
+                        '</actionmap></ActionMaps>')
+        kb.set_option(self.data,'file',str(path))
+        self.assertIn('binding is X.',kb.launch_hint(self.data,'noise'))
+        self.assertIn('Keybindings',kb.launch_hint(self.data,'decoy'))
+        self.assertIn('Keybindings',kb.launch_hint(self.data,'either'))
+
     def test_finds_newest_source_case_insensitively(self):
         old=self.maps/'layout_old_exported.xml';old.write_bytes(EXPORT)
         new=self.maps/'layout_new_exported.XML';new.write_bytes(EXPORT.replace(b'kb1_r"',b'kb1_t"'))

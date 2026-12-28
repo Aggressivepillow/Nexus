@@ -80,7 +80,8 @@ class Voice:
         tokens=set(str(action).split('_'))
         from .action_speech import say
         line=say(action)+'.'
-        if not self.flavoured:return line
+        # Generic door and light jokes can imply the opposite state or movement during a lock command.
+        if not self.flavoured or tokens&{'door','doors','doorlocks'} or action.startswith(('v_lights_','v_light_amplification_')):return line
         from .personality_packs import pick
         quip=pick(next((q for words,q in ((self.pack.quips if self.pack else ()) or QUIPS) if words&tokens),''),self.actions)
         name=self.name()

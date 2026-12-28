@@ -5,7 +5,13 @@ Every release adds its own entry here (tests/test_everyday.py checks that the cu
 from .release import VERSION,version_tuple
 
 NOTES={
-    '0.9.74':('Nexus recognizes more ship and place names in questions about cargo, equipment, flight rates and nearby services.',
+    '0.9.74':('Operations has optional countermeasure keys. Map your own keys and enable each session for one press per direct voice request.',
+              'Boarding welcomes vary by ship and specialty. The Apollo Medivac specializes in medical rescue.',
+              'Say "flight systems ready" for Flight Ready. "Close ramp", "close rear ramp" and "close exterior doors" all request closing every door.',
+              'Say "lights on" for exterior lights or "night vision on" for LAMP on supported vehicles.',
+              'Door lock and unlock requests now get a direct response without a door joke.',
+              'When the game omits countermeasure actions, Nexus can point you to the saved launch binding.',
+              'Nexus recognizes more ship and place names in questions about cargo, equipment, flight rates and nearby services.',
               'Ask about the MPUV Tractor by its old name. Ambiguous ship prices prompt a choice of variants.'),
     '0.9.73':('Background downloads now save Comm-Link articles in small batches even after the archive grows past 64 MiB.',
               'Diagnostics shows what is running, how many articles are saved and when more work is due. Each source has its own schedule.'),

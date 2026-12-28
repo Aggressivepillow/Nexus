@@ -356,4 +356,4 @@ Version 0.9.0 (PRs 35-64): About / self-test report shows 0.9.0; run the guided 
 0.9.71: with Gemini hearing on, pull the network cable and hold Talk; Nexus should still hear you.
 0.9.72: With spoken replies on, ask a question, then disable the thinking sound in Settings > Voice, click Save settings and try again after restarting.
 0.9.73: Check that automatic Comm-Link downloads continue past 64 MiB and the saved article count increases across batches.
-0.9.74: Ask about MPUV Tractor cargo, the cost of the Aurora, and the nearest hospital to an outpost by voice and keyboard.
+0.9.74: Ask about MPUV Tractor cargo, the cost of the Aurora, and nearby services. Check the boarding greeting, Flight Ready and exterior doors while safely parked. Try lights on and LAMP separately.

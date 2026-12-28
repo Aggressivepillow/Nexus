@@ -200,7 +200,7 @@ class WindowTests(unittest.TestCase):
             self.press();close.assert_not_called();self.assertEqual(self.u.go.text(),'Install now');self.u.press();close.assert_called_once();self.assertEqual(self.u.chosen,OFFER)
 
     def test_the_installer_starts_only_after_a_click_and_after_closing(self):
-        with patch.object(su,'start',return_value='') as start:
+        with patch('sc_copilot.awareness.process_status',return_value='not observed'),patch.object(su,'start',return_value='') as start:
             self.u.install();start.assert_not_called();self.find()
             with patch.object(self.w,'close') as close:self.press();close.assert_called_once();start.assert_not_called()
             self.u.install();start.assert_called_once_with(self.data,OFFER,Path('C:/Nexus'))

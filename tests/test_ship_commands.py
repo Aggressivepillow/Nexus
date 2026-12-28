@@ -45,7 +45,37 @@ class ShipCommandsTest(unittest.TestCase):
         self.assertEqual(wake_command('deploy flare',catalog=GAME),'instruction')
         self.assertIsNone(wake_command('deploy flare',('low confidence',),catalog=GAME))
 
+    def test_countermeasure_names_and_counts(self):
+        game=catalog(DECOY,NOISE,'v_attack1','v_weapon_countermeasure_launch')
+        for verb in ('release','deploy','fire'):
+            for words,target in [('decoy',DECOY),('decoys',DECOY),('flare',DECOY),('flares',DECOY),
+                                 ('chaff',NOISE),('noise',NOISE),('noises',NOISE)]:
+                phrase=verb+' '+words
+                self.assertEqual(self.sent(phrase,game),target)
+                self.assertEqual(wake_command(phrase,catalog=game),'instruction')
+                self.assertEqual(match(phrase,catalog('v_attack1','v_weapon_countermeasure_launch'))[0],'say')
+        for phrase in ('deploy 3 flares','deploy 3decoys','release two decoys','fire 4 countermeasures','deploy two noise'):
+            kind,reply=match(phrase,game)
+            self.assertEqual(kind,'say')
+            self.assertIn('Nothing sent',reply)
+
+    def test_selected_and_named_countermeasures(self):
+        generic='v_weapon_countermeasure_launch'
+        all_types=catalog(generic,NOISE,DECOY,'v_attack1')
+        for phrase in ('countermeasure fire','fire countermeasure','deploy countermeasure','deploy countermeasutre'):
+            self.assertEqual(self.sent(phrase,all_types),generic)
+            self.assertIsNone(wake_command(phrase,['uncertain'],catalog=all_types))
+            self.assertEqual(match(phrase,catalog('v_attack1','v_weapon_cycle_fwd'))[0],'say')
+        for phrase,target in [('release noise',NOISE),('release chaff',NOISE),('release flare',DECOY),('deploy decoy',DECOY)]:
+            self.assertEqual(self.sent(phrase,all_types),target)
+            self.assertEqual(match(phrase,catalog(generic))[0],'say')
+
     def test_unnamed_countermeasure(self):
+        for phrase in ('release noise','release chaff','release countermeasure','release flare'):
+            kind,reply=match(phrase,catalog('v_lights','v_weapon_countermeasure_decoy_burst_increase'))
+            self.assertEqual(kind,'say')
+            self.assertIn('Nothing sent',reply)
+            self.assertNotIn('Flare or chaff?',reply)
         kind,reply=match('deploy countermeasure',GAME)
         self.assertEqual(kind,'say');self.assertIn('Flare or chaff?',reply);self.assertIn('Nothing sent',reply)
         self.assertEqual(self.sent('deploy countermeasures',catalog('v_weapon_countermeasure_launch',DECOY)),'v_weapon_countermeasure_launch')
@@ -91,6 +121,38 @@ class ShipCommandsTest(unittest.TestCase):
                           ('less weapon power','v_engineering_assignment_weapons_decrease'),('reset power','v_engineering_assignment_reset'),('add a pip to shields','v_engineering_assignment_shields_increase'),
                           ('more pips in engines','v_engineering_assignment_engine_increase'),('remove a pip from weapons','v_engineering_assignment_weapons_decrease')):
             with self.subTest(text):self.assertEqual(self.sent(text,game),name,text);self.assertEqual(wake_command(text,catalog=game),'instruction',text)
+
+    def test_flight_door_limits(self):
+        from sc_copilot.ship_commands import unconfirmed
+        game=catalog('v_toggle_all_doors','v_power_set_on','v_lock_all_doors')
+        for phrase in ('flight ready','close exterior doors','close the ramp'):
+            self.assertEqual(match(phrase,game)[0],'say')
+        for phrase in ('flight systems ready','close exterior doors','close ramp','close rear ramp'):
+            self.assertIsNone(wake_command(phrase,['uncertain'],catalog=game))
+        for phrase in ('are flight systems ready','do not close exterior doors','is the ship flight ready','close interior doors'):
+            self.assertIsNone(parse(phrase))
+        self.assertIn('engines',unconfirmed('v_flightready',{'power_engines':False}))
+        self.assertIn('open doors',unconfirmed('v_close_all_doors',{'door_open_state':'DOOR_OPEN_STATE_OPENED'}))
+        self.assertFalse(unconfirmed('v_flightready',{}))
+        self.assertIn('unlocked',unconfirmed('v_lock_all_doors',{'door_lock_state':'DOOR_LOCK_STATE_UNLOCKED'}))
+        self.assertIn('locked',unconfirmed('v_unlock_all_doors',{'door_lock_state':'DOOR_LOCK_STATE_LOCKED'}))
+        self.assertFalse(unconfirmed('v_lock_all_doors',{'door_open_state':'DOOR_OPEN_STATE_OPENED'}))
+
+    def test_lamp_and_lights_are_separate(self):
+        from sc_copilot.ship_commands import unconfirmed
+        from sc_copilot.game_actions import needs_confirmation
+        game=catalog('v_lights_on','v_lights_off','v_lights','v_light_amplification_on','v_light_amplification_off','v_light_amplification_toggle')
+        for phrase,name in [('Turn LAMP on','v_light_amplification_on'),('enable night vision','v_light_amplification_on'),
+                            ('L.A.M.P. off','v_light_amplification_off'),('night vision on','v_light_amplification_on'),
+                            ('lights on','v_lights_on'),('ship lights off','v_lights_off'),('switch on the headlights','v_lights_on')]:
+            self.assertEqual(self.sent(phrase,game),name)
+            self.assertFalse(needs_confirmation(name,'risky','voice'))
+            self.assertIsNone(wake_command(phrase,['uncertain'],catalog=game))
+        for q in ('Are the lights on?','Is night vision on?','Is LAMP on?','Lights on?','do not enable night vision'):
+            self.assertIsNone(match(q,game),q)
+        self.assertEqual(match('night vision on',catalog('v_lights_on','v_light_amplification_toggle'))[0],'say')
+        self.assertIn('still off',unconfirmed('v_light_amplification_on',{'ship_state':{'night_vision':False}}))
+        self.assertFalse(unconfirmed('v_lights_off',{'vehicle_lights_enabled':False}))
 
     def test_what_has_no_switch_is_said(self):
         for text in ('turn off the coolers','life support off','radar on','turn off the gravity'):

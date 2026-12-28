@@ -93,7 +93,7 @@ SUBJECTS=(('hangar',r"hangar(?: bay)?(?: doors?)?"),
           ('ifcs_coupled',r"coupled mode|coupling"),('decoupled',r"decoupled(?: mode)?"),('ifcs_esp',r"esp|aim assist"),('ifcs_gravity_compensation',r"gravity comp(?:ensation)?"),
           ('ifcs_g_safe',r"g[- ]?safe(?:ty)?"),('ifcs_cruise_mode',r"cruise(?: control| mode)?"),('ifcs_speed_limiter',r"speed limiter|limiter"),
           ('ifcs_proximity_assist',r"proximity assist"),('ifcs_stability',r"stability assist"),
-          ('night_vision',r"night vision|light amplification"),('proximity',r"proximity (?:warning|alert|light|alarm)"),('missile',r"missile (?:warning|alert|light|alarm)"),
+          ('night_vision',r"night vision|light amplification|lamp"),('proximity',r"proximity (?:warning|alert|light|alarm)"),('missile',r"missile (?:warning|alert|light|alarm)"),
           ('speed',r"(?:current |air ?)?(?:speed|velocity)"),('altitude',r"(?:current )?(?:radar )?(?:altitude|height)"),('heading',r"(?:current |compass )?heading|bearing"),
           ('climb',r"(?:vertical speed|(?:rate of |climb |descent )(?:climb|descent|rate))"),('boost',r"boost(?: fuel| reserves?| tank)?|afterburner(?: fuel)?"),
           ('g_force',r"g[- ]?(?:forces?|load|meter)|gs"),('mode',r"(?:flight|master) mode"),
@@ -212,8 +212,7 @@ def asks(text):
 # What a "yes" runs after a short phrase. Full commands, so they go through the ordinary action path and its limits.
 OFFERS={('gear','up'):('raise the landing gear','Do you want it up?'),('gear','down'):('lower the landing gear','Do you want it down?'),
         ('doors','locked'):('lock the doors','Do you want them locked?'),('doors','unlocked'):('unlock the doors','Do you want them unlocked?'),
-        ('doors','open'):('open the doors','Do you want them open?'),('doors','closed'):('close the doors','Do you want them closed?'),
-        ('lights','on'):('turn on the lights','Do you want them on?'),('lights','off'):('turn off the lights','Do you want them off?')}
+        ('doors','open'):('open the doors','Do you want them open?'),('doors','closed'):('close the doors','Do you want them closed?')}
 
 
 def short_phrase(text):
@@ -224,7 +223,7 @@ def short_phrase(text):
     phrase,_=folded(text)
     if any(c in phrase for c in '/;|'):return None
     for topic,form,pattern in RULES:
-        found=pattern.fullmatch(phrase) if form=='fragment' and topic in ('gear','doors','lights') else None
+        found=pattern.fullmatch(phrase) if form=='fragment' and topic in ('gear','doors') else None
         if found and (topic,_word(found)) in OFFERS:return {'topic':topic,'word':_word(found)}
     return None
 
