@@ -1184,8 +1184,10 @@ class Window(QWidget):
         detail_offset=self.sync_number('detail_offset/'+target)
         detail_probe=self.knowledge_sync_settings.value('detail_probe/'+target,'no')=='yes'
         saved_for=str(self.knowledge_sync_settings.value('success_scope/'+target,'') or '')[:80]
-        self.diagnostics.appendPlainText(f'Automatic knowledge sync: acquiring {target} ({cursor+1}/{len(TARGETS)}, sync cycle {round(100*cursor/len(TARGETS))}% complete). Existing data remains available after validation.')
-        if self.knowledge_worker is None:self.show_knowledge_progress(100*cursor/len(TARGETS),f'Automatic knowledge sync, checking {target}')
+        self.diagnostics.appendPlainText(f'Automatic knowledge sync: checking {target}. Each source has its own schedule.')
+        self.knowledge_progress.setRange(0,0)
+        self.knowledge_progress.setFormat(f'Checking {target}')
+        self.knowledge_progress.show()
         def work():
             def perform():
                 report,result_cursor[0]=step(self.kb,target,market_cursor,detail_offset=detail_offset,detail_probe=detail_probe,version_observed=lambda version:observed.__setitem__(0,version),saved_for=saved_for)
@@ -1214,10 +1216,18 @@ class Window(QWidget):
                 offset,probe=detail_recovery(detail_offset,detail_probe,report.startswith('Operation failed:'))
                 self.knowledge_sync_settings.setValue('detail_offset/'+target,offset)
                 self.knowledge_sync_settings.setValue('detail_probe/'+target,'yes' if probe else 'no')
-            self.knowledge_sync_settings.setValue('due/'+target,int(time.time())+outcome_delay(target,report))
+                if target=='comm_links_details' and kind=='completed batch' and 'More indexed details pending.' in report:
+                    # Keep passing a rejected ID until the remaining list wraps around to it.
+                    self.knowledge_sync_settings.setValue('detail_offset/'+target,detail_offset)
+                if kind=='failed':
+                    self.diagnostics.appendPlainText('The batch was not confirmed. The next attempt checks one article at a time.')
+            delay=outcome_delay(target,report)
+            self.knowledge_sync_settings.setValue('due/'+target,now+delay)
             self.knowledge_sync_settings.setValue('due',int(time.time())+60)
             self.knowledge_sync_settings.sync()
             self.diagnostics.appendPlainText(f'Automatic sync target {target}:\n'+report[:4000])
+            if kind in ('failed','deferred','no index','partial batch') or 'More indexed details pending.' in report:
+                self.diagnostics.appendPlainText(f'{target}: next attempt in {(delay+59)//60} minutes when idle.')
             self.hide_knowledge_progress()
             self.show_knowledge_tracker()
         worker=Worker(work)
@@ -1241,6 +1251,7 @@ class Window(QWidget):
         self.knowledge_progress.setFormat(caption.replace('%','%%')+': total %p% complete');self.knowledge_progress.show()
     def hide_knowledge_progress(self):
         self.knowledge_progress.hide()
+        self.knowledge_progress.setRange(0,100)
     def show_knowledge_tracker(self,*_):
         """The percent downloaded at the top of the Knowledge tab; counted only while that tab is open."""
         if self.closing or self.tabs.currentWidget() is not self.knowledge_page:return

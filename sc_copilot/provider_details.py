@@ -21,6 +21,8 @@ BASE = 'https://api.star-citizen.wiki/api/'
 MAX_DETAIL = 4 * 1024 * 1024
 MAX_BATCH = 20
 MAX_INDEX_ROWS = 50_000
+# A streaming scan of local articles is independent of the 64 MiB transfer limit.
+MAX_ARCHIVE_BYTES = 512 * 1024 * 1024
 
 
 def check_version(version):
@@ -181,11 +183,12 @@ def detail_coverage(kb, category, version='', *, db=None, offset=0):
     index = category.removesuffix('_details') + '_index'
     def identities(db, cat):
         found = set();confirmed=set();scanned=0
+        scan_limit=MAX_ARCHIVE_BYTES if cat=='comm_links_details' else LIMIT
         for n, (body,stored_version) in enumerate(db.execute('SELECT body,version FROM records WHERE category=?', (cat,)), 1):
             if n > MAX_INDEX_ROWS:
                 raise ValueError('Coverage scan exceeds record limit.')
             scanned+=len(body.encode('utf-8'))
-            if scanned>LIMIT:raise ValueError('Coverage scan exceeds byte limit.')
+            if scanned>scan_limit:raise ValueError('Coverage scan exceeds byte limit.')
             row = strict_small_json(body,max_depth=64)
             if not isinstance(row,dict):raise ValueError('Invalid indexed row.')
             if versioned and row.get('requested_version') != version:

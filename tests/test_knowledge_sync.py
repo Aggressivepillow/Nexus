@@ -40,18 +40,18 @@ class KnowledgeSyncTests(unittest.TestCase):
         from sc_copilot.knowledge_sync import detail_update
         with tempfile.TemporaryDirectory() as folder:
             kb=Knowledge(Path(folder)/'kb.sqlite')
-            with patch('sc_copilot.knowledge_sync.detail_coverage',return_value={'next_ids':['42','43','44']}),patch('sc_copilot.knowledge_sync.export_details') as export:
+            with patch('sc_copilot.knowledge_sync.detail_coverage',return_value={'next_ids':['42','43','44']}),patch('sc_copilot.knowledge_sync.update_articles',return_value=('saved',{})) as export:
                 detail_update(kb,'comm_links_details','',offset=1,probe=True)
-                self.assertEqual(export.call_args.args[2],['42'])
+                self.assertEqual(export.call_args.args[1],['42'])
                 detail_update(kb,'comm_links_details','')
-                self.assertEqual(export.call_args.args[2],['42','43','44'])
+                self.assertEqual(export.call_args.args[1],['42','43','44'])
 
     def test_saved_data_is_not_downloaded_again(self):
         from unittest.mock import patch
         from sc_copilot.knowledge_sync import detail_update,step,outcome_kind
         with tempfile.TemporaryDirectory() as folder:
             kb=Knowledge(Path(folder)/'kb.sqlite')
-            with patch('sc_copilot.knowledge_sync.detail_coverage',return_value={'indexed':3,'missing':0,'next_ids':[]}),patch('sc_copilot.knowledge_sync.export_details') as export:
+            with patch('sc_copilot.knowledge_sync.detail_coverage',return_value={'indexed':3,'missing':0,'next_ids':[]}),patch('sc_copilot.knowledge_sync.update_articles',return_value=('saved',{})) as export:
                 self.assertIn('already saved',detail_update(kb,'comm_links_details',''));export.assert_not_called()
             with patch('sc_copilot.knowledge_sync.discover_default_version',return_value='v1'),patch('sc_copilot.knowledge_sync.run',return_value='fresh') as fetch:
                 report,_=step(kb,'ships',saved_for='v1');fetch.assert_not_called()
@@ -68,9 +68,9 @@ class KnowledgeSyncTests(unittest.TestCase):
                 for ident,age in (('1',40),('2',5),('3',60)):
                     db.executemany("INSERT INTO records(category,name,body,source,version) VALUES (?,?,?,'test','Unknown')",
                         [('comm_links_index','i'+ident,json.dumps({'id':ident})),('comm_links_details','d'+ident,json.dumps({'id':ident,'retrieved_at':now-age*86400}))])
-            with patch('sc_copilot.knowledge_sync.detail_coverage',return_value={'indexed':3,'covered':3,'missing':0,'next_ids':[]}),patch('sc_copilot.knowledge_sync.export_details') as export,patch('sc_copilot.knowledge_sync.apply_internal',return_value='ok'):
+            with patch('sc_copilot.knowledge_sync.detail_coverage',return_value={'indexed':3,'covered':3,'missing':0,'next_ids':[]}),patch('sc_copilot.knowledge_sync.update_articles',return_value=('saved',{})) as export:
                 detail_update(kb,'comm_links_details','')
-            self.assertEqual(export.call_args.args[2],['3','1'])
+            self.assertEqual(export.call_args.args[1],['3','1'])
 
     def test_independent_deadlines_and_fairness(self):
         from sc_copilot.knowledge_sync import next_target,cadence,outcome_delay

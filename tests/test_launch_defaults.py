@@ -94,6 +94,8 @@ class WindowDefaultTests(unittest.TestCase):
             self.assertTrue(w.knowledge_worker.wait(5000))
             for _ in range(20): self.app.processEvents()
         self.assertEqual(calls, ['ships']); self.assertIsNone(w.knowledge_worker)
+        self.assertNotIn('sync cycle', w.diagnostics.toPlainText())
+        self.assertEqual(w.knowledge_progress.maximum(), 100)
         self.assertEqual(w.knowledge_sync_settings.value('provider_version'), '4.10.3-LIVE.1')
         self.assertIn('no changes', w.knowledge_sync_settings.value('result/ships'))
         w.wake_armed = False; w.conversation_deadline = 0

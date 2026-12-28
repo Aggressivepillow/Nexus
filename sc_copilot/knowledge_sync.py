@@ -11,6 +11,7 @@ from .automatic_refresh import run, integrity_gate
 from .delta import apply_delta, LIMIT, APPLY_LOCK
 from .index_refresh import export_index, merge_index, INDEXES
 from .provider_details import DETAILS, detail_coverage, export_details
+from .comm_link_sync import update as update_articles
 
 TARGETS=('ships','locations','missions','lifeforms')+tuple('group:'+g for g in ITEM_GROUPS)+(
     'commodities_index','galactapedia_index','comm_links_index',
@@ -112,6 +113,9 @@ def detail_update(kb,target,version,*,offset=0,probe=False):
         ids=(old[start:]+old[:start])[:1 if probe else 8]
     if not ids:      # saved details are not fetched again; a new game version brings a new index to fill
         return 'All indexed details are already saved; nothing to download.' if coverage.get('indexed') else 'No indexed details available; index coverage incomplete.'
+    if target=='comm_links_details':
+        report,after=update_articles(kb,ids)
+        return detail_report(report,coverage,after)
     selected={(i,version if versioned else '') for i in ids}
     def gate(old,rows):
         before={identity(r):r for r in old};after={identity(r):r for r in rows}
@@ -123,10 +127,12 @@ def detail_update(kb,target,version,*,offset=0,probe=False):
         path=Path(folder)/'detail.json'
         export_details(kb,target,ids,version,path)
         report=apply_internal(kb,target,path,gate)
-    after=detail_coverage(kb,target,version)
+    return detail_report(report,coverage,detail_coverage(kb,target,version))
+
+def detail_report(report,coverage,after):
     if 'missing' in after:
         report+=f" Indexed details: {after['covered']}/{after['indexed']}, {after['missing']} missing."
-        if after['missing'] and after['missing']<coverage['missing'] and not probe:
+        if after['missing'] and after['missing']<coverage['missing']:
             report+=' More indexed details pending.'
     return report
 
