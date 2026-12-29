@@ -98,8 +98,7 @@ class CopilotWakePathTests(unittest.TestCase):
 
     def test_direct_countermeasure_is_consumed_only_once(self):
         w=self.w
-        self.assertFalse(w.counter_keys.keys)
-        w.counter_keys.keys={'noise':'J'}
+        self.assertEqual(w.counter_keys.keys,{'decoy':'H','noise':'J'})
         w.action_confirm.setCurrentIndex(w.action_confirm.findData('risky'))
         with patch.object(w,'live_stop',MagicMock()) as stop,patch.object(w.live_state,'snapshot',return_value=('Receiving frames',{'ship_class':'Example'},True)),patch('sc_copilot.countermeasure_keys.send',return_value='') as tap:
             stop.is_set.return_value=False
