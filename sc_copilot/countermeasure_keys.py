@@ -84,9 +84,27 @@ def send(key):
     return tap(user,kernel,KEYS[key])
 
 
+def preferences(data):
+    try:saved=safe_store.read(Path(data)/FILE,limit=2048)
+    except OSError:return {},False
+    enabled=saved.pop('enable_at_startup',False)
+    if not valid(saved):return {},False
+    return saved,enabled is True
+
+
+def save_preferences(data,mapping,remember):
+    if not valid(mapping) and (mapping!={} or remember):raise ValueError('Invalid countermeasure mapping')
+    saved=dict(mapping)
+    if remember is True:saved['enable_at_startup']=True
+    safe_store.write(Path(data)/FILE,json.dumps(saved),limit=2048)
+
+
 class Controls:
-    def __init__(self):
+    def __init__(self,data=None):
         self.keys={};self.selected='either';self.gate=Gate()
+        if data is not None:
+            saved,enabled=preferences(data)
+            if enabled:self.keys=saved
 
     def handle(self,owner,text,origin,uncertain):
         if not self.keys or not (parsed:=request(text)):return None
@@ -115,9 +133,7 @@ class Controls:
 
     def configure(self,owner,data):
         from PySide6.QtWidgets import QCheckBox,QComboBox,QDialog,QDialogButtonBox,QFormLayout,QLabel,QMessageBox
-        path=Path(data)/FILE
-        try:saved=safe_store.read(path,limit=2048)
-        except OSError:saved={}
+        saved,enabled=preferences(data)
         box=QDialog(owner);box.setWindowTitle('Countermeasure keys')
         form=QFormLayout(box);note=QLabel('Choose your in-game countermeasure keys only. One press per clear voice request. '
               'Requires fresh ship telemetry and Star Citizen in front. Close chat and menus first. '
@@ -130,7 +146,11 @@ class Controls:
             for key in KEYS:field.addItem(key,key)
             if valid(saved):field.setCurrentIndex(max(0,field.findData(saved.get(kind,''))))
             fields[kind]=field;form.addRow(label,field)
-        enable=QCheckBox('Enable for this session');enable.setChecked(bool(self.keys));form.addRow(enable)
+        enable=QCheckBox('Enable countermeasure keys');enable.setChecked(bool(self.keys));form.addRow(enable)
+        remember=QCheckBox('Keep enabled when Nexus starts');form.addRow(remember)
+        remember.setEnabled(enable.isChecked());remember.setChecked(enabled and enable.isChecked())
+        enable.toggled.connect(remember.setEnabled)
+        enable.toggled.connect(lambda on:None if on else remember.setChecked(False))
         buttons=QDialogButtonBox(QDialogButtonBox.StandardButton.Save|QDialogButtonBox.StandardButton.Cancel)
         buttons.accepted.connect(box.accept);buttons.rejected.connect(box.reject);form.addRow(buttons)
         if not box.exec():return
@@ -138,8 +158,10 @@ class Controls:
         mapping={k:f.currentData() for k,f in fields.items() if f.currentData()}
         if (mapping or enable.isChecked()) and not valid(mapping):
             QMessageBox.warning(owner,'Keyboard off','Choose at least one key and use a different key for each control.');return
-        try:safe_store.write(path,json.dumps(mapping),limit=2048)
+        persist=enable.isChecked() and remember.isChecked()
+        try:save_preferences(data,mapping,persist)
         except OSError:
-            QMessageBox.warning(owner,'Keyboard off','The key choices could not be saved.');return
+            QMessageBox.warning(owner,'Save failed','Off for this session. Previous settings still apply on restart.');return
         if enable.isChecked():self.keys=mapping
-        owner.output.appendPlainText('Countermeasure keys enabled for this session.' if self.keys else 'Countermeasure keys off.')
+        message='Countermeasure keys enabled for this session.' if self.keys else 'Countermeasure keys off.'
+        owner.output.appendPlainText('Countermeasure keys enabled now and at startup.' if persist else message)

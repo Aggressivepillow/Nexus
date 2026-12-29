@@ -1102,7 +1102,8 @@ The 5.0 game checked here exposed no launch or selection action. The official in
 ### Optional countermeasure keys
 
 In **Operations → Game actions → Countermeasure keys (optional)** choose individual letters, digits or function keys matching your
-game bindings and check **Enable for this session**. Save remembers the key choices locally. Output starts off at every launch.
+game bindings and check **Enable countermeasure keys**. Save remembers the key choices locally.
+Check **Keep enabled when Nexus starts** to persist permission too. Otherwise output resets to off at startup.
 To turn it off, clear the checkbox and save. Use only keys dedicated to these controls. Nexus cannot verify what a key does.
 Keep chat and menus closed. Read [RSI's terms](https://robertsspaceindustries.com/en/tos) before enabling. No publisher approval is implied.
 

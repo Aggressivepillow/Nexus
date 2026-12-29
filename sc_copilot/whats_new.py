@@ -5,6 +5,7 @@ Every release adds its own entry here (tests/test_everyday.py checks that the cu
 from .release import VERSION,version_tuple
 
 NOTES={
+    '0.9.75':('Countermeasure keys can stay enabled across restarts. Choose Keep enabled when Nexus starts in Operations > Game actions.',),
     '0.9.74':('Operations has optional countermeasure keys. Map your own keys and enable each session for one press per direct voice request.',
               'Boarding welcomes vary by ship and specialty. The Apollo Medivac specializes in medical rescue.',
               'Say "flight systems ready" for Flight Ready. "Close ramp", "close rear ramp" and "close exterior doors" all request closing every door.',

@@ -170,7 +170,7 @@ These are enforced by `scripts/source_security.py`, tests, or `docs/THREAT-MODEL
 - **No** `eval`/`exec`, `os.system`/`os.popen`, `pickle`/`marshal` loads, `yaml.unsafe_load`, raw
   `socket` APIs, or `grpc` channels/servers. Sole exception: `grpc.insecure_channel(TARGET)` in
   `sc_copilot/official_telemetry.py` with module constant `TARGET='127.0.0.1:2942'` (checked by `source_security.py`). No listeners, except the sign-in answer on `127.0.0.1` in `chatgpt_signin.py`, open only during a sign-in (also checked). No `subprocess(..., shell=True)`. No `verify=False`.
-- **Player requests only.** Owner exception 2026-12-28 in countermeasure_keys.py only. Session opt-in, one explicitly
+- **Player requests only.** Owner exception 2026-12-28 in countermeasure_keys.py only. Opt-in (optionally persistent), one explicitly
   mapped key per direct clear voice command, foreground Star Citizen and fresh vehicle telemetry required. Never a sequence,
   timed hold, automatic repeat or model choice. Never read game memory or inject overlays. The normal path is
   `game_actions.Gate` -> `official_telemetry.trigger`: at most one action per explicit user request (owner decision 2026-12-20: one sentence may name up to 3, `conversation.parts` / `Window.send_chain`, all or nothing, never a destructive id), only actions the game
