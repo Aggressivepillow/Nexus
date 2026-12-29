@@ -359,3 +359,4 @@ Version 0.9.0 (PRs 35-64): About / self-test report shows 0.9.0; run the guided 
 0.9.74: Ask about MPUV Tractor cargo, the cost of the Aurora, and nearby services. Check the boarding greeting, Flight Ready and exterior doors while safely parked. Try lights on and LAMP separately.
 0.9.75: Save countermeasure startup opt-in and restart. Verify disabling it persists too.
 0.9.76: Check native fitting, schematic and local model selection, all three chart systems and opt-in Erkul Live.
+0.9.77: Verify fresh profiles default to H and J, the off toggle persists after restart, and upgrades keep existing choices.

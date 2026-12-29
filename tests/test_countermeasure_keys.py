@@ -41,6 +41,24 @@ class Keys(unittest.TestCase):
             self.assertEqual(cm.Controls(data).keys,{})
             self.assertEqual(cm.preferences(data),(mapping,False))
 
+    def test_new_profile_defaults_and_preserves_opt_out(self):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+
+        with TemporaryDirectory() as data:
+            cm.initialize_new_profile(data)
+            self.assertEqual(cm.Controls(data).keys,{'decoy':'H','noise':'J'})
+            self.send.assert_not_called()
+            cm.save_preferences(data,{'decoy':'H','noise':'J'},False)
+            cm.initialize_new_profile(data)
+            self.assertEqual(cm.Controls(data).keys,{})
+        for marker in ('desktop-settings.json','setup-seen'):
+            with TemporaryDirectory() as data:
+                (Path(data)/marker).touch()
+                cm.initialize_new_profile(data)
+                self.assertFalse((Path(data)/cm.FILE).exists())
+                self.assertEqual(cm.Controls(data).keys,{})
+
     def test_exact_commands_only(self):
         for text in ('deploy 3decoys','deploy 3 decoys','deploy two flares','deploy noise twice','release shaft',
                      'do not deploy chaff','release chaff?','release noise and deploy flare','what is chaff','/action v_attack1'):

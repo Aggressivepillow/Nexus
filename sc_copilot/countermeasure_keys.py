@@ -13,6 +13,7 @@ LABELS={'noise':'Chaff / noise','decoy':'Flare / decoy','either':'Current select
 KEYS={**{c:ord(c) for c in 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'},**{f'F{i}':111+i for i in range(1,13)}}
 WORDS={'noise':r'chaff|noise','decoy':r'flares?|decoys?','either':r'counter ?measures?'}
 FILE='countermeasure-keys.json'
+DEFAULT_KEYS={'decoy':'H','noise':'J'}
 
 
 def request(text):
@@ -97,6 +98,18 @@ def save_preferences(data,mapping,remember):
     saved=dict(mapping)
     if remember is True:saved['enable_at_startup']=True
     safe_store.write(Path(data)/FILE,json.dumps(saved),limit=2048)
+
+
+def initialize_new_profile(data):
+    """Seed fresh profiles once. Existing preferences and prior desktop profiles stay as saved."""
+    root=Path(data)
+    try:
+        if any((root/name).exists() for name in (FILE,'desktop-settings.json','setup-seen')):
+            return
+        save_preferences(root,DEFAULT_KEYS,True)
+    except OSError:
+        # An unwritable profile must not prevent application startup.
+        pass
 
 
 class Controls:
