@@ -139,7 +139,7 @@ class Window(QWidget):
         self.money=self.session_memory.money=Keeper(DATA/'money_log.json',kb=self.kb)   # wallet changes and what the player says about them; fed by reactions_qt
         self.self_test_worker=None;self.whisper_worker=None;self.whisper_cancel=None;self.knowledge_worker=None;self.knowledge_cancel=None
         from .countermeasure_keys import Controls
-        self.counter_keys=Controls()
+        self.counter_keys=Controls(DATA)
         self.action_bindings=load_bindings()
         self.live_timer=QTimer(self);self.live_timer.setInterval(1000);self.live_timer.timeout.connect(self.refresh_live_status)
         from .terrain_watch import TerrainWatch

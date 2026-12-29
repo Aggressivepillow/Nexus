@@ -10,7 +10,7 @@ This repository is public. Never put names, e-mail addresses, local paths, devic
 ## Start here
 
 1. Work from the latest main. Comm-Link sync was merged in #235.
-2. Target release **0.9.74**. Check GitHub Releases for publication by the Windows workflow.
+2. Local build **0.9.75** adds persistent countermeasure opt-in. Public release remains 0.9.74.
 3. **Next step** Verify the thinking sound on Windows and collect the remaining live results below.
 4. Before building something new, read "Owner decisions" and "Ruled out or on hold".
 
@@ -257,7 +257,7 @@ remote control), StarHead data (no public API terms found yet), plug-ins and MCP
 
 ## Ruled out or on hold
 
-- The owner approved session opt-in countermeasure keys only. One mapped tap per direct clear spoken request.
+- The owner approved an optional persistent opt-in for countermeasure keys only. One mapped tap per direct clear spoken request.
   Switch changes Nexus selection only. No automatic repeats, counts, timed holds or sequences. Verify focus and bindings manually.
 - **Ruled out:** other simulated key presses, overlays inside the game (the death screen window is the one exception, 2026-12-27), reading game memory, screen reading, phone or second-PC apps,
   decrypting game files, copying Erkul or SPViewer data (no permission; Erkul's terms forbid it), GPL code, using an
@@ -284,6 +284,7 @@ remote control), StarHead data (no public API terms found yet), plug-ins and MCP
 ### Ask the owner for
 - Verify Flight Ready and exterior door response from the pilot seat, including the ramp. The live catalog was checked
   read-only. Voice dispatch was simulated. Check the varied boarding welcome with speech on.
+- Verify the saved countermeasure opt-in in a live cockpit. Automated tests simulate input only.
 - Check spoken ship variants, yaw versus roll and outpost names with a real microphone on 0.9.74.
 - Listen for the cue on typed and spoken questions, then turn it off, save settings and restart to check the opt-out.
 - Verify that Comm-Link coverage advances in the installed 0.9.73 build, including after restarting.
@@ -394,7 +395,8 @@ Good to know:
 | #233 handoff for 0.9.71 | Merged |
 | #234 thinking sound and five audit fixes | Merged |
 | #235 incremental Comm-Link sync | Merged |
-| #236 ship and place recognition, cockpit commands and boarding greetings | Release change |
+| #236 ship and place recognition, cockpit commands and boarding greetings | Merged |
+| Persistent countermeasure opt-in | Local build |
 
 Every pull request up to #232 is merged or was closed because its commits arrived another way. `git log --merges` and
 the GitHub Releases page say which version has what.

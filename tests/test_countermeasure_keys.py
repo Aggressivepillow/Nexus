@@ -19,6 +19,28 @@ class Keys(unittest.TestCase):
         guard=patch.object(cm,'send',return_value='')
         self.send=guard.start();self.addCleanup(guard.stop)
 
+    def test_persistent_consent_requires_valid_keys_and_explicit_boolean(self):
+        import json
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        with TemporaryDirectory() as data:
+            path=Path(data)/cm.FILE
+            mapping={'noise':'J','decoy':'H'}
+            for stale in (mapping,dict(mapping,enable_at_startup='true'),
+                          {'noise':'J','decoy':'J','enable_at_startup':True},{'enable_at_startup':True}):
+                path.write_text(json.dumps(stale))
+                self.assertEqual(cm.Controls(data).keys,{})
+            path.write_text('{"noise":"J",')
+            self.assertEqual(cm.Controls(data).keys,{})
+            cm.save_preferences(data,mapping,True)
+            restored=cm.Controls(data)
+            self.assertEqual(restored.keys,mapping)
+            restored.handle(self.owner,'deploy chaff','wake',False)
+            self.send.assert_called_once_with('J')
+            cm.save_preferences(data,mapping,False)
+            self.assertEqual(cm.Controls(data).keys,{})
+            self.assertEqual(cm.preferences(data),(mapping,False))
+
     def test_exact_commands_only(self):
         for text in ('deploy 3decoys','deploy 3 decoys','deploy two flares','deploy noise twice','release shaft',
                      'do not deploy chaff','release chaff?','release noise and deploy flare','what is chaff','/action v_attack1'):
