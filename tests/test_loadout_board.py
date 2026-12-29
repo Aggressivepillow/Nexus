@@ -148,6 +148,20 @@ class Page(unittest.TestCase):
     def pick(self,page,path,ident):
         box=page.combos[path];box.setCurrentIndex(box.findData(ident));box.activated.emit(box.currentIndex());self.app.processEvents()
 
+    def test_hangar_reuses_saved_build_and_undo_respects_private_mode(self):
+        from sc_copilot.hangar_qt import Fit
+        page=Fit(self.owner,self.folder.name);self.addCleanup(page.deleteLater);page.refresh()
+        key='hardpoint_gun_nose/gun'
+        self.pick(page,key,'g2')
+        self.assertEqual(board.read(self.folder.name)['ships']['Testbird'][key],'g2')
+        page.group.setCurrentText('Changed only')
+        self.assertEqual(list(page.combos),[key])
+        page.undo.click()
+        self.assertFalse(board.read(self.folder.name)['ships'])
+        page.group.setCurrentIndex(0);self.private=True
+        self.pick(page,key,'g2')
+        self.assertFalse(board.read(self.folder.name)['ships'])
+
     def test_shopping_list_appears_once_something_changes_and_copies(self):
         from PySide6.QtWidgets import QApplication,QLabel,QPushButton
         page=self.page()

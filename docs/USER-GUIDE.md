@@ -1638,3 +1638,25 @@ tried against the real service yet.
 **Also new:** "what time is it", "what's today's date", a soft
 thinking sound (switch), and "Draw a face" for crew members with your OpenAI key (paid per picture). When the AI model
 picks the same control for the same words three times, Nexus remembers them; say "forget the learned commands" to clear it.
+
+## Ship fitting and star map
+
+**Loadout → Ship fitting** opens locally. Pick a ship, filter the groups or choose Changed only.
+Click an attachment ring on a supported Arrow or Gladius to focus its component. **Undo** reverses a change
+for that ship during the session. Changes use the existing saved loadouts unless private mode is on.
+The Planner and named builds under 3D view keep their own separate choices. The shopping list flags missing prices.
+
+**3D view** and the HUD use exact local models when possible. The label *schematic* means the exterior dimensions
+come from records and the shape is an original approximation. It cannot locate actual equipment or damage.
+The flat outline remains available when the record or graphics support is missing.
+
+**Loadout → Star map** or **HUD → Map → Star map** offers Stanton, Pyro and Nyx.
+Type a name into either selector or right-click the origin and click the destination. Drag to pan. Scroll to zoom.
+Changing systems resets both endpoints. The dashed line measures direct distance within the selected system.
+It does not account for obstacles, fuel or quantum routes. Locations are reference points and may change by patch.
+The separate Stanton markers tab retains your existing saved markers and manual position workflow.
+
+**Erkul Live** opens offline. Press **Load Erkul** to visit the official site. Erkul and its service providers
+receive normal browser requests. This temporary session lasts until you click **Close site** or quit Nexus.
+Switching tabs leaves it open. The site and native editor have separate loadouts. Use **Open in browser** for
+sign-in, downloads or external links. Nexus does not import the site data or upload your native build.

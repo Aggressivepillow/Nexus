@@ -1062,8 +1062,9 @@ class Window(QWidget):
         button(tl,'Stop and score recording',self.finish_voice_training,False)
         button(tl,'Cancel training recording',self.cancel_voice_training,False)
         self.training_result=BoundedOutput();self.training_result.setReadOnly(True);tl.addWidget(self.training_result)
-        from .loadout_board_qt import LoadoutPage
-        self.loadout_page=LoadoutPage(self);tabs.insertTab(5,self.loadout_page,'Loadout')
+        from .hangar_qt import Hangar
+        self.hangar=Hangar(self);self.loadout_page=self.hangar.fit
+        tabs.insertTab(5,self.hangar,'Loadout')
         from .outfit_qt import OutfitPage
         self.outfit_page=OutfitPage(self);tabs.insertTab(6,self.outfit_page,'Outfit')
         from .model_view_qt import ModelPage
@@ -6010,6 +6011,7 @@ class Window(QWidget):
     def closeEvent(self,event):
         if not self.closing:
             self.closing=True
+            self.hangar.live.stop()
             self.crew_editor.leave()
             self.save_window_placement()
             self.finish_game_session(self.session_tracker.end(),speak=False)   # Save the session in progress on exit.
@@ -6085,6 +6087,7 @@ def only_instance():
     return None if lock.error()==QLockFile.LockError.LockFailedError else lock   # a lock that can't be created must not stop Nexus
 
 def main():
+    QApplication.setAttribute(Qt.ApplicationAttribute.AA_ShareOpenGLContexts)
     app=QApplication(sys.argv);lock=only_instance()
     if lock is None:
         QMessageBox.information(None,'Nexus is already running','Nexus is already open. Look for its window or its icon in the system tray by the clock.');return 0

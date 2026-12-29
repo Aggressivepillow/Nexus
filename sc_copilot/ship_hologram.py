@@ -74,6 +74,9 @@ class Loader:
             model = build(self.folder, entry, listing) if entry else None
         except (OSError, ValueError, MemoryError):
             model = None           # a damaged model leaves the flat outline
+        if model is None:
+            from .hull_schematic import from_local
+            model = from_local(self.folder, ship_class)
         with self.lock:
             if ship_class == self.ship:
                 self.model = model

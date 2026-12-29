@@ -10,7 +10,7 @@ This repository is public. Never put names, e-mail addresses, local paths, devic
 ## Start here
 
 1. Work from the latest main. Comm-Link sync was merged in #235.
-2. Local build **0.9.75** adds persistent countermeasure opt-in. Public release remains 0.9.74.
+2. Local **0.9.76** adds the native fitter, optional Erkul Live, a three-system chart and original hull schematics. Public release is 0.9.75.
 3. **Next step** Verify the thinking sound on Windows and collect the remaining live results below.
 4. Before building something new, read "Owner decisions" and "Ruled out or on hold".
 
@@ -285,6 +285,8 @@ remote control), StarHead data (no public API terms found yet), plug-ins and MCP
 - Verify Flight Ready and exterior door response from the pilot seat, including the ramp. The live catalog was checked
   read-only. Voice dispatch was simulated. Check the varied boarding welcome with speech on.
 - Verify the saved countermeasure opt-in in a live cockpit. Automated tests simulate input only.
+- Check live shield rings on a schematic hull in-game. No game actions in local testing. Verify charts after patches.
+- Owner chose native fitting by default and the official Erkul site as an optional separate browser. No data copying or shared credentials. Use original measured schematics where an exact local model is absent. Keep Quick 3D and unused QML plugins out of the package.
 - Check spoken ship variants, yaw versus roll and outpost names with a real microphone on 0.9.74.
 - Listen for the cue on typed and spoken questions, then turn it off, save settings and restart to check the opt-out.
 - Verify that Comm-Link coverage advances in the installed 0.9.73 build, including after restarting.
@@ -396,7 +398,8 @@ Good to know:
 | #234 thinking sound and five audit fixes | Merged |
 | #235 incremental Comm-Link sync | Merged |
 | #236 ship and place recognition, cockpit commands and boarding greetings | Merged |
-| Persistent countermeasure opt-in | Local build |
+| #237 Persistent countermeasure opt-in | Merged |
+| Native hangar, local 3D schematics and star map | Local feature branch |
 
 Every pull request up to #232 is merged or was closed because its commits arrived another way. `git log --merges` and
 the GitHub Releases page say which version has what.

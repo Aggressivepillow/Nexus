@@ -85,6 +85,8 @@ class ShipView(Display):
         if solid:
             if hull is not None and not hit:rim=blend(rim,SEV_COLOR['critical'],clamp((60-hull)/60))   # A damaged hull turns red.
             self.solid_ship(p,cx,cy,ring,rim,v.scene=='combat',hit)
+            if (getattr(self.hologram,'shown',None) or {}).get('schematic'):
+                p.save();p.setPen(rim);p.drawText(12,self.height()-12,'SCHEMATIC');p.restore()
         else:
             halo(p,cx,cy+r*0.5*sy,r*0.5,r*0.55,blend(acc,'#ffb35c',boost),40+90*thrust+60*boost)
             draw_ship(p,self.kind(values),cx,cy,r*0.64,sx,sy,rim,lean=self.shown_bank/60,thrust=thrust,boost=boost,t=t,

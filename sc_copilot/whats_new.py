@@ -5,6 +5,10 @@ Every release adds its own entry here (tests/test_everyday.py checks that the cu
 from .release import VERSION,version_tuple
 
 NOTES={
+    '0.9.76':('Loadout opens the native ship fitter. Filter slots, undo a change or inspect the fitting hologram.',
+              'The Star map in Loadout and the HUD covers Stanton, Pyro and Nyx. Distances are straight lines.',
+              'Erkul Live connects to the official website only when you press Load Erkul.',
+              'When no exact model is available, measured hull dimensions drive a labelled 3D schematic.'),
     '0.9.75':('Countermeasure keys can stay enabled across restarts. Choose Keep enabled when Nexus starts in Operations > Game actions.',),
     '0.9.74':('Operations has optional countermeasure keys. Map your own keys and enable each session for one press per direct voice request.',
               'Boarding welcomes vary by ship and specialty. The Apollo Medivac specializes in medical rescue.',

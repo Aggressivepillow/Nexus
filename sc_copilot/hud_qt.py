@@ -198,6 +198,8 @@ class FlightPage(Board):
             text(p,QRectF(cx+math.cos(mid)*r*1.2-u*2,cy-math.sin(mid)*r*1.2-u*0.7,u*4,u*1.4),f'{value:.0f}%',u,col.name(),CENTER,True)
         rim=QColor(SEV_COLOR['critical'] if any(k in str(values.get('warning_hit')) for k in ('_MAJOR_','_MINOR_')) else LINE)
         side=r*1.7;solid=self.hologram.ready(values.get('ship_class')) and self.hologram.draw(p,QRectF(cx-side/2,cy-side/2,side,side),self.now,0,0,rim) is not None
+        if solid and (getattr(self.hologram,'shown',None) or {}).get('schematic'):
+            text(p,QRectF(box.x(),box.y()+2*u,box.width(),u*1.4),'SCHEMATIC',u,DIM,CENTER)
         if not solid:draw_ship(p,self.kind(values),cx,cy,r*0.62,1.0,1.0,rim,t=self.t)
         text(p,QRectF(box.x(),box.y(),box.width(),u*2),(v.ship or 'Ship').replace('_',' '),u*1.4,INK,CENTER,True)
         hull=values.get('hull_pct');col=DIM if hull is None else fall_color(hull).name()
@@ -280,7 +282,12 @@ class MapPage(QWidget):
     """The chart with the marker list beside it. The clipboard is read only when a button here is pressed."""
     def __init__(self,parent=None,*,data,clock=time.time,clipboard=None):
         super().__init__(parent);self.file=hud.path(data);self.clock=clock;self.clipboard=clipboard or (lambda:QGuiApplication.clipboard().text())
-        row=QHBoxLayout(self);row.setContentsMargins(0,0,0,0);self.chart=Chart(clock=clock);row.addWidget(self.chart,1);side=QVBoxLayout();row.addLayout(side)
+        from .wheel_guard import ClickTabWidget
+        from .atlas_qt import Atlas
+        tabs=ClickTabWidget();QVBoxLayout(self).addWidget(tabs)
+        local=QWidget();tabs.addTab(local,'Stanton markers')
+        self.atlas=Atlas();tabs.addTab(self.atlas,'Star map • Stanton / Pyro / Nyx')
+        row=QHBoxLayout(local);row.setContentsMargins(0,0,0,0);self.chart=Chart(clock=clock);row.addWidget(self.chart,1);side=QVBoxLayout();row.addLayout(side)
         self.view=QComboBox();self.view.addItem('Stanton system','system')
         for planet in hud.PLANETS:self.view.addItem(planet+' and moons',planet)
         self.view.addItem('Around me (ground)','ground');self.view.currentIndexChanged.connect(self.look);side.addWidget(self.view)

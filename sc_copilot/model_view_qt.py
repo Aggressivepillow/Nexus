@@ -590,10 +590,14 @@ class ModelPage(QWidget):
         self.items = {m['id']: m for m in everything if m['kind'] == 'item'}
         kb = getattr(self.owner, 'kb', None)
         self.loaded, self.matched, self.records = {}, {}, model_stats.Records(kb) if kb else None
+        if kb:
+            from .hull_schematic import catalog
+            known={m['id'].casefold() for m in self.found}
+            self.found.extend(m for m in catalog(kb) if m['id'] not in known)
         self.models.blockSignals(True)
         self.models.clear()
         for model in self.found:
-            self.models.addItem(f"{'Ship' if model['kind'] == 'ship' else 'Character'}: {model['name']}")
+            self.models.addItem('Schematic: '+model['name'] if 'schematic' in model else f"{'Ship' if model['kind'] == 'ship' else 'Character'}: {model['name']}")
         self.models.blockSignals(False)
         for widget in (self.models, self.build, self.save):
             widget.setEnabled(bool(self.found))
@@ -622,7 +626,8 @@ class ModelPage(QWidget):
         self.draw_sockets()
         self.setCursor(Qt.CursorShape.WaitCursor)
         try:
-            self.base = model_view.load(entry['path'])
+            from .hull_schematic import build
+            self.base = build(entry['schematic']) if 'schematic' in entry else model_view.load(entry['path'])
         except (OSError, ValueError) as exc:
             self.fail(exc)
             return
@@ -643,6 +648,9 @@ class ModelPage(QWidget):
         self.parts.blockSignals(False)
         self.draw_sockets()
         self.draw_builds()
+        for widget in (self.build,self.save):
+            widget.setEnabled('schematic' not in entry)
+        if 'schematic' in entry:self.drop.setEnabled(False)
 
     def fail(self, exc):
         self.view.close_model(str(exc) if isinstance(exc, ValueError) else 'That model file could not be read.')
@@ -676,6 +684,7 @@ class ModelPage(QWidget):
             return False
         size = ' x '.join(f'{b - a:.1f}' for a, b in zip(model['low'], model['high']))
         said = f"{size} m · made from game version {entry['version'] or 'unknown'}. Drag to turn, scroll to zoom."
+        if 'schematic' in entry:said=f'Approximate hull schematic · {size} m (width, height, length). No model sockets.'
         self.about.setText(said + (' Could not read: ' + ', '.join(broken) + '.' if broken else ''))
         self.about.setToolTip(self.about.text())
         self.mark()
