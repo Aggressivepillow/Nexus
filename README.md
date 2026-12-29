@@ -4,7 +4,7 @@ A personal, local-first desktop companion for Star Citizen on Windows. Formerly 
 that, SC Co-Pilot). Unofficial fan project, not affiliated with or endorsed by Cloud Imperium Games. Nexus's own code is MIT licensed ([`LICENSE`](LICENSE); the Star Citizen SDK parts keep CIG's terms).
 Third-party licences and the open items before a public release: [`docs/THIRD-PARTY-LICENCES.md`](docs/THIRD-PARTY-LICENCES.md).
 
-> **Status: preview 0.9.75, unsigned, not a stable release.** CI builds and tests the app on Windows. No live game,
+> **Status: preview 0.9.76, unsigned, not a stable release.** CI builds and tests the app on Windows. No live game,
 > local AI, audio or GPU hardware acceptance, independent security audit, or signed release is claimed.
 > See [Personal-only release review](docs/PERSONAL-RELEASE-REVIEW.md) and [Release gates](docs/RELEASE-GATES.md).
 
@@ -19,7 +19,7 @@ for conversation (no paid AI API), and deterministic offline advisors that work 
   hour, mission gear checks, shopping routes, trade and fuel planning that learn from your confirmed trips.
 - **Fleet, hangar and inventory:** hangar availability, inventory by location and ship compartment, crafting and
   material planning.
-- **Loadout page:** pick a ship, see its stats and hardpoints, choose a part for each one and watch damage, shields,
+- **Loadout page:** the local fitter opens first. Filter by group, undo changes, or open Erkul Live in a separate temporary browser. In the fitter, pick a ship, see its stats and hardpoints, choose a part for each one and watch damage, shields,
   quantum travel and the rest change. A shopping list says where to buy what you changed, what it costs, and copies to the clipboard. Built on Nexus's own saved records; parts with only older figures are marked.
 - **Trading and hauling (0.9.57):** price sync downloads every UEX commodity price at once. Runs leave out illegal
   goods unless asked, skip boxes your ship or the terminals can't handle, and show estimated minutes and profit an hour.
@@ -37,15 +37,15 @@ for conversation (no paid AI API), and deterministic offline advisors that work 
   price, carrying space and weight of the whole outfit and where to buy it, and save outfits. Pictures are loaded from the
   Star Citizen Wiki while the page is open and kept on this PC; **Show pictures** turns that off. Real pictures and Windows
   are not yet tried.
-- **3D view:** ships and characters that a separate add-on converted on your own PC, with sockets for weapons and gear,
+- **3D view:** original hull schematics based on recorded dimensions, plus ships and characters converted on your own PC, with sockets for weapons and gear,
   their figures, build totals, saved builds and a hologram look. Nexus ships no game models and opens no game files. Not yet tried on Windows.
 - **HUD window** (Ctrl+H, or the HUD button above the live displays): On foot, Flight and Map pages for a second screen, with a
   large warning when the game's missile light comes on (it gives no direction or distance). On the Map page, type `/showlocation`
-  in the game chat and press **Mark this spot** to keep your own markers. Stanton only; ground markers can be off after a patch.
+  in the game chat and press **Mark this spot** to keep your own markers. Ground markers are Stanton only and may drift after a patch. The reference chart in Loadout and the HUD covers Stanton, Pyro and Nyx.
   Not tried on Windows or in the game. Markers are not sent to anyone.
 - **Live shield hologram:** on the Ship tab of the live displays (and its pop-out window), the ship you are in is shown as a
-  hologram with each shield side as a ring around it, when the add-on has converted that ship (Gladius and Arrow so far);
-  other ships keep the flat outline. Lean and climb are estimates. Not yet tried on Windows or in the game.
+  hologram with each shield side as a ring around it. Exact local models take priority over labelled schematics.
+  The flat outline remains if data or graphics support is missing. Lean and climb are estimates.
 - **Planner and dashboards:** a searchable catalog of 100+ local operations, expeditions, crew roles and
   objectives (personal planning records only), after-action review.
 - **Voice (optional):** push-to-talk transcription with faster-whisper, Windows speech output, wake word. Since 0.8.5 voice is on by default: co-pilot mode (wake-phrase listening plus spoken replies and alerts) starts when Nexus opens, including after an upgrade. Turn it off in Settings > Alerts > Start co-pilot mode when Nexus opens. Settings > Listening > **Download Whisper model** fetches an English model (`base.en`, 145 MB, or `small.en`, 484 MB) from Hugging Face after you confirm, checks its SHA-256 and selects it. When no Whisper folder is set, Nexus downloads `base.en` this way when it opens (turn that off in Settings > Listening). Whisper runs on the CPU.

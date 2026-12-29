@@ -21,10 +21,36 @@ def launch():
         with tempfile.TemporaryDirectory() as temp:
             os.environ['SC_COPILOT_DATA']=temp
             from PySide6.QtWidgets import QApplication
+            from PySide6.QtCore import Qt
+            QApplication.setAttribute(Qt.ApplicationAttribute.AA_ShareOpenGLContexts)
             from sc_copilot.desktop import Window
             from sc_copilot.release import diagnostic_report
             app=QApplication([])
             window=Window()
+            assert window.hangar.currentWidget() is window.loadout_page
+            assert window.hangar.live.browser is None
+            if getattr(sys,'frozen',False) and sys.platform=='win32':
+                from PySide6.QtWebEngineWidgets import QWebEngineView
+                from PySide6.QtCore import QLibraryInfo
+                helper=Path(QLibraryInfo.path(QLibraryInfo.LibraryPath.LibraryExecutablesPath))/'QtWebEngineProcess.exe'
+                assert QWebEngineView and helper.is_file(), 'Missing Qt browser runtime'
+                if os.environ.get('SC_COPILOT_BROWSER_SMOKE')=='1':
+                    from PySide6.QtCore import QEventLoop,QTimer
+                    from PySide6.QtWebEngineCore import QWebEnginePage,QWebEngineProfile
+                    import shiboken6
+                    profile=QWebEngineProfile()
+                    page=QWebEnginePage(profile)
+                    view=QWebEngineView()
+                    view.setPage(page)
+                    loop=QEventLoop()
+                    result=[]
+                    page.loadFinished.connect(lambda ok:(result.append(ok),loop.quit()))
+                    QTimer.singleShot(20000,loop.quit)
+                    page.setHtml('<title>Offline check</title><p>Offline browser check</p>')
+                    loop.exec()
+                    passed=result==[True] and page.title()=='Offline check'
+                    for obj in (view,page,profile):shiboken6.delete(obj)
+                    assert passed, 'Offline browser check failed'
             assert [window.tabs.tabText(i) for i in range(window.tabs.count())] == [
                 "Command deck", "Operations", "Settings", "Diagnostics", "Knowledge", "Loadout", "Outfit", "3D view", "Planner", "Dashboards", "Voice Training", "Performance"]
             from sc_copilot.desktop_tools import dashboard
