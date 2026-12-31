@@ -48,7 +48,7 @@ DEFAULTS['chatter_off_applied']=True
 DEFAULTS['event_sounds']=True         # silent until the player picks a file
 DEFAULTS['event_sounds_volume']=70
 # Owner request 2026-12-27: a death screen with a sound (death_screen.py), on until switched off.
-DEFAULTS.update(death_screen=True,death_screen_look='shuffle',death_screen_monitor='',death_screen_builtin=True,death_screen_words='',death_screen_ship_words='')
+DEFAULTS.update(death_screen=True,death_screen_look='shuffle',death_screen_monitor='',death_screen_builtin=True,death_screen_quotes=True,death_screen_words='',death_screen_ship_words='')
 # Tip kinds the player muted with "stop suggesting that" (anticipation.KINDS); "resume tips" clears them.
 DEFAULTS['proactive_muted']=[]
 # Natural local voice and hands-free end of speech (2026-12-20). Kokoro needs its files (Settings > Voice download);

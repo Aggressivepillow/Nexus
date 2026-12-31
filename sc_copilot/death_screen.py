@@ -1,6 +1,6 @@
 """The death screen (owner request 2026-12-27, in the spirit of other games' "you died" moments): words, sounds and the shuffle.
 
-Everything here is made by Nexus: the words are its own and the sounds are computed from tones and noise. No other game's audio,
+The headline words are Nexus's own (the quotes under them are in death_quotes.py) and the sounds are computed from tones and noise. No other game's audio,
 fonts or artwork is used or fetched. The player can type their own words and add their own sound files to the shuffle.
 Which moment it was comes from event_sounds.Watcher ('death' from telemetry, 'ship-lost' from the game log).
 """
@@ -13,17 +13,27 @@ import shutil
 import wave
 from pathlib import Path
 
+from .death_quotes import QUOTES,line
 from .event_sounds import MAX_BYTES,TYPES
 
 KEYS=('death','ship-lost')
 SHOWN=6.0              # seconds on screen, fades included
+QUOTED=9.0             # longer with a quote to read
 AGAIN=8.0              # a ship and its pilot often go together: within this, one sound, and the death screen wins
 LOOKS={'shuffle':'Shuffle both looks','street':'Street: grey wash and a slammed word','ember':'Ember: dark band and slow red letters'}
 WORDS={
-    'street':{'death':('FLATLINED','SPACED','LIGHTS OUT','CHECKED OUT'),'ship-lost':('TOTALLED','HULL GONE','WRITTEN OFF')},
-    'ember':{'death':('YOU FELL','THE VOID TAKES YOU','YOUR LIGHT FADES'),'ship-lost':('SHIP LOST','VESSEL SUNDERED','ADRIFT NO MORE')},
+    'street':{'ship-lost':('TOTALLED','HULL GONE','WRITTEN OFF')},
+    'ember':{'ship-lost':('SHIP LOST','VESSEL SUNDERED','ADRIFT NO MORE')},
 }
+# The owner's two (2026-12-31): look -> (words, built-in sound). Every other death, between them, a funny one.
+CLASSIC={'street':('WASTED','flash'),'ember':('YOU DIED','bell')}
+FUNNY=('SKILL ISSUE','TOTALLY INTENDED','NICE PARKING','GRAVITY WINS','BONK','OOF','RESPAWN TAX DUE','CLAIM IT, CHAMP','TASK FAILED',
+       'SPACE 1, YOU 0','THAT LOOKED EXPENSIVE','BLAME THE ELEVATOR','DEFINITELY A 30K','YOU TRIED','UNSCHEDULED NAP','WALK IT OFF',
+       'SEE YOU IN MED BAY','FLATLINED')
 UNDER={'death':'You died','ship-lost':'You lost your ship'}
+
+
+def _plain(text):return re.sub(r'[^a-z]','',text.lower())
 
 
 def own_words(text):
@@ -48,7 +58,7 @@ class Bag:
 class Director:
     """Decides what one death or lost ship looks and sounds like."""
     def __init__(self,rng=None):
-        self.rng=rng or random.Random();self.sounds=Bag(self.rng);self.looks=Bag(self.rng);self.words={};self.shown=None
+        self.rng=rng or random.Random();self.sounds=Bag(self.rng);self.looks=Bag(self.rng);self.quotes=Bag(self.rng);self.kinds=Bag(self.rng);self.funny=Bag(self.rng);self.words={};self.shown=None
 
     def moment(self,key,now):
         """None: stay as it is. Else True when a new sound is due, False when only the words change (death after its ship)."""
@@ -58,16 +68,25 @@ class Director:
             self.shown=(key,now);return False
         self.shown=(key,now);return True
 
+    def quote(self):return line(self.quotes.next(QUOTES))
+
     def pick(self,key,choice,builtin,files,words=''):
         """(look, big words, sound): sound is a built-in name or the player's file."""
         looks=(choice,) if choice in WORDS else tuple(WORDS)
-        made=[name for name,(look,_) in SOUNDS.items() if look in looks]
-        pool=(made if builtin or not files else [])+list(files)
-        sound=self.sounds.next(pool)
+        mine=own_words(words);files=list(files);death=key=='death' and not mine
+        if death and self.kinds.next(('classic','funny'))=='classic':
+            look=self.looks.next(looks);word,signature=CLASSIC[look]
+            named=[f for f in files if _plain(word) in _plain(Path(f).stem)]     # their own copy of that sound, by its file name
+            if named:return look,word,self.sounds.next(named)
+            return look,word,signature if builtin or not files else self.sounds.next(files)
+        if death:files=[f for f in files if not any(_plain(w) in _plain(Path(f).stem) for w,_ in CLASSIC.values())]
+        signatures={s for _,s in CLASSIC.values()} if death else set()
+        made=[name for name,(look,_) in SOUNDS.items() if look in looks and name not in signatures]
+        sound=self.sounds.next((made if builtin or not files else [])+files)
         look=SOUNDS[sound][0] if sound in SOUNDS else self.looks.next(looks)
-        lines=own_words(words) or WORDS[look][key]
-        bag=self.words.setdefault((key,look),Bag(self.rng))
-        return look,bag.next(lines),sound
+        if death:return look,self.funny.next(FUNNY),sound
+        lines=mine or WORDS[look][key]
+        return look,self.words.setdefault((key,look),Bag(self.rng)).next(lines),sound
 
 
 # The player's own files -------------------------------------------------------------------------------------------
@@ -147,6 +166,13 @@ def flatline(out):
     _tone(out,1.8,2.2,880,0.22,0.15,1.0,0.02);_tone(out,1.8,2.2,55,0.3,0.6)
 
 
+def flash(out):
+    """A camera crack, then a slow heavy hit that sags: for WASTED."""
+    _noise(out,0,0.18,1.0,28,0.25,5);_tone(out,0,0.3,1760,0.3,14,0.5)
+    _noise(out,0.12,1.4,0.7,3.5,0.93,6);_tone(out,0.12,2.6,70,1.0,1.3,0.45)
+    for hz in (98,116.5,146.8):_tone(out,0.5,3.6,hz,0.18,0.7,0.82,0.05,((1,1.0),(2.01,0.45),(3.02,0.2)))
+
+
 def bell(out):
     for ratio,level,decay in ((0.5,0.5,0.5),(1.0,0.6,0.8),(1.19,0.35,1.1),(1.5,0.25,1.4),(2.0,0.3,1.7),(2.74,0.18,2.4),(4.07,0.1,3.5)):
         _tone(out,0,4.3,98*ratio,level,decay)
@@ -165,7 +191,7 @@ def abyss(out):
 
 
 # name -> (look, how to make it)
-SOUNDS={'slam':('street',slam),'tape stop':('street',tapestop),'flatline':('street',flatline),
+SOUNDS={'flash':('street',flash),'slam':('street',slam),'tape stop':('street',tapestop),'flatline':('street',flatline),
         'bell':('ember',bell),'choir':('ember',choir),'abyss':('ember',abyss)}
 
 

@@ -4,7 +4,7 @@ A personal, local-first desktop companion for Star Citizen on Windows. Formerly 
 that, SC Co-Pilot). Unofficial fan project, not affiliated with or endorsed by Cloud Imperium Games. Nexus's own code is MIT licensed ([`LICENSE`](LICENSE); the Star Citizen SDK parts keep CIG's terms).
 Third-party licences and the open items before a public release: [`docs/THIRD-PARTY-LICENCES.md`](docs/THIRD-PARTY-LICENCES.md).
 
-> **Status: preview 0.9.77, unsigned, not a stable release.** CI builds and tests the app on Windows. No live game,
+> **Status: preview 0.9.78, unsigned, not a stable release.** CI builds and tests the app on Windows. No live game,
 > local AI, audio or GPU hardware acceptance, independent security audit, or signed release is claimed.
 > See [Personal-only release review](docs/PERSONAL-RELEASE-REVIEW.md) and [Release gates](docs/RELEASE-GATES.md).
 
@@ -360,7 +360,8 @@ Rendered offscreen in tests only; not yet checked in a live game.
 ## Death screen
 
 When you die (telemetry) or lose your ship (live game log), Nexus shows a short full-screen message with a sound, a different
-one each time (owner request 2026-12-27). Two looks, six sounds computed by Nexus itself, your own words and sound files,
+one each time (owner request 2026-12-27). A death also shows a quote about war or survival, with its source (100 of them), or one
+of 20 joke lines written for Nexus (owner request 2026-12-31; switch on the same card). Deaths take turns between "WASTED" (with a flash) or "YOU DIED" and 18 funny headlines. Two looks, seven sounds computed by Nexus itself, your own words and sound files,
 a choice of monitor and Preview buttons, all under Settings > Voice > Death screen, where it can be switched off.
 
 It is an ordinary always-on-top window that clicks and keys pass through. Nothing is injected, no game memory or screen is

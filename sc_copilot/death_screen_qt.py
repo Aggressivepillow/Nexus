@@ -11,7 +11,7 @@ from PySide6.QtCore import QPointF,QRectF,Qt,QTimer
 from PySide6.QtGui import QColor,QFont,QFontMetricsF,QGuiApplication,QLinearGradient,QPainter,QPainterPath,QPen
 from PySide6.QtWidgets import QFileDialog,QLineEdit,QPushButton,QWidget
 
-from .death_screen import Director,KEYS,LOOKS,Pool,SHOWN,TYPES,UNDER,made
+from .death_screen import CLASSIC,Director,KEYS,LOOKS,Pool,QUOTED,SHOWN,TYPES,UNDER,made
 from .motion_qt import still
 from .sections_qt import heading
 from .settings_qt import Switch
@@ -32,21 +32,22 @@ class Overlay(QWidget):
                      Qt.WidgetAttribute.WA_TransparentForMouseEvents):self.setAttribute(flag)
         self.setAttribute(Qt.WidgetAttribute.WA_QuitOnClose,False);self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.setWindowTitle('Nexus death screen')
-        self.look='street';self.word='';self.under='';self.started=0.0;self.clock=time.monotonic
+        self.look='street';self.word='';self.under='';self.quote='';self.lasts=SHOWN;self.flash=False;self.started=0.0;self.clock=time.monotonic
         self.timer=QTimer(self);self.timer.setInterval(33);self.timer.timeout.connect(self.step)
 
-    def begin(self,look,word,under,area):
-        self.look,self.word,self.under=look,word,under;self.started=self.clock()
-        self.setGeometry(area);self.setWindowOpacity(1.0 if still() else 0.0);self.show();self.raise_();self.timer.start();self.update()
+    def begin(self,look,word,under,area,quote=''):
+        self.flash=word==CLASSIC['street'][0] and look=='street' and not still()
+        self.look,self.word,self.under,self.quote=look,word,under,quote;self.lasts=QUOTED if quote else SHOWN;self.started=self.clock()
+        self.setGeometry(area);self.setWindowOpacity(1.0 if still() or self.flash else 0.0);self.show();self.raise_();self.timer.start();self.update()
 
     def age(self):return self.clock()-self.started
 
     def step(self):
         age=self.age()
-        if age>=SHOWN:self.end();return
-        fade=1.0 if still() else max(0.0,min(1.0,age/IN[self.look],(SHOWN-age)/OUT))
+        if age>=self.lasts:self.end();return
+        fade=1.0 if still() else max(0.0,min(1.0,1.0 if self.flash else age/IN[self.look],(self.lasts-age)/OUT))
         self.setWindowOpacity(fade)
-        if not still() and age<(0.5 if self.look=='street' else SHOWN-OUT):self.update()   # later only the whole window fades
+        if not still() and age<(0.5 if self.look=='street' else self.lasts-OUT):self.update()   # later only the whole window fades
 
     def end(self):self.timer.stop();self.hide()
 
@@ -63,7 +64,18 @@ class Overlay(QWidget):
         p=QPainter(self);p.setRenderHint(QPainter.RenderHint.Antialiasing)
         w,h=self.width(),self.height();age=self.age();moving=not still()
         if self.look=='street':self.street(p,w,h,min(1.0,age/0.4) if moving else 1.0)
-        else:self.ember(p,w,h,min(1.0,age/(SHOWN-OUT)) if moving else 0.6)
+        else:self.ember(p,w,h,min(1.0,age/(self.lasts-OUT)) if moving else 0.6)
+        if self.quote:self.saying(p,w,h)
+        if self.flash and age<0.4:p.fillRect(self.rect(),QColor(255,255,255,int(235*(1-age/0.4))))     # one flash, never with reduced motion
+
+    def saying(self,p,w,h):
+        """The quote, wrapped, on its own dark strip below the big words so it can be read over anything."""
+        font=QFont();font.setFamilies(['Palatino Linotype','Book Antiqua','Georgia','DejaVu Serif']);font.setItalic(True)
+        font.setPixelSize(max(11,int(h*0.028)));p.setFont(font)
+        flags=int(Qt.AlignmentFlag.AlignHCenter|Qt.AlignmentFlag.AlignTop)|int(Qt.TextFlag.TextWordWrap)
+        room=QRectF(w*0.2,h*0.7,w*0.6,h*0.25);used=p.boundingRect(room,flags,self.quote)
+        p.setPen(Qt.PenStyle.NoPen);p.setBrush(QColor(0,0,0,170));p.drawRoundedRect(used.adjusted(-18,-10,18,10),8,8)
+        p.setPen(QColor('#e8e2d8'));p.drawText(room,flags,self.quote)
 
     def street(self,p,w,h,k):
         p.fillRect(self.rect(),QColor(46,46,52,150))
@@ -102,12 +114,14 @@ class DeathScreen:
         for key,title in (('death','My words when I die'),('ship-lost','My words for a lost ship')):
             field=self.words[key];field.setMaxLength(200);field.setPlaceholderText('Leave empty for the built-in ones; separate several with commas');form.addRow(title,field)
         self.builtin=Switch('Keep the built-in sounds in the shuffle');self.builtin.setChecked(settings['death_screen_builtin']);form.addRow(self.builtin)
+        self.quotes=Switch('Show a quote about war and survival when I die');self.quotes.setChecked(settings['death_screen_quotes']);form.addRow(self.quotes)
         self.add,self.clear,self.preview,self.preview_ship=(QPushButton(t) for t in ('Add my own sounds','Remove my added sounds','Preview: you died','Preview: ship lost'))
         for button in (self.add,self.clear,self.preview,self.preview_ship):form.addRow(button)
         from .desktop import WrappedNote
         self.status=WrappedNote('');form.addRow(self.status);form.addRow(WrappedNote(NOTE))
         self.enabled.toggled.connect(self.choose)
         self.builtin.toggled.connect(lambda on:(owner.remember_choice('death_screen_builtin',on),self.show_count()))
+        self.quotes.toggled.connect(lambda on:owner.remember_choice('death_screen_quotes',on))
         self.look.currentIndexChanged.connect(lambda _:owner.remember_choice('death_screen_look',self.look.currentData()))
         self.screens.currentIndexChanged.connect(lambda _:owner.remember_choice('death_screen_monitor',self.screens.currentData()))
         for key,setting in (('death','death_screen_words'),('ship-lost','death_screen_ship_words')):
@@ -172,7 +186,8 @@ class DeathScreen:
         look,word,pick=self.director.pick(key,self.look.currentData(),self.builtin.isChecked(),own,self.words[key].text())
         if self.overlay is None:self.overlay=Overlay()
         under=UNDER[key]+(f': {name}' if name and key=='ship-lost' else '')
-        self.overlay.begin(look,word,under,self.area())
+        quote=self.director.quote() if key=='death' and self.quotes.isChecked() else ''
+        self.overlay.begin(look,word,under,self.area(),quote)
         if not sound or not self.sounds.level.value():return
         try:path=made(pick,self.made) if isinstance(pick,str) else pick
         except OSError:self.status.setText('Could not write the sound file.');return

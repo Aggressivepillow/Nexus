@@ -8,7 +8,8 @@ import wave
 from pathlib import Path
 from unittest.mock import patch
 
-from sc_copilot.death_screen import AGAIN,Bag,Director,Pool,RATE,SOUNDS,WORDS,made,own_words
+from sc_copilot.death_quotes import COMIC,QUOTES,SERIOUS,line
+from sc_copilot.death_screen import AGAIN,Bag,Director,FUNNY,Pool,QUOTED,RATE,SHOWN,SOUNDS,WORDS,made,own_words
 from sc_copilot.game_log import Event
 from sc_copilot.settings import DEFAULTS,validate
 
@@ -24,8 +25,23 @@ class ShuffleTests(unittest.TestCase):
         bag=Bag(random.Random(1));bag.next('abcd');self.assertEqual({bag.next('ab') for _ in range(6)},{'a','b'})
 
     def test_one_death_a_different_sound_each_time(self):
-        d=Director(random.Random(2));picked=[d.pick('death','shuffle',True,[])[2] for _ in range(len(SOUNDS))]
-        self.assertEqual(sorted(picked),sorted(SOUNDS))
+        d=Director(random.Random(2));picked=[d.pick('death','shuffle',True,[])[2] for _ in range(40)]
+        self.assertEqual(set(picked),set(SOUNDS));self.assertFalse(any(a==b for a,b in zip(picked,picked[1:])))
+
+    def test_the_two_named_screens_take_turns_with_funny_ones(self):
+        d=Director(random.Random(6));got=[d.pick('death','shuffle',True,[]) for _ in range(72)]
+        classic=[g for g in got if g[1] in ('WASTED','YOU DIED')];funny=[g[1] for g in got if g[1] in FUNNY]
+        self.assertEqual((len(classic),len(funny)),(36,36));self.assertEqual(set(funny[:18]),set(FUNNY))
+        self.assertEqual(set(classic),{('street','WASTED','flash'),('ember','YOU DIED','bell')})
+        self.assertTrue(15<=len(FUNNY)<=20)
+
+    def test_a_file_named_for_a_screen_plays_with_it(self):
+        d=Director(random.Random(7));files=[Path('GTA Wasted.mp3'),Path('you_died.wav')]
+        for _ in range(20):
+            _,word,sound=d.pick('death','shuffle',True,files)
+            if word=='WASTED':self.assertEqual(sound,files[0])
+            elif word=='YOU DIED':self.assertEqual(sound,files[1])
+            else:self.assertNotIn(sound,files)
 
     def test_a_chosen_look_keeps_its_sounds_and_words(self):
         d=Director(random.Random(3))
@@ -34,13 +50,24 @@ class ShuffleTests(unittest.TestCase):
 
     def test_own_sounds_and_words(self):
         d=Director(random.Random(4));mine=Path('mine.wav')
-        self.assertEqual(d.pick('death','street',False,[mine],' YOU DIED ')[1:],('YOU DIED',mine))
+        self.assertEqual(d.pick('death','street',False,[mine],' GOODNIGHT ')[1:],('GOODNIGHT',mine))
         self.assertIsInstance(d.pick('death','street',False,[])[2],str)      # nothing of their own: a built-in one still plays
         self.assertEqual(own_words(' a,, b  c ,'),('a','b c'));self.assertEqual(own_words(None),())
 
     def test_a_pilot_dying_with_the_ship(self):
         d=Director();self.assertIs(d.moment('ship-lost',10),True);self.assertIs(d.moment('death',12),False)
         self.assertIsNone(d.moment('ship-lost',13));self.assertIsNone(d.moment('death',13));self.assertIs(d.moment('death',13+AGAIN),True)
+
+
+class QuoteTests(unittest.TestCase):
+    def test_every_quote_comes_before_one_repeats(self):
+        d=Director(random.Random(5));seen=[d.quote() for _ in range(len(QUOTES))]
+        self.assertEqual(len(set(seen)),len(QUOTES));self.assertNotEqual(d.quote(),seen[-1])
+
+    def test_a_name_only_where_one_is_known(self):
+        self.assertEqual(line(('Hold.','Sun Tzu')),'"Hold."\nSun Tzu');self.assertEqual(line(('Hold.','')),'Hold.')
+        self.assertEqual((len(SERIOUS),len(COMIC),len({t for t,_ in QUOTES})),(100,20,120))
+        self.assertTrue(all(text and len(text)<=150 for text,_ in QUOTES))
 
 
 class FileTests(unittest.TestCase):
@@ -106,6 +133,20 @@ class DesktopTests(unittest.TestCase):
         self.screen.builtin.setChecked(False);self.happen('ship-lost');self.assertEqual(self.played,['ship-lost__mine.wav'])
         self.s.stop();self.screen.enabled.setChecked(False);self.screen.overlay.end();self.now+=AGAIN+1;self.happen('ship-lost')
         self.assertFalse(self.screen.overlay.isVisible());self.assertEqual(self.played,['ship-lost__mine.wav']*2)
+
+    def test_a_quote_on_a_death_only_and_it_can_be_off(self):
+        s=self.screen;s.preview.click();o=s.overlay;self.assertTrue(o.quote);self.assertEqual(o.lasts,QUOTED);first=o.quote
+        for look in ('street','ember'):
+            o.look=look;o.started=o.clock()-2;self.assertFalse(o.grab().isNull())
+        o.started=o.clock()-SHOWN-0.5;o.step();self.assertTrue(o.isVisible())
+        s.preview.click();self.assertNotEqual(o.quote,first)
+        s.preview_ship.click();self.assertEqual((o.quote,o.lasts),('',SHOWN))
+        s.look.setCurrentIndex(s.look.findData('street'))
+        for _ in range(2):
+            s.preview.click()
+            if o.word=='WASTED':break
+        self.assertEqual((o.word,o.flash,o.windowOpacity()),('WASTED',True,1.0));o.started=o.clock();self.assertFalse(o.grab().isNull())
+        s.quotes.setChecked(False);s.preview.click();self.assertEqual(o.quote,'')
 
     def test_the_card(self):
         from sc_copilot.settings import load
