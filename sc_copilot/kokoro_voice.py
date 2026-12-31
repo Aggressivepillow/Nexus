@@ -10,7 +10,7 @@ import re
 import threading
 from collections import deque
 from pathlib import Path
-from . import voice_clips
+from . import japanese_accent,voice_clips
 from .kokoro_mood import HOLD,INPUTS
 from .voice_mood import EXPRESSION,MOODS,PAUSES,READY,finish,tone,words
 
@@ -28,16 +28,19 @@ BLENDS={'nexus_signature':(('bf_emma',0.7),('bf_isabella',0.3)),
         'ghost':(('bf_lily',0.55),('af_nicole',0.45)),
         'rook':(('af_bella',0.6),('af_sarah',0.4)),
         'netrunner':(('af_nova',0.55),('af_river',0.3),('am_echo',0.15)),
-        'hikari':(('af_sky',0.5),('jf_alpha',0.3),('af_nicole',0.2)),
+        'hikari':(('jf_alpha',0.7),('af_sky',0.3)),      # spoken with a Japanese accent, see ACCENTED
         # The traffic controller (controller.py): American, so never mistaken for the ship computer's British voice.
         'controller_calm':(('am_michael',0.6),('am_fenrir',0.4)),
         'controller_bright':(('af_sarah',0.6),('af_nova',0.4)),
         'controller_gruff':(('am_fenrir',0.5),('am_echo',0.5))}
 VOICES.update({'nexus_signature':'Nexus signature (Emma blend, UK)','nexus_soft':'Nexus soft (Emma blend, UK)',
                'nexus_synthetic':'Nexus synthetic (Emma blend, UK)','wingman':'Wingman (George blend, UK, male)',
-               'chief':'Chief (Fable blend, UK, male)','ghost':'Ghost (Lily blend, UK, calm)','rook':'Rook (Bella blend, US)','netrunner':'Netrunner (Nova blend, US)','hikari':'Hikari (Sky and Japanese blend)',
+               'chief':'Chief (Fable blend, UK, male)','ghost':'Ghost (Lily blend, UK, calm)','rook':'Rook (Bella blend, US)','netrunner':'Netrunner (Nova blend, US)','hikari':'Hikari (Japanese blend, Japanese accent)',
                'controller_calm':'Controller, calm (Michael blend, US, male)','controller_bright':'Controller, bright (Sarah blend, US, female)','controller_gruff':'Controller, gruff (Fenrir blend, US, male)'})
 DEFAULT_VOICE='nexus_signature'   # owner asked for a more unique voice than stock Emma, 2026-12-20
+
+# Voices whose English is said with a Japanese accent (japanese_accent.py; owner request 2026-12-31).
+ACCENTED=frozenset(('hikari',))
 
 def parts(voice):
     """(stock voice id, weight) pairs that make up a voice id."""
@@ -186,7 +189,9 @@ class KokoroEngine:
         if getattr(self,'data_dir',None) is not None and hasattr(g2p,'use_list'):
             from .pronunciations import load
             g2p.use_list(load(self.data_dir))      # the player's list, re-read only when the file changes
-        for ids in tokens_for(g2p.phonemize(str(text)[:MAX_TEXT])):
+        phonemes=g2p.phonemize(str(text)[:MAX_TEXT])
+        if voice in ACCENTED and mood not in ('alert','urgent'):phonemes=japanese_accent.apply(phonemes)      # warnings stay plain, to be understood at once
+        for ids in tokens_for(phonemes):
             audio=self.session.run(None,{self.input:np.array([[0,*ids,0]],dtype=np.int64),'style':self.style_for(voice,m,len(ids)),
                                          'speed':np_float(speed),**extra,**({HOLD:np.array([holds(ids,PAUSES[mood][0])],dtype=np.float32)} if getattr(self,'held',False) else {})})[0]
             parts.append(trim(np.asarray(audio,dtype=np.float32).ravel()))
