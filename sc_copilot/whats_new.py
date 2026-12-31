@@ -5,6 +5,8 @@ Every release adds its own entry here (tests/test_everyday.py checks that the cu
 from .release import VERSION,version_tuple
 
 NOTES={
+    '0.9.80':('Hikari is more Japanese: a mostly Japanese voice, a Japanese accent, and new lines with everyday Japanese phrases. Warnings are said without the accent, so they stay clear.',
+              'To hear it, open Settings > Character > Personality pack, choose Hikari and press Hear this pack.'),
     '0.9.79':('Operations, Knowledge and Dashboards are tidier. Everyday buttons stay in view with plainer names, and the rest are under Advanced at the bottom of each card. Nothing was removed, and the search on Operations finds them all.',
               'Background knowledge updates are now one switch on the Knowledge tab, and the HUD and live displays open from Operations as well as the Command deck.',
               'The self-test compares speech on 20 sentences instead of 200, so it finishes much sooner.'),

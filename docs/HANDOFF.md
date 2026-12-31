@@ -11,10 +11,10 @@ This repository is public. Never put names, e-mail addresses, local paths, devic
 ## Start here
 
 1. Work from the latest `main`. Before building something new, read "Owner decisions" and "Ruled out or on hold".
-2. **Current version: 0.9.79** (tidy-up, owner's "yes to all" on 2026-12-31): rarely used buttons on Operations, Knowledge and
-   Dashboards sit under **Advanced** in their card (`settings_qt.More`, `layout.more()`), with plainer names; one switch for
-   the background sync; small visual fixes; the self-test's speech comparison is down from 200 sentences to 20; this file cut down.
-   A new button that is not for everyday use goes in with `button(kl.more(),...)`. Drawn on Linux only, not tried on Windows.
+2. **Current version: 0.9.80** (owner request 2026-12-31): Hikari has a mostly Japanese voice blend, a Japanese accent
+   (`japanese_accent.py`) and more Japanese lines. Rendered on Linux and checked with speech recognition, not by ear; the
+   accent costs some clarity (ship and place names most), so warnings leave it out. 0.9.79 tidied the pages: a new button
+   that is not for everyday use goes in with `button(kl.more(),...)`.
 3. **Next step:** nothing approved. Collect the owner's results listed under "Open work".
 
 **Offered to the owner and not approved** (do not build without a yes): a tablet or network view of the HUD (needs a network
@@ -124,6 +124,7 @@ a "got him" phrase for a kill sound.
 - Diagnostics > Check answers on their model (med bed, bed logout, landing and money notes were fixed after their last run).
 
 ### Not yet tried on the owner's PC or in the game
+- **0.9.80:** how Hikari sounds to the owner (accent too strong, too weak, hard to follow?).
 - **0.9.79:** the Advanced parts, new button names and shorter speech comparison.
 - **0.9.52 to 0.9.57:** shield hologram, extra StarStrings labels, trade log wording, AI picks, apps and files,
   ElevenLabs voice and drawn faces, Windows OCR of a contract screenshot, sending a UEX price report.
