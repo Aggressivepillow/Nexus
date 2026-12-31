@@ -35,6 +35,17 @@ def restore(saved,screens):
     return fit(saved,best)
 
 
+def with_title(rect,title,screens):
+    """`rect` is the inside of a window, which is what Qt saves and sets; its title bar (`title` pixels) sits above that.
+    The rectangle that brings the whole title bar back onto a screen, or None when it can be reached as it is."""
+    screens=[s for s in screens if valid_rect(s)]
+    if title<=0 or not valid_rect(rect) or not screens:return None
+    x,y,w,h=rect;bar=(x,y-title,w,title)
+    if any(overlap(bar,s)>=min(MIN_VISIBLE,w)*title and s[1]<=bar[1] and y<=s[1]+s[3] for s in screens):return None
+    x,y,w,h=fit((x,y-title,w,h+title),max(screens,key=lambda s:overlap(rect,s)))
+    return (x,y+title,w,h-title)
+
+
 def preferred_screen(screens,primary):
     """First run: a monitor above the primary (the game screen) wins, then any other monitor, then the primary."""
     screens=[s for s in screens if valid_rect(s)]

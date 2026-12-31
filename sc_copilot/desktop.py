@@ -5,7 +5,7 @@ from contextlib import contextmanager
 import threading
 import sqlite3
 from collections import deque
-from PySide6.QtCore import QRect,QObject, QThread, Signal, Slot, QTimer, QProcess, Qt, QSettings, QUrl
+from PySide6.QtCore import QEvent,QRect,QObject, QThread, Signal, Slot, QTimer, QProcess, Qt, QSettings, QUrl
 from PySide6.QtGui import QShortcut, QKeySequence, QTextCursor, QDesktopServices
 from PySide6.QtWidgets import (QApplication,QWidget,QVBoxLayout,QHBoxLayout,QBoxLayout,QGridLayout,QPlainTextEdit,QLineEdit,QPushButton,QLabel,QFileDialog,QInputDialog,QTabWidget,QComboBox,QSpinBox,QFormLayout,QSystemTrayIcon,QMenu,QMessageBox,QScrollArea,QTableWidget,QTableWidgetItem,QHeaderView,QSplitter,QSizePolicy,QProgressBar,QGroupBox)
 from . import eastern
@@ -5864,6 +5864,22 @@ class Window(QWidget):
 
     def resizeEvent(self,event):
         super().resizeEvent(event);self.arrange()
+
+    def showEvent(self,event):
+        super().showEvent(event);self.keep_title_reachable()
+
+    def changeEvent(self,event):
+        super().changeEvent(event)
+        # Windows moves the window after it reports the change, so look once that is done.
+        if event.type()==QEvent.Type.WindowStateChange:QTimer.singleShot(0,self,self.keep_title_reachable)
+
+    def keep_title_reachable(self):
+        """The saved place is that of the inside of the window. Only once Windows has made the window is the height of its
+        title bar known, so a window that fills the screen is moved down here to keep its buttons on it."""
+        from .window_placement import with_title
+        if not self.isVisible() or self.windowState()&(Qt.WindowState.WindowMinimized|Qt.WindowState.WindowMaximized|Qt.WindowState.WindowFullScreen):return
+        g=self.geometry();target=with_title((g.x(),g.y(),g.width(),g.height()),g.y()-self.frameGeometry().y(),self.window_screens()[0])
+        if target:self.setGeometry(*target)
 
     def arrange(self):
         """Lay the window out for its shape. On a wide screen the chat stands beside the live displays, the Diagnostics
