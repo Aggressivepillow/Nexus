@@ -145,7 +145,18 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python scripts/artifact_manifest.py verify dist
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      # A private repository has 500 MB for all artifacts together: only what "publish" needs, for one day.
       - uses: actions/upload-artifact@v7
+        if: vars.RELEASE_REPOSITORY != ''
+        with:
+          name: SC-CoPilot-Windows-preview
+          path: |
+            dist/installer/
+            dist/artifact-manifest.json
+          if-no-files-found: error
+          retention-days: 1
+      - uses: actions/upload-artifact@v7
+        if: vars.RELEASE_REPOSITORY == ''
         with:
           name: SC-CoPilot-Windows-preview
           path: |
@@ -174,5 +185,7 @@ jobs:
           path: ${{ runner.temp }}/build
       - name: Publish this version unless it is already there
         env:
-          GH_TOKEN: ${{ github.token }}
+          # Unset, the release goes to this repository. RELEASE_REPOSITORY and RELEASE_TOKEN: docs/OWN-RUNNERS.md
+          RELEASE_REPOSITORY: ${{ vars.RELEASE_REPOSITORY }}
+          GH_TOKEN: ${{ vars.RELEASE_REPOSITORY && secrets.RELEASE_TOKEN || github.token }}
         run: bash scripts/publish-release.sh "$RUNNER_TEMP/build/installer"

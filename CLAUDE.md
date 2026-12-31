@@ -143,7 +143,7 @@ python -m compileall -q sc_copilot tests scripts launch.py
 - `.github/workflows/windows.yml` runs on `workflow_dispatch` or on pushes to `main` that touch
   `.github/build-request.txt` or the workflow. To request a Windows build with a change, append a short
   one-line test note to `.github/build-request.txt` (existing convention in every feature commit).
-- The `publish` job in `windows.yml` (push to `main` only, the only job that may write) puts the tested installer on the public Releases page as `v<VERSION>`, and does nothing when that version is there already. So every `VERSION` bump that reaches `main` is offered to every installed Nexus.
+- The `publish` job in `windows.yml` (push to `main` only, the only job that may write) puts the tested installer on the public Releases page as `v<VERSION>`, and does nothing when that version is there already. So every `VERSION` bump that reaches `main` is offered to every installed Nexus. With the variable `RELEASE_REPOSITORY` set it hands the installer to the public page instead (`public-page/`, `docs/OWN-RUNNERS.md`).
 - CI: compileall, `pip check`, full tests with Qt, `source_security.py`, `pip-audit --strict` + SBOM,
   PyInstaller (`Nexus`), frozen smoke test, Inno Setup compile, install/uninstall and cross-version
   upgrade verification, benchmarks, acceptance packet, artifact manifest.
