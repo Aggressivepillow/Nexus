@@ -8,7 +8,7 @@ from sc_copilot.japanese_accent import apply
 from sc_copilot.kokoro_voice import ACCENTED,VOCAB,VOICES
 
 HAS_NUMPY=importlib.util.find_spec('numpy') is not None
-VOICE_DEPS='voice packages not installed'
+VOICE_DEPS='n/a on this platform: voice dependencies (misaki, numpy) are installed and tested on Windows CI'
 
 
 class AccentTests(unittest.TestCase):
