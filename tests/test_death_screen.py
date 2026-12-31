@@ -142,6 +142,10 @@ class DesktopTests(unittest.TestCase):
         s.preview.click();self.assertNotEqual(o.quote,first)
         s.preview_ship.click();self.assertEqual((o.quote,o.lasts),('',SHOWN))
         s.look.setCurrentIndex(s.look.findData('street'))
+        # Windows runners have animations off, which is reduced motion: set it both ways here rather than take the machine's.
+        with patch('sc_copilot.death_screen_qt.still',lambda:True):
+            for _ in range(2):s.preview.click();self.assertFalse(o.flash)
+        moving=patch('sc_copilot.death_screen_qt.still',lambda:False);moving.start();self.addCleanup(moving.stop)
         for _ in range(2):
             s.preview.click()
             if o.word=='WASTED':break
