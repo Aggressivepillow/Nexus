@@ -5,6 +5,8 @@ Every release adds its own entry here (tests/test_everyday.py checks that the cu
 from .release import VERSION,version_tuple
 
 NOTES={
+    '0.9.78':('Deaths now take turns: WASTED with a flash or YOU DIED, then one of 18 funny ones. Under it is one of 100 quotes about war, life and death, or 20 joke lines, and the screen stays up a few seconds longer.',
+              'To use a sound of your own for WASTED or YOU DIED, add it in Settings > Voice > Death screen with those words in its file name.',),
     '0.9.77':('New Nexus profiles start with H for flare or decoy and J for chaff or noise. Existing profiles keep their settings.',
               'To turn the keys off, open Operations > Game actions > Countermeasure keys, clear Enable countermeasure keys and save.'),
     '0.9.76':('Loadout opens the native ship fitter. Filter slots, undo a change or inspect the fitting hologram.',

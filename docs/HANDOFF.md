@@ -29,6 +29,14 @@ for online hearing; 0.9.64 "secret ingredient" joke; 0.9.65 death screen; 0.9.66
 0.9.67 HUD window; 0.9.68 OpenAI in the comparison; 0.9.69 one game version answers; 0.9.70 12-hour Eastern time;
 0.9.71 dropped-connection fix.
 
+## 2026-12-31: 0.9.78 (owner: "quotes about war, surviving, and other things that fit the game")
+
+Follow-ups: 15-20 funny ones plus "the two" (GTA flash and "WASTED", Elden Ring "YOU DIED"), and 100 quotes. Built: deaths
+alternate between those two (flash with an original `flash` sound; `bell`) and 18 funny headlines; `death_quotes.py` has 100
+quotes and 20 joke lines, 9 s on screen, switch `death_screen_quotes`. A player file with "wasted" or "you died" in its name
+plays with that screen. No game audio, fonts or art shipped. Own words in Settings still replace all headlines. Lost ships are
+unchanged, no quote. The flash is skipped with reduced motion. Rendered offscreen on Linux only.
+
 ## 2026-12-27: online hearing results (self-test on the owner's PC)
 
 | Service | Game names heard | Whisper on the same sentences | Time per sentence |
