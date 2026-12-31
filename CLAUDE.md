@@ -133,7 +133,8 @@ python -m compileall -q sc_copilot tests scripts launch.py
 
 ## CI / builds
 
-- `.github/workflows/tests.yml` runs on every PR and on pushes to `main` (a branch is tested through its PR). Linux: compileall, `pip check`, `source_security.py`,
+- `.github/workflows/tests.yml` runs on every PR and on pushes to `main` (a branch is tested through its PR). The Windows shards
+  run only for PRs that change more than `docs/` and `*.md`, and by hand. Own machines: [`docs/OWN-RUNNERS.md`](docs/OWN-RUNNERS.md). Linux: compileall, `pip check`, `source_security.py`,
   full suite with offscreen Qt under `coverage` (`--fail-under=85`, raise it as coverage grows), `SC_COPILOT_SMOKE`
   and the synthetic old-schema `SC_COPILOT_UPGRADE_SMOKE`. Windows: full suite with voice deps as 3 shards on 3 runners
   (`run_tests.py --shard N/3`, each test in exactly one shard) plus the smoke test; `windows.yml` shards its

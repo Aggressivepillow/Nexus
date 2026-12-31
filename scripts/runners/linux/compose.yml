@@ -1,0 +1,21 @@
+# Own Linux runner. No Docker socket, no host folders and no administrator rights inside; limits protect the machine's other programs.
+name: nexus-runner
+services:
+  runner:
+    build: .
+    image: nexus-runner:local
+    init: true
+    restart: on-failure:5
+    environment:
+      REPO: ${REPO:?owner/name}
+      RUNNER_TOKEN: ${RUNNER_TOKEN:-}
+    volumes:
+      - runner:/home/runner/actions   # keeps the registration and the runner's own updates
+    cpus: 2
+    mem_limit: 2560m
+    memswap_limit: 2560m
+    pids_limit: 1024
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+volumes:
+  runner:

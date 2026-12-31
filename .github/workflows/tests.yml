@@ -1,5 +1,7 @@
 name: Tests
 # Fast checks on every push and pull request. The heavier packaging/installer pipeline stays in windows.yml.
+# The repository variables LINUX_RUNNER and WINDOWS_RUNNER name the owner's own machines. Unset, GitHub's machines run the jobs.
+# Never connect an own machine while this repository is public: a stranger's pull request could run code on it.
 on:
   # Branches are tested through their pull request; a push trigger for every branch as well ran each check twice.
   push:
@@ -12,9 +14,32 @@ concurrency:
 permissions:
   contents: read
 jobs:
+  scope:
+    # The Windows shards cost the most. They run for a pull request that changes more than documentation, and by hand.
+    # A push to main skips them: its pull request ran them, and windows.yml runs the full suite again before a release.
+    name: Decide whether Windows tests are needed
+    runs-on: ${{ vars.LINUX_RUNNER || 'ubuntu-24.04' }}
+    timeout-minutes: 5
+    outputs:
+      windows: ${{ steps.decide.outputs.windows }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 2   # a pull request is checked out as a merge commit; its first parent is main
+      - id: decide
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          windows=true
+          if [[ $EVENT == push ]]; then windows=false; fi
+          if [[ $EVENT == pull_request ]]; then
+            changed=$(git diff --name-only HEAD^1 HEAD)
+            if ! grep -qvE '^docs/|\.md$' <<< "$changed"; then windows=false; fi
+          fi
+          echo "windows=$windows" | tee -a "$GITHUB_OUTPUT"
   linux:
     name: Linux (headless Qt, coverage, smoke)
-    runs-on: ubuntu-24.04
+    runs-on: ${{ vars.LINUX_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 25
     env:
       QT_QPA_PLATFORM: offscreen
@@ -27,6 +52,7 @@ jobs:
           cache: pip
           cache-dependency-path: requirements*.txt
       - name: Qt runtime libraries for offscreen rendering and QtMultimedia
+        if: runner.environment == 'github-hosted'   # the owner's own runner image has them (scripts/runners/linux)
         run: sudo apt-get update -qq && sudo apt-get install -y -qq libegl1 libgl1 libxkbcommon0 libfontconfig1 libdbus-1-3 libva2 libva-drm2 libva-x11-2 libvdpau1 libpulse0 libxrandr2 libxrender1 libx11-xcb1
       - name: Compile Python source
         run: python -m compileall -q sc_copilot tests scripts launch.py
@@ -55,7 +81,9 @@ jobs:
     # The full Windows suite took 5.5 to 9 minutes in one job (PR 51 hit the old 8-minute limit), so it runs as
     # 3 equal shards on 3 runners at once. scripts/run_tests.py deals every test into exactly one shard.
     name: Windows tests (shard ${{ matrix.shard }}/3)
-    runs-on: windows-2025
+    needs: scope
+    if: needs.scope.outputs.windows == 'true'
+    runs-on: ${{ vars.WINDOWS_RUNNER || 'windows-2025' }}
     timeout-minutes: 20
     strategy:
       fail-fast: false

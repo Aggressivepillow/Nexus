@@ -37,6 +37,12 @@ quotes and 20 joke lines, 9 s on screen, switch `death_screen_quotes`. A player 
 plays with that screen. No game audio, fonts or art shipped. Own words in Settings still replace all headlines. Lost ships are
 unchanged, no quote. The flash is skipped with reduced motion. Rendered offscreen on Linux only.
 
+## 2026-12-31: private code and own machines (owner request, prepared only)
+
+[`OWN-RUNNERS.md`](OWN-RUNNERS.md) has the plan, the order and what is still open. The workflows can use the owner's machines
+through two repository variables, not set yet. **Do not connect a machine while the repository is public**, and ask the
+owner before changing its visibility or deleting artifacts. The Windows scripts have been checked for syntax only.
+
 ## 2026-12-27: online hearing results (self-test on the owner's PC)
 
 | Service | Game names heard | Whisper on the same sentences | Time per sentence |
