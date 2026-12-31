@@ -15,7 +15,9 @@ foreach ($program in $programs) {
 }
 if (-not (Test-Path (Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6/ISCC.exe'))) { throw 'Inno Setup 6 is not where the build looks for it.' }
 
-# Builds need the internet, not the devices at home. Hyper-V's own network (172.16.0.0/12) stays open: it carries DNS.
+# Builds need the internet, not the devices at home. Hyper-V's own network can also lie in a blocked range and changes when the PC restarts,
+# so names are looked up at public servers (Cloudflare, Quad9) instead of through it.
+Get-NetAdapter | Where-Object Status -eq 'Up' | Set-DnsClientServerAddress -ServerAddresses '1.1.1.1', '9.9.9.9'
 $rule = 'Nexus builder: no home network'
 if (-not (Get-NetFirewallRule -DisplayName $rule -ErrorAction SilentlyContinue)) {
     New-NetFirewallRule -DisplayName $rule -Direction Outbound -Action Block -RemoteAddress '10.0.0.0/8', '192.168.0.0/16', '100.64.0.0/10' | Out-Null
