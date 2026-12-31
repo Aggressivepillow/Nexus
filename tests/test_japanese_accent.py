@@ -1,10 +1,11 @@
-"""Hikari's accent: sounds change the Japanese way, words and punctuation stay, warnings keep plain English."""
+"""Hikari's accent: American English, Japanese words the Japanese way; words and punctuation stay, warnings keep plain English."""
 import importlib.util
 import unittest
 from types import SimpleNamespace
 
 from sc_copilot import japanese_accent
 from sc_copilot.japanese_accent import apply
+from sc_copilot.kokoro_g2p import LEXICON
 from sc_copilot.kokoro_voice import ACCENTED,VOCAB,VOICES
 
 HAS_NUMPY=importlib.util.find_spec('numpy') is not None
@@ -12,14 +13,13 @@ VOICE_DEPS='n/a on this platform: voice dependencies (misaki, numpy) are install
 
 
 class AccentTests(unittest.TestCase):
-    def test_sounds_change_the_japanese_way(self):
-        for plain,accented in (('ɹˈIt','ɾˈaito'),('lˈIt','ɾˈaito'),       # right and light sound the same
-                               ('θɹˈi','sɾˈi'),('vˈɛɹi','bˈeɾi'),('ðə','za'),('fjˈuᵊl','fjˈɯaɾɯ'),
-                               ('kˈɑɹɡO','kˈaːɡoː'),('hˈɪɹO','hˈiɾoː'),('sˈi','ɕˈi')):
-            self.assertEqual(apply(plain),accented,plain)
+    def test_english_stays_american(self):
+        for word in ('ɹˈIt','lˈIt','θɹˈi','vˈɛɹi','ðə','fjˈuᵊl','kˈæptᵊn','dˈWn'):self.assertEqual(apply(word),word)   # R, L, TH, V and endings
+        self.assertEqual(apply('ɡˈO'),'ɡˈoː');self.assertEqual(apply('sˈA'),'sˈeː')                                    # no glide
 
-    def test_little_words_and_final_n_get_no_extra_vowel(self):
-        self.assertEqual(apply('æt'),'at');self.assertEqual(apply('ænd'),'and');self.assertEqual(apply('dˈWn'),'dˈaɯn')
+    def test_japanese_words_are_said_the_japanese_way(self):
+        for word,said in (('arigatou','aɾiɡˈatoː'),('sakura','sakˈɯɾa'),('sugoi','sɯɡˈoi'),('daijoubu','daiʤˈoːbɯ'),('Hikari','hikˈaɾi')):
+            self.assertEqual(apply(LEXICON[word]),said,word)
 
     def test_words_spaces_and_punctuation_stay(self):
         text='ʃˈildz ɑɹ ˈʌp, kˈæptᵊn! fˈɔɹTi tˈu pəɹsˈɛnt… “ɹˈɛdi”?'
@@ -28,8 +28,7 @@ class AccentTests(unittest.TestCase):
         self.assertEqual(apply(''),'')
 
     def test_every_symbol_is_in_the_kokoro_vocabulary(self):
-        made=''.join(new for _,new in japanese_accent.VOWELS)+''.join(new for _,new,_ in japanese_accent.SOFT)+''.join(japanese_accent.ADDED.values())
-        made+=''.join(chr(v) if isinstance(v,int) else v for v in japanese_accent.CONSONANTS.values())
+        made=''.join(map(apply,LEXICON.values()))+''.join([*japanese_accent.SOUNDS.values(),*japanese_accent.ENGLISH.values()])
         self.assertEqual({c for c in made if c not in VOCAB},set())
 
     def test_accented_voices_exist(self):self.assertTrue(ACCENTED<=set(VOICES))
@@ -40,10 +39,10 @@ class AccentTests(unittest.TestCase):
         from sc_copilot.kokoro_voice import KokoroEngine
         engine=KokoroEngine.__new__(KokoroEngine);engine.np=np;engine.voice='hikari';engine.input='tokens';engine.lean={}
         engine.styles={v:np.zeros((510,1,256),dtype=np.float32) for v in ('hikari','rook')}
-        engine.g2p=SimpleNamespace(phonemize=lambda text:'ɹˈIt');sent=[]
+        engine.g2p=SimpleNamespace(phonemize=lambda text:'ɡˈO');sent=[]
         engine.session=SimpleNamespace(run=lambda _,feed:(sent.append(feed['tokens'][0].tolist()),[np.ones(4096,dtype=np.float32)])[1])
         ids=lambda text:[0,*(VOCAB[c] for c in text),0]
-        for voice,mood,said in (('hikari','calm','ɾˈaito'),('hikari','urgent','ɹˈIt'),('hikari','alert','ɹˈIt'),('rook','calm','ɹˈIt')):
+        for voice,mood,said in (('hikari','calm','ɡˈoː'),('hikari','urgent','ɡˈO'),('hikari','alert','ɡˈO'),('rook','calm','ɡˈO')):
             engine.synth('Right.',voice=voice,mood=mood);self.assertEqual(sent[-1],ids(said),(voice,mood))
 
 

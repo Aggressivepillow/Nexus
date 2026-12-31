@@ -94,7 +94,7 @@ Decision (2026-12-20): a request runs at once, with no second confirmation, exce
 | `sc_copilot/crime_ask.py` | Playful crime phrases ("how about we turn evil"), whole sentences only: the runs carrying illegal goods and the illegal contracts, read only (`copilot_voice.route`). |
 | `sc_copilot/contract_scan.py`, `price_report.py` | Hauling stops from a picked screenshot (Windows OCR, static script); one price report to UEX with the player's own keys, only after they press Send and agree. |
 | `sc_copilot/blueprints_owned.py`, `handy.py` | Blueprints the player has (game log or told, `DATA/blueprints_owned.json`); "say that again", voice speed and volume, to-do list. |
-| `sc_copilot/japanese_accent.py` | Hikari's accent (owner request 2026-12-31): rewrites Kokoro phonemes for the voices in `kokoro_voice.ACCENTED`; never applied to warnings. |
+| `sc_copilot/japanese_accent.py` | Hikari's Japanese American accent (owner request 2026-12-31): clear American English, and the words in `kokoro_g2p.JAPANESE` said the Japanese way, for the voices in `kokoro_voice.ACCENTED`; not for warnings. A new Japanese word in her lines goes in that list. |
 | `sc_copilot/portraits.py` | Crew faces (`DATA/portraits`, by name) in the editor and on chat cards (`ChatLog.face`). |
 | `sc_copilot/long_memory.py` | What Nexus remembers between sessions (`DATA/memory.json`): "remember that ...", last goal, ship and purchases; recall, forget, stricter rules for speech. Dialog in `long_memory_qt.py`. |
 | `sc_copilot/money_log.py` | Every wallet change and what the player says it was for (`DATA/money_log.json`, `Keeper`, fed by `reactions_qt`). Unexplained stays unexplained, the player's word stays out of the wallet totals. Dialog in `money_log_qt.py`. |
