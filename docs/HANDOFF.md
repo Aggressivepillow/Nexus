@@ -11,9 +11,9 @@ This repository is public. Never put names, e-mail addresses, local paths, devic
 ## Start here
 
 1. Work from the latest `main`. Before building something new, read "Owner decisions" and "Ruled out or on hold".
-2. **Current version: 0.9.80** (owner request 2026-12-31): Hikari has a mostly Japanese voice blend, a Japanese accent
-   (`japanese_accent.py`) and more Japanese lines. Rendered on Linux and checked with speech recognition, not by ear; the
-   accent costs some clarity (ship and place names most), so warnings leave it out. 0.9.79 tidied the pages: a new button
+2. **Current version: 0.9.80** (owner request 2026-12-31): Hikari is Japanese American, with a mostly Japanese voice blend,
+   a light accent (`japanese_accent.py`) and new lines. A strong Japanese accent was merged first and its release stopped:
+   the owner wanted Japanese American. Rendered on Linux and checked with speech recognition, not by ear. 0.9.79 tidied the pages: a new button
    that is not for everyday use goes in with `button(kl.more(),...)`.
 3. **Next step:** nothing approved. Collect the owner's results listed under "Open work".
 
@@ -124,7 +124,7 @@ a "got him" phrase for a kill sound.
 - Diagnostics > Check answers on their model (med bed, bed logout, landing and money notes were fixed after their last run).
 
 ### Not yet tried on the owner's PC or in the game
-- **0.9.80:** how Hikari sounds to the owner (accent too strong, too weak, hard to follow?).
+- **0.9.80:** how Hikari sounds to the owner (accent too strong or too weak?).
 - **0.9.79:** the Advanced parts, new button names and shorter speech comparison.
 - **0.9.52 to 0.9.57:** shield hologram, extra StarStrings labels, trade log wording, AI picks, apps and files,
   ElevenLabs voice and drawn faces, Windows OCR of a contract screenshot, sending a UEX price report.

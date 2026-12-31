@@ -29,24 +29,28 @@ LEXICON={
     'Khartu':'kˈɑɹtu','Kruger':'kɹˈuɡəɹ','Cellin':'sˈɛlɪn','Klescher':'klˈɛʃəɹ','Delamar':'dˈɛləmˌɑɹ',
     'Shubin':'ʃˈubɪn','Covalex':'kˈOvəlˌɛks','Greycat':'ɡɹˈAkˌæt','Aopoa':'ˌAOpˈOə','Xian':'ʃiˈɑn',"Xi'an":'ʃiˈɑn',
     'Rayari':'ɹAˈɑɹi','Syulen':'sjˈulən','Starlancer':'stˈɑɹlˌænsəɹ','Railen':'ɹˈAlən','aUEC':'ˌAjˌuˌiˈsi',
+    'ICE':'ˈIs','callsign':'kˈɔlsˌIn','netrunner':'nˈɛtɹˌʌnəɹ','shh':'ʃ','callouts':'kˈɔlˌWts','fuelled':'fjˈuəld','tidied':'tˈIdid',
+    'Starmap':'stˈɑɹmˌæp','Invictus':'ɪnvˈɪktəs','Luminalia':'lˌumɪnˈAliə','XenoThreat':'zˈinOθɹˌɛt','Xenothreat':'zˈinOθɹˌɛt',
+    'Jumptown':'ʤˈʌmptˌWn','Fortuna':'fɔɹʧˈunə','Coramor':'kˈɔɹəmˌɔɹ','Baijini':'bIʤˈini','Everus':'ˈɛvəɹəs','Tressler':'tɹˈɛsləɹ',
+    'UEC':'jˌuˌiˈsi','SCU':'ˌɛssˌiˈju','UEX':'jˌuˌiˈɛks','Mobiglas':'mˈObiɡlˌæs','mobiGlas':'mˈObiɡlˌæs',
+}
+
+# Hikari's Japanese words: ɔ is a short o, O a long one. japanese_accent gives them their Japanese sounds.
+JAPANESE={
     'Hikari':'hikˈɑɹi','Hai':'hˈI','hai':'hˈI','Yosh':'jˈɔʃ','Sugoi':'suɡˈɔi','Ganbatte':'ɡɑnbˈɑttɛ','ganbatte':'ɡɑnbˈɑttɛ',
     'Ikuzo':'ikˈuzO','Sumimasen':'sumimˈɑsɛn','Gomen':'ɡɔmˈɛn','Oyasumi':'ɔjˈɑsumi','Wakarimashita':'wɑkɑɹimˈɑʃtɑ',
     'desu':'dˈɛs','ne':'nˈA','sugoi':'suɡˈɔi','yosh':'jˈɔʃ',
     'yatta':'jˈɑttɑ','daijoubu':'dIʤˈObu','sasuga':'sɑsˈuɡɑ','ohayou':'Ohˈɑjo','ojamashimasu':'ɔʤɑmɑʃimˈɑs','ikke':'ˈikkɛ',
     'genki':'ɡˈɛŋki','douitashimashite':'dOitɑʃimˈɑʃtɛ','arigatou':'ɑɹiɡˈɑtO','kirei':'kˈiɹA','sakura':'sɑkˈuɹɑ',
-    # Hikari's words: ɔ is a short o, O a long one (japanese_accent keeps them apart).
     'wakarimashita':'wɑkɑɹimˈɑʃtɑ','gozaimasu':'ɡɔzImˈɑs','konnichiwa':'kɔnniʧiwˈɑ','okaeri':'ɔkˈɑɛɹi','ryoukai':'ɹjOkˈI','mochiron':'mɔʧˈiɹɔn',
     'senchou':'sˈɛnʧO','onegaishimasu':'ɔnɛɡIʃimˈɑs','chotto':'ʧˈɔttɔ','matte':'mˈɑttɛ',
     'hontou':'hOntˈO','subarashii':'subɑɹɑʃˈi','kashikomarimashita':'kɑʃikɔmɑɹimˈɑʃtɑ',
     'yokatta':'jɔkˈɑttɑ','otsukaresama':'ɔʦukɑɹɛsˈɑmɑ','hajimemashite':'hɑʤimɛmˈɑʃtɛ','nani':'nˈɑni',
     'yoroshiku':'jɔɹɔʃˈiku','nasai':'nɑsˈI','ikimashou':'ikimɑʃˈO','yukkuri':'jukkˈuɹi','douzo':'dˈOzɔ','deshita':'dˈɛʃtɑ','kanpeki':'kɑmpɛkˈi','iie':'ˈiɛ',
     'hoshi':'hˈɔʃi','umi':'ˈumi',
-    'mou':'mˈO','ichido':'iʧˈidɔ','ehehe':'ˈɛhɛhɛ','ICE':'ˈIs',
-    'gomen':'ɡɔmˈɛn','callsign':'kˈɔlsˌIn','netrunner':'nˈɛtɹˌʌnəɹ','shh':'ʃ','callouts':'kˈɔlˌWts','fuelled':'fjˈuəld','tidied':'tˈIdid',
-    'Starmap':'stˈɑɹmˌæp','Invictus':'ɪnvˈɪktəs','Luminalia':'lˌumɪnˈAliə','XenoThreat':'zˈinOθɹˌɛt','Xenothreat':'zˈinOθɹˌɛt',
-    'Jumptown':'ʤˈʌmptˌWn','Fortuna':'fɔɹʧˈunə','Coramor':'kˈɔɹəmˌɔɹ','Baijini':'bIʤˈini','Everus':'ˈɛvəɹəs','Tressler':'tɹˈɛsləɹ',
-    'UEC':'jˌuˌiˈsi','SCU':'ˌɛssˌiˈju','UEX':'jˌuˌiˈɛks','Mobiglas':'mˈObiɡlˌæs','mobiGlas':'mˈObiɡlˌæs',
+    'mou':'mˈO','ichido':'iʧˈidɔ','ehehe':'ˈɛhɛhɛ','gomen':'ɡɔmˈɛn',
 }
+LEXICON.update(JAPANESE)
 
 WORD=re.compile(r"[A-Za-z]+(?:['’][A-Za-z]+)*|\d+(?:[.,]\d+)*%?|\S")
 VERB_BEFORE=frozenset('to will would can could should must might may shall i you we they please do does did let'.split())
