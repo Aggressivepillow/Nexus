@@ -67,7 +67,7 @@ def status_answer(text,values,fresh,status='disconnected'):
         if name=='preflight' and (not fresh or not values) and parse_preflight(normalized(text)):return None
         return answer(text,values,fresh,status)
     if not fresh or not values:
-        return f'I have no live telemetry right now ({status}). Connect official game telemetry in Operations, then ask again.'
+        return f'I have no live telemetry right now ({status}). Connect game telemetry in Operations, then ask again.'
     from .actor_situation import where,describe
     def say(*parts):
         parts=[p for p in parts if p]

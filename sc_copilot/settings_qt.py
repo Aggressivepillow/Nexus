@@ -144,6 +144,25 @@ class Fold(QWidget):
     def turn(self,on):self.head.setArrowType(Qt.ArrowType.DownArrow if on else Qt.ArrowType.RightArrow);self.body.setVisible(on)
 
 
+class More(QWidget):
+    """The rarely used buttons of a card, closed until you ask for them. Takes rows like a card."""
+    def __init__(self):
+        super().__init__();self.setObjectName('more');column=QVBoxLayout(self);column.setContentsMargins(20,0,20,16);column.setSpacing(4);self.count=0;self.searched=False
+        self.head=QToolButton();self.head.setObjectName('moreHead');self.head.setCheckable(True);self.head.setArrowType(Qt.ArrowType.RightArrow);self.head.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
+        self.head.setCursor(Qt.CursorShape.PointingHandCursor);column.addWidget(self.head,0,Qt.AlignmentFlag.AlignLeft)
+        self.body=Card(None);self.body.setObjectName('moreBody');self.body.form.setContentsMargins(0,4,0,0);self.body.hide();column.addWidget(self.body);self.head.toggled.connect(self.turn);self.head.clicked.connect(self.chosen)
+    def add(self,*row):self.body.add(*row);self.count+=1;self.head.setText(f'Advanced ({self.count})')
+    addWidget=add
+    def turn(self,on):self.head.setArrowType(Qt.ArrowType.DownArrow if on else Qt.ArrowType.RightArrow);self.body.setVisible(on)
+    def chosen(self,_):self.searched=False
+    def search(self,words):
+        """Open for a search that finds one of these buttons, and close again after it. What the player opened stays open."""
+        found=bool(words) and any(all(word in b.text().casefold() for word in words) for b in self.body.findChildren(QAbstractButton))
+        if found and not self.head.isChecked():self.searched=True;self.head.setChecked(True)
+        elif not found and self.searched:self.searched=False;self.head.setChecked(False)
+    def room(self):"""Height the open buttons take.""";return 0 if self.body.isHidden() else self.body.height()+self.layout().spacing()
+
+
 class Chips(QWidget):
     """Short entries as chips with a field to add one. `fit` returns the cleaned list, so a refused entry simply does not appear."""
     changed=Signal(list)
@@ -228,11 +247,16 @@ class Card(QFrame):
     def __init__(self,heading):
         super().__init__();self.setObjectName('card');self.title=heading.text() if heading else '';outer=QVBoxLayout(self);outer.setContentsMargins(0,0,0,0);outer.setSpacing(0)
         if heading:outer.addWidget(heading)
-        body=QWidget();body.setObjectName('cardBody');outer.addWidget(body);self.rows=0;self.buttons=None;self.labels=[]
+        body=QWidget();body.setObjectName('cardBody');outer.addWidget(body);self.rows=0;self.extra=None;self.body=body;self.buttons=None;self.labels=[]
         self.form=QFormLayout(body);self.form.setContentsMargins(20,14,20,18);self.form.setVerticalSpacing(12);self.form.setHorizontalSpacing(22);self.form.setLabelAlignment(Qt.AlignmentFlag.AlignLeft|Qt.AlignmentFlag.AlignVCenter)
         self.form.setRowWrapPolicy(QFormLayout.RowWrapPolicy.WrapAllRows);self.form.setFieldGrowthPolicy(QFormLayout.FieldGrowthPolicy.AllNonFixedFieldsGrow)
+    def more(self):
+        """The card's Advanced part, at its bottom; made the first time something goes into it."""
+        if self.extra is None:self.extra=More();self.layout().addWidget(self.extra);self.body.setVisible(self.rows>0)
+        return self.extra
     def add(self,*row):
         self.rows+=1
+        if self.extra is not None:self.body.setVisible(True)
         if len(row)==1 and isinstance(row[0],QPushButton):
             if self.buttons is None:
                 holder=QWidget();holder.setObjectName('cardButtons');policy=QSizePolicy(QSizePolicy.Policy.Preferred,QSizePolicy.Policy.Minimum);policy.setHeightForWidth(True);holder.setSizePolicy(policy)
@@ -273,6 +297,7 @@ class CardColumn(QWidget):
             self.cards.append(Card(row[0] if title else None));self.sides[0].insertWidget(self.sides[0].count()-1,self.cards[-1]);self.placed=None
             if len(self.cards)>1:self.setMaximumWidth(min(len(self.cards),COLUMNS)*WIDEST)
         if not title:self.cards[-1].add(*row)
+    def more(self):return self.cards[-1].more()
     def addWidget(self,widget):self.addRow(widget)
     def addLayout(self,layout):self.addRow(layout)
     def two(self):
@@ -293,7 +318,7 @@ class CardColumn(QWidget):
         places=[0]*len(self.cards)
         if count>1:
             wide=(self.width()-16*(count-1))//count
-            places=spread([0 if gone else max(card.heightForWidth(wide),card.sizeHint().height())+16 for card,gone in zip(self.cards,hidden)],count)
+            places=spread([0 if gone else max(card.heightForWidth(wide),card.sizeHint().height())-(card.extra.room() if card.extra else 0)+16 for card,gone in zip(self.cards,hidden)],count)
         if (count,places)==self.placed:return
         self.placed=(count,places)
         for card,place in zip(self.cards,places):
@@ -488,6 +513,9 @@ QFrame#card QPushButton[chip="true"] {{ background: {c['selected']}; border-radi
 QFrame#card QPushButton[chip="true"]:hover {{ border: 1px solid {c['accent']}; }}
 QWidget#fold {{ background: {c['inset']}; border: 1px solid {c['edge']}; border-radius: 8px; }}
 QToolButton#foldHead {{ background: {c['inset']}; color: {c['text']}; border: 1px solid {c['edge']}; border-radius: 8px; padding: 8px 10px; text-align: left; }}
+QToolButton#moreHead {{ background: transparent; color: {c['muted']}; border: 1px solid transparent; border-radius: 8px; padding: 5px 8px 5px 0; }}
+QToolButton#moreHead:hover, QToolButton#moreHead:focus {{ color: {c['text']}; border: 1px solid {c['focus']}; }}
+QFrame#moreBody {{ background: transparent; border: none; }}
 QToolButton#foldHead:hover, QToolButton#foldHead:focus {{ border: 1px solid {c['focus']}; }}
 QLabel#foldBody {{ color: {c['muted']}; padding: 10px 14px; }}
 QSlider {{ background: transparent; min-height: 26px; }}

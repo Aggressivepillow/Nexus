@@ -361,3 +361,4 @@ Version 0.9.0 (PRs 35-64): About / self-test report shows 0.9.0; run the guided 
 0.9.76: Check native fitting, schematic and local model selection, all three chart systems and opt-in Erkul Live.
 0.9.77: Verify fresh profiles default to H and J, the off toggle persists after restart, and upgrades keep existing choices.
 0.9.78: Settings > Voice > Death screen > Preview: you died, four times; expect WASTED with a flash or YOU DIED every other time, a funny headline between, and a quote under each.
+0.9.79: Open Operations, Knowledge and Dashboards; expect fewer buttons, an Advanced line per card that opens on a click, and search "game log" on Operations opening the right one.

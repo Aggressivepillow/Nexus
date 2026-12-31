@@ -140,7 +140,7 @@ def answer(text,values,fresh,status='disconnected'):
     name=kind(text)
     if name is None:return None
     if not fresh or not values:
-        return f'I have no live telemetry right now ({status}), so I can\'t check the ship. Connect official game telemetry in Operations, then ask again.'
+        return f'I have no live telemetry right now ({status}), so I can\'t check the ship. Connect game telemetry in Operations, then ask again.'
     if name=='preflight':return report(values)
     if not in_ship(values):return "I can't see a ship right now."
     if name=='doors':

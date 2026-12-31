@@ -4,7 +4,7 @@ A personal, local-first desktop companion for Star Citizen on Windows. Formerly 
 that, SC Co-Pilot). Unofficial fan project, not affiliated with or endorsed by Cloud Imperium Games. Nexus's own code is MIT licensed ([`LICENSE`](LICENSE); the Star Citizen SDK parts keep CIG's terms).
 Third-party licences and the open items before a public release: [`docs/THIRD-PARTY-LICENCES.md`](docs/THIRD-PARTY-LICENCES.md).
 
-> **Status: preview 0.9.78, unsigned, not a stable release.** CI builds and tests the app on Windows. No live game,
+> **Status: preview 0.9.79, unsigned, not a stable release.** CI builds and tests the app on Windows. No live game,
 > local AI, audio or GPU hardware acceptance, independent security audit, or signed release is claimed.
 > See [Personal-only release review](docs/PERSONAL-RELEASE-REVIEW.md) and [Release gates](docs/RELEASE-GATES.md).
 
@@ -294,9 +294,9 @@ In short:
   telemetry**, or just open Nexus: with **Connect game telemetry when Nexus opens** on (default) it asks for the
   passphrase once at launch. The passphrase is saved encrypted for your Windows account (DPAPI) and goes only to
   `127.0.0.1:2942`. If the game ever rejects it (you regenerated it), Nexus forgets it and asks for the new one.
-- **Game actions.** Also set Game Telemetry Actions to Yes. **List game actions the game allows**, then type
+- **Game actions.** Also set Game Telemetry Actions to Yes. **List the allowed game actions**, then type
   `/action v_invoke_ping` or say a bound phrase such as "toggle landing gear". Nexus shows the pending action; it
-  is sent only when you say "confirm action" or press **Confirm pending game action** within 15 seconds.
+  is sent only when you say "confirm action" or press **Confirm the waiting action** within 15 seconds.
   Every action the game lists is allowed, combat and targeting included; self-destruct, eject, emergency exit and jettison always wait for a confirmation.
 - The official stream has no kill events, so the achievements kill counter still reads `Game.log`. The stream
   reports incoming missile and hit warning lights, but not who is targeting you.

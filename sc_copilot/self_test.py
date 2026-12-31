@@ -29,10 +29,10 @@ STATUSES=('pass','warn','fail','skip')
 AUTO_PREFIX='Self-test: '
 CHAT_QUESTION='Nexus self-test: in one sentence, what does a quantum drive do?'
 SPOKEN_PHRASE='Landing gear down. Quantum drive ready.'
-# The speech comparison. Owner request 2026-12-27: while Nexus is being tested, use a major part of the free daily allowance.
+# The speech comparison. 200 sentences while Nexus was being tested (owner request 2026-12-27), 20 since 2026-12-31 (owner's yes).
 # Google's free limits for gemini-transcribe-1 (rate limits page, 2026-12): 30 requests a minute, 300 a day, shared with the
-# player's own talking. To turn it back down, lower COMPARE_SENTENCES (3 asks only the three below).
-COMPARE_SENTENCES=200
+# player's own talking. 3 asks only the three below.
+COMPARE_SENTENCES=20
 COMPARE_PER_MINUTE=24
 COMPARE_PHRASES=(('Set a course for Lorville, then Orison.',('Lorville','Orison')),
                  ('Where can I sell Quantainium near MicroTech?',('Quantainium','MicroTech')),
@@ -451,7 +451,7 @@ class Runner:
     def telemetry_stream(self,data):
         if self.facts.get('game_available') is False:raise Skip('Game telemetry unavailable. Start the game and retry.')
         state=self.inputs.live_state
-        if not self.inputs.telemetry_connected or state is None:raise Skip('Not connected. Connect official game telemetry under Operations first.')
+        if not self.inputs.telemetry_connected or state is None:raise Skip('Not connected. Connect game telemetry under Operations first.')
         deadline=perf_counter()+self.stream_wait
         while True:
             status,values,fresh=state.snapshot()

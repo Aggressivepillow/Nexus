@@ -1,6 +1,6 @@
 # In-game play-test checklist
 
-Generated from `sc_copilot/playtest.py` for Nexus 0.9.78; regenerate with `python -m sc_copilot.playtest > docs/PLAYTEST.md`.
+Generated from `sc_copilot/playtest.py` for Nexus 0.9.79; regenerate with `python -m sc_copilot.playtest > docs/PLAYTEST.md`.
 
 One walk through every live feature. In Nexus, press **Play-test** under the glance strip (or Diagnostics >
 **Play-test checklist**) to record pass, fail or skip with a short note per step; results stay in
@@ -36,7 +36,7 @@ unsafe for your character or ship (P25 to P27 can cost you a ship).
 | Step | Check | Do | Expect |
 |---|---|---|---|
 | P06 | Game telemetry settings | In the game: Options > Game Telemetry = Yes, Local Services Access = Local Only, Game Telemetry Actions = Yes. Click Game Telemetry Passphrase to copy it. | The game shows the settings and copies a passphrase. |
-| P07 | Wrong passphrase is refused | Operations > Connect official game telemetry, and paste a wrong passphrase on purpose. | Nexus says the game rejected the passphrase and stops. It does not keep retrying. |
+| P07 | Wrong passphrase is refused | Operations > Connect game telemetry, and paste a wrong passphrase on purpose. | Nexus says the game rejected the passphrase and stops. It does not keep retrying. |
 | P08 | Connect and receive frames | Tick the alerts you want (shield/hull, fuel, engineering, survival, gameplay events, combat watch, travel watch). Connect again with the real passphrase. | Within a few seconds the glance badge changes from OFF to OK (or CAUTION/CRITICAL if something is wrong) and the status says frames are arriving. |
 
 ## Ship
@@ -45,7 +45,7 @@ unsafe for your character or ship (P25 to P27 can cost you a ship).
 |---|---|---|---|
 | P09 | Shields and hull tiles | Sit in the pilot seat and power on. Compare the Shields and Hull tiles with the in-game HUD. | The numbers match the HUD to within a few percent. Ship name is right. |
 | P10 | Fuel tiles | Compare the H2 fuel and QT fuel tiles with the HUD fuel gauges. | Both match the HUD to within a few percent. |
-| P11 | Seat and gameplay events | While parked, search Operations for "seat" and press Review gameplay event receipts to enable tracking if needed. Leave the pilot seat, sit down again, then press Review gameplay event receipts again. | Seat exit and seat entry are listed, in order. |
+| P11 | Seat and gameplay events | While parked, search Operations for "seat" and press Show seat and gameplay events to enable tracking if needed. Leave the pilot seat, sit down again, then press Show seat and gameplay events again. | Seat exit and seat entry are listed, in order. |
 | P12 | Flight warnings | Open Flight warnings, tick Use official game telemetry, and fly a landing approach with gear up, then lower it. | Altitude and sink callouts while descending, a gear-up warning near the ground, and silence once the gear is down. |
 | P13 | Glance readable from the game seat | From your normal seat, glance up at Nexus during flight. | You can read the badge word and the tiles without leaning in. CAUTION and CRITICAL stand out. |
 
@@ -62,7 +62,7 @@ unsafe for your character or ship (P25 to P27 can cost you a ship).
 
 | Step | Check | Do | Expect |
 |---|---|---|---|
-| P18 | Location and law | Operations > Review current location, quantum travel and contract, at a station and again in space. | Location and jurisdiction match the star map. Armistice zone is yes at the station and no outside it. |
+| P18 | Location and law | Operations > Where am I, and what is next?, at a station and again in space. | Location and jurisdiction match the star map. Armistice zone is yes at the station and no outside it. |
 | P19 | Quantum travel | Set a quantum destination and jump. Review the situation again while traveling. | Destination, ETA and distance are shown and count down. The QT fuel tile drops after the jump. |
 | P20 | Travel watch | With travel watch ticked, make two or three jumps, leave an armistice zone, then review quantum fuel use and range. | After each jump it says how much fuel was used and the range left. Leaving the armistice zone is announced. |
 | P21 | Tracked contract | Accept a contract and track it. Review the situation. | The contract title, next objective and objectives done match the mobiGlas. |
@@ -76,7 +76,7 @@ unsafe for your character or ship (P25 to P27 can cost you a ship).
 | P24 | After-action | Stay out of combat for at least 30 seconds after the fight. | The end of the engagement is announced and an after-action summary appears. Operations > Review combat watch lists it. |
 | P25 | Low shield and hull levels | Let shields fall below your HUD warning limit (default 25%), and hull below 50%, if it is safe to do so. | The tile turns CAUTION at the limit and CRITICAL at half of it, with the word as well as the colour. |
 | P26 | Atmosphere and radiation | Go on EVA, or walk into a hazardous or radiation area with Flight warnings open. | Survival alert for the atmosphere, and Geiger ticks that speed up with radiation. |
-| P27 | Death and respawn | If you die anyway, respawn and check Review gameplay event receipts. | Death and respawn are listed, and the tiles come back after you board a ship again. |
+| P27 | Death and respawn | If you die anyway, respawn and check Show seat and gameplay events. | Death and respawn are listed, and the tiles come back after you board a ship again. |
 
 ## Wrap-up
 
@@ -84,7 +84,7 @@ unsafe for your character or ship (P25 to P27 can cost you a ship).
 |---|---|---|---|
 | P28 | Game closed and reopened | Close the game while connected. Wait 10 seconds, then start it again and load in. | Glance shows NO SIGNAL within about 3 seconds of closing. Nexus keeps retrying and frames resume after loading in, without pasting the passphrase again unless the game made a new one. |
 | P29 | Frame rate | Note the game's frame rate in one spot with Nexus connected, then with it disconnected. | No noticeable difference, and no stutter while Nexus speaks. |
-| P30 | Stop telemetry | Operations > Stop official game telemetry. | The badge says OFF, alerts stop, and nothing more is spoken. |
+| P30 | Stop telemetry | Operations > Stop game telemetry. | The badge says OFF, alerts stop, and nothing more is spoken. |
 | P31 | Bug report | Click Report bug, describe anything that failed, and save the report. Open the file in a text editor and search it for your passphrase. | The file saves, lists your play-test results, and does not contain your passphrase. |
 
 ## Co-pilot and local AI

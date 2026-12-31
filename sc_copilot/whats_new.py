@@ -5,6 +5,9 @@ Every release adds its own entry here (tests/test_everyday.py checks that the cu
 from .release import VERSION,version_tuple
 
 NOTES={
+    '0.9.79':('Operations, Knowledge and Dashboards are tidier. Everyday buttons stay in view with plainer names, and the rest are under Advanced at the bottom of each card. Nothing was removed, and the search on Operations finds them all.',
+              'Background knowledge updates are now one switch on the Knowledge tab, and the HUD and live displays open from Operations as well as the Command deck.',
+              'The self-test compares speech on 20 sentences instead of 200, so it finishes much sooner.'),
     '0.9.78':('Deaths now take turns: WASTED with a flash or YOU DIED, then one of 18 funny ones. Under it is one of 100 quotes about war, life and death, or 20 joke lines, and the screen stays up a few seconds longer.',
               'To use a sound of your own for WASTED or YOU DIED, add it in Settings > Voice > Death screen with those words in its file name.',),
     '0.9.77':('New Nexus profiles start with H for flare or decoy and J for chaff or noise. Existing profiles keep their settings.',

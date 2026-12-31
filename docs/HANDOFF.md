@@ -1,137 +1,25 @@
 # Handoff notes
 
-State of Nexus as of 2026-12-28, written so another assistant (or person) can carry on with **no access to earlier
+State of Nexus as of 2026-12-31, written so another assistant (or person) can carry on with **no access to earlier
 conversations, notes or files**. [`CLAUDE.md`](../CLAUDE.md) holds the rules and the module map; this file holds the
-state, the owner's decisions and what is still open. The longer, older history of each feature is in this file's Git
-history (`git log -p docs/HANDOFF.md`).
+state, the owner's decisions and what is still open. What each release changed is in `sc_copilot/whats_new.py` and on the
+GitHub Releases page; older detail is in this file's Git history (`git log -p docs/HANDOFF.md`). Replace outdated text here,
+do not add a section per release.
 
 This repository is public. Never put names, e-mail addresses, local paths, device ids or secrets in it.
 
 ## Start here
 
-1. Work from the latest main. Comm-Link sync was merged in #235.
-2. **0.9.77** enables H and J for fresh profiles and keeps the off toggle and existing choices. It includes the 0.9.76 native fitter, optional Erkul Live, three-system chart and hull schematics.
-3. **Next step** Verify the thinking sound on Windows and collect the remaining live results below.
-4. Before building something new, read "Owner decisions" and "Ruled out or on hold".
+1. Work from the latest `main`. Before building something new, read "Owner decisions" and "Ruled out or on hold".
+2. **Current version: 0.9.79** (tidy-up, owner's "yes to all" on 2026-12-31): rarely used buttons on Operations, Knowledge and
+   Dashboards sit under **Advanced** in their card (`settings_qt.More`, `layout.more()`), with plainer names; one switch for
+   the background sync; small visual fixes; the self-test's speech comparison is down from 200 sentences to 20; this file cut down.
+   A new button that is not for everyday use goes in with `button(kl.more(),...)`. Drawn on Linux only, not tried on Windows.
+3. **Next step:** nothing approved. Collect the owner's results listed under "Open work".
 
-Unmerged on purpose: `claude/scan-installer` (a one-off Defender scan of 0.9.6 and 0.9.13 previews, finished, never
-meant to ship).
-
-**Offered to the owner and not approved** (do not build without a yes):
-- A tablet or network view of the HUD. It would change the 2026-12-22 "no phone or second PC" decision and need a
-  network listener, which the security rules forbid today.
-- A "glance" layout for the HUD.
-- A "got him" phrase for a kill sound.
-
-**Releases since 0.9.57:** 0.9.57 trading and hauling gaps; 0.9.58 Performance tab; 0.9.59 five-hour voice check;
-0.9.60 crime phrases; 0.9.61 live performance test; 0.9.62 voice fixes and "max" power holds once; 0.9.63 game names
-for online hearing; 0.9.64 "secret ingredient" joke; 0.9.65 death screen; 0.9.66 200-sentence hearing comparison;
-0.9.67 HUD window; 0.9.68 OpenAI in the comparison; 0.9.69 one game version answers; 0.9.70 12-hour Eastern time;
-0.9.71 dropped-connection fix.
-
-## 2026-12-31: 0.9.78 (owner: "quotes about war, surviving, and other things that fit the game")
-
-Follow-ups: 15-20 funny ones plus "the two" (GTA flash and "WASTED", Elden Ring "YOU DIED"), and 100 quotes. Built: deaths
-alternate between those two (flash with an original `flash` sound; `bell`) and 18 funny headlines; `death_quotes.py` has 100
-quotes and 20 joke lines, 9 s on screen, switch `death_screen_quotes`. A player file with "wasted" or "you died" in its name
-plays with that screen. No game audio, fonts or art shipped. Own words in Settings still replace all headlines. Lost ships are
-unchanged, no quote. The flash is skipped with reduced motion. Rendered offscreen on Linux only.
-
-## 2026-12-31: Nexus stays public (owner decision)
-
-Private code with builds on the owner's machines was prepared and dropped the same day; the scripts are in Git history (#241 to #243).
-Kept: Windows tests run only for pull requests that change more than documentation, and by hand.
-
-## 2026-12-27: online hearing results (self-test on the owner's PC)
-
-| Service | Game names heard | Whisper on the same sentences | Time per sentence |
-|---|---|---|---|
-| OpenAI (0.9.70, full 200 run) | 162 of 204 | 134 of 204 | 0.6 s (Whisper 0.3 s) |
-| Gemini | about 127 of 170 | not recorded | cut short by the free limit |
-
-Computer-spoken sentences, so the owner's voice will differ. OpenAI was recommended as the hearing choice; which one
-they use is not recorded. Choosing either is an existing setting.
-
-## 2026-12-27: 0.9.71, dropped connection (PR #232)
-
-A connection that drops mid-answer from Gemini or OpenAI now keeps Whisper's words. Not run on Windows or with a real
-dropped connection.
-
-## 2026-12-27: 0.9.70 (owner: "change the time in nexus to 12 hour eastern")
-
-`eastern.py` is the one place for clock times: everything shown or spoken is 12-hour US Eastern, and reminder and org
-operation times the player gives are read as Eastern. The daylight saving rule is computed (Windows has no zone data for
-Python; no `tzdata` dependency). Saved records, JSON reports, CSV-like exports and file names keep their formats. In-game
-planet time (`local_time`) is 12-hour but not Eastern. New code that shows a time must use `eastern`. Not tried on Windows.
-
-## 2026-12-27: 0.9.69, two game versions answered as one (owner: release it)
-
-Self-test 0.9.66 failed with "found 2" for `/ship X1`: the Wiki published 5.0.0 and the database keeps 4.10.3 beside it
-(by design), and only stats-file copies were hidden. `superseded.py` now lists the older copy of each UUID in its own table
-and present-game lookups skip it; no record is changed or deleted. A new lookup over `records` must add `CURRENT` unless it
-compares patches or asks for one version. The first start after the update works the list out once (about 25 s measured
-read-only through a VM on the owner's database; faster natively is a guess). Not run on Windows. Five "PYAM Exec" names are
-two different ships each and still ask which.
-
-## 2026-12-27: 0.9.68 (owner: "lets add the functionality but ill set it up later", OpenAI in the speech comparison)
-
-`self_test.speech_compare` asks each online service that has a saved key (Gemini, OpenAI) and stops each on its own. The
-owner has since saved an OpenAI key (results above). First Gemini run (0.9.66): 94 of 123 names to Whisper's 83,
-0.6 s to 0.3 s, stopped by a 429 after 119 sentences.
-
-## 2026-12-27: 0.9.67 (owner request "copy the HUDs as closely as you can", then map, markers, beacons, social)
-
-`hud.py`, `hud_qt.py`: a second-screen HUD window with On foot, Flight and Map pages and a missile warning. The owner linked
-Spooner Systems (and an Android port of it). Its licence is all rights reserved and bars presenting its design as your own, so
-everything here is Nexus's own; the owner was told. Body positions are from the MIT database already credited. Markers come
-from `/showlocation` on the clipboard, read only on a button press. Not tried on Windows, in the game, or with a real
-`/showlocation` line or missile light. Social system and sending beacons to other players: not built; the owner was asked how
-(Discord webhook recommended, a party server, or not at all) and chose "No social part": markers stay on the PC.
-Telemetry gives no missile direction or distance, no weapons on your back and no position.
-
-## 2026-12-27: 0.9.66 (owner request, "utilize a major portion of the daily allowance" while testing)
-
-`self_test.speech_compare` is one check, run last: `COMPARE_SENTENCES` (200) sentences at `COMPARE_PER_MINUTE` (24). Lower the
-first once testing is over. Google's free limits for `gemini-transcribe-1`: 30 a minute, 300 a day. Not run on Windows or
-against Google.
-
-## 2026-12-27: 0.9.65 (owner request "a different sound each time", GTA and Elden Ring style death screens)
-
-`death_screen.py`, `death_screen_qt.py`: on `death` (telemetry) or `ship-lost` (game log) a click-through, no-focus,
-always-on-top window shows for 6 s in one of two looks with one of six computed sounds or the owner's own files (shuffle,
-no repeat in a row). The other games' audio, fonts, art and wording are not shipped; the owner can type their own words.
-On by default, switch and Preview in Settings > Voice. RSI's support page on overlays discusses crashes and conflicts only;
-no CIG statement allowing or banning such a window was found. Not tried on Windows, over the game, or with real death
-events. Exclusive Fullscreen hides it.
-
-## 2026-12-27: 0.9.63 (owner question "can't we give it the same knowledge base?")
-
-Gemini and OpenAI hearing now get the word list Whisper gets (`hint_list`; not the database): Gemini as
-`audioTranscriptionConfig.customVocabulary`, OpenAI as `keywords[]`. A 400 answer is asked once more without it. Shapes are from
-the public API docs; never tried against either service (no key here).
-The owner also asked for a side-by-side test: `self_test.speech_compare`, three computer-spoken sentences. The Gemini model is
-now `gemini-transcribe-1` (Google's model page calls it a drop-in upgrade for `gemini-3.5-transcribe`).
-
-## 2026-12-27: 0.9.60 (owner request "add a phrase that triggers illegal things")
-
-`crime_ask.py`: whole-sentence playful phrases answer with the runs carrying illegal goods (`judge(illegal='only')`) and
-illegal contracts. Not tried on Windows, by voice or in the game. Not added to the Long voice check's list.
-
-## 2026-12-26, later: 0.9.56 (owner request "add ... like Wingman")
-
-Built on `claude/wingman-features`: trades from the game log (`game_log.trade`, `money_log`), open contracts and spoken plans
-(`missions_log.py`, `handy.py`), one-switch telemetry setup (`telemetry_setup.py`), apps, folders, file and song search (`desktop_apps.py`),
-and AI picks that run without asking (switch on by default; the owner's "yes" and "switch on by default"). Not tried on Windows, by voice
-or in the game. The trade log wording is from public tools: ask for a `Game.log` with a purchase and a sale.
-
-Online voices (owner request, "lets build in them all"; `voice_cloud.py`, `voice_cloud_qt.py`): ElevenLabs talking, OpenAI
-or Gemini hearing, drawn crew faces (OpenAI images), all off without the owner's own key. The owner accepts Gemini's free
-tier using their data ("fair trade off ... as long as it works well"). None was tried against the real service: request
-shapes come from public API pages, and Gemini's inline audio for the transcription model is the least certain. Also new:
-`learned.py`, `thinking_sound.py`, clock requests. The screenshot request was dropped on the owner's word. The owner will "decide more" about what else to add.
-
-Asked for and not built yet: Spotify/TIDAL playback control beyond search (Spotify needs their Premium and a developer app; TIDAL has no
-remote control), StarHead data (no public API terms found yet), plug-ins and MCP servers, other AI services for the thinking (only the ChatGPT plan). The owner does not want Stream Deck, macOS, Linux or other games.
+**Offered to the owner and not approved** (do not build without a yes): a tablet or network view of the HUD (needs a network
+listener, which the security rules forbid, and changes the "no phone or second PC" decision); a "glance" layout for the HUD;
+a "got him" phrase for a kill sound.
 
 ## Working with the owner
 
@@ -146,106 +34,18 @@ remote control), StarHead data (no public API terms found yet), plug-ins and MCP
 
 ## Where things stand
 
-- **0.9.74** The owner requested varied boarding greetings with natural specialty wording, flight systems ready
-  and exterior door commands. The current game lists v_flightready and v_close_all_doors, both press only.
-  The owner wants direct exterior lights without the short-phrase offer, and LAMP and night vision as synonyms.
-  The game listed separate on/off IDs for both. Questions remain read-only. Test on a LAMP-equipped vehicle.
-  Keep lock and unlock acknowledgments literal. Check lock and open readings independently.
-  No countermeasure launches appeared among 190 live actions. Give exact saved control hints where available.
-  Generic countermeasure wording asks for the selected launch only where offered. Chaff means noise, flare means decoy.
-  The owner explicitly chose close-all for close ramp and close rear ramp. No ramp-only ID appeared. Feedback checks the same ship after five seconds without retrying any game action.
-  Questions about ship specs and nearby services now use the saved names for more wordings.
-  The Wiki's ARGO_MPUV_1T is now called MPUV. Recognize its old Tractor name when the current record confirms the rename.
-  Ship family costs ask for a variant. Green has a conflicting designation and some locations lack a reliable clock.
-  All 41 previously missed typed cases reached local answers in an isolated replay. No new audio or game session.
-- **0.9.73** Comm-Link background sync saves just the selected articles, with a transactional undo record for those IDs.
-  The archive outgrew the whole-category transfer limit. Manual category deltas retain the 64 MiB limit. The local
-  Comm-Link coverage scan is bounded separately at 512 MiB. A rotating schedule has no total percent complete.
-  The 0.9.72 self-test passed X1 with multiple versions and finished all 200 sentences. Gemini stopped on HTTP 429.
-  The background sync runs separately from the self-test.
-
-- **0.9.72** The thinking sound defaults on with spoken replies and preserves saved choices. Multi-step commands
-  reserve the full quota up front, stop unless each step returns OK and remember only confirmed steps. Earlier successes
-  cannot be rolled back. Power plans with unavailable steps are held. Online hearing now explains the crew-name trigger
-  and optional vocabulary. Default blueprint lookups rank game versions. Same-build ship copies prefer Wiki records
-  and the superseded table is rebuilt once. Reminders use the next repeated hour and skipped spring times are invalid.
-  Regression checks use synthetic data and mocked actions. Live game and audio checks remain open.
-
-- **0.9.62** (2026-12-27, the overnight 0.9.59 check, 8,869 of 9,918): about 970 of the 1,049 misses replay as fixed. Most
-  were a few words the Windows voice gets wrong ("SEU", "whole health"), the rest listed names; what is left is too garbled
-  to guess ("the ship" for "the Shiv", "H" for an HDRSO outpost). Also: the Hull ships' stats were taken for the player's
-  own hull, and "set a 3 minute timer" was not a timer. Third set of check sentences; the first two are fixtures in
-  `tests/`. The owner said yes to "max shields" moving power (it
-  switched shields on): it now sends one `_increase` action held for 2 s when the game lists
-  it as holdable (their pick over repeated presses, which CIG's terms would call a macro), else one step. That a
-  hold fills the system has not been tried in the game.
-- **0.9.59** (2026-12-27, owner request "a 5 hour question thing"): the Long voice check runs five hours. After the fixed
-  list and the name questions (about 9,200 on 4.10.3 records) it reads the same again faster, then slower
-  (`voice_sweep.PACES`). Not tried on Windows.
-- **0.9.57** (2026-12-26, owner request "plug all the gaps"): trading and hauling gaps. All UEX prices at once, and a
-  fix: a terminal with no reported demand was never offered as a buyer (most of them). Illegal goods, box sizes, times,
-  mixed and multi-stop runs, selling splits, price history, loading plan, danger marks, contract screenshot, UEX price
-  report. Checked against live UEX data on Linux. Not tried: Windows OCR, sending a report, voice, the game. Left out:
-  a cargo grid picture and live piracy reports (no source). Trade logging from the game log came in 0.9.56 (PR #214).
-- **0.9.54** (2026-12-26, owner request "make sure 100% are accurate", then new questions): names listed as Whisper
-  wrote them (`heard_names.py`, only inside a question of a known shape), other wordings (`reword.py`), and the voice
-  check's second set of sentences; the first set is a fixture in `tests/sweep_first_list.py`. A replay of the 0.9.51
-  run's 187 misses leaves one ("the ship" heard for "the Shiv"). The listed names come from the Windows test voice, so a
-  real voice will differ. The owner said yes to "pull the gear up", "lock every door" and "start the quantum jump"
-  sending their actions; the last one uses the game's quantum drive toggle, as "engage quantum drive" does.
-- **0.9.53** (2026-12-26, owner request "full StarStrings coverage", "also other StarStrings packs"): `text_fill.py` adds the
-  labels the BeltaKoda Remix and ExoAE packs have for names StarStrings leaves bare (106 names on the real 5.0 files), in the
-  `Mil/1/A` form; only labels are taken, and neither pack states a licence, so nothing of theirs is stored. Same switch as
-  the added stats. Also carries the "NYXI" fix. Not tried on Windows or seen in the game.
-- **0.9.52** (2026-12-26, owner request, from seeing AuxHUD's): live shield hologram on the Ship tab
-  (`ship_hologram.py`, `ship_hologram_qt.py`) for ships converted by the add-on; the flat outline otherwise. Also reads
-  "hitch rate" as "pitch rate". Tried here only with a made-up model: that real converted ships face the right way
-  (nose at -z) and that telemetry's class name matches the model id are unchecked in the game.
-- **0.9.51** (2026-12-25, from the owner's second hour-long check, on 0.9.48): names with the same letters spaced or
-  hyphenated another way ("hover quad", "300 I", "PAF2") are taken as the saved name (`name_slot.py`).
-- **0.9.50** (2026-12-25, owner request): questions about a screenshot are gone ("look at my screenshot", the
-  Screenshot… button, the picture model and its settings). The older HUD screenshot review and folder watch on
-  Operations are a different feature and stay.
-- **0.9.49** (2026-12-25, from the owner's results on 0.9.47): their self-test passed (10, 3 skipped) and the
-  hour-long voice check finished (2,257 sentences: fixed list 246 of 247, name questions 1,366 of 2,010). `name_slot.py`
-  tries the whole name against every saved outpost, ship, hand weapon and good in questions of a known shape; replaying
-  their 2,257 heard sentences here fixes 387 of the 645 failures and renames none of the 5,083 typed ones. A missing
-  gun or part on a named ship is now said, not left to the model. The other 258 are mostly names the Windows voice and
-  Whisper garble beyond recognition. Not tried on their PC, and their own voice will differ.
-- **0.9.48** (2026-12-25, owner request): the Long voice check keeps Windows from sleeping while it runs
-  (`keep_awake.py`, `SetThreadExecutionState`; the screen may turn off). Not tried on a PC.
-- **0.9.47** (2026-12-25, owner's yes): short ship names. A name without its mark resolves ("Constellation Taurus"),
-  and a family or a ship with two marks asks which one, also for prices, which used to show paints or flight blades
-  (`ship_aliases.stem` and `family`). On real 4.10.3 records 101 of about 3,400 typed name questions still go to the AI
-  model, nearly all because the record has no such figure (ground vehicles have no quantum drive, shield or guns). Not
-  tried by voice or on Windows.
-- **0.9.46** (2026-12-24, owner request: "Add them all", then released on their yes): mining and hauling (PR #204). `rock_break.py`
-  ("can my laser break ...", community rule mass x 0.2 / (1 - resistance), mort13 via IrregularsToolkit, MIT), `/rock` with
-  downloaded prices and a rock given in SCU, and `hauling.py` (stop list and suggested order from the log's objective lines).
-  The objective wording comes from covalex-relay and starglance (MIT) and has not been seen in the owner's log: ask for a
-  `Game.log` from a session with two or three hauling contracts. That the scanner shows a rock's SCU is also unconfirmed.
-  Not tried on Windows, by voice or in the game.
-- **0.9.45** (2026-12-24, owner request): the Long voice check runs for an hour. The fixed list comes first, then
-  questions about the names in the saved records (`voice_sweep_names.py`, about 4,800 on 4.10.3 records). Fixes a crash
-  on "what is the damage of the <knife>". The typed half was run on real records; the spoken half not at all.
-- **0.9.44** (2026-12-24): best refinery answers (PR #200), fixes for the words Whisper got wrong in the owner's first
-  long voice check (PR #201), a fix so an update started inside Nexus moves the program to `Programs\Nexus` (checked on the
-  Windows runner, not on the owner's PC), and this handoff.
-- **0.9.43:** hangar and keycard timers, server status, settings backup, fleet summary, loadout shopping list, gun
-  damage against armor, mining and money answers, blueprint list, "say that again", voice speed and volume, to-do list.
-- **0.9.38 to 0.9.42:** folders renamed to Nexus, injuries by body part, character-panel 3D view, beginner how-to
-  answers, black box, ship fact answers, full-window tabs with a Text panel button, long voice check, performance record
-  on by default, and the fix for voice input breaking after an update (0.9.42).
-- **Installed:** the owner has run Nexus up to 0.9.70 on their PC (long voice check on 0.9.59, speech comparison on
-  0.9.66 and 0.9.70). Those cover voice and answers only; very little else has a result from their PC or from the game.
-
-- **Performance tab (0.9.58, branch `claude/fps-tuner`, owner request 2026-12-26):** `fps_tuner.py` tries the game's saved
-  graphics values one launch at a time. Unverified on the owner's PC: that telemetry reports the frame rate, that the game
-  keeps values written to `attributes.xml`, and what the level numbers mean (names were checked against the owner's file, where
-  nearly every level is already 1, so upscaling is the main thing left to test).
-
-- **Performance live test (0.9.61, branch `claude/fps-live`, owner request 2026-12-27):** one launch; the player changes
-  settings in the game's menu and Nexus only measures. Unverified: which options apply without a restart, and telemetry FPS.
+- **Hearing** (the owner's PC, 2026-12-27, computer-spoken sentences, so their own voice will differ): OpenAI heard 162 of 204
+  game names, Whisper 134 on the same sentences, at 0.6 s against 0.3 s; Gemini about 127 of 170, cut short by its free limit.
+  OpenAI was recommended; which one they use is not recorded.
+- **Long voice check** (0.9.59, 8,869 of 9,918 passed): about 970 of the 1,049 misses replay as fixed since 0.9.62. The rest is
+  too garbled to guess.
+- **Ship commands:** the live action list has one close-all-doors id and no ramp id, and separate on and off ids for lights and
+  LAMP. No countermeasure launches appeared among 190 live actions, hence the optional countermeasure keys. "Max shields"
+  sends one held `_increase` action (repeated presses would be a macro under CIG's terms).
+- **Knowledge:** the database keeps older game versions beside the newest by design; `superseded.py` hides them from present-game
+  lookups. The Comm-Link archive outgrew the whole-category transfer limit, so it syncs article by article.
+- **Installed:** the owner has run Nexus up to at least 0.9.72 on their PC. Those results cover voice, answers and the self-test;
+  very little else has a result from their PC or from the game.
 
 ## Owner decisions
 
@@ -267,6 +67,12 @@ remote control), StarHead data (no public API terms found yet), plug-ins and MCP
 | 2026-12-27 | Diagnostics > Track final AI request timings is on by default (owner request "turn on track final ai timings default"); memory only, off in private mode, turning it off is remembered. Not tried on Windows. |
 | 2026-12-27 | Change to "no overlay" (2026-12-22): the owner asked for a death screen over the game. Only an ordinary click-through window with an off switch; injection, game memory and screen reading stay ruled out. |
 | 2026-12-27 | Enable the thinking sound by default. |
+| 2026-12-27 | HUD: no social part. Markers stay on the PC and nothing is sent to other players. |
+| 2026-12-27 | Clock times are 12-hour US Eastern (`eastern.py`); saved records and exports keep their formats. |
+| 2026-12-28 | "Close ramp" and "close rear ramp" close every exterior door. Countermeasure keys may stay on across restarts. |
+| 2026-12-29 | Loadout opens the native fitter; the official Erkul site is an optional separate browser. No data copying, no shared sign-in. |
+| 2026-12-31 | Nexus stays public. Private code with builds on their own machines was prepared and dropped (#241 to #244). |
+| 2026-12-31 | Tidy-up approved: rare buttons under Advanced, plainer names, a 20-sentence speech comparison, and deleting the merged branches (the owner runs a script for that). |
 
 ## Ruled out or on hold
 
@@ -280,6 +86,9 @@ remote control), StarHead data (no public API terms found yet), plug-ins and MCP
   A draft question to CIG was offered to the owner and not sent. Built-in power plans (up to 3 actions) carry the same
   doubt, and the owner knows.
 - **Needs a yes first:** a code-signing certificate (costs money), an Anthropic or other API key, a new free account.
+- **Asked for and not built:** Spotify or TIDAL control beyond search (Spotify needs Premium and a developer app; TIDAL has no
+  remote control), StarHead data (no public API terms found), plug-ins and MCP servers, other AI services for the thinking.
+  The owner does not want Stream Deck, macOS, Linux or other games. Questions about a screenshot were removed on their word.
 
 ## Open work
 
@@ -303,7 +112,8 @@ remote control), StarHead data (no public API terms found yet), plug-ins and MCP
 - Check spoken ship variants, yaw versus roll and outpost names with a real microphone on 0.9.74.
 - Listen for the cue on typed and spoken questions, then turn it off, save settings and restart to check the opt-out.
 - Verify that Comm-Link coverage advances in the installed 0.9.73 build, including after restarting.
-- A try of the HUD window (with a real `/showlocation`), the death screen, Eastern times and crime phrases
+- A try of the HUD window (with a real `/showlocation`), the death screens of 0.9.78, Eastern times and crime phrases
+- A `Game.log` with a purchase and a sale (the trade wording comes from public tools)
 - Performance tab and live test results in the game
 - Installing StarStrings from Diagnostics, and the shield hologram in a Gladius or Arrow
 - A `Game.log` from a session with two or three hauling contracts (checks the stop list)
@@ -314,6 +124,7 @@ remote control), StarHead data (no public API terms found yet), plug-ins and MCP
 - Diagnostics > Check answers on their model (med bed, bed logout, landing and money notes were fixed after their last run).
 
 ### Not yet tried on the owner's PC or in the game
+- **0.9.79:** the Advanced parts, new button names and shorter speech comparison.
 - **0.9.52 to 0.9.57:** shield hologram, extra StarStrings labels, trade log wording, AI picks, apps and files,
   ElevenLabs voice and drawn faces, Windows OCR of a contract screenshot, sending a UEX price report.
 - **0.9.58 to 0.9.71:** Performance tab and live test, "max" power hold, crime phrases, death screen (over the game and
@@ -363,7 +174,7 @@ Good to know:
   Never suggest switching off Chrome or Defender protection; the in-app update avoids the browser.
 - The repository is public, so its Actions runners are free. The private add-on repository's Actions use the account's
   allowance, which was used up as of 2026-12-23 (until the 11th of the following month, per the owner).
-- A protected session may be unable to delete branches. `claude/scan-installer` is a finished one-off the owner can delete.
+- A cloud session gets 403 on deleting branches and on creating or editing releases: the owner does those.
 
 ## Where things are
 
@@ -402,18 +213,3 @@ Good to know:
   by a performance record (about 116 FPS while playing). Whisper and Kokoro run on the processor.
 - New JSON stores use `safe_store.write`; single settings changes use `settings.update`; long knowledge jobs use
   `knowledge_worker`, never `run_job` (it closes the microphone).
-
-## Pull request history
-
-| Change | Status |
-| --- | --- |
-| #233 handoff for 0.9.71 | Merged |
-| #234 thinking sound and five audit fixes | Merged |
-| #235 incremental Comm-Link sync | Merged |
-| #236 ship and place recognition, cockpit commands and boarding greetings | Merged |
-| #237 Persistent countermeasure opt-in | Merged |
-| #238 Native hangar, local 3D schematics and star map | Merged |
-| Default H and J for new profiles | 0.9.77 release branch |
-
-Every pull request up to #232 is merged or was closed because its commits arrived another way. `git log --merges` and
-the GitHub Releases page say which version has what.

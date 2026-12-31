@@ -114,7 +114,7 @@ class FlightWatch(QDialog):
         if self.owner.private_conversation.isChecked():
             return
         if not self.official_running():
-            self.status.setText('Connect official game telemetry under Operations first.')
+            self.status.setText('Connect game telemetry under Operations first.')
             return
         self.official = True
         self.key.setEnabled(False)

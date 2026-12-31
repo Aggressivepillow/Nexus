@@ -39,12 +39,12 @@ STEPS=(
     Step('P05','Before the game','Voice input','Hold to talk (or Ctrl+Enter) and say "what is a Gladius".','The transcript matches what you said and waits for you to send it. Nothing runs on its own.'),
     # Connecting.
     Step('P06','Connect','Game telemetry settings','In the game: Options > Game Telemetry = Yes, Local Services Access = Local Only, Game Telemetry Actions = Yes. Click Game Telemetry Passphrase to copy it.','The game shows the settings and copies a passphrase.'),
-    Step('P07','Connect','Wrong passphrase is refused','Operations > Connect official game telemetry, and paste a wrong passphrase on purpose.','Nexus says the game rejected the passphrase and stops. It does not keep retrying.'),
+    Step('P07','Connect','Wrong passphrase is refused','Operations > Connect game telemetry, and paste a wrong passphrase on purpose.','Nexus says the game rejected the passphrase and stops. It does not keep retrying.'),
     Step('P08','Connect','Connect and receive frames','Tick the alerts you want (shield/hull, fuel, engineering, survival, gameplay events, combat watch, travel watch). Connect again with the real passphrase.','Within a few seconds the glance badge changes from OFF to OK (or CAUTION/CRITICAL if something is wrong) and the status says frames are arriving.'),
     # Flying.
     Step('P09','Ship','Shields and hull tiles','Sit in the pilot seat and power on. Compare the Shields and Hull tiles with the in-game HUD.','The numbers match the HUD to within a few percent. Ship name is right.'),
     Step('P10','Ship','Fuel tiles','Compare the H2 fuel and QT fuel tiles with the HUD fuel gauges.','Both match the HUD to within a few percent.'),
-    Step('P11','Ship','Seat and gameplay events','While parked, search Operations for "seat" and press Review gameplay event receipts to enable tracking if needed. Leave the pilot seat, sit down again, then press Review gameplay event receipts again.','Seat exit and seat entry are listed, in order.'),
+    Step('P11','Ship','Seat and gameplay events','While parked, search Operations for "seat" and press Show seat and gameplay events to enable tracking if needed. Leave the pilot seat, sit down again, then press Show seat and gameplay events again.','Seat exit and seat entry are listed, in order.'),
     Step('P12','Ship','Flight warnings','Open Flight warnings, tick Use official game telemetry, and fly a landing approach with gear up, then lower it.','Altitude and sink callouts while descending, a gear-up warning near the ground, and silence once the gear is down.'),
     Step('P13','Ship','Glance readable from the game seat','From your normal seat, glance up at Nexus during flight.','You can read the badge word and the tiles without leaning in. CAUTION and CRITICAL stand out.'),
     # Game actions.
@@ -53,7 +53,7 @@ STEPS=(
     Step('P16','Game actions','Cancel and expiry','Request self-destruct (/action v_self_destruct) and say "cancel action". Request it again and wait 20 seconds without saying "confirm action".','Nothing is sent in either case. The pending action is dropped after 15 seconds.'),
     Step('P17','Game actions','Combat ids still need confirmation','Type /action with a combat id from /actions (for example a countermeasure or target-cycle id), then wait 15 seconds without confirming.','A pending action prompt appears; nothing is sent, and the proposal expires after 15 seconds.'),
     # Travel and situation.
-    Step('P18','Travel','Location and law','Operations > Review current location, quantum travel and contract, at a station and again in space.','Location and jurisdiction match the star map. Armistice zone is yes at the station and no outside it.'),
+    Step('P18','Travel','Location and law','Operations > Where am I, and what is next?, at a station and again in space.','Location and jurisdiction match the star map. Armistice zone is yes at the station and no outside it.'),
     Step('P19','Travel','Quantum travel','Set a quantum destination and jump. Review the situation again while traveling.','Destination, ETA and distance are shown and count down. The QT fuel tile drops after the jump.'),
     Step('P20','Travel','Travel watch','With travel watch ticked, make two or three jumps, leave an armistice zone, then review quantum fuel use and range.','After each jump it says how much fuel was used and the range left. Leaving the armistice zone is announced.'),
     Step('P21','Travel','Tracked contract','Accept a contract and track it. Review the situation.','The contract title, next objective and objectives done match the mobiGlas.'),
@@ -63,11 +63,11 @@ STEPS=(
     Step('P24','Combat and hazards','After-action','Stay out of combat for at least 30 seconds after the fight.','The end of the engagement is announced and an after-action summary appears. Operations > Review combat watch lists it.'),
     Step('P25','Combat and hazards','Low shield and hull levels','Let shields fall below your HUD warning limit (default 25%), and hull below 50%, if it is safe to do so.','The tile turns CAUTION at the limit and CRITICAL at half of it, with the word as well as the colour.'),
     Step('P26','Combat and hazards','Atmosphere and radiation','Go on EVA, or walk into a hazardous or radiation area with Flight warnings open.','Survival alert for the atmosphere, and Geiger ticks that speed up with radiation.'),
-    Step('P27','Combat and hazards','Death and respawn','If you die anyway, respawn and check Review gameplay event receipts.','Death and respawn are listed, and the tiles come back after you board a ship again.'),
+    Step('P27','Combat and hazards','Death and respawn','If you die anyway, respawn and check Show seat and gameplay events.','Death and respawn are listed, and the tiles come back after you board a ship again.'),
     # Robustness and wrap-up.
     Step('P28','Wrap-up','Game closed and reopened','Close the game while connected. Wait 10 seconds, then start it again and load in.','Glance shows NO SIGNAL within about 3 seconds of closing. Nexus keeps retrying and frames resume after loading in, without pasting the passphrase again unless the game made a new one.'),
     Step('P29','Wrap-up','Frame rate','Note the game\'s frame rate in one spot with Nexus connected, then with it disconnected.','No noticeable difference, and no stutter while Nexus speaks.'),
-    Step('P30','Wrap-up','Stop telemetry','Operations > Stop official game telemetry.','The badge says OFF, alerts stop, and nothing more is spoken.'),
+    Step('P30','Wrap-up','Stop telemetry','Operations > Stop game telemetry.','The badge says OFF, alerts stop, and nothing more is spoken.'),
     Step('P31','Wrap-up','Bug report','Click Report bug, describe anything that failed, and save the report. Open the file in a text editor and search it for your passphrase.','The file saves, lists your play-test results, and does not contain your passphrase.'),
     # Co-pilot and local AI (any time; the AI steps work without the game).
     Step('P32','Co-pilot and local AI','Local AI setup','Settings > Local AI > Set up local AI. Accept the download if offered, then the test message.','Each step asks first. It ends with "Test reply received" and how long it took. Note the time.'),
