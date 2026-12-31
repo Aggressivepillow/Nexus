@@ -1,4 +1,6 @@
 name: Windows preview test and package
+# WINDOWS_RUNNER and LINUX_RUNNER: see tests.yml. The installer checks delete test data in the user folders, so an own Windows runner
+# must be a separate virtual machine, never the PC that somebody plays on.
 on:
   workflow_dispatch:
   push:
@@ -17,7 +19,7 @@ jobs:
     # The full suite as 3 shards on 3 runners at once (one job took close to its 8-minute limit). The build below
     # only starts when every shard passes, so the release gate is unchanged.
     name: Regression suite (shard ${{ matrix.shard }}/3)
-    runs-on: windows-2025
+    runs-on: ${{ vars.WINDOWS_RUNNER || 'windows-2025' }}
     timeout-minutes: 20
     strategy:
       fail-fast: false
@@ -40,7 +42,7 @@ jobs:
           python scripts/run_tests.py --max-skips 0 -v --shard ${{ matrix.shard }}/3
   build:
     needs: tests
-    runs-on: windows-2025
+    runs-on: ${{ vars.WINDOWS_RUNNER || 'windows-2025' }}
     timeout-minutes: 35
     env:
       QT_QPA_PLATFORM: offscreen
@@ -158,7 +160,7 @@ jobs:
     # Publishes the exact installer the build job tested. Only for main, and only this job may write.
     needs: build
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    runs-on: ubuntu-24.04
+    runs-on: ${{ vars.LINUX_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 15
     permissions:
       contents: write
