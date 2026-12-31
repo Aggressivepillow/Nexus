@@ -1,6 +1,4 @@
 name: Windows preview test and package
-# WINDOWS_RUNNER and LINUX_RUNNER: see tests.yml. The installer checks delete test data in the user folders, so an own Windows runner
-# must be a separate virtual machine, never the PC that somebody plays on.
 on:
   workflow_dispatch:
   push:
@@ -13,13 +11,12 @@ concurrency:
   cancel-in-progress: false
 permissions:
   contents: read
-  actions: read
 jobs:
   tests:
     # The full suite as 3 shards on 3 runners at once (one job took close to its 8-minute limit). The build below
     # only starts when every shard passes, so the release gate is unchanged.
     name: Regression suite (shard ${{ matrix.shard }}/3)
-    runs-on: ${{ vars.WINDOWS_RUNNER || 'windows-2025' }}
+    runs-on: windows-2025
     timeout-minutes: 20
     strategy:
       fail-fast: false
@@ -42,7 +39,7 @@ jobs:
           python scripts/run_tests.py --max-skips 0 -v --shard ${{ matrix.shard }}/3
   build:
     needs: tests
-    runs-on: ${{ vars.WINDOWS_RUNNER || 'windows-2025' }}
+    runs-on: windows-2025
     timeout-minutes: 35
     env:
       QT_QPA_PLATFORM: offscreen
@@ -104,13 +101,13 @@ jobs:
       - name: Verify per-user installation and uninstall
         shell: pwsh
         run: ./scripts/verify-install.ps1
-      - name: Download pinned historical preview artifact
-        uses: actions/download-artifact@v7
-        with:
-          name: SC-CoPilot-Windows-preview
-          run-id: 49207924014
-          github-token: ${{ github.token }}
-          path: ${{ runner.temp }}/historical-preview
+      - name: Download the pinned 0.8.0 installer (a pre-release, which Nexus never offers as an update)
+        shell: pwsh
+        run: |
+          $zip = "$env:RUNNER_TEMP/historical-preview.zip"
+          Invoke-WebRequest "https://github.com/$env:GITHUB_REPOSITORY/releases/download/upgrade-test-0.8.0/Nexus-upgrade-test-0.8.0.zip" -OutFile $zip -MaximumRetryCount 3 -RetryIntervalSec 10
+          if ((Get-FileHash $zip -Algorithm SHA256).Hash -ne '5d196648bf4813dfe2863da6f890cdd3b05ff45e3e3871d374e8b398ab659d67') { throw 'The 0.8.0 file is not the pinned one' }
+          Expand-Archive -LiteralPath $zip -DestinationPath "$env:RUNNER_TEMP/historical-preview"
       - name: Verify historical cross-build upgrade and synthetic data preservation
         shell: pwsh
         run: ./scripts/verify-upgrade.ps1 -PriorRoot "$env:RUNNER_TEMP/historical-preview"
@@ -145,18 +142,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python scripts/artifact_manifest.py verify dist
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-      # A private repository has 500 MB for all artifacts together: only what "publish" needs, for one day.
       - uses: actions/upload-artifact@v7
-        if: vars.RELEASE_REPOSITORY != ''
-        with:
-          name: SC-CoPilot-Windows-preview
-          path: |
-            dist/installer/
-            dist/artifact-manifest.json
-          if-no-files-found: error
-          retention-days: 1
-      - uses: actions/upload-artifact@v7
-        if: vars.RELEASE_REPOSITORY == ''
         with:
           name: SC-CoPilot-Windows-preview
           path: |
@@ -171,7 +157,7 @@ jobs:
     # Publishes the exact installer the build job tested. Only for main, and only this job may write.
     needs: build
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    runs-on: ${{ vars.LINUX_RUNNER || 'ubuntu-24.04' }}
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
       contents: write
@@ -185,7 +171,5 @@ jobs:
           path: ${{ runner.temp }}/build
       - name: Publish this version unless it is already there
         env:
-          # Unset, the release goes to this repository. RELEASE_REPOSITORY and RELEASE_TOKEN: docs/OWN-RUNNERS.md
-          RELEASE_REPOSITORY: ${{ vars.RELEASE_REPOSITORY }}
-          GH_TOKEN: ${{ vars.RELEASE_REPOSITORY && secrets.RELEASE_TOKEN || github.token }}
+          GH_TOKEN: ${{ github.token }}
         run: bash scripts/publish-release.sh "$RUNNER_TEMP/build/installer"

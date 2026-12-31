@@ -37,13 +37,10 @@ quotes and 20 joke lines, 9 s on screen, switch `death_screen_quotes`. A player 
 plays with that screen. No game audio, fonts or art shipped. Own words in Settings still replace all headlines. Lost ships are
 unchanged, no quote. The flash is skipped with reduced motion. Rendered offscreen on Linux only.
 
-## 2026-12-31: private code and own machines (owner request, prepared only)
+## 2026-12-31: Nexus stays public (owner decision)
 
-[`OWN-RUNNERS.md`](OWN-RUNNERS.md) has the plan, the order and what is still open. The workflows can use the owner's machines
-through two repository variables, not set yet. **Do not connect a machine while the repository is public**, and ask the
-owner before changing its visibility or deleting artifacts. The Windows scripts have been checked for syntax only.
-`public-page/` holds the public installer page and its publishing job, tried only against a stand-in for GitHub (`tests/test_installer_page.py`).
-**Next:** keep the 0.8.0 installer as a release file before 2027-03-14, then try the page for real with an older installed copy.
+Private code with builds on the owner's machines was prepared and dropped the same day; the scripts are in Git history (#241 to #243).
+Kept: Windows tests run only for pull requests that change more than documentation, and by hand.
 
 ## 2026-12-27: online hearing results (self-test on the owner's PC)
 
@@ -292,8 +289,8 @@ remote control), StarHead data (no public API terms found yet), plug-ins and MCP
   whatever the prompt says; answer those from the records without the model, as for med beds.
 
 ### Dates to remember
-- The upgrade check in `windows.yml` downloads the artifact of Actions run 49207924014, which expires **2027-03-14**.
-  Release builds fail after that unless it is replaced.
+- None for the upgrade check any more: its 0.8.0 installer is kept in the pre-release `upgrade-test-0.8.0`. Don't delete that
+  release, and keep it a pre-release: Nexus asks for the latest full release and must never be offered it.
 - Now that the Wiki has 5.0.0 records, recheck the mining lists, how-to notes,
   place names and Nyx answers. Review `event_calendar.USUAL` yearly and `base_plan.STATUS` when CIG ships base building.
 

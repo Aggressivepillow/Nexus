@@ -134,7 +134,7 @@ python -m compileall -q sc_copilot tests scripts launch.py
 ## CI / builds
 
 - `.github/workflows/tests.yml` runs on every PR and on pushes to `main` (a branch is tested through its PR). The Windows shards
-  run only for PRs that change more than `docs/` and `*.md`, and by hand. Own machines: [`docs/OWN-RUNNERS.md`](docs/OWN-RUNNERS.md). Linux: compileall, `pip check`, `source_security.py`,
+  run only for PRs that change more than `docs/` and `*.md`, and by hand. Linux: compileall, `pip check`, `source_security.py`,
   full suite with offscreen Qt under `coverage` (`--fail-under=85`, raise it as coverage grows), `SC_COPILOT_SMOKE`
   and the synthetic old-schema `SC_COPILOT_UPGRADE_SMOKE`. Windows: full suite with voice deps as 3 shards on 3 runners
   (`run_tests.py --shard N/3`, each test in exactly one shard) plus the smoke test; `windows.yml` shards its
@@ -143,7 +143,7 @@ python -m compileall -q sc_copilot tests scripts launch.py
 - `.github/workflows/windows.yml` runs on `workflow_dispatch` or on pushes to `main` that touch
   `.github/build-request.txt` or the workflow. To request a Windows build with a change, append a short
   one-line test note to `.github/build-request.txt` (existing convention in every feature commit).
-- The `publish` job in `windows.yml` (push to `main` only, the only job that may write) puts the tested installer on the public Releases page as `v<VERSION>`, and does nothing when that version is there already. So every `VERSION` bump that reaches `main` is offered to every installed Nexus. With the variable `RELEASE_REPOSITORY` set it hands the installer to the public page instead (`public-page/`, `docs/OWN-RUNNERS.md`).
+- The `publish` job in `windows.yml` (push to `main` only, the only job that may write) puts the tested installer on the public Releases page as `v<VERSION>`, and does nothing when that version is there already. So every `VERSION` bump that reaches `main` is offered to every installed Nexus.
 - CI: compileall, `pip check`, full tests with Qt, `source_security.py`, `pip-audit --strict` + SBOM,
   PyInstaller (`Nexus`), frozen smoke test, Inno Setup compile, install/uninstall and cross-version
   upgrade verification, benchmarks, acceptance packet, artifact manifest.

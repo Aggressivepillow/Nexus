@@ -1,6 +1,6 @@
 """Verify only the historical installer inputs used by the upgrade gate.
 
-The downloaded archive must come from the pinned trusted GitHub workflow run.
+The files come from the pinned GitHub workflow run, kept in the release upgrade-test-0.8.0 (SHA-256 in windows.yml).
 This is deliberately not a full portable artifact verification or signature check.
 """
 import argparse
