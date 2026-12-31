@@ -5,6 +5,7 @@ Every release adds its own entry here (tests/test_everyday.py checks that the cu
 from .release import VERSION,version_tuple
 
 NOTES={
+    '0.9.81':('The top of the Nexus window no longer ends up above the screen, where minimize and close could not be clicked. A window that was already stuck there comes back by itself.',),
     '0.9.80':('Hikari is now Japanese American: a new voice, clear American English, Japanese words said the Japanese way, and new lines with everyday Japanese phrases.',
               'To hear it, open Settings > Character > Personality pack, choose Hikari and press Hear this pack.'),
     '0.9.79':('Operations, Knowledge and Dashboards are tidier. Everyday buttons stay in view with plainer names, and the rest are under Advanced at the bottom of each card. Nothing was removed, and the search on Operations finds them all.',
