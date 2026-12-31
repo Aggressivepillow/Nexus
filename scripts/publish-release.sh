@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Publish the installer that this workflow run built and tested. Arguments: the folder with the build's installer files.
-# Needs GH_TOKEN, GITHUB_REPOSITORY and GITHUB_SHA. A version that is already on GitHub is never changed.
+# Needs GH_TOKEN, GITHUB_REPOSITORY and GITHUB_SHA. With RELEASE_REPOSITORY set, the installer goes to that public page instead. A version that is already on GitHub is never changed.
 set -euo pipefail
+here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 cd "$1"
 version=$(jq -r .version build-info.json)
 [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo 'Bad version in build-info.json'; exit 1; }
@@ -12,6 +13,7 @@ tr -d '\r' < SHA256SUMS.txt > "$out/SHA256SUMS.txt"
 sha=$(awk -v n="$name" '$2==n {print $1}' "$out/SHA256SUMS.txt")
 [[ $sha =~ ^[0-9a-f]{64}$ ]] || { echo 'No checksum for the installer'; exit 1; }
 echo "$sha  $name" | sha256sum --check --strict
+if [[ -n ${RELEASE_REPOSITORY:-} ]]; then exec bash "$here/hand-over-release.sh" "$version" "$name" RELEASE-NOTES.md; fi
 
 tags=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[].tag_name')
 refs=$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/$tag" --jq '.[].ref')

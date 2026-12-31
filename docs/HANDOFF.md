@@ -42,6 +42,8 @@ unchanged, no quote. The flash is skipped with reduced motion. Rendered offscree
 [`OWN-RUNNERS.md`](OWN-RUNNERS.md) has the plan, the order and what is still open. The workflows can use the owner's machines
 through two repository variables, not set yet. **Do not connect a machine while the repository is public**, and ask the
 owner before changing its visibility or deleting artifacts. The Windows scripts have been checked for syntax only.
+`public-page/` holds the public installer page and its publishing job, tried only against a stand-in for GitHub (`tests/test_installer_page.py`).
+**Next:** keep the 0.8.0 installer as a release file before 2027-03-14, then try the page for real with an older installed copy.
 
 ## 2026-12-27: online hearing results (self-test on the owner's PC)
 

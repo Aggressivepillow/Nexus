@@ -48,22 +48,24 @@ A job that is running when a game starts may fail and need "Re-run failed jobs".
 
 ## Before the repository can go private
 
-Not built yet. Each of these breaks something if skipped.
+Each of these breaks something if skipped. The publishing job (1 and 2) is built but has only run against a stand-in for GitHub.
 
 1. **Updates.** Installed copies ask `Aggressivepillow/Nexus` for the latest release. Plan: rename the code repository,
    then create a new public `Nexus` with only a README, the releases and one publishing workflow. The address stays the same,
    so no special last version is needed. GitHub's own forwarding from the old name stops once the name is used again.
 2. **Who uploads.** `self_update.offer` accepts an installer only when `github-actions[bot]` uploaded it. A build that uploads
-   with the owner's token is refused by every installed copy. So the private build puts the installer in a draft release of the
-   public repository, and a workflow **in the public repository** checks the SHA-256 and uploads it again as the robot. The token
-   for this may reach only the public repository and is kept as a secret of the private one.
+   with the owner's token is refused by every installed copy. So `scripts/hand-over-release.sh` puts the installer in a draft release of
+   the public repository and starts `publish.yml` there, which checks the SHA-256 and uploads the file again as the robot.
+   Everything in `public-page/` is the content of that public repository. In the code repository, set the variable `RELEASE_REPOSITORY`
+   (`owner/name`) and the secret `RELEASE_TOKEN`: a fine-grained token of the owner, for the public repository only, with
+   Contents and Actions set to read and write. Without the variable, releases go to the code repository as before.
 3. **Old installers.** `verify_rename.py` downloads 0.9.36 and 0.9.43. Publish those and the newest version in the new
-   repository first.
+   repository first, each with `scripts/hand-over-release.sh`. An older version never becomes the one that Nexus offers.
 4. **The 0.8.0 build.** `windows.yml` downloads the artifact of run 49207924014, which expires 2027-03-14. Keep its
    installer, `build-info.json` and `artifact-manifest.json` as a release file instead; `historical_installer.py` checks them.
 5. **Storage.** A build artifact is about 507 MB and GitHub Free includes 500 MB for private repositories. Without a payment
-   method, going over blocks use. `windows.yml` must stop using `upload-artifact`, and the existing artifacts must be deleted
-   before the switch. Deleting them can't be undone, so ask the owner first.
+   method, going over blocks use. With `RELEASE_REPOSITORY` set, `windows.yml` keeps only the installer files (about 206 MB) for
+   one day. The existing artifacts must be deleted before the switch. That can't be undone, so ask the owner first.
 
 ## The switch, in order
 
