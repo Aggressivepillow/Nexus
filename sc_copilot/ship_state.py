@@ -482,7 +482,7 @@ def answer(text,values,fresh,status='not connected'):
     fixed=topic in ('hangar','unknown','unknown_missiles','unknown_ammo','gimbals')
     if not fixed:
         if not fresh or not values:
-            return f"I have no live telemetry right now ({str(status).strip().rstrip('.')}), so I can't tell. Connect official game telemetry in Operations, then ask again."
+            return f"I have no live telemetry right now ({str(status).strip().rstrip('.')}), so I can't tell. Connect game telemetry in Operations, then ask again."
         if not isinstance(values.get('ship_state'),dict) and not in_ship(values):return f"I can't see a ship right now. {SPACE}."
     known,said=read(topic,full(values),word,asked.get('side'))
     if topic=='doors' and known is not None and asked.get('side')=='one':said+='. Your ship reports all its doors together, not one by one'

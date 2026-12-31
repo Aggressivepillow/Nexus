@@ -43,6 +43,9 @@ class Operations(QScrollArea):
     def addWidget(self,widget):
         self.groups[-1][1].add(widget)
 
+    def more(self):
+        return self.groups[-1][1].more()
+
     def finish(self):
         self.empty=QLabel('No matching section. Try a shorter search.')
         self.content.column.insertWidget(0,self.empty)
@@ -63,6 +66,7 @@ class Operations(QScrollArea):
             text=' '.join([title,*labels]).casefold()
             visible=selected in (0,i+1) and all(word in text for word in words)
             panel.setVisible(visible)
+            if panel.extra:panel.extra.search(words)
             found|=visible
         self.empty.setVisible(not found)
         self.content.arrange();self.verticalScrollBar().setValue(0)

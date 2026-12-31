@@ -94,13 +94,13 @@ def work(values,data_dir,progress=None,desktop=None,**kwargs):
 def start(window):
     from .core import DATA
     from .desktop import Worker
+    from .self_test import COMPARE_SENTENCES
     if getattr(window,'self_test_worker',None) is not None or window.closing:
         window.diagnostics.appendPlainText('A self-test is already running.');return False
     values=inputs(window)
     window.tabs.setCurrentIndex(window.tabs.indexOf(window.diagnostics_page)) if hasattr(window,'diagnostics_page') else None
     window.diagnostics.setPlainText('Self-test started. It sends no game actions. It checks this PC; with a Gemini or OpenAI key saved it ends by comparing Whisper with '
-                                    'them on up to 200 computer-made sentences. That uses most of a free Gemini day, costs a few cents on OpenAI and '
-                                    'can take 15 minutes.')
+                                    f'them on up to {COMPARE_SENTENCES} computer-made sentences, which takes a minute or two.')
     import threading
     window.self_test_cancel=cancel=threading.Event()  # set on close: remaining checks are skipped
     from PySide6.QtCore import QStandardPaths

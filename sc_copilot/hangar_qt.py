@@ -50,7 +50,7 @@ class Fit(LoadoutPage):
         self.layout().itemAt(0).layout().insertWidget(2,self.group)
         self.layout().itemAt(0).layout().insertWidget(3,self.undo)
         self.mid,mid=panel()
-        self.title=label('','sectionHeading');mid.addWidget(self.title)
+        self.title=label('','sectionHeading');self.title.hide();mid.addWidget(self.title)
         self.model=ModelView();mid.addWidget(self.model,1)
         self.summary=label('','summary');mid.addWidget(self.summary,1)
         self.caption=label('','quiet');mid.addWidget(self.caption)
@@ -140,7 +140,7 @@ class Fit(LoadoutPage):
         if not shown:self.left.setWidget(label('No matching slots in this view.','quiet'))
         cart=b.shopping(rows)
         self.draw_sheet(b.sheet(ship,stock,rows),cart)
-        self.title.setText(ship['name'])
+        self.title.setText(ship['name']);self.title.show()
         key=str(ship.get('class_name') or ship['name'])
         entry=sh.find(key,self.models)
         if self.current_model!=key:

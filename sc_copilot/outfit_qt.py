@@ -109,6 +109,13 @@ def blank(size, text):
     return made
 
 
+def as_icon(picture):
+    """The same picture when its row is selected: Qt would tint it blue."""
+    made = QIcon(picture)
+    made.addPixmap(picture, QIcon.Mode.Selected)
+    return made
+
+
 class OutfitPage(QWidget):
     def __init__(self, owner, folder=None, fetch=outfit.fetch):
         super().__init__()
@@ -326,7 +333,7 @@ class OutfitPage(QWidget):
         self.gallery.clear()
         self.items = {}
         self.waiting = {u: [w for w in v if w[0] != 'card'] for u, v in self.waiting.items()}
-        empty = QIcon(blank(CARD, 'No picture'))
+        empty = as_icon(blank(CARD, 'No picture'))
         for row in shown:
             item = QListWidgetItem(empty, row['name'])
             item.setData(NAME, row['name'])
@@ -429,7 +436,7 @@ class OutfitPage(QWidget):
             slot = item.data(NAME)
             row = worn.get(slot)
             item.setText(f'{slot}\n{row["name"] if row else "nothing"}')
-            item.setIcon(QIcon(blank(SMALL, '')))
+            item.setIcon(as_icon(blank(SMALL, '')))
             if row:
                 self.picture(row['_picture'], ('place', at), SMALL)
         row = worn.get(self.slot)
@@ -470,9 +477,9 @@ class OutfitPage(QWidget):
             return
         kind, key = spot[0], spot[1]
         if kind == 'card' and key in self.items:
-            self.items[key][0].setIcon(QIcon(made))
+            self.items[key][0].setIcon(as_icon(made))
         elif kind == 'place' and self.places.item(key):
-            self.places.item(key).setIcon(QIcon(made))
+            self.places.item(key).setIcon(as_icon(made))
         elif kind == 'big':
             row = self.worn().get(self.slot)
             if row and row['_picture'] == url:

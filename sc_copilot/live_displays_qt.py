@@ -479,11 +479,12 @@ class LiveDisplaysPanel(QWidget):
     Auto-switch moves to the tab that fits what you start doing; you can still pick any tab yourself, and it only
     moves again when your situation changes (situations.Follower keeps that steady). `mode` returns the window's display mode
     and whether motion is reduced. Repaints only while visible."""
-    def __init__(self,state,parent=None,*,clock=time.monotonic,kb=None,fits=None,pop_out=None,mode=None,hud=None):
+    def __init__(self,state,parent=None,*,clock=time.monotonic,kb=None,fits=None,pop_out=None,mode=None,hud=None,banner=False):
         super().__init__(parent);self.mode=mode or (lambda:(AUTO,False));self.shown_mode=AUTO;self.still=False;self.source=state if callable(state) else (lambda:state);self.clock=clock;self.attitude=Attitude();self.attitude_at=None
         self.last=None   # (scene, ship class) last shown from a fresh frame
         layout=QVBoxLayout(self);layout.setContentsMargins(0,0,0,0);layout.setSpacing(4);self.top=QWidget();top=QHBoxLayout(self.top);top.setContentsMargins(0,3,0,3);layout.addWidget(self.top);self.docked=False
-        self.badge=ActivityBadge();top.addWidget(self.badge)
+        self.badge=ActivityBadge();top.addWidget(self.badge);self.banner=banner   # True below a banner that already says when there is no telemetry
+        if banner:policy=self.badge.sizePolicy();policy.setRetainSizeWhenHidden(True);self.badge.setSizePolicy(policy)
         self.status=SteadyLabel('');self.status.setObjectName('quiet');top.addWidget(self.status,1)
         self.auto=QCheckBox('Auto-switch tabs');self.auto.setChecked(True)
         self.auto.setToolTip('Switch tabs with what you are doing: jump to the Quantum tab when you spool, Body when you leave your seat, Ship when you fly, mine, salvage or fight.');top.addWidget(self.auto)
@@ -548,7 +549,8 @@ class LiveDisplaysPanel(QWidget):
         shape=ship_shape(self.views['tools'].ship)
         for name in ('ship','quantum'):self.views[name].shape=shape
         self.badge.set_activity(view.scene,0.0 if still else now)
-        self.status.setText(view.status if not view.fresh else '  ·  '.join(x for x in (view.ship and view.ship.replace('_',' '),'CrimeStat '+str(view.crime) if view.crime else None) if x))
+        quiet=self.banner and not view.fresh;self.badge.setVisible(not quiet)
+        self.status.setText('' if quiet else view.status if not view.fresh else '  ·  '.join(x for x in (view.ship and view.ship.replace('_',' '),'CrimeStat '+str(view.crime) if view.crime else None) if x))
         for key,widget in self.views.items():
             if key=='ship':widget.beam=self.views['tools'].beam();widget.set_view(view,now,self.attitude)
             elif widget.isVisible() or key in ('quantum','status','tools'):widget.set_view(view,now)   # These keep history or caches.
@@ -590,7 +592,7 @@ def window_mode(window):
 def embedded_panel(window):
     """The panel built into the main window's Command deck; reads the window's LiveState every frame
     (the LiveState is replaced on each connect)."""
-    return LiveDisplaysPanel(lambda:window.live_state,kb=getattr(window,'kb',None),fits=window_fits(window),mode=window_mode(window),pop_out=lambda:open_live_displays(window),hud=getattr(window,'open_hud',None))
+    return LiveDisplaysPanel(lambda:window.live_state,kb=getattr(window,'kb',None),fits=window_fits(window),mode=window_mode(window),pop_out=lambda:open_live_displays(window),hud=getattr(window,'open_hud',None),banner=True)
 
 
 def open_live_displays(window):

@@ -170,7 +170,7 @@ class CompareTests(Base):
     def test_saved_names_fill_the_rest(self):
         result,_=self.compare(self.reply('gladius'),sentences=8,gemini_key='key-0123456789')
         self.assertEqual(result.data['planned'],8)
-        self.assertEqual(self_test.COMPARE_SENTENCES,200)
+        self.assertEqual(self_test.COMPARE_SENTENCES,20)
 
     def test_a_refused_name_list_is_said_and_not_sent_again(self):
         asked=[]

@@ -2,7 +2,7 @@
 
 ## New features
 - Planner → Open graphical loadout editor: select a uniquely named ship, create a stock-based draft, select a documented editable leaf hardpoint, select a component type and search eligible snapshot candidates. Saved substitutions are revalidated. Ambiguous names, unknown compatibility, stale versions and nested mount replacements are rejected. The draft report estimates generation only, not complete network feasibility. No game writes.
-- Diagnostics → Download verified HTTPS snapshot: explicitly enter a trusted .json or .zip source and an independently authenticated SHA-256. No redirects, no credentials in URL, 512 MiB cap, temporary copy and transactional verified import. This is user-directed acquisition, not automatic API crawling or discovery of trustworthy data. No snapshot is bundled.
+- Knowledge → Replace knowledge from a web address (internet): explicitly enter a trusted .json or .zip source and an independently authenticated SHA-256. No redirects, no credentials in URL, 512 MiB cap, temporary copy and transactional verified import. This is user-directed acquisition, not automatic API crawling or discovery of trustworthy data. No snapshot is bundled.
 - Diagnostics → Check selected local model: query only the local Ollama service, without a proxy or redirects. Reports installation readiness, not successful inference. Settings provides a reviewed `ollama pull` command. No paid service or background downloads.
 - Frozen-app smoke test now checks five tabs rather than the obsolete four and constructs the loadout editor in a temporary data directory.
 

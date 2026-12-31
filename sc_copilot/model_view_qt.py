@@ -475,13 +475,14 @@ class ModelPage(QWidget):
 
         top = QHBoxLayout()
         column.addLayout(top)
-        self.models = combo('Converted ships and characters', 14)
-        self.build = combo('Saved builds', 8)
+        self.models = combo('Converted ships and characters', 6)
+        self.build = combo('Saved builds', 5)
         self.save = QPushButton('Save build')
         self.drop = QPushButton('Delete build')
         self.again = QPushButton('Look again')
-        top.addWidget(self.models, 2)
-        top.addWidget(self.build, 1)
+        for name, box, stretch in (('Model', self.models, 2), ('Build', self.build, 1)):
+            top.addWidget(QLabel(name))
+            top.addWidget(box, stretch)
         for button in (self.save, self.drop, self.again):
             top.addWidget(button)
 
