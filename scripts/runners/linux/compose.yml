@@ -5,7 +5,7 @@ services:
     build: .
     image: nexus-runner:local
     init: true
-    restart: on-failure:5
+    restart: unless-stopped   # also comes back after the server restarts
     environment:
       REPO: ${REPO:?owner/name}
       RUNNER_TOKEN: ${RUNNER_TOKEN:-}

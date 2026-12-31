@@ -33,7 +33,7 @@ jobs:
           windows=true
           if [[ $EVENT == push ]]; then windows=false; fi
           if [[ $EVENT == pull_request ]]; then
-            changed=$(git diff --name-only HEAD^1 HEAD)
+            changed=$(git diff --name-only --no-renames HEAD^1 HEAD)
             if ! grep -qvE '^docs/|\.md$' <<< "$changed"; then windows=false; fi
           fi
           echo "windows=$windows" | tee -a "$GITHUB_OUTPUT"

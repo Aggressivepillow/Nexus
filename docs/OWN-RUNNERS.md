@@ -6,7 +6,8 @@ nothing in GitHub Actions. **Status: prepared, nothing connected.** The reposito
 ## The rule that comes first
 
 Never connect an own machine while this repository is public. A stranger's pull request could run code on it. The setup
-scripts ask GitHub without signing in and stop unless it answers "not found".
+scripts ask GitHub without signing in and stop unless it answers "not found". They ask only when they start, so remove both
+runners before ever making the repository public again.
 
 ## Who runs what
 
@@ -23,6 +24,7 @@ machines are used as before. To switch, set them to `nexus-windows` and `nexus-l
 
 Tried on 2026-12-31: the full Linux suite passed in the runner image on the owner's server in 9 minutes, using 1.9 GB of memory
 at most, and the runner refused to start because the repository is public. The Windows scripts were checked for syntax only.
+Added after that try and not built yet: `gh` in the image, which `publish` needs, and the restart after a server reboot.
 
 ## Fewer runs
 
