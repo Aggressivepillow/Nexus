@@ -212,14 +212,14 @@ class Runner:
         if not self.facts.get('model_ready'):raise Skip('Needs Ollama with the selected model installed.')
         from .ai_setup import installed_name
         started=perf_counter()
-        # An empty prompt only loads the model. It stays loaded for a minute, then Ollama frees it.
-        from .intelligence import preferences
-        from .core import Ollama
+        # An empty prompt only loads the model. On its own GPU it stays loaded, else Ollama frees it after a minute.
+        from .intelligence import ai_own_gpu,preferences
+        from .core import DEDICATED_KEEP_ALIVE,LOAD_OPTIONS,Ollama
         profile=preferences(self.inputs.kb)
         try:ctx=Ollama(self.inputs.model,profile.get('performance','light')).configured(profile).performance[0] or 4096
         except (KeyError,ValueError):ctx=4096
         # Load with the context size chat uses: a different num_ctx would make the timed answer reload the model.
-        self.ollama_json('/api/generate',{'model':self.inputs.model,'prompt':'','keep_alive':'60s','options':{'num_ctx':ctx}},timeout=300)
+        self.ollama_json('/api/generate',{'model':self.inputs.model,'prompt':'','keep_alive':DEDICATED_KEEP_ALIVE if ai_own_gpu(profile) else '60s','options':{**LOAD_OPTIONS,'num_ctx':ctx}},timeout=300)
         load=perf_counter()-started
         models=self.ollama_json('/api/ps').get('models')
         if not isinstance(models,list):raise ValueError('Unexpected /api/ps reply.')

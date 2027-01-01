@@ -71,8 +71,8 @@ class PromptAndContextTests(unittest.TestCase):
         lifecycle('qwen2.5:3b',True,opener=Opener(),inventory=MODELS,keep_alive='30m',num_ctx=4096)
         lifecycle('qwen2.5:3b',True,opener=Opener(),inventory=MODELS)
         lifecycle('qwen2.5:3b',False,opener=Opener(),inventory=MODELS,num_ctx=4096)
-        self.assertEqual(sent[0]['options'],{'num_ctx':4096});self.assertEqual(sent[0]['keep_alive'],'30m')
-        self.assertNotIn('options',sent[1]);self.assertNotIn('options',sent[2])
+        self.assertEqual(sent[0]['options'],{'use_mmap':False,'num_ctx':4096});self.assertEqual(sent[0]['keep_alive'],'30m')
+        self.assertEqual(sent[1]['options'],{'use_mmap':False});self.assertNotIn('options',sent[2])
         for bad in (100,'4096',10**6,True):
             with self.subTest(bad=bad),self.assertRaises(ValueError):
                 lifecycle('qwen2.5:3b',True,opener=Opener(),inventory=MODELS,num_ctx=bad)

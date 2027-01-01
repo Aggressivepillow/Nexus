@@ -209,14 +209,14 @@ class ReactionFeed:
         """Let the local model write the remark, only when it is already loaded. True when it was asked."""
         owner=self.owner;self.remark=''
         if reaction.kind not in reactions.REMARKABLE or self.worker is not None or not owner.speak_alerts.isChecked():return False
-        from .core import Ollama
-        from .intelligence import preferences
+        from .core import DEDICATED_KEEP_ALIVE,Ollama
+        from .intelligence import ai_own_gpu,preferences
         from .desktop import Worker
         try:
             profile=preferences(owner.kb);provider=Ollama(owner.model.text().strip(),profile.get('performance','light')).configured(profile)
             if not provider.performance[0] or not provider.is_warm():return False
         except (OSError,ValueError,KeyError):return False
-        provider=copy(provider);provider.performance=(provider.performance[0],reactions.REMARK_TOKENS,provider.performance[2]);provider.temperature=0.8
+        provider=copy(provider);provider.performance=(provider.performance[0],reactions.REMARK_TOKENS,DEDICATED_KEEP_ALIVE if ai_own_gpu(profile) else provider.performance[2]);provider.temperature=0.8
         messages=reactions.remark_prompt(reaction,owner.voice_lines().prompt_rule(),self.recent)
         worker=Worker(lambda:provider.chat(messages));self.worker=worker
         def answered(text):

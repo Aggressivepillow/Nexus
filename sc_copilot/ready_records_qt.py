@@ -1,6 +1,6 @@
 """Qt side of ready_records: the switch in Settings > Hardware, looking for the running game, and the background loading.
 
-The same look keeps the local AI loaded on its own GPU while the game runs (model_diagnostics.keep_loaded)."""
+The same look keeps the local AI loaded on its own GPU the whole time Nexus is open (owner request 2026-12-31, MemoryKeeper.keep_ai)."""
 import sqlite3
 import threading
 import time
@@ -10,11 +10,12 @@ from PySide6.QtCore import QTimer
 from . import ready_records
 from .core import available_memory_bytes
 from .intelligence import ai_own_gpu,preferences
-from .model_diagnostics import held,keep_loaded
+from .model_diagnostics import held,keep_loaded,resident
 from .settings_qt import Switch
 
 LOW=3*1024**3          # free memory below which the records go again, also in the middle of play
 LOOK=30                # seconds between two looks for the game
+AGAIN=120              # seconds before the AI is asked to load again when it still isn't
 MB_PER_MILLION=3.7     # measured: 445 MB for the 121 million characters of the 4.10.3 records
 OFF='Off. Records are read from the disk for every question.'
 WAITING='Waiting for Star Citizen. Until then records are read from the disk.'
@@ -33,7 +34,7 @@ def game_running(owner):
 class MemoryKeeper:
     def __init__(self,owner,form,settings):
         from .desktop import WrappedNote
-        self.owner=owner;self.watch=ready_records.Watch();self.worker=None;self.cancel=threading.Event();self.looked=None;self.met=self.wake=False;self.note=WAITING if settings['ready_records'] else OFF
+        self.owner=owner;self.watch=ready_records.Watch();self.worker=None;self.cancel=threading.Event();self.looked=None;self.woken=None;self.unloaded='';self.wake=False;self.note=WAITING if settings['ready_records'] else OFF
         self.enabled=Switch('Keep my knowledge in memory while Star Citizen runs');self.enabled.setChecked(settings['ready_records']);form.addRow(self.enabled)
         self.status=WrappedNote(self.note);form.addRow(self.status)
         self.enabled.toggled.connect(self.choose)
@@ -63,8 +64,8 @@ class MemoryKeeper:
         """On the background thread: touches no widget, only self.note and self.wake."""
         try:
             profile=preferences(self.owner.kb)
-            playing=game_running(self.owner) if on or ai_own_gpu(profile) else False
-            self.keep_ai(playing,model,profile)
+            playing=game_running(self.owner) if on else False
+            self.keep_ai(model,profile,now)
             free=available_memory_bytes();held=ready_records._shelf is not None
             wanted=self.watch.wanted(playing,now) if on else False
             if wanted is None or cancel.is_set():return
@@ -79,15 +80,16 @@ class MemoryKeeper:
         except (sqlite3.Error,OSError,MemoryError):ready_records.drop();note=FAILED
         if not cancel.is_set():self.note=note
 
-    def keep_ai(self,playing,model,profile):
-        """Load the AI once when the game is first seen, if it isn't loaded any more, then keep it from unloading while the game runs."""
-        if playing is not True:
-            if playing is False:self.met=False
-            return
+    def keep_ai(self,model,profile,now):
+        """The AI on its own GPU is never left unloaded while Nexus is open: renew its stay, and load it again when Ollama no longer has it,
+        whatever let go of it. Not after the player unloaded it by hand, until it is used or loaded again."""
+        if not model or not ai_own_gpu(profile) or profile.get('performance')=='offline' or profile.get('workload') in ('gameplay','desktop'):return
+        if getattr(self.owner,'worker',None) is not None:return      # an answer or a model test is running; it may load and unload by itself
         try:
-            if keep_loaded(model,profile):pass
-            elif not self.met and model and not held(model):self.wake=True      # warm_model checks the settings itself
-            self.met=True
+            if held(model):self.unloaded=''
+            if model==self.unloaded or keep_loaded(model,profile):return
+            if resident(model) and held(model):return                # no answer from Ollama raises, so a load is only asked for when it runs
+            if self.woken is None or now-self.woken>=AGAIN:self.woken=now;self.wake=True      # warm_model loads it, or only renews it when it is there
         except (OSError,ValueError,TypeError,KeyError,RecursionError):pass      # Ollama is off or busy; the next look tries again
 
     def close(self):self.timer.stop();self.cancel.set()

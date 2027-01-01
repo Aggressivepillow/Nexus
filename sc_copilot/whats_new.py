@@ -5,6 +5,8 @@ Every release adds its own entry here (tests/test_everyday.py checks that the cu
 from .release import VERSION,version_tuple
 
 NOTES={
+    '0.9.85':('I keep my local AI loaded on its own graphics card the whole time Nexus is open, so a question no longer waits about 12 seconds for it. My own short comments used to unload it. If it goes anyway, I load it again within a couple of minutes.',
+              'The AI is loaded in a way meant to leave more of your normal memory free for the game.'),
     '0.9.84':('The WASTED death screen is new: a lowercase "wasted", white over deep red or red over a greyed scene.',
               'Settings > Voice > Death screen now has Choose my WASTED sound and Choose my YOU DIED sound: pick any sound file from your PC and Nexus keeps a copy. With your own sound, "wasted" lands 2.4 seconds in. Set Look to "Only WASTED and YOU DIED" for just those two.'),
     '0.9.82':('There is a second Hikari voice: "Hikari, more Japanese", higher and made from Japanese voices only. Pick it in Settings > Voice > Kokoro voice, or give it to a crew member. The Hikari you have now stays as it is.',),

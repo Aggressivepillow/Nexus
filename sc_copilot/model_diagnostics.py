@@ -2,7 +2,7 @@
 import json
 import time
 import urllib.request
-from .core import _HELD,DEDICATED_KEEP_ALIVE,NoRedirect,Ollama,strict_small_json,validate_local_model,citation_warning,keep_seconds
+from .core import _HELD,_WARM,DEDICATED_KEEP_ALIVE,LOAD_OPTIONS,NoRedirect,Ollama,strict_small_json,validate_local_model,citation_warning,keep_seconds
 
 
 def parse_residency(payload):
@@ -79,15 +79,15 @@ def lifecycle(model,load,*,opener=None,inventory=None,keep_alive='1m',num_ctx=No
         raise ValueError('Select an exact installed model name; no automatic download.')
     if num_ctx is not None and (type(num_ctx) is not int or not 512<=num_ctx<=131072):raise ValueError('Invalid context size.')
     request_body={'model':model,'prompt':'','stream':False,'keep_alive':keep_alive if load else 0}
-    # Load with the context size answers will ask for; otherwise the first answer reloads the model.
-    if load and num_ctx:request_body['options']={'num_ctx':num_ctx}
+    # Load the way answers will ask for it (context size too); otherwise the first answer reloads the model.
+    if load:request_body['options']={**LOAD_OPTIONS,**({'num_ctx':num_ctx} if num_ctx else {})}
     body=json.dumps(request_body).encode()
     request=urllib.request.Request('http://127.0.0.1:11434/api/generate',data=body,headers={'Content-Type':'application/json'})
     opener=opener or urllib.request.build_opener(urllib.request.ProxyHandler({}),NoRedirect())
     with opener.open(request,timeout=120 if load else 15) as response:
         raw=response.read(1024*1024+1)
     if len(raw)>1024*1024:raise ValueError('Oversized lifecycle reply.')
-    if not load:_HELD.pop(model,None)      # unloaded on request: keep_loaded must not bring it back
+    if not load:_HELD.pop(model,None);_WARM.pop(model,None)      # unloaded on request: keep_loaded and the remarks must not bring it back
     payload=strict_small_json(raw.decode('utf-8'))
     if not isinstance(payload,dict) or payload.get('done') is not True or payload.get('error'):
         raise ValueError('Model lifecycle request not confirmed.')
@@ -104,7 +104,7 @@ def held(model,*,clock=time.monotonic):
 
 
 def keep_loaded(model,profile,*,clock=time.monotonic,load=lifecycle):
-    """While the game runs: ask Ollama to keep the loaded model for another half hour when its time is nearly up. An empty request,
+    """While Nexus is open: ask Ollama to keep the loaded model for another half hour when its time is nearly up. An empty request,
     no answer is written. Never loads a model that is gone, and once these calls stop Ollama unloads it by itself. True when renewed."""
     from .intelligence import ai_own_gpu
     if not ai_own_gpu(profile) or profile.get('performance')=='offline' or not held(model,clock=clock):return False
@@ -113,6 +113,11 @@ def keep_loaded(model,profile,*,clock=time.monotonic,load=lifecycle):
     load(model,True,keep_alive=DEDICATED_KEEP_ALIVE,num_ctx=ctx)
     if model in _HELD:_HELD[model]=(ctx,gpu,max(_HELD[model][2],clock()+keep_seconds(DEDICATED_KEEP_ALIVE)))
     return True
+
+
+def resident(model,*,running=None):
+    """Does Ollama itself say that this model is loaded right now? Raises OSError when Ollama does not answer."""
+    return bool({model,model+':latest'}&{row['name'] for row in (running or residency)()['models']})
 
 
 def compare_models(*,inventory=None,provider_factory=None,cleanup=None,running=None):

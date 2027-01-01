@@ -197,7 +197,7 @@ class Window(QWidget):
         from .sound_recovery_qt import SoundRecovery
         self.sound=SoundRecovery(self)   # brings a lost microphone or speaker back
         # Kokoro natural voice (kokoro_qt), hands-free end-of-speech polling and per-exchange timings.
-        self.kokoro=None;self.kokoro_key=None;self.voice_trace=None;self.voice_cancel=None
+        self.model_warmer=None;self.kokoro=None;self.kokoro_key=None;self.voice_trace=None;self.voice_cancel=None
         # Hears "stop talking" while Nexus speaks (stop_talking.py). Runs only during speech.
         from .stop_talking import Listener
         self.stop_listener=Listener(Recorder(),self.transcribe_stop);self.stop_name='';self.speech_serial=0;self.spoken_text='';self.light_line=None   # light_line: the joke or small talk just answered, said in a lighter tone
@@ -1652,6 +1652,7 @@ class Window(QWidget):
         profile=preferences(self.kb)
         try:ctx=Ollama(model,profile.get('performance','light')).configured(profile).performance[0] or None
         except (KeyError,ValueError):ctx=None
+        self.memory_keeper.unloaded='' if load else model      # unloaded by hand: it stays away until it is used again
         self.run_job(lambda:json.dumps(lifecycle(model,load,num_ctx=ctx),indent=2),self.dashboard_status.setText)
 
     def update_inference_privacy(self,private):
@@ -2522,7 +2523,7 @@ class Window(QWidget):
         if known:
             for action in allowed_actions(catalog):
                 if action.name==known:return action      # still the model's pick: the same rules about asking apply
-        action=model_pick(provider,text,catalog,free=free)
+        action=model_pick(provider,text,catalog,free=free,keep=ai_own_gpu(profile))
         if action is not None and preferences(self.kb).get('private')!='on':learned.note(DATA,text,action.name)
         return action
 
@@ -5045,6 +5046,7 @@ class Window(QWidget):
         """Co-pilot start with the AI on its own GPU: load the model now and keep it loaded, so the first answer skips the load."""
         profile=preferences(self.kb);model=self.model.text().strip()
         if not ai_own_gpu(profile) or profile.get('performance')=='offline' or not model:return
+        if self.model_warmer is not None and self.model_warmer.is_alive():return      # already on its way
         import threading
         from .core import DEDICATED_KEEP_ALIVE
         words=self.understand.isChecked();kb=self.kb
@@ -5059,7 +5061,7 @@ class Window(QWidget):
                 from .core import warm_instructions
                 warm_instructions(Ollama(model,profile.get('performance','light')),profile,kb)
             except Exception:pass   # Ollama not running or model missing: the first answer reports it
-        threading.Thread(target=load,daemon=True,name='model-warm').start()
+        self.model_warmer=threading.Thread(target=load,daemon=True,name='model-warm');self.model_warmer.start()
     def download_kokoro(self):
         from . import kokoro_setup
         if QMessageBox.question(self,'Download Kokoro voice',f'Download the Kokoro-82M voice (about {kokoro_setup.SIZE_MB} MB) from GitHub (the Kokoro model and voices from the kokoro-onnx release files, plus the small g2p_en pronunciation model for unusual words) into the Nexus data folder? Every file is checked against a pinned SHA-256 value before use. It then runs on this PC with no internet. If Kokoro is already installed, only missing files are fetched.')!=QMessageBox.StandardButton.Yes:return

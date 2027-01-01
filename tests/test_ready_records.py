@@ -7,7 +7,7 @@ import unittest
 from importlib.util import find_spec
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import patch
+from unittest.mock import Mock,patch
 from sc_copilot import answer_check as ac,ready_records as rr
 from sc_copilot.core import Knowledge
 from sc_copilot.ship_catalog import ships
@@ -131,14 +131,38 @@ class Keeper(unittest.TestCase):
         self.keeper.watch.seen=time.monotonic()-1000
         self.assertEqual(self.look(),self.q.WAITING);self.assertIsNone(rr._shelf)
 
-    def test_the_ai_is_loaded_once_and_then_kept(self):
-        from sc_copilot import core
-        self.addCleanup(core._HELD.clear);self.keeper.enabled.setChecked(False);self.keeper.worker.join(10);self.warmed.clear()
-        self.look();self.look();self.assertEqual(self.warmed,[1])      # gone before the game started: loaded once, not again and again
-        core._HELD['m:7b']=(8192,None,time.monotonic()+100)
-        with patch('sc_copilot.model_diagnostics.lifecycle') as load,patch.object(self.q,'keep_loaded',wraps=lambda m,p:__import__('sc_copilot.model_diagnostics',fromlist=['x']).keep_loaded(m,p,load=load)):
-            self.look();self.look();self.playing=False;core._HELD['m:7b']=(8192,None,time.monotonic()+100);self.look()
-        self.assertEqual(load.call_count,1);self.assertEqual(self.warmed,[1])
+    def ai(self):
+        """A stand-in for Ollama: self.there says what it has loaded. Returns the mock that renews."""
+        from sc_copilot import core,model_diagnostics as m
+        core._HELD.clear();self.addCleanup(core._HELD.clear);self.keeper.enabled.setChecked(False);self.settle();self.keeper.wake=False;self.keeper.woken=None;self.warmed.clear()
+        self.playing=False;self.there=[];load=Mock();keep=m.keep_loaded
+        def running():
+            if self.there is None:raise OSError('off')
+            return {'models':[{'name':n} for n in self.there]}
+        for p in (patch.object(m,'residency',running),patch.object(self.q,'keep_loaded',lambda a,b:keep(a,b,load=load))):p.start();self.addCleanup(p.stop)
+        self.forget=core._HELD.clear;self.hold=lambda seconds:core._HELD.__setitem__('m:7b',(8192,None,time.monotonic()+seconds))
+        return load
+
+    def later(self):self.keeper.woken-=self.q.AGAIN
+
+    def test_the_ai_stays_loaded_without_the_game(self):
+        load=self.ai()
+        self.look();self.look();self.assertEqual(self.warmed,[1])              # loaded, and not asked again every half minute
+        self.there=['m:7b'];self.hold(1800);self.later();self.look();load.assert_not_called();self.assertEqual(self.warmed,[1])
+        self.hold(100);self.look();self.assertEqual(load.call_count,1);self.assertEqual(self.warmed,[1])      # renewed before it runs out
+
+    def test_the_ai_comes_back_whatever_unloaded_it(self):
+        self.ai();self.hold(1800);self.look();self.assertEqual(self.warmed,[1])      # Nexus thought it was there, Ollama says it is gone
+        self.there=['m:7b'];self.forget();self.later()
+        self.look();self.assertEqual(self.warmed,[1,1])                              # there, but about to go
+
+    def test_the_ai_is_left_alone(self):
+        from sc_copilot.intelligence import preferences
+        self.ai();self.there=None;self.look();self.assertEqual(self.warmed,[])       # Ollama is off
+        self.there=[];self.owner.worker=object();self.look();self.assertEqual(self.warmed,[]);self.owner.worker=None
+        self.keeper.unloaded='m:7b';self.look();self.assertEqual(self.warmed,[])     # unloaded by hand
+        self.there=['m:7b'];self.hold(1800);self.look();self.assertEqual(self.keeper.unloaded,'')      # used again
+        self.there=[];preferences(self.owner.kb,'ai_gpu','shared');self.look();self.assertEqual(self.warmed,[])
 
     def test_switch_and_little_memory(self):
         self.free=1024**3;self.assertEqual(self.look(),self.q.SHORT);self.assertIsNone(rr._shelf)

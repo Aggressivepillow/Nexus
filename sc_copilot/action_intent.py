@@ -163,9 +163,11 @@ def described(text):
     return None if not phrase or ASKING.match(phrase) or asks(phrase) else m['rest'].strip()
 
 
-def model_pick(provider,text,catalog,*,free=False):
-    """Ask the local model to choose one listed action. Returns an Action or None; never raises on bad output."""
-    from .core import strict_small_json
+def model_pick(provider,text,catalog,*,free=False,keep=False):
+    """Ask the local model to choose one listed action. Returns an Action or None; never raises on bad output.
+
+    keep: the AI has its own GPU, so the model stays loaded."""
+    from .core import DEDICATED_KEEP_ALIVE,strict_small_json
     from .ship_commands import parse as ship_command
     if not free and instruction(text) is None or ship_command(text) is not None:return None   # never a guess for these
     allowed=[a for a in allowed_actions(catalog) if not destructive(a.name)][:MAX_MODEL_CHOICES]   # never offered what can't be undone
@@ -175,7 +177,7 @@ def model_pick(provider,text,catalog,*,free=False):
     from copy import copy
     # Same context size as the answer that may follow: a different num_ctx makes Ollama reload the whole model.
     ctx=getattr(provider,'performance',(4096,))[0]
-    picker=copy(provider);picker.performance=(ctx if type(ctx) is int and ctx>=4096 else 4096,40,'1m');picker.temperature=0
+    picker=copy(provider);picker.performance=(ctx if type(ctx) is int and ctx>=4096 else 4096,40,DEDICATED_KEEP_ALIVE if keep else '1m');picker.temperature=0
     messages=model_messages(text,list(by_name))
     if free:messages[0]['content']+=(' The request may only describe a problem, such as darkness, that one control clearly fixes. '
                                      'Answer null for small talk, stories or anything you are not sure of.')

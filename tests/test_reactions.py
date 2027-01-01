@@ -174,8 +174,9 @@ class DesktopTests(unittest.TestCase):
     def ask(self,reply,delay=0):
         """A loaded model that answers with reply."""
         from sc_copilot.core import Ollama
+        self.keeps=[]
         def chat(provider,messages):
-            time.sleep(delay)
+            self.keeps.append(provider.performance[2]);time.sleep(delay)
             if isinstance(reply,Exception):raise reply
             return reply
         for p in (patch.object(Ollama,'is_warm',lambda s:True),patch.object(Ollama,'chat',chat)):p.start();self.addCleanup(p.stop)
@@ -187,6 +188,8 @@ class DesktopTests(unittest.TestCase):
 
     def test_the_models_remark_follows_the_fact(self):
         self.assertEqual(self.ask('Almost elegant, that.',.1),'Contract complete: Haul Ore. Almost elegant, that.')
+    def test_a_remark_does_not_unload_the_ai(self):
+        self.ask('Almost elegant, that.');self.assertEqual(self.keeps,['30m'])      # the light profile's own value unloads it at once
     def test_a_bad_remark_falls_back(self):
         text=self.ask('Fly to Lorville and collect 9000 credits.');self.assertNotIn('Lorville',text);self.assertTrue(text.startswith('Contract complete: Haul Ore.'))
     def test_a_failing_model_falls_back(self):
