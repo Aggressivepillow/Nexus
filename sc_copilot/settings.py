@@ -122,7 +122,8 @@ def validate(raw):
             if key=='proactive_level' and val not in ('off','quiet','normal','chatty'):continue
             if key=='endpoint_ms' and not (val==0 or 300<=val<=2000):continue
             if key in ('kokoro_voice','controller_voice'):
-                from .kokoro_voice import VOICES
+                from .kokoro_voice import VOICES,current
+                if key=='kokoro_voice':val=current(val)      # a controller with a retired voice gets the default back
                 if val not in VOICES:continue
             if key=='own_voice' and val:
                 from .pocket_voice import ID

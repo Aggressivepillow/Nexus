@@ -55,7 +55,7 @@ class SpokenAnswerTests(unittest.TestCase):
         self.assertEqual(validate({})['endpoint_ms'],700);self.assertTrue(validate({})['kokoro_enabled'])
         self.assertEqual(validate({'endpoint_ms':0})['endpoint_ms'],0)
         self.assertEqual(validate({'endpoint_ms':100})['endpoint_ms'],700)
-        self.assertEqual(validate({'kokoro_voice':'bm_george'})['kokoro_voice'],'bm_george')
+        self.assertEqual(validate({'kokoro_voice':'rook'})['kokoro_voice'],'rook')
         self.assertEqual(validate({'kokoro_voice':'../evil'})['kokoro_voice'],'nexus_signature')
 
     def test_old_default_voices_move_to_the_signature_blend_once(self):
@@ -64,7 +64,7 @@ class SpokenAnswerTests(unittest.TestCase):
         self.assertEqual(validate({'kokoro_voice':'af_heart','kokoro_emma_applied':True})['kokoro_voice'],'af_heart')  # chosen later
         self.assertEqual(validate({'kokoro_voice':'bf_emma','kokoro_emma_applied':True})['kokoro_voice'],'nexus_signature')  # old default
         self.assertEqual(validate({'kokoro_voice':'bf_emma','kokoro_signature_applied':True})['kokoro_voice'],'bf_emma')  # chosen later
-        self.assertEqual(validate({'kokoro_voice':'am_puck'})['kokoro_voice'],'am_puck')
+        self.assertEqual(validate({'kokoro_voice':'rook'})['kokoro_voice'],'rook')
 
 
 @unittest.skipUnless(importlib.util.find_spec('PySide6'),'Qt not installed')
@@ -114,12 +114,12 @@ class DesktopStreamingTests(unittest.TestCase):
         self.assertEqual(w.pack.currentData(),'nexus');self.assertEqual(w.comms_effect.currentData(),'off')
         self.assertEqual(w.kokoro_voice.currentData(),'nexus_signature')
         w.pack.setCurrentIndex(w.pack.findData('wingman'));w.apply_pack()
-        self.assertEqual(w.persona.currentText(),'military');self.assertEqual(w.kokoro_voice.currentData(),'wingman')
+        self.assertEqual(w.persona.currentText(),'military');self.assertEqual(w.kokoro_voice.currentData(),'af_bella')
         self.assertEqual(w.comms_effect.currentData(),'off')                # a pack never turns the effect on
         w.comms_effect.setCurrentIndex(w.comms_effect.findData('ship'));w.apply_pack();self.assertEqual(w.comms_effect.currentData(),'radio')
         self.assertIn(w.voice_lines().wrap('Done.','note'),('Copy, logged. Done.','Wilco. Done.','Logged. Done.'))
         w.pack.setCurrentIndex(w.pack.findData('custom'));w.apply_pack()
-        self.assertEqual(w.kokoro_voice.currentData(),'wingman')            # Custom keeps what is there
+        self.assertEqual(w.kokoro_voice.currentData(),'af_bella')            # Custom keeps what is there
         lines=w.voice_lines();self.assertIs(lines,w.voice_lines())          # rotation state kept between replies
         with patch.object(w,'speak') as speak:
             w.pack.setCurrentIndex(w.pack.findData('ghost'));w.pack_sample()
@@ -131,7 +131,7 @@ class DesktopStreamingTests(unittest.TestCase):
         with patch('sc_copilot.kokoro_setup.installed',return_value=True),patch('sc_copilot.kokoro_setup.has_fallback',return_value=True),\
              patch('sc_copilot.kokoro_qt.KokoroPlayback') as playback:
             w.kokoro=None;w.kokoro_playback()
-        self.assertEqual(playback.return_value.configure.call_args.args[3:],('wingman','helmet','full',True))
+        self.assertEqual(playback.return_value.configure.call_args.args[3:],('af_bella','helmet','full',True))
 
     def test_banter_jokes_home_and_easter_eggs(self):
         w=self.w;w.private_conversation.setChecked(False)

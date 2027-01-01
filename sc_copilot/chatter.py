@@ -19,7 +19,7 @@ ECHO=8                 # seconds after a line in which the microphone may still 
 CALLS=('Kestrel Four','Old Copper','Juniper Two','Marigold','Slow Comet','Tin Whistle','Harbor Nine','Blue Lantern','Second Breakfast','Paper Crane','Long Walk','Dusty Anna')
 SHIPS=('Freelancer','Cutter','Aurora','Avenger','Nomad','Mustang','Caterpillar','Prospector')
 GOODS=('tea','ceramic tiles','farm tools','bed frames','noodles','paint','seed potatoes','musical instruments')
-STRANGERS=('am_puck','bf_emma','am_michael','af_bella','bm_fable','af_nicole','am_fenrir','af_heart','bm_george')     # voices for other ships
+STRANGERS=('bf_emma','af_bella','af_nicole','af_heart','rook','netrunner','ghost','nexus_soft')     # voices for other ships
 PILOTS=2
 
 

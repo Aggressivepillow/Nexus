@@ -110,7 +110,7 @@ class WindowTests(made.WindowBase):
             for text in asks:
                 for name in ('Dax','Gunner'):
                     with patch.object(self.w,'run_job',side_effect=lambda work,done:done(work()) or True):said=self.hear(f'{name}, {text}')
-                    self.assertIsNotNone(said,text);self.assertEqual(said[1],'am_puck',text);self.assertIn(skills.SKILLS[skill][2],said[0],text);self.assertIn('Ask Mira',said[0],text)
+                    self.assertIsNotNone(said,text);self.assertEqual(said[1],'af_nicole',text);self.assertIn(skills.SKILLS[skill][2],said[0],text);self.assertIn('Ask Mira',said[0],text)
         self.assertEqual(self.sent,[]);self.assertIsNone(self.w.action_gate.pending);self.assertEqual(self.w.session_memory.lasting.items,[])
 
     def test_the_others_and_the_ship_computer_keep_everything(self):

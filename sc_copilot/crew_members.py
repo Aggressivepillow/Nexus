@@ -91,8 +91,8 @@ def marlow(voice=controller.VOICE,enabled=True):
 
 def clean(raw):
     """A validated Member. Raises ValueError with a message for the player."""
-    from .kokoro_voice import VOICES
-    sheet=clean_sheet(raw);job=raw.get('job');voice=raw.get('voice');title=raw.get('title','')
+    from .kokoro_voice import VOICES,current
+    sheet=clean_sheet(raw);job=raw.get('job');voice=current(raw.get('voice'));title=raw.get('title','')
     if not isinstance(job,str) or job!=CONTROL and job not in JOBS:raise ValueError('Pick a job.')
     if not isinstance(voice,str) or voice not in VOICES:raise ValueError('Pick a voice.')
     title=' '.join(title.replace('\u2019',"'").split()) if isinstance(title,str) and job==OTHER else ''

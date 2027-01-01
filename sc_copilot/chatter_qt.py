@@ -16,8 +16,8 @@ from .wheel_guard import PageComboBox,PageIntegerSpinBox
 NOTE=('Made-up radio calls between other pilots, for atmosphere. None of it is real information and nobody is talking to you. '
       'It needs the Kokoro voices and game telemetry, and stays quiet in a fight, during warnings, while you land and while you or Nexus talk. '
       'Say "radio chatter off" at any time.')
-SAMPLE=(('Marigold','am_puck','Tin Whistle, this is Marigold. I found my lucky glove. Over.'),('Tin Whistle','af_bella','Marigold, Tin Whistle. Where was it? Over.'),
-        ('Marigold','am_puck','On my hand. Marigold out.'))
+SAMPLE=(('Marigold','af_heart','Tin Whistle, this is Marigold. I found my lucky glove. Over.'),('Tin Whistle','af_bella','Marigold, Tin Whistle. Where was it? Over.'),
+        ('Marigold','af_heart','On my hand. Marigold out.'))
 EFFECT='ship'          # always sounds like a radio, so it is never mistaken for a real call
 
 

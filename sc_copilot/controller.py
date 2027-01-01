@@ -19,7 +19,7 @@ CHARACTER={'name':'Marlow','manner':'crisp','job':'control','title':'traffic con
 RULE=(' You are on the comms from the tower; the ship has its own computer. You can not see the hangar system from here: never say that a landing or departure was requested, '
       'cleared, granted or refused, and never give a hangar, pad or queue number.')
 VOICE='controller_bright'     # the owner's pick, 2026-12-22
-SPARE='controller_calm'     # when the ship computer already uses VOICE
+SPARE='af_heart'     # when the ship computer already uses VOICE
 CONTROL_NEWS=frozenset(('hangar-ready','hangar-queue','impounding','impounded'))   # reactions the controller says instead of Nexus
 RECENT=30                     # seconds after the controller spoke in which "thanks" and "say again" are for them
 KNOWN=600                     # a hangar call or request older than this is not repeated as current

@@ -136,7 +136,7 @@ class RecordingTests(unittest.TestCase):
         s=Speaker(Engine,Output)
         with mock.patch.object(voice_clips,'plan',return_value=['x']):
             s.configure(voice='nexus_soft');self.assertEqual(s.recordings(['x']),['x'])
-            s.configure(voice='wingman');self.assertIsNone(s.recordings(['x']))
+            s.configure(voice='rook');self.assertIsNone(s.recordings(['x']))
             s.configure(voice='nexus_soft',clips=False);self.assertIsNone(s.recordings(['x']))
 
     def test_a_descent_warning_is_called_as_altitude(self):
@@ -150,9 +150,9 @@ class RecordingTests(unittest.TestCase):
         s=Speaker(Engine,Output)
         for text in voice_clips.COCKPIT:
             self.assertIsNotNone(voice_clips.load(text))
-            for voice in ('nexus_soft','wingman'):
+            for voice in ('nexus_soft','rook'):
                 s.configure(voice=voice);self.assertEqual(s.recordings([text]),[text])
-            s.configure(voice='wingman',clips=False);self.assertIsNone(s.recordings([text]))
+            s.configure(voice='rook',clips=False);self.assertIsNone(s.recordings([text]))
 
     @unittest.skipUnless(HAS_NUMPY,VOICE_DEPS)
     def test_silence_follows_the_last_sentence_so_its_end_is_not_held_back(self):

@@ -27,8 +27,8 @@ class PackTests(unittest.TestCase):
         for voice,mix in BLENDS.items():
             self.assertTrue(all(part in STOCK for part,_ in mix),voice)
             self.assertAlmostEqual(sum(w for _,w in mix),1.0,places=6)
-        self.assertEqual(parts('bm_george'),(('bm_george',1.0),))
-        self.assertTrue(british('nexus_signature'));self.assertTrue(british('wingman'));self.assertFalse(british('rook'))
+        self.assertEqual(parts('bf_emma'),(('bf_emma',1.0),))
+        self.assertTrue(british('nexus_signature'));self.assertTrue(british('bf_emma'));self.assertFalse(british('rook'))
 
     def test_chosen_pack(self):
         self.assertEqual(chosen({}),DEFAULT_PACK);self.assertEqual(chosen({'pack':'custom'}),'custom');self.assertEqual(chosen({'pack':'wingman'}),'wingman')

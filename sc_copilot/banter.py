@@ -35,7 +35,7 @@ JOKES=(
     "A miner walks into a bar. Ouch, it was a Laranite bar.",
 )
 INTROS={'nexus':'Right, here\'s one.','wingman':'Joke inbound.','chief':'Alright, one from the engine room.','ghost':'A small amusement, then.',
-        'rook':'Okay, okay, here\'s a good one.','netrunner':'Pulled this one off the net.','hikari':'Hai, a joke!'}
+        'rook':'Okay, okay, here\'s a good one.','netrunner':'Pulled this one off the net.','hikari':'Hai, a joke!','splicer':'Humour. Attempting.'}
 JOKE=re.compile(r"^(?:(?:can you |could you |will you |please )?(?:tell|give) (?:me|us) )?(?:a |another |one more |any )?(?:good |funny |bad )?(?:joke|jokes|dad joke|pun)(?: please)?$|^make me laugh$|^cheer me up$|^say something funny$|^(?:do you )?know any jokes$")
 
 # Easter eggs: (key, phrase, reply, sarcastic reply or None). Original lines; matched on the whole phrase. A pack can give

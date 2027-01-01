@@ -121,7 +121,7 @@ class WindowBase(unittest.TestCase):
         self.desktop=desktop;self.w=w=desktop.Window();self.addCleanup(w.close);self.spoken=[]
         w.speak=lambda text,**kw:self.spoken.append((text,kw.get('voice')));w.background_authorized=lambda origin:True
         self.sent=[];w.start_action_worker=lambda work,switch=True:self.sent.append(work)
-        crew.save(w.kb,member(manner='gruff',backstory='You fixed things.'));crew.save(w.kb,member('Dax','gunner','am_puck'));w.crew.reload()
+        crew.save(w.kb,member(manner='gruff',backstory='You fixed things.'));crew.save(w.kb,member('Dax','gunner','af_nicole'));w.crew.reload()
 
     def catalog(self,*names):
         from sc_copilot.official_telemetry import Action
@@ -141,12 +141,12 @@ class WindowBase(unittest.TestCase):
 class WindowTests(WindowBase):
     def test_each_answers_in_their_own_voice(self):
         said,asked=self.answered('Mira, how do I choose a cooler?');self.assertEqual(said,('Fine.','af_heart'));self.assertEqual(asked['question'],'how do I choose a cooler?');self.assertEqual(asked['speaker']['name'],'Mira')
-        self.assertEqual(self.answered('Gunner, how do I choose a missile?')[0][1],'am_puck');self.assertIn('Dax: Fine.',self.w.output.toPlainText())
+        self.assertEqual(self.answered('Gunner, how do I choose a missile?')[0][1],'af_nicole');self.assertIn('Dax: Fine.',self.w.output.toPlainText())
         said,asked=self.answered('How do I choose a cooler?');self.assertIsNone(said[1]);self.assertNotIn('speaker',asked)
         self.assertEqual(self.answered('Tower, how do I land at Lorville?')[1]['speaker'],CHARACTER)
 
     def test_small_talk_and_roster_need_no_model(self):
-        self.assertEqual(self.hear('Mira?')[1],'af_heart');self.assertEqual(self.hear('Dax, who are you?'),('Dax, your gunner.','am_puck'));self.assertIn('Dax, your gunner',self.hear('Say again?')[0])
+        self.assertEqual(self.hear('Mira?')[1],'af_heart');self.assertEqual(self.hear('Dax, who are you?'),('Dax, your gunner.','af_nicole'));self.assertIn('Dax, your gunner',self.hear('Say again?')[0])
         said,voice=self.hear("Who's on my crew?");self.assertIsNone(voice);self.assertIn('Marlow, traffic controller; Mira, engineer; Dax, gunner',said)
 
     def test_a_follow_up_stays_with_whoever_spoke(self):
@@ -193,7 +193,7 @@ class WindowTests(WindowBase):
         self.catalog('v_lights');self.assertIsNone(heard('Mira, turn on the lights.','low confidence'))
 
     def test_typed(self):
-        self.w.speak_replies.setChecked(True);self.w.question.setText('Dax, who are you?');self.w.ask();self.assertEqual(self.spoken[0][1],'am_puck');self.assertIn('Dax: Dax, your gunner.',self.w.output.toPlainText())
+        self.w.speak_replies.setChecked(True);self.w.question.setText('Dax, who are you?');self.w.ask();self.assertEqual(self.spoken[0][1],'af_nicole');self.assertIn('Dax: Dax, your gunner.',self.w.output.toPlainText())
 
     def test_streamed_speech_uses_their_voice_and_drops_a_clearance(self):
         from unittest.mock import Mock
@@ -217,7 +217,7 @@ class WindowTests(WindowBase):
         w=self.w;e=w.crew_editor;e.reload()
         self.assertEqual(e.list.count(),3);self.assertFalse(e.remove_button.isEnabled())
         e.add();self.assertFalse(e.store());self.assertIn('name',e.said);e.example();self.assertTrue(e.store());self.assertEqual(len(w.crew.members),3)
-        new=w.crew.members[-1];self.assertNotIn(new.voice,('af_heart','am_puck',VOICE,w.kokoro_voice.currentData()))
+        new=w.crew.members[-1];self.assertNotIn(new.voice,('af_heart','af_nicole',VOICE,w.kokoro_voice.currentData()))
         e.name.setText('Mira');self.assertFalse(e.store());self.assertIn('already on your crew',e.said)
         e.list.setCurrentRow(1);self.assertEqual(e.row,3);e.name.setText('Juno');e.list.setCurrentRow(1);self.assertEqual(e.row,1);self.assertEqual(w.crew.members[-1].name,'Juno')
         e.on.setChecked(False);self.assertTrue(e.leave());self.assertFalse(w.crew.members[0].enabled);self.assertIsNone(w.crew.address('Mira, hello')[1])

@@ -11,7 +11,9 @@ This repository is public. Never put names, e-mail addresses, local paths, devic
 ## Start here
 
 1. Work from the latest `main`. Before building something new, read "Owner decisions" and "Ruled out or on hold".
-2. **Current version: 0.9.81** (owner report 2026-12-31): the title bar of the main window stays on the screen
+2. **Current version: 0.9.83** (owner request 2027-01-01): Splicer is the one male voice, a creature voice in the style of Abathur
+   (`creature_voice.py`) with its own personality pack. The other male voices are out "for now" (`kokoro_voice.RETIRED`); Wingman and
+   Chief have female voices. 0.9.81 (owner report 2026-12-31): the title bar of the main window stays on the screen
    (`Window.keep_title_reachable`); checked on Linux with Qt, not on Windows. 0.9.80 (owner request 2026-12-31): Hikari is Japanese American, with a mostly Japanese voice blend,
    a light accent (`japanese_accent.py`) and new lines. A strong Japanese accent was merged first and its release stopped:
    the owner wanted Japanese American. Rendered on Linux and checked with speech recognition, not by ear. 0.9.79 tidied the pages: a new button
@@ -74,6 +76,7 @@ a "got him" phrase for a kill sound.
 | 2026-12-29 | Loadout opens the native fitter; the official Erkul site is an optional separate browser. No data copying, no shared sign-in. |
 | 2026-12-31 | Nexus stays public. Private code with builds on their own machines was prepared and dropped (#241 to #244). |
 | 2026-12-31 | Tidy-up approved: rare buttons under Advanced, plainer names, a 20-sentence speech comparison, and deleting the merged branches (the owner runs a script for that). |
+| 2027-01-01 | All male voices removed for now except one, as close as possible to Abathur from Heroes of the Storm (original sound and lines, no recordings of the game or actor). |
 
 ## Ruled out or on hold
 
@@ -125,6 +128,7 @@ a "got him" phrase for a kill sound.
 - Diagnostics > Check answers on their model (med bed, bed logout, landing and money notes were fixed after their last run).
 
 ### Not yet tried on the owner's PC or in the game
+- **0.9.83:** how Splicer sounds in play, and whether a crew member who had a male voice is fine with it.
 - **0.9.81:** whether the top of the window shows after a restart, and after un-maximizing.
 - **0.9.80:** how Hikari sounds to the owner (accent too strong or too weak?).
 - **0.9.79:** the Advanced parts, new button names and shorter speech comparison.

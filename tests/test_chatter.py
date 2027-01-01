@@ -14,8 +14,8 @@ from sc_copilot import chatter
 from sc_copilot.chatter import CALLS,CALM,EVERY,Exchanges,GOODS,SCRIPTS,SHIPS,echo,switch
 from sc_copilot.crew_members import JOBS,Member,marlow
 
-CREW=[marlow(),Member('Mira','engineer','rook',id=1),Member('Dax','gunner','wingman',id=2)]
-EVERYONE=[marlow()]+[Member(n,j,v,id=i) for i,(n,j,v) in enumerate((('Mira','engineer','rook'),('Dax','gunner','wingman'),('Isolde','navigator','ghost'),('Bram','quartermaster','chief'),
+CREW=[marlow(),Member('Mira','engineer','rook',id=1),Member('Dax','gunner','splicer',id=2)]
+EVERYONE=[marlow()]+[Member(n,j,v,id=i) for i,(n,j,v) in enumerate((('Mira','engineer','rook'),('Dax','gunner','splicer'),('Isolde','navigator','ghost'),('Bram','quartermaster','nexus_soft'),
           ('Sanna','medic','netrunner'),('Teague','first officer','hikari'),('Lumen','science officer','af_bella')),1)]
 
 
@@ -60,7 +60,7 @@ class PickTests(unittest.TestCase):
 
     def test_voices_are_apart_and_never_the_ship_computers(self):
         from sc_copilot.kokoro_voice import VOICES
-        for computer in ('nexus_signature','controller_bright','am_puck'):
+        for computer in ('nexus_signature','controller_bright','af_heart'):
             picker=Exchanges(random.Random(2))
             for _ in range(80):
                 lines=picker.next(CREW,computer);voices={}

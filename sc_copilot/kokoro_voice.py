@@ -10,37 +10,43 @@ import re
 import threading
 from collections import deque
 from pathlib import Path
-from . import japanese_accent,voice_clips
+from . import creature_voice,japanese_accent,voice_clips
 from .kokoro_mood import HOLD,INPUTS
 from .voice_mood import EXPRESSION,MOODS,PAUSES,READY,finish,tone,words
 
 # Curated subset of the Kokoro v1.0 voice pack (A = American, B = British; f/m = female/male).
 VOICES={'af_heart':'Heart (US, female)','af_bella':'Bella (US, female)','af_nicole':'Nicole (US, female, soft)',
-        'am_michael':'Michael (US, male)','am_fenrir':'Fenrir (US, male, deep)','am_puck':'Puck (US, male, bright)',
-        'bf_emma':'Emma (UK, female)','bm_george':'George (UK, male)','bm_fable':'Fable (UK, male)'}
+        'bf_emma':'Emma (UK, female)'}
 # Blends: a weighted mix of Kokoro style vectors gives a voice no stock Kokoro user has. The first part sets the accent
 # (British pronunciation when it is a UK voice). Parts must be in the v1.0 pack; weights add up to 1.
 BLENDS={'nexus_signature':(('bf_emma',0.7),('bf_isabella',0.3)),
         'nexus_soft':(('bf_emma',0.6),('bf_lily',0.25),('af_nicole',0.15)),
         'nexus_synthetic':(('bf_emma',0.7),('bf_alice',0.15),('bm_fable',0.15)),
-        'wingman':(('bm_george',0.7),('bm_lewis',0.3)),
-        'chief':(('bm_fable',0.6),('bm_daniel',0.4)),
+        'splicer':(('am_fenrir',0.6),('bm_lewis',0.4)),      # the one male voice, see CREATURES
         'ghost':(('bf_lily',0.55),('af_nicole',0.45)),
         'rook':(('af_bella',0.6),('af_sarah',0.4)),
         'netrunner':(('af_nova',0.55),('af_river',0.3),('am_echo',0.15)),
         'hikari':(('jf_alpha',0.7),('af_sky',0.3)),      # Japanese American, see ACCENTED
         # The traffic controller (controller.py): American, so never mistaken for the ship computer's British voice.
-        'controller_calm':(('am_michael',0.6),('am_fenrir',0.4)),
-        'controller_bright':(('af_sarah',0.6),('af_nova',0.4)),
-        'controller_gruff':(('am_fenrir',0.5),('am_echo',0.5))}
+        'controller_bright':(('af_sarah',0.6),('af_nova',0.4))}
 VOICES.update({'nexus_signature':'Nexus signature (Emma blend, UK)','nexus_soft':'Nexus soft (Emma blend, UK)',
-               'nexus_synthetic':'Nexus synthetic (Emma blend, UK)','wingman':'Wingman (George blend, UK, male)',
-               'chief':'Chief (Fable blend, UK, male)','ghost':'Ghost (Lily blend, UK, calm)','rook':'Rook (Bella blend, US)','netrunner':'Netrunner (Nova blend, US)','hikari':'Hikari (Japanese and Sky blend, Japanese American)',
-               'controller_calm':'Controller, calm (Michael blend, US, male)','controller_bright':'Controller, bright (Sarah blend, US, female)','controller_gruff':'Controller, gruff (Fenrir blend, US, male)'})
+               'nexus_synthetic':'Nexus synthetic (Emma blend, UK)',
+               'splicer':'Splicer (male, deep creature rasp, Abathur style)','ghost':'Ghost (Lily blend, UK, calm)','rook':'Rook (Bella blend, US)','netrunner':'Netrunner (Nova blend, US)','hikari':'Hikari (Japanese and Sky blend, Japanese American)',
+               'controller_bright':'Controller, bright (Sarah blend, US, female)'})
 DEFAULT_VOICE='nexus_signature'   # owner asked for a more unique voice than stock Emma, 2026-12-20
 
 # Voices whose English is said with a Japanese American accent (japanese_accent.py; owner request 2026-12-31).
 ACCENTED=frozenset(('hikari',))
+
+# Voices turned into a creature after Kokoro made them (creature_voice.py).
+CREATURES={'splicer':creature_voice.SPLICER}
+MALE='splicer'
+# Owner request 2027-01-01: no other male voices for now. What was saved with one of these speaks as MALE; to bring one back, put it in VOICES again.
+RETIRED=frozenset(('am_michael','am_fenrir','am_puck','bm_george','bm_fable','wingman','chief','controller_calm','controller_gruff'))
+
+def current(voice):
+    """A saved voice id, or the one that took its place."""
+    return MALE if isinstance(voice,str) and voice in RETIRED and voice not in VOICES else voice
 
 def parts(voice):
     """(stock voice id, weight) pairs that make up a voice id."""
@@ -180,7 +186,8 @@ class KokoroEngine:
         style[:,half:]=(1-share)*style[:,half:]+share*other[min(count,len(other))-1].reshape(1,-1)[:,half:]
         return style
     def synth(self,text,speed=1.0,voice=None,mood='neutral',strength=1.0):
-        voice=voice or self.voice;m=tone(mood,strength)
+        voice=voice or self.voice;m=tone(mood,strength);creature=CREATURES.get(voice)
+        if creature:m=creature_voice.delivery(m,creature)
         text=words(text,mood,strength);speed=max(0.5,min(2.0,float(speed)*m.pace))
         extra={k:np_float(v) for k,v in zip(INPUTS,(m.pitch,m.range,m.floor,m.energy))} if getattr(self,'steered',False) else {}
         if voice not in VOICES or voice not in self.styles:raise ValueError('Unknown Kokoro voice.')
@@ -195,7 +202,10 @@ class KokoroEngine:
             audio=self.session.run(None,{self.input:np.array([[0,*ids,0]],dtype=np.int64),'style':self.style_for(voice,m,len(ids)),
                                          'speed':np_float(speed),**extra,**({HOLD:np.array([holds(ids,PAUSES[mood][0])],dtype=np.float32)} if getattr(self,'held',False) else {})})[0]
             parts.append(trim(np.asarray(audio,dtype=np.float32).ravel()))
-        return finish(np.concatenate(parts),m,RATE) if parts else np.zeros(0,dtype=np.float32)
+        if not parts:return np.zeros(0,dtype=np.float32)
+        samples=np.concatenate(parts)
+        if creature:samples=creature_voice.apply(samples,creature,RATE,creature_voice.PLAIN_WARNING if mood in ('alert','urgent') else 1.0,seed=len(text))
+        return finish(samples,m,RATE)
 
 class SoundDeviceOutput:
     """Blocking writer for one utterance session."""

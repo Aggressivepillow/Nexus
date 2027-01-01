@@ -52,10 +52,10 @@ class SpeakerTests(unittest.TestCase):
     @patch('sc_copilot.kokoro_voice.TAIL',0)      # the closing silence has its own test (test_voice_mood)
     def test_sentences_play_in_order_with_volume(self):
         engine=FakeEngine();events=Events()
-        s=Speaker(lambda:engine,FakeOutput,events);s.configure(rate=0,volume=50,device=3,voice='bm_george')
+        s=Speaker(lambda:engine,FakeOutput,events);s.configure(rate=0,volume=50,device=3,voice='bf_emma')
         gen=s.say('One.');s.say('Two.')
         self.assertTrue(events.wait('finished'))
-        self.assertEqual(engine.texts,['One.','Two.']);self.assertEqual(engine.voice,'bm_george');self.assertEqual(events.items[0],('started',gen))
+        self.assertEqual(engine.texts,['One.','Two.']);self.assertEqual(engine.voice,'bf_emma');self.assertEqual(events.items[0],('started',gen))
         out=FakeOutput.instances[0];self.assertEqual(out.device,3)
         self.assertAlmostEqual(out.blocks[0][0],0.5);self.assertEqual(sum(len(b) for b in out.blocks),9600+7200)   # 0.3 s of silence between the two
         self.assertFalse(s.active())
@@ -94,7 +94,7 @@ class SpeakerTests(unittest.TestCase):
                 time.sleep(0.05);self.assertEqual([k for k,_ in events.items],['started','finished']);self.assertFalse(s.active())
             return engine.texts
         self.assertEqual(spoken(),[*cut,long]);self.assertEqual(spoken('urgent'),[long,long])
-        self.assertEqual(spoken(own='mine',voice='bm_george'),[*cut,long]);self.assertNotIn(cut[0],spoken(own='mine'))
+        self.assertEqual(spoken(own='mine',voice='bf_emma'),[*cut,long]);self.assertNotIn(cut[0],spoken(own='mine'))
 
     def test_stop_drops_queue(self):
         engine=FakeEngine(delay=0.05);events=Events()

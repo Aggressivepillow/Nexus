@@ -17,7 +17,7 @@ SHORT_BACKSTORY=240      # what everyday answers get of the backstory in Light p
 # key -> (label, pack whose short lines it borrows or None for the neutral ones, sarcasm level)
 MANNERS={'warm':('Warm and quick','nexus',1),'dry':('Dry and sarcastic','nexus',2),'crisp':('Crisp and military','wingman',1),
          'gruff':('Gruff and practical','chief',2),'serene':('Calm and poetic','ghost',0),'cheeky':('Cheeky and relaxed','rook',2),
-         'tech':('Hacker slang','netrunner',2),'plain':('Plain: no extra remarks',None,0)}
+         'tech':('Hacker slang','netrunner',2),'clipped':('Clipped and clinical','splicer',1),'plain':('Plain: no extra remarks',None,0)}
 DEFAULT_MANNER='warm'
 EXAMPLE={'name':'Aurora','manner':'dry',
          'backstory':'You were the flight computer of a survey ship that was lost for eleven years. You kept yourself busy by '

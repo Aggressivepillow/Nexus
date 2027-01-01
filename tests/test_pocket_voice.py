@@ -150,7 +150,7 @@ class Speaking(unittest.TestCase):
     def test_warnings_stay_acted_unless_the_player_asks_for_their_own_voice(self):
         speaker,*_=self.speaker(Own())
         self.assertIsNotNone(speaker.recordings(['Shields down!']))
-        speaker.configure(voice='am_michael',own='0123456789ab')
+        speaker.configure(voice='af_heart',own='0123456789ab')
         self.assertIsNotNone(speaker.recordings(['Shields down!']),'also when the Kokoro voice behind it is not a Nexus one')
         speaker.configure(voice='nexus_signature',own='0123456789ab',clips=False)
         self.assertIsNone(speaker.recordings(['Shields down!']))
@@ -159,7 +159,7 @@ class Speaking(unittest.TestCase):
 
     def test_crew_members_keep_their_voices(self):
         own=Own();speaker,kokoro,_,_,done=self.speaker(own)
-        speaker.say('Cleared to land.',voice='am_michael');self.assertTrue(done.wait(5))
+        speaker.say('Cleared to land.',voice='af_heart');self.assertTrue(done.wait(5))
         self.assertEqual((own.said,kokoro.texts),([],['Cleared to land.']))
 
     def test_a_broken_own_voice_falls_back_to_kokoro(self):
