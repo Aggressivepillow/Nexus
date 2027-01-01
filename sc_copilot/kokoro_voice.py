@@ -9,6 +9,7 @@ import queue
 import re
 import threading
 from collections import deque
+from dataclasses import replace
 from pathlib import Path
 from . import creature_voice,japanese_accent,voice_clips
 from .kokoro_mood import HOLD,INPUTS
@@ -27,16 +28,25 @@ BLENDS={'nexus_signature':(('bf_emma',0.7),('bf_isabella',0.3)),
         'rook':(('af_bella',0.6),('af_sarah',0.4)),
         'netrunner':(('af_nova',0.55),('af_river',0.3),('am_echo',0.15)),
         'hikari':(('jf_alpha',0.7),('af_sky',0.3)),      # Japanese American, see ACCENTED
+        'hikari_japanese':(('jf_nezumi',0.5),('jf_alpha',0.5)),      # the owner's second Hikari (2027-01-01), see MANNERS
         # The traffic controller (controller.py): American, so never mistaken for the ship computer's British voice.
         'controller_bright':(('af_sarah',0.6),('af_nova',0.4))}
 VOICES.update({'nexus_signature':'Nexus signature (Emma blend, UK)','nexus_soft':'Nexus soft (Emma blend, UK)',
                'nexus_synthetic':'Nexus synthetic (Emma blend, UK)',
-               'splicer':'Splicer (male, deep creature rasp, Abathur style)','ghost':'Ghost (Lily blend, UK, calm)','rook':'Rook (Bella blend, US)','netrunner':'Netrunner (Nova blend, US)','hikari':'Hikari (Japanese and Sky blend, Japanese American)',
+               'splicer':'Splicer (male, deep creature rasp, Abathur style)','ghost':'Ghost (Lily blend, UK, calm)','rook':'Rook (Bella blend, US)','netrunner':'Netrunner (Nova blend, US)','hikari':'Hikari (Japanese and Sky blend, Japanese American)','hikari_japanese':'Hikari, more Japanese (Japanese blend, higher)',
                'controller_bright':'Controller, bright (Sarah blend, US, female)'})
 DEFAULT_VOICE='nexus_signature'   # owner asked for a more unique voice than stock Emma, 2026-12-20
 
 # Voices whose English is said with a Japanese American accent (japanese_accent.py; owner request 2026-12-31).
-ACCENTED=frozenset(('hikari',))
+ACCENTED=frozenset(('hikari','hikari_japanese'))
+# A voice's own manner on top of every mood but the warnings: pitch and range factors, added effort, and the voice its phrasing leans to.
+MANNERS={'hikari_japanese':(1.07,1.04,0.15,('jf_alpha',0.5))}
+
+def mannered(m,voice,mood,strength=1.0):
+    """The mood settings with the voice's own manner; less of it with a lower expression setting."""
+    if voice not in MANNERS or mood in ('alert','urgent'):return m
+    pitch,spread,energy,(name,share)=MANNERS[voice];k=max(0.0,min(1.0,float(strength)))
+    return replace(m,pitch=m.pitch*(1+(pitch-1)*k),range=m.range*(1+(spread-1)*k),energy=m.energy+energy*k,lean=(name,share*k) if k else ())
 
 # Voices turned into a creature after Kokoro made them (creature_voice.py).
 CREATURES={'splicer':creature_voice.SPLICER}
@@ -186,7 +196,7 @@ class KokoroEngine:
         style[:,half:]=(1-share)*style[:,half:]+share*other[min(count,len(other))-1].reshape(1,-1)[:,half:]
         return style
     def synth(self,text,speed=1.0,voice=None,mood='neutral',strength=1.0):
-        voice=voice or self.voice;m=tone(mood,strength);creature=CREATURES.get(voice)
+        voice=voice or self.voice;m=mannered(tone(mood,strength),voice,mood,strength);creature=CREATURES.get(voice)
         if creature:m=creature_voice.delivery(m,creature)
         text=words(text,mood,strength);speed=max(0.5,min(2.0,float(speed)*m.pace))
         extra={k:np_float(v) for k,v in zip(INPUTS,(m.pitch,m.range,m.floor,m.energy))} if getattr(self,'steered',False) else {}
