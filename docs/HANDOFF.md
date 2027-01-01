@@ -11,7 +11,11 @@ This repository is public. Never put names, e-mail addresses, local paths, devic
 ## Start here
 
 1. Work from the latest `main`. Before building something new, read "Owner decisions" and "Ruled out or on hold".
-2. **Current version: 0.9.84** (owner request 2027-01-01): the WASTED death screen was redrawn to match other games' screenshots
+2. **Current version: 0.9.85** (owner request 2026-12-31, "make sure it's always running"): the model on its own GPU stays loaded the whole
+   time Nexus is open. `MemoryKeeper.keep_ai` asks Ollama every 30 s, renews the stay and loads it again when it is gone (not after an unload by hand,
+   until it is used again). The cause of the unload in game was a spoken remark sent with the light profile's `keep_alive` 0; a new caller of the model
+   must pass `DEDICATED_KEEP_ALIVE` when `ai_own_gpu`. Every request that can load it also sends `core.LOAD_OPTIONS` (`use_mmap` false), because free system
+   memory fell 6 to 9 GB with the model loaded; the gain is not measured on the owner's PC yet: compare a new performance record. 0.9.84 (owner request 2027-01-01): the WASTED death screen was redrawn to match other games' screenshots
    the owner showed (drawn by Nexus; white on deep red or red on a grey veil), and "Choose my WASTED sound" / "Choose my YOU DIED sound" copy
    their own files into `DATA/death_sounds/`; with a WASTED one the word lands `death_screen.HIT` (2.4 s) in, timed to their recording. Look "Only WASTED and YOU DIED" leaves out the funny ones. Their sounds
    and any other game's art or font stay out of the repository and installers, although they asked for the WASTED one to be added:

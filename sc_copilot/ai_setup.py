@@ -8,7 +8,7 @@ import urllib.error
 import urllib.request
 from dataclasses import dataclass,field
 from time import perf_counter
-from .core import NoRedirect,strict_small_json,validate_local_model
+from .core import LOAD_OPTIONS,NoRedirect,strict_small_json,validate_local_model
 
 BASE='http://127.0.0.1:11434'
 DEFAULT_MODEL='qwen2.5:3b'
@@ -147,7 +147,7 @@ def test_reply(model,*,open_url=None):
     started=perf_counter()
     try:
         payload=_json('/api/chat',body={'model':model,'stream':False,'think':False,'keep_alive':'0',
-                                        'options':{'num_ctx':1024,'num_predict':16,'temperature':0},
+                                        'options':{**LOAD_OPTIONS,'num_ctx':1024,'num_predict':16,'temperature':0},
                                         'messages':[{'role':'user','content':'Reply with exactly one word: ready'}]},
                       timeout=180,open_url=open_url)
     except (OSError,ValueError,TypeError) as exc:return False,f'Test reply failed ({type(exc).__name__}).'

@@ -44,7 +44,7 @@ class InferenceSettingsTests(unittest.TestCase):
             def open(inner,request,timeout):
                 self.assertEqual(request.full_url,'http://127.0.0.1:11434/api/chat')
                 payload=json.loads(request.data)
-                self.assertEqual(payload['options'], {'num_ctx':8192,'num_predict':256,'temperature':0.75,'num_thread':4,'num_gpu':8})
+                self.assertEqual(payload['options'], {'use_mmap':False,'num_ctx':8192,'num_predict':256,'temperature':0.75,'num_thread':4,'num_gpu':8})
                 self.assertEqual(payload['keep_alive'],'3m')
                 return io.BytesIO(b'{"message":{"content":"fixture"}}')
         with patch('sc_copilot.core.urllib.request.build_opener',return_value=Opener()):

@@ -113,6 +113,9 @@ def validate_local_model(model):
 
 THINKING_ONLY='Model used its reply budget on reasoning'
 DEDICATED_KEEP_ALIVE='30m'
+# Sent with every request that can load a model. Without it Ollama reads the file through Windows' memory mapping, which can keep
+# gigabytes of it in system memory although the model runs on the graphics card. The same in every request: a difference reloads the model.
+LOAD_OPTIONS={'use_mmap':False}
 # Voice replies (wake word / follow-up): capped length and a speech-first style. Text output keeps the same reply.
 SPOKEN_PREDICT=220
 SPOKEN_STYLE=('This reply is read aloud to a pilot who is flying: start with the direct answer in one short sentence, '
@@ -182,7 +185,7 @@ class Ollama:
         if not ctx: raise OSError('Knowledge-only mode')
         validate_local_model(self.model)
         messages = bounded_prompt(messages,ctx,predict)
-        body = json.dumps({'model': self.model, 'messages': messages, 'stream': cancel is not None, 'options': {'num_ctx':ctx,'num_predict':predict,'temperature':self.temperature,**self.options}, 'keep_alive':keep,'think':False}).encode()
+        body = json.dumps({'model': self.model, 'messages': messages, 'stream': cancel is not None, 'options': {**LOAD_OPTIONS,'num_ctx':ctx,'num_predict':predict,'temperature':self.temperature,**self.options}, 'keep_alive':keep,'think':False}).encode()
         # think=False: Ollama otherwise lets thinking models (qwen3, deepseek-r1) reason first, which can use the
         # whole num_predict budget and leave no answer. Non-thinking models accept False; old servers ignore it.
         req = urllib.request.Request('http://127.0.0.1:11434/api/chat', data=body, headers={'Content-Type':'application/json'})
