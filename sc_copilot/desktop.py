@@ -717,7 +717,7 @@ class Window(QWidget):
         form.addRow(heading('Knowledge in memory'))
         from .ready_records_qt import MemoryKeeper
         self.memory_keeper=MemoryKeeper(self,form,settings)   # started by the launcher, like the reactions
-        form.addRow(Fold('What does this change?','Answers from my records come sooner, because I unpack the records once and not again for every question. It takes about 450 MB of memory while you play, given back about five minutes after Star Citizen closes. '
+        form.addRow(Fold('What does this change?','Answers from my records come sooner, because I unpack the records once and not again for every question. It takes about 450 MB of memory while Nexus is open. I also ask Windows not to move me out of memory when a game wants more, and let go when less than 2 GB is free. '
                          'The copy on your disk stays the real one, so nothing is lost if Nexus or the PC stops, and updates during play are used straight away.'))
         form.addRow(heading('GPU selection'))
         self.gpu_adapter=QLineEdit(profile.get('gpu_adapter',''));self.gpu_adapter.setMaxLength(64);form.addRow('WDDM adapter LUID (recheck after reboot)',self.gpu_adapter)

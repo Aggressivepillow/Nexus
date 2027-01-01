@@ -33,6 +33,7 @@ class Hold:
         """used: bytes of this process in memory now, free: free physical memory. None when Windows didn't say. Returns the bytes held."""
         if used is None or free is None:return self.size
         if free<SPARE:self.release()
+        elif not self.size and free<2*SPARE:pass      # not on and off again around the limit
         else:
             want=min(used,MOST)
             if want>=self.size+STEP and self.ask(want):self.size=want

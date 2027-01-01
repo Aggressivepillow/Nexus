@@ -91,11 +91,6 @@ class ReadyRecords(unittest.TestCase):
         stop=threading.Event();stop.set();rr.load(self.kb,stop);self.assertEqual(rr._shelf.count(),0)
         rr.load(self.kb);self.assertTrue(rr.drop());self.assertFalse(rr.drop());self.assertTrue(self.speeds())
 
-    def test_when_to_load(self):
-        w=rr.Watch()
-        self.assertEqual([w.wanted(p,t) for p,t in ((False,0),(None,1),(True,10),(None,20),(False,30),(False,309),(None,400),(False,400),(True,500))],
-                         [False,False,True,None,None,None,None,False,True])
-
     def test_ship_names_are_found_as_before(self):
         names={'Cutlass Black','MISC Prospector','Mole','San\u2019tok.y\u0101i'}
         for ask,want in (('is the CUTLASS black any good?',['Cutlass Black']),("the prospector's cargo",['MISC Prospector']),('how fast is the San\u2019tok.y\u0100i',['San\u2019tok.y\u0101i']),('hello',[])):
@@ -116,7 +111,8 @@ class Keeper(unittest.TestCase):
         from sc_copilot import ready_records_qt as q
         self.q=q;self.keeper=q.MemoryKeeper(self.owner,QFormLayout(self.owner),{'ready_records':True});self.addCleanup(self.settle);self.addCleanup(self.keeper.close)
         for p in (patch.object(q,'available_memory_bytes',lambda:self.free),patch('sc_copilot.awareness.process_status',lambda:'not observed')):p.start();self.addCleanup(p.stop)
-        self.free=40*1024**3
+        self.free=40*1024**3;self.asked=[];self.keeper.hold.ask=lambda size:self.asked.append(size) or True
+        p=patch.object(q,'process_memory_bytes',lambda:5*10**8);p.start();self.addCleanup(p.stop)
 
     def look(self):
         self.settle();self.keeper.looked=None;self.keeper.tick()      # a look the switch started comes first, or this one would not run
@@ -125,11 +121,11 @@ class Keeper(unittest.TestCase):
     def settle(self):
         if self.keeper.worker:self.keeper.worker.join(10)
 
-    def test_loads_while_playing_and_lets_go_afterwards(self):
-        self.assertIn('Ready: ',self.look());self.assertTrue(rr.current(self.owner.kb))
-        self.playing=False;self.assertIn('Ready: ',self.look())
-        self.keeper.watch.seen=time.monotonic()-1000
-        self.assertEqual(self.look(),self.q.WAITING);self.assertIsNone(rr._shelf)
+    def test_loads_without_the_game_and_holds_nexus_in_memory(self):
+        self.playing=False;self.assertIn('Ready: ',self.look());self.assertTrue(rr.current(self.owner.kb))
+        self.assertEqual(self.asked,[5*10**8])
+        self.look();self.assertEqual(self.asked,[5*10**8])            # the same size is not asked for twice
+        self.keeper.close();self.assertEqual(self.asked,[5*10**8,0])
 
     def ai(self):
         """A stand-in for Ollama: self.there says what it has loaded. Returns the mock that renews."""
@@ -166,10 +162,10 @@ class Keeper(unittest.TestCase):
 
     def test_switch_and_little_memory(self):
         self.free=1024**3;self.assertEqual(self.look(),self.q.SHORT);self.assertIsNone(rr._shelf)
-        self.free=5*1024**3;self.assertEqual(self.look(),self.q.SHORT)
+        self.free=3*1024**3;self.assertEqual(self.look(),self.q.SHORT)
         self.free=None;self.assertIn('Ready: ',self.look())
-        self.free=5*1024**3;self.assertIn('Ready: ',self.look())
-        self.free=2*1024**3;self.assertEqual(self.look(),self.q.SHORT);self.assertIsNone(rr._shelf)
+        self.free=3*1024**3;self.assertIn('Ready: ',self.look())
+        self.free=1024**3;self.assertEqual(self.look(),self.q.SHORT);self.assertIsNone(rr._shelf)
         self.free=None;self.look()
         self.keeper.enabled.setChecked(False);self.assertEqual(self.look(),self.q.OFF);self.assertIsNone(rr._shelf);self.assertIs(self.saved['ready_records'],False)
 

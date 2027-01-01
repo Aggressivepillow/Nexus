@@ -28,7 +28,7 @@ DEFAULTS['reactions']=True
 DEFAULTS['ship_remarks']=True
 # Live Game.log reading (game_log.py), kill counting included. On by default by owner decision 2026-12-22, knowing CIG has not approved it.
 DEFAULTS['game_log']=True
-# Owner request 2026-12-23: the knowledge records stay unpacked in memory while the game runs (ready_records.py).
+# Owner requests 2026-12-23 and 2026-12-31: the knowledge records stay unpacked in memory (ready_records.py) and Nexus with them (stay_resident.py).
 DEFAULTS['ready_records']=True
 # Owner request 2026-12-24: the Diagnostics performance record (perf_record.py) starts with Nexus.
 DEFAULTS['performance_record']=True
