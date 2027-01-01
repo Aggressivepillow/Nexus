@@ -9,7 +9,7 @@ from sc_copilot.personality_packs import PACKS, DEFAULT_PACK, chosen, get
 from sc_copilot.persona_lines import Voice
 from sc_copilot.voice_fx import EFFECTS
 
-STOCK={'af_bella','af_heart','af_nicole','af_sarah','am_fenrir','am_michael','am_puck','bf_alice','bf_emma','bf_isabella',
+STOCK={'af_bella','af_heart','af_nicole','af_sarah','am_fenrir','am_onyx','am_michael','am_puck','bf_alice','bf_emma','bf_isabella',
        'bf_lily','bm_daniel','bm_fable','bm_george','bm_lewis','af_nova','af_river','am_echo','af_sky','jf_alpha','jf_nezumi'}
 
 

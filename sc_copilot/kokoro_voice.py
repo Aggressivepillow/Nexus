@@ -23,7 +23,7 @@ VOICES={'af_heart':'Heart (US, female)','af_bella':'Bella (US, female)','af_nico
 BLENDS={'nexus_signature':(('bf_emma',0.7),('bf_isabella',0.3)),
         'nexus_soft':(('bf_emma',0.6),('bf_lily',0.25),('af_nicole',0.15)),
         'nexus_synthetic':(('bf_emma',0.7),('bf_alice',0.15),('bm_fable',0.15)),
-        'splicer':(('am_fenrir',0.6),('bm_lewis',0.4)),      # the one male voice, see CREATURES
+        'splicer':(('am_onyx',0.6),('am_fenrir',0.4)),      # the one male voice, see CREATURES
         'ghost':(('bf_lily',0.55),('af_nicole',0.45)),
         'rook':(('af_bella',0.6),('af_sarah',0.4)),
         'netrunner':(('af_nova',0.55),('af_river',0.3),('am_echo',0.15)),
@@ -197,7 +197,7 @@ class KokoroEngine:
         return style
     def synth(self,text,speed=1.0,voice=None,mood='neutral',strength=1.0):
         voice=voice or self.voice;m=mannered(tone(mood,strength),voice,mood,strength);creature=CREATURES.get(voice)
-        if creature:m=creature_voice.delivery(m,creature)
+        if creature:creature,share=creature_voice.in_mood(creature,mood);m=creature_voice.delivery(m,creature)
         text=words(text,mood,strength);speed=max(0.5,min(2.0,float(speed)*m.pace))
         extra={k:np_float(v) for k,v in zip(INPUTS,(m.pitch,m.range,m.floor,m.energy))} if getattr(self,'steered',False) else {}
         if voice not in VOICES or voice not in self.styles:raise ValueError('Unknown Kokoro voice.')
@@ -214,7 +214,7 @@ class KokoroEngine:
             parts.append(trim(np.asarray(audio,dtype=np.float32).ravel()))
         if not parts:return np.zeros(0,dtype=np.float32)
         samples=np.concatenate(parts)
-        if creature:samples=creature_voice.apply(samples,creature,RATE,creature_voice.PLAIN_WARNING if mood in ('alert','urgent') else 1.0,seed=len(text))
+        if creature:samples=creature_voice.apply(samples,creature,RATE,share,seed=len(text))
         return finish(samples,m,RATE)
 
 class SoundDeviceOutput:

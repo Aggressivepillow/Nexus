@@ -1,7 +1,7 @@
 """The sound of Splicer, the one male voice: a deep, rasping, layered creature voice made from an ordinary Kokoro voice.
 
 Owner request 2027-01-01: one male voice as close as possible to Abathur from Heroes of the Storm. It is an original voice: stock Kokoro
-voices and the arithmetic below. No recording of the game or its actor is used, copied or imitated by a model.
+voices and the arithmetic below. Pitch, pace and the balance of low and high sound were set by measuring clips the owner sent. No recording of the game or its actor is used in it, shipped with it or given to a model.
 
 ``apply`` lowers pitch and throat size together (the voice is made faster, then played slower), then adds a rasp that beats at half the
 voice's own pitch, a quieter copy a few notes lower and a short wet throat echo. Pure numpy, per sentence, no state.
@@ -16,6 +16,9 @@ class Creature:
     under:float=0.75     # level of the lower copy
     under_drop:float=0.7
     breath:float=0.10    # noise that follows the voice
+    air:float=0.0        # hissing breath above 4 kHz that follows the voice
+    treble:float=0.0     # dB above about 3.8 kHz
+    chest:float=3.5      # dB around 100 Hz
     wet:float=0.35       # throat echo
     drive:float=1.8
     pitch:float=0.9      # the three below steer Kokoro itself, on top of the mood
@@ -23,16 +26,21 @@ class Creature:
     pace:float=0.9
 
 
-SPLICER=Creature()
-PLAIN_WARNING=0.45       # share of the effect in alert and urgent lines, so the words stay clear
+SPLICER=Creature(drop=0.8,pitch=0.86,pace=0.8,range=0.9,rasp=0.55,under=0.35,under_drop=0.75,breath=0.2,air=0.4,treble=9,chest=5,wet=0.2)
+PLAIN_WARNING=0.15       # share of the effect in alert and urgent lines, so the words stay clear
 MIN_HZ,MAX_HZ=45,260
 PEAK=0.95
 
 
 def delivery(mood,c):
-    """The mood said the creature's way: lower, flatter and slower, without another voice's phrasing. A warning keeps its pace."""
-    pace=mood.pace if mood.pace>1.05 else mood.pace*c.pace
-    return replace(mood,pitch=mood.pitch*c.pitch,range=mood.range*c.range,pace=pace/c.drop,lean=())
+    """The mood said the creature's way: lower, flatter and slower, without another voice's phrasing."""
+    return replace(mood,pitch=mood.pitch*c.pitch,range=mood.range*c.range,pace=mood.pace*c.pace/c.drop,lean=())
+
+
+def in_mood(c,mood):
+    """(creature, share) for a mood: a warning is nearer to the plain voice, and not slowed, so every word is understood."""
+    if mood not in ('alert','urgent'):return c,1.0
+    return replace(c,drop=max(c.drop,0.94),pitch=max(c.pitch,0.9),range=1.0,pace=1.0),PLAIN_WARNING
 
 
 def resample(x,step):
@@ -93,10 +101,10 @@ def apply(samples,c=SPLICER,rate=24000,share=1.0,seed=0):
         low=0.5-0.5*np.cos(phase+0.6*np.sin(2*np.pi*7.3*t/rate))
     rough=y*(1-share*c.rasp*gate*low)
     if c.under:rough=rough+share*c.under*stretch(resample(y,c.under_drop),n,rate)
-    rng=np.random.default_rng(seed);noise=rng.standard_normal(n)
-    spectrum=np.fft.rfft(noise);f=np.fft.rfftfreq(n,1/rate);spectrum*=np.exp(-0.5*(np.log2(np.maximum(f,1)/1700)/0.7)**2)
-    noise=np.fft.irfft(spectrum,n);noise/=max(float(np.std(noise)),1e-9)
-    rough=rough+share*c.breath*noise*envelope(y,rate)*(0.4+0.6*low)
+    rng=np.random.default_rng(seed);f=np.maximum(np.fft.rfftfreq(n,1/rate),1);follow=envelope(y,rate)*(0.4+0.6*low)
+    def noise(shape):
+        out=np.fft.irfft(np.fft.rfft(rng.standard_normal(n))*shape,n);return out/max(float(np.std(out)),1e-9)
+    rough=rough+share*c.breath*noise(np.exp(-0.5*(np.log2(f/1700)/0.7)**2))*follow
     wet=np.zeros(n)
     for ms,gain in ((13,0.6),(23,-0.45),(37,0.35),(59,0.22)):
         d=int(rate*ms/1000)
@@ -104,6 +112,7 @@ def apply(samples,c=SPLICER,rate=24000,share=1.0,seed=0):
     rough=rough+share*c.wet*wet
     top=max(float(np.abs(rough).max()),1e-9);drive=1+(c.drive-1)*share
     rough=np.tanh(drive*rough/top)/np.tanh(drive)
-    spectrum=np.fft.rfft(rough);spectrum*=(1+0.5*share*np.exp(-0.5*(np.log2(np.maximum(f,1)/170)/0.8)**2))/np.sqrt(1+(55/np.maximum(f,1))**4)
-    rough=np.fft.irfft(spectrum,n)
+    shelf=1/(1+(3800/f)**4);chest=np.exp(-0.5*(np.log2(f/100)/0.7)**2)
+    rough=np.fft.irfft(np.fft.rfft(rough)*10**(share*(c.treble*shelf+c.chest*chest)/20)/np.sqrt(1+(50/f)**4),n)
+    if c.air:rough=rough+share*c.air*noise(1/np.sqrt((1+(4200/f)**6)*(1+(f/11000)**6)))*follow      # after the drive, so it stays a hiss
     return (rough*min(PEAK,peak)/max(float(np.abs(rough).max()),1e-9)).astype(np.float32)

@@ -35,9 +35,10 @@ class OneMaleVoice(unittest.TestCase):
             with kb.connect() as db:self.assertEqual(db.execute('SELECT voice FROM crew_members').fetchone()[0],'am_puck')      # comes back with the voice
 
     def test_delivery_is_lower_and_a_warning_keeps_its_pace(self):
-        calm=cv.delivery(MOODS['calm'],cv.SPLICER);urgent=cv.delivery(MOODS['urgent'],cv.SPLICER)
-        self.assertLess(calm.pitch,MOODS['calm'].pitch);self.assertEqual(calm.lean,())
-        self.assertAlmostEqual(urgent.pace*cv.SPLICER.drop,MOODS['urgent'].pace);self.assertLess(calm.pace*cv.SPLICER.drop,MOODS['calm'].pace)
+        said=lambda mood:(lambda c,share:(cv.delivery(MOODS[mood],c),c,share))(*cv.in_mood(cv.SPLICER,mood))
+        calm,c,share=said('calm');self.assertLess(calm.pitch,MOODS['calm'].pitch);self.assertEqual(calm.lean,());self.assertEqual(share,1);self.assertLess(calm.pace*c.drop,MOODS['calm'].pace)
+        for mood in ('alert','urgent'):
+            warning,c,share=said(mood);self.assertAlmostEqual(warning.pace*c.drop,MOODS[mood].pace);self.assertGreater(c.drop,cv.SPLICER.drop);self.assertEqual(share,cv.PLAIN_WARNING)
 
 
 @unittest.skipUnless(HAS_NUMPY,VOICE_DEPS)
