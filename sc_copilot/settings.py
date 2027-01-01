@@ -114,7 +114,7 @@ def validate(raw):
             if key=='rate' and not -10<=val<=10: continue
             if key in ('volume','event_sounds_volume') and not 0<=val<=100: continue
             if key=='chatter_volume' and not 10<=val<=100:continue
-            if key=='death_screen_look' and val not in ('shuffle','street','ember'):continue
+            if key=='death_screen_look' and val not in ('shuffle','street','ember','classic'):continue
             if key.startswith('death_screen_') and isinstance(val,str) and len(val)>200:continue
             if key=='chatter_often' and val not in ('rare','some','often'):continue
             if key=='overlay_opacity' and not 30<=val<=100:continue

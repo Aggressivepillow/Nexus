@@ -4,7 +4,7 @@ A personal, local-first desktop companion for Star Citizen on Windows. Formerly 
 that, SC Co-Pilot). Unofficial fan project, not affiliated with or endorsed by Cloud Imperium Games. Nexus's own code is MIT licensed ([`LICENSE`](LICENSE); the Star Citizen SDK parts keep CIG's terms).
 Third-party licences and the open items before a public release: [`docs/THIRD-PARTY-LICENCES.md`](docs/THIRD-PARTY-LICENCES.md).
 
-> **Status: preview 0.9.82, unsigned, not a stable release.** CI builds and tests the app on Windows. No live game,
+> **Status: preview 0.9.84, unsigned, not a stable release.** CI builds and tests the app on Windows. No live game,
 > local AI, audio or GPU hardware acceptance, independent security audit, or signed release is claimed.
 > See [Personal-only release review](docs/PERSONAL-RELEASE-REVIEW.md) and [Release gates](docs/RELEASE-GATES.md).
 
@@ -363,6 +363,11 @@ When you die (telemetry) or lose your ship (live game log), Nexus shows a short 
 one each time (owner request 2026-12-27). A death also shows a quote about war or survival, with its source (100 of them), or one
 of 20 joke lines written for Nexus (owner request 2026-12-31; switch on the same card). Deaths take turns between "WASTED" (with a flash) or "YOU DIED" and 18 funny headlines. Two looks, seven sounds computed by Nexus itself, your own words and sound files,
 a choice of monitor and Preview buttons, all under Settings > Voice > Death screen, where it can be switched off.
+
+The WASTED screen is a lowercase "wasted", white over deep red or red over a greyed scene, drawn by Nexus (owner request
+2027-01-01). "Choose my WASTED sound" and "Choose my YOU DIED sound" copy a sound file of yours into Nexus's data folder and play it with
+that screen. With your own sound the word "wasted" lands 2.4 seconds in, after the file's build-up. Set Look to "Only WASTED
+and YOU DIED" to leave out the funny headlines.
 
 It is an ordinary always-on-top window that clicks and keys pass through. Nothing is injected, no game memory or screen is
 read, and no other game's art, fonts or audio are included. It does not show over a game in exclusive Fullscreen; use
