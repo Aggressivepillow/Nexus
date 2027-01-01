@@ -1,4 +1,4 @@
-"""Knowledge records kept unpacked in memory while the player is in the game.
+"""Knowledge records kept unpacked in memory while Nexus is open.
 
 The database file on disk stays the only real copy; nothing is ever written from here. Reading the file is fast already
 (Windows keeps it in memory by itself), but each record is a JSON text that has to be unpacked again for every question.
@@ -18,7 +18,7 @@ import threading
 import time
 
 MAX_TEXT=600_000_000      # characters of record text held at most; about 120 million are in the 4.10.3 records
-NEEDED=8*1024**3          # free memory below which nothing is loaded
+NEEDED=4*1024**3          # free memory below which nothing is loaded
 FREEZE_EVERY=1500         # records between two gc.freeze calls while loading
 _shelf=None
 
@@ -160,14 +160,3 @@ def current(kb):
     with kb.connect() as db:
         now=stamp(db)
         return bool(now) and _file(db)==shelf.path and shelf.names[0]==now and all(c in shelf.kept and shelf.kept[c][0]==now for c in shelf.names[1])
-
-
-class Watch:
-    """When to load and when to let go: in memory from the moment the game is seen until it has been gone for a while."""
-    LINGER=300            # seconds; a crash or a quick restart of the game doesn't unload anything
-    def __init__(self):self.seen=None
-    def wanted(self,playing,now):
-        """True: have it in memory, False: let go, None: leave it as it is. playing is None when Windows didn't say."""
-        if playing:self.seen=now;return True
-        if self.seen is None:return False
-        return None if playing is None or now-self.seen<self.LINGER else False

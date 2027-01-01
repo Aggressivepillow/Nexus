@@ -20,6 +20,7 @@ from pathlib import Path
 from urllib.parse import quote, urlencode
 from .core import NoRedirect, strict_small_json
 from .delta import fingerprint, LIMIT
+from .exact_index import exact_filter
 from .provider_retry import RetryBudget
 
 CATEGORY = 'galactapedia_details'
@@ -159,8 +160,9 @@ def article_text(row):
 
 
 def _exact(db, title):
-    rows = db.execute('SELECT body FROM records WHERE category=? AND lower(name)=lower(?) ORDER BY rowid LIMIT 2',
-                      (CATEGORY, title.strip())).fetchall()
+    extra, params = exact_filter(CATEGORY, title.strip())
+    rows = db.execute('SELECT body FROM records WHERE category=? AND lower(name)=lower(?)' + extra + ' ORDER BY rowid LIMIT 2',
+                      (CATEGORY, title.strip(), *params)).fetchall()
     return json.loads(rows[0][0]) if len(rows) == 1 else None
 
 
@@ -204,8 +206,9 @@ SMALL = frozenset('what whats is are was were the a an of in on at to and or for
 
 
 def _titles(db):
+    extra, params = exact_filter(CATEGORY)
     return {re.sub(r'\s*\([^)]*\)$', '', name).casefold(): name for name, in
-            db.execute("SELECT name FROM records WHERE category=? ORDER BY length(name) DESC LIMIT 20000", (CATEGORY,)) if isinstance(name, str)}
+            db.execute("SELECT name FROM records WHERE category=?" + extra + " ORDER BY length(name) DESC LIMIT 20000", (CATEGORY, *params)) if isinstance(name, str)}
 
 
 def named_article(db, question):

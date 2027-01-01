@@ -11,7 +11,10 @@ This repository is public. Never put names, e-mail addresses, local paths, devic
 ## Start here
 
 1. Work from the latest `main`. Before building something new, read "Owner decisions" and "Ruled out or on hold".
-2. **Current version: 0.9.85** (owner request 2026-12-31, "make sure it's always running"): the model on its own GPU stays loaded the whole
+2. **Current version: 0.9.86** (owner request 2026-12-31, "nexus itself I want running from ram so it's fast"): the unpacked records load when
+   Nexus opens instead of when the game does, `stay_resident.Hold` asks Windows not to page Nexus out (given up below 2 GB free), and the
+   database is read with `mmap_size`. Measured on a Windows CI machine with made-up records of the owner's size, no game: eight questions 1.9 s before,
+   0.7 s after; under memory pressure the hold kept its size and without it Nexus shrank to a third. Not measured on the owner's PC. 0.9.85 (owner request 2026-12-31, "make sure it's always running"): the model on its own GPU stays loaded the whole
    time Nexus is open. `MemoryKeeper.keep_ai` asks Ollama every 30 s, renews the stay and loads it again when it is gone (not after an unload by hand,
    until it is used again). The cause of the unload in game was a spoken remark sent with the light profile's `keep_alive` 0; a new caller of the model
    must pass `DEDICATED_KEEP_ALIVE` when `ai_own_gpu`. Every request that can load it also sends `core.LOAD_OPTIONS` (`use_mmap` false), because free system

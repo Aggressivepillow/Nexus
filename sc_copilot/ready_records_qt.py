@@ -1,4 +1,4 @@
-"""Qt side of ready_records: the switch in Settings > Hardware, looking for the running game, and the background loading.
+"""Qt side of ready_records and stay_resident: the switch in Settings > Hardware, the background loading and the hold on Nexus's own memory.
 
 The same look keeps the local AI loaded on its own GPU the whole time Nexus is open (owner request 2026-12-31, MemoryKeeper.keep_ai)."""
 import sqlite3
@@ -12,15 +12,17 @@ from .core import available_memory_bytes
 from .intelligence import ai_own_gpu,preferences
 from .model_diagnostics import held,keep_loaded,resident
 from .settings_qt import Switch
+from .desktop_tools import process_memory_bytes
+from .stay_resident import Hold
 
-LOW=3*1024**3          # free memory below which the records go again, also in the middle of play
-LOOK=30                # seconds between two looks for the game
+LOW=2*1024**3          # free memory below which the records go again, also in the middle of play
+LOOK=30                # seconds between two looks
 AGAIN=120              # seconds before the AI is asked to load again when it still isn't
 MB_PER_MILLION=3.7     # measured: 445 MB for the 121 million characters of the 4.10.3 records
-OFF='Off. Records are read from the disk for every question.'
-WAITING='Waiting for Star Citizen. Until then records are read from the disk.'
-LOADING='Star Citizen is running. Loading the records into memory.'
-SHORT='Not enough memory is free (8 GB before loading), so records are read from the disk.'
+OFF='Off. Records are read from the disk for every question, and Windows may move parts of Nexus out of memory.'
+WAITING='The records are about to be loaded into memory. Until then they are read from the disk.'
+LOADING='Loading the records into memory.'
+SHORT='Not enough memory is free (4 GB before loading), so records are read from the disk.'
 FAILED='The records could not be loaded into memory, so they are read from the disk. Trying again in a moment.'
 
 
@@ -34,8 +36,8 @@ def game_running(owner):
 class MemoryKeeper:
     def __init__(self,owner,form,settings):
         from .desktop import WrappedNote
-        self.owner=owner;self.watch=ready_records.Watch();self.worker=None;self.cancel=threading.Event();self.looked=None;self.woken=None;self.unloaded='';self.wake=False;self.note=WAITING if settings['ready_records'] else OFF
-        self.enabled=Switch('Keep my knowledge in memory while Star Citizen runs');self.enabled.setChecked(settings['ready_records']);form.addRow(self.enabled)
+        self.owner=owner;self.hold=Hold();self.worker=None;self.cancel=threading.Event();self.looked=None;self.woken=None;self.unloaded='';self.wake=False;self.note=WAITING if settings['ready_records'] else OFF
+        self.enabled=Switch('Keep Nexus and my knowledge in memory');self.enabled.setChecked(settings['ready_records']);form.addRow(self.enabled)
         self.status=WrappedNote(self.note);form.addRow(self.status)
         self.enabled.toggled.connect(self.choose)
         self.timer=QTimer(owner);self.timer.setInterval(1000);self.timer.timeout.connect(self.tick)
@@ -64,19 +66,19 @@ class MemoryKeeper:
         """On the background thread: touches no widget, only self.note and self.wake."""
         try:
             profile=preferences(self.owner.kb)
-            playing=game_running(self.owner) if on else False
             self.keep_ai(model,profile,now)
             free=available_memory_bytes();held=ready_records._shelf is not None
-            wanted=self.watch.wanted(playing,now) if on else False
-            if wanted is None or cancel.is_set():return
-            if not wanted:
-                ready_records.drop();note=WAITING if on else OFF
+            if cancel.is_set():return
+            if on:self.hold.look(process_memory_bytes(),free)
+            else:self.hold.release()
+            if not on:
+                ready_records.drop();note=OFF
             elif free is not None and free<(LOW if held else ready_records.NEEDED):ready_records.drop();note=SHORT
             elif ready_records.current(self.owner.kb):return
             else:
                 if not held:self.note=LOADING
                 count,size=ready_records.load(self.owner.kb,cancel)
-                note=f'Ready: {count:,} records in memory, about {size/1e6*MB_PER_MILLION:,.0f} MB. They go when Star Citizen closes.' if count else WAITING
+                note=f'Ready: {count:,} records in memory, about {size/1e6*MB_PER_MILLION:,.0f} MB. Windows is asked to keep Nexus in memory.' if count else WAITING
         except (sqlite3.Error,OSError,MemoryError):ready_records.drop();note=FAILED
         if not cancel.is_set():self.note=note
 
@@ -92,4 +94,4 @@ class MemoryKeeper:
             if self.woken is None or now-self.woken>=AGAIN:self.woken=now;self.wake=True      # warm_model loads it, or only renews it when it is there
         except (OSError,ValueError,TypeError,KeyError,RecursionError):pass      # Ollama is off or busy; the next look tries again
 
-    def close(self):self.timer.stop();self.cancel.set()
+    def close(self):self.timer.stop();self.cancel.set();self.hold.release()

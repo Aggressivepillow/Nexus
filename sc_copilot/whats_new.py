@@ -5,6 +5,8 @@ Every release adds its own entry here (tests/test_everyday.py checks that the cu
 from .release import VERSION,version_tuple
 
 NOTES={
+    '0.9.86':('I now stay in memory the whole time I am open, not only while you play: my records are ready from the start, and I ask Windows not to move me out of memory when the game wants more. If less than 2 GB is free, I let go so the game comes first.',
+              'Searching all my records is faster too. The switch is in Settings > Hardware: Keep Nexus and my knowledge in memory.'),
     '0.9.85':('I keep my local AI loaded on its own graphics card the whole time Nexus is open, so a question no longer waits about 12 seconds for it. My own short comments used to unload it. If it goes anyway, I load it again within a couple of minutes.',
               'The AI is loaded in a way meant to leave more of your normal memory free for the game.'),
     '0.9.84':('The WASTED death screen is new: a lowercase "wasted", white over deep red or red over a greyed scene.',
