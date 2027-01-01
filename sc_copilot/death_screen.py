@@ -5,6 +5,7 @@ fonts or artwork is used or fetched. The player can type their own words and add
 Which moment it was comes from event_sounds.Watcher ('death' from telemetry, 'ship-lost' from the game log).
 """
 import array
+import filecmp
 import math
 import os
 import random
@@ -19,8 +20,11 @@ from .event_sounds import MAX_BYTES,TYPES
 KEYS=('death','ship-lost')
 SHOWN=6.0              # seconds on screen, fades included
 QUOTED=9.0             # longer with a quote to read
+HIT=2.4                # the game recordings players use build up first: their WASTED sound's big hit, when the word lands
 AGAIN=8.0              # a ship and its pilot often go together: within this, one sound, and the death screen wins
-LOOKS={'shuffle':'Shuffle both looks','street':'Street: grey wash and a slammed word','ember':'Ember: dark band and slow red letters'}
+LOOKS={'shuffle':'Shuffle both looks','street':'Street: grey wash and a slammed word','ember':'Ember: dark band and slow red letters',
+       'classic':'Only WASTED and YOU DIED, taking turns'}
+ONLY={'wasted':'street','died':'ember'}     # one of the two, for the preview after choosing its sound
 WORDS={
     'street':{'ship-lost':('TOTALLED','HULL GONE','WRITTEN OFF')},
     'ember':{'ship-lost':('SHIP LOST','VESSEL SUNDERED','ADRIFT NO MORE')},
@@ -34,6 +38,11 @@ UNDER={'death':'You died','ship-lost':'You lost your ship'}
 
 
 def _plain(text):return re.sub(r'[^a-z]','',text.lower())
+
+
+def is_named(path,word):
+    """Their own sound for the WASTED or YOU DIED screen, told by its file name."""
+    return _plain(word) in _plain(Path(path).stem)
 
 
 def own_words(text):
@@ -74,12 +83,18 @@ class Director:
         """(look, big words, sound): sound is a built-in name or the player's file."""
         looks=(choice,) if choice in WORDS else tuple(WORDS)
         mine=own_words(words);files=list(files);death=key=='death' and not mine
+        if choice=='classic' or choice in ONLY:
+            if choice in ONLY:looks=(ONLY[choice],)
+            if key=='death':     # their words don't replace these two: they were asked for by name
+                look=self.looks.next(looks);word,signature=CLASSIC[look];named=[f for f in files if is_named(f,word)]
+                return look,word,self.sounds.next(named) if named else signature
+        files_named=[f for f in files if any(is_named(f,w) for w,_ in CLASSIC.values())]
         if death and self.kinds.next(('classic','funny'))=='classic':
             look=self.looks.next(looks);word,signature=CLASSIC[look]
-            named=[f for f in files if _plain(word) in _plain(Path(f).stem)]     # their own copy of that sound, by its file name
+            named=[f for f in files if is_named(f,word)]     # their own copy of that sound, by its file name
             if named:return look,word,self.sounds.next(named)
             return look,word,signature if builtin or not files else self.sounds.next(files)
-        if death:files=[f for f in files if not any(_plain(w) in _plain(Path(f).stem) for w,_ in CLASSIC.values())]
+        files=[f for f in files if f not in files_named]     # a sound chosen for one of the two plays with that screen only
         signatures={s for _,s in CLASSIC.values()} if death else set()
         made=[name for name,(look,_) in SOUNDS.items() if look in looks and name not in signatures]
         sound=self.sounds.next((made if builtin or not files else [])+files)
@@ -97,7 +112,15 @@ class Pool:
         try:return sorted(p for p in self.folder.iterdir() if p.suffix.lower() in TYPES and p.is_file())
         except OSError:return []
 
-    def add(self,source):
+    def choose(self,word,source):
+        """Make this the one sound of the WASTED or YOU DIED screen, whatever the file is called. A copy: the original can go."""
+        source=Path(source);old=[p for p in self.files() if is_named(p,word)]
+        target=self.add(source,word.lower(),len(old))
+        for path in self.files():
+            if path!=target and (path in old or filecmp.cmp(path,target,shallow=False)):path.unlink(missing_ok=True)
+        return target
+
+    def add(self,source,name='',replacing=0):
         """Copy one more sound into the shuffle. Raises ValueError with a message for the player, or OSError."""
         source=Path(source)
         if source.suffix.lower() not in TYPES:raise ValueError('Pick a sound file: '+', '.join(t[1:].upper() for t in TYPES)+'.')
@@ -105,8 +128,8 @@ class Pool:
         size=source.stat().st_size
         if not size:raise ValueError('That file is empty.')
         if size>MAX_BYTES:raise ValueError(f'That file is larger than {MAX_BYTES//1024//1024} MB. Pick a shorter sound.')
-        if len(self.files())>=40:raise ValueError('That is 40 sounds already. Remove them before adding more.')
-        name=' '.join(re.sub(r"[^\w .,'()-]+",' ',source.stem).split())[:60].strip(' .') or 'sound'
+        if len(self.files())-replacing>=40:raise ValueError('That is 40 sounds already. Remove them before adding more.')
+        name=name or ' '.join(re.sub(r"[^\w .,'()-]+",' ',source.stem).split())[:60].strip(' .') or 'sound'
         self.folder.mkdir(parents=True,exist_ok=True)
         target=self.folder/(name+source.suffix.lower());part=self.folder/'adding.part'
         try:

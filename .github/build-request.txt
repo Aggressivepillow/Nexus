@@ -365,3 +365,4 @@ Version 0.9.0 (PRs 35-64): About / self-test report shows 0.9.0; run the guided 
 0.9.80: Settings > Character > Personality pack > Hikari, press Hear this pack four times; expect clear American English with Japanese words said the Japanese way.
 0.9.81: Close Nexus while its window fills the screen without being maximized, open it again; minimize and close must be on the screen. Same after maximizing and restoring.
 0.9.82: Settings > Voice > Kokoro voice > "Hikari, more Japanese", save and ask something; expect a higher, more Japanese Hikari, and the old one when "Hikari (Japanese and Sky blend" is picked again.
+0.9.84: Settings > Voice > Death screen > Choose my WASTED sound, pick a sound file; expect the screen to wash out, then "wasted" with a flash 2.4 seconds in, over a borderless game window. Same for Choose my YOU DIED sound; then Look > Only WASTED and YOU DIED, Preview: you died four times; expect the two to take turns with those sounds.

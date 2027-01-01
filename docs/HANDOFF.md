@@ -11,7 +11,11 @@ This repository is public. Never put names, e-mail addresses, local paths, devic
 ## Start here
 
 1. Work from the latest `main`. Before building something new, read "Owner decisions" and "Ruled out or on hold".
-2. **Current version: 0.9.82** (owner request 2027-01-01): a second Hikari voice, `hikari_japanese`, beside the unchanged default; its
+2. **Current version: 0.9.84** (owner request 2027-01-01): the WASTED death screen was redrawn to match other games' screenshots
+   the owner showed (drawn by Nexus; white on deep red or red on a grey veil), and "Choose my WASTED sound" / "Choose my YOU DIED sound" copy
+   their own files into `DATA/death_sounds/`; with a WASTED one the word lands `death_screen.HIT` (2.4 s) in, timed to their recording. Look "Only WASTED and YOU DIED" leaves out the funny ones. Their sounds
+   and any other game's art or font stay out of the repository and installers, although they asked for the WASTED one to be added:
+   they are not ours to publish. Not tried on Windows or in game. 0.9.82: a second Hikari voice, `hikari_japanese`, beside the unchanged default; its
    own pitch and phrasing are in `kokoro_voice.MANNERS`. 0.9.81 (owner report 2026-12-31): the title bar of the main window stays on the screen
    (`Window.keep_title_reachable`); checked on Linux with Qt, not on Windows. 0.9.80 (owner request 2026-12-31): Hikari is Japanese American, with a mostly Japanese voice blend,
    a light accent (`japanese_accent.py`) and new lines. A strong Japanese accent was merged first and its release stopped:

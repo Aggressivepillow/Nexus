@@ -5,6 +5,8 @@ Every release adds its own entry here (tests/test_everyday.py checks that the cu
 from .release import VERSION,version_tuple
 
 NOTES={
+    '0.9.84':('The WASTED death screen is new: a lowercase "wasted", white over deep red or red over a greyed scene.',
+              'Settings > Voice > Death screen now has Choose my WASTED sound and Choose my YOU DIED sound: pick any sound file from your PC and Nexus keeps a copy. With your own sound, "wasted" lands 2.4 seconds in. Set Look to "Only WASTED and YOU DIED" for just those two.'),
     '0.9.82':('There is a second Hikari voice: "Hikari, more Japanese", higher and made from Japanese voices only. Pick it in Settings > Voice > Kokoro voice, or give it to a crew member. The Hikari you have now stays as it is.',),
     '0.9.81':('The top of the Nexus window no longer ends up above the screen, where minimize and close could not be clicked. A window that was already stuck there comes back by itself.',),
     '0.9.80':('Hikari is now Japanese American: a new voice, clear American English, Japanese words said the Japanese way, and new lines with everyday Japanese phrases.',

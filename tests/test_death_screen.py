@@ -9,7 +9,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from sc_copilot.death_quotes import COMIC,QUOTES,SERIOUS,line
-from sc_copilot.death_screen import AGAIN,Bag,Director,FUNNY,Pool,QUOTED,RATE,SHOWN,SOUNDS,WORDS,made,own_words
+from sc_copilot.death_screen import AGAIN,Bag,Director,FUNNY,HIT,Pool,QUOTED,RATE,SHOWN,SOUNDS,WORDS,made,own_words
 from sc_copilot.game_log import Event
 from sc_copilot.settings import DEFAULTS,validate
 
@@ -42,6 +42,14 @@ class ShuffleTests(unittest.TestCase):
             if word=='WASTED':self.assertEqual(sound,files[0])
             elif word=='YOU DIED':self.assertEqual(sound,files[1])
             else:self.assertNotIn(sound,files)
+
+    def test_only_the_two_named_screens(self):
+        d=Director(random.Random(8));wasted=Path('wasted.mp3');died=Path('you died.mp3');other=Path('other.wav')
+        got=[d.pick('death','classic',False,[other,wasted,died],'GOODNIGHT') for _ in range(8)]
+        self.assertEqual(set(got),{('street','WASTED',wasted),('ember','YOU DIED',died)})
+        self.assertFalse(any(a==b for a,b in zip(got,got[1:])))
+        self.assertEqual(d.pick('death','wasted',True,[]),('street','WASTED','flash'));self.assertEqual(d.pick('death','died',True,[]),('ember','YOU DIED','bell'))
+        for _ in range(20):self.assertNotIn(d.pick('ship-lost','classic',True,[wasted,died,other])[2],(wasted,died))
 
     def test_a_chosen_look_keeps_its_sounds_and_words(self):
         d=Director(random.Random(3))
@@ -90,8 +98,19 @@ class FileTests(unittest.TestCase):
             with self.assertRaises(ValueError):pool.add(self.root/name)
         pool.clear();self.assertEqual(pool.files(),[])
 
+    def test_the_chosen_wasted_sound_replaces_the_last_one(self):
+        pool=Pool(self.root/'pool');first=self.root/'gta-v-death.mp3';first.write_bytes(b'one');second=self.root/'other.wav';second.write_bytes(b'two')
+        keep=self.root/'keep.wav';keep.write_bytes(b'three')
+        pool.add(first);pool.add(keep);pool.choose('WASTED',first);self.assertEqual([p.name for p in pool.files()],['keep.wav','wasted.mp3'])
+        pool.choose('WASTED',second);self.assertEqual([p.name for p in pool.files()],['keep.wav','wasted.wav'])
+        second.unlink();self.assertEqual((self.root/'pool'/'wasted.wav').read_bytes(),b'two')
+        with self.assertRaises(ValueError):pool.choose('WASTED',self.root/'gone.mp3')
+        self.assertEqual(len(pool.files()),2)
+        pool.choose('YOU DIED',keep);self.assertEqual([p.name for p in pool.files()],['wasted.wav','you died.wav'])
+
     def test_settings(self):
         self.assertTrue(DEFAULTS['death_screen'])
+        self.assertEqual(validate({'death_screen_look':'classic'})['death_screen_look'],'classic')
         self.assertEqual(validate({'death_screen_look':'x','death_screen_words':'y'*500})['death_screen_look'],'shuffle')
         self.assertEqual(validate({'death_screen_words':'y'*500})['death_screen_words'],'')
 
@@ -151,6 +170,29 @@ class DesktopTests(unittest.TestCase):
             if o.word=='WASTED':break
         self.assertEqual((o.word,o.flash,o.windowOpacity()),('WASTED',True,1.0));o.started=o.clock();self.assertFalse(o.grab().isNull())
         s.quotes.setChecked(False);s.preview.click();self.assertEqual(o.quote,'')
+
+    def test_their_own_wasted_sound_and_the_word_on_its_hit(self):
+        from PySide6.QtGui import QColor
+        s=self.screen;source=self.root/'recording.mp3';source.write_bytes(b'x')
+        moving=patch('sc_copilot.death_screen_qt.still',lambda:False);moving.start();self.addCleanup(moving.stop)
+        s.use_for('wasted',str(source));o=s.overlay;self.assertEqual((o.word,o.lands,o.wasted),('WASTED',HIT,True));self.assertEqual(self.played,['wasted.mp3'])
+        self.assertIn('your own sound',s.status.text());self.assertGreater(o.lasts,QUOTED)
+        middle=lambda:o.grab().toImage().copy(o.width()//4,int(o.height()*0.4),o.width()//2,o.height()//5)
+        o.resize(640,360)
+        for red in (False,True):
+            o.red=red;o.started=o.clock()-1;before=middle();o.started=o.clock()-HIT-1;after=middle();self.assertNotEqual(before,after)
+        first=o.red;s.preview.click();s.look.setCurrentIndex(s.look.findData('classic'))
+        ring=self.root/'ring.mp3';ring.write_bytes(b'y');s.use_for('died',str(ring));self.assertEqual((o.word,o.lands,self.played[-1]),('YOU DIED',0.0,'you died.mp3'))
+        self.assertIn('WASTED and YOU DIED play your own sounds',s.status.text())
+        seen={(s.preview.click() or o.word,self.played[-1]) for _ in range(4)};self.assertEqual(seen,{('WASTED','wasted.mp3'),('YOU DIED','you died.mp3')})
+        s.look.setCurrentIndex(s.look.findData('street'))
+        seen=set()
+        s.look.setCurrentIndex(s.look.findData('classic'))
+        for _ in range(16):
+            s.preview.click()
+            if o.wasted:seen.add(o.red)
+        self.assertEqual(seen,{False,True})
+        self.w.event_sounds.level.setValue(0);s.preview.click();s.preview.click();self.assertEqual(o.lands,0.0)     # nothing to hear: the word comes at once
 
     def test_the_card(self):
         from sc_copilot.settings import load
