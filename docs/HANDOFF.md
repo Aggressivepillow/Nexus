@@ -11,7 +11,8 @@ This repository is public. Never put names, e-mail addresses, local paths, devic
 ## Start here
 
 1. Work from the latest `main`. Before building something new, read "Owner decisions" and "Ruled out or on hold".
-2. **Current version: 0.9.81** (owner report 2026-12-31): the title bar of the main window stays on the screen
+2. **Current version: 0.9.82** (owner request 2027-01-01): a second Hikari voice, `hikari_japanese`, beside the unchanged default; its
+   own pitch and phrasing are in `kokoro_voice.MANNERS`. 0.9.81 (owner report 2026-12-31): the title bar of the main window stays on the screen
    (`Window.keep_title_reachable`); checked on Linux with Qt, not on Windows. 0.9.80 (owner request 2026-12-31): Hikari is Japanese American, with a mostly Japanese voice blend,
    a light accent (`japanese_accent.py`) and new lines. A strong Japanese accent was merged first and its release stopped:
    the owner wanted Japanese American. Rendered on Linux and checked with speech recognition, not by ear. 0.9.79 tidied the pages: a new button
@@ -126,7 +127,7 @@ a "got him" phrase for a kill sound.
 
 ### Not yet tried on the owner's PC or in the game
 - **0.9.81:** whether the top of the window shows after a restart, and after un-maximizing.
-- **0.9.80:** how Hikari sounds to the owner (accent too strong or too weak?).
+- **0.9.82:** the second Hikari voice on their PC. They liked both voices in samples.
 - **0.9.79:** the Advanced parts, new button names and shorter speech comparison.
 - **0.9.52 to 0.9.57:** shield hologram, extra StarStrings labels, trade log wording, AI picks, apps and files,
   ElevenLabs voice and drawn faces, Windows OCR of a contract screenshot, sending a UEX price report.

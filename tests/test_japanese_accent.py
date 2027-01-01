@@ -45,5 +45,16 @@ class AccentTests(unittest.TestCase):
         for voice,mood,said in (('hikari','calm','ɡˈoː'),('hikari','urgent','ɡˈO'),('hikari','alert','ɡˈO'),('rook','calm','ɡˈO')):
             engine.synth('Right.',voice=voice,mood=mood);self.assertEqual(sent[-1],ids(said),(voice,mood))
 
+    def test_the_second_hikari_has_her_own_manner_but_not_in_warnings(self):
+        from sc_copilot.kokoro_voice import MANNERS,BLENDS,mannered
+        from sc_copilot.voice_mood import tone
+        self.assertTrue(set(MANNERS)<=set(VOICES));parts={part for mix in BLENDS.values() for part,_ in mix}
+        self.assertTrue(all(lean in parts for *_,(lean,_) in MANNERS.values()))      # only parts of a blend are loaded
+        calm=tone('calm');own=mannered(calm,'hikari_japanese','calm')
+        self.assertGreater(own.pitch,calm.pitch);self.assertEqual(own.lean,('jf_alpha',0.5));self.assertEqual(own.pace,calm.pace)
+        self.assertEqual(mannered(calm,'hikari','calm'),calm)
+        for mood in ('alert','urgent'):self.assertEqual(mannered(tone(mood),'hikari_japanese',mood),tone(mood))
+        self.assertEqual(mannered(tone('calm',0),'hikari_japanese','calm',0),tone('calm',0))
+
 
 if __name__=='__main__':unittest.main()
